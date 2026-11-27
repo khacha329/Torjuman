@@ -26,6 +26,8 @@
 //     (CLAUDE.md, Style).
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -263,10 +265,13 @@ export async function startVite({ listen }) {
   const server = await createServer({
     root: ROOT,
     logLevel: 'warn',
-    // Beside the checks' other build output, and gitignored (/.verify/). The
-    // default would make a node_modules/ inside a worktree, which then hides
-    // the main checkout's from tools that stop at the first one they find.
-    cacheDir: join(ROOT, '.verify', 'repro-vite'),
+    // In the system's temporary folder, one per checkout. Not the default,
+    // which would make a node_modules/ inside a worktree and hide the main
+    // checkout's from tools that stop at the first one they find; and not
+    // .verify/, where it first was: `npm run verify` empties that folder, and
+    // a server that starts on an empty cache optimises its dependencies again
+    // and reloads the page under the run (it stopped the first paid run).
+    cacheDir: join(tmpdir(), `torjuman-repro-vite-${createHash('sha1').update(ROOT).digest('hex').slice(0, 10)}`),
     server: { host: '127.0.0.1', strictPort: false, open: false },
   });
   if (listen) await server.listen();

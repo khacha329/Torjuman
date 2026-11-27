@@ -269,8 +269,25 @@ process.on('uncaughtException', async (error) => {
 
 // ------------------------------------------------ IndexedDB, read directly
 
-/** Run `body(db, arg)` in the page against the app's database. */
-const withDb = (body, arg) => page.evaluate(async ({ source, arg }) => {
+/**
+ * Run `body(db, arg)` in the page against the app's database.
+ *
+ * Tried again when the page is reloaded under it: on a cold cache the dev
+ * server finds a dependency it had not optimised, optimises it and reloads
+ * every open page, which ends whatever was being evaluated there.
+ */
+const withDb = async (body, arg) => {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await withDbOnce(body, arg);
+    } catch (error) {
+      if (attempt >= 3 || !/Execution context was destroyed|navigation/i.test(String(error?.message))) throw error;
+      await page.waitForLoadState('load').catch(() => {});
+      await sleep(1000);
+    }
+  }
+};
+const withDbOnce = (body, arg) => page.evaluate(async ({ source, arg }) => {
   const db = await new Promise((ok, fail) => {
     const request = indexedDB.open('shamela-reader');
     request.onsuccess = () => ok(request.result);
