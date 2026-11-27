@@ -46,7 +46,19 @@
 // can be several requests (a retry, a research turn, a passage sent in
 // halves). The run's cost is printed from the usage each response reports,
 // priced with translation/models.ts' own table. Dictionary, biography and
-// ḥadīth lookups are local and always run.
+// ḥadīth lookups and `enrich` call no provider, cost nothing and always run
+// (a ḥadīth tap can still ask dorar.net for a grading, through the dev proxy).
+//
+// Where the keys are while it runs. In the test browser's localStorage, as the
+// owner asked, and so in that browser's profile. Without --reuse the profile
+// is a temporary one that Playwright deletes. With --reuse it is
+// local-data/.profile, on disk: the keys are in it for as long as the run
+// lasts, and when the run ends, by finishing, by an error or by Ctrl+C,
+// the entries are removed and the profile's localStorage files are deleted
+// (`cleanup`). A run killed outright (the process ended from outside, the
+// power) cannot do that; delete local-data/.profile after one. keys.json is
+// read from local-data/, or from the path in REPRO_KEYS for a file kept
+// outside the repository.
 //
 // The cases file (local-data/cases.json): { "cases": [ … ] }, each with
 //   id        a short name, used for the result files
@@ -110,7 +122,7 @@ if (!dataDir) {
 }
 assertDataIgnored(dataDir);
 const data = listData(dataDir);
-const keys = loadKeys(data.keys);
+const keys = loadKeys(process.env.REPRO_KEYS || data.keys);
 const redact = redactor(keys);
 const say = (line = '') => console.log(redact(line));
 
@@ -120,6 +132,12 @@ if (!casesPath || !existsSync(casesPath)) {
   process.exit(2);
 }
 const allCases = JSON.parse(readFileSync(casesPath, 'utf8')).cases ?? [];
+// A case's id names its result files, so it may not name a path out of results/.
+const badId = allCases.find((entry) => !/^[\w.-]+$/.test(entry.id ?? ''));
+if (badId) {
+  say(`A case's id may hold only letters, digits, '.', '-' and '_': ${JSON.stringify(badId.id)}. Nothing was run.`);
+  process.exit(2);
+}
 const cases = ONLY ? allCases.filter((entry) => ONLY.includes(entry.id)) : allCases;
 const backup = data.backup ? readBackup(data.backup) : null;
 
@@ -210,6 +228,44 @@ const pageLog = [];
 page.on('pageerror', (error) => pageLog.push(`pageerror: ${error.message}`));
 page.on('console', (message) => { if (message.type() === 'error') pageLog.push(`console: ${message.text()}`); });
 page.on('dialog', (dialog) => void dialog.accept());
+
+// ------------------------------------------------- leaving nothing behind
+
+/** Set once the profiles are read: puts back the rows a case pinned. */
+let restorePinned = null;
+let closing = null;
+
+/**
+ * Take the keys out of the browser and close everything, once, however the
+ * run ends. A kept profile also loses its localStorage files: removing an
+ * entry is a logical delete, and the store keeps the bytes until it compacts.
+ * The onboarding flags and the keys are written afresh at every start, so
+ * nothing the next run needs is lost; the imported books are in IndexedDB.
+ */
+function cleanup() {
+  closing ??= (async () => {
+    await restorePinned?.().catch(() => {});
+    await page.evaluate((names) => { for (const name of names) localStorage.removeItem(name); }, Object.values(storageNames)).catch(() => {});
+    await context.close().catch(() => {});
+    await browser?.close().catch(() => {});
+    await server.close().catch(() => {});
+    if (REUSE) {
+      try {
+        rmSync(join(profileDir, 'Default', 'Local Storage'), { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      } catch {
+        console.log('The kept profile\'s localStorage could not be deleted, and it held the keys during the run. Delete local-data/.profile by hand.');
+      }
+    }
+  })();
+  return closing;
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => void cleanup().finally(() => process.exit(130)));
+// An error anywhere below, a rejected top-level await included, arrives here.
+process.on('uncaughtException', async (error) => {
+  await cleanup();
+  console.log(redact(`The run stopped: ${String(error?.stack ?? error)}`));
+  process.exit(1);
+});
 
 // ------------------------------------------------ IndexedDB, read directly
 
@@ -614,6 +670,12 @@ const noticeText = () => page.evaluate(() => {
 
 const originalProfiles = await rowsOf('profiles');
 const originalSettings = (await rowsOf('settings')).find((row) => row.key === 'app') ?? null;
+// A kept profile must not carry one run's pinned provider and model into the
+// next run's "the profile as it is".
+restorePinned = () => withDb(async (db, all, count, write, { profiles, settings }) => {
+  await write('profiles', (store) => { for (const row of profiles) store.put(row); });
+  if (settings) await write('settings', (store) => store.put(settings));
+}, { profiles: originalProfiles, settings: originalSettings });
 
 /** Pin the case's profile, provider and model in the test browser's database. */
 async function pinProfile(entry, oldCard) {
@@ -968,11 +1030,7 @@ try {
     if (result.explained) say(`      explained: ${result.explained}`);
   }
 } finally {
-  // The keys leave the browser with the run, also from a kept profile.
-  await page.evaluate((names) => { for (const name of names) localStorage.removeItem(name); }, Object.values(storageNames)).catch(() => {});
-  await context.close().catch(() => {});
-  await browser?.close().catch(() => {});
-  await server.close().catch(() => {});
+  await cleanup();
 }
 
 // ---------------------------------------------------------------- summary

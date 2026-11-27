@@ -2,11 +2,10 @@
 // is, the checks that keep it and the API keys out of the repository, and the
 // readers for the two file formats the deployed app exports.
 //
-// Why it is its own file. `repro.mjs` (run the cases), `repro-find.mjs`
-// (propose cases from the real data) and `repro-compare.mjs` (the quality
-// comparison) all read local-data/, and the rules about that folder must be
-// one implementation: a second copy of "is this ignored" or "redact the keys"
-// is where one of them stops being true.
+// Why it is its own file. `repro.mjs` (run the cases) and `repro-find.mjs`
+// (propose cases from the real data) both read local-data/, and the rules
+// about that folder must be one implementation: a second copy of "is this
+// ignored" or "redact the keys" is where one of them stops being true.
 //
 // The rules, from the owner's request (2026-11-27):
 //   * local-data/ is never committed. Every script refuses to start unless git
@@ -14,9 +13,14 @@
 //   * keys.json is read here and nowhere else, by Node. A key reaches the test
 //     browser only as the localStorage entry Settings itself writes
 //     (services/secrets.ts' names, read from that file so the two cannot
-//     drift). No VITE_ variable, no key in src/, in a recorded response or in
-//     anything printed: `redactor` is applied to every line written to disk or
-//     the console, and `assertNoKeyIn` reads the results back.
+//     drift). No VITE_ variable, no key in src/ or in a recorded response.
+//     repro.mjs passes every line it writes to disk or the console, and the
+//     error it stops on, through `redactor`, and `assertNoKeyIn` reads the
+//     results back; repro-find.mjs loads no key at all. The one place a key
+//     is on disk besides keys.json is the test browser's own profile while a
+//     run lasts: see "Where the keys are" in repro.mjs.
+//   * The dev server must not serve the folder: vite.config.ts denies
+//     local-data/ (FOUND_ISSUES 101).
 //   * Arabic text is compared with the app's own lib/arabic.ts, loaded through
 //     the Vite server (`ssrLoadModule`), never with a regex written here
 //     (CLAUDE.md, Style).

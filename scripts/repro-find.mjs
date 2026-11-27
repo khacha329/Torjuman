@@ -88,7 +88,9 @@ const resolved = cloudCards.flatMap((card) => card.segments.filter((segment) => 
 const firstResolved = resolved.sort((a, b) => a.card.createdAt - b.card.createdAt)[0];
 line(`  on the tablet: not in the backup. The first ḥadīth segment with English is from ${firstResolved ? day(firstResolved.card.createdAt) : 'no card at all'}`);
 line(`  (${resolved.length} of ${cloudCards.flatMap((card) => card.segments).filter((segment) => segment.type === 'hadith').length} ḥadīth segments in cloud cards carry English; sources: ${[...new Set(resolved.map((item) => item.segment.source))].join(', ') || 'none'}).`);
-line(`  The backup's settings name the ḥadīth source '${backup.settings?.hadithSourceId}'; no sunnah.com key is in use (every unresolved note says so).`);
+const unresolvedNotes = cloudCards.flatMap((card) => card.segments).filter((segment) => segment.type === 'hadith' && !segment.english).map((segment) => segment.note ?? '');
+const sayNoKey = unresolvedNotes.filter((note) => note.includes('requires an API key')).length;
+line(`  The backup's settings name the ḥadīth source '${backup.settings?.hadithSourceId}'. ${sayNoKey} of ${unresolvedNotes.length} ḥadīth segments without English say no sunnah.com key was set.`);
 
 // ------------------------------------- A. the whole ḥadīth under a part of it
 
@@ -292,7 +294,7 @@ if (recentUnresolved && recentUnresolved !== smallestWhole) {
 }
 const geminiCard = backup.cards.filter((card) => card.providerId === 'gemini' && card.status === 'complete').sort((a, b) => b.sourceText.length - a.sourceText.length)[0];
 if (geminiCard) {
-  rerun(geminiCard, 'rerun-gemini-own', 'gemini', geminiCard.model, 'One of the Gemini cards, again on the same model: the baseline for the comparison in step 4.', { minCoverage: 0.8 });
+  rerun(geminiCard, 'rerun-gemini-own', 'gemini', geminiCard.model, 'One of the Gemini cards, again on the same model, to see how far two runs of one model differ before two providers are compared.', { minCoverage: 0.8 });
 }
 const failed = backup.cards.find((card) => card.status === 'error');
 if (failed) {
