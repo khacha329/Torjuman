@@ -1998,3 +1998,12 @@ Left as it was, pre-existing: `fixtures/`, `qul/` and `hadith-json/` are under
 the root too and are served the same way whenever the dev server runs. They
 hold book and dataset text, not secrets; whether to deny them is the owner's
 call (the build does not read them through the server).
+
+## 102. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading)
+
+Found by the review of 98. `HONORIFICS` in `retrieval/narrator.ts` matches
+«رضي الله عنه» with an optional «ما», «م» or «ا» and no word end after it, so
+the feminine plural «عنهن» loses «رضي الله عنه» and keeps «ن» as a word of the
+name: in `foldName`, for the biography lookup, the narrator match and, since
+98, the rail's count of a name's words. Not measured. Pre-existing. Left
+unfixed.

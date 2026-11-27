@@ -196,7 +196,11 @@ before):
 - **Ambiguity is never guessed:** two different ḥadīth matching the text
   equally well show the Arabic and say so (on a card, unless the model cited a
   collection that was not searched: then the old path is tried). A printed or
-  cited number may settle it only for Riyāḍ and the Forty.
+  cited number may settle it only for Riyāḍ and the Forty. Two copies of one
+  ḥadīth are not two ḥadīth: entries whose Arabic agrees are one family, and
+  since FOUND_ISSUES 100 that is asked of the matns as well, each one's chain
+  of narrators left out, because Riyāḍ's copy and Muslim's open with
+  different chains and fell short of agreeing as wholes.
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was
