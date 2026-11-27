@@ -1918,9 +1918,14 @@ are worth offering is the owner's call. The harness keeps the case
 
 ## 100. One ḥadīth under two chains of narrators is called two (2026-11-27, measured)
 
-**Fixed on `claude/repro-harness`** (commit "100."), checked by H, which
-reproduced it first on synthetic text (five expectations, the first two failing
-before the fix).
+**Fixed on `claude/repro-harness`** (commits "100."), checked by H, which
+reproduced it first on synthetic text (nine expectations; before the fix the
+two that say one matn under two chains is one family, and is found as one,
+failed). **Needs the owner's word before it merges:** it changes what counts
+as one ḥadīth, which `docs/plans/hadith-text-matching.md` Design 3.4 and
+`docs/plans/hadith-short-quote.md` Design 3 define, both approved, as
+`agreement` of the whole texts either way. It does not touch the answer of
+2026-11-22 that a number never chooses between two families.
 
 Found by the reproduction harness's `enrich` cases: 32 of the owner's cards,
 their stored ḥadīth segments put through `retrieval/enrich.ts` again against
@@ -1940,8 +1945,21 @@ with both chains left out (`isnadEnd`); Riyāḍ 189 with Bukhārī's, 4 and the
 ḥadīth, not an ambiguity».
 
 The fix adds that second test: where the whole texts do not agree, the matns
-past each chain are compared, if each has at least `MIN_MATN_WORDS`. It only
-joins families the first test kept apart. On the owner's data five of the ten
+past each chain are compared, if each has at least thirteen words
+(`FAMILY_MATN_WORDS`: the shortest text `agreement` draws its full ten windows
+from). The first version used `MIN_MATN_WORDS`, six; the review pointed out
+that `isnadEnd` errs long, so a long report can be left with its closing
+sentence alone as matn, and at six to twelve words a closing sentence shared
+with a different report would have joined the two. H has that case. The test
+only joins families the first test kept apart, and where it does, the text
+search and the short-quotation search show one ḥadīth where they showed none.
+
+Re-measured on the real files with the rule as it now is (`npm run
+measure:short-quote`, 2026-11-27), Bukhārī under a random citation: 3 wrong of
+1,008 accepted three-word phrases, 6 of 1,813 at four words, 3 of 1,864 at
+five. `hadithShortQuote.ts` records 4, 7 and 4 for the old rule. The
+measurement judges "wrong" with `sameFamily` itself, so the lower counts are
+partly the wider family; the accepted totals are unchanged. On the owner's data five of the ten
 now resolve, each to the right ḥadīth (Riyāḍ 53 four times, Riyāḍ 189 once),
 and no segment that resolved before stopped resolving. The short-quotation
 search (`hadithShortQuote.ts`) uses the same function and so the same rule.

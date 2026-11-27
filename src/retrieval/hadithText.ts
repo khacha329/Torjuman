@@ -40,7 +40,9 @@ import { agreement, agrees, NEIGHBOUR_WINDOW } from './hadithJson';
 // Bukhārī repeats one matn under many numbers, each with its own isnād, and a
 // matn often appears in Bukhārī, Muslim and the Sunan alike. Those are the
 // same ḥadīth, not an ambiguity: candidates whose own Arabic agrees (the same
-// `agreement` the number path uses) are one *family*. Two families that cover
+// `agreement` the number path uses), as wholes or as matns once each one's
+// chain is left out (`sameFamily`; the second since FOUND_ISSUES 100), are one
+// *family*. Two families that cover
 // the same words of the query equally well are a real ambiguity, and nothing
 // is chosen — showing the English of the wrong ḥadīth under a matn is far
 // worse than showing none.
@@ -650,11 +652,22 @@ function accepted(candidate: TextCandidate, mode: MatchMode): boolean {
   return candidate.matchedWords / (candidate.queryEnd - candidate.queryStart) >= MIN_DENSITY;
 }
 
+/**
+ * Fewest words past the chain for two entries to be compared as matns:
+ * thirteen, the shortest text `agreement` draws its full sample of ten
+ * four-word windows from. Below that MIN_AGREEMENT is met by two or three
+ * windows, five to seven words in a row, and `isnadEnd` errs long, so a long
+ * report can be left with only its closing sentence as "matn": a closing
+ * sentence two different reports share would have made them one ḥadīth (the
+ * review of the first version of this rule, which used MIN_MATN_WORDS).
+ */
+const FAMILY_MATN_WORDS = SHINGLE_WORDS + 9;
+
 /** An entry's words past its chain of narrators, or '' where too few are left to compare. */
 function matnPastChain(arabic: string): string {
   const words = foldForMatch(arabic).words;
   const matn = words.slice(isnadEnd(words));
-  return matn.length >= MIN_MATN_WORDS ? matn.join(' ') : '';
+  return matn.length >= FAMILY_MATN_WORDS ? matn.join(' ') : '';
 }
 
 /**
@@ -670,12 +683,17 @@ function matnPastChain(arabic: string): string {
  * difference in what was said. Measured on the owner's data (FOUND_ISSUES 100):
  * Riyāḍ 53 against Muslim's copy agreed on 5 of 10 as wholes and 8 of 10 as
  * matns, Riyāḍ 189 against Bukhārī's 4 and then 6, and a quotation both hold
- * was refused as "matches more than one ḥadīth". Two different ḥadīth sharing
- * a phrase stay apart either way (Riyāḍ 316 and 370: 3 of 10, then 2 of 9).
+ * was refused as "matches more than one ḥadīth". The one measured pair of
+ * different ḥadīth sharing a phrase stays apart either way (Riyāḍ 316 and
+ * 370: 3 of 10, then 2 of 9); that is a pair, not a bound.
  *
- * `isnadEnd` errs long, so a matn can come out short; under MIN_MATN_WORDS
- * there is too little to call two entries the same, and only the whole-text
- * test stands. This test only ever joins families the first kept apart.
+ * The matn is taken with `foldForMatch`, which also drops the honorifics the
+ * whole-text test keeps, so part of the gain is theirs. Under
+ * FAMILY_MATN_WORDS past the chain only the whole-text test stands. This test
+ * only ever joins families the first kept apart, in the text search and in
+ * the short-quotation search alike (`hadithShortQuote.ts` calls it too), and
+ * a join there turns "ambiguous, none shown" into one ḥadīth shown.
+ * Re-measured with it on the real files, 2026-11-27: see hadithShortQuote.ts.
  */
 export function sameFamily(a: string, b: string): boolean {
   if (agrees(agreement(a, b)) || agrees(agreement(b, a))) return true;

@@ -25,7 +25,13 @@ import { stripApparatus } from './sharh';
 // 2026-11-23): a three-word phrase from another collection's matn, under a
 // uniformly random Bukhārī citation, matched a wrong ḥadīth in 4 of 2,000
 // samples (4 of 1,008 the rule accepted; 7 of 2,000 at four words, 4 of 2,000
-// at five). That is a measurement under a random citation, not a bound: a
+// at five). Measured again on 2026-11-27, after `sameFamily` also began to
+// compare matns past their chains (FOUND_ISSUES 100): 3 wrong of 1,008
+// accepted at three words, 6 of 1,813 at four, 3 of 1,864 at five. The
+// measurement calls a match wrong by the same `sameFamily`, so a wider family
+// lowers the count on its own; what it shows is that the rule accepts the
+// same phrases as before and no more wrong ones among them. Either way it is
+// a measurement under a random citation, not a bound: a
 // real wrong citation points near the true ḥadīth, and similar wording
 // clusters in one kitāb, so it may do worse.
 // ---------------------------------------------------------------------------

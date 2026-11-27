@@ -482,9 +482,23 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('one matn under two chains is one family', sameFamily(epsilon[4].arabic, zeta[8].arabic));
   expect('two matns under those chains are not',
     !sameFamily(text([...chainOne, ...words(24)]), text([...chainTwo, ...words(24)])));
-  // Under MIN_MATN_WORDS past the chain there is too little matn to compare.
+  // Too little matn past the chain to compare. Twelve words, one short of
+  // the floor, are the same twelve here and still not called one ḥadīth: at
+  // that length a shared closing sentence would be enough (the review).
   expect('nor two entries with almost no matn past their chains',
     !sameFamily(text([...chainOne, ...core.slice(0, 5)]), text([...chainTwo, ...core.slice(0, 5)])));
+  expect('nor two entries with twelve words past their chains, even the same twelve',
+    !sameFamily(text([...chainOne, ...core.slice(0, 12)]), text([...chainTwo, ...core.slice(0, 12)])));
+  expect('thirteen words past the chain are enough to compare',
+    sameFamily(text([...chainOne, ...core.slice(0, 13)]), text([...chainTwo, ...core.slice(0, 13)])));
+  // A long report whose last sentence a different, short one shares: the
+  // short one's matn is nearly all in the long one, the long one's is not in it.
+  {
+    const closing = words(9);
+    const long = text([...chainOne, ...words(30), ...closing]);
+    const short = text([...chainTwo, ...words(3), ...closing]);
+    expect('a different report sharing only a closing sentence stays apart', !sameFamily(long, short));
+  }
 
   const quoted = find([indexEpsilon, indexZeta], text(core.slice(4, 12)));
   expect('a quotation both copies hold is that ḥadīth, not an ambiguity',
