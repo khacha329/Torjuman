@@ -1950,3 +1950,29 @@ contenders. In two of those the model cited the very position the dataset has
 the ḥadīth at (Bukhārī 52, Bukhārī 123), which the matcher does not use for a
 collection whose numbers are not citable (the owner's answer, 2026-11-22).
 Left as it is.
+
+## 101. The dev server serves `local-data/` to the network (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "101."), for `local-data/` only.
+Found by the review of the reproduction harness, by reading Vite's static
+middleware; then measured: a probe file under `local-data/` came back with
+status 200 from the dev server, and 403 once the rule below was in.
+
+`npm run dev` is `vite --host`, and Vite serves any file under the project root
+that `server.fs.deny` does not name. Its own list is `.env`, `.env.*`,
+`*.{crt,pem}` and `**/.git/**`. The harness keeps the owner's real provider
+keys in `local-data/keys.json`, so with the dev server running anyone on the
+network could read them, along with the work backup and the book exports.
+`vite.config.ts` now sets `server.fs.deny` to Vite's four entries plus
+`**/local-data/**`. The harness's own server binds 127.0.0.1 and now refuses
+the folder as well.
+
+Until this is on `main`, the main checkout's `vite.config.ts` does not have the
+rule: with real keys in `local-data/keys.json`, do not run `npm run dev` there.
+The harness reads another path from `REPRO_KEYS`, for a keys file kept outside
+the repository.
+
+Left as it was, pre-existing: `fixtures/`, `qul/` and `hadith-json/` are under
+the root too and are served the same way whenever the dev server runs. They
+hold book and dataset text, not secrets; whether to deny them is the owner's
+call (the build does not read them through the server).
