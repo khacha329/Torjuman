@@ -1,0 +1,1006 @@
+// The local reproduction harness: the real app, the owner's real data, the
+// real providers.
+//
+//   npm run repro                      every case in local-data/cases.json
+//   npm run repro -- --only a,b        only the cases with these ids
+//   npm run repro -- --no-paid         the local lookups only; no provider call
+//   npm run repro -- --reuse           keep the test browser's profile between
+//                                      runs (local-data/.profile), so the books
+//                                      are imported once
+//   npm run repro -- --headed          show the browser
+//   npm run repro -- --cases <name>    another cases file in local-data/
+//
+// Why it exists. Every other check in scripts/ runs on synthetic books and
+// canned provider responses, so that it can run anywhere and commit its
+// record. What they cannot show is a bug that needs the owner's own cards, a
+// real 14,000-block commentary, the imported ḥadīth collections or a live
+// model's actual answer. This runs exactly that, on the owner's PC, and keeps
+// everything it reads and writes in the gitignored local-data/. A case it
+// finds failing is fixed in src/ and then pinned by a synthetic scenario in
+// check Q or P; this harness is where the bug is found, not where it stays
+// fixed.
+//
+// What a run does.
+//   1. Refuses to start unless git ignores local-data/ (repro-lib.mjs).
+//   2. Starts the Vite dev server on 127.0.0.1 (the dev server, not a preview
+//      of the build: its proxy routes are what reach quran.com, sunnah.com and
+//      dorar here, as on the owner's desk) and Chromium with a new, empty
+//      profile at 960×600 touch, the tablet's landscape.
+//   3. Writes the keys from local-data/keys.json into that browser's
+//      localStorage under services/secrets.ts' names, as Settings does.
+//   4. In Settings, through the screen's own file inputs: imports every book
+//      export in local-data/, every hadith-json collection in hadith-json/,
+//      then restores the work backup.
+//   5. Reports each book with its role, flagging a dictionary or a
+//      biographical work that is not in the role its lookups read.
+//   6. Runs each case through the reader: opens the book at the case's block,
+//      makes the selection the way the native handles do (setBaseAndExtent,
+//      as checks S and P do), and presses the rail's own button, or taps the
+//      ḥadīth. What is recorded is what the app stored and showed.
+//   7. Writes results, the provider's raw responses and a screenshot per case
+//      under local-data/results/<time>/, and prints pass or fail per case.
+//
+// Paid calls. Translate, Meaning and Explain call a provider. Every request to
+// a provider's host is counted as it leaves the browser, and the 31st of a run
+// is refused there (PAID_CAP), whatever the case that sent it: one Translate
+// can be several requests (a retry, a research turn, a passage sent in
+// halves). The run's cost is printed from the usage each response reports,
+// priced with translation/models.ts' own table. Dictionary, biography and
+// ḥadīth lookups are local and always run.
+//
+// The cases file (local-data/cases.json): { "cases": [ … ] }, each with
+//   id        a short name, used for the result files
+//   kind      translate | meaning | dictionary | biography | hadith | explain
+//             | enrich
+//   book      the Shamela id (9260)
+//   page      the Shamela page index (the number in the page's URL), or
+//             { "volume": 1, "page": 55 } for the printed ج/ص; optional, the
+//             whole book is searched without it
+//   and what to act on:
+//     card       the first words of an existing card's Arabic (or its id): the
+//                card is found in the work backup and its exact range is
+//                selected again, to compare the old card with the new one
+//     selection  the Arabic to select, or "first words … last words"
+//     word       one word (meaning, dictionary)
+//     name       a name as the book writes it (biography)
+//     number     the ḥadīth's printed number (hadith)
+//   An `enrich` case names a card and calls no provider: the card's ḥadīth
+//   segments, as the model returned them then (the app's own notes and English
+//   taken off), are put through retrieval/enrich.ts again against what is
+//   imported now. It answers "would this card's ḥadīth resolve today" for
+//   free; what it cannot show is what today's model would return.
+//   provider, model   for translate: which provider and model the profile is
+//             pinned to for this case (default: the profile as it is)
+//   expected  what must hold; see `judge` below. A case without it passes when
+//             the action completes.
+//   explained a sentence saying why a failure is accepted for now; the case
+//             is then printed as failing but does not fail the run.
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { chromium } from 'playwright';
+import {
+  assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
+  redactor, roleFit, secretStorageNames, sharedFolder, startVite,
+} from './repro-lib.mjs';
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(name);
+const valueOf = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
+const ONLY = valueOf('--only')?.split(',').map((id) => id.trim()) ?? null;
+const NO_PAID = flag('--no-paid');
+const REUSE = flag('--reuse');
+const HEADED = flag('--headed');
+
+/** Provider requests one run may send; the next is refused in the browser. */
+const PAID_CAP = 30;
+const VIEWPORT = { width: 960, height: 600 };
+const PAID_KINDS = new Set(['translate', 'meaning', 'explain']);
+const MODEL_HOSTS = { 'generativelanguage.googleapis.com': 'gemini', 'api.anthropic.com': 'anthropic' };
+
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const started = Date.now();
+
+// ---------------------------------------------------------------- the data
+
+const dataDir = sharedFolder('local-data');
+if (!dataDir) {
+  console.log('There is no local-data/ folder in this checkout or the main one. Nothing to run.');
+  process.exit(2);
+}
+assertDataIgnored(dataDir);
+const data = listData(dataDir);
+const keys = loadKeys(data.keys);
+const redact = redactor(keys);
+const say = (line = '') => console.log(redact(line));
+
+const casesPath = valueOf('--cases') ? join(dataDir, valueOf('--cases')) : data.cases;
+if (!casesPath || !existsSync(casesPath)) {
+  say('local-data/cases.json does not exist yet. Run `npm run repro:find` to propose one.');
+  process.exit(2);
+}
+const allCases = JSON.parse(readFileSync(casesPath, 'utf8')).cases ?? [];
+const cases = ONLY ? allCases.filter((entry) => ONLY.includes(entry.id)) : allCases;
+const backup = data.backup ? readBackup(data.backup) : null;
+
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+const outDir = join(dataDir, 'results', stamp);
+mkdirSync(outDir, { recursive: true });
+const writeJson = (name, value) => writeFileSync(join(outDir, name), redact(JSON.stringify(value, null, 2)));
+
+say(`Data: ${dataDir}`);
+say(`  ${data.books.length} book file(s), work backup ${data.backup ? basename(data.backup) : 'MISSING'}, ${cases.length} case(s)`);
+if (keys.why) say(`  Keys: ${keys.why}. Paid cases for that provider are skipped, not failed.`);
+
+// ------------------------------------------------- the app's own modules
+
+const server = await startVite({ listen: true });
+const base = server.resolvedUrls.local[0];
+const arabic = await server.ssrLoadModule('/src/lib/arabic.ts');
+const models = await server.ssrLoadModule('/src/translation/models.ts');
+const sunnah = await server.ssrLoadModule('/src/retrieval/sunnah.ts');
+const storageNames = secretStorageNames();
+
+// --------------------------------------------------------- the browser
+
+const contextOptions = {
+  viewport: VIEWPORT, hasTouch: true, isMobile: true, deviceScaleFactor: 1,
+  locale: 'en-US', serviceWorkers: 'block',
+};
+const profileDir = join(dataDir, '.profile');
+const signaturePath = join(profileDir, 'repro-signature.json');
+const hadithDir = sharedFolder('hadith-json');
+const hadithFiles = hadithDir
+  ? readdirSync(hadithDir).filter((name) => name.endsWith('.json')).sort().map((name) => join(hadithDir, name))
+  : [];
+// What was imported into a kept profile: a changed file rebuilds it.
+const signature = JSON.stringify([...data.books, ...hadithFiles, data.backup].filter(Boolean).map((path) => {
+  const stat = statSync(path);
+  return [basename(path), stat.size, stat.mtimeMs];
+}));
+let reused = false;
+let browser = null;
+let context;
+if (REUSE) {
+  reused = existsSync(signaturePath) && readFileSync(signaturePath, 'utf8') === signature;
+  if (!reused) rmSync(profileDir, { recursive: true, force: true });
+  context = await chromium.launchPersistentContext(profileDir, { ...contextOptions, headless: !HEADED });
+} else {
+  // A new, empty profile that is gone when the run ends.
+  browser = await chromium.launch({ headless: !HEADED });
+  context = await browser.newContext(contextOptions);
+}
+
+// Every provider request is counted and captured here, and refused past the cap.
+const paid = { sent: 0, refused: 0, byProvider: { gemini: 0, anthropic: 0 } };
+let allowPaid = false;
+let capture = null; // the running case's list of provider exchanges
+await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
+  const provider = MODEL_HOSTS[new URL(route.request().url()).hostname];
+  if (!allowPaid || paid.sent >= PAID_CAP) {
+    paid.refused++;
+    return route.abort('blockedbyclient');
+  }
+  paid.sent++;
+  paid.byProvider[provider]++;
+  return route.continue();
+});
+context.on('response', (response) => {
+  const url = new URL(response.url());
+  if (!(url.hostname in MODEL_HOSTS) || !capture) return;
+  const exchange = {
+    provider: MODEL_HOSTS[url.hostname],
+    // The path only. Neither provider is sent its key in the URL (check P
+    // asserts that), and headers are never recorded here at all.
+    path: url.pathname,
+    status: response.status(),
+    startedAt: Date.now(),
+    request: response.request().postData() ?? '',
+    response: null,
+  };
+  capture.push(exchange);
+  exchange.done = response.text().then(
+    (text) => { exchange.response = text; exchange.ms = Date.now() - exchange.startedAt; },
+    (error) => { exchange.response = `(the body could not be read: ${error.message})`; },
+  );
+});
+
+const page = context.pages()[0] ?? (await context.newPage());
+const pageLog = [];
+page.on('pageerror', (error) => pageLog.push(`pageerror: ${error.message}`));
+page.on('console', (message) => { if (message.type() === 'error') pageLog.push(`console: ${message.text()}`); });
+page.on('dialog', (dialog) => void dialog.accept());
+
+// ------------------------------------------------ IndexedDB, read directly
+
+/** Run `body(db, arg)` in the page against the app's database. */
+const withDb = (body, arg) => page.evaluate(async ({ source, arg }) => {
+  const db = await new Promise((ok, fail) => {
+    const request = indexedDB.open('shamela-reader');
+    request.onsuccess = () => ok(request.result);
+    request.onerror = () => fail(request.error);
+  });
+  const all = (store, index, key) => new Promise((ok, fail) => {
+    const target = index ? db.transaction(store).objectStore(store).index(index) : db.transaction(store).objectStore(store);
+    const request = key === undefined ? target.getAll() : target.getAll(key);
+    request.onsuccess = () => ok(request.result);
+    request.onerror = () => fail(request.error);
+  });
+  const count = (store, index, key) => new Promise((ok, fail) => {
+    const target = index ? db.transaction(store).objectStore(store).index(index) : db.transaction(store).objectStore(store);
+    const request = key === undefined ? target.count() : target.count(key);
+    request.onsuccess = () => ok(request.result);
+    request.onerror = () => fail(request.error);
+  });
+  const write = (store, act) => new Promise((ok, fail) => {
+    const tx = db.transaction(store, 'readwrite');
+    act(tx.objectStore(store));
+    tx.oncomplete = () => ok();
+    tx.onerror = () => fail(tx.error);
+    tx.onabort = () => fail(tx.error ?? new Error(`the ${store} write was aborted`));
+  });
+  try {
+    // eslint-disable-next-line no-new-func -- the body is this script's own source
+    return await new Function('db', 'all', 'count', 'write', 'arg', `return (${source})(db, all, count, write, arg);`)(db, all, count, write, arg);
+  } finally {
+    db.close();
+  }
+}, { source: body.toString(), arg });
+
+const rowsOf = (store) => withDb((db, all, count, write, store) => all(store), store);
+
+// --------------------------------------------------------------- the boot
+
+say(`\nApp: ${base}  (Chromium ${VIEWPORT.width}×${VIEWPORT.height} touch${REUSE ? reused ? ', profile reused' : ', profile rebuilt' : ', new profile'})`);
+await page.goto(base);
+await page.evaluate(({ entries }) => {
+  localStorage.setItem('shamela-reader.onboarded', '1');
+  localStorage.setItem('shamela-reader.catalogOffered', '1');
+  for (const [name, value] of entries) localStorage.setItem(name, value);
+}, { entries: Object.entries(keys.values).map(([id, value]) => [storageNames[id], value]) });
+await page.reload();
+{
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const ready = await page.evaluate(async () => (await indexedDB.databases()).some((db) => db.name === 'shamela-reader'));
+    if (ready && (await rowsOf('profiles')).length > 0) break;
+    if (Date.now() > deadline) throw new Error('the app did not finish its first boot within 60 s');
+    await sleep(300);
+  }
+}
+
+// ------------------------------------------------------------ the imports
+
+const fileInputAfter = (buttonName) =>
+  page.getByRole('button', { name: buttonName, exact: true }).locator('xpath=following-sibling::input[@type="file"][1]');
+
+/** The text of the first element matching `pattern` inside the section headed `heading`. */
+const sectionStatus = (heading, pattern) => page.evaluate(({ heading, pattern }) => {
+  const title = Array.from(document.querySelectorAll('h2')).find((h) => h.textContent.trim() === heading);
+  const section = title?.closest('section') ?? title?.parentElement?.parentElement ?? title?.parentElement;
+  if (!section) return null;
+  const hit = Array.from(section.querySelectorAll('p, div')).find((el) => el.children.length <= 1 && new RegExp(pattern).test(el.textContent.trim()));
+  return hit ? hit.textContent.trim() : null;
+}, { heading, pattern });
+
+async function waitFor(label, probe, timeoutMs, everyMs = 500) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await probe();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`timed out: ${label}`);
+    await sleep(everyMs);
+  }
+}
+
+const imports = [];
+if (!reused) {
+  await page.goto(`${base}#/settings`);
+  await page.getByRole('button', { name: 'Import a book file', exact: true }).waitFor({ timeout: 30_000 });
+
+  // Consulted works before the books read: a reading book marks names against
+  // whatever biographical index exists when it is first opened.
+  const headers = [];
+  for (const path of data.books) headers.push(await readBookHeader(path));
+  headers.sort((a, b) => (a.book.role === 'reading') - (b.book.role === 'reading'));
+
+  for (const { path, book } of headers) {
+    const before = Date.now();
+    await fileInputAfter('Import a book file').setInputFiles(path);
+    const status = await waitFor(`importing ${basename(path)}`, async () => {
+      const row = (await withDb((db, all, count, write, id) => all('books', undefined, id), book.id))[0];
+      if (row?.importStatus !== 'complete') return null;
+      return sectionStatus('Library transfer', '^(Imported “|Imported "|Import failed|The book was imported, but|Import cancelled)');
+    }, 30 * 60_000, 1500);
+    imports.push({ file: basename(path), status, seconds: Math.round((Date.now() - before) / 1000) });
+    say(`  book    ${book.shamelaId}  ${status}  (${imports.at(-1).seconds} s)`);
+  }
+
+  for (const path of hadithFiles) {
+    const before = Date.now();
+    const have = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').length;
+    await fileInputAfter('Import hadith-json file').setInputFiles(path);
+    const confirm = page.getByRole('button', { name: 'Import this', exact: true });
+    const outcome = await waitFor(`reading ${basename(path)}`, async () =>
+      (await confirm.isVisible()) ? 'ready' : await sectionStatus('Ḥadīth English (hadith-json)', '^Not imported'), 5 * 60_000);
+    if (outcome !== 'ready') {
+      imports.push({ file: basename(path), status: outcome });
+      say(`  hadith  ${basename(path)}  ${outcome}`);
+      continue;
+    }
+    await confirm.click();
+    const status = await waitFor(`importing ${basename(path)}`, async () => {
+      const now = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').length;
+      const text = await sectionStatus('Ḥadīth English (hadith-json)', '^(Imported |Not imported)');
+      return text && (now > have || /^Not imported/.test(text)) ? text : null;
+    }, 30 * 60_000, 1000);
+    imports.push({ file: basename(path), status, seconds: Math.round((Date.now() - before) / 1000) });
+    say(`  hadith  ${basename(path)}  ${status.replace(' It resolves offline from now on.', '')}  (${imports.at(-1).seconds} s)`);
+  }
+
+  if (data.backup) {
+    await fileInputAfter('Restore from a work backup').setInputFiles(data.backup);
+    const status = await waitFor('restoring the work backup', () =>
+      sectionStatus('Work backup', '^(Restored |Restore failed|That file is not a work backup)'), 5 * 60_000);
+    imports.push({ file: basename(data.backup), status });
+    say(`  backup  ${status}`);
+  }
+  if (REUSE) writeFileSync(signaturePath, signature);
+}
+
+// ------------------------------------------------------- the book report
+
+// The name index of a biographical work is built when a reader first opens
+// (biography/service.ts, ensureBiographyIndexes), so one is opened before the
+// counts are read; otherwise every such work reports no names.
+{
+  const reading = (await rowsOf('books')).find((book) => book.role === 'reading');
+  if (reading) {
+    await page.goto(`${base}#/read/${encodeURIComponent(reading.id)}`);
+    await page.locator('[data-block-id]').first().waitFor({ state: 'attached', timeout: 120_000 });
+    await waitFor('the name index', async () =>
+      (await withDb((db, all, count) => count('biographyEntries'))) > 0 || null, 60_000).catch(() => null);
+  }
+}
+
+const bookRows = await rowsOf('books');
+const bookReport = [];
+for (const book of bookRows.sort((a, b) => a.shamelaId - b.shamelaId)) {
+  const fit = roleFit(book);
+  const counts = await withDb(async (db, all, count, write, id) => ({
+    blocks: await count('blocks', 'byBook', id),
+    roots: await count('dictionaryEntries', 'byBook', id),
+    names: await count('biographyEntries', 'byBook', id),
+    entities: await count('entities', 'byBook', id),
+  }), book.id);
+  bookReport.push({
+    shamelaId: book.shamelaId, title: book.title, category: book.category, role: book.role,
+    kind: fit.kind, fits: fit.fits, wantedRole: fit.wanted, pages: book.fetchedPages,
+    hadithCollection: book.hadithCollection, ...counts,
+  });
+}
+const collections = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json')
+  .map((row) => ({ collection: row.collection, name: row.name, entries: row.entryCount }));
+say('\nBooks');
+for (const row of bookReport) {
+  const extra = row.role === 'dictionary' ? `, ${row.roots} roots` : row.names ? `, ${row.names} names` : '';
+  say(`  ${row.fits ? ' ' : '!'} ${String(row.shamelaId).padEnd(6)} ${row.role.padEnd(10)} ${row.kind}: ${row.title} (${row.pages} pages${extra})`);
+  if (!row.fits) say(`      ROLE DOES NOT FIT: ${row.kind} imported as '${row.role}'; its lookups read role ${row.wantedRole.map((r) => `'${r}'`).join(' or ')}.`);
+}
+say(`Ḥadīth collections imported: ${collections.map((c) => `${c.collection} (${c.entries})`).join(', ') || 'none'}`);
+writeJson('books.json', { imports, books: bookReport, hadithCollections: collections });
+
+// ------------------------------------------------------ finding the range
+
+const bookFiles = new Map(); // shamelaId -> parsed file, read when a case first needs it
+async function bookFor(shamelaId) {
+  if (!bookFiles.has(shamelaId)) {
+    const path = data.books.find((candidate) => basename(candidate).startsWith(`${shamelaId} `));
+    if (!path) throw new Error(`no export file for book ${shamelaId} in local-data/`);
+    bookFiles.set(shamelaId, await readBookFile(path));
+  }
+  return bookFiles.get(shamelaId);
+}
+
+function pageIndexOf(file, page) {
+  if (page === undefined || page === null) return null;
+  if (typeof page === 'number') return page;
+  const hit = [...file.pages.values()].find((meta) => meta.volume === (page.volume ?? meta.volume) && meta.printPage === page.page);
+  if (!hit) throw new Error(`no page with volume ${page.volume} and printed page ${page.page}`);
+  return hit.pageIndex;
+}
+
+/** Offsets of `phrase` in display text, harakāt and letter variants tolerated. */
+const locate = (text, phrase) => arabic.findInDisplayText(text, arabic.normalize(phrase));
+
+/** The first block from `from` on that holds `phrase`, with its offsets. */
+function findPhrase(blocks, phrase, from = 0, nth = 1) {
+  let seen = 0;
+  for (let index = from; index < blocks.length; index++) {
+    const hit = locate(blocks[index].text, phrase);
+    if (hit && ++seen === nth) return { index, start: hit[0], end: hit[1] };
+  }
+  return null;
+}
+
+function findCard(reference) {
+  if (!backup) throw new Error('the case names a card but there is no work backup');
+  const wanted = arabic.normalize(reference);
+  const hits = backup.cards.filter((card) => card.id === reference || arabic.normalize(card.sourceText ?? '').startsWith(wanted));
+  if (hits.length === 0) throw new Error(`no card in the work backup starts with «${reference}»`);
+  if (hits.length > 1) throw new Error(`${hits.length} cards in the work backup start with «${reference}»; use more words, or the card's id`);
+  return hits[0];
+}
+
+/** Where a case acts: the block range to select, and the old card if it names one. */
+async function rangeFor(entry) {
+  const file = await bookFor(entry.book);
+  if (entry.card) {
+    const card = findCard(entry.card);
+    return {
+      file, card, text: card.sourceText,
+      startBlockId: card.startBlockId, startOffset: card.startOffset, endBlockId: card.endBlockId, endOffset: card.endOffset,
+    };
+  }
+  const pageIndex = pageIndexOf(file, entry.page);
+  const blocks = pageIndex === null ? file.blocks : file.blocks.filter((block) => block.pageIndex === pageIndex);
+  if (blocks.length === 0) throw new Error(`page ${JSON.stringify(entry.page)} of book ${entry.book} has no blocks`);
+
+  if (entry.kind === 'hadith') {
+    const block = blocks.find((candidate) => candidate.hadithNumber !== null && arabic.parseArabicNumber(String(candidate.hadithNumber)) === Number(entry.number));
+    if (!block) throw new Error(`no block numbered ${entry.number}${pageIndex === null ? '' : ` on page ${pageIndex}`}`);
+    return { file, block, text: block.text, startBlockId: block.id, startOffset: 0, endBlockId: block.id, endOffset: block.text.length };
+  }
+
+  const wanted = entry.selection ?? entry.word ?? entry.name;
+  if (!wanted) throw new Error('the case names no card, selection, word, name or number');
+  const [head, tail] = wanted.split(/\s*…\s*/);
+  const first = findPhrase(blocks, head, 0, entry.occurrence ?? 1);
+  if (!first) throw new Error(`«${head}» was not found${pageIndex === null ? ' in the book' : ` on page ${pageIndex}`}`);
+  let last = first;
+  if (tail !== undefined) {
+    // The closing words, at or after the opening ones.
+    const sameBlock = locate(blocks[first.index].text.slice(first.start), tail);
+    last = sameBlock
+      ? { index: first.index, start: first.start + sameBlock[0], end: first.start + sameBlock[1] }
+      : findPhrase(blocks, tail, first.index + 1);
+    if (!last) throw new Error(`«${tail}» was not found after «${head}»`);
+  }
+  const startBlock = blocks[first.index];
+  const endBlock = blocks[last.index];
+  const text = startBlock === endBlock
+    ? startBlock.text.slice(first.start, last.end)
+    : [startBlock.text.slice(first.start), ...blocks.slice(first.index + 1, last.index).map((b) => b.text), endBlock.text.slice(0, last.end)].join('\n');
+  return { file, text, startBlockId: startBlock.id, startOffset: first.start, endBlockId: endBlock.id, endOffset: last.end };
+}
+
+// ------------------------------------------------------ driving the reader
+
+async function openAt(file, blockId) {
+  const block = file.blocks.find((candidate) => candidate.id === blockId);
+  if (!block) throw new Error(`block ${blockId} is not in the export of book ${file.book.shamelaId}; the card was made on a different import`);
+  // The reader restores this row once on mount (useReadingPosition), which is
+  // the app's own way to arrive at a block far into a virtualized book.
+  await withDb((db, all, count, write, row) => write('positions', (store) => store.put(row)),
+    { bookId: file.book.id, blockOrder: block.order, updatedAt: Date.now() });
+  await page.goto(`${base}#/read/${encodeURIComponent(file.book.id)}`);
+  await page.reload();
+  const target = page.locator(`[data-block-id="${blockId}"]`);
+  await target.waitFor({ state: 'attached', timeout: 120_000 });
+  // The reader is still arriving: it restores the position, measures rows and
+  // corrects the scroll several times (BlockList's settleOn), and each
+  // correction can remount the rows a selection was made in. So the page is
+  // left alone until it has stopped moving, the block is centred only if it is
+  // off screen, and it is left to stop again.
+  await stillPage();
+  const onScreen = await target.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    return rect.top >= 80 && rect.top <= window.innerHeight - 120;
+  }).catch(() => false);
+  if (!onScreen) {
+    await page.locator(`[data-block-id="${blockId}"]`).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await stillPage();
+  }
+  return target;
+}
+
+/** Wait until the page has not scrolled or changed height for a second. */
+async function stillPage(timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = '';
+  let same = 0;
+  while (Date.now() < deadline) {
+    const now = await page.evaluate(() => `${Math.round(window.scrollY)}/${document.documentElement.scrollHeight}`);
+    same = now === last ? same + 1 : 0;
+    if (same >= 4) return;
+    last = now;
+    await sleep(250);
+  }
+}
+
+async function select(range) {
+  // The marked names and verses arrive after the text does and re-render the
+  // block, which drops a selection made before them; so the selection is made
+  // again if the rail has not come up.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await selectOnce(range);
+      return;
+    } catch {
+      await sleep(1500);
+    }
+  }
+  // The range is set and the rail still is not up: the reader's own reading of
+  // the selection (Selection.toString, as selection.ts takes it) came back
+  // empty. Say what it saw, since that is the finding.
+  const seen = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+  throw new Error(
+    `the rail did not come up: the selection covers ${[...range.text].length} characters of the book, ` +
+      `and the reader read ${seen.trim() === '' ? 'nothing' : `only «${seen.trim().slice(0, 60)}»`} from it`,
+  );
+}
+
+async function selectOnce(range) {
+  await page.evaluate(({ from, fromOffset, to, toOffset }) => {
+    const position = (id, offset) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      if (!element) throw new Error(`block ${id} is not mounted`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let seen = 0;
+      while (walker.nextNode()) {
+        const length = walker.currentNode.textContent.length;
+        if (seen + length >= offset) return [walker.currentNode, offset - seen];
+        seen += length;
+      }
+      throw new Error(`offset ${offset} is past the end of ${id}`);
+    };
+    const [startNode, startOffset] = position(from, fromOffset);
+    const [endNode, endOffset] = position(to, toOffset);
+    window.getSelection().setBaseAndExtent(startNode, startOffset, endNode, endOffset);
+  }, { from: range.startBlockId, fromOffset: range.startOffset, to: range.endBlockId, toOffset: range.endOffset });
+  await page.waitForFunction(() =>
+    document.querySelector('[role="toolbar"][aria-label="Actions for the selected text"]')?.style.visibility === 'visible', null, { timeout: 5_000 });
+}
+
+/**
+ * A range that ends in another block needs that block mounted too. The list is
+ * virtualized, so a long card's last block may not be; scrolling to it and
+ * back keeps both within the overscan for the ranges cards really have.
+ */
+async function mountRange(range) {
+  if (range.startBlockId === range.endBlockId) return;
+  const end = page.locator(`[data-block-id="${range.endBlockId}"]`);
+  if ((await end.count()) === 0) {
+    await page.mouse.wheel(0, 1200);
+    await end.waitFor({ state: 'attached', timeout: 20_000 });
+  }
+}
+
+const railButton = (start) =>
+  page.getByRole('toolbar', { name: 'Actions for the selected text' }).getByRole('button', { name: new RegExp(`^${start}`) });
+
+/** The open sheet's text, once it has stopped changing and shows no spinner. */
+async function settledSheet(timeoutMs = 60_000) {
+  const dialog = page.locator('[role="dialog"]').last();
+  await dialog.waitFor({ timeout: 20_000 });
+  let last = '';
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    await sleep(700);
+    const text = (await dialog.innerText()).trim();
+    const waiting = /Looking it up…|Looking up…|Searching the imported works…|Reading the entry…|Finding it by its text/.test(text);
+    if (!waiting && text === last) return text;
+    if (Date.now() > deadline) return `${text}\n(the sheet had not settled after ${timeoutMs / 1000} s)`;
+    last = text;
+  }
+}
+
+const sameAnchor = (a, b) =>
+  a.startBlockId === b.startBlockId && a.startOffset === b.startOffset && a.endBlockId === b.endBlockId && a.endOffset === b.endOffset;
+
+/** The bars above the text: the translator's notice ("No … API key is set") among them. */
+const noticeText = () => page.evaluate(() => {
+  const header = document.querySelector('header');
+  const out = [];
+  for (const child of header?.parentElement?.children ?? []) {
+    if (child === header || child.querySelector('[data-block-id]') || child.matches('[role="toolbar"], [role="dialog"]')) continue;
+    const text = child.innerText?.trim();
+    if (text) out.push(text);
+  }
+  return out.join(' | ');
+});
+
+// ------------------------------------------------- pinning the profile
+
+const originalProfiles = await rowsOf('profiles');
+const originalSettings = (await rowsOf('settings')).find((row) => row.key === 'app') ?? null;
+
+/** Pin the case's profile, provider and model in the test browser's database. */
+async function pinProfile(entry, oldCard) {
+  const wantedId = entry.profile ?? oldCard?.profileId ?? originalSettings?.activeProfileId;
+  const profile = originalProfiles.find((row) => row.id === wantedId || row.name === wantedId) ?? originalProfiles[0];
+  const providerId = entry.provider ?? profile.providerId;
+  const model = entry.model
+    ?? (providerId === profile.providerId ? profile.model
+      : providerId === 'gemini' ? models.GEMINI_DEFAULT_MODEL : models.ANTHROPIC_DEFAULT_MODEL);
+  await withDb(async (db, all, count, write, { profiles, pinned, settings }) => {
+    await write('profiles', (store) => { for (const row of profiles) store.put(row.id === pinned.id ? pinned : row); });
+    await write('settings', (store) => store.put({ ...settings, key: 'app', activeProfileId: pinned.id, providerId: pinned.providerId }));
+  }, { profiles: originalProfiles, pinned: { ...profile, providerId, model }, settings: originalSettings ?? {} });
+  return { profileId: profile.id, profileName: profile.name, providerId, model: models.successorModel(model) };
+}
+
+// ------------------------------------------------------------- judging
+
+const fold = (text) => arabic.letterFold(arabic.normalize(text ?? ''));
+const lower = (text) => (text ?? '').toLowerCase();
+const words = (text) => (text ?? '').trim().split(/\s+/).filter(Boolean).length;
+
+/**
+ * Check a result against the case's `expected`. Every key is optional:
+ *
+ *   status            the card's status (default 'complete' when a card is made)
+ *   english           strings that must each appear in the card's English, or
+ *                     the sheet's text (case-insensitive)
+ *   notEnglish        strings that must not
+ *   text              strings that must each appear in the sheet as shown
+ *   root              (dictionary, meaning) the root the entry must be under
+ *   entry / person    (dictionary / biography) text the entry shown must hold
+ *   collection        (hadith) the collection's name as the sheet gives it
+ *   cites             (explain) titles of the reference works it must cite
+ *   wholeSelection    the text the reader took from the selection is all of
+ *                     the range selected: the card's Arabic, or for a lookup
+ *                     the selection the sheet names, lacks none of its letters
+ *   minCoverage       the least share of the selection that must come back
+ *   everyHadith       holds for every ḥadīth segment of the card:
+ *       withinSelection  its Arabic is words of the selection, not more
+ *       hasEnglish       it carries English
+ *       source           where that English came from ('hadith-json', …)
+ *       citedHasEnglish  a segment whose reference the app can read as one of
+ *                        the nine books and a number carries English
+ *       partNotWhole     a quotation of part of a ḥadīth does not carry the
+ *                        whole ḥadīth's English (the note «Quoted in part; this
+ *                        is the whole ḥadīth.» marks a segment that does)
+ *   segment           an object, or a list of them; each must match at least
+ *                     one segment: { type, source, reference, english, note,
+ *                     maxEnglishWords } (strings are "includes")
+ */
+function judge(expected, result) {
+  const failures = [];
+  const need = (ok, message) => { if (!ok) failures.push(message); };
+  const card = result.card ?? null;
+  const shown = result.sheet ?? '';
+  const english = card ? card.segments.map((segment) => segment.english).join('\n') : (result.explanation?.explanation ?? shown);
+
+  if (card) need(card.status === (expected.status ?? 'complete'), `the card is '${card.status}'${card.error ? `: ${card.error}` : ''}, expected '${expected.status ?? 'complete'}'`);
+  for (const text of [expected.english ?? []].flat()) need(lower(english).includes(lower(text)), `the English does not contain “${text}”`);
+  for (const text of [expected.notEnglish ?? []].flat()) need(!lower(english).includes(lower(text)), `the English contains “${text}”`);
+  for (const text of [expected.text ?? [], expected.entry ?? [], expected.person ?? [], expected.collection ?? []].flat()) {
+    need(fold(shown).includes(fold(text)) || lower(shown).includes(lower(text)), `the sheet does not show “${text}”`);
+  }
+  if (expected.root) {
+    const root = fold(expected.root).replace(/\s+/g, '');
+    need(fold(shown).replace(/\s+/g, '').includes(root) || fold(result.gloss?.root ?? '').replace(/\s+/g, '') === root,
+      `the root shown is not ${expected.root}`);
+  }
+  if (expected.cites) {
+    const cited = (result.explanation?.localSources ?? []).map((source) => fold(source.bookTitle));
+    for (const title of [expected.cites].flat()) need(cited.some((name) => name.includes(fold(title))), `it does not cite ${title}`);
+  }
+  if (expected.wholeSelection && result.selectedText !== undefined) {
+    const wanted = fold(result.selectedText).replace(/\s+/g, '');
+    const taken = fold(card ? card.sourceText : shown).replace(/\s+/g, '');
+    const complete = card ? taken.length >= wanted.length : taken.includes(wanted);
+    need(complete, card
+      ? `the card holds ${taken.length} letters of a selection of ${wanted.length}: marked text in the selection was left out`
+      : 'the sheet does not name the whole selection: part of it never reached the lookup');
+  }
+  if (expected.minCoverage !== undefined && card) need((card.coverage ?? 0) >= expected.minCoverage, `coverage is ${card.coverage}, below ${expected.minCoverage}`);
+
+  if (expected.everyHadith && card) {
+    const rule = expected.everyHadith;
+    const selection = fold(card.sourceText).replace(/\s+/g, '');
+    card.segments.forEach((segment, index) => {
+      if (segment.type !== 'hadith') return;
+      const where = `ḥadīth segment ${index + 1}`;
+      if (rule.withinSelection) need(selection.includes(fold(segment.arabic).replace(/\s+/g, '')), `${where}: its Arabic is not words of the selection (${words(segment.arabic)} words shown)`);
+      if (rule.hasEnglish) need((segment.english ?? '').trim() !== '', `${where}: no English (${segment.note ?? 'no note'})`);
+      if (rule.source) need(segment.source === rule.source, `${where}: source is ${segment.source ?? 'none'}, expected ${rule.source}`);
+      if (rule.citedHasEnglish && segment.reference && sunnah.parseHadithReferences(segment.reference).length > 0) {
+        need((segment.english ?? '').trim() !== '', `${where}: cites ${segment.reference.slice(0, 60)} and shows no English (${(segment.note ?? 'no note').slice(-150)})`);
+      }
+      if (rule.partNotWhole) {
+        need(!(segment.note ?? '').includes('this is the whole ḥadīth'),
+          `${where}: ${words(segment.arabic)} quoted word(s) carry the whole ḥadīth's English (${words(segment.english)} words)`);
+      }
+    });
+  }
+  for (const wanted of [expected.segment ?? []].flat()) {
+    const match = (card?.segments ?? []).some((segment) =>
+      (!wanted.type || segment.type === wanted.type) &&
+      (!wanted.source || segment.source === wanted.source) &&
+      (!wanted.reference || lower(segment.reference).includes(lower(wanted.reference))) &&
+      (!wanted.english || lower(segment.english).includes(lower(wanted.english))) &&
+      (!wanted.note || lower(segment.note).includes(lower(wanted.note))) &&
+      (wanted.maxEnglishWords === undefined || words(segment.english) <= wanted.maxEnglishWords));
+    need(match, `no segment matches ${JSON.stringify(wanted)}`);
+  }
+  return failures;
+}
+
+/** The old card beside the new one, in the terms a reader would compare them. */
+function compareCards(old, fresh) {
+  const outline = (card) => ({
+    provider: `${card.providerId}/${card.model}`,
+    status: card.status,
+    segments: card.segments.length,
+    types: card.segments.map((segment) => segment.type[0]).join(''),
+    coverage: card.coverage ?? null,
+    englishWords: words(card.segments.map((segment) => segment.english).join(' ')),
+    hadith: card.segments.filter((segment) => segment.type === 'hadith').map((segment) => ({
+      arabicWords: words(segment.arabic), englishWords: words(segment.english),
+      source: segment.source ?? null, reference: segment.reference ?? null, note: segment.note ?? null,
+    })),
+    quran: card.segments.filter((segment) => segment.type === 'quran').map((segment) => segment.reference ?? null),
+    costUsd: card.costUsd ?? null,
+  });
+  return {
+    // The app keeps a raw response only on a card whose reply failed to parse.
+    oldRawResponse: old.rawResponse ? 'stored on the card' : 'none stored: the app keeps the raw reply only when it failed to parse',
+    old: outline(old),
+    new: outline(fresh),
+  };
+}
+
+// ---------------------------------------------------- usage and its cost
+
+function usageOf(exchange) {
+  const body = exchange.response ?? '';
+  const events = [];
+  for (const line of body.split('\n')) {
+    if (!line.startsWith('data:')) continue;
+    try { events.push(JSON.parse(line.slice(5))); } catch { /* a keep-alive or a cut line */ }
+  }
+  if (events.length === 0) { try { events.push(JSON.parse(body)); } catch { /* not JSON */ } }
+  if (exchange.provider === 'anthropic') {
+    let model = null;
+    const usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    for (const event of events) {
+      const message = event.message ?? (event.type === 'message' ? event : null);
+      if (message) {
+        model = message.model ?? model;
+        usage.inputTokens = message.usage?.input_tokens ?? usage.inputTokens;
+        usage.cacheReadTokens = message.usage?.cache_read_input_tokens ?? usage.cacheReadTokens;
+        usage.cacheWriteTokens = message.usage?.cache_creation_input_tokens ?? usage.cacheWriteTokens;
+        usage.outputTokens = message.usage?.output_tokens ?? usage.outputTokens;
+      }
+      if (event.type === 'message_delta') usage.outputTokens = event.usage?.output_tokens ?? usage.outputTokens;
+    }
+    return { model, usage, costUsd: model ? models.costOf(model, usage) : null };
+  }
+  const last = events.filter((event) => event.usageMetadata).at(-1);
+  const meta = last?.usageMetadata ?? {};
+  return {
+    model: last?.modelVersion ?? /models\/([^:]+)/.exec(exchange.path)?.[1] ?? null,
+    usage: {
+      inputTokens: meta.promptTokenCount ?? 0,
+      outputTokens: (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0),
+      cacheReadTokens: meta.cachedContentTokenCount ?? 0,
+      cacheWriteTokens: 0,
+    },
+    // translation/models.ts prices no Gemini model: the app's Gemini path is
+    // the free tier, counted in requests.
+    costUsd: null,
+  };
+}
+
+// ------------------------------------------------- enriching again, free
+
+/**
+ * A stored card's ḥadīth segments through retrieval/enrich.ts once more, in
+ * the page, with the app's own storage and HTTP client and no sunnah.com key
+ * (the owner has none). The app's modules are imported from the dev server by
+ * the paths the app itself loads them from.
+ */
+async function enrichAgain(card) {
+  return page.evaluate(async ({ card }) => {
+    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }] = await Promise.all([
+      import('/src/retrieval/enrich.ts'),
+      import('/src/platform/storage/IdbStorageAdapter.ts'),
+      import('/src/platform/http/WebHttpClient.ts'),
+      import('/src/ui/reader/hadithScope.ts'),
+    ]);
+    const storage = new IdbStorageAdapter();
+    await storage.init();
+    const book = await storage.getBook(card.bookId);
+    const settings = await storage.getSettings();
+    // What the app added to the model's note, taken off again: its fixed
+    // sentences, and the two it composes.
+    const fixed = [
+      enrich.HADITH_UNAVAILABLE, enrich.HADITH_NEEDS_KEY, enrich.HADITH_IMPORT_ONLY, enrich.HADITH_BY_TEXT,
+      enrich.HADITH_QUOTED_IN_PART, enrich.HADITH_KEY_WOULD_HELP,
+    ];
+    const bare = (note) => {
+      let out = note ?? '';
+      for (const sentence of fixed) out = out.split(sentence).join('');
+      out = out.replace(/This text matches more than one ḥadīth[^.]*\. A model-generated translation is deliberately not substituted\./g, '');
+      out = out.replace(/The model cited [^.]*\./g, '');
+      return out.trim() || undefined;
+    };
+    const asReturned = card.segments
+      .map((segment, index) => ({ segment, index }))
+      .filter(({ segment }) => segment.type === 'hadith')
+      .map(({ segment, index }) => ({ index, segment: { type: 'hadith', arabic: segment.arabic, english: '', reference: segment.reference, note: bare(segment.note) } }));
+    const enriched = await enrich.enrichSegments(asReturned.map((item) => item.segment), {
+      http: new WebHttpClient(),
+      storage,
+      quran: { translationId: settings?.quranTranslationId, translationName: settings?.quranTranslationName },
+      sunnahApiKey: '',
+      hadithScope: book ? hadithScopeFor(book) : null,
+    });
+    const segments = card.segments.slice();
+    asReturned.forEach((item, position) => { segments[item.index] = enriched[position]; });
+    return { ...card, segments };
+  }, { card });
+}
+
+// -------------------------------------------------------------- one case
+
+async function runCase(entry) {
+  const result = { id: entry.id, kind: entry.kind, why: entry.why ?? null };
+  const isPaid = PAID_KINDS.has(entry.kind);
+  if (isPaid && NO_PAID) return { ...result, outcome: 'skipped', reason: '--no-paid' };
+  if (isPaid && paid.sent >= PAID_CAP) return { ...result, outcome: 'skipped', reason: `the run's cap of ${PAID_CAP} provider requests was reached` };
+
+  if (entry.kind === 'enrich') {
+    const old = findCard(entry.card);
+    const before = Date.now();
+    result.card = await enrichAgain(old);
+    result.seconds = Math.round((Date.now() - before) / 100) / 10;
+    result.comparison = compareCards(old, result.card);
+    const failures = judge(entry.expected ?? {}, result);
+    return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
+  }
+
+  const range = await rangeFor(entry);
+  result.selectedText = range.text;
+  result.selection = { words: words(range.text), startBlockId: range.startBlockId, endBlockId: range.endBlockId, opening: range.text.slice(0, 60) };
+
+  let pinned = null;
+  if (entry.kind === 'translate') pinned = await pinProfile(entry, range.card);
+  const needs = entry.kind === 'translate' ? pinned.providerId : entry.kind === 'meaning' || entry.kind === 'explain' ? 'anthropic' : null;
+  if (needs && needs !== 'offline' && !keys.values[needs]) {
+    return { ...result, outcome: 'skipped', reason: `no ${needs} key in local-data/keys.json` };
+  }
+  if (pinned) result.profile = pinned;
+
+  capture = [];
+  allowPaid = isPaid;
+  const before = Date.now();
+  try {
+    const target = await openAt(range.file, range.startBlockId);
+
+    if (entry.kind === 'hadith') {
+      const entity = target.locator('[data-entity-id][aria-label^="Ḥadīth"]').first();
+      await entity.waitFor({ state: 'attached', timeout: 180_000 });
+      result.entity = await entity.getAttribute('aria-label');
+      await entity.tap();
+      result.sheet = await settledSheet(90_000);
+    } else {
+      await mountRange(range);
+      await select(range);
+
+      if (entry.kind === 'translate') {
+        // The old card would answer from the cache; the test browser's copy
+        // goes (the backup file is only ever read) so the provider is asked.
+        const stale = (await rowsOf('cards')).filter((card) => sameAnchor(card, range));
+        await withDb((db, all, count, write, ids) => write('cards', (store) => { for (const id of ids) store.delete(id); }), stale.map((card) => card.id));
+        if (stale.length) { await page.reload(); await openAt(range.file, range.startBlockId); await mountRange(range); await select(range); }
+        await railButton('Translate').click();
+        const made = await waitFor('the new card', async () => {
+          const card = (await rowsOf('cards')).find((row) => sameAnchor(row, range) && row.createdAt >= before - 2000);
+          if (card) return { card };
+          const notice = await noticeText();
+          return /API key|could not|cannot|failed/i.test(notice) ? { notice } : null;
+        }, 8 * 60_000, 1000);
+        result.card = made.card ?? null;
+        result.notice = made.notice ?? null;
+        if (range.card && result.card) result.comparison = compareCards(range.card, result.card);
+      } else if (entry.kind === 'explain') {
+        const had = new Set((await rowsOf('explanationCards')).map((row) => row.id));
+        await railButton('Explain').click();
+        result.explanation = await waitFor('the explanation', async () =>
+          (await rowsOf('explanationCards')).find((row) => !had.has(row.id) && row.status !== 'loading') ?? null, 10 * 60_000, 1500);
+      } else if (entry.kind === 'meaning') {
+        await railButton('Meaning').click();
+        result.sheet = await settledSheet(120_000);
+        result.gloss = (await rowsOf('wordGlosses')).find((row) => row.createdAt >= before - 2000) ?? null;
+      } else if (entry.kind === 'dictionary') {
+        await railButton('Dictionary').click();
+        result.sheet = await settledSheet();
+      } else if (entry.kind === 'biography') {
+        const button = railButton('Biography');
+        if ((await button.count()) === 0) throw new Error('the rail offers no Biography for this selection (more than five words?)');
+        await button.click();
+        result.sheet = await settledSheet();
+      } else {
+        throw new Error(`unknown kind '${entry.kind}'`);
+      }
+    }
+    await sleep(600);
+  } finally {
+    allowPaid = false;
+    result.seconds = Math.round((Date.now() - before) / 100) / 10;
+    await Promise.race([Promise.all(capture.map((exchange) => exchange.done)), sleep(15_000)]);
+    const exchanges = capture.map(({ done, ...rest }) => ({ ...rest, ...usageOf(rest) }));
+    capture = null;
+    result.requests = exchanges.map(({ provider, model, status, ms, usage, costUsd }) => ({ provider, model, status, ms, usage, costUsd }));
+    if (exchanges.length) writeJson(`${entry.id}.raw.json`, exchanges);
+    await page.screenshot({ path: join(outDir, `${entry.id}.png`) }).catch(() => {});
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+
+  const failures = judge(entry.expected ?? {}, result);
+  return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
+}
+
+// ----------------------------------------------------------------- the run
+
+say(`\nCases${NO_PAID ? ' (local lookups only)' : ''}`);
+const results = [];
+try {
+  for (const entry of cases) {
+    let result;
+    try {
+      result = await runCase(entry);
+    } catch (error) {
+      result = { id: entry.id, kind: entry.kind, outcome: 'fail', failures: [`did not run to its end: ${String(error?.message ?? error).split('\n')[0]}`] };
+    }
+    if (result.outcome === 'fail' && entry.explained) result.explained = entry.explained;
+    results.push(result);
+    writeJson(`${entry.id}.json`, { case: entry, result });
+    const cost = (result.requests ?? []).reduce((sum, request) => sum + (request.costUsd ?? 0), 0);
+    const calls = result.requests?.length ? `, ${result.requests.length} request(s)${cost ? `, $${cost.toFixed(4)}` : ''}` : '';
+    const label = result.outcome === 'pass' ? 'PASS' : result.outcome === 'skipped' ? 'SKIP' : result.explained ? 'FAIL (explained)' : 'FAIL';
+    say(`  ${label.padEnd(16)} ${entry.id}  [${entry.kind}${result.seconds ? `, ${result.seconds} s` : ''}${calls}]`);
+    if (result.reason) say(`      ${result.reason}`);
+    for (const failure of result.failures ?? []) say(`      ${failure}`);
+    if (result.explained) say(`      explained: ${result.explained}`);
+  }
+} finally {
+  // The keys leave the browser with the run, also from a kept profile.
+  await page.evaluate((names) => { for (const name of names) localStorage.removeItem(name); }, Object.values(storageNames)).catch(() => {});
+  await context.close().catch(() => {});
+  await browser?.close().catch(() => {});
+  await server.close().catch(() => {});
+}
+
+// ---------------------------------------------------------------- summary
+
+const requests = results.flatMap((result) => result.requests ?? []);
+const claudeCost = requests.filter((r) => r.provider === 'anthropic').reduce((sum, r) => sum + (r.costUsd ?? 0), 0);
+const geminiTokens = requests.filter((r) => r.provider === 'gemini').reduce((sum, r) => sum + (r.usage?.inputTokens ?? 0) + (r.usage?.outputTokens ?? 0), 0);
+const count = (outcome) => results.filter((result) => result.outcome === outcome).length;
+const unexplained = results.filter((result) => result.outcome === 'fail' && !result.explained);
+const summary = {
+  at: new Date(started).toISOString(),
+  seconds: Math.round((Date.now() - started) / 1000),
+  passed: count('pass'), failed: count('fail'), failedUnexplained: unexplained.length, skipped: count('skipped'),
+  paid: {
+    cap: PAID_CAP, requestsSent: paid.sent, requestsRefusedAtTheCap: paid.refused, byProvider: paid.byProvider,
+    claudeUsd: Number(claudeCost.toFixed(4)),
+    geminiTokens,
+    geminiNote: 'translation/models.ts prices no Gemini model (the free tier is counted in requests), so no dollar figure is given for Gemini.',
+  },
+  pageErrors: pageLog.slice(0, 50),
+  results: results.map(({ id, kind, outcome, failures, reason, explained, seconds }) => ({ id, kind, outcome, failures, reason, explained, seconds })),
+};
+writeJson('summary.json', summary);
+assertNoKeyIn(outDir, keys);
+
+say(`\n${summary.passed} passed, ${summary.failed} failed${summary.failed ? ` (${summary.failed - unexplained.length} explained)` : ''}, ${summary.skipped} skipped, in ${summary.seconds} s`);
+say(`Provider requests: ${paid.sent} of ${PAID_CAP} allowed (Gemini ${paid.byProvider.gemini}, Claude ${paid.byProvider.anthropic})${paid.refused ? `, ${paid.refused} refused` : ''}`);
+say(`Cost of this run: Claude $${claudeCost.toFixed(4)}; Gemini ${paid.byProvider.gemini} request(s), ${geminiTokens.toLocaleString()} tokens (free tier, not priced in models.ts)`);
+if (pageLog.length) say(`Page errors: ${pageLog.length} (first: ${pageLog[0].slice(0, 160)})`);
+say(`Results: ${outDir}`);
+process.exit(unexplained.length ? 1 : 0);

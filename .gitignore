@@ -96,6 +96,16 @@ node_modules/
 # Share links, which carry the keys. Never committed, to this or any repo.
 /share-links/
 
+# --- The local reproduction harness's data -------------------------------------
+# /local-data/  what `npm run repro` reads and writes on the owner's PC: the
+#             work backup exported from the deployed app (every card, mark and
+#             glossary term), whole-book export files (copyrighted book text),
+#             keys.json (the owner's real Gemini and Anthropic keys), and
+#             results/ (raw provider responses and screenshots of real pages).
+#             Nothing in it may reach this public repository. Anchored, per the
+#             note at the top.
+/local-data/
+
 # --- Personal work ----------------------------------------------------------
 # The glossary is authored terminology, not source. Delete these two lines if
 # you would rather version it.
