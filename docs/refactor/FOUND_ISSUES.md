@@ -1921,7 +1921,8 @@ are worth offering is the owner's call. The harness keeps the case
 **Fixed on `claude/repro-harness`** (commits "100."), checked by H, which
 reproduced it first on synthetic text (nine expectations; before the fix the
 two that say one matn under two chains is one family, and is found as one,
-failed). **Needs the owner's word before it merges:** it changes what counts
+failed). **The owner approved it on 2026-11-27** (DECISIONS, "Answered for the
+reproduction harness"), which it needed: it changes what counts
 as one ḥadīth, which `docs/plans/hadith-text-matching.md` Design 3.4 and
 `docs/plans/hadith-short-quote.md` Design 3 define, both approved, as
 `agreement` of the whole texts either way. It does not touch the answer of
