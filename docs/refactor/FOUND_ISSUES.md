@@ -1895,3 +1895,19 @@ The rail now counts the words `foldName` keeps, which are the words that will
 be looked up. A selection that is only an honorific has none and is offered no
 lookup. A phrase of more than five words with an honorific inside it can now
 count as five; the lookup then finds nothing, as it does for any phrase.
+
+## 99. No root candidate for a wāw assimilated into a yāʾ (2026-11-27, measured)
+
+Found by the reproduction harness, on «بالنيات» in the first ḥadīth of book
+9260, once 97 let a word inside a ḥadīth be selected. The Dictionary sheet
+opens on (ن ي ء) and offers ب ي ت, ب ن ي, ب ل ي and others; (ن و ي), which
+al-Miṣbāḥ has, is not among them. `rootCandidates` (`dictionary/roots.ts`)
+strips «ب» and «ال», reduces «نيات» to three letters by dropping an augment,
+and makes weak variants only where a radical was written as alif
+(`weakVariants`: ء in second or third place becomes و or ي). In نِيّة the wāw
+of the root is assimilated into the yāʾ and the doubling is a mark that
+`normalize` removes, so no letter of the word points to it. The same holds for
+سيّد (س و د) and ميّت (م و ت). Pre-existing. Left unfixed: a rule that offers
+C-و-ي for such stems adds candidates to every word of that shape, and which
+are worth offering is the owner's call. The harness keeps the case
+(`word-assimilated-root`) as an explained failure.

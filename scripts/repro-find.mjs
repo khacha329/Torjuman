@@ -234,10 +234,17 @@ if (!riyad) {
   // Marked text. A verse, a ḥadīth and a marked name are each rendered in a
   // span of their own; a selection inside one paragraph takes its text from
   // the browser's selection, so these ask whether that text arrives whole.
-  const matn = file.blocks.find((block) => block.type === 'hadith_matn' && block.hadithNumber !== null && arabic.findInDisplayText(block.text, arabic.normalize('بالنيات')));
-  propose({ id: 'word-in-matn-dictionary', kind: 'dictionary', word: 'بالنيات', expected: { root: 'ن و ي', wholeSelection: true },
+  const matn = file.blocks.find((block) => block.type === 'hadith_matn' && block.hadithNumber !== null && arabic.findInDisplayText(block.text, arabic.normalize('الأعمال بالنيات')));
+  propose({ id: 'word-in-matn-dictionary', kind: 'dictionary', word: 'الأعمال', expected: { root: 'ع م ل' },
     why: 'A word inside a numbered ḥadīth, which is marked text from its first word to its last.' },
-  matn ? { block: matn, written: 'بالنيات' } : null, 'a word inside a ḥadīth’s matn');
+  matn ? { block: matn, written: 'الأعمال' } : null, 'a word inside a ḥadīth’s matn');
+  // The next word of the same ḥadīth: نيّات, whose root's wāw is assimilated
+  // into the yāʾ (ن و ي). The app derives no such candidate (FOUND_ISSUES 99,
+  // left for the owner), so the case is kept and explained rather than dropped.
+  propose({ id: 'word-assimilated-root', kind: 'dictionary', word: 'بالنيات', expected: { root: 'ن و ي' },
+    explained: 'FOUND_ISSUES 99: the root candidates have no rule for a wāw assimilated into a yāʾ (نيّة from ن و ي), so the sheet opens on ن ي ء. Recorded, not fixed: the owner decides.',
+    why: 'A word whose root cannot be read off its letters.' },
+  matn ? { block: matn, written: 'بالنيات' } : null, 'a word with an assimilated weak radical');
 
   const withVerse = file.blocks.find((block) => block.type === 'sharh' && block.text.length < 700
     && block.spans.some((span) => span.kind === 'quran' && span.start > 40 && span.end < block.text.length - 40));
