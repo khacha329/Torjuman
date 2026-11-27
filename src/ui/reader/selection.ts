@@ -127,9 +127,11 @@ function storedText(
  * الخطاب رضي الله عنه» is three words of name and three of honorific, six in
  * all, so the commonest way a name appears was one word too long to be
  * offered a lookup, while «رضي الله عنه» on its own, three words and no name,
- * was offered one (FOUND_ISSUES 98; check S). `foldName` is what the lookup
- * itself searches with (biography/service.ts), so the rail counts exactly the
- * words that will be looked up.
+ * was offered one (FOUND_ISSUES 98; check S). `foldName` is the fold the
+ * lookup's own `foldQuery` is built on (biography/names.ts; that one also drops
+ * a death date and a leading number), so the rail counts the words that will
+ * be looked up. Only a selection short enough to be a name is folded at all:
+ * this runs on every debounced selectionchange, a many-paragraph one included.
  */
 export const NAME_MAX_WORDS = 5;
 
@@ -190,7 +192,7 @@ export function peekSelection(): SelectionPeek {
   const text = selection.toString().trim();
   if (text === '') return NO_SELECTION;
 
-  const words = nameWords(text);
+  const words = text.length <= 120 ? nameWords(text) : 0;
 
   return {
     active: true,

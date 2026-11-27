@@ -1866,16 +1866,20 @@ unselectable text out:
   `anchor.sourceText`).
 
 A selection over several blocks was never affected: its text comes from the
-stored blocks. All 171 of the owner's hand-selected cards in 9260 span several
-blocks, and his ten single-block cards are whole blocks from Translate all and
-"Translate the surrounding passage", which never read a selection; none of the
-ten is short of its range.
+stored blocks. None of the owner's cards is short of its range: every card he
+made by selecting spans several blocks, and his single-block cards are whole
+blocks from Translate all and "Translate the surrounding passage", which never
+read a selection.
 
 The fix is one CSS rule, `[data-block-id] [data-entity-id] { user-select:
 text }`. `BlockText`'s comment already said that selection over and across
 entities has to keep working. Not checked, because only the tablet can show
-it: that a long press on a marked name now starts a native selection, and that
-a tap on one still opens its sheet.
+it: that a long press on a marked name, a verse or a numbered ḥadīth now
+starts a native selection (and whether Android's own action bar then appears
+where it could not before), that a tap on one still opens its sheet, and what
+a tap on one does while a selection is already up. In Chromium a touch tap
+still opens the sheet (the harness's `hadith` case on the real book, and check
+R's click on a verse). U was not run for this change.
 
 ## 98. The rail counts a name's honorific among its words (2026-11-27, measured)
 
