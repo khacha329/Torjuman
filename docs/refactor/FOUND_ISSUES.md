@@ -1876,3 +1876,22 @@ text }`. `BlockText`'s comment already said that selection over and across
 entities has to keep working. Not checked, because only the tablet can show
 it: that a long press on a marked name now starts a native selection, and that
 a tap on one still opens its sheet.
+
+## 98. The rail counts a name's honorific among its words (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "98."), checked by S, which
+reproduced it first (four cases on a block that names a person).
+
+Found by the reproduction harness once 97 let a marked name be selected at
+all. The rail offers Biography for a selection of one to five words
+(`NAME_MAX_WORDS`, `ui/reader/selection.ts`), counted on the raw selection.
+This kind of book writes a name with its honorific after it, and a touch
+selection usually takes both: «عمر بن الخطاب رضي الله عنه» is six words, so no
+Biography was offered for it, while «رضي الله عنه» alone, three words and no
+name, was offered one. The lookup itself already drops the honorific
+(`foldName`, `retrieval/narrator.ts`).
+
+The rail now counts the words `foldName` keeps, which are the words that will
+be looked up. A selection that is only an honorific has none and is offered no
+lookup. A phrase of more than five words with an honorific inside it can now
+count as five; the lookup then finds nothing, as it does for any phrase.

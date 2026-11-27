@@ -1,3 +1,4 @@
+import { foldName } from '../../retrieval/narrator';
 import type { Block } from '../../types';
 
 // Resolving a browser selection to block anchors.
@@ -120,8 +121,22 @@ function storedText(
  * A name in this text runs from one word («عمر») to about five («أبو حفص عمر
  * بن الخطاب»). Past that it is a phrase, and offering to look it up in a
  * biographical dictionary would be an affordance that can only ever fail.
+ *
+ * The words counted are the name's own. This text writes a name with its
+ * honorific after it, and a touch selection usually takes both: «عمر بن
+ * الخطاب رضي الله عنه» is three words of name and three of honorific, six in
+ * all, so the commonest way a name appears was one word too long to be
+ * offered a lookup, while «رضي الله عنه» on its own, three words and no name,
+ * was offered one (FOUND_ISSUES 98; check S). `foldName` is what the lookup
+ * itself searches with (biography/service.ts), so the rail counts exactly the
+ * words that will be looked up.
  */
 export const NAME_MAX_WORDS = 5;
+
+/** How many words of a selection are a name's, its honorific left out. */
+function nameWords(text: string): number {
+  return foldName(text).split(/\s+/).filter(Boolean).length;
+}
 
 export interface SelectionPeek {
   active: boolean;
@@ -175,7 +190,7 @@ export function peekSelection(): SelectionPeek {
   const text = selection.toString().trim();
   if (text === '') return NO_SELECTION;
 
-  const words = text.split(/\s+/).filter(Boolean).length;
+  const words = nameWords(text);
 
   return {
     active: true,

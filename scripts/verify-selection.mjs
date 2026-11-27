@@ -46,12 +46,21 @@ function check(label, actual, expected) {
   );
 }
 
+// One block names a person with the honorific after the name, as this kind of
+// book does and as a touch selection usually takes it: three words of name,
+// three of honorific. The rail offers Biography for up to five words
+// (NAME_MAX_WORDS) and counted the honorific among them, so the commonest way
+// a name is written was a word too long to look up (FOUND_ISSUES 98).
+const NAME_BLOCK = 11;
+const NAME = 'عمر بن الخطاب';
+const HONORIFIC = 'رضي الله عنه';
+
 /** Distinct Arabic per block, long enough that each one wraps over lines. */
 function textOf(index) {
-  return (
+  const text =
     `الفقرة ${index}: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى، ` +
-    `فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله — نهاية ${index}.`
-  );
+    `فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله — نهاية ${index}.`;
+  return index === NAME_BLOCK ? `${text} رواه ${NAME} ${HONORIFIC} في خطبته.` : text;
 }
 const blockId = (index) => `${BOOK}:p1:${index}`;
 
@@ -405,6 +414,20 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await select(page, blockId(MARKED_BLOCK), MARKED_START, blockId(MARKED_BLOCK), MARKED_END);
   const only = await translateAndRead(page);
   check('a selection of marked text alone brings the rail up, with those words', only?.sourceText ?? null, MARKED_WORDS);
+
+  // ---- a name is offered Biography with its honorific attached -------------
+  const offersBiography = async (phrase) => {
+    const at = textOf(NAME_BLOCK).indexOf(phrase);
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await select(page, blockId(NAME_BLOCK), at, blockId(NAME_BLOCK), at + phrase.length);
+    await page.waitForTimeout(300); // the rail follows a debounced selectionchange
+    return (await page.getByRole('button', { name: /^Biography/ }).count()) === 1;
+  };
+  check('the rail offers Biography for a name', await offersBiography(NAME), true);
+  check('  and for the name with its honorific, six words in all', await offersBiography(`${NAME} ${HONORIFIC}`), true);
+  check('  but not for the honorific alone', await offersBiography(HONORIFIC), false);
+  check('  nor for six words that are not a name', await offersBiography('وإنما لكل امرئ ما نوى، فمن'), false);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
 
   await context.close();
 }
