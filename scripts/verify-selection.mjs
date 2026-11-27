@@ -55,6 +55,19 @@ function textOf(index) {
 }
 const blockId = (index) => `${BOOK}:p1:${index}`;
 
+// One block carries marked text: an entity, as a detected verse, ḥadīth or
+// name is. BlockText renders an entity in a span of its own with
+// role="button", and index.css made every [role='button'] unselectable, so
+// the browser left those words out of Selection.toString() — which is where a
+// selection inside one block takes its text (readSelection). Found on the
+// owner's book by the reproduction harness (FOUND_ISSUES 97): a marked name
+// selected for Biography gave the rail nothing to show, and a name selected
+// with «رضي الله عنه» after it was looked up as «رضي الله عنه» alone.
+const MARKED_BLOCK = 9;
+const MARKED_WORDS = 'الأعمال بالنيات';
+const MARKED_START = textOf(MARKED_BLOCK).indexOf(MARKED_WORDS);
+const MARKED_END = MARKED_START + MARKED_WORDS.length;
+
 /** What a selection from (start, offset) to (end, offset) must yield. */
 function expectedText(start, startOffset, end, endOffset) {
   if (start === end) return textOf(start).slice(startOffset, endOffset);
@@ -66,7 +79,7 @@ function expectedText(start, startOffset, end, endOffset) {
 
 async function seed(page) {
   await page.evaluate(
-    async ({ book, count, texts }) => {
+    async ({ book, count, texts, marked }) => {
       const db = await new Promise((resolve, reject) => {
         const request = indexedDB.open('shamela-reader');
         request.onsuccess = () => resolve(request.result);
@@ -83,7 +96,12 @@ async function seed(page) {
         id: book, shamelaId: 424242, title: 'كتاب الاختبار', author: '', publisher: '', edition: '',
         volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 1,
         importStatus: 'complete', totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null,
+        // The size of the name index the entities were built against: none is
+        // imported here, so 0 says they are current and the reader keeps the
+        // one written below instead of detecting afresh (as checks U and P do).
+        nameIndexSize: 0,
       }]);
+      await put('entities', [marked]);
       await put('pages', [{ id: `${book}:p1`, bookId: book, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 }]);
       await put('blocks', Array.from({ length: count }, (_, i) => ({
         id: `${book}:p1:${i}`, bookId: book, pageId: `${book}:p1`, order: i, type: 'body',
@@ -92,7 +110,14 @@ async function seed(page) {
       })));
       db.close();
     },
-    { book: BOOK, count: BLOCKS, texts: Array.from({ length: BLOCKS }, (_, i) => textOf(i)) },
+    {
+      book: BOOK, count: BLOCKS, texts: Array.from({ length: BLOCKS }, (_, i) => textOf(i)),
+      marked: {
+        id: 'entity-marked', bookId: BOOK, startBlockId: blockId(MARKED_BLOCK), startOffset: MARKED_START,
+        endBlockId: blockId(MARKED_BLOCK), endOffset: MARKED_END, type: 'person', reference: MARKED_WORDS,
+        label: MARKED_WORDS, matchQuality: 'exact', detectedAt: 1,
+      },
+    },
   );
 }
 
@@ -363,6 +388,23 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await select(page, blockId(7), 3, blockId(7), 20);
   const single = await translateAndRead(page);
   check('a selection inside one block reads as before', single?.sourceText ?? null, expectedText(7, 3, 7, 20));
+
+  // ---- marked text is part of a selection ---------------------------------
+  check('the marked words are rendered as marked text',
+    await page.locator(`[data-block-id="${blockId(MARKED_BLOCK)}"] [data-entity-id="entity-marked"]`).textContent().catch(() => null),
+    MARKED_WORDS);
+  await clearCards(page);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await select(page, blockId(MARKED_BLOCK), MARKED_START - 6, blockId(MARKED_BLOCK), MARKED_END + 8);
+  const across = await translateAndRead(page);
+  check('a selection across marked text keeps its words', across?.sourceText ?? null,
+    expectedText(MARKED_BLOCK, MARKED_START - 6, MARKED_BLOCK, MARKED_END + 8));
+
+  await clearCards(page);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await select(page, blockId(MARKED_BLOCK), MARKED_START, blockId(MARKED_BLOCK), MARKED_END);
+  const only = await translateAndRead(page);
+  check('a selection of marked text alone brings the rail up, with those words', only?.sourceText ?? null, MARKED_WORDS);
 
   await context.close();
 }

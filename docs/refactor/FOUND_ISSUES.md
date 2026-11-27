@@ -1835,3 +1835,44 @@ hamza fold only at a word's start. Not measured. Pre-existing. Left unfixed.
 Lane B3 wrote 85–96 as 76–87 on its branch and renumbered them after lanes C
 and A2 merged their 76–84 (+9: 76→85 … 87→96). Its commit messages before the
 renumbering use the old numbers.
+
+## 97. Marked text cannot be selected, and a selection across it loses it (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "97."), checked by S, which
+reproduced it first: three new cases, and its existing «dragged across ~180
+blocks» case, which failed as soon as one of those blocks carried an entity.
+
+Found by the reproduction harness (`npm run repro`) on the owner's own copy of
+book 9260, with the starter case "a name with «رضي الله عنه» attached".
+`BlockText` renders every detected verse, ḥadīth, narrator and name in a span
+with `role="button"`, and `index.css` made every `[role='button']`
+`user-select: none`. The paragraph around it is `user-select: text`, but the
+property is not inherited past an element that sets it. Measured in Chromium at
+960×600 touch on the real book: a paragraph of 254 characters with one marked
+name gave a selection of 234, a paragraph with a verse 134 of 153, and a
+numbered ḥadīth's matn, which is marked from end to end, 0 of 213.
+
+What that did. `peekSelection` and, for a selection inside one block,
+`readSelection` take the text from `Selection.toString()`, which leaves
+unselectable text out:
+
+- a marked name selected for Biography gave an empty text, so the rail never
+  came up;
+- «عمر بن الخطاب رضي الله عنه», the name marked, was looked up as «رضي الله
+  عنه» alone ("No entry for رضي الله عنه");
+- no word inside a numbered ḥadīth could be given to Dictionary or Meaning;
+- a passage selected inside one paragraph around a verse would be stored, and
+  sent to the provider, without the verse (`translationRequestFor` sends
+  `anchor.sourceText`).
+
+A selection over several blocks was never affected: its text comes from the
+stored blocks. All 171 of the owner's hand-selected cards in 9260 span several
+blocks, and his ten single-block cards are whole blocks from Translate all and
+"Translate the surrounding passage", which never read a selection; none of the
+ten is short of its range.
+
+The fix is one CSS rule, `[data-block-id] [data-entity-id] { user-select:
+text }`. `BlockText`'s comment already said that selection over and across
+entities has to keep working. Not checked, because only the tablet can show
+it: that a long press on a marked name now starts a native selection, and that
+a tap on one still opens its sheet.
