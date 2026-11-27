@@ -20,7 +20,7 @@
 //     is on disk besides keys.json is the test browser's own profile while a
 //     run lasts: see "Where the keys are" in repro.mjs.
 //   * The dev server must not serve the folder: vite.config.ts denies
-//     local-data/ (FOUND_ISSUES 101).
+//     local-data/ (FOUND_ISSUES 107).
 //   * Arabic text is compared with the app's own lib/arabic.ts, loaded through
 //     the Vite server (`ssrLoadModule`), never with a regex written here
 //     (CLAUDE.md, Style).

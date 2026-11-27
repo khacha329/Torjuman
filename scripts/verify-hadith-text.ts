@@ -460,7 +460,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
 {
   // One ḥadīth in two collections, each under its own chain of narrators and
   // worded a little differently: Riyāḍ 53 and Muslim's copy of it on the
-  // owner's data (FOUND_ISSUES 100), where a quotation both hold came back as
+  // owner's data (FOUND_ISSUES 106), where a quotation both hold came back as
   // "matches more than one ḥadīth". Each entry is about half chain, so half of
   // the ten shingles `agreement` samples across an entry fall in a chain the
   // other entry does not have, and the two never reached MIN_AGREEMENT as

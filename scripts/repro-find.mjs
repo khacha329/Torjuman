@@ -241,10 +241,10 @@ if (!riyad) {
     why: 'A word inside a numbered ḥadīth, which is marked text from its first word to its last.' },
   matn ? { block: matn, written: 'الأعمال' } : null, 'a word inside a ḥadīth’s matn');
   // The next word of the same ḥadīth: نيّات, whose root's wāw is assimilated
-  // into the yāʾ (ن و ي). The app derives no such candidate (FOUND_ISSUES 99,
+  // into the yāʾ (ن و ي). The app derives no such candidate (FOUND_ISSUES 105,
   // left for the owner), so the case is kept and explained rather than dropped.
   propose({ id: 'word-assimilated-root', kind: 'dictionary', word: 'بالنيات', expected: { root: 'ن و ي' },
-    explained: 'FOUND_ISSUES 99: the root candidates have no rule for a wāw assimilated into a yāʾ (نيّة from ن و ي), so the sheet opens on ن ي ء. Recorded, not fixed: the owner decides.',
+    explained: 'FOUND_ISSUES 105: the root candidates have no rule for a wāw assimilated into a yāʾ (نيّة from ن و ي), so the sheet opens on ن ي ء. Recorded, not fixed: the owner decides.',
     why: 'A word whose root cannot be read off its letters.' },
   matn ? { block: matn, written: 'بالنيات' } : null, 'a word with an assimilated weak radical');
 

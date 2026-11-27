@@ -50,7 +50,7 @@ function check(label, actual, expected) {
 // book does and as a touch selection usually takes it: three words of name,
 // three of honorific. The rail offers Biography for up to five words
 // (NAME_MAX_WORDS) and counted the honorific among them, so the commonest way
-// a name is written was a word too long to look up (FOUND_ISSUES 98).
+// a name is written was a word too long to look up (FOUND_ISSUES 104).
 const NAME_BLOCK = 11;
 const NAME = 'عمر بن الخطاب';
 const HONORIFIC = 'رضي الله عنه';
@@ -69,7 +69,7 @@ const blockId = (index) => `${BOOK}:p1:${index}`;
 // role="button", and index.css made every [role='button'] unselectable, so
 // the browser left those words out of Selection.toString() — which is where a
 // selection inside one block takes its text (readSelection). Found on the
-// owner's book by the reproduction harness (FOUND_ISSUES 97): a marked name
+// owner's book by the reproduction harness (FOUND_ISSUES 103): a marked name
 // selected for Biography gave the rail nothing to show, and a name selected
 // with «رضي الله عنه» after it was looked up as «رضي الله عنه» alone.
 const MARKED_BLOCK = 9;

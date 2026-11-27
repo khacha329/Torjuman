@@ -41,7 +41,7 @@ import { agreement, agrees, NEIGHBOUR_WINDOW } from './hadithJson';
 // matn often appears in Bukhārī, Muslim and the Sunan alike. Those are the
 // same ḥadīth, not an ambiguity: candidates whose own Arabic agrees (the same
 // `agreement` the number path uses), as wholes or as matns once each one's
-// chain is left out (`sameFamily`; the second since FOUND_ISSUES 100), are one
+// chain is left out (`sameFamily`; the second since FOUND_ISSUES 106), are one
 // *family*. Two families that cover
 // the same words of the query equally well are a real ambiguity, and nothing
 // is chosen — showing the English of the wrong ḥadīth under a matn is far
@@ -680,7 +680,7 @@ function matnPastChain(arabic: string): string {
  * entries carry a chain, the shingles that fall in it are another man's
  * teachers and can never be found in the other entry, so two copies of one
  * matn fell short of MIN_AGREEMENT for the length of their chains, not for any
- * difference in what was said. Measured on the owner's data (FOUND_ISSUES 100):
+ * difference in what was said. Measured on the owner's data (FOUND_ISSUES 106):
  * Riyāḍ 53 against Muslim's copy agreed on 5 of 10 as wholes and 8 of 10 as
  * matns, Riyāḍ 189 against Bukhārī's 4 and then 6, and a quotation both hold
  * was refused as "matches more than one ḥadīth". The one measured pair of

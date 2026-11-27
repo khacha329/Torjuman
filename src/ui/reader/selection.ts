@@ -127,7 +127,7 @@ function storedText(
  * الخطاب رضي الله عنه» is three words of name and three of honorific, six in
  * all, so the commonest way a name appears was one word too long to be
  * offered a lookup, while «رضي الله عنه» on its own, three words and no name,
- * was offered one (FOUND_ISSUES 98; check S). `foldName` is the fold the
+ * was offered one (FOUND_ISSUES 104; check S). `foldName` is the fold the
  * lookup's own `foldQuery` is built on (biography/names.ts; that one also drops
  * a death date and a leading number), so the rail counts the words that will
  * be looked up. Only a selection short enough to be a name is folded at all:

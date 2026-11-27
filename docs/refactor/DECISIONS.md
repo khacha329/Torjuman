@@ -238,14 +238,15 @@ approved definition.
 - **Where the fixes go.** The owner asked for the harness and for what it
   finds to be fixed on its own branch, one bug per commit, each with a
   permanent check ("FIX, branch claude/repro-harness, one bug per commit").
-  So 97, 98, 100 and 101 are fixed there, though 97 and 98 touch the reader's
-  files and 100 the ḥadīth matcher's, and the case list was approved before
+  So 103, 104, 106 and 107 are fixed there, though 103 and 104 touch the reader's
+  files and 106 the ḥadīth matcher's, and the case list was approved before
   any fix ("Approve the list").
-- **100. What one ḥadīth is.** Keep the fix ("keep fix 100"): two entries
+- **106. What one ḥadīth is.** Keep the fix ("keep fix 100", its number
+  before lane B2 merged): two entries
   are one family when their Arabic agrees as wholes, as
   `docs/plans/hadith-text-matching.md` Design 3.4 and
   `docs/plans/hadith-short-quote.md` Design 3 define it, or when their matns
   agree with each one's chain of narrators left out, each matn at least
   thirteen words. Asked after the review, with the re-measurement in
-  FOUND_ISSUES 100 before him. The answer of 2026-11-22 stands: a number
+  FOUND_ISSUES 106 before him. The answer of 2026-11-22 stands: a number
   never chooses between two families.

@@ -158,7 +158,7 @@ pre {
    so «عمر بن الخطاب رضي الله عنه» reached Biography as «رضي الله عنه», a word
    inside a numbered ḥadīth could not be looked up at all, and a passage
    selected around a verse would have been sent without the verse
-   (FOUND_ISSUES 97; check S's marked-text cases). BlockText's own comment
+   (FOUND_ISSUES 103; check S's marked-text cases). BlockText's own comment
    says selection over and across entities has to keep working; this is the
    rule that makes it so. A tap on marked text is handled in BlockList
    (handleBlockPointer), which opens the sheet only when the selection came
