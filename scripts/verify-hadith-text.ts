@@ -26,6 +26,7 @@ import {
   INDEX_VERSION,
   isnadEnd,
   MAX_POSTINGS,
+  sameFamily,
   type HadithTextIndex,
   type IndexableEntry,
   type TextMatchOptions,
@@ -454,6 +455,40 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('the matn without the collection’s isnād: its matn is wholly covered', matnOnly.chosen?.coverageOfMatn === 1 && (matnOnly.chosen?.coverageOfEntry ?? 1) < 1, matnOnly.chosen);
   const chainAndLittle = find([indexDelta], text([...chain, ...matnY.slice(0, 4)]));
   expect('isnād plus under MIN_MATN_WORDS of matn: refused', chainAndLittle.chosen === null && chainAndLittle.candidates.length === 0, chainAndLittle);
+}
+
+{
+  // One ḥadīth in two collections, each under its own chain of narrators and
+  // worded a little differently: Riyāḍ 53 and Muslim's copy of it on the
+  // owner's data (FOUND_ISSUES 100), where a quotation both hold came back as
+  // "matches more than one ḥadīth". Each entry is about half chain, so half of
+  // the ten shingles `agreement` samples across an entry fall in a chain the
+  // other entry does not have, and the two never reached MIN_AGREEMENT as
+  // wholes. The chain words are real (`isnadEnd` reads them); the names and
+  // the matn are made up.
+  const chainOne = ['وعن', ...words(4), 'عن', ...words(5), 'عن', ...words(4), 'ان', 'رسول', 'الله'];
+  const chainTwo = ['حدثنا', ...words(4), 'حدثنا', ...words(5), 'عن', ...words(5), 'عن', ...words(4), 'قال', 'قال', 'رسول', 'الله'];
+  const core = words(24);
+  const reworded = [...core.slice(0, 16), ...words(4), ...core.slice(20)];
+  const epsilon: IndexableEntry[] = [...filler(1, 4), { number: 5, arabic: text([...chainOne, ...core]) }, ...filler(6, 4)];
+  const zeta: IndexableEntry[] = [...filler(1, 8), { number: 9, arabic: text([...chainTwo, ...reworded]) }, ...filler(10, 4)];
+  const indexEpsilon = await buildHadithIndex('epsilon', epsilon);
+  const indexZeta = await buildHadithIndex('zeta', zeta);
+  arabicByCollection.set('epsilon', new Map(epsilon.map((e) => [e.number, e.arabic])));
+  arabicByCollection.set('zeta', new Map(zeta.map((e) => [e.number, e.arabic])));
+
+  expect('isnadEnd reads both chains to their end',
+    foldedIsnadEnd(epsilon[4].arabic) === chainOne.length && foldedIsnadEnd(zeta[8].arabic) === chainTwo.length);
+  expect('one matn under two chains is one family', sameFamily(epsilon[4].arabic, zeta[8].arabic));
+  expect('two matns under those chains are not',
+    !sameFamily(text([...chainOne, ...words(24)]), text([...chainTwo, ...words(24)])));
+  // Under MIN_MATN_WORDS past the chain there is too little matn to compare.
+  expect('nor two entries with almost no matn past their chains',
+    !sameFamily(text([...chainOne, ...core.slice(0, 5)]), text([...chainTwo, ...core.slice(0, 5)])));
+
+  const quoted = find([indexEpsilon, indexZeta], text(core.slice(4, 12)));
+  expect('a quotation both copies hold is that ḥadīth, not an ambiguity',
+    chosenId(quoted) === 'epsilon:5' && !quoted.ambiguous && quoted.also.map((c) => c.collection).join() === 'zeta', quoted);
 }
 
 {

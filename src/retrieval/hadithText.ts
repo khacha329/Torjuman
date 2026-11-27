@@ -650,8 +650,39 @@ function accepted(candidate: TextCandidate, mode: MatchMode): boolean {
   return candidate.matchedWords / (candidate.queryEnd - candidate.queryStart) >= MIN_DENSITY;
 }
 
+/** An entry's words past its chain of narrators, or '' where too few are left to compare. */
+function matnPastChain(arabic: string): string {
+  const words = foldForMatch(arabic).words;
+  const matn = words.slice(isnadEnd(words));
+  return matn.length >= MIN_MATN_WORDS ? matn.join(' ') : '';
+}
+
+/**
+ * Whether two entries are the same ḥadīth: their Arabic agrees as wholes, or
+ * their matns do once each one's chain of narrators is left out.
+ *
+ * The second test is what the header promises («each with its own isnād … the
+ * same ḥadīth, not an ambiguity») and the first alone did not deliver.
+ * `agreement` samples ten shingles evenly across the first text. Where both
+ * entries carry a chain, the shingles that fall in it are another man's
+ * teachers and can never be found in the other entry, so two copies of one
+ * matn fell short of MIN_AGREEMENT for the length of their chains, not for any
+ * difference in what was said. Measured on the owner's data (FOUND_ISSUES 100):
+ * Riyāḍ 53 against Muslim's copy agreed on 5 of 10 as wholes and 8 of 10 as
+ * matns, Riyāḍ 189 against Bukhārī's 4 and then 6, and a quotation both hold
+ * was refused as "matches more than one ḥadīth". Two different ḥadīth sharing
+ * a phrase stay apart either way (Riyāḍ 316 and 370: 3 of 10, then 2 of 9).
+ *
+ * `isnadEnd` errs long, so a matn can come out short; under MIN_MATN_WORDS
+ * there is too little to call two entries the same, and only the whole-text
+ * test stands. This test only ever joins families the first kept apart.
+ */
 export function sameFamily(a: string, b: string): boolean {
-  return agrees(agreement(a, b)) || agrees(agreement(b, a));
+  if (agrees(agreement(a, b)) || agrees(agreement(b, a))) return true;
+  const matnA = matnPastChain(a);
+  const matnB = matnPastChain(b);
+  if (matnA === '' || matnB === '') return false;
+  return agrees(agreement(matnA, matnB)) || agrees(agreement(matnB, matnA));
 }
 
 /** Query spans that share at least half of the shorter one. */

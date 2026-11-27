@@ -1911,3 +1911,42 @@ of the root is assimilated into the yāʾ and the doubling is a mark that
 C-و-ي for such stems adds candidates to every word of that shape, and which
 are worth offering is the owner's call. The harness keeps the case
 (`word-assimilated-root`) as an explained failure.
+
+## 100. One ḥadīth under two chains of narrators is called two (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "100."), checked by H, which
+reproduced it first on synthetic text (five expectations, the first two failing
+before the fix).
+
+Found by the reproduction harness's `enrich` cases: 32 of the owner's cards,
+their stored ḥadīth segments put through `retrieval/enrich.ts` again against
+the ten imported collections. Of 58 segments citing a book and a number, ten
+came back «This text matches more than one ḥadīth (Riyāḍ aṣ-Ṣāliḥīn 53; Ṣaḥīḥ
+Muslim), so none is shown». In seven of the ten the contenders are one ḥadīth
+in two collections.
+
+`sameFamily` (`retrieval/hadithText.ts`) asks `agreement` whether either
+entry's Arabic is found in the other, and `agreement` samples ten shingles
+evenly across the whole of the first text. A Riyāḍ entry and its copy in
+Muslim or Bukhārī each open with their own chain (11 of 62 words, and 18 of
+95, for Riyāḍ 53 and Muslim's copy), so the shingles that fall there can never
+agree. Measured: Riyāḍ 53 with Muslim's copy, 5 of 10 as wholes and 8 of 10
+with both chains left out (`isnadEnd`); Riyāḍ 189 with Bukhārī's, 4 and then
+6. The header of `hadithText.ts` already says such copies are «the same
+ḥadīth, not an ambiguity».
+
+The fix adds that second test: where the whole texts do not agree, the matns
+past each chain are compared, if each has at least `MIN_MATN_WORDS`. It only
+joins families the first test kept apart. On the owner's data five of the ten
+now resolve, each to the right ḥadīth (Riyāḍ 53 four times, Riyāḍ 189 once),
+and no segment that resolved before stopped resolving. The short-quotation
+search (`hadithShortQuote.ts`) uses the same function and so the same rule.
+
+Five stay ambiguous, and should on the text alone: Riyāḍ 316 and 370 are two
+ḥadīth sharing a phrase (3 of 10, then 2 of 9); Riyāḍ 587 and Bukhārī 52, and
+Riyāḍ 42 and Bukhārī's copy, are one ḥadīth in wordings too far apart for
+either test (4 of 10 both ways); «لتكون كلمة الله هي العليا» has five
+contenders. In two of those the model cited the very position the dataset has
+the ḥadīth at (Bukhārī 52, Bukhārī 123), which the matcher does not use for a
+collection whose numbers are not citable (the owner's answer, 2026-11-22).
+Left as it is.
