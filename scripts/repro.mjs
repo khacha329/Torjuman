@@ -9,6 +9,15 @@
 //                                      are imported once
 //   npm run repro -- --headed          show the browser
 //   npm run repro -- --cases <name>    another cases file in local-data/
+//   npm run repro -- --out <name>      write to local-data/results/<name>/, the
+//                                      same folder every run, not a new one
+//                                      named by the time
+//   npm run repro -- --resume          with --out: leave out the cases that
+//                                      folder already holds a result for
+//   npm run repro -- --cap <n>         provider requests this run may send
+//                                      (default 30)
+//   npm run repro -- --pace <seconds>  wait this long after each case that
+//                                      called a provider
 //
 // Why it exists. Every other check in scripts/ runs on synthetic books and
 // canned provider responses, so that it can run anywhere and commit its
@@ -49,6 +58,19 @@
 // ḥadīth lookups and `enrich` call no provider, cost nothing and always run
 // (a ḥadīth tap can still ask dorar.net for a grading, through the dev proxy).
 //
+// A long run, over several sittings. The owner's comparison of a free model
+// against every existing card (scripts/repro-compare.mjs) is some 200 cases
+// against a provider whose free-tier limits are not published, so it cannot be
+// one run under one cap. `--out comparison --resume --cap 250 --pace 6` is
+// that run: the folder is fixed, a case that has a result in it is left out,
+// and the run ends by itself, cleanly, after the first case in which a
+// provider answered 429. A case counts as having a result unless it was
+// skipped, was itself refused by the rate limit, or did not run to its end;
+// those run again. The same command is then given again, an hour or a day
+// later. Each run adds a line to the folder's runs.ndjson, since a case run
+// twice keeps only its last result and the requests of the first would
+// otherwise be counted nowhere.
+//
 // Where the keys are while it runs. In the test browser's localStorage, as the
 // owner asked, and so in that browser's profile. Without --reuse the profile
 // is a temporary one that Playwright deletes. With --reuse it is
@@ -72,6 +94,9 @@
 //     card       the first words of an existing card's Arabic (or its id): the
 //                card is found in the work backup and its exact range is
 //                selected again, to compare the old card with the new one
+//     range      { startBlockId, startOffset, endBlockId, endOffset }: exactly
+//                these blocks and offsets, as a card stores them. For a part
+//                of a card's range (one block of it, as Translate all sends).
 //     selection  the Arabic to select, or "first words … last words"
 //     word       one word (meaning, dictionary)
 //     name       a name as the book writes it (biography)
@@ -83,12 +108,14 @@
 //   free; what it cannot show is what today's model would return.
 //   provider, model   for translate: which provider and model the profile is
 //             pinned to for this case (default: the profile as it is)
+//   profile   for translate: the profile's id or name (default: the card's own
+//             when the case names a card, else the active one)
 //   expected  what must hold; see `judge` below. A case without it passes when
 //             the action completes.
 //   explained a sentence saying why a failure is accepted for now; the case
 //             is then printed as failing but does not fail the run.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { chromium } from 'playwright';
 import {
@@ -103,9 +130,33 @@ const ONLY = valueOf('--only')?.split(',').map((id) => id.trim()) ?? null;
 const NO_PAID = flag('--no-paid');
 const REUSE = flag('--reuse');
 const HEADED = flag('--headed');
+const OUT = valueOf('--out');
+const RESUME = flag('--resume');
+
+/** A flag's whole number of at least `least`, or `fallback` when the flag is absent. */
+function numberOf(name, fallback, least) {
+  if (!flag(name)) return fallback;
+  const value = Number(valueOf(name));
+  if (!Number.isInteger(value) || value < least) {
+    console.log(`${name} takes a whole number of at least ${least}. Nothing was run.`);
+    process.exit(2);
+  }
+  return value;
+}
 
 /** Provider requests one run may send; the next is refused in the browser. */
-const PAID_CAP = 30;
+const PAID_CAP = numberOf('--cap', 30, 1);
+/** Seconds to wait after a case that called a provider (--pace). */
+const PACE = numberOf('--pace', 0, 0);
+// The name becomes a folder under results/, so it may not name a path out of it.
+if (flag('--out') && !/^[\w-][\w.-]*$/.test(OUT ?? '')) {
+  console.log("--out takes a folder name of letters, digits, '.', '-' and '_'. Nothing was run.");
+  process.exit(2);
+}
+if (RESUME && !OUT) {
+  console.log('--resume needs --out <name>: a run in a folder named by the time has nothing to resume. Nothing was run.');
+  process.exit(2);
+}
 const VIEWPORT = { width: 960, height: 600 };
 const PAID_KINDS = new Set(['translate', 'meaning', 'explain']);
 const MODEL_HOSTS = { 'generativelanguage.googleapis.com': 'gemini', 'api.anthropic.com': 'anthropic' };
@@ -142,7 +193,7 @@ const cases = ONLY ? allCases.filter((entry) => ONLY.includes(entry.id)) : allCa
 const backup = data.backup ? readBackup(data.backup) : null;
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-const outDir = join(dataDir, 'results', stamp);
+const outDir = join(dataDir, 'results', OUT ?? stamp);
 mkdirSync(outDir, { recursive: true });
 const writeJson = (name, value) => writeFileSync(join(outDir, name), redact(JSON.stringify(value, null, 2)));
 
@@ -191,6 +242,7 @@ if (REUSE) {
 
 // Every provider request is counted and captured here, and refused past the cap.
 const paid = { sent: 0, refused: 0, byProvider: { gemini: 0, anthropic: 0 } };
+const sentAt = new WeakMap(); // request -> when it left, for the whole time a reply took
 let allowPaid = false;
 let capture = null; // the running case's list of provider exchanges
 await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
@@ -201,6 +253,7 @@ await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
   }
   paid.sent++;
   paid.byProvider[provider]++;
+  sentAt.set(route.request(), Date.now());
   return route.continue();
 });
 context.on('response', (response) => {
@@ -212,7 +265,9 @@ context.on('response', (response) => {
     // asserts that), and headers are never recorded here at all.
     path: url.pathname,
     status: response.status(),
-    startedAt: Date.now(),
+    // When the request left, so that `ms` counts the wait for the first byte
+    // too, which is most of what the reader waits for.
+    startedAt: sentAt.get(response.request()) ?? Date.now(),
     request: response.request().postData() ?? '',
     response: null,
   };
@@ -515,6 +570,17 @@ async function rangeFor(entry) {
       startBlockId: card.startBlockId, startOffset: card.startOffset, endBlockId: card.endBlockId, endOffset: card.endOffset,
     };
   }
+  if (entry.range) {
+    const { startBlockId, startOffset, endBlockId, endOffset } = entry.range;
+    const first = file.blocks.findIndex((block) => block.id === startBlockId);
+    const last = file.blocks.findIndex((block) => block.id === endBlockId);
+    if (first < 0 || last < first) throw new Error(`the range ${startBlockId} … ${endBlockId} is not in the export of book ${entry.book}`);
+    const text = first === last
+      ? file.blocks[first].text.slice(startOffset, endOffset)
+      : [file.blocks[first].text.slice(startOffset), ...file.blocks.slice(first + 1, last).map((b) => b.text), file.blocks[last].text.slice(0, endOffset)].join('\n');
+    if (text.trim() === '') throw new Error(`the range ${startBlockId}@${startOffset} … ${endBlockId}@${endOffset} holds no text`);
+    return { file, text, startBlockId, startOffset, endBlockId, endOffset };
+  }
   const pageIndex = pageIndexOf(file, entry.page);
   const blocks = pageIndex === null ? file.blocks : file.blocks.filter((block) => block.pageIndex === pageIndex);
   if (blocks.length === 0) throw new Error(`page ${JSON.stringify(entry.page)} of book ${entry.book} has no blocks`);
@@ -526,7 +592,7 @@ async function rangeFor(entry) {
   }
 
   const wanted = entry.selection ?? entry.word ?? entry.name;
-  if (!wanted) throw new Error('the case names no card, selection, word, name or number');
+  if (!wanted) throw new Error('the case names no card, range, selection, word, name or number');
   const [head, tail] = wanted.split(/\s*…\s*/);
   const first = findPhrase(blocks, head, 0, entry.occurrence ?? 1);
   if (!first) throw new Error(`«${head}» was not found${pageIndex === null ? ' in the book' : ` on page ${pageIndex}`}`);
@@ -1014,6 +1080,9 @@ async function runCase(entry) {
     const exchanges = capture.map(({ done, ...rest }) => ({ ...rest, ...usageOf(rest) }));
     capture = null;
     result.requests = exchanges.map(({ provider, model, status, ms, usage, costUsd }) => ({ provider, model, status, ms, usage, costUsd }));
+    // A provider answered 429 somewhere in this case, whether or not the app's
+    // own retry then got through: the run ends after it (see the loop).
+    if (exchanges.some((exchange) => exchange.status === 429)) result.rateLimited = true;
     if (exchanges.length) writeJson(`${entry.id}.raw.json`, exchanges);
     await page.screenshot({ path: join(outDir, `${entry.id}.png`) }).catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
@@ -1025,17 +1094,41 @@ async function runCase(entry) {
 
 // ----------------------------------------------------------------- the run
 
-say(`\nCases${NO_PAID ? ' (local lookups only)' : ''}`);
+/**
+ * Whether results/<--out>/ already holds this case's result (--resume).
+ *
+ * Not one that was skipped (the cap, a missing key), one the rate limit itself
+ * refused, or one that did not run to its end: none of those is an answer, so
+ * each runs again. A card that came back as an error or cut off is an answer,
+ * and what the comparison is there to count.
+ */
+function alreadyDone(entry) {
+  const path = join(outDir, `${entry.id}.json`);
+  if (!existsSync(path)) return false;
+  try {
+    const { result } = JSON.parse(readFileSync(path, 'utf8'));
+    return (result.outcome === 'pass' || result.outcome === 'fail') && !result.interrupted && result.ranToEnd !== false;
+  } catch {
+    return false; // a file cut short by a killed run
+  }
+}
+
+const todo = RESUME ? cases.filter((entry) => !alreadyDone(entry)) : cases;
+say(`\nCases${NO_PAID ? ' (local lookups only)' : ''}${RESUME ? `: ${cases.length - todo.length} already in ${basename(outDir)}/, ${todo.length} to run` : ''}`);
 const results = [];
+let stopped = null; // why the run ended before its last case
 try {
-  for (const entry of cases) {
+  for (const entry of todo) {
     let result;
     try {
       result = await runCase(entry);
     } catch (error) {
-      result = { id: entry.id, kind: entry.kind, outcome: 'fail', failures: [`did not run to its end: ${String(error?.message ?? error).split('\n')[0]}`] };
+      result = { id: entry.id, kind: entry.kind, outcome: 'fail', ranToEnd: false, failures: [`did not run to its end: ${String(error?.message ?? error).split('\n')[0]}`] };
     }
     if (result.outcome === 'fail' && entry.explained) result.explained = entry.explained;
+    // The rate limit refused this case itself (its card says so, or it has no
+    // card): it has no answer yet, and --resume runs it again.
+    if (result.rateLimited && (!result.card || result.card.errorKind === 'rate-limit' || result.card.partial)) result.interrupted = 'rate-limit';
     results.push(result);
     writeJson(`${entry.id}.json`, { case: entry, result });
     const cost = (result.requests ?? []).reduce((sum, request) => sum + (request.costUsd ?? 0), 0);
@@ -1045,6 +1138,11 @@ try {
     if (result.reason) say(`      ${result.reason}`);
     for (const failure of result.failures ?? []) say(`      ${failure}`);
     if (result.explained) say(`      explained: ${result.explained}`);
+    if (result.rateLimited) {
+      stopped = `a provider answered 429 (rate limit) during ${entry.id}`;
+      break;
+    }
+    if (PACE && result.requests?.length && entry !== todo.at(-1)) await sleep(PACE * 1000);
   }
 } finally {
   await cleanup();
@@ -1067,10 +1165,20 @@ const summary = {
     geminiTokens,
     geminiNote: 'translation/models.ts prices no Gemini model (the free tier is counted in requests), so no dollar figure is given for Gemini.',
   },
+  stopped,
+  notReached: todo.length - results.length,
   pageErrors: pageLog.slice(0, 50),
   results: results.map(({ id, kind, outcome, failures, reason, explained, seconds }) => ({ id, kind, outcome, failures, reason, explained, seconds })),
 };
 writeJson('summary.json', summary);
+// One line per run in a folder that several runs share (--out): a case run
+// again keeps only its last result, so this is where every request is counted.
+if (OUT) {
+  appendFileSync(join(outDir, 'runs.ndjson'), redact(JSON.stringify({
+    at: summary.at, seconds: summary.seconds, cases: results.length, stopped,
+    requestsSent: paid.sent, byProvider: paid.byProvider, claudeUsd: summary.paid.claudeUsd, geminiTokens,
+  })) + '\n');
+}
 assertNoKeyIn(outDir, keys);
 
 say(`\n${summary.passed} passed, ${summary.failed} failed${summary.failed ? ` (${summary.failed - unexplained.length} explained)` : ''}, ${summary.skipped} skipped, in ${summary.seconds} s`);
@@ -1078,4 +1186,9 @@ say(`Provider requests: ${paid.sent} of ${PAID_CAP} allowed (Gemini ${paid.byPro
 say(`Cost of this run: Claude $${claudeCost.toFixed(4)}; Gemini ${paid.byProvider.gemini} request(s), ${geminiTokens.toLocaleString()} tokens (free tier, not priced in models.ts)`);
 if (pageLog.length) say(`Page errors: ${pageLog.length} (first: ${pageLog[0].slice(0, 160)})`);
 say(`Results: ${outDir}`);
+if (stopped) {
+  say(`\nStopped early: ${stopped}. ${summary.notReached} case(s) were not reached.`);
+  say(`Give the same command again later${RESUME ? '' : ', with --out <name> --resume,'} to go on from here.`);
+  process.exit(3);
+}
 process.exit(unexplained.length ? 1 : 0);
