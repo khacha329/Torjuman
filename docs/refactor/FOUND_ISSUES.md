@@ -2122,6 +2122,46 @@ name: in `foldName`, for the biography lookup, the narrator match and, since
 104, the rail's count of a name's words. Not measured. Pre-existing. Left
 unfixed.
 
+## 109. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
+
+Found by the reproduction harness's paid cases, on the code as merged with
+lane B2. Left unfixed: the remedy is partly a choice of effort, which is the
+owner's, and it re-records Q and P.
+
+`AnthropicProvider.translate` sizes `max_tokens` from the passage alone
+(`maxTokensFor(targetText, 4, model)`: four output tokens for each estimated
+token of Arabic, floor 2,048) and sends no `thinking` field. Claude Sonnet 5.5
+thinks when the field is omitted, and thinking counts against `max_tokens`.
+Measured on three of the owner's passages, each run once through the reader:
+
+| first limit | first reply | second limit | second reply |
+| --- | --- | --- | --- |
+| 2,980 | 2,980 tokens, all thinking, `max_tokens` | 5,960 | 4,629, the answer |
+| 3,244 | 3,244, all thinking, `max_tokens` | 6,488 | 4,936, the answer |
+| 2,580 | 2,580, all thinking, `max_tokens` | 5,160 | 5,160, all thinking, `max_tokens` |
+
+Every first request was spent whole on thinking and produced no word of the
+answer; the code's one retry at double the limit then succeeded twice and
+failed once ("The answer was cut off at the 5,160-token limit, even after
+retrying with a larger budget"), after 0.088 USD. The first request is paid
+for each time: 0.031 to 0.037 USD of a card's 0.086 to 0.092.
+
+The owner's cards show the same from the day the profile moved to Sonnet 5.5.
+Output tokens for each estimated token of Arabic: median 3.7 on his Sonnet 5
+cards, where 3 of 105 exceed the first limit, and median 11.4 on his Sonnet
+5.5 cards, where 63 of 82 do. A card cost 0.051 USD on average on Sonnet 5 and
+0.068 on Sonnet 5.5, at the same price per token.
+
+Two remedies, not exclusive. Room for thinking in the limit, as
+`GLOSS_MAX_TOKENS` and `EXPLAIN_STRUCTURE_FLOOR` in `translation/models.ts`
+already give two other calls (output is billed as generated, so a higher limit
+costs nothing unused): that stops the wasted first request and the failed
+card. And a lower `output_config.effort` for translation, which is what
+decides how much the model thinks at all: 2,500 to 5,000 tokens a card at the
+default, more than the answer. The second changes what a card costs and
+perhaps how it reads, so it is the owner's to choose, with the comparison the
+harness can run.
+
 The reproduction harness's branch wrote 103–108 as 97–102 and renumbered them
 when lane B2 merged its own 97–102 first (+6: 97→103 … 102→108). Its commit
 messages before that merge use the old numbers.

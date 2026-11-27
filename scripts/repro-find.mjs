@@ -292,7 +292,8 @@ if (recentUnresolved && recentUnresolved !== smallestWhole) {
     'A card made after 22 Nov whose cited ḥadīth showed no English, through Claude again.',
     { everyHadith: { citedHasEnglish: true }, minCoverage: 0.8 });
 }
-const geminiCard = backup.cards.filter((card) => card.providerId === 'gemini' && card.status === 'complete').sort((a, b) => b.sourceText.length - a.sourceText.length)[0];
+const haveBook = (card) => data.books.some((path) => basename(path).startsWith(`${card.bookId.replace('shamela-', '')} `));
+const geminiCard = backup.cards.filter((card) => card.providerId === 'gemini' && card.status === 'complete' && haveBook(card)).sort((a, b) => b.sourceText.length - a.sourceText.length)[0];
 if (geminiCard) {
   rerun(geminiCard, 'rerun-gemini-own', 'gemini', geminiCard.model, 'One of the Gemini cards, again on the same model, to see how far two runs of one model differ before two providers are compared.', { minCoverage: 0.8 });
 }
