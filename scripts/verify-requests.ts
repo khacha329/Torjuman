@@ -41,6 +41,11 @@
 //     dropped-reply branch just before the last) and the body-read catches of
 //     Gemini translate and compile: see the scenarios added after the 3a
 //     review, near the end of the call-site scenarios.
+//   * A queue entry can also work its answer out from the request it answers
+//     (`answer`). The thinking model of FOUND_ISSUES 113 replies according to
+//     the request's `max_tokens`, as the real one did, and its scenarios
+//     assert what they are for (`expectCard`: a card, in so many requests),
+//     since a record alone holds a failure as faithfully as a card.
 //   * Every `ANTHROPIC_*` environment variable is deleted before anything
 //     runs. The SDK reads ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN,
 //     ANTHROPIC_CUSTOM_HEADERS and ANTHROPIC_LOG from process.env when a
@@ -208,6 +213,14 @@ type Canned =
     }
   | { throws: string };
 
+/**
+ * A queue entry: a canned answer, or one worked out from the request it
+ * answers. The second is for a reply that depends on what was asked, as a
+ * real model's does on `max_tokens`: the thinking model further down answers
+ * a small limit with thinking alone and a larger one with the card.
+ */
+type Queued = Canned | { answer: (request: RecordedRequest) => Canned };
+
 interface RecordedRequest {
   method: string;
   url: string;
@@ -218,7 +231,7 @@ interface RecordedRequest {
 
 interface Active {
   id: string;
-  queue: Canned[];
+  queue: Queued[];
   requests: RecordedRequest[];
   waits: number[];
   warnings: string[];
@@ -290,7 +303,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   let body: string | null = null;
   if (typeof init?.body === 'string') body = init.body;
   else if (init?.body != null) harnessFail(scenario.id, `a request body that is not a string (${typeof init.body})`);
-  scenario.requests.push({
+  const recorded: RecordedRequest = {
     method: init?.method ?? 'GET',
     url,
     headers,
@@ -298,16 +311,18 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     otherInit: Object.keys(init ?? {})
       .filter((name) => name !== 'method' && name !== 'headers' && name !== 'body')
       .sort(),
-  });
+  };
+  scenario.requests.push(recorded);
   if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN)) {
     harnessFail(scenario.id, `a request to an unexpected host: ${url}`);
   }
-  const next = scenario.queue.shift();
-  if (!next) {
+  const queued = scenario.queue.shift();
+  if (!queued) {
     scenario.unexpected++;
     harnessFail(scenario.id, `request ${scenario.requests.length} has no canned response: ${url}`);
     throw new Error('Check Q: no canned response left');
   }
+  const next = 'answer' in queued ? queued.answer(recorded) : queued;
   if ('throws' in next) throw new TypeError(next.throws);
   return makeResponse(next);
 }) as typeof fetch;
@@ -412,7 +427,7 @@ function containsFakeKey(text: string): boolean {
 /** Run one call-site scenario against its canned responses. */
 async function scenario(
   id: string,
-  queue: Canned[],
+  queue: Queued[],
   run: (context: Context) => Promise<unknown>,
   extra?: () => Record<string, unknown>,
 ): Promise<void> {
@@ -476,8 +491,14 @@ function values(id: string, compute: () => unknown): void {
 // -------------------------------------------------------- canned answers
 
 interface AnthropicBlock {
-  type: 'text' | 'tool_use' | 'server_tool_use' | 'web_search_tool_result';
-  /** text: the text deltas; tool_use and server_tool_use: the input_json deltas. */
+  type: 'text' | 'tool_use' | 'server_tool_use' | 'web_search_tool_result' | 'thinking';
+  /**
+   * text: the text deltas; tool_use and server_tool_use: the input_json
+   * deltas; thinking: the signature deltas. A thinking block carries no text
+   * here, as on the current Claude models when the request sets no
+   * `thinking.display` (the claude-api skill: the default is "omitted", which
+   * "streams `thinking` blocks with empty text").
+   */
   deltas?: string[];
   id?: string;
   name?: string;
@@ -530,6 +551,8 @@ function startBlock(block: AnthropicBlock): Record<string, unknown> {
       return { type: block.type, id: block.id, name: block.name, input: {} };
     case 'web_search_tool_result':
       return block.block ?? {};
+    case 'thinking':
+      return { type: 'thinking', thinking: '', signature: '' };
   }
 }
 
@@ -565,7 +588,9 @@ function anthropicStream(message: AnthropicMessage): Canned {
         delta:
           block.type === 'text'
             ? { type: 'text_delta', text: delta }
-            : { type: 'input_json_delta', partial_json: delta },
+            : block.type === 'thinking'
+              ? { type: 'signature_delta', signature: delta }
+              : { type: 'input_json_delta', partial_json: delta },
       });
     }
     events.push({ type: 'content_block_stop', index });
@@ -1811,6 +1836,94 @@ await scenario(
   translateAnthropic(translationRequest({ allowExternalLookup: true })),
 );
 
+// FOUND_ISSUES 113: a model that thinks before it answers. Claude Sonnet 5.5
+// thinks when a request has no `thinking` field, thinking counts against
+// `max_tokens`, and the request's limit was sized for the answer alone. Three
+// of the owner's passages, run through the reader on 2026-11-27, each had the
+// first request spent whole on thinking (`stop_reason: max_tokens`, no tool
+// input at all); the one retry at double the limit then failed for the
+// passage first sent with 2,580, cut off again at 5,160 with no word of the
+// answer. These scenarios are that passage's size and that model, canned: the
+// reply depends on the limit the request carries, as the real one did.
+
+/**
+ * A reply from a model that thinks for `thinkingTokens` and then writes an
+ * answer of `answerTokens`, to a request with the limit its body carries:
+ * thinking alone when the limit ends inside the thinking, the thinking and
+ * the first half of the tool's arguments when it ends inside the answer, and
+ * the whole card when there is room for both. Output tokens are the limit when
+ * the reply is cut off, as the API bills it.
+ */
+function thinkingModel(model: string, thinkingTokens: number, answerTokens: number): Queued {
+  const thinking: AnthropicBlock = { type: 'thinking', deltas: ['sig_q_thinking'] };
+  const emit = (deltas: string[]): AnthropicBlock => ({ type: 'tool_use', id: 'toolu_q_emit', name: 'emit_translation', deltas });
+  const all = pieces(SEGMENTS_JSON, 40);
+  return {
+    answer: (request) => {
+      const limit = (JSON.parse(request.body ?? '{}') as { max_tokens?: number }).max_tokens ?? 0;
+      const usage = (output: number): CannedUsage => ({ ...DEFAULT_USAGE, output });
+      if (limit <= thinkingTokens) return anthropicStream({ model, blocks: [thinking], stop: 'max_tokens', usage: usage(limit) });
+      if (limit < thinkingTokens + answerTokens) {
+        return anthropicStream({ model, blocks: [thinking, emit(all.slice(0, all.length / 2))], stop: 'max_tokens', usage: usage(limit) });
+      }
+      return anthropicStream({ model, blocks: [thinking, emit(all)], stop: 'tool_use', usage: usage(thinkingTokens + answerTokens) });
+    },
+  };
+}
+
+/** Synthetic Arabic of exactly `length` characters (no book text). */
+const passageOf = (length: number): string => `${TARGET} `.repeat(Math.ceil(length / (TARGET.length + 1))).slice(0, length);
+
+/**
+ * What these scenarios are for, asserted and not only recorded: the card
+ * completes, in this many requests. A record alone would have recorded the
+ * failure as faithfully as it now records the card.
+ */
+function expectCard(id: string, requests: number): void {
+  const entry = record.find((candidate) => candidate.id === id);
+  const outcome = (entry?.outcome ?? {}) as { result?: { segments?: unknown[] }; error?: { kind?: string; message?: string } };
+  const sent = Array.isArray(entry?.requests) ? entry.requests.length : 0;
+  if (!outcome.result?.segments?.length) {
+    harnessFail(id, `no card: ${outcome.error ? `${String(outcome.error.kind)}: ${String(outcome.error.message)}` : 'no segments'}`);
+  }
+  if (sent !== requests) harnessFail(id, `${sent} request(s) sent, ${requests} expected`);
+}
+
+// 1,612 characters: the passage of the measured failure (first limit 2,580).
+// The model thinks a little longer than the 5,160 tokens that failure was cut
+// off at, the only bound the measurement gives. One request must do.
+const MEASURED_PASSAGE = passageOf(1_612);
+await scenario(
+  'anthropic.translate.thinks-before-answering',
+  [thinkingModel(SONNET, 5_200, 2_300)],
+  translateAnthropic(translationRequest({ targetText: MEASURED_PASSAGE })),
+);
+expectCard('anthropic.translate.thinks-before-answering', 1);
+
+// The same passage and a model that thinks past any room sized in advance:
+// the first request is cut off, and the one retry must complete the card.
+// 40,000 tokens of thinking is more than double the first limit (37,160), so
+// a retry that went back to doubling would be cut off again and fail here.
+await scenario(
+  'anthropic.translate.thinks-past-the-first-limit',
+  [thinkingModel(SONNET, 40_000, 2_300), thinkingModel(SONNET, 40_000, 2_300)],
+  translateAnthropic(translationRequest({ targetText: MEASURED_PASSAGE })),
+);
+expectCard('anthropic.translate.thinks-past-the-first-limit', 2);
+
+// A long selection, 10,000 characters: longer than any card the owner has
+// (3,466). Thinking grew with the passage on his cards (about 590 tokens and
+// 2.14 more for each estimated token of Arabic, over 82 of them), which is
+// 9,150 here, and the answer is taken at 3.7 tokens for each: his median on
+// Sonnet 5, whose cards rarely went over the answer's allowance. One request
+// must do.
+await scenario(
+  'anthropic.translate.long-selection-thinks-before-answering',
+  [thinkingModel(SONNET, 9_150, 14_800)],
+  translateAnthropic(translationRequest({ targetText: passageOf(10_000) })),
+);
+expectCard('anthropic.translate.long-selection-thinks-before-answering', 1);
+
 values('values.fallbackChain', () => {
   const both = { crossProvider: true, hasKey: () => true };
   const own = { crossProvider: false, hasKey: () => true };
@@ -1894,6 +2007,7 @@ values('values.budgets', () => {
     const lengths: Record<string, unknown> = {};
     for (const [name, text] of Object.entries(TEXTS)) {
       lengths[name] = {
+        translateMaxTokens: models.translateMaxTokens(text, model),
         maxTokensFor: models.maxTokensFor(text, 4, model),
         maxTokensForMultiplier6: models.maxTokensFor(text, 6, model),
         explainStructureMaxTokens: models.explainStructureMaxTokens(text, model),

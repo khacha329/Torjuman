@@ -660,10 +660,25 @@ failed far more often than plain translation.
 
 Truncation is distinguished from a parse failure: `stop_reason` /
 `finishReason` is checked on every response, and a token-limit stop retries once
-automatically with the budget doubled (ceiling 32k) before reporting anything.
-`max_tokens` also moved to a 4× multiplier with a 2,048 floor — every segment
-carries the Arabic *and* the English plus the JSON envelope, so output routinely
-exceeds input.
+automatically with a larger budget before reporting anything: Gemini's doubled
+(ceiling 32k), Claude's raised to the model's own ceiling (128k on the current
+models). `max_tokens` also moved to a 4× multiplier with a 2,048 floor — every
+segment carries the Arabic *and* the English plus the JSON envelope, so output
+routinely exceeds input.
+
+**Claude's limit also holds its thinking.** The current Claude models think
+before they answer when a request does not say otherwise, the thinking counts
+against `max_tokens`, and on Sonnet 5.5 and Opus 5.5 it cannot be switched off.
+A limit sized for the answer alone was spent on thinking: 63 of the owner's 82
+Sonnet 5.5 cards went over their first limit and paid for a request that was
+cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
+translation's first limit is the answer's allowance plus room for thinking —
+16,000 tokens, or twice the answer's allowance where that is more
+(`translateMaxTokens` in `translation/models.ts`, with the measurements).
+Output is billed as generated, so unused room costs nothing. How much the model
+thinks is `output_config.effort`, which translation leaves at each model's
+default (and sets to `high` on Opus 5.5); a lower effort would make cards
+cheaper and is the owner's choice, not made here.
 
 **A paid response is never discarded.** On any failure the card shows what did
 come back, in readable form, with the specific reason — truncated, no structured

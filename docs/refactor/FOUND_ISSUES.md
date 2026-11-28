@@ -2204,9 +2204,9 @@ unfixed.
 
 ## 113. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
 
-Found by the reproduction harness's paid cases, on the code as merged with
-lane B2. Left unfixed: the remedy is partly a choice of effort, which is the
-owner's, and it re-records Q and P.
+**Fixed 2026-11-28**, the limit and the retry; the effort is left as it was
+(see "The fix" below). Found by the reproduction harness's paid cases, on the
+code as merged with lane B2.
 
 `AnthropicProvider.translate` sizes `max_tokens` from the passage alone
 (`maxTokensFor(targetText, 4, model)`: four output tokens for each estimated
@@ -2242,7 +2242,170 @@ default, more than the answer. The second changes what a card costs and
 perhaps how it reads, so it is the owner's to choose, with the comparison the
 harness can run.
 
+### The fix (2026-11-28)
+
+The owner's instruction: "Long cards cut off at the output limit even after
+retry (rerun-failed-card). Split the passage into parts automatically, or
+raise the ceiling where the model allows it, so a long selection still
+produces a complete card."
+
+**The first limit has room for thinking.** `translateMaxTokens` in
+`translation/models.ts`: the answer's allowance (`maxTokensFor`, unchanged:
+four tokens for each estimated token of Arabic, floor 2,048) plus 16,000
+tokens, or plus twice the answer's allowance where that is more, within the
+model's ceiling. On the Claude models that think when the request has no
+`thinking` field, which the claude-api skill's table (read 2026-11-28) gives
+as every model the app can call but Haiku 4.5; Haiku 4.5 and a model not
+listed get the answer's allowance alone. The measurements the sizes rest on,
+from the owner's work backup of 2026-11-27 (82 Sonnet 5.5 cards, 105 Sonnet 5
+cards, none with web lookup):
+
+- What a Sonnet 5.5 card generated in the request that completed it, beyond
+  3.7 tokens for each estimated token of Arabic (the Sonnet 5 median, so
+  roughly its thinking): median 1,700, 95th percentile 3,340, largest 4,210.
+  It grows with the passage, by about 2.1 tokens for each estimated token of
+  Arabic over a base of about 590 (r = 0.68). The count leaves out any card
+  that failed: the one failed card in the backup carries no usage. And a
+  card that went over its first limit could complete only within double
+  it, so the largest figures are the largest that fitted.
+- The passage that failed (1,612 characters, 645 estimated tokens) spent
+  5,160 tokens on thinking and had not finished: eight for each estimated
+  token. That is the only bound there is on the upper end.
+
+16,000 is about three times that 5,160, and the figure
+`EXPLAIN_STRUCTURE_FLOOR` already uses for Opus 5.5. "Twice the answer's allowance" is
+eight for each estimated token, the failure's own rate and about four times
+the growth measured; it decides only above 5,000 characters, and the owner's
+longest card is 3,466, so above that the rule is inferred, not measured.
+Measured on Sonnet 5.5 only: that Opus 5.5 (at `high`), Haiku 5.5 and Fable
+5.1 think no more than this is not known.
+
+**The retry goes to the model's ceiling** (128,000 tokens on the current
+models, 64,000 on Haiku 4.5), not to double. It stays one retry: a request cut
+off is paid for in full and yields nothing, so climbing by doublings would pay
+for each step. The passage is not split into parts: at the rates measured
+(3.7 tokens of answer and 2.1 of thinking for each estimated token of Arabic)
+128,000 tokens is a passage of some 55,000 characters, about sixteen times
+the longest card, so no selection the owner makes needs it. A selection whose
+first limit is already the ceiling (over about 26,700 characters) has no
+retry, and still reports "even after retrying with a larger budget", as a
+selection over 80,000 characters did before; that wording is left.
+
+**What it costs.** Output is billed as generated and the model is not told
+its limit (the claude-api skill: `max_tokens` "is *not* surfaced to the
+model"), so a card that already completed in one request costs what it did. A
+card that went over its first limit, 63 of the 82, no longer pays for the
+request that was cut off: 0.031 to 0.037 USD of 0.086 to 0.092 on the three
+measured, so over a third less, if the thinking is the same length when it
+is not cut off. That saving is inferred; the one live run below is the only
+measurement of it. What grows is the bound on a reply that runs away, which
+none of the 190 cards with usage did (the 82, the 105 and three on Gemini;
+the most any generated is 12,608 tokens, over two requests): for a short passage the first request may now
+generate 18,048 tokens where it was 2,048 (0.18 USD on Sonnet 5.5, 0.36 on
+Opus 5.5, 0.90 on Fable 5.1, 0.009 on Haiku 5.5), and the retry 128,000
+where it was 4,096 (1.28, 2.56, 6.40 and 0.064 USD). A lower retry limit
+would bound that at the price of a card that can again fail twice.
+
+**Not changed: effort.** `output_config.effort` for translation is as it was:
+each model's own default, and `high` on Opus 5.5. A lower effort remains
+open and is the owner's choice. On Sonnet 5.5 the thinking is about half of
+what a card generates (median 1,700 of 3,560 output tokens in the request
+that completed it), so at 10 USD per million output tokens it is about
+0.017 USD of a card at the median and 0.05 or more on one like the passage
+that failed. The skill's guidance for Sonnet 5.5 is that `low` "skips
+thinking on most simple requests" and that it is the starting point for
+content generation; how much of that 0.017 a lower level saves on these
+passages, and what it does to the translation, is not measured. The
+harness's comparison is how to measure it. Changing effort does not change a
+cache key.
+
+**Gemini: looked at, not changed.** `GeminiProvider` sizes with
+`maxTokensFor(targetText)` and retries once at double (ceiling 32,000). The
+harness's comparison run sent 290 passages of the owner's to
+`gemini-3.5-flash-lite`: every reply ended `STOP`, none reported
+`thoughtsTokenCount`, none needed the retry, and the fullest used 53% of its
+limit (median 28%). Gemini does not echo the Arabic, so its answer is the
+smaller one. No failure to fix. Not measured: the other three Gemini models
+offered (3.8 Flash, 3.6 Flash, 3.1 Flash Lite), and whether any of them
+thinks against `maxOutputTokens`; Google's documentation was not read for
+this.
+
+**The check.** Three scenarios in check Q (`npm run verify:requests`), with
+a canned model that thinks for a given number of tokens before it answers
+and replies according to the `max_tokens` of the request it is answering
+(thinking alone, `stop_reason: max_tokens`, when the limit ends inside the
+thinking). Each asserts that the card completes and in how many requests, so
+the check fails on the outcome, not only on a changed record:
+
+- `anthropic.translate.thinks-before-answering`: the failed passage's size
+  (1,612 synthetic characters) and 5,200 tokens of thinking. One request.
+- `anthropic.translate.thinks-past-the-first-limit`: the same, 40,000 tokens
+  of thinking, which is more than double the first limit. The first request
+  is cut off, the retry completes the card; a retry at double would not.
+- `anthropic.translate.long-selection-thinks-before-answering`: 10,000
+  characters, thinking and answer at the measured rates. One request.
+
+On the code before the fix the second reproduced the measured failure to the
+word ("The answer was cut off at the 5,160-token limit, even after retrying
+with a larger budget") and the other two sent a second request. Check V
+gained eight expectations on the new sizing, one of them that every Claude
+model offered gets the room; `maxTokensFor`'s own are as they were.
+
+**Re-recorded**, with `-- --write`, in the fix's commit (LANES rule 4):
+
+- Q (`docs/refactor/phase3/requests.json`): the 42 scenarios that send a
+  Claude structuring request, in `max_tokens` alone (2,048 becomes 18,048;
+  a retry's 4,096 becomes 128,000): 33 `anthropic.translate.*`, which is
+  every one already recorded but `dig-deeper-stream-error-after-text` (it
+  ends in its research pass), and the nine `fallback.*` in which a Claude
+  model is asked. One of the 42, `anthropic.translate.max-tokens-twice`,
+  also in its error message, which names the limit (4,096 becomes 128,000).
+  `values.budgets` gains `translateMaxTokens` for each model and length. The
+  three scenarios above are new. 136 entries are byte-identical.
+- P (`docs/refactor/phase5/translate.json`): the 11 scenarios with a Claude
+  request (`claude-translate`, `claude-external-lookup` and the nine
+  `sharh-anthropic-*`), in `max_tokens` alone (2,048 becomes 18,048). 40 are
+  byte-identical.
+
+No cache key changes: `max_tokens` is not in `cacheKeyFor`, and no prompt,
+profile version, provider or model string was touched.
+
+**Live, once** (2026-11-28, `node scripts/repro.mjs --reuse --only
+rerun-failed-card --cap 1`, the passage that had failed twice): one request,
+`max_tokens` 18,580, `stop_reason: tool_use`, 2,495 input and 5,799 output
+tokens, 5,215 written to the cache, 0.0838 USD, 20 segments, the passage
+covered to its end. The run was capped at one request, so a second would
+have been refused. Before: two requests, 7,740 output tokens, 0.088 USD and
+no card.
+
+**Not verified.** Any Claude model but Sonnet 5.5, live. A passage longer
+than 3,466 characters, live. The retry at the ceiling against the real API:
+it is exercised only by the canned scenario, and whether a request's
+`max_tokens` counts toward an account's output-tokens-per-minute limit
+before anything is generated was not confirmed (the rate-limits page could
+not be fetched from this PC); if it does, a 128,000-token retry could be
+answered 429 on a low usage tier. The research pass of "dig deeper" and
+Explain's research pass keep their fixed `max_tokens: 8000`, which holds
+their thinking too; neither was measured, and a research pass cut off there
+is not an error: the structuring pass runs on whatever notes it left.
+
 The reproduction harness's branch wrote 107–113 first as 97–103 and then as
 103–109: lane B2 merged its own 97–102 first, and then lanes UI-1 and UI-2
 their 103–106. Its commit messages before each merge use the numbers of the
 time (97→103→107 … 102→108→112; 109→113).
+
+## 114. Explain's structuring pass has no room for thinking but on Opus 5.5 (2026-11-28, by reading)
+
+Found by the review of 113's fix. `explainPhrase` sizes its second pass with
+`explainStructureMaxTokens`: six tokens for each estimated token of the
+phrase, floor 2,048, and a floor of 16,000 for Opus 5.5 alone
+(`EXPLAIN_STRUCTURE_FLOOR`). A phrase is short, so on Sonnet 5.5, Haiku 5.5
+and Fable 5.1 the limit is 2,048, and those models think before they answer
+as 113 measured for Sonnet 5.5 in translation. Explain does not read
+`stop_reason` on that pass and does not retry: a reply cut off inside its
+thinking has no tool call and no text, and ends as "No structured
+explanation was returned", after the research pass has been paid for.
+Sonnet 5.5 is the model Explain runs on for the default Claude profile and
+for a Gemini profile (`ANTHROPIC_EXPLAIN_FALLBACK_MODEL`). Not measured: the
+owner's four explanation cards are all from Sonnet 5, and no Explain was run
+on Sonnet 5.5 here. Pre-existing. Left unfixed.

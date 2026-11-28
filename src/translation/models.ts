@@ -298,6 +298,9 @@ export function costOf(model: string, usage: TranslationUsage): number | null {
  *
  * Arabic runs roughly 2.5 characters per token. The translation plus its JSON
  * envelope is allowed 2.5x that, with a floor for very short selections.
+ *
+ * This is the answer's allowance only. A Claude translation adds room for the
+ * model's thinking on top (`translateMaxTokens`, below).
  */
 export function maxTokensFor(targetText: string, multiplier = 4, model?: string): number {
   const estimatedTargetTokens = Math.ceil(targetText.length / 2.5);
@@ -305,6 +308,71 @@ export function maxTokensFor(targetText: string, multiplier = 4, model?: string)
     Math.max(Math.round(estimatedTargetTokens * multiplier), 2048),
     model ? outputCeilingFor(model) : MAX_TOKENS_CEILING,
   );
+}
+
+/**
+ * Room for thinking in a translation's limit, on the Claude models that think
+ * when a request has no `thinking` field: every one this app can call but
+ * Haiku 4.5 (the claude-api skill's table of what omitting the field does,
+ * read 2026-11-28). The same skill, on Sonnet 5.5: "Thinking counts toward
+ * `max_tokens` even when its text isn't returned", and `disabled` is a 400
+ * there and on Opus 5.5, so the thinking cannot be switched off instead.
+ *
+ * `maxTokensFor` sizes the answer alone, and that was the whole limit until
+ * FOUND_ISSUES 113. Measured on Sonnet 5.5, the only model measured: three of
+ * the owner's passages run through the reader each had the first request spent
+ * whole on thinking, with no word of the answer, and for one the retry at
+ * double the limit was spent the same way (5,160 tokens of thinking for a
+ * passage estimated at 645 tokens of Arabic: eight for each, and how much
+ * more it would have taken is not known). Of his 82 cards on that model 63
+ * had gone over the first limit; of his 105 on Sonnet 5, 3. What those 82
+ * cards generated beyond 3.7 tokens for each estimated token of Arabic (his
+ * median on Sonnet 5, so roughly their thinking): median 1,700, largest
+ * 4,200, growing with the passage by about 2.1 for each estimated token
+ * (r = 0.68). That count leaves out every card that failed, the one above
+ * included.
+ *
+ * So the room is 16,000 tokens, about three times the 5,160 that was not
+ * enough and the figure Explain's structuring pass already uses on Opus 5.5
+ * for the same reason, or twice the answer's allowance where that is more: eight for each
+ * estimated token of Arabic, which is what the measured failure had spent,
+ * and about four times the growth measured. The second rule decides only
+ * above 5,000 characters, longer than any card he has (3,466), so there it is
+ * inferred, not measured.
+ *
+ * Billing is on what is generated, so room that goes unused costs nothing. A
+ * card that used to be cut off costs less: its wasted first request was 0.031
+ * to 0.037 USD of 0.086 to 0.092. What the limit still bounds is a reply that
+ * runs away, and that bound is higher: for a short passage the first request
+ * may now generate 18,048 tokens where it was 2,048, which is 0.18 USD on
+ * Sonnet 5.5, 0.36 on Opus 5.5 and 0.90 on Fable 5.1 at `PRICES`. None of his
+ * 190 cards with usage ran away (the 82, the 105 and three on Gemini): the
+ * most any generated was 12,608, over two requests.
+ *
+ * A new Claude model needs a line here, or it gets no room.
+ */
+const TRANSLATE_THINKING_FLOOR = 16_000;
+const TRANSLATE_THINKING_PER_ANSWER_TOKEN = 2;
+const THINKS_UNASKED = new Set([
+  CLAUDE_FABLE_5_1,
+  CLAUDE_OPUS_5_5,
+  CLAUDE_SONNET_5_5,
+  CLAUDE_HAIKU_5_5,
+  CLAUDE_OPUS_5,
+  CLAUDE_SONNET_5,
+]);
+
+/**
+ * max_tokens for a translation's structuring request: the answer's allowance
+ * (`maxTokensFor`, unchanged) and, on a model that thinks unasked, room for
+ * the thinking, within the model's ceiling. A request cut off at this limit
+ * is retried once at the ceiling itself (AnthropicProvider).
+ */
+export function translateMaxTokens(targetText: string, model: string): number {
+  const answer = maxTokensFor(targetText, 4, model);
+  if (!THINKS_UNASKED.has(model)) return answer;
+  const thinking = Math.max(TRANSLATE_THINKING_FLOOR, answer * TRANSLATE_THINKING_PER_ANSWER_TOKEN);
+  return Math.min(answer + thinking, outputCeilingFor(model));
 }
 
 /**

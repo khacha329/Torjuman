@@ -4337,7 +4337,7 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
 
 {
   const { coverageOf, isIncomplete, MIN_COVERAGE } = await import('../src/translation/coverage');
-  const { maxTokensFor, outputCeilingFor, MAX_TOKENS_CEILING } = await import(
+  const { maxTokensFor, outputCeilingFor, translateMaxTokens, MAX_TOKENS_CEILING } = await import(
     '../src/translation/models'
   );
 
@@ -4419,6 +4419,41 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
     MAX_TOKENS_CEILING,
   );
   check('  with no model named, the default still applies', maxTokensFor(long), MAX_TOKENS_CEILING);
+
+  // ---- room for thinking (FOUND_ISSUES 113) --------------------------------
+  //
+  // maxTokensFor is the answer's allowance and keeps its contract above. A
+  // Claude translation's limit adds room for the thinking the current models
+  // do unasked, which counts against max_tokens: without it a first request
+  // of 2,580 tokens, and then its retry of 5,160, went on thinking alone.
+  const measured = 'ا'.repeat(1_612);
+  check('the passage that failed was first sent with 2,580', maxTokensFor(measured, 4, 'claude-sonnet-5-5'), 2_580);
+  check('  and now has 16,000 more for thinking', translateMaxTokens(measured, 'claude-sonnet-5-5'), 18_580);
+  check('a short passage has the same room', translateMaxTokens('قصير', 'claude-sonnet-5-5'), 2_048 + 16_000);
+  check(
+    'a long one has twice its answer for thinking',
+    translateMaxTokens('ا'.repeat(10_000), 'claude-sonnet-5-5'),
+    16_000 + 32_000,
+  );
+  check('  within what the model accepts', translateMaxTokens(long, 'claude-sonnet-5-5'), 128_000);
+  check(
+    'Haiku 4.5 does not think unasked and gets no room',
+    translateMaxTokens('قصير', 'claude-haiku-4-5'),
+    2_048,
+  );
+  // A model added to the list of those offered and not to the list of those
+  // that think would silently go back to the answer's allowance alone.
+  const { ANTHROPIC_MODELS } = await import('../src/translation/models');
+  check(
+    'every Claude model offered gets the room',
+    ANTHROPIC_MODELS.filter((option) => translateMaxTokens('قصير', option.id) !== 2_048 + 16_000).map((option) => option.id),
+    [],
+  );
+  check(
+    'nor does a model that is not listed',
+    translateMaxTokens(measured, 'some-unreleased-model'),
+    maxTokensFor(measured, 4, 'some-unreleased-model'),
+  );
 }
 
 console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, prices ===');
