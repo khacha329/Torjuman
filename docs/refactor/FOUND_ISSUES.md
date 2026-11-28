@@ -3220,3 +3220,108 @@ must still name nothing. Against the parent, the first five fail.
 **Not verified.** P and Q were not run: no request and no card in their
 scenarios carries such a reference (by reading their fixtures' references,
 not by running). The tablet: nothing to see but the notes.
+
+## 125. A quotation that opens with a narrative formula is given a different ḥadīth (2026-11-28, measured)
+
+Found by 123's measurement. Older than this branch. **Recorded, not fixed.**
+
+Of the 4,668 searches of the owner's Riyāḍ sharḥ described in 123, the text
+search chose a ḥadīth 3,459 times. For the 1,600 blocks whose own Riyāḍ entry
+is known (the printed number, or one within ten of it, agrees with the
+block's text), every choice outside that entry's family was read, 32 in all:
+21 are the block's ḥadīth in another collection or under another Riyāḍ
+number, and **10 are a different ḥadīth** (one whole block, five of the
+twelve-word excerpts, four of the seven-word ones). One more names the right
+report under a longer entry that quotes it as «وفي رواية» (printed 956, given
+Riyāḍ 21). The 37 choices made for the other 54 blocks were not read. 123
+and 124 change none of the ten.
+
+The whole block: printed 581 («كنت نهيتكم عن زيارة القبور فزوروها», which the
+sharḥ misprints by a letter) is given Jāmiʿ at-Tirmidhī's ḥadīth of the same
+companion on the meat of sacrifices, which opens with the same words («قال
+رسول الله كنت نهيتكم عن»). Run as a card's segment it comes back «Part of a
+ḥadīth of Jāmiʿ at-Tirmidhī», with no English, also when the reference given
+is `riyadussalihin:581`. Whatever is later shown for the ḥadīth a part
+belongs to is shown for the wrong one here.
+
+What the ten share. The words that matched are an opening such as «قال رسول
+الله من توضأ فأحسن الوضوء», «أن رجلا قال يا رسول الله إن», «سمعت رسول الله
+يقول ما من عبد», or a sentence two ḥadīth hold («ما لا عين رأت ولا أذن
+سمعت»), while the block's own entry was refused or scored lower for one of
+three reasons:
+
+- `isnadEnd` reads the block's own entry long, so under six words of the
+  quotation count as matn there (`MIN_MATN_WORDS`), and reads the rival
+  short. It returns 0 for an entry that opens «وعنه» or with an ordinal
+  («الثاني عشر: عنه»), which `CHAIN_OPENERS` does not hold, so the rival's
+  «قال رسول الله» counts as matn.
+- The dataset's own entry is damaged: Riyāḍ's file repeats «صلي الله عليه
+  وسلمي الله عليه وسلم» inside some entries (901, 913, 956 among them), or
+  fuses two words («مالم», «مالا»), and the windows there are lost.
+- The sharḥ's wording of the block matches a neighbour's on those words
+  (printed 1211 and Riyāḍ 1212).
+
+The owner's card of «لا تغضب» (123) is the same thing ending in silence
+instead: its opening matched two ḥadīth, so it was called ambiguous between
+two that are both wrong.
+
+The excerpts are this measurement's (a slice from the middle of a matn can
+start inside «صلى الله عليه وسلم» or take in the «قال رسول الله» before it);
+a model's segment is cut at the ḥadīth's edges, so the rate on cards is not
+measured by them. The whole block is the app's own input.
+
+Tried and rejected for 123: ending the chain at the Prophet's first mention
+made this worse. A fix would have to make the opening formula count as
+neither chain nor proof (the words up to and including «قال رسول الله …
+يقول» / «يا رسول الله» at the head of a matn), and be measured the same way.
+
+## 126. A verse reference printed inside a quoted ḥadīth keeps it from being found (2026-11-28, measured)
+
+Found with 124. **Recorded, not fixed**; a rule was measured and is ready.
+
+A sharḥ prints the sūra and number after a verse quoted inside a ḥadīth,
+«(الصافات: ٨٩)». The words are the book's, not the ḥadīth's, and each one
+breaks four windows. One of the owner's segments (27 words of «لم يكذب
+إبراهيم إلا ثلاث كذبات», two such references and a closing «الحديث») is not
+found for that reason alone.
+
+Measured (the rule in a copy of `src`, 2026-11-28): trying the quotation
+again with every parenthesis that holds a name, a colon and a number of up
+to three digits left out, after the passes `queryPasses` makes now and only
+when they found no candidate, finds that segment in Bukhārī (the file's
+3220; «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī»). It changed no other of the 75
+card segments and none of the 4,668 searches of book 9260. Not committed:
+one segment, and a pass more for every quotation that finds nothing.
+
+## 127. Tirmidhī's file runs seventy ahead of the printed numbers, and a short quotation is looked for only ten either side (2026-11-28, measured)
+
+Found with 124. **Recorded, not fixed: it needs the owner's answer**
+(`docs/plans/hadith-short-quote.md`, Q1 and Q13: only Bukhārī has a wider
+window, "because only its drift is measured").
+
+Four of the owner's segments cite Jāmiʿ at-Tirmidhī by number and quote a
+ḥadīth the file has. The cited numbers are 2396, 2403, 2518 and 2621; the
+entries that hold those ḥadīth are 2466, 2473, 2588 and 2691. Seventy ahead each
+time. The file has 4,053 entries against 3,956 printed numbers, so the gap
+is 0 at the start and 97 at the end (the ends are inferred from the counts,
+not measured). `citedWindowFor` gives Tirmidhī ten either side, so «العهد
+الذي بيننا وبينهم الصلاة», cited 2621 and in the file's 2691 only, ends «No
+ḥadīth of the imported Jāmiʿ at-Tirmidhī near number 2621 contains these
+words».
+
+Measured (a copy of `src` with `citedNumberWindow: { behind: 10, ahead: 100 }`
+for Tirmidhī): that segment becomes «Part of a ḥadīth of Jāmiʿ at-Tirmidhī»;
+nothing else changes on the 75 segments. The window only refuses: the words
+must already lie in one family of the whole collection.
+
+The other collections, from the same cards (cited number, then the file's):
+Bukhārī 52→52, 283→282, 335→331, 2079→2004, 2966→2844, 3053→2928, 3346→3208,
+3603→3451, 3653→3497, 5671→5457, 6114→5882, behind by more as the book goes
+on, as `citedNumberWindow` already allows; Abū Dāwūd 4031→4032, 4950→4952;
+Muslim 140→358, 1532→3820, 1599→4056, 1742→4501, 1767→4553, 1843→4733,
+2132→5532, 2607→6567, 2680→6740: the file's position is about two and a half
+times the printed number, which no window can follow. So a short quotation
+cited from Muslim alone can never be confirmed by its number; such a segment
+is found only if its words are also in a collection whose numbers can be
+used. The numbers are the model's recollection of the printed ones, each
+confirmed by the words being in that entry.
