@@ -35,9 +35,9 @@
 //   failures        an error card, an answer that came back in part, a prose
 //                   segment with no English, and the app's own coverage
 //                   measure (translation/coverage.ts) below its threshold
-//   glossary        each glossary term found in a segment the model wrote,
-//                   and whether that segment's English renders it as the
-//                   glossary says
+//   glossary        each glossary term found as whole words in a segment the
+//                   model wrote, and whether that segment's English renders
+//                   it as the glossary says (`placesOf`, `renderingOf`)
 //   Arabic kept     the profile's rule 5: terms left in Arabic script, and
 //                   whether each is followed by a gloss at least once, is
 //                   itself the parenthesis after an English word, or has
@@ -60,10 +60,17 @@
 // preference between two others is a reason to read a card, not a measurement.
 //
 // The rules of local-data/ are repro-lib.mjs': nothing here is committed, the
-// keys are read only by Node, and every line written is redacted and read
-// back. The judge is the one place in the harness that calls a provider from
-// Node, with the official SDK and the Anthropic key from keys.json; the owner
-// allowed that for this step (2026-11-27). The work backup is only ever read.
+// keys are read only by Node, and what `judge` and the report write is
+// redacted and read back (`cases` loads no key at all). The judge is the one
+// place in the harness that calls a provider from Node, with the official SDK
+// and the Anthropic key from keys.json, sent to api.anthropic.com and to no
+// address the environment names; the owner allowed that for this step
+// (2026-11-27). The work backup is only ever read.
+//
+// Gemini's price is a constant here and not in translation/models.ts, where
+// CLAUDE.md puts model facts, because the app's `costOf` reads that table: a
+// Gemini price there would start putting dollars on free-tier cards. Whether
+// it should live there under another name is the owner's to say.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -127,6 +134,12 @@ const shamelaIdOf = (bookId) => Number(/(\d+)$/.exec(bookId)?.[1] ?? NaN);
 const bookPathOf = (shamelaId) => data.books.find((path) => basename(path).startsWith(`${shamelaId} `)) ?? null;
 const arabicWords = (text) => arabic.letterFold(text ?? '').split(' ').filter(Boolean);
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+/**
+ * A translation card of a range of its book. Not a dictionary entry
+ * translated as its own text (`standalone`): its anchor is the whole block,
+ * so selecting it again would translate a different text.
+ */
+const isComparable = (card) => (!card.kind || card.kind === 'translation') && !card.standalone;
 
 // ------------------------------------------------------------- the cases
 
@@ -134,8 +147,7 @@ async function writeCases() {
   const model = models.GEMINI_3_5_FLASH_LITE;
   const here = [];
   const skipped = [];
-  for (const card of backup.cards) {
-    if (card.kind && card.kind !== 'translation') continue;
+  for (const card of backup.cards.filter(isComparable)) {
     (bookPathOf(shamelaIdOf(card.bookId)) ? here : skipped).push(card);
   }
 
@@ -149,8 +161,10 @@ async function writeCases() {
     why: `The range of the card made ${new Date(card.createdAt).toISOString().slice(0, 10)} with ${card.model}, again with ${model}.`,
   }));
 
-  // The sample: longer cards that came back whole, spread evenly over their
-  // lengths rather than the ten longest, which are all of one kind.
+  // The sample: longer cards that came back whole, every `step`-th by length
+  // so that it is spread over their lengths and not the ten longest, which
+  // are all of one kind. (With fewer than twenty such cards the step is 1 and
+  // it is the ten longest.)
   const files = new Map();
   const longer = here
     .filter((card) => card.status === 'complete' && card.startBlockId !== card.endBlockId && arabicWords(card.sourceText).length >= SAMPLE_MIN_WORDS)
@@ -228,7 +242,10 @@ function geminiCost(usage) {
   return ((usage?.inputTokens ?? 0) * GEMINI_NOTIONAL.inputPerMillion + (usage?.outputTokens ?? 0) * GEMINI_NOTIONAL.outputPerMillion) / 1e6;
 }
 
-const sumUsage = (requests) => requests.reduce((sum, request) => ({
+/** The price above is Flash-Lite's: a request another model answered (the app's fallback) is not priced with it. */
+const isFlashLite = (request) => request.provider === 'gemini' && String(request.model ?? '').startsWith(models.GEMINI_3_5_FLASH_LITE);
+
+const sumUsage = (requests) => requests.filter(isFlashLite).reduce((sum, request) => ({
   inputTokens: sum.inputTokens + (request.usage?.inputTokens ?? 0),
   outputTokens: sum.outputTokens + (request.usage?.outputTokens ?? 0),
 }), { inputTokens: 0, outputTokens: 0 });
@@ -251,7 +268,7 @@ function versionFromCard(card, extra = {}) {
 function versionFromResult(result) {
   const requests = result.requests ?? [];
   const usage = sumUsage(requests);
-  const timing = { requests: requests.length, usage, modelSeconds: requests.reduce((sum, request) => sum + (request.ms ?? 0), 0) / 1000, costUsd: geminiCost(usage) };
+  const timing = { requests: requests.length, otherModels: requests.filter((request) => !isFlashLite(request)).length, usage, modelSeconds: requests.reduce((sum, request) => sum + (request.ms ?? 0), 0) / 1000, costUsd: geminiCost(usage) };
   if (!result.card) {
     return { model: result.profile?.model ?? null, providerId: 'gemini', status: 'error', error: result.notice ?? 'no card was made', errorKind: null, partial: null, fallback: null, segments: [], ...timing };
   }
@@ -274,6 +291,7 @@ function versionFromParagraphs(cases) {
     fallback: parts.map((part) => part.fallback).filter(Boolean).join(' ') || null,
     segments: parts.flatMap((part) => part.segments),
     requests: parts.reduce((sum, part) => sum + part.requests, 0),
+    otherModels: parts.reduce((sum, part) => sum + part.otherModels, 0),
     usage: { inputTokens: parts.reduce((sum, part) => sum + part.usage.inputTokens, 0), outputTokens: parts.reduce((sum, part) => sum + part.usage.outputTokens, 0) },
     modelSeconds: parts.reduce((sum, part) => sum + part.modelSeconds, 0),
     costUsd: parts.reduce((sum, part) => sum + part.costUsd, 0),
@@ -289,26 +307,59 @@ const isScripture = (segment) => segment.type === 'quran' || segment.type === 'h
 /** A segment whose English the model wrote: where the glossary and rule 5 apply. */
 const isModelWritten = (segment) => !isScripture(segment) && !VERIFIED_SOURCES.has(segment.source);
 
-/** Latin text for comparing: lower case, no macrons or dots, no ʿ ʾ or apostrophes. */
-const foldLatin = (text) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[ʿʾʼ'’‘`]/g, '').toLowerCase();
+/** A run of Arabic script, with the marks its letters carry and the spaces between its words. */
+const ARABIC_RUN = /[\p{Script=Arabic}\p{M}]+(?:\s+[\p{Script=Arabic}\p{M}]+)*/gu;
+
+/**
+ * Latin text for comparing: lower case, no macrons or dots, no ʿ ʾ or
+ * apostrophes. Arabic kept inside the English is folded first, by the app's
+ * own letterFold, so that stripping the Latin marks is never a second way of
+ * folding Arabic.
+ */
+const foldLatin = (text) => (text ?? '')
+  .replace(ARABIC_RUN, (run) => ` ${arabic.letterFold(run.normalize('NFKC'))} `)
+  .normalize('NFD').replace(/\p{M}/gu, '').replace(/[ʿʾʼ'’‘`]/g, '').toLowerCase();
 const englishTokens = (text) => foldLatin(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+const DISPLAY_MARKS = new RegExp(`[${arabic.DISPLAY_MARK_CLASS}]`, 'gu');
+
+/**
+ * The words of Arabic as printed: each folded for comparing (lib/arabic.ts),
+ * with the letter it ends on as printed. The fold makes ة and ه one letter,
+ * which a search wants and a glossary does not: «عبادة» (worship) and «عباده»
+ * (His servants) are different words, and only the printed ending tells them
+ * apart.
+ */
+function arabicWordsAsPrinted(text) {
+  const words = [];
+  for (const printed of (text ?? '').normalize('NFKC').split(/\s+/u)) {
+    const folded = arabic.letterFold(printed).split(' ').filter(Boolean);
+    const letters = printed.replace(DISPLAY_MARKS, '').match(/\p{L}/gu) ?? [];
+    folded.forEach((fold, index) => words.push({ fold, last: index === folded.length - 1 ? (letters.at(-1) ?? '') : '' }));
+  }
+  return words;
+}
+
+/** False only when one word ends in ة and the other in ه, as printed. */
+const sameEnding = (a, b) => !(a !== b && 'ةه'.includes(a) && 'ةه'.includes(b) && a !== '' && b !== '');
+
 /**
  * Runs of Arabic script inside English text, each with how it is presented:
  * 'glossed' is rule 5's own form, the Arabic and then its English in
  * parentheses, «عبادة (worship)»; 'aside' is the other way round, the Arabic
  * as the parenthesis after an English word, «worship (عبادة)»; 'bare' has
- * neither.
+ * neither. A closing quote or a direction mark may stand between the two.
+ * A ligature («ﷺ») is spelled out (NFKC) so that it counts as the formula.
  */
 function arabicRuns(english) {
   const runs = [];
-  const pattern = /[\p{Script=Arabic}\p{M}]+(?:\s+[\p{Script=Arabic}\p{M}]+)*/gu;
-  for (const match of english.matchAll(pattern)) {
-    const term = arabic.letterFold(match[0]);
-    if (!term) continue;
+  for (const match of english.matchAll(ARABIC_RUN)) {
+    const words = arabicWordsAsPrinted(match[0]);
+    if (words.length === 0) continue;
     const end = match.index + match[0].length;
-    const glossed = /^\s*\(/.test(english.slice(end, end + 3));
-    const aside = /\(\s*$/.test(english.slice(Math.max(0, match.index - 3), match.index));
-    runs.push({ term, form: glossed ? 'glossed' : aside ? 'aside' : 'bare' });
+    const glossed = /^["”’»\s\p{Cf}]*\(/u.test(english.slice(end, end + 4));
+    const aside = /\(["“‘«\s\p{Cf}]*$/u.test(english.slice(Math.max(0, match.index - 4), match.index));
+    runs.push({ term: words.map((word) => word.fold).join(' '), words, form: glossed ? 'glossed' : aside ? 'aside' : 'bare' });
   }
   return runs;
 }
@@ -317,55 +368,85 @@ function arabicRuns(english) {
 const FORM_ORDER = ['bare', 'aside', 'glossed'];
 const betterForm = (a, b) => (FORM_ORDER.indexOf(a) >= FORM_ORDER.indexOf(b) ? a : b);
 
-/** What may stand before a word in the text and still leave it the glossary's word. */
-const PROCLITICS = ['', 'و', 'ف', 'ب', 'ل', 'ك', 'ال', 'وال', 'فال', 'بال', 'كال', 'لل', 'ولل', 'فلل', 'وب', 'ول'];
+/** What may stand before a word with the article in it: these cannot be read as part of another word. */
+const ARTICLE_FORMS = ['ال', 'وال', 'فال', 'بال', 'كال', 'لل', 'ولل', 'فلل'];
+/** One-letter particles, allowed only before a word long enough not to be made by them: «كمال» is not ك + «مال». */
+const PARTICLES = ['و', 'ف', 'ب', 'ل', 'ك', 'وب', 'ول'];
 
-/**
- * Whether a glossary term stands in a segment's Arabic, as whole words.
- *
- * Whole words on purpose: a substring search finds «بر» in «برهان». The first
- * word may carry a conjunction, a preposition or the article, and the last an
- * accusative alif; a plural or a pronoun suffix is not matched, so this
- * under-counts occurrences and does not invent them.
- */
-function termOccurs(tokens, termTokens) {
-  if (termTokens.length === 0) return false;
-  const [head] = termTokens;
-  const bare = head.startsWith('ال') && head.length > 3 ? head.slice(2) : head;
-  const heads = new Set([...PROCLITICS.map((prefix) => prefix + head), ...PROCLITICS.map((prefix) => prefix + bare)]);
-  const lastIndex = termTokens.length - 1;
-  for (let at = 0; at + termTokens.length <= tokens.length; at++) {
-    let all = true;
-    for (let offset = 0; offset < termTokens.length && all; offset++) {
-      const word = tokens[at + offset];
-      const stem = offset === lastIndex && word.length > 3 && word.endsWith('ا') ? word.slice(0, -1) : null;
-      const matches = (candidate) => (offset === 0 ? heads.has(candidate) : candidate === termTokens[offset] || candidate === `ال${termTokens[offset]}`);
-      all = matches(word) || (stem !== null && matches(stem));
-    }
-    if (all) return true;
-  }
-  return false;
+/** The forms a glossary word may take at the head of its term in running text. */
+function headForms(word) {
+  const forms = new Set([word, ...ARTICLE_FORMS.map((prefix) => prefix + word)]);
+  if (word.length >= 4) for (const particle of PARTICLES) forms.add(particle + word);
+  // A term written with its article («الآخرة») after ل: «للآخرة».
+  if (word.startsWith('ال') && word.length >= 5) for (const prefix of ['لل', 'ولل', 'فلل']) forms.add(prefix + word.slice(2));
+  return forms;
 }
 
 /**
+ * Where a glossary term stands in Arabic, as whole words: the index of each
+ * place, leaving out any place that overlaps a word in `taken`.
+ *
+ * Whole words on purpose: a substring search finds «بر» in «برهان». The first
+ * word may carry the article or a particle (`headForms`), a later one the
+ * article, and the last an accusative alif unless the term ends in ة. A word
+ * must end as the term's word ends in print (`sameEnding`). A plural or a
+ * pronoun suffix is not matched. What this cannot tell is sense: «ملك» the
+ * king is found for «ملك» the angel, and counts against both models alike.
+ */
+function placesOf(words, term, taken) {
+  const places = [];
+  if (term.length === 0) return places;
+  const heads = headForms(term[0].fold);
+  for (let at = 0; at + term.length <= words.length; at++) {
+    let all = true;
+    for (let offset = 0; offset < term.length && all; offset++) {
+      const word = words[at + offset];
+      const wanted = term[offset];
+      if (taken.has(at + offset)) { all = false; break; }
+      const plain = offset === 0 ? heads.has(word.fold) : word.fold === wanted.fold || word.fold === `ال${wanted.fold}`;
+      if (plain) { all = sameEnding(word.last, wanted.last); continue; }
+      // The accusative alif: «إخلاصاً» for «إخلاص». Never after ة, where
+      // «حكمها» (its ruling) would be read as «حكمة».
+      const stem = offset === term.length - 1 && !wanted.fold.endsWith('ه') && word.fold.length > 3 && word.fold.endsWith('ا') ? word.fold.slice(0, -1) : null;
+      all = stem !== null && (offset === 0 ? heads.has(stem) : stem === wanted.fold || stem === `ال${wanted.fold}`);
+    }
+    if (all) places.push(at);
+  }
+  return places;
+}
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Whether `phrase` stands in `text` as whole words, a plural ending allowed. */
+const hasPhrase = (text, phrase) => phrase !== '' && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(phrase)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(text);
+
+/**
  * How a segment's English renders a glossary entry: 'exact' (the glossary's
- * English, letter for letter but for case), 'close' (its main word without the
+ * English as whole words, case aside), 'close' (its main word without the
  * parenthesis, diacritics aside, or the term kept in Arabic script), or
  * 'missed'. An entry whose English is "(leave in Arabic)" asks for the Arabic.
  */
 function renderingOf(entry, english, runs) {
-  const keptArabic = runs.some((run) => run.term.includes(arabic.letterFold(entry.arabic)));
+  const keptArabic = runs.some((run) => placesOf(run.words, entry.tokens, new Set()).length > 0);
   if (/leave in arabic/i.test(entry.english)) return keptArabic ? 'exact' : 'missed';
-  if (english.toLowerCase().includes(entry.english.toLowerCase())) return 'exact';
+  if (hasPhrase(english.toLowerCase(), entry.english.toLowerCase())) return 'exact';
   const head = entry.english.split('(')[0].trim();
-  if (head && foldLatin(english).includes(foldLatin(head))) return 'close';
+  if (hasPhrase(foldLatin(english), foldLatin(head).trim())) return 'close';
   return keptArabic ? 'close' : 'missed';
 }
 
-const glossary = (backup.glossary ?? []).map((entry) => ({ ...entry, tokens: arabicWords(entry.arabic) }));
+// Longest first: a formula («عليه الصلاة والسلام») takes its words before a
+// one-word entry inside it («صلاة») is looked for, so that the formula's
+// rendering is not also judged as the word's.
+const glossary = (backup.glossary ?? [])
+  .map((entry) => ({ ...entry, tokens: arabicWordsAsPrinted(entry.arabic) }))
+  .sort((a, b) => b.tokens.length - a.tokens.length);
+
+/** Abbreviations whose full stop does not end a sentence: «b.», «d. 204», «vol. 2», «no. 23». */
+const ABBREVIATIONS = /(?<![\p{L}])(b|d|r|no|nos|vol|vols|p|pp|cf|ed|ca|ch)\./giu;
 
 function countSentences(text, isArabic) {
-  const pieces = (text ?? '').split(isArabic ? /[.!?؟]+|\n+/u : /[.!?]+(?=[\s"”’)\]]|$)|\n+/u);
+  const source = isArabic ? (text ?? '') : (text ?? '').replace(ABBREVIATIONS, '$1');
+  const pieces = source.split(isArabic ? /[.!?؟]+|\n+/u : /[.!?]+(?=[\s"”’)\]]|$)|\n+/u);
   return pieces.filter((piece) => (isArabic ? arabicWords(piece).length : englishTokens(piece).length) >= 2).length;
 }
 
@@ -398,9 +479,12 @@ function measure(version, sourceText) {
     if (english.trim() === '') continue;
     const runs = arabicRuns(english);
     for (const run of runs) kept.set(run.term, betterForm(run.form, kept.get(run.term) ?? 'bare'));
-    const tokens = arabicWords(segment.arabic);
+    const words = arabicWordsAsPrinted(segment.arabic);
+    const taken = new Set(); // words a longer entry has already been found in
     for (const entry of glossary) {
-      if (!termOccurs(tokens, entry.tokens)) continue;
+      const places = placesOf(words, entry.tokens, taken);
+      if (places.length === 0) continue;
+      for (const at of places) for (let offset = 0; offset < entry.tokens.length; offset++) taken.add(at + offset);
       terms.found++;
       const how = renderingOf(entry, english, runs);
       if (how === 'missed') terms.missed.push(entry);
@@ -510,9 +594,9 @@ function compareScripture(a, b, nameA, nameB) {
 }
 
 /** Flags about one version against the other: length and sentences. */
-function compareLength(mine, other, name, otherName) {
+function compareLength(mine, other, name, otherName, withRatio) {
   const notes = [];
-  if (mine.englishPerArabic !== null && other.englishPerArabic !== null && other.englishPerArabic > 0) {
+  if (withRatio && mine.englishPerArabic !== null && other.englishPerArabic !== null && other.englishPerArabic > 0) {
     const ratio = mine.englishPerArabic / other.englishPerArabic;
     if (ratio < 0.75 || ratio > 1.5) notes.push(`${name} writes ${Math.round(ratio * 100)}% of ${otherName}'s English words per Arabic word`);
   }
@@ -527,7 +611,7 @@ function compareLength(mine, other, name, otherName) {
 
 /** Every card in scope with its versions and measures, worst difference first. */
 function measureAll() {
-  const cards = backup.cards.filter((card) => (!card.kind || card.kind === 'translation'));
+  const cards = backup.cards.filter(isComparable);
   const skipped = cards.filter((card) => !bookPathOf(shamelaIdOf(card.bookId)));
   const paragraphCases = existsSync(paragraphCasesPath) ? readJson(paragraphCasesPath).cases : [];
   const rows = [];
@@ -546,8 +630,8 @@ function measureAll() {
     row.difference = wordDifference(row.oldMeasures.writtenTokens, row.freshMeasures.writtenTokens);
     row.scripture = compareScripture(row.oldMeasures, row.freshMeasures, 'your card', 'Gemini');
     row.lengthNotes = [
-      ...compareLength(row.freshMeasures, row.oldMeasures, 'Gemini', 'your card'),
-      ...compareLength(row.oldMeasures, row.freshMeasures, 'your card', 'Gemini'),
+      ...compareLength(row.freshMeasures, row.oldMeasures, 'Gemini', 'your card', true),
+      ...compareLength(row.oldMeasures, row.freshMeasures, 'your card', 'Gemini', false),
     ];
     const ofCard = paragraphCases.filter((entry) => entry.of === card.id);
     if (ofCard.length) {
@@ -601,7 +685,6 @@ async function runJudge() {
     process.exitCode = 2;
     return;
   }
-  mkdirSync(judgeDir, { recursive: true });
   const { rows, notRun } = measureAll();
   if (notRun) console.log(`Note: ${notRun} card(s) have no Gemini result yet; the cards that differ most are chosen from the ${rows.length} that do.`);
 
@@ -610,7 +693,7 @@ async function runJudge() {
     .filter((row) => !row.oldMeasures.failed && !row.freshMeasures.failed && row.oldMeasures.writtenEnglishWords >= 40 && row.freshMeasures.writtenEnglishWords >= 40)
     .sort((a, b) => b.difference - a.difference)
     .slice(0, limit);
-  const done = new Set(readdirSync(judgeDir).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)));
+  const done = new Set((existsSync(judgeDir) ? readdirSync(judgeDir) : []).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)));
   const todo = candidates.filter((row) => !done.has(row.card.id));
   const room = JUDGE_CEILING - done.size;
   console.log(`${candidates.length} cards chosen, ${candidates.length - todo.length} already judged, ${Math.min(todo.length, room)} to ask (${done.size} of at most ${JUDGE_CEILING} calls made so far).`);
@@ -623,8 +706,16 @@ async function runJudge() {
     return;
   }
 
+  // Where the key goes is named here and nowhere else. In Node the SDK would
+  // otherwise take its address from ANTHROPIC_BASE_URL, and add a token or
+  // headers from the environment: a shell that points at a gateway would send
+  // the owner's key and the cards' text there. (In the browser, where the
+  // app's own `anthropicClient` lives, there is no environment; that helper
+  // sets a browser-only header, which is why it is not used here.)
+  for (const name of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_API_KEY']) delete process.env[name];
+  mkdirSync(judgeDir, { recursive: true });
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: keys.values.anthropic });
+  const client = new Anthropic({ apiKey: keys.values.anthropic, baseURL: 'https://api.anthropic.com' });
   const model = models.CLAUDE_SONNET_5_5;
   let spent = 0;
   let asked = 0;
@@ -635,8 +726,9 @@ async function runJudge() {
     const prompt = `<arabic>\n${row.card.sourceText}\n</arabic>\n\n<translation_1>\n${shown[0]}\n</translation_1>\n\n<translation_2>\n${shown[1]}\n</translation_2>\n\nWhich translation better preserves the meaning of the Arabic, and why?`;
     let message;
     try {
-      // No temperature (this model rejects it), thinking left adaptive, and a
-      // limit far above the paragraph asked for, so that the thinking has room
+      // No temperature (the Claude API reference: a non-default sampling
+      // value is a 400 on Sonnet 5.5), thinking left adaptive, and a limit
+      // far above the paragraph asked for, so that the thinking has room
       // (FOUND_ISSUES 113 is what too little room looks like).
       message = await client.messages.create({
         model,
@@ -648,10 +740,19 @@ async function runJudge() {
     } catch (error) {
       if (error instanceof Anthropic.RateLimitError) {
         console.log('Claude answered 429 (rate limit). Stopped; give the same command again later to go on.');
+        process.exitCode = 3;
         break;
       }
       if (error instanceof Anthropic.AuthenticationError) {
         console.log('Claude refused the key in keys.json (401). Stopped.');
+        process.exitCode = 3;
+        break;
+      }
+      // The request itself, or the account (credit, permission): the next
+      // card would be refused the same way.
+      if (error instanceof Anthropic.BadRequestError || error instanceof Anthropic.PermissionDeniedError) {
+        console.log(redact(`Claude answered ${error.status}: ${error.message}. Stopped; nothing was recorded for ${row.card.id}.`));
+        process.exitCode = 3;
         break;
       }
       if (error instanceof Anthropic.APIError) {
@@ -752,7 +853,7 @@ function rowHtml(row, index, note, pageLabel) {
   const labelled = note ? note.text
     .replace(/Translation\s*1/gi, `Translation 1 [${note.shownFirst === 'old' ? 'your card' : 'Gemini'}]`)
     .replace(/Translation\s*2/gi, `Translation 2 [${note.shownFirst === 'old' ? 'Gemini' : 'your card'}]`) : '';
-  const paragraphs = row.paragraphs ? `<details><summary>The same range, block by block: ${row.paragraphs.blocks} requests, ${row.paragraphs.modelSeconds.toFixed(1)} s, ${(row.paragraphs.usage.inputTokens + row.paragraphs.usage.outputTokens).toLocaleString('en-US')} tokens; wording differs ${Math.round(row.paragraphDifference * 100)}% from the passage version</summary>
+  const paragraphs = row.paragraphs ? `<details><summary>The same range, block by block: ${row.paragraphs.blocks} blocks, ${row.paragraphs.requests} requests, ${row.paragraphs.modelSeconds.toFixed(1)} s, ${(row.paragraphs.usage.inputTokens + row.paragraphs.usage.outputTokens).toLocaleString('en-US')} tokens; wording differs ${Math.round(row.paragraphDifference * 100)}% from the passage version</summary>
       <p class="measure">${escapeHtml(glossaryLine('Block by block', row.paragraphMeasures))}. Arabic terms kept: ${keptLine(row.paragraphMeasures)}. ${escapeHtml([...row.paragraphMeasures.failures, ...row.paragraphScripture.notes].join('; '))}</p>
       <div class="english">${segmentsHtml(row.paragraphs)}</div></details>`
     : row.paragraphCases ? `<p class="measure">Block by block: ${row.paragraphCases} blocks, not all run yet.</p>` : '';
@@ -823,7 +924,11 @@ async function writeReport() {
   const onFiles = sent.length;
   // Everything the comparison asked of Gemini, the block-by-block sample included.
   const allCost = geminiCost(sumUsage(sent));
-  const runRequests = Math.max(onFiles, sum(runs.map((run) => run.byProvider?.gemini ?? 0)));
+  const logged = sum(runs.map((run) => run.byProvider?.gemini ?? 0));
+  const runRequests = Math.max(onFiles, logged);
+  // A case run twice keeps only its last result: its earlier requests are in
+  // the runs' log and in no file, so they are in the count and not the cost.
+  const unpriced = Math.max(0, logged - onFiles);
 
   // Both versions whole: the cards on which the two can be compared at all.
   const both = rows.filter((row) => !row.oldMeasures.failed && !row.freshMeasures.failed);
@@ -831,7 +936,8 @@ async function writeReport() {
   const geminiFlagged = rows.filter((row) => !row.freshMeasures.failed && row.freshMeasures.failures.length > 0);
   const oldFailed = rows.filter((row) => row.oldMeasures.failed);
   const oldFlagged = rows.filter((row) => !row.oldMeasures.failed && row.oldMeasures.failures.length > 0);
-  const notFlashLite = rows.filter((row) => row.fresh.fallback || (row.fresh.model && row.fresh.model !== models.GEMINI_3_5_FLASH_LITE));
+  const notFlashLite = rows.filter((row) => row.fresh.fallback || row.fresh.otherModels || (row.fresh.model && row.fresh.model !== models.GEMINI_3_5_FLASH_LITE)
+    || row.paragraphs?.fallback || row.paragraphs?.otherModels);
   const withScripture = both.filter((row) => row.scripture.any);
   const currentHash = rows.find((row) => row.result.card?.glossaryHash)?.result.card.glossaryHash ?? null;
   const olderGlossary = rows.filter((row) => currentHash && row.card.glossaryHash !== currentHash).length;
@@ -882,7 +988,7 @@ async function writeReport() {
   main { max-width:1500px; margin:0 auto; }
   h1 { font-size:1.6rem; margin:0 0 .3rem; } h2 { font-size:1.15rem; margin:2rem 0 .5rem; } h3 { font-size:1rem; margin:0; } h4 { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); margin:0 0 .4rem; }
   p { margin:.4rem 0; } .lead { color:var(--soft); max-width:75ch; }
-  table { border-collapse:collapse; margin:.6rem 0; } th, td { text-align:left; padding:.3rem .9rem .3rem 0; border-bottom:1px solid var(--line); vertical-align:top; } thead th { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); } tbody th { font-weight:500; } td { font-variant-numeric:tabular-nums; }
+  table { border-collapse:collapse; margin:.6rem 0; } th, td { text-align:left; padding:.3rem .9rem .3rem 0; border-bottom:1px solid var(--line); vertical-align:top; } thead th { font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; color:var(--soft); } tbody th { font-weight:500; } th.span { color:var(--soft); font-size:.8rem; padding-top:.8rem; } td { font-variant-numeric:tabular-nums; }
   article { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1rem 1.1rem; margin:1rem 0; }
   .id { color:var(--soft); font-weight:400; font-size:.8rem; font-family:ui-monospace, Consolas, monospace; }
   .facts, .measure { color:var(--soft); font-size:.85rem; }
@@ -899,26 +1005,28 @@ async function writeReport() {
   ul { margin:.3rem 0; padding-left:1.2rem; } li { margin:.2rem 0; }
 </style></head><body><main>
 <h1>Gemini Flash-Lite against your cards</h1>
-<p class="lead">${rows.length} of your translation cards, each translated again by ${escapeHtml(models.GEMINI_3_5_FLASH_LITE)}: the same range, the card's own profile, today's glossary, through the reader. Written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC from ${escapeHtml(basename(data.backup))}. Your cards were not changed.</p>
+<p class="lead">${rows.length} of your translation cards, each translated again by ${escapeHtml(models.GEMINI_3_5_FLASH_LITE)}: the same range, the card's own profile as it stands today, today's glossary, through the reader. Written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC from ${escapeHtml(basename(data.backup))}. Your cards were not changed.</p>
 
 <h2>Summary</h2>
 <table><thead><tr><th></th><th>Your cards</th><th>Gemini Flash-Lite</th></tr></thead><tbody>
   <tr><th>Cards</th><td>${rows.length}</td><td>${rows.length}${notRun ? ` (${notRun} more not run yet)` : ''}</td></tr>
   <tr><th>Failed or came back in part</th><td>${oldFailed.length} (${percent(oldFailed.length, rows.length)})</td><td>${geminiFailed.length} (${percent(geminiFailed.length, rows.length)})</td></tr>
   <tr><th>Whole, but flagged (the app's own "incomplete" test: under ${Math.round(coverage.MIN_COVERAGE * 100)}% of the Arabic returned, or its closing words not found; prose with no English; English for a selection with no Arabic)</th><td>${oldFlagged.length}</td><td>${geminiFlagged.length}</td></tr>
-  <tr><th>Glossary terms rendered as the glossary says, on the ${both.length} cards whole in both</th><td>${glossaryTotals(both, 'oldMeasures').text}</td><td>${glossaryTotals(both, 'freshMeasures').text}</td></tr>
+  <tr><th colspan="3" class="span">From here down: the ${both.length} cards that are whole in both versions</th></tr>
+  <tr><th>Glossary terms rendered as the glossary says</th><td>${glossaryTotals(both, 'oldMeasures').text}</td><td>${glossaryTotals(both, 'freshMeasures').text}</td></tr>
   <tr><th>Arabic terms kept in the English (rule 5)</th><td>${keptTotals(both, 'oldMeasures')}</td><td>${keptTotals(both, 'freshMeasures')}</td></tr>
   <tr><th>Verse segments (rule 1: marked, never translated by the model)</th><td>${scriptureCount('oldMeasures', 'quran')}</td><td>${scriptureCount('freshMeasures', 'quran')}</td></tr>
   <tr><th>Ḥadīth segments (rule 2: the same)</th><td>${scriptureCount('oldMeasures', 'hadith')}</td><td>${scriptureCount('freshMeasures', 'hadith')}</td></tr>
   <tr><th>Arabic words left with no English</th><td>${percent(sum(both.map((row) => row.oldMeasures.wordsWithoutEnglish)), sum(both.map((row) => row.oldMeasures.sourceWords)))}</td><td>${percent(sum(both.map((row) => row.freshMeasures.wordsWithoutEnglish)), sum(both.map((row) => row.freshMeasures.sourceWords)))}</td></tr>
-  <tr><th>English words per Arabic word in the prose (median)</th><td>${median(both.map((row) => row.oldMeasures.englishPerArabic ?? 0)).toFixed(2)}</td><td>${median(both.map((row) => row.freshMeasures.englishPerArabic ?? 0)).toFixed(2)}</td></tr>
+  <tr><th>English words per Arabic word in the prose (median)</th><td>${median(both.map((row) => row.oldMeasures.englishPerArabic).filter((value) => value !== null)).toFixed(2)}</td><td>${median(both.map((row) => row.freshMeasures.englishPerArabic).filter((value) => value !== null)).toFixed(2)}</td></tr>
+  <tr><th colspan="3" class="span">All ${rows.length} cards</th></tr>
   <tr><th>Cost</th><td>${dollars(oldCost)} recorded on the cards</td><td>$0 on the free tier; ${dollars(geminiCost(geminiUsage))} at the paid tier</td></tr>
   <tr><th>Tokens</th><td>n/a</td><td>${geminiUsage.inputTokens.toLocaleString('en-US')} in, ${geminiUsage.outputTokens.toLocaleString('en-US')} out</td></tr>
   <tr><th>Time waiting for the model, per card (median)</th><td>not recorded on a card</td><td>${median(rows.map((row) => row.fresh.modelSeconds)).toFixed(1)} s</td></tr>
 </tbody></table>
 <ul>
   <li><strong>Verses and ḥadīth.</strong> ${withScripture.length} of the ${both.length} cards whole in both have a verse or ḥadīth segment in either version. In ${withScripture.filter((row) => row.scripture.identical).length} of them the two versions have the same ones with the same English; in ${withScripture.filter((row) => !row.scripture.identical).length} they differ (a verse or ḥadīth one model marked and the other translated as prose, or a ḥadīth only one of them resolved). The English of these segments comes from quran.com and your imported collections, so a difference is about what each model recognised, and about what was imported when your card was made: a ḥadīth segment on an older card mostly carries no English (its note says none was retrieved then), where today's run finds it in the imported collections. The rows "Ḥadīth segments" and "Arabic words left with no English" above therefore compare two dates' lookups as much as two models.</li>
-  <li><strong>The runs.</strong> ${runs.length} finished run(s), ${runRequests} Gemini requests in all (the block-by-block sample, retries and cases run twice included), ${Math.round(runSeconds / 60)} minutes of running. All of it together is ${dollars(allCost)} at the paid tier's price, and $0 on your free key. ${notFlashLite.length ? `${notFlashLite.length} card(s) were answered by another model because Flash-Lite was busy; they are marked.` : 'Every card was answered by Flash-Lite itself.'}</li>
+  <li><strong>The runs.</strong> ${runs.length} finished run(s), ${runRequests} Gemini requests in all (the block-by-block sample, retries and cases run twice included), ${Math.round(runSeconds / 60)} minutes of running. All of it together is ${dollars(allCost)} at the paid tier's price, and $0 on your free key${unpriced ? ` (${unpriced} request(s) of cases that were run again are in the count and not in that figure)` : ''}. ${notFlashLite.length ? `${notFlashLite.length} card(s) were answered, as a passage or in one of their blocks, by another model because Flash-Lite was busy; the passages are marked, and their requests are not in the cost.` : 'Every passage and every block was answered by Flash-Lite itself.'}</li>
   <li><strong>The judge.</strong> ${judged.length ? `${judged.length} of the cards that differ most were put to ${escapeHtml(judged[0].model)} (${dollars(sum(judged.map((note) => note.costUsd ?? 0)))}). It preferred your card on ${tally('old')}, Gemini on ${tally('fresh')}, neither on ${tally('neither')}${judged.length - tally('old') - tally('fresh') - tally('neither') ? `, and gave no clear answer on ${judged.length - tally('old') - tally('fresh') - tally('neither')}` : ''}. These are one model's opinions on the cards chosen for differing most, not a rate for all cards, and the judge is of the same family as the model that wrote your cards, which may lean it towards them.` : 'Not run yet.'}</li>
   <li><strong>Left out.</strong> ${skipped.length} card(s) whose book's export is not in local-data/: ${escapeHtml([...new Set(skipped.map((card) => card.bookId))].map((bookId) => `${bookId} (${skipped.filter((card) => card.bookId === bookId).length})`).join(', ') || 'none')}. ${notRun ? `${notRun} of the ${inScope} in scope have no Gemini result yet.` : ''}</li>
   <li><strong>The glossary.</strong> ${olderGlossary} of your ${rows.length} cards were made under an earlier state of the glossary than today's (their glossary hash differs; ${new Set(rows.map((row) => row.card.glossaryHash)).size} states in all), so a term your card "misses" may not have been in the glossary, or not with that rendering, when it was made. Gemini was given today's.</li>
@@ -929,9 +1037,9 @@ ${paragraphTable}${sampleOwed ? `<p>${sampleOwed} sampled card(s) are not fully 
 
 <h2>What these numbers are, and are not</h2>
 <ul>
-  <li><strong>Wording differs N%</strong> is the share of words the two versions' prose does not have in common (1 − Dice overlap, diacritics and case aside). It orders the page and chose the cards for the judge. On the ${both.length} cards whole in both it runs from ${Math.round(Math.min(...both.map((row) => row.difference)) * 100)}% to ${Math.round(Math.max(...both.map((row) => row.difference)) * 100)}%, median ${Math.round(median(both.map((row) => row.difference)) * 100)}%: two translations of one passage never share all their words. It says where to look, not which is right.</li>
-  <li><strong>Glossary.</strong> A term is looked for as whole words in the Arabic of each segment the model wrote (plurals and suffixed forms are not matched), and the rendering in that segment's English. A term that means something else in context (حسن as "good", not the grading) counts as missed for both models alike.</li>
-  <li><strong>Sentences</strong> are counted by full stops, question marks and line breaks in the prose segments. It is a rough check for a dropped sentence, flagged only when the English has well under the Arabic's count.</li>
+  <li><strong>Wording differs N%</strong> is the share of words the two versions' prose does not have in common (1 − Dice overlap, diacritics and case aside). It orders the page and chose the cards for the judge. ${both.length ? `On the ${both.length} cards whole in both it runs from ${Math.round(Math.min(...both.map((row) => row.difference)) * 100)}% to ${Math.round(Math.max(...both.map((row) => row.difference)) * 100)}%, median ${Math.round(median(both.map((row) => row.difference)) * 100)}%: two translations of one passage never share all their words.` : ''} It says where to look, not which is right. Arabic words kept in the English are counted as words of it, here and in "English words".</li>
+  <li><strong>Glossary.</strong> A term is looked for as whole words in the Arabic of each segment the model wrote, with the article or a particle before it; plurals and suffixed forms are not looked for, and a word inside a longer glossary entry (صلاة inside عليه الصلاة والسلام) is counted with that entry only. The rendering is then looked for, as whole words, in that segment's English. What the count cannot tell is sense: a word that means something else where it stands (حسن as "good", not the grading; ملك the king, not the angel) is found all the same and counts as missed, for both models alike.</li>
+  <li><strong>Sentences</strong> are counted by full stops, question marks and line breaks in the prose segments (a few abbreviations such as "b." and "vol." aside). It is a rough check for a dropped sentence, flagged only when the English has well under the Arabic's count.</li>
   <li><strong>Not measured:</strong> whether a sentence means what the Arabic means. No count here can tell; read the cards, starting from the top and from the judge's notes.</li>
   <li>Gemini's dollar figures are notional: the tokens used, at the paid tier's price as Google's pricing page gave it on ${GEMINI_NOTIONAL.read} ($${GEMINI_NOTIONAL.inputPerMillion.toFixed(2)} per million input tokens, $${GEMINI_NOTIONAL.outputPerMillion.toFixed(2)} per million output tokens). On your free key these requests cost nothing.</li>
 </ul>
