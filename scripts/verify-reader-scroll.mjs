@@ -494,6 +494,8 @@ async function screenshotSelection(page, screenshot) {
 /** Two translation cards: one for the marker scenarios, one far down for the card tap. */
 const MARKER_BLOCK = 300;
 const CARD_BLOCK = 1000;
+/** A block given a card with part of a ḥadīth by the one scenario that opens its whole ḥadīth (FOUND_ISSUES 128). */
+const PART_BLOCK = 320;
 /** A block given a note by the one scenario that counts the sheet handle's cards. */
 const NOTE_BLOCK = 200;
 /** Where the verse is put before its popover is opened to follow a scroll: high enough that the popover fits below it. */
@@ -1289,6 +1291,114 @@ async function landscapeControls(browser, base, profile) {
       'a popover with room for under half of it on either side of its verse opens as the bottom sheet',
       aside !== null && found.sheet && found.left === 0 && found.width === found.viewport.width && found.bottom === found.viewport.height,
       `card panel beside the text ${aside}; ${JSON.stringify(found)}`,
+    );
+  });
+
+  // "Show the full ḥadīth" in a card popover (FOUND_ISSUES 128). A card that
+  // holds part of a ḥadīth keeps the whole ḥadīth's verified English behind
+  // a toggle, closed by default. With the panel hidden a marker opens the
+  // card as a popover (its own text is short); opening the toggle makes it
+  // much longer, and a popover that cannot show half of its content becomes
+  // the bottom sheet (47), which remounts the card (84). The toggle's state
+  // is therefore kept above the panel (CardPopover), or the sheet would come
+  // up with the ḥadīth closed again at the very tap that opened it: with the
+  // state inside the card this scenario's last check fails. The English is a
+  // placeholder long enough (sixty sentences) to need the sheet wherever the
+  // marker sits; it is seeded here alone, so no other scenario has the card.
+  await scenario(browser, base, profile, 'a card popover that becomes the sheet keeps the whole ḥadīth open', async (page) => {
+    const wholeEnglish = Array.from({ length: 60 }, (_, i) => `Sentence ${i + 1} of a placeholder English, not from a real book.`).join(' ');
+    const text = textOf(PART_BLOCK);
+    await putRows(page, 'seeding a card with part of a ḥadīth', {
+      cards: [{
+        id: 'card-part', bookId: BOOK, kind: 'translation', startBlockId: blockId(PART_BLOCK), startOffset: 0,
+        endBlockId: blockId(PART_BLOCK), endOffset: text.length, createdAt: 1 + PART_BLOCK, collapsed: false,
+        sourceText: text,
+        segments: [{
+          type: 'hadith', arabic: text, english: '', reference: 'Ṣaḥīḥ al-Bukhārī 5',
+          partOf: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī',
+          wholeHadith: { english: wholeEnglish, source: 'hadith-json' },
+          note: 'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.',
+        }],
+        coverage: 1, reachedEnd: true, profileId: 'profile-study-circle', promptVersion: 1, glossaryHash: 'synthetic',
+        providerId: 'gemini', model: 'gemini-3.7-flash', cacheKey: 'synthetic-part', status: 'complete',
+        usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: null,
+      }],
+    });
+    await page.reload();
+    await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+    await settle(page);
+
+    // First in the panel, with the reader at the top of the book, far from
+    // the card's block: a tap anywhere else on a card brings its text to the
+    // middle of the screen, and the toggle's tap must not (it is a tap for
+    // more of the card, not for the page). Without the button's
+    // stopPropagation the reader jumps to block 320 here.
+    await page.locator('aside').getByRole('button', { name: 'All', exact: true }).tap();
+    const inPanel = page.locator('aside [data-card-id="card-part"]');
+    await inPanel.waitFor({ timeout: 5000 });
+    // The button is brought into view first, so that what is measured is the
+    // tap alone and not the scroll that makes it reachable.
+    const showInPanel = inPanel.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
+    await showInPanel.scrollIntoViewIfNeeded();
+    await settle(page, 400);
+    const scrollBefore = await page.evaluate(() => Math.round(window.scrollY));
+    await showInPanel.tap();
+    await settle(page, 900);
+    const panelOpen = await page.evaluate(() => ({
+      scrollY: Math.round(window.scrollY),
+      english: document.querySelector('aside [data-card-id="card-part"]')?.innerText.includes('Sentence 60 of a placeholder English') ?? false,
+    }));
+    check(
+      '"Show the full ḥadīth" on a card in the panel opens it there and leaves the reader where it was',
+      panelOpen.english && panelOpen.scrollY === scrollBefore,
+      `scrollY ${scrollBefore} → ${panelOpen.scrollY}, the whole ḥadīth shown ${panelOpen.english}`,
+    );
+
+    await page.getByRole('button', { name: 'Hide cards', exact: true }).tap();
+    await settle(page, 400);
+    await jumpToPrinted(page, pageOf(PART_BLOCK));
+    // The marker at the middle of the screen, as in the squeezed-popover
+    // scenario above: a popover's body is capped at 60vh and scrolls, so one
+    // with that much room on a side stays a popover however long its content
+    // is. With about half the screen on each side it fits on neither, and
+    // then it is the share of its content it can show that decides.
+    const marker = page.locator(`[data-index="${PART_BLOCK}"] button[aria-label="Open translation"]`);
+    await marker.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      window.scrollBy(0, rect.top + rect.height / 2 - window.innerHeight / 2);
+    });
+    await settle(page, 500);
+    await marker.tap();
+    const dialog = page.locator('[role="dialog"]');
+    const show = dialog.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
+    await show.waitFor({ timeout: 5000 });
+    await settle(page, 400);
+    const read = () => page.evaluate(() => {
+      const panel = document.querySelector('[role="dialog"]');
+      const button = Array.from(panel.querySelectorAll('button')).find((b) => b.textContent.includes('the full ḥadīth'));
+      return {
+        sheet: panel.classList.contains('inset-x-0') && panel.classList.contains('bottom-0'),
+        english: panel.innerText.includes('Sentence 60 of a placeholder English'),
+        button: button ? button.textContent.replace(/[▸▾]/g, '').trim() : null,
+        buttonHeight: button ? Math.round(button.getBoundingClientRect().height) : null,
+        unavailable: panel.innerText.includes('Translation unavailable'),
+      };
+    });
+    const closed = await read();
+    check(
+      'a card with part of a ḥadīth opens as a popover, the whole ḥadīth closed behind a finger-sized button',
+      !closed.sheet && !closed.english && closed.button === 'Show the full ḥadīth' && closed.buttonHeight >= 44 && !closed.unavailable,
+      JSON.stringify(closed),
+    );
+    await show.tap();
+    await dialog.getByRole('button', { name: 'Hide the full ḥadīth', exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
+    await settle(page, 600);
+    const opened = await read();
+    if (shots) await page.screenshot({ path: `${shots}/landscape-960x600-whole-hadith-popover-as-sheet.png` });
+    check(
+      '  and "Show the full ḥadīth" there, which makes it the bottom sheet, leaves the ḥadīth open',
+      opened.sheet && opened.english && opened.button === 'Hide the full ḥadīth',
+      JSON.stringify(opened),
     );
   });
 

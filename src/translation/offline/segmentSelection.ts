@@ -328,6 +328,12 @@ export function segmentSelection(options: {
     // whole ḥadīth's English under «Quoted in part; this is the whole
     // ḥadīth.»; until 73 the whole verified Arabic as well, with nothing
     // saying so.
+    //
+    // The whole ḥadīth's verified English is already in hand here (`verified`
+    // is what would have been shown under the whole of it), so the part keeps
+    // it in `wholeHadith` for the card's "Show the full ḥadīth" toggle, with
+    // whose English it is, exactly as the card path does (FOUND_ISSUES 128).
+    // It is still not the segment's English and is never added to `prose`.
     const whole = piece.entity !== undefined && selectsWhole(piece.entity) && !verified?.entityIsPart;
 
     if (verified && !whole) {
@@ -337,6 +343,9 @@ export function segmentSelection(options: {
         english: '',
         reference: reference || undefined,
         partOf: verified.name,
+        ...(verified.english.trim() === ''
+          ? {}
+          : { wholeHadith: { english: verified.english, source: verified.source ?? 'sunnah.com' } }),
         note: hadithPartNote(verified.name),
       });
       return;

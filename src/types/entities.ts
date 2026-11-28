@@ -100,5 +100,17 @@ export interface TranslatedSegment {
    * "Translation unavailable", which would read as a lookup that failed.
    */
   partOf?: string;
+  /**
+   * Beside `partOf`, and only there: the published, verified English of the
+   * WHOLE ḥadīth the part was found in, kept for the card's "Show the full
+   * ḥadīth" toggle (FOUND_ISSUES 128, the owner's request of 2026-11-28).
+   * It is not this segment's English: `english` stays empty, and the card's
+   * filter and "Copy English" read `english` alone. `source` says whose
+   * English it is, for the attribution beside it: the imported hadith-json
+   * collection (`composeEnglish`), or on device a cached sunnah.com record.
+   * Never a model's. Absent when that ḥadīth has no English, and on every
+   * card made before this (no toggle until it is retranslated).
+   */
+  wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
   uncertainTerms?: string[];
 }

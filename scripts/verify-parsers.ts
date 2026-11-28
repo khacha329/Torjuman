@@ -6179,6 +6179,45 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       owner.note,
       'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.',
     );
+    // FOUND_ISSUES 128, the owner's request of 2026-11-28: the whole
+    // ḥadīth's verified English is one tap away, behind "Show the full
+    // ḥadīth". The part keeps it in `wholeHadith`, attributed to the
+    // imported dataset; its own English stays empty (asserted above), so the
+    // default card, its filter and "Copy English" are as 115 left them.
+    check(
+      '  the whole ḥadīth’s imported English is kept beside it for the toggle, not as its English',
+      [owner.wholeHadith, owner.english],
+      [{ english: 'Abu Huraira reported: English of 3', source: 'hadith-json' }, ''],
+    );
+    // The panel's filter reads a segment's own English, so a card is still
+    // not found by words of an English it shows only once its toggle is
+    // opened (115 took them out of the filter; 128 leaves them out).
+    const filed = [{ id: 'part-card', sourceText: '', segments: [owner] }];
+    check(
+      '  the card filter does not find a card by the English kept behind the toggle',
+      [filterCards(filed as never, 'English of 3').length, filterCards(filed as never, '').length],
+      [0, 1],
+    );
+    // The same three words where the dataset's entry has no English
+    // (`composeEnglish` empty): nothing verified to show, so nothing is
+    // stored and no toggle can appear. Never a model's text in its place.
+    const silent = {
+      ...bukhari,
+      async getQulEntries(_id: string, keys: string[]) {
+        return bukhariRows
+          .filter((row) => keys.includes(row.key))
+          .map((row) => ({ ...row, value: { ...row.value, narrator: '', text: '' } }));
+      },
+    };
+    const [unspoken] = await enrichSegments(
+      [{ type: 'hadith', arabic: '"إنما الأعمال بالنيات"', english: '', reference: 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907' }] as never,
+      { http: {} as never, storage: silent as never, quran: {} as never, sunnahApiKey: '' },
+    );
+    check(
+      '  and where that ḥadīth has no English nothing is kept: no toggle, no English',
+      [unspoken.wholeHadith, unspoken.english, unspoken.source],
+      [undefined, '', undefined],
+    );
 
     // The Gemini card before its pieces were cut at quotes: the same segment
     // with commentary after the quotation (synthetic words here). Not found,

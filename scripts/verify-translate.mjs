@@ -266,6 +266,15 @@ const SYNTHETIC_PART = SYNTHETIC_MATN.split(' ').slice(0, 9).join(' ');
 // The note under part of a ḥadīth of a collection whose numbers are not
 // citable, as retrieval/enrich.ts words it (`hadithPartNote`).
 const PART_OF_BUKHARI = 'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.';
+// FOUND_ISSUES 128: what "Show the full ḥadīth" shows under that part. The
+// heading names the ḥadīth as the part note does (no number: the dataset's
+// position in Bukhārī is not citable), the sentence is enrich.ts's
+// WHOLE_HADITH_FOUND_IN, and the English is the second invented entry's,
+// narrator line and text, as `composeEnglish` joins them.
+const WHOLE_HADITH_HEADING = 'The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī';
+const WHOLE_HADITH_SENTENCE = 'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';
+const WHOLE_HADITH_ENGLISH = 'Narrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.';
+const HADITH_JSON_CHIP = 'sunnah.com (via hadith-json)';
 // Step 4: a matn written for this check that no entry above holds.
 const UNMATCHED_MATN = 'جملة تجريبية مخترعة لا توجد في المجموعة أبدا ولا يشبهها شيء من نصوصها المصنوعة';
 function sharhRows() {
@@ -1196,7 +1205,7 @@ function sharhGroup(provider) {
     ? emitTool(segments, { input: 1100, output: 260, cacheRead: 1024, cacheWrite: 0 })
     : answer(segments, { prompt: 620, candidates: 110 }));
   const hadith = (arabic, reference) => ({ type: 'hadith', arabic, english: '', reference });
-  return async (scenario, { page, context }) => {
+  return async (scenario, { page, context, nextLoad }) => {
     const sunnahRequests = [];
     context.on('request', (request) => { if (isSunnahUrl(request.url())) sunnahRequests.push(request.url()); });
     // `part`: the ḥadīth segment holds part of a verified ḥadīth (FOUND_ISSUES
@@ -1252,6 +1261,73 @@ function sharhGroup(provider) {
     const { hadiths } = await dumpDatabase(page, ['hadiths']);
     if ((hadiths ?? []).length > 0) harnessFail(`sharh-${provider}`, `${hadiths.length} row(s) in the hadiths store: the imported English must never be cached there`);
 
+    // FOUND_ISSUES 128 (the owner's request, 2026-11-28): the whole ḥadīth's
+    // verified English one tap away, on the part-by-text card just made.
+    // Asserted on every run, not only recorded: the part's segment keeps the
+    // invented entry's English in `wholeHadith` and none in `english`; closed
+    // (the default) the card shows none of it; opened it shows the heading
+    // naming the ḥadīth with no number, the found-in sentence, the dataset's
+    // attribution and that English; closed again it is gone; and the taps
+    // store nothing and send nothing.
+    await scenario(`sharh-${provider}-whole-hadith`, 'the part-by-text card\'s "Show the full ḥadīth": closed by default (the nine words, the part note, the button, none of the entry\'s English); tapped: "The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, "sunnah.com (via hadith-json)" and the second invented entry\'s English, the button now "Hide the full ḥadīth"; tapped again: as before. No request, and the stored cards are the same rows before and after', async (p) => {
+      const where = `sharh-${provider}-whole-hadith`;
+      const before = await cardsOf(page);
+      const made = before.find((row) => row.segments?.some((s) => s.type === 'hadith' && s.arabic === SYNTHETIC_PART && s.partOf));
+      const segment = made?.segments.find((s) => s.arabic === SYNTHETIC_PART);
+      if (!made) throw new Error('no card holds the nine words as part of a ḥadīth');
+      if (segment.english !== '' || segment.source !== undefined) harnessFail(where, `the part's own English or source is set: ${segment.english} / ${segment.source}`);
+      if (segment.wholeHadith?.english !== WHOLE_HADITH_ENGLISH || segment.wholeHadith?.source !== 'hadith-json') {
+        harnessFail(where, `the part does not keep the whole ḥadīth's imported English: ${JSON.stringify(segment.wholeHadith)}`);
+      }
+      const shown = card(page, made.id);
+      const show = shown.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
+      const hide = shown.getByRole('button', { name: 'Hide the full ḥadīth', exact: true });
+      const closedOn = async (when) => {
+        const text = await shown.innerText();
+        for (const hidden of [WHOLE_HADITH_ENGLISH, WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE]) {
+          if (text.includes(hidden)) harnessFail(where, `${when}, the card shows «${hidden}»`);
+        }
+        if (!text.includes(PART_OF_BUKHARI)) harnessFail(where, `${when}, the part note is not on the card`);
+        if (text.includes('Translation unavailable')) harnessFail(where, `${when}, the card says "Translation unavailable"`);
+        if ((await show.getAttribute('aria-expanded')) !== 'false') harnessFail(where, `${when}, the button does not say it is closed`);
+      };
+      await within(10_000, 'the toggle on the card', show.waitFor());
+      const box = await show.boundingBox();
+      if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+      await closedOn('before any tap');
+      await p.state('closed, as the card is made');
+
+      await show.click();
+      await within(10_000, 'the whole ḥadīth', hide.waitFor());
+      const open = await shown.innerText();
+      for (const expected of [WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE, HADITH_JSON_CHIP, WHOLE_HADITH_ENGLISH, PART_OF_BUKHARI]) {
+        if (!open.includes(expected)) harnessFail(where, `opened, the card does not show «${expected}»`);
+      }
+      // The dataset's position (2) is not a citable number: the heading is
+      // the collection's name alone.
+      if ((await shown.getByText(WHOLE_HADITH_HEADING, { exact: true }).count()) !== 1) harnessFail(where, 'the heading is not the collection\'s name alone');
+      if ((await hide.getAttribute('aria-expanded')) !== 'true') harnessFail(where, 'opened, the button does not say so');
+      await p.state('opened');
+
+      await hide.click();
+      await within(10_000, 'the toggle closed again', show.waitFor());
+      await closedOn('closed again');
+      if (JSON.stringify(await cardsOf(page)) !== JSON.stringify(before)) harnessFail(where, 'opening and closing the whole ḥadīth changed a stored card');
+
+      // P_SCREENSHOTS only (see `photograph`): closed and open, at both
+      // sizes, in each size's own layout and then in the other one.
+      const opened = async (target) => {
+        const again = target.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
+        if (await again.count()) await again.click();
+        await target.getByText(WHOLE_HADITH_ENGLISH).waitFor();
+        return target.locator('[data-whole-hadith]');
+      };
+      await photograph(page, made.id, `whole-hadith-closed-${provider}`);
+      await photograph(page, made.id, `whole-hadith-open-${provider}`, opened);
+      await photographOtherLayouts(page, nextLoad, made.id, `whole-hadith-closed-${provider}`);
+      await photographOtherLayouts(page, nextLoad, made.id, `whole-hadith-open-${provider}`, opened);
+    });
+
     // Step T1: the matn tapped. Its book-scoped reference finds nothing by
     // number, so the sheet looks for it by text in the book's collection and
     // shows that English. dorar's lookup (aborted) still writes its row, and
@@ -1302,9 +1378,13 @@ const stopsWith = (text, finishReason) => geminiStream([{ text, finishReason, us
  * P_SCREENSHOTS=<dir>: the cards this group makes, photographed at the
  * tablet's two sizes for a PR (CLAUDE.md: a UI change carries screenshots).
  * Off by default and never part of the record; a run that takes them resizes
- * the page and puts it back, so compare nothing from it.
+ * the page and puts it back, so compare nothing from it. `prepare`, if given,
+ * is run on the card at each size before its picture (the layouts are
+ * different trees, so a card's own state, an open "Show the full ḥadīth"
+ * say, does not survive the resize and is set again at each); it may return
+ * the part of the card to put at the middle of the picture.
  */
-async function photograph(page, cardId, name) {
+async function photograph(page, cardId, name, prepare = null) {
   const dir = process.env.P_SCREENSHOTS;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
@@ -1318,12 +1398,54 @@ async function photograph(page, cardId, name) {
       await sleep(800);
     }
     const target = page.locator(`[data-card-id="${cardId}"]`);
-    if (await target.count()) await target.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    // What `prepare` returns, if anything, is the part of the card to centre.
+    const focus = (prepare && (await target.count()) ? await prepare(target) : null) ?? target;
+    if (await focus.count()) await focus.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     await sleep(400);
     await page.screenshot({ path: join(dir, `${name}-${size.width}x${size.height}.png`) });
   }
   await page.setViewportSize(VIEWPORT);
   await sleep(600);
+}
+
+/**
+ * P_SCREENSHOTS only: the same card in the layout a size does not choose by
+ * itself, the bottom sheet at 960×600 and the panel beside the text at
+ * 600×960 (Settings' panel position, `AppSettings.panelPosition`), so a card
+ * part is seen in both layouts at both sizes. Each needs a reload, with its
+ * own instant as every load here has; the setting, the size and the page are
+ * put back at the end. Like `photograph`, never part of a compared run.
+ */
+async function photographOtherLayouts(page, nextLoad, cardId, name, prepare = null) {
+  const dir = process.env.P_SCREENSHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const load = async (position, size) => {
+    await patchSettings(page, { panelPosition: position });
+    await page.setViewportSize(size);
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(0)}"]`).waitFor());
+    await sleep(800);
+  };
+  for (const [position, size] of [['sheet', VIEWPORT], ['beside', { width: 600, height: 960 }]]) {
+    await load(position, size);
+    const sheet = page.getByRole('button', { name: /Cards \(\d+\)/ });
+    if (position === 'sheet' && (await sheet.count())) {
+      await sheet.first().click();
+      await sleep(800);
+    }
+    // Every card, not only those of the blocks on screen after the reload.
+    const all = page.getByRole('button', { name: 'All', exact: true });
+    if (await all.count()) await all.first().click();
+    await sleep(400);
+    const target = page.locator(`[data-card-id="${cardId}"]`);
+    const focus = (prepare && (await target.count()) ? await prepare(target) : null) ?? target;
+    if (await focus.count()) await focus.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await sleep(400);
+    await page.screenshot({ path: join(dir, `${name}-${position}-${size.width}x${size.height}.png`) });
+  }
+  await load('auto', VIEWPORT);
 }
 
 // FOUND_ISSUES 118, the glossary pass (translation/glossaryPass.ts). Three

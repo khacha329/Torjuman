@@ -41,6 +41,13 @@ import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun
 // 361 words of English under six quoted words and again under eleven. The
 // on-device cut (translation/offline/segmentSelection.ts) follows the same
 // rule.
+//
+// The whole ḥadīth's verified English is still one tap away: the part keeps
+// it in `wholeHadith`, and the card shows it only behind "Show the full
+// ḥadīth", under a heading that names the ḥadīth and says it is the one the
+// words were found in (FOUND_ISSUES 128, the owner's request of 2026-11-28).
+// The invariant above holds there too: that field is only ever the imported
+// dataset's English (or, on device, a cached sunnah.com record's).
 
 export interface EnrichDeps {
   http: HttpClient;
@@ -105,6 +112,28 @@ export function hadithPartNote(hadith: string): string {
   return `Part of ${hadith}. The English of the whole ḥadīth is not shown under part of it.`;
 }
 
+/**
+ * The heading over the whole ḥadīth's English behind a part's "Show the full
+ * ḥadīth" toggle (FOUND_ISSUES 128): «The whole of Riyāḍ aṣ-Ṣāliḥīn 60», «The
+ * whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī». `hadith` is `hadithNameForPart`'s
+ * name, the one the part note uses, so the two always name the same ḥadīth
+ * and a dataset's own position is never printed as a number here either.
+ */
+export function wholeHadithLabel(hadith: string): string {
+  return `The whole of ${hadith}`;
+}
+
+/**
+ * The sentence under that heading. It says what the English is and what it is
+ * not, because the search that named the ḥadīth can name the wrong one
+ * (FOUND_ISSUES 125: a quotation that opens with a narrative formula is
+ * sometimes given a different ḥadīth), and that ḥadīth's English is then one
+ * tap away. So it is worded as the ḥadīth the words were FOUND in, never as a
+ * translation of the quoted words.
+ */
+export const WHOLE_HADITH_FOUND_IN =
+  'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';
+
 /** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
 const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
 const WHOLE_SHOWN = 'the ḥadīth’s English';
@@ -113,12 +142,21 @@ const WHOLE_SHOWN = 'the ḥadīth’s English';
  * A segment that holds part of a verified ḥadīth: the book's words, no
  * English and no source (nothing shown came from one), the reference the
  * whole ḥadīth would have had, and the part note after any others.
+ *
+ * `wholeEnglish` is the imported English of the whole ḥadīth
+ * (`composeEnglish` of the matched entry), kept beside the part as
+ * `wholeHadith` for the card's toggle and shown nowhere until it is opened
+ * (FOUND_ISSUES 128). It is set here outright, to that or to nothing, so no
+ * value a segment arrived with survives: only the dataset's English can be
+ * behind the toggle, never a model's (`parseSegments` builds a segment field
+ * by field and knows no such field, so a model cannot supply one either).
  */
 function partOfHadith(
   segment: TranslatedSegment,
   reference: string | undefined,
   notes: readonly (string | undefined)[],
   hadith: string,
+  wholeEnglish: string,
 ): TranslatedSegment {
   return {
     ...segment,
@@ -126,6 +164,7 @@ function partOfHadith(
     source: undefined,
     reference,
     partOf: hadith,
+    wholeHadith: wholeEnglish.trim() === '' ? undefined : { english: wholeEnglish, source: 'hadith-json' },
     note: joinNotes(...notes, hadithPartNote(hadith)),
   };
 }
@@ -362,6 +401,7 @@ async function enrichHadith(
           reference,
           [segment.note],
           hadithNameForPart(local.collection, local.entry.number, local.citable),
+          local.english,
         );
       }
       return {
@@ -612,7 +652,7 @@ async function enrichHadithByText(
       ],
     });
     if (part) {
-      return partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number));
+      return partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number), english);
     }
     return {
       ...segment,
@@ -724,7 +764,7 @@ async function enrichHadithByShortQuote(
     });
     return {
       segment: part
-        ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number))
+        ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number), english)
         : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
       miss: null,
     };

@@ -382,3 +382,55 @@ replaces two decisions above and in the ḥadīth plan.
   were all one ḥadīth (FOUND_ISSUES 123). His example is not a case of it:
   316 and 370 are two ḥadīth, and stay silent. The answer of 2026-11-22
   stands: a number never chooses between two families.
+- **128. The whole ḥadīth's English behind a toggle on a part.** The owner's
+  words: "For a quoted ḥadīth fragment you now show the Arabic plus a note
+  instead of English. Add the whole ḥadīth's English behind a "show the full
+  ḥadīth" toggle on that segment, so the verified translation is one tap
+  away." So a segment that holds part of a verified ḥadīth (115) has, under
+  its note, a button "Show the full ḥadīth", closed by default; open, it
+  shows that ḥadīth's verified English. 115's rule stands: the default card
+  is the book's Arabic and the note, and the segment's own English is empty.
+  Only published, verified English is ever behind it (the imported
+  hadith-json English; on device also a cached sunnah.com record's), never a
+  model's; a ḥadīth with no English has no button.
+
+  Decided here and not said by him, so the owner can object (FOUND_ISSUES
+  128 has each in full):
+  - **The heading has no number where the collection's are not citable.**
+    The order for this work asked for the whole ḥadīth to be labelled with
+    "collection and number", as the owner's wish (relayed; his words above
+    do not say it). The heading gives the number for Riyāḍ and the Forty
+    (and for a sunnah.com record), and for the other collections says «The
+    whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī»: the dataset's position there is
+    not the printed number (127 measured Tirmidhī seventy ahead and Muslim
+    at two and a half times it), and the app never prints it as one. The
+    model's own citation, where it stands, is still in the segment's
+    heading above.
+  - **The wording says "found in", not "translation".** «This is the ḥadīth
+    the quoted words were found in, in its published English. It is not a
+    translation of the quoted words alone.» Because the search sometimes
+    names a different ḥadīth (125), whose English is then one tap away. No
+    warning that the ḥadīth may be the wrong one was added.
+  - **English only.** The whole ḥadīth's Arabic is not shown or stored: the
+    Arabic above stays the book's words, the English reads as a whole
+    without it, the whole Arabic is what a tap on the ḥadīth in the page
+    shows, and storing it would about double what each such segment adds to
+    a card, a backup and a shared chapter.
+  - **It is not the segment's English.** The panel's filter does not search
+    it and "Copy English" does not copy it, open or closed.
+  - **Where it sits and how big.** Under the note, the full width of the
+    segment, 44 px high. Open or closed is not stored: a card drawn afresh
+    is closed. Its tap opens the ḥadīth and does not bring the card's text
+    to the middle of the screen, as a tap elsewhere on a card does.
+  - **A card opens as a popover or a sheet as before.** The hidden English
+    is not counted in the length that chooses. Opened inside a popover, a
+    long ḥadīth turns it into the bottom sheet, with the ḥadīth still open.
+  - **A shared chapter carries it**, so a visitor has the button too.
+  - **Cards made before this have no button** until they are retranslated;
+    nothing rewrites stored cards.
+
+  Open for the owner: whether the heading should print the dataset's
+  position after all, marked as the file's own; whether the opened English
+  should be searched by the filter or copied by "Copy English"; whether the
+  whole Arabic should be shown beside it; and whether the label should warn
+  that the ḥadīth may be the wrong one while 125 stands.

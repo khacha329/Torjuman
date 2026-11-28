@@ -3325,3 +3325,281 @@ cited from Muslim alone can never be confirmed by its number; such a segment
 is found only if its words are also in a collection whose numbers can be
 used. The numbers are the model's recollection of the printed ones, each
 confirmed by the words being in that entry.
+
+## 128. The whole ḥadīth's verified English is not reachable from a part of it (2026-11-28, the owner's request)
+
+**Added 2026-11-28** (commit "128." on `claude/repro-harness`). Not a defect
+found: a request that follows from 115, recorded here in 115's form because
+it changes what a card stores and shows.
+
+The owner's words: "For a quoted ḥadīth fragment you now show the Arabic plus
+a note instead of English. Add the whole ḥadīth's English behind a "show the
+full ḥadīth" toggle on that segment, so the verified translation is one tap
+away."
+
+**What is shown.** A segment that holds part of a verified ḥadīth is, closed,
+exactly what 115 made it: the book's Arabic, its reference, the note «Part of
+…», no English. Under the note there is now one button, **Show the full
+ḥadīth**, the width of the segment and 44 px high (the selection rail's
+button height; the card's own footer buttons are smaller), with nothing on
+hover. Tapped, its label becomes **Hide the full ḥadīth** and under it
+stand:
+
+- a heading, «The whole of Riyāḍ aṣ-Ṣāliḥīn 60» or «The whole of a ḥadīth of
+  Ṣaḥīḥ al-Bukhārī» (`wholeHadithLabel` over the segment's `partOf`, the
+  name `hadithNameForPart` gave the note);
+- whose English it is, as the chip on a whole ḥadīth says it: «sunnah.com
+  (via hadith-json)» (`HADITH_JSON_ATTRIBUTION`), or «sunnah.com» for a
+  record cached from there;
+- the sentence «This is the ḥadīth the quoted words were found in, in its
+  published English. It is not a translation of the quoted words alone.»
+  (`WHOLE_HADITH_FOUND_IN`);
+- the whole ḥadīth's English.
+
+Only the English. The whole ḥadīth's Arabic is neither shown nor stored: the
+Arabic above stays the words the book prints, the English reads as a whole
+without it (narrator line and text, as `composeEnglish` joins them), a tap on
+the ḥadīth in the page already shows the whole of it in both languages, and
+the dataset's Arabic, chain included, would about double what each such
+segment adds to a card. Open for the owner.
+
+**The number.** The order for this work asked for the whole ḥadīth to be
+labelled with its collection and number. The number is there where it may be
+cited: Riyāḍ and the Forty, and a sunnah.com record's own. For the other
+eight collections the heading names the collection alone, as the note does,
+because the dataset's position is not the printed number and the app never
+prints it as one (127: Tirmidhī's file runs seventy ahead, Muslim's position
+is about two and a half times the printed number). Where the model's
+citation stood, it is still in the segment's own heading above («Ṣaḥīḥ
+al-Bukhārī 5»).
+
+**The hazard, stated and not fixed: 125.** The text search sometimes names a
+part after a different ḥadīth: the owner's sharḥ block printed 581 comes back
+«Part of a ḥadīth of Jāmiʿ at-Tirmidhī», another ḥadīth of the same companion
+that opens with the same words. Until now that cost a wrong name in a note.
+Behind the toggle it is that other ḥadīth's whole English, one tap away,
+attributed to sunnah.com. This change does nothing to make the search right.
+What it does is word the label so that it claims only what is true: which
+ḥadīth is shown, that it is the ḥadīth the quoted words were found in, and
+that it is not a translation of them. No warning that the ḥadīth may be the
+wrong one was added; that is open for the owner, as is fixing 125 itself.
+The 116 routes are the other side of the same uncertainty: a part is a part
+by the measures 115 set, and where those call a part whole there is no
+toggle because the English is already shown.
+
+**What is stored.** One new optional field of `TranslatedSegment`
+(`types/entities.ts`):
+
+```ts
+wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
+```
+
+Set beside `partOf` and nowhere else:
+
+- **The card path** (`partOfHadith` in `retrieval/enrich.ts`), at its three
+  places: a text match (`composeEnglish(entry)` of the matched entry), a
+  short quotation (the same, of the entry found), three words at the cited
+  number (`findLocalHadith`'s English). Always `source: 'hadith-json'`. The
+  function sets the field outright, to that English or to nothing, so no
+  value a segment arrived with survives.
+- **On device** (`pushEntity` in `translation/offline/segmentSelection.ts`):
+  the verified English of the whole ḥadīth is already in hand there (the
+  `VerifiedHadith` the cut would have shown under the whole of it), so the
+  part keeps it, with `verified.source`, or `'sunnah.com'` for a cached
+  record. No lookup was added, and `useTranslator.ts` is unchanged.
+
+**Only verified English.** Where the ḥadīth has no English nothing is
+stored and no button is drawn. On the card path that case never becomes a
+part at all: each of the three routes gives up before `partOfHadith` when
+`composeEnglish` is empty, as before this change (H asserts all three). On
+device the cut guards it itself. A model cannot supply the field: a model's
+segment is built field by field by `coerceSegment` (`parseSegments.ts`),
+which knows no such field, and the only caller of `enrichSegments`
+(`useTranslator.ts`) passes it that output. The card draws the button only
+on a segment with `partOf` and no English of its own. Nothing here reaches a
+model and no provider request changed (Q unchanged).
+
+**Read, not run** (the storage questions the order asked):
+
+- **The translation cache key** does not change. `cacheKeyFor`
+  (`translation/prompt.ts`) hashes the selection's block ids and offsets,
+  the profile's id and version, the glossary hash, the provider and the
+  model; no segment is in it, and no prompt, profile version, provider or
+  model string changed. P's own assertion that importing a collection leaves
+  a card's key alone still passes.
+- **No schema change, no `DB_VERSION` bump.** It is a field of a stored
+  card's segment, like `partOf`.
+- **The work backup carries it.** `exportWork` (`idbBackup.ts`) reads each
+  store's rows whole with `getAll` and `importWork` puts them back whole;
+  neither names a segment's fields.
+- **The whole-tablet transfer carries it**: it copies every store's rows
+  raw (`idbTransfer.ts`).
+- **The per-book transfer has no cards in it** (`library/transfer.ts`: "Book
+  content only"), so there is nothing to carry or drop.
+- **An encrypted shared chapter carries it.** `buildBundle` takes `costUsd`,
+  `usage` and `rawResponse` off a card (`withoutTelemetry`) and nothing off
+  its segments, and `isShareBundle` checks the lists' presence, not their
+  fields. So a visitor to a shared chapter has the button too, and the
+  bundle is larger by the whole ḥadīth's English for each part (as it
+  already is by it for each whole ḥadīth).
+- **No whitelist of segment fields** was found in `src/share`, `src/library`
+  or `platform/storage` (searched for `segments`, `uncertainTerms`,
+  `.english`: no match).
+- **An older build** that reads such a card ignores the field: a build with
+  115 shows the part as it did, without the button; one older than 115 shows
+  "Translation unavailable" above the note, as 115 recorded. Either keeps
+  the field when it writes the card back (a collapse, say: `{ ...card,
+  collapsed }`).
+- **Cards made before this have no button** until they are retranslated.
+  Nothing rewrites stored cards.
+
+**Decided here, not said by the owner** (also in DECISIONS, "Answered for the
+reproduction harness, 2026-11-28"):
+
+- **It is not the segment's English.** `english` stays empty. The panel's
+  filter (`filterCards`) reads `english` alone, so a card is still not found
+  by words it shows only when opened; "Copy English" copies the card's own
+  English and leaves the whole ḥadīth out, open or closed. No reason was
+  found to do otherwise: 115 took these words out of both by emptying
+  `english`, and what the filter and the copy are for is the card's
+  rendering of the passage.
+- **Popover or sheet is chosen as before.** A card opened from a margin
+  marker is a popover or the bottom sheet by the length of its own text
+  (`CardPopover`), and the hidden English is not counted, so a card opens as
+  it did.
+- **Opening it in a popover.** The card grows, and a popover that can then
+  show under half of its content becomes the bottom sheet (47), which draws
+  the card afresh (84). So whether a segment's whole ḥadīth is open is kept
+  by the card for a card in the panel, and by `CardPopover`, above its
+  `AnchoredPanel`, for a card in a popover. Kept inside the card there, the
+  sheet came up with the ḥadīth closed again at the tap that opened it
+  (measured: R's new check fails that way with the state moved back).
+- **Open or closed is not stored.** A card drawn afresh is closed: after a
+  reload, and after turning the tablet (the panel beside the text and the
+  bottom sheet are different trees; seen when the screenshots were taken,
+  where the button had to be tapped again at each size).
+- **The button's tap is not a tap on the card.** A tap anywhere else on a
+  card in the panel brings its text to the middle of the screen; opening
+  the whole ḥadīth does not move the reader (as "Translate the rest" does
+  not).
+
+**The checks.**
+
+- **H** (`npm run verify:hadith-text`): 307 expectations (292 before), all
+  synthetic. The field is present with the matched entry's English and
+  `hadith-json` on each card route (by text, citable and not; a short
+  quotation; three words at the cited number) and the segment's own English
+  still empty; absent on a whole ḥadīth; absent, with no part made, where
+  the entry has no English, on each of the three routes; on device, present
+  from a sunnah.com record (attributed to sunnah.com) and from the dataset,
+  for a part selected and for an entity that is itself a part, absent for
+  the whole and where the English is empty, and never offered to the model;
+  the heading for a citable and a non-citable collection (no digit in the
+  second); the found-in sentence pinned word for word. Against the parent's
+  `enrich.ts` and `segmentSelection.ts` (put back in the working tree, with
+  the two new exports the check imports appended as functions nothing calls)
+  6 of the 15 new ones fail, 301/307: the six that assert the field is
+  there.
+- **V** (`npm run verify`): 1141/1141 (1138 before). The "owner's tablet
+  case" asserts the field with the entry's English and the segment's own
+  English empty; the same three words where the entry has no English keep
+  nothing; and `filterCards` does not find the card by the kept English.
+- **P** (`npm run verify:translate`): one new scenario for each provider,
+  `sharh-gemini-whole-hadith` and `sharh-anthropic-whole-hadith`, on the
+  part-by-text card. Asserted on every run: the stored segment keeps the
+  invented entry's English in `wholeHadith` and none in `english`; closed,
+  the card shows none of it, the part note, no "Translation unavailable",
+  and a button at least 44 px high that says it is closed; opened, the
+  heading (the collection's name alone), the sentence, the attribution and
+  that English; closed again, as before; the taps change no stored card and
+  send no request. The record holds the screen closed, opened and closed.
+- **R** (`npm run verify:reader`): one new scenario at 960×600, three
+  checks, on a card with part of a ḥadīth and sixty placeholder sentences
+  behind the toggle. In the panel, with the reader at the top of the book:
+  the tap opens the ḥadīth there and leaves the reader where it was (a tap
+  elsewhere on a card brings its text to the middle; with the button's
+  `stopPropagation` taken out the reader went from 0 to 87,986 px and the
+  check fails). Then from its margin marker with the panel hidden and the
+  marker at the middle of the screen: it opens as a popover with the ḥadīth
+  closed behind a 44 px button, and the tap that opens it, which makes the
+  popover the bottom sheet, leaves it open (with the state kept inside the
+  card the sheet comes up closed and the check fails).
+
+**Re-recorded** with `-- --write` in this commit (LANES rule 4), P only
+(`docs/refactor/phase5/translate.json`): 57 scenarios (55 before), 55
+requests as before; 45 scenarios are byte-identical and no request changed.
+
+- `sharh-gemini-short-quote`, `sharh-anthropic-short-quote`,
+  `sharh-gemini-part-by-text`, `sharh-anthropic-part-by-text`: the card's
+  part segment gains `wholeHadith`, and the screen gains the button's label
+  under the part note.
+- `sharh-*-short-quote-ambiguous`, `sharh-*-imported-miss`, `sharh-*-tap`
+  (six): only because each records every card made so far and the panel
+  that lists them, the cards above among them.
+- `sharh-gemini-whole-hadith`, `sharh-anthropic-whole-hadith`: new.
+
+Q, D and U were not re-recorded. Q passes against its record as it stands
+(no request changed), and so does D (no store, row shape the check writes,
+or storage method changed).
+
+**The other gates, on the owner's PC** (2026-11-28/29): typecheck and build
+exit 0; `npm run layers -- --check`: no cycle, the eleven rules hold; R
+90/90 (the three new checks; 87 before is this entry's arithmetic, the
+parent was not run); S 51/51, untouched. R's report: landscape 240,000 px
+in 33.3 s, 1,905 nodes, 0 long tasks; portrait 175,722 px in 24.4 s, 1,904
+nodes, 0 long tasks (PROGRESS's last, made in the container: 240,000 px in
+33.4 s and 175,800 px in 24.5 s, the same node counts, 0 long tasks; that
+run has no card in it).
+
+**U, compared with the parent.** U never reports PASS on this PC (98). Run
+twice, once with the parent's six `src` files in the working tree and once
+with this change's, each dumped with `VERIFY_OUT`: both match the manifest
+on 175 of 358 files, and the two lists of files that differ are the same
+(the 123 screenshots; the six HTML captures 98 names, the Retranslate menu
+and Settings' two Offline translation captures at both sizes; 54
+screenshots the manifest does not hold). Compared with each other
+(`--compare`), the two dumps are identical, 358 of 358 files, screenshots
+included. So no capture changed because of this: U seeds no card with part
+of a ḥadīth, and a card without one renders the markup it did.
+
+**On the owner's data** (the harness's three free `enrich` cases, no
+provider call, 0 requests; counted, not read): the five part segments of
+his three cards each keep the whole ḥadīth's English now, of 32, 65, 361,
+361 and 140 words, the counts in 115's table, all `hadith-json`; their own
+English is empty; four are named with a number (Riyāḍ) and one without
+(Bukhārī); no segment that is not a part carries the field. The cases pass
+and fail as 115 recorded (one passes, two fail `citedHasEnglish` on a
+segment that is not a part).
+
+**Screenshots** (synthetic books only) are made by `P_SCREENSHOTS=<dir> npm
+run verify:translate -- --out <file>`: the card closed and open, for each
+provider, at 960×600 and 600×960 in each size's own layout and, with
+Settings' panel position forced, in the other one (the bottom sheet at
+960×600, the panel beside the text at 600×960, where it is 300 px wide);
+and by `SCREENSHOT_DIR=<dir> npm run verify:reader`: the popover become the
+sheet with the ḥadīth open.
+
+**Not verified.**
+
+- **The tablet, above all.** Nothing here ran on it. How the button and the
+  opened English read there in both layouts with the real fonts; whether a
+  finger finds the button and a real touch does not also move the reader
+  (R asserts it for Playwright's tap); Chrome and the DuckDuckGo WebView; a
+  long ḥadīth (361 words) inside the side panel and inside the bottom
+  sheet, which scroll.
+- **An on-device card.** P has no on-device model, so no on-device card is
+  ever drawn in a check: H runs the cut that makes the segment, and the
+  card component is the one P draws for a cloud card. The hook between them
+  (`useTranslator`) is unchanged.
+- **A cached sunnah.com record's attribution** («sunnah.com») is asserted
+  on the segment (H) and never drawn in a check. The owner has no sunnah.com
+  key, so the case does not arise for him.
+- **A shared chapter, a work backup and a whole-tablet transfer** carrying
+  the field: by reading only. D writes no such card.
+- **A citable collection's heading on a card** («The whole of Riyāḍ
+  aṣ-Ṣāliḥīn 60»): asserted as a string (H), drawn in no check (P's
+  synthetic collection is Bukhārī).
+- **Whether the ḥadīth shown is the right one.** Not measured here at all:
+  125 stands.
+- **R's count before this change** (87) was not measured, and R was not
+  run in the container, where its record numbers were made.

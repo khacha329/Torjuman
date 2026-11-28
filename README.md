@@ -237,6 +237,30 @@ before):
   (sunnah.com's record, or four words and more agreeing with the dataset's
   entry at that number), which still shows the whole ḥadīth (FOUND_ISSUES
   116).
+- **The whole ḥadīth is one tap away.** Under the note such a segment has a
+  button, "Show the full ḥadīth", closed by default (the card is otherwise
+  exactly the one above). Open, it shows the whole ḥadīth's verified English
+  under the heading «The whole of Riyāḍ aṣ-Ṣāliḥīn 60» (or «The whole of a
+  ḥadīth of Ṣaḥīḥ al-Bukhārī»: the name the note uses, so a dataset's own
+  position is never printed as a number), the source it is attributed to as
+  on a whole ḥadīth («sunnah.com (via hadith-json)»), and the sentence «This
+  is the ḥadīth the quoted words were found in, in its published English. It
+  is not a translation of the quoted words alone.» That wording is on
+  purpose: the text search sometimes names a different ḥadīth (FOUND_ISSUES
+  125), and then it is that ḥadīth's English that is shown. Only the
+  English; the Arabic above stays the book's words, and the whole Arabic is
+  what a tap on the ḥadīth in the page shows. The English is kept on the
+  segment (`wholeHadith`: the text and whose it is), set where the part is
+  made and never by a model; a ḥadīth with no English stores nothing and has
+  no button, and neither has a card made before this until it is
+  retranslated. It is not the segment's English: the panel's filter does not
+  search it and "Copy English" does not copy it, open or closed. The button
+  is 44 px high and needs no hover. Whether it is open is kept by the card,
+  and for a card opened from a margin marker by the popover above its panel,
+  because opening it can turn a popover into the bottom sheet, which draws
+  the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
+  from the verified English it already holds for the whole ḥadīth. The
+  owner's request of 2026-11-28 (FOUND_ISSUES 128).
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was
