@@ -1482,6 +1482,11 @@ and Translate all select whole blocks, so they are unaffected. On-device cards
 made before keep the whole verified text until retranslated; cache keys are
 unchanged.
 
+**Changed again by 115** (2026-11-28, the owner's instruction): a part keeps
+the selected words as above but shows no English, and its note names the
+ḥadīth it is part of in place of `HADITH_QUOTED_IN_PART`. `selectsWhole` is
+as described here.
+
 Found by the re-review of lane B's fix to 72. `pushEntity` in
 `translation/offline/segmentSelection.ts` emits `verified?.arabic ||
 sourceText`, so a selection covering only part of a ḥadīth whose verified
@@ -1792,7 +1797,8 @@ entity ends before a space and the selection ends one character later); a
 piece of punctuation alone is the usual case (a selection that starts after
 a matn's last word but before its closing «.» or «»»). It shows as a ḥadīth
 segment of one mark, with the no-offline-source note, or, where the ḥadīth's
-English is cached, with that whole English and «Quoted in part» (since 73;
+English is cached, with the part note and no English (since 115; from 73
+until then with that whole English and «Quoted in part»;
 the lookup is by the entity's whole text). Display only; nothing
 reaches the model. Left unfixed.
 
@@ -2409,3 +2415,279 @@ Sonnet 5.5 is the model Explain runs on for the default Claude profile and
 for a Gemini profile (`ANTHROPIC_EXPLAIN_FALLBACK_MODEL`). Not measured: the
 owner's four explanation cards are all from Sonnet 5, and no Explain was run
 on Sonnet 5.5 here. Pre-existing. Left unfixed.
+
+## 115. Part of a ḥadīth carries the whole ḥadīth's English (2026-11-28, measured)
+
+**Fixed 2026-11-28** (commit "115." on `claude/repro-harness`), on the card
+path and on device, as the owner instructed (DECISIONS, "Answered for the
+reproduction harness, 2026-11-28"). Found by the reproduction harness on the
+owner's cards.
+
+The owner's report: "Quoted ḥadīth fragments show the whole ḥadīth's English
+(e.g. 8 quoted words carrying 32 words of English). Happens on the cloud path
+with both Claude and Gemini; B3 fixed only on-device."
+
+**What happened.** In `retrieval/enrich.ts` a `hadith` segment found by its
+text (`enrichHadithByText`) or as a short quotation
+(`enrichHadithByShortQuote`) was given the whole imported ḥadīth's English,
+and, where the quotation covered under `QUOTED_IN_PART_BELOW` (0.9) of the
+matn, the note «Quoted in part; this is the whole ḥadīth.» That was Q5 of
+`docs/plans/hadith-text-matching.md`. Measured by putting the stored segments
+of three of the owner's Claude cards through the lookup again (the harness's
+`enrich` cases, no provider call), Arabic words quoted against English words
+shown:
+
+| case | quoted | English | the ḥadīth |
+| --- | --- | --- | --- |
+| part-0082tt | 8 | 32 | Riyāḍ aṣ-Ṣāliḥīn 1428 |
+| part-0082tt | 10 | 65 | Riyāḍ aṣ-Ṣāliḥīn 314 |
+| part-0b106p | 11 | 361 | Riyāḍ aṣ-Ṣāliḥīn 60 |
+| part-0b106p | 6 | 361 | Riyāḍ aṣ-Ṣāliḥīn 60, again |
+| part-002w5q | 4 | 140 | a ḥadīth of Ṣaḥīḥ al-Bukhārī, by a short quotation |
+
+It was not the cloud path alone. Lane B3's fix 73 had made the on-device cut
+(`pushEntity` in `translation/offline/segmentSelection.ts`) do the same on
+purpose: the selected words, the whole ḥadīth's English, the same note. And
+two routes showed the whole English under a few words with no note at all:
+three words confirmed at the cited number by the old exact-number rule
+(`shortQuoteHolds`, reached when the short search is ambiguous), and on
+device a marked quotation of a few words selected whole, since `selectsWhole`
+asks about the selection and not about the entity.
+
+**The rule now.** A segment that holds only part of a verified ḥadīth keeps
+the Arabic as the book prints it, has no English and no `source`, keeps the
+reference it would have had (the matched number where the collection's
+numbers are citable; the model's citation where it stands; else the
+collection's name), and ends its note with `hadithPartNote`:
+
+- «Part of Riyāḍ aṣ-Ṣāliḥīn 60. The English of the whole ḥadīth is not shown
+  under part of it.»
+- «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is
+  not shown under part of it.» where the number is not citable.
+
+The segment also carries `partOf` (the name in that note), a new optional
+field of `TranslatedSegment`. `TranslationCardView` worded every ḥadīth
+segment without English as "Translation unavailable" in an amber box, which
+reads as a lookup that failed; for a segment with `partOf` it now shows
+nothing between the Arabic and the note. Every other segment renders as
+before. The model's own note, the by-text note, the short-quotation note and
+"The model cited …" stay in front of the part note. The retrieval log's
+entries are kept and gain a «shown» line.
+
+What a part is (`retrieval/hadithShortQuote.ts`; the threshold is the
+existing `QUOTED_IN_PART_BELOW`, 0.9, throughout):
+
+- **Card, by text** (`textMatchIsPart`): the match covers under 0.9 of the
+  matn (`coverageOfMatn`, the test the old note used) **and** the quotation
+  has under 0.9 of the matn's words (`shareOfMatnByCount`: its words, the
+  apparatus stripped, over the entry's words between its isnād and its
+  takhrīj). Not `coverageOfMatn` alone, which the task first named and the
+  first version of this fix used: its review asked how often that takes a
+  whole ḥadīth's English away, and the measurement below answered.
+- **Card, short quotation** (`shortQuoteIsPart`): under 0.9 of the matn by
+  that count. Until now every short quotation was called a part without
+  measuring, which cost nothing while a part still showed the English; a
+  matn can be four words, and such a quotation keeps its English.
+- **Card, three words at the cited number** (`findLocalHadith` with
+  `shortQuote`): the same count.
+- **The sheet** uses the same two tests for its «Quoted in part; this is the
+  whole ḥadīth.», so it says it less often than it did: not for a whole
+  ḥadīth the dataset words differently or prints with a takhrīj, and not for
+  a short quotation that is the whole matn.
+
+**Measured on the owner's Riyāḍ sharḥ** (2026-11-28, in the harness's
+browser, counts only): each of its 1,654 numbered matn blocks searched by
+text in the imported Riyāḍ, as a card's whole-ḥadīth segment is. 1,563 were
+matched, 90 found nothing and 1 was ambiguous. Of the 1,563:
+
+| | blocks |
+| --- | --- |
+| `coverageOfMatn` at or above 0.9: whole by the old test | 1,105 |
+| under 0.9, with at least 0.9 of the matn's words: whole now, a part by the old test alone | 316 |
+| under 0.9 on both: a part | 142 |
+
+So the old test alone would have taken the English from 458 of the owner's
+matn blocks, 316 of them whole by their count of words (counted, not read:
+no block was compared with its entry by eye). The 142 have fewer words than
+the dataset's matn (57 under half of it, 85 between half and 0.9): a long
+ḥadīth printed over several blocks, or one the book prints shorter. They
+were counted, not read one by one, so how many of them a reader would call
+the whole ḥadīth is not known; each now shows «Part of Riyāḍ aṣ-Ṣāliḥīn N»
+and no English on a card. Of the 458, 445 are confirmed by the number path,
+which is what an on-device translation and a tap try first for Riyāḍ and
+which does not measure (116): there those blocks show the English. The
+count leans the other way too: `isnadEnd` errs long, so a long matn it
+mistakes for chain can make a few words count as the whole, and the whole
+English is then shown, now with no note (before, it stood under «Quoted in
+part; this is the whole ḥadīth.»). 116 lists the ways the count can be
+wrong in either direction.
+- **On device:** the selection does not hold the entity's words
+  (`selectsWhole`, unchanged), or the entity's own words are a part of the
+  ḥadīth found for them (`entityIsPart`, from the same searches and the
+  same tests: `findShortByReference`, `lookupByText`, `findLocalHadith`).
+  The whole verified Arabic is never shown above a part.
+
+**Unchanged.** A segment that holds the whole ḥadīth, as the tests above
+measure it: its verified English. That is asserted on synthetic entries and
+counted on the owner's Riyāḍ, not read on real text. The sheet a tap opens
+still shows the whole ḥadīth, with «Quoted in part; this is the whole
+ḥadīth.» where the tests call the matn a part (`HADITH_QUOTED_IN_PART`, now
+the sheet's alone). The ḥadīth
+invariant: nothing here reaches a model. The cost of a card: enrichment calls
+no provider. Cache keys: no prompt, profile version, provider or model string
+changed, so a card made before is still a cache hit and keeps the whole
+English until it is retranslated. No schema change: `partOf` is a field of a
+stored card's segment, and an older build that reads such a card shows
+"Translation unavailable" above the note. Smaller things that follow: the
+card filter no longer finds a card by words of an English it does not show,
+"Copy English" copies nothing for a part, and a card with less text may open
+as a popover where it opened as a sheet.
+
+**What the owner loses.** His first Bukhārī test, three words of «إنما
+الأعمال بالنيات» cited by number, was the case the short-quotation search was
+built to give English to. It is still found and named, and now shows no
+English: three words are a part of that ḥadīth.
+
+**The checks.**
+
+- H (`npm run verify:hadith-text`), synthetic words: 282 expectations.
+  Against the parent commit's `src` 27 of them fail (255/282), among them
+  "eight quoted words of a 32-word ḥadīth: the quoted words and NO English",
+  which failed holding `english riyadussalihin 60` under «Quoted in part;
+  this is the whole ḥadīth.» (Measured by putting the parent's `src` files
+  back in the working tree and appending the six functions the new check
+  imports and the parent lacks, `hadithNameForPart`, `hadithPartNote`,
+  `stripTakhrij`, `shareOfMatnByCount`, `shortQuoteIsPart` and
+  `textMatchIsPart`, as exports nothing in the parent calls; the check
+  cannot be built against the parent unmodified.) It covers the card path by
+  text (a citable collection and one that is not, 28 and 29 of 32 words
+  either side of the threshold, two parts of one ḥadīth in one card, a
+  whole ḥadīth whose entry ends in a takhrīj and one worded differently in
+  three places), short quotations (a part, and a four-word matn quoted
+  whole), the exact-number route, and the on-device cut (a selection of
+  part, an entity that is itself a part, the whole).
+- P (`npm run verify:translate`): the sharḥ groups assert, on every run and
+  for both providers, that a part's segment has no English and no source,
+  that its note ends with the part note, and that its card shows the note
+  and no "Translation unavailable".
+- V: the "owner's tablet case" now expects no English and the part note.
+
+**Re-recorded** with `-- --write` in the fix's commit (LANES rule 4), P only
+(`docs/refactor/phase5/translate.json`); 43 scenarios are byte-identical and
+no request changed:
+
+- `sharh-gemini-short-quote`, `sharh-anthropic-short-quote`: the card's
+  ḥadīth segment loses its English and `source` and gains `partOf` and the
+  part note, and the screen shows that; the scenario's description is
+  reworded.
+- `sharh-*-short-quote-ambiguous`, `sharh-*-imported-miss`, `sharh-*-tap`
+  (six): only because each records every card made so far, the one above
+  among them. The tap scenarios also hold the new scenario's card.
+- `sharh-gemini-part-by-text`, `sharh-anthropic-part-by-text`: new. Nine of
+  an invented entry's eighteen words, found by text.
+
+Q, D and U were not re-recorded; Q passes against its record as it stands.
+U was run on the owner's PC, where its screenshots never match: of its 179
+HTML captures 173 match the manifest, among them every ḥadīth sheet (the
+short-quotation one, whose «quoted in part» is now measured, included). The
+six that differ are the Retranslate menu and Settings' two Offline
+translation captures, at both sizes, screens this change does not touch;
+they were not compared with the parent commit's, and are the six that 98
+measured as differing on clean `main` on this PC.
+
+**On the owner's data** (2026-11-28). The three `enrich` cases pass their
+`partNotWhole` expectation; two still fail `citedHasEnglish` on a segment
+that is not a part (a two-word quotation, and a text two ḥadīth share), as
+they did before, which is another matter. `rerun-part-claude` and
+`rerun-part-gemini`, once, capped at three provider requests: both pass, two
+requests sent (Claude 1, Gemini 1), 0.0536 USD of Claude; that run was made
+before the count of words was added to the text test, and was not repeated
+(the three free cases were, on the final code, with the same result).
+Claude's card has
+the same two quotations as the stored one (8 and 10 words) with no English
+and the part notes for Riyāḍ 1428 and 314. Gemini's has the second likewise;
+its first ḥadīth segment holds 28 words, the quotation with commentary before
+and after it, cited as Muslim 482, and is not found (the card says so, with
+the overrun note): not this issue. The harness's judge no longer counts a
+part as a cited ḥadīth that should have English.
+
+**Not verified.** The tablet: how the note reads there in both layouts, on
+an on-device card above all, which no check can make (P has no model). The
+note is the card's only explanation for a part and is set at 11 px, up to
+four sentences long on the short-quotation route. Real text: no whole or
+partial ḥadīth of the owner's was read against its dataset entry, only
+counted. Any collection but Riyāḍ: the count was not run on the sharḥ of
+Bukhārī or Muslim. The on-device hook's own part (`useTranslator`, where the searches' answers
+become `entityIsPart`) is typechecked and read, not run; H runs the cut and
+the searches it is built from.
+
+## 116. A ḥadīth confirmed only by its number is not measured as whole or part (2026-11-28, by reading)
+
+Found while fixing 115. Three routes still show a whole ḥadīth's verified
+English whatever share of it the segment holds, because nothing on them
+measures that share:
+
+- The text search itself where `isnadEnd` errs long on the entry
+  (`coverageOfMatn` and `shareOfMatnByCount` both divide by what it leaves):
+  six words and more of a long matn it mistook for chain can count as the
+  whole. How often is not measured.
+- The count of words 115 added (`shareOfMatnByCount`), found by the review of
+  115's final version, by reading. A text match under 0.9 by what matched
+  that the count calls whole shows the whole English with no note, where
+  before 115 it carried «Quoted in part; this is the whole ḥadīth.» That is
+  right for a whole ḥadīth, and wrong for a part whose count is swollen: the
+  quotation is counted after `stripApparatus` alone, so commentary inside a
+  model's segment counts (the text search accepts a segment with up to 40%
+  of other words) and so does a chain the stripper does not remove. Twenty
+  words of a 32-word matn with ten of commentary are 0.63 by what matched
+  and 0.94 by count: whole. The entry's side can be cut short too: the
+  takhrīj pattern cuts at the first formula anywhere in the entry and has no
+  word end, so a mid-text «وفي رواية», «فأخرجها» or «رواها» ends the measured
+  matn there. And the other way: a whole ḥadīth the book introduces with
+  «أخرجه …» or «رواه …» is stripped to nothing on the quotation's side, counts
+  as 0, and with under 0.9 matched is called a part and loses its English.
+- The exact-number route for three words, again. `shortQuoteHolds` does not
+  look past the isnād, and where `isnadEnd` runs to within three words of an
+  entry's end the smaller measure is no more than the quotation, the share
+  is 1, and the three words show the whole English with no note. (115's
+  first version fell back to the whole entry's length there; the final one
+  does not. Falling back on the short routes alone would close it.)
+- `enrichHadith`'s sunnah.com route (a key is set, and neither the text
+  search nor the short-quotation search returned a segment): the record is
+  fetched by the cited number alone, and its Arabic replaces the segment's,
+  so a few quoted words become the whole ḥadīth in both languages with no
+  note.
+- `findLocalHadith` by shingles (`agrees`): it asks how much of the book's
+  words the dataset's entry holds, not the reverse, so four or five quoted
+  words that the short search found ambiguous, or a longer quotation the
+  text search refused, agree fully with a ḥadīth they are a small part of.
+- On device, a cached sunnah.com record, or that same shingle agreement, for
+  an entity that is itself a quotation of part of the ḥadīth, selected
+  whole.
+
+Each needs the quotation measured against the matn it was matched to, as
+`textMatchIsPart` does for the text search, and for sunnah.com a decision on
+whether a record fetched by number alone should replace the book's Arabic at
+all. The owner has no sunnah.com key, so the first of the number routes does
+not arise for him.
+
+It also makes the two paths disagree for Riyāḍ. A card looks by text first;
+an on-device translation and a tap go by the printed number first, and that
+route never calls a matn of four words or more a part. Measured with 115: of
+the 458 matn blocks of the owner's Riyāḍ sharḥ under 0.9 by what matched,
+445 are confirmed by the number route, so the 142 that a card now shows as
+parts mostly show the whole English on device. Which is right for a block
+that holds, say, two thirds of the ḥadīth the dataset prints is the owner's
+to say. Pre-existing as routes; the disagreement is new with 115. Left
+unfixed.
+
+## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading)
+
+Found by the review of 115. `runOffline` in `ui/reader/useTranslator.ts`
+keeps the text it looks up in a map keyed by the entity's reference, so two
+ḥadīth entities with the same reference in one selection's range (a ḥadīth
+printed whole and three words of it quoted again in the commentary) are
+looked up once, with the words of whichever came last, and the cut gives
+both the same answer: the same English, and since 115 the same
+`entityIsPart`. A quotation can so be shown as the whole ḥadīth, or the
+whole ḥadīth as a part. Not measured. Pre-existing. Left unfixed.

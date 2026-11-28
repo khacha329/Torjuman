@@ -128,10 +128,17 @@ export const AMBIGUITY_MARGIN = 0.1;
 export const MAX_CANDIDATES = 40;
 
 /**
- * Below this share of the matched ḥadīth's matn (past its isnād), a card or a
- * sheet says the passage quotes it in part. Not 1: the dataset and the book
- * differ by a word here and there (a «قال», a conjunction) in a quotation that
- * is whole. One constant for both, so the card and the sheet cannot drift.
+ * Below this share of the matched ḥadīth's matn (past its isnād), the passage
+ * quotes it in part. Not 1: the dataset and the book differ by a word here
+ * and there (a «قال», a conjunction) in a quotation that is whole. One
+ * constant for the card, the on-device cut and the sheet, so they cannot
+ * drift.
+ *
+ * Since FOUND_ISSUES 115 it decides more than a note: a part shows NO English
+ * on a card and on device (the sheet still shows the whole ḥadīth and says
+ * «quoted in part»). `coverageOfMatn` under it is therefore not enough on its
+ * own; the tests that apply it are `textMatchIsPart` and `shortQuoteIsPart`
+ * in hadithShortQuote.ts, where the measurement behind them is.
  */
 export const QUOTED_IN_PART_BELOW = 0.9;
 
@@ -416,8 +423,9 @@ export interface TextCandidate {
   /** Entry words the chain covers, over the entry's words: under 1 is a partial quotation. */
   coverageOfEntry: number;
   /**
-   * The same past the entry's isnād (`isnadEnd`). What "quoted in part" is
-   * judged by: a sharḥ quotes the matn without the collection's chain, so
+   * The same past the entry's isnād (`isnadEnd`). One of the two measures
+   * "quoted in part" is judged by (`textMatchIsPart`, hadithShortQuote.ts):
+   * a sharḥ quotes the matn without the collection's chain, so
    * `coverageOfEntry` is under 1 for nearly every Bukhārī quotation.
    */
   coverageOfMatn: number;

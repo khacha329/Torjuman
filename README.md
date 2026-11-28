@@ -201,6 +201,36 @@ before):
   since FOUND_ISSUES 110 that is asked of the matns as well, each one's chain
   of narrators left out, because Riyāḍ's copy and Muslim's open with
   different chains and fell short of agreeing as wholes.
+- **Part of a ḥadīth carries no English.** A verified English is of a whole
+  ḥadīth. A card segment that holds only part of one shows the book's words,
+  the reference, and a note naming the ḥadīth: «Part of Riyāḍ aṣ-Ṣāliḥīn 60.
+  The English of the whole ḥadīth is not shown under part of it.», or «Part
+  of a ḥadīth of Ṣaḥīḥ al-Bukhārī. …» where the dataset's number is not
+  citable. It is a part when it has under nine tenths of the matn
+  (`QUOTED_IN_PART_BELOW`): for a short quotation by its count of words
+  against the entry's matn, its chain and its closing takhrīj left out; for
+  a text match by that count and by the words that matched, both
+  (`textMatchIsPart`), because the matched words alone put 458 of the 1,563
+  matn blocks of the owner's Riyāḍ sharḥ under the line, 316 of them whole
+  by their count of words (counted, not read: ḥadīth the dataset words a
+  little differently or prints with a takhrīj).
+  On device it is also a part when the selection stops short of the ḥadīth's
+  first or last word, or when the marked quotation is itself a part of the
+  ḥadīth found for it. No English, because the whole ḥadīth's is not what
+  those words say (on one of the owner's cards the same 361 English words
+  stood under six quoted ones and again under eleven) and a model's is never
+  shown. The
+  card shows the note where "Translation unavailable" would stand, since
+  nothing failed (`partOf` on the segment). The whole ḥadīth keeps its
+  English. A tap is a look-up of the ḥadīth, so the sheet still shows the
+  whole of it and says «Quoted in part; this is the whole ḥadīth.», by the
+  same test. The
+  owner's instruction of 2026-11-28 (FOUND_ISSUES 115), which replaced the
+  plan's Q5: until then a part carried the whole English under that
+  sentence. Not measured yet: a quotation confirmed only by its cited number
+  (sunnah.com's record, or four words and more agreeing with the dataset's
+  entry at that number), which still shows the whole ḥadīth (FOUND_ISSUES
+  116).
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was
@@ -223,7 +253,9 @@ number: up to 300 below and 10 above for Bukhārī, whose file runs behind the
 standard numbering, ±10 everywhere else. The number never chooses between
 two families. On a card a match comes before sunnah.com; an ambiguity does
 not end the card, and sunnah.com and the old number check still get their
-turn. Taps and on-device translation run the same search, and on device the
+turn. A match names the ḥadīth the words are from; its English is shown only
+where they are its whole matn (above, "Part of a ḥadīth carries no English").
+Taps and on-device translation run the same search, and on device the
 lookups get the ḥadīth's own words, as a tap does. When a cited collection
 is imported and nothing matched, the card says why (too short, too common,
 nothing near the number, a different ḥadīth at it) instead of only asking

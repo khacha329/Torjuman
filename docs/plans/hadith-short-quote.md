@@ -503,7 +503,10 @@ the old exact-number rule (`shortQuoteHolds`), against Q9; the owner chose
 reference path also finds nothing (H pins it). Check V's owner case had a
 fake resource without `entryCount`, so it never reached the new path; with
 one, the owner's «إنما الأعمال بالنيات» card is found at the cited number and
-gains "Quoted in part…", a deliberate change.
+gains "Quoted in part…", a deliberate change. (Since 2026-11-28, FOUND_ISSUES
+115: a short quotation that is only part of its ḥadīth is still found and
+named, and carries no English; the owner's instruction replaced Q5 of the
+text-matching plan for cards.)
 
 ### Step 4 — the notes
 

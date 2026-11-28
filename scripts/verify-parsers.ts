@@ -1817,7 +1817,9 @@ expect(
     endOffset: text.length,
     quran,
     english: quranEnglish,
-    hadithLookup: () => ({ arabic: hadithArabic, english: 'Actions are but by intentions.' }),
+    // `name` is what a part of it would be called in its note (FOUND_ISSUES
+    // 115); this selection holds the whole ḥadīth, so it is not shown.
+    hadithLookup: () => ({ arabic: hadithArabic, english: 'Actions are but by intentions.', name: 'Ṣaḥīḥ al-Bukhārī 1' }),
   });
   const verifiedHadith = withVerified.segments.find((s) => s.type === 'hadith')!;
   check('a verified ḥadīth uses the verified English', verifiedHadith.english, 'Actions are but by intentions.');
@@ -6085,15 +6087,23 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [{ type: 'hadith', arabic: '"إنما الأعمال بالنيات"', english: '', reference: 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907' }] as never,
       { http: {} as never, storage: bukhari as never, quran: {} as never, sunnahApiKey: '' },
     );
+    // Found as a short quotation at the cited number (distance 0), so the
+    // model's list stands. Until FOUND_ISSUES 115 the three words then
+    // carried the whole ḥadīth's English («Abu Huraira reported: English of
+    // 3») under «Quoted in part; this is the whole ḥadīth.» The owner's
+    // instruction of 2026-11-28 replaced that: a part of a ḥadīth is
+    // identified and named, and carries no English, because the whole
+    // ḥadīth's English is not what three of its words say.
     check(
-      '  a takhrīj list and a three-word quotation still get the English',
-      [owner.english, owner.source, owner.reference],
-      ['Abu Huraira reported: English of 3', 'hadith-json', 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907'],
+      '  a takhrīj list and a three-word quotation are still identified, and carry no English',
+      [owner.english, owner.source, owner.reference, owner.partOf],
+      ['', undefined, 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907', 'a ḥadīth of Ṣaḥīḥ al-Bukhārī'],
     );
-    // Found now as a short quotation at the cited number (distance 0), so the
-    // model's list stands and the card says the three words are a part: a
-    // deliberate change of step 3, shown to the owner.
-    check('  and, found, its only note is that the quotation is a part', owner.note, 'Quoted in part; this is the whole ḥadīth.');
+    check(
+      '  and its only note names the ḥadīth they are part of',
+      owner.note,
+      'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.',
+    );
 
     // The Gemini card before its pieces were cut at quotes: the same segment
     // with commentary after the quotation (synthetic words here). Not found,

@@ -253,6 +253,12 @@ const SYNTHETIC_COLLECTION = [
 // have.
 const SHORT_QUOTE = 'الماء والزرع والمطر';
 const SHORT_SHARED = 'الكلمات التجريبية في';
+// FOUND_ISSUES 115: the first nine of the second entry's eighteen words, a
+// quotation long enough for the text search and half of that entry's matn.
+const SYNTHETIC_PART = SYNTHETIC_MATN.split(' ').slice(0, 9).join(' ');
+// The note under part of a ḥadīth of a collection whose numbers are not
+// citable, as retrieval/enrich.ts words it (`hadithPartNote`).
+const PART_OF_BUKHARI = 'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.';
 // Step 4: a matn written for this check that no entry above holds.
 const UNMATCHED_MATN = 'جملة تجريبية مخترعة لا توجد في المجموعة أبدا ولا يشبهها شيء من نصوصها المصنوعة';
 function sharhRows() {
@@ -1186,7 +1192,11 @@ function sharhGroup(provider) {
   return async (scenario, { page, context }) => {
     const sunnahRequests = [];
     context.on('request', (request) => { if (isSunnahUrl(request.url())) sunnahRequests.push(request.url()); });
-    const once = async (id, through, blockIndex, segments, { note = null, sunnahAllowed = false } = {}) => {
+    // `part`: the ḥadīth segment holds part of a verified ḥadīth (FOUND_ISSUES
+    // 115). Asserted on every run, not only recorded: it carries no English,
+    // its note ends with the part note, and the card shows that note with no
+    // "Translation unavailable" box, which would read as a lookup that failed.
+    const once = async (id, through, blockIndex, segments, { note = null, part = null, sunnahAllowed = false } = {}) => {
       const sunnahBefore = sunnahRequests.length;
       await scenario(`sharh-${provider}-${id}`, through, async (p) => {
         const before = await cardsOf(page);
@@ -1195,10 +1205,19 @@ function sharhGroup(provider) {
         const held = await p.request('the translation');
         await held.respond(respond([prose(TEXTS[blockIndex], 'A test sentence (check P, sharḥ group).'), ...segments]));
         await untilCards(page, 'the card', (rows) => newCards(before, rows).some((row) => row.status === 'complete'));
-        if (note) {
-          const card = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
-          const segment = card?.segments?.find((s) => s.type === 'hadith');
-          if (!segment?.note?.startsWith(note)) harnessFail(`sharh-${provider}-${id}`, `the ḥadīth's note is not the reference path's: ${segment?.note}`);
+        const made = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
+        const segment = made?.segments?.find((s) => s.type === 'hadith');
+        if (note && !segment?.note?.startsWith(note)) harnessFail(`sharh-${provider}-${id}`, `the ḥadīth's note is not the reference path's: ${segment?.note}`);
+        if (part) {
+          const where = `sharh-${provider}-${id}`;
+          if (segment?.english !== '') harnessFail(where, `part of a ḥadīth carries English: ${segment?.english}`);
+          if (segment?.source !== undefined) harnessFail(where, `part of a ḥadīth names a source for English it does not show: ${segment?.source}`);
+          if (!segment?.note?.endsWith(part)) harnessFail(where, `the ḥadīth's note does not end with the part note: ${segment?.note}`);
+          if (segment?.arabic !== segments[0].arabic) harnessFail(where, `the ḥadīth's Arabic is not the quoted words: ${segment?.arabic}`);
+          const shown = card(page, made.id);
+          await within(10_000, 'the part note on the card', shown.getByText(part, { exact: false }).first().waitFor());
+          if (await shown.getByText('Translation unavailable').count()) harnessFail(where, 'the card words part of a ḥadīth as "Translation unavailable"');
+          await photograph(page, made.id, `part-of-hadith-${provider}-${id}`);
         }
       });
       const asked = sunnahRequests.length - sunnahBefore;
@@ -1213,12 +1232,16 @@ function sharhGroup(provider) {
     // docs/plans/hadith-short-quote.md, step 3: three words, too few for the
     // text search, found from the citation. Blocks 6 and 12 have no other
     // scenario, so no card here is a cache hit of another.
-    await once('short-quote', 'block 6 → Translate: three words of the fourth invented entry, cited «Ṣaḥīḥ al-Bukhārī 200», far past it: found as a short quotation in the whole synthetic collection; its English, "Ṣaḥīḥ al-Bukhārī" with no number, the short-quotation note, "The model cited …" and "quoted in part"; no sunnah.com request', 5, [hadith(SHORT_QUOTE, 'Ṣaḥīḥ al-Bukhārī 200')], { note: 'Identified by a short quotation' });
+    await once('short-quote', 'block 6 → Translate: three words of the fourth invented entry, cited «Ṣaḥīḥ al-Bukhārī 200», far past it: found as a short quotation in the whole synthetic collection; the three words with NO English (FOUND_ISSUES 115: they are part of that ḥadīth; until then its whole English stood under them), "Ṣaḥīḥ al-Bukhārī" with no number, the short-quotation note, "The model cited …" and the part note; no "Translation unavailable"; no sunnah.com request', 5, [hadith(SHORT_QUOTE, 'Ṣaḥīḥ al-Bukhārī 200')], { note: 'Identified by a short quotation', part: PART_OF_BUKHARI });
     await once('short-quote-ambiguous', 'block 12 → Translate: three words the third and fifth invented entries share, cited «Ṣaḥīḥ al-Bukhārī 4»: two ḥadīth hold them, which does not end the card (the owner\'s answer, 2026-11-23): sunnah.com gets its turn (refused by the plain build, as above) and the old exact-number rule finds the words not at 4, so no English and the short-quotation ambiguity note', 11, [hadith(SHORT_SHARED, 'Ṣaḥīḥ al-Bukhārī 4')], { note: 'These few words occur in more than one ḥadīth', sunnahAllowed: true });
     // Step 4: a long matn the collection does not have, cited at a number it
     // does: the note says what the import found there, not "a key is
     // needed" (a key is set in this group, so no key sentence either).
     await once('imported-miss', 'block 7 → Translate: an invented matn found nowhere in the synthetic Bukhārī, cited «Ṣaḥīḥ al-Bukhārī 3»: no English, and the note that the imported collection matched nothing and the ḥadīth at and around 3 (up to ten either side) are different ones', 6, [hadith(UNMATCHED_MATN, 'Ṣaḥīḥ al-Bukhārī 3')], { note: 'No ḥadīth in the imported Ṣaḥīḥ al-Bukhārī matched this text, and the ḥadīth at and around number 3 (up to 10 either side) are different ones.', sunnahAllowed: true });
+    // FOUND_ISSUES 115, the text search's side of it: nine of a ḥadīth's
+    // eighteen words. Block 8 has no other scenario in this group. It is the
+    // last of the translations, so no earlier scenario's record holds its card.
+    await once('part-by-text', 'block 8 → Translate: the first nine of the second invented entry\'s eighteen words, cited «Ṣaḥīḥ al-Bukhārī 5», within ten of it: found by its text, half of the matn, so the nine words with NO English under the model\'s citation and the part note alone; no "Translation unavailable"; no sunnah.com request', 7, [hadith(SYNTHETIC_PART, 'Ṣaḥīḥ al-Bukhārī 5')], { note: PART_OF_BUKHARI, part: PART_OF_BUKHARI });
     const { hadiths } = await dumpDatabase(page, ['hadiths']);
     if ((hadiths ?? []).length > 0) harnessFail(`sharh-${provider}`, `${hadiths.length} row(s) in the hadiths store: the imported English must never be cached there`);
 

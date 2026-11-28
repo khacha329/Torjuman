@@ -1,7 +1,7 @@
 import type { Block, Entity, TranslatedSegment } from '../../types';
 import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
 import { renderTakhrij } from '../../lib/takhrij';
-import { HADITH_QUOTED_IN_PART } from '../../retrieval/enrich';
+import { hadithPartNote } from '../../retrieval/enrich';
 
 // Splitting a selection into pieces BEFORE any model sees it.
 //
@@ -45,6 +45,23 @@ export const HADITH_NO_OFFLINE_SOURCE =
 
 export const QURAN_OFFLINE_NOTE = 'English: Dr. Mustafa Khattab, The Clear Qurʾān (bundled).';
 
+/** A verified translation held locally for a ḥadīth entity's reference. */
+export interface VerifiedHadith {
+  /** The whole ḥadīth's verified Arabic (sunnah.com's); '' where only the English is held. */
+  arabic: string;
+  /** The whole ḥadīth's verified English. */
+  english: string;
+  source?: 'sunnah.com' | 'hadith-json';
+  /** The ḥadīth as the part note names it (`hadithNameForPart` in retrieval/enrich.ts). */
+  name: string;
+  /**
+   * The entity's own words are only part of that ḥadīth: a short quotation in
+   * a sharḥ, or a text match under QUOTED_IN_PART_BELOW of the matn. No
+   * selection of such an entity holds the whole ḥadīth.
+   */
+  entityIsPart?: boolean;
+}
+
 /**
  * One block's share of a verse or ḥadīth. `entity` is the verse or ḥadīth it
  * is a share of; a ḥadīth piece has none when it is the part of a
@@ -74,9 +91,7 @@ export function segmentSelection(options: {
   quran: QuranIndex;
   english: QuranEnglish;
   /** Verified hadith translations already cached locally, keyed by reference. */
-  hadithLookup: (
-    reference: string,
-  ) => { arabic: string; english: string; source?: 'sunnah.com' | 'hadith-json' } | null;
+  hadithLookup: (reference: string) => VerifiedHadith | null;
 }): SegmentedSelection {
   const { blocks, entities, quran, english } = options;
 
@@ -297,22 +312,43 @@ export function segmentSelection(options: {
     const verified = reference ? options.hadithLookup(reference) : null;
 
     // A verified translation is of the whole ḥadīth, and its Arabic (when it
-    // has one: sunnah.com's) is the whole ḥadīth too. Shown only when the
-    // selection holds the whole of it. A selection of part of it keeps the
-    // book's selected words, with the whole ḥadīth's English and the card
-    // path's note for a partial quotation (FOUND_ISSUES 73; the owner's
-    // answer, 2026-11-26, as Q5 of docs/plans/hadith-text-matching.md is for
-    // the card path). Until 73 a part showed the whole verified Arabic and
-    // English, more than was selected, with nothing saying so.
-    const whole = piece.entity !== undefined && selectsWhole(piece.entity);
+    // has one: sunnah.com's) is the whole ḥadīth too. Both are shown only
+    // when the segment holds the whole of it: the selection covers the
+    // entity's words (`selectsWhole`), and the entity is not itself a part of
+    // the ḥadīth (`entityIsPart`: a three-word quotation in a sharḥ is found
+    // by the same searches as the card path's, and selecting all three words
+    // does not make them the ḥadīth).
+    //
+    // A part keeps the book's selected words and shows NO English: there is
+    // no verified English for a fragment, the whole ḥadīth's English is not
+    // what those words say, and a model's is never produced. Its note names
+    // the ḥadīth it is part of, as the card path's does (retrieval/enrich.ts;
+    // FOUND_ISSUES 115, the owner's instruction of 2026-11-28, which replaces
+    // his answer of 2026-11-26 for 73). Between 73 and 115 a part carried the
+    // whole ḥadīth's English under «Quoted in part; this is the whole
+    // ḥadīth.»; until 73 the whole verified Arabic as well, with nothing
+    // saying so.
+    const whole = piece.entity !== undefined && selectsWhole(piece.entity) && !verified?.entityIsPart;
+
+    if (verified && !whole) {
+      segments.push({
+        type: 'hadith',
+        arabic: sourceText,
+        english: '',
+        reference: reference || undefined,
+        partOf: verified.name,
+        note: hadithPartNote(verified.name),
+      });
+      return;
+    }
 
     segments.push({
       type: 'hadith',
-      arabic: (whole && verified?.arabic) || sourceText,
+      arabic: verified?.arabic || sourceText,
       english: verified?.english ?? '',
       source: verified ? (verified.source ?? 'sunnah.com') : undefined,
       reference: reference || undefined,
-      note: verified ? (whole ? undefined : HADITH_QUOTED_IN_PART) : HADITH_NO_OFFLINE_SOURCE,
+      note: verified ? undefined : HADITH_NO_OFFLINE_SOURCE,
     });
   }
 

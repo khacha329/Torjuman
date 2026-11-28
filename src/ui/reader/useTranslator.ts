@@ -13,14 +13,16 @@ import {
   type FallbackOutcome,
 } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
-import { enrichSegments } from '../../retrieval/enrich';
+import { enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
 import { findLocalHadith } from '../../retrieval/hadithJson';
-import { findShortByReference, lookupByText } from '../../retrieval/HadithSource';
+import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
+import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { entityText } from '../../quran/entityService';
 import {
   applyProseTranslations,
   segmentSelection,
+  type VerifiedHadith,
 } from '../../translation/offline/segmentSelection';
 import { translateProse } from '../../translation/offline/OfflineProvider';
 import type { SelectionAnchor } from './selection';
@@ -221,6 +223,19 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         .getBook(bookId)
         .then((book) => (book ? hadithScopeFor(book) : null))
         .catch(() => null);
+      // What a search of the imported collection found, as the cut needs it:
+      // the English, the ḥadīth's name for the part note, and whether the
+      // entity's own words are only part of that ḥadīth (a short quotation,
+      // or a text match under QUOTED_IN_PART_BELOW of the matn). The cut
+      // shows the English only under the whole ḥadīth (FOUND_ISSUES 115).
+      const found = (
+        local: { english: string; collection: string; citable: boolean; number: number },
+        text: TextLookup,
+      ) => ({
+        english: local.english,
+        name: hadithNameForPart(local.collection, local.number, local.citable),
+        entityIsPart: text.status === 'matched' && text.partial,
+      });
       const records = await Promise.all(
         [...references].map(async ([reference, matn]) => {
           const record = await storage.getHadith(reference);
@@ -229,11 +244,21 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           // number first, then by text in the book's collection.
           if (record?.english) return [reference, record, null] as const;
           const byNumber = await findLocalHadith(storage, reference, matn);
-          if (byNumber) return [reference, record, byNumber.english] as const;
+          if (byNumber) {
+            const local = {
+              english: byNumber.english,
+              name: hadithNameForPart(byNumber.collection, byNumber.entry.number, byNumber.citable),
+              // Three words confirmed at their number are a part of that
+              // ḥadīth. A longer matn confirmed by shingles is not measured
+              // against the dataset's and counts as whole (FOUND_ISSUES 116).
+              entityIsPart: byNumber.shortQuote === true && shortQuoteIsPart(byNumber.entry.arabic, matn),
+            };
+            return [reference, record, local] as const;
+          }
           // A short quotation from its collection reference, as the sheet and
           // the card find it (docs/plans/hadith-short-quote.md, step 5).
           const byShort = await findShortByReference(storage, reference, matn);
-          if (byShort) return [reference, record, byShort.local.english] as const;
+          if (byShort) return [reference, record, found(byShort.local, byShort.text)] as const;
           if (!scope) return [reference, record, null] as const;
           const printed = /[#:](\d+)$/.exec(reference)?.[1];
           const byText = await lookupByText(
@@ -241,20 +266,23 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
             { collection: scope, numberHint: printed !== undefined ? Number(printed) : undefined },
             matn,
           );
-          return [reference, record, byText.local?.english ?? null] as const;
+          return [reference, record, byText.local ? found(byText.local, byText.text) : null] as const;
         }),
       );
-      const cache = new Map<
-        string,
-        { arabic: string; english: string; source?: 'sunnah.com' | 'hadith-json' }
-      >();
+      const cache = new Map<string, VerifiedHadith>();
       for (const [reference, record, local] of records) {
         if (record?.english) {
-          cache.set(reference, { arabic: record.arabic, english: record.english });
+          // sunnah.com's record is named by its own number. Whether the
+          // entity's words are all of it is not known here (FOUND_ISSUES 116).
+          cache.set(reference, {
+            arabic: record.arabic,
+            english: record.english,
+            name: hadithNameForPart(record.collection, record.number, true),
+          });
         } else if (local) {
           // The book's own matn stays the Arabic; segmentSelection falls back to
           // the selected text when this is empty.
-          cache.set(reference, { arabic: '', english: local, source: 'hadith-json' });
+          cache.set(reference, { arabic: '', source: 'hadith-json', ...local });
         }
       }
 

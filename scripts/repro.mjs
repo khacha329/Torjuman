@@ -819,10 +819,14 @@ const words = (text) => (text ?? '').trim().split(/\s+/).filter(Boolean).length;
  *       hasEnglish       it carries English
  *       source           where that English came from ('hadith-json', …)
  *       citedHasEnglish  a segment whose reference the app can read as one of
- *                        the nine books and a number carries English
+ *                        the nine books and a number carries English, unless
+ *                        it is part of a ḥadīth (`partOf`), which carries
+ *                        none on purpose (FOUND_ISSUES 115)
  *       partNotWhole     a quotation of part of a ḥadīth does not carry the
- *                        whole ḥadīth's English (the note «Quoted in part; this
- *                        is the whole ḥadīth.» marks a segment that does)
+ *                        whole ḥadīth's English: no segment has the note
+ *                        «Quoted in part; this is the whole ḥadīth.» (what
+ *                        marked one that did, until FOUND_ISSUES 115), and
+ *                        none marked `partOf` has any English
  *   segment           an object, or a list of them; each must match at least
  *                     one segment: { type, source, reference, english, note,
  *                     maxEnglishWords } (strings are "includes")
@@ -868,11 +872,11 @@ function judge(expected, result) {
       if (rule.withinSelection) need(selection.includes(fold(segment.arabic).replace(/\s+/g, '')), `${where}: its Arabic is not words of the selection (${words(segment.arabic)} words shown)`);
       if (rule.hasEnglish) need((segment.english ?? '').trim() !== '', `${where}: no English (${segment.note ?? 'no note'})`);
       if (rule.source) need(segment.source === rule.source, `${where}: source is ${segment.source ?? 'none'}, expected ${rule.source}`);
-      if (rule.citedHasEnglish && segment.reference && sunnah.parseHadithReferences(segment.reference).length > 0) {
+      if (rule.citedHasEnglish && !segment.partOf && segment.reference && sunnah.parseHadithReferences(segment.reference).length > 0) {
         need((segment.english ?? '').trim() !== '', `${where}: cites ${segment.reference.slice(0, 60)} and shows no English (${(segment.note ?? 'no note').slice(-150)})`);
       }
       if (rule.partNotWhole) {
-        need(!(segment.note ?? '').includes('this is the whole ḥadīth'),
+        need(!(segment.note ?? '').includes('this is the whole ḥadīth') && !(segment.partOf && (segment.english ?? '').trim() !== ''),
           `${where}: ${words(segment.arabic)} quoted word(s) carry the whole ḥadīth's English (${words(segment.english)} words)`);
       }
     });
@@ -977,7 +981,9 @@ async function enrichAgain(card) {
     const book = await storage.getBook(card.bookId);
     const settings = await storage.getSettings();
     // What the app added to the model's note, taken off again: its fixed
-    // sentences, and the two it composes.
+    // sentences, and the three it composes. HADITH_QUOTED_IN_PART is no
+    // longer given to a card (FOUND_ISSUES 115), but the cards made before
+    // that carry it.
     const fixed = [
       enrich.HADITH_UNAVAILABLE, enrich.HADITH_NEEDS_KEY, enrich.HADITH_IMPORT_ONLY, enrich.HADITH_BY_TEXT,
       enrich.HADITH_QUOTED_IN_PART, enrich.HADITH_KEY_WOULD_HELP,
@@ -987,12 +993,15 @@ async function enrichAgain(card) {
       for (const sentence of fixed) out = out.split(sentence).join('');
       out = out.replace(/This text matches more than one ḥadīth[^.]*\. A model-generated translation is deliberately not substituted\./g, '');
       out = out.replace(/The model cited [^.]*\./g, '');
+      out = out.replace(/Part of [^.]*\. The English of the whole ḥadīth is not shown under part of it\./g, '');
       return out.trim() || undefined;
     };
     const asReturned = card.segments
       .map((segment, index) => ({ segment, index }))
       .filter(({ segment }) => segment.type === 'hadith')
       .map(({ segment, index }) => ({ index, segment: { type: 'hadith', arabic: segment.arabic, english: '', reference: segment.reference, note: bare(segment.note) } }));
+    // (`partOf` is the app's too, and is left off with the English: the
+    // segment is rebuilt from the four fields above.)
     const enriched = await enrich.enrichSegments(asReturned.map((item) => item.segment), {
       http: new WebHttpClient(),
       storage,

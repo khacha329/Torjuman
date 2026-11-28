@@ -219,7 +219,9 @@ fixes needed decisions not recorded above.
   until they load. Accepted cost: a card made before the entities load shows
   the no-offline-source note even where a verified English is cached, under
   the same cache key, until it is retranslated.
-- **73. Part of a verified ḥadīth on device.** When the selection holds only
+- **73. Part of a verified ḥadīth on device.** (Replaced on 2026-11-28 for
+  what a part shows: below, "Answered for the reproduction harness,
+  2026-11-28".) When the selection holds only
   part of a ḥadīth whose verified English is cached, the segment shows the
   book's selected words, the whole ḥadīth's English, and the card path's note
   «Quoted in part; this is the whole ḥadīth.» — as Q5 of
@@ -269,3 +271,64 @@ approved definition.
   thirteen words. Asked after the review, with the re-measurement in
   FOUND_ISSUES 110 before him. The answer of 2026-11-22 stands: a number
   never chooses between two families.
+
+## Answered for the reproduction harness, 2026-11-28
+
+The owner's instruction for one of the harness's findings, recorded because it
+replaces two decisions above and in the ḥadīth plan.
+
+- **115. Part of a verified ḥadīth shows no English.** The owner's report:
+  "Quoted ḥadīth fragments show the whole ḥadīth's English (e.g. 8 quoted
+  words carrying 32 words of English). Happens on the cloud path with both
+  Claude and Gemini; B3 fixed only on-device. Cases: part-0082tt,
+  part-0b106p, rerun-part-claude, rerun-part-gemini." And his standing rule:
+  "a ḥadīth or verse with no verified English shows the Arabic with a note,
+  never model text." So a segment that holds only part of a verified ḥadīth
+  shows the quoted Arabic as the book prints it, no English, its reference
+  where one is citable, and a note naming the ḥadīth it is part of («Part of
+  Riyāḍ aṣ-Ṣāliḥīn 60. The English of the whole ḥadīth is not shown under
+  part of it.»; a collection whose numbers are not citable is named without
+  one). A segment that holds the whole ḥadīth is unchanged, as far as the
+  app can measure whole and part: FOUND_ISSUES 115 has the count on the
+  owner's Riyāḍ sharḥ, where 142 of 1,563 matn blocks found by text have
+  under nine tenths of the words of the ḥadīth the dataset prints and now
+  show no English on a card.
+
+  This **replaces Q5** of `docs/plans/hadith-text-matching.md` ("the whole
+  English with a 'quoted in part' note") for a card, and **replaces 73**
+  above ("Answered for lane B3": the whole ḥadīth's English and the card
+  path's note for part of a ḥadīth on device). B3's fix had made the
+  on-device path show the whole English under a part as well, as 73 then
+  said it should, so both paths change. `selectsWhole` and the rest of 71
+  and 73 stand.
+
+  Applied by the same rule, not asked one by one, so the owner can object:
+  - Three words confirmed at the cited number by the old exact-number rule
+    (the answer of 2026-11-23, "old rules first") still identify the ḥadīth,
+    and now show no English either. They showed the whole English with no
+    note at all.
+  - On device, a marked quotation that is itself only part of the ḥadīth
+    found for it (a few quoted words in a sharḥ) is a part even when the
+    selection holds all of it.
+  - "Three to five words are always a part" is now measured against the
+    matn, with the text search's threshold, since a part no longer shows
+    English: a short quotation that is its ḥadīth's whole matn keeps the
+    English.
+  - A text match is a part only when it is under the existing threshold
+    (0.9 of the matn) both by the words that matched, the old note's test,
+    and by its count of words. The old test alone put 458 of those 1,563
+    blocks under the line, 316 of them whole by their count of words
+    (counted, not read), and would have taken their English away. The sheet's «Quoted in part» follows the same
+    two tests.
+  - The owner's first Bukhārī test («إنما الأعمال بالنيات», three words,
+    check V's "owner's tablet case") is such a part: found and named, with no
+    English, where the short-quotation search had been built to give it the
+    English.
+
+  Not decided here, and left as they are: the sheet a tap opens, which shows
+  the whole ḥadīth and says «Quoted in part; this is the whole ḥadīth.»; and
+  a ḥadīth confirmed only by its number, which is not measured as whole or
+  part (FOUND_ISSUES 116). Open for the owner: whether a matn block that
+  holds most but not all of a ḥadīth (the 142) should show the whole
+  English, as it does on device by the number route, or none, as it now
+  does on a card.

@@ -6,8 +6,7 @@ import { searchDorar, type DorarDiagnostics } from './dorar';
 import { narratorIn } from './narrator';
 import { composeEnglish, findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection } from './hadithJson';
 import { loadHadithIndexes, searchHadithText, type IndexProgress } from './hadithTextIndex';
-import { QUOTED_IN_PART_BELOW } from './hadithText';
-import { findShortQuote, shortQuotePhrase } from './hadithShortQuote';
+import { findShortQuote, shortQuoteIsPart, shortQuotePhrase, textMatchIsPart } from './hadithShortQuote';
 import { recordRetrieval } from '../services/retrievalLog';
 
 // The seam between the app and whichever service knows about a ḥadīth.
@@ -61,6 +60,12 @@ export type TextLookup =
   | {
       status: 'matched';
       collection: string;
+      /**
+       * The book's words are only part of the matched ḥadīth
+       * (`textMatchIsPart`, or `shortQuoteIsPart` for a short quotation). The
+       * sheet says so above the whole ḥadīth; the on-device cut shows no
+       * English for such an entity (FOUND_ISSUES 115).
+       */
       partial: boolean;
       repetitions: number;
       /** Found as a short quotation from a number (docs/plans/hadith-short-quote.md). */
@@ -347,7 +352,7 @@ export async function lookupByText(
       text: {
         status: 'matched',
         collection,
-        partial: chosen.coverageOfMatn < QUOTED_IN_PART_BELOW,
+        partial: entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, arabicText),
         repetitions: result.repetitions,
       },
     };
@@ -401,8 +406,16 @@ async function shortFromSearch(
             citable: hadithJsonCollection(collection)?.citableNumbers ?? false,
             number: result.entry.number,
           },
-          // Three to five words of a ḥadīth are always a part of it.
-          text: { status: 'matched', collection, partial: true, repetitions: result.family.length - 1, short: true },
+          // Three to five words are a part of nearly every ḥadīth they are
+          // found in; measured, because on device a part shows no English
+          // (FOUND_ISSUES 115) and a matn can be that short.
+          text: {
+            status: 'matched',
+            collection,
+            partial: shortQuoteIsPart(result.entry.arabic, arabicText),
+            repetitions: result.family.length - 1,
+            short: true,
+          },
         },
         miss: 'no-match',
       };

@@ -579,7 +579,13 @@ function RetranslateMenu({
 
 function SegmentView({ segment }: { segment: TranslatedSegment }) {
   const style = SEGMENT_STYLE[segment.type];
-  const unavailable = segment.english.trim() === '';
+  const noEnglish = segment.english.trim() === '';
+  // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115):
+  // its note names the ḥadīth it is part of and says why. "Translation
+  // unavailable" there would read as a lookup that failed, so nothing stands
+  // between the Arabic and the note.
+  const withheld = noEnglish && segment.partOf !== undefined;
+  const unavailable = noEnglish && !withheld;
 
   return (
     <div className={`rounded-md ${style.frame} ${style.frame ? 'px-3 py-2.5' : ''}`}>
@@ -606,7 +612,7 @@ function SegmentView({ segment }: { segment: TranslatedSegment }) {
         </p>
       )}
 
-      {unavailable ? (
+      {withheld ? null : unavailable ? (
         <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[12px] text-amber-900">
           Translation unavailable
         </p>

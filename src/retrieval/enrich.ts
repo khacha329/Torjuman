@@ -15,8 +15,7 @@ import {
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
-import { findShortQuote, type ShortQuoteSearch } from './hadithShortQuote';
-import { QUOTED_IN_PART_BELOW } from './hadithText';
+import { findShortQuote, shortQuoteIsPart, textMatchIsPart, type ShortQuoteSearch } from './hadithShortQuote';
 import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun';
 
 // Replaces the model's placeholder for scripture with the authoritative text.
@@ -26,6 +25,22 @@ import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun
 // that reference into real text. When retrieval fails the Arabic is kept and
 // the segment is explicitly marked as unavailable — never filled in by the
 // model.
+//
+// A verified English is of a whole ḥadīth. A segment that holds only part of
+// one (a quotation the text search found, under QUOTED_IN_PART_BELOW of the
+// matn both by what matched and by its count of words: `textMatchIsPart`; or
+// a short quotation of three to five words: `shortQuoteIsPart`) keeps the
+// book's words, carries NO English, and says which ḥadīth it is part of
+// (`hadithPartNote`, `partOf`). The owner's instruction of 2026-11-28
+// (DECISIONS, "Answered for the reproduction harness, 2026-11-28"; FOUND_ISSUES
+// 115): «a ḥadīth or verse with no verified English shows the Arabic with a
+// note, never model text», and the whole ḥadīth's English is not what a
+// fragment says. Until then such a segment carried the whole ḥadīth's English
+// under «Quoted in part; this is the whole ḥadīth.» (Q5 of
+// docs/plans/hadith-text-matching.md): on one of the owner's cards, the same
+// 361 words of English under six quoted words and again under eleven. The
+// on-device cut (translation/offline/segmentSelection.ts) follows the same
+// rule.
 
 export interface EnrichDeps {
   http: HttpClient;
@@ -57,7 +72,63 @@ export const HADITH_IMPORT_ONLY =
 export const HADITH_BY_TEXT =
   'Identified by its text; this dataset’s numbering is not the standard one, so no number is given.';
 
+/**
+ * The sheet's sentence (ui/reader/HadithSheet.tsx) where the tapped matn is
+ * only part of the ḥadīth shown: a tap looks a ḥadīth up, and the sheet shows
+ * the whole of it. Until FOUND_ISSUES 115 it was also the card's note under
+ * part of a ḥadīth, above the whole ḥadīth's English. No card is given it
+ * now; cards made before then keep it until they are retranslated.
+ */
 export const HADITH_QUOTED_IN_PART = 'Quoted in part; this is the whole ḥadīth.';
+
+/**
+ * The ḥadīth a part belongs to, as its note names it: «Riyāḍ aṣ-Ṣāliḥīn 60»
+ * where the number may be cited, otherwise «a ḥadīth of Ṣaḥīḥ al-Bukhārī»,
+ * as the other notes leave a dataset's own position out. `citable` defaults
+ * to the collection's own answer (Riyāḍ and the Forty); a caller holding
+ * sunnah.com's number for the ḥadīth passes true.
+ */
+export function hadithNameForPart(
+  slug: string,
+  number: number | string | undefined,
+  citable: boolean = hadithJsonCollection(slug)?.citableNumbers ?? false,
+): string {
+  const name = hadithJsonCollection(slug)?.displayName ?? slug;
+  return citable && number !== undefined && number !== '' ? `${name} ${number}` : `a ḥadīth of ${name}`;
+}
+
+/**
+ * The note under a segment that holds only part of a verified ḥadīth, where
+ * its English would stand. `hadith` is `hadithNameForPart`'s name for it.
+ */
+export function hadithPartNote(hadith: string): string {
+  return `Part of ${hadith}. The English of the whole ḥadīth is not shown under part of it.`;
+}
+
+/** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
+const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
+const WHOLE_SHOWN = 'the ḥadīth’s English';
+
+/**
+ * A segment that holds part of a verified ḥadīth: the book's words, no
+ * English and no source (nothing shown came from one), the reference the
+ * whole ḥadīth would have had, and the part note after any others.
+ */
+function partOfHadith(
+  segment: TranslatedSegment,
+  reference: string | undefined,
+  notes: readonly (string | undefined)[],
+  hadith: string,
+): TranslatedSegment {
+  return {
+    ...segment,
+    english: '',
+    source: undefined,
+    reference,
+    partOf: hadith,
+    note: joinNotes(...notes, hadithPartNote(hadith)),
+  };
+}
 
 /**
  * A short quotation's match (retrieval/hadithShortQuote.ts), in place of
@@ -265,16 +336,39 @@ async function enrichHadith(
       if (local) break;
     }
     if (local) {
+      // Renumbered to the dataset only where its numbers are citable; for
+      // every collection but Riyāḍ and the Forty, the dataset's position is
+      // not (or not proven to be) the standard number.
+      const reference = local.citable ? `${local.collection}:${local.entry.number}` : segment.reference;
+      // Three words confirmed at the cited number (`shortQuoteHolds`) are a
+      // part of that ḥadīth like any other short quotation, so no English
+      // (FOUND_ISSUES 115). A longer quotation confirmed by shingles is not
+      // measured against the matn here and keeps the English (FOUND_ISSUES
+      // 116).
+      if (local.shortQuote && shortQuoteIsPart(local.entry.arabic, segment.arabic)) {
+        recordRetrieval({
+          kind: 'hadith',
+          outcome: 'hit',
+          query: segment.arabic.slice(0, 80),
+          summary: `A short quotation found at the cited number in ${hadithJsonCollection(local.collection)?.displayName ?? local.collection}.`,
+          detail: [
+            ['matched', `${local.collection} position ${local.entry.number}`],
+            ['shown', PART_SHOWN],
+            ['reference', segment.reference ?? '(none)'],
+          ],
+        });
+        return partOfHadith(
+          segment,
+          reference,
+          [segment.note],
+          hadithNameForPart(local.collection, local.entry.number, local.citable),
+        );
+      }
       return {
         ...segment,
         english: local.english,
         source: 'hadith-json',
-        // Renumbered to the dataset only where its numbers are citable; for
-        // every collection but Riyāḍ and the Forty, the dataset's position is
-        // not (or not proven to be) the standard number.
-        reference: local.citable
-          ? `${local.collection}:${local.entry.number}`
-          : segment.reference,
+        reference,
       };
     }
     // A cited collection is imported and still gave nothing: say why
@@ -368,7 +462,9 @@ function describeCandidate(slug: string, number: number): string {
 }
 
 /**
- * The imported English for a `hadith` segment, found by its text; null when
+ * The imported English for a `hadith` segment, found by its text (for a part
+ * of the ḥadīth found, the segment with the part note and no English:
+ * FOUND_ISSUES 115); null when
  * nothing is imported, nothing matched, the English is empty, or the match is
  * ambiguous while the model cited a collection that was not searched — the
  * caller then tries the references as before, sunnah.com included (the
@@ -495,7 +591,9 @@ async function enrichHadithByText(
       notes.push(HADITH_BY_TEXT);
       if (segment.reference) notes.push(`The model cited ${segment.reference}.`);
     }
-    if (chosen.coverageOfMatn < QUOTED_IN_PART_BELOW) notes.push(HADITH_QUOTED_IN_PART);
+    // A part of this ḥadīth is identified and named, with no English
+    // (FOUND_ISSUES 115). `entry` is set here: its English was read above.
+    const part = entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, segment.arabic);
 
     recordRetrieval({
       kind: 'hadith',
@@ -507,11 +605,15 @@ async function enrichHadithByText(
         ['matched', `${chosen.collection} position ${chosen.number}`],
         ['coverage of the passage', chosen.coverage.toFixed(2)],
         ['coverage of the matn', chosen.coverageOfMatn.toFixed(2)],
+        ['shown', part ? PART_SHOWN : WHOLE_SHOWN],
         ['repetitions', String(result.repetitions)],
         ['also in', result.also.map((member) => member.collection).join(', ') || '(none)'],
         ['reference', segment.reference ?? '(none)'],
       ],
     });
+    if (part) {
+      return partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number));
+    }
     return {
       ...segment,
       english,
@@ -524,8 +626,10 @@ async function enrichHadithByText(
 }
 
 /**
- * The imported English for a short quotation, proved by a cited number
- * (`findShortQuote`). Without a match the reference path runs.
+ * The ḥadīth a short quotation is from, proved by a cited number
+ * (`findShortQuote`): named in the part note with no English, or shown with
+ * its English where the few words are its whole matn (FOUND_ISSUES 115).
+ * Without a match the reference path runs.
  *
  * Each reference is tried in the model's order and the first match wins.
  * When none matched, `miss` is why the first cited collection that is
@@ -598,8 +702,10 @@ async function enrichHadithByShortQuote(
       notes.push(hadithShortQuoteNote(name));
       if (segment.reference) notes.push(`The model cited ${segment.reference}.`);
     }
-    // Three to five words of a ḥadīth are always a part of it.
-    notes.push(HADITH_QUOTED_IN_PART);
+    // Three to five words are a part of nearly every ḥadīth they are found
+    // in, and a part shows no English (FOUND_ISSUES 115). Measured all the
+    // same, because a matn can be that short (`shortQuoteIsPart`).
+    const part = shortQuoteIsPart(result.entry.arabic, segment.arabic);
 
     recordRetrieval({
       kind: 'hadith',
@@ -609,6 +715,7 @@ async function enrichHadithByShortQuote(
       detail: [
         ['matched', `${ref.collection} position ${result.entry.number}`],
         ['distance from the cited number', String(result.distance)],
+        ['shown', part ? PART_SHOWN : WHOLE_SHOWN],
         ['family', result.family.join(', ')],
         ['rows read', String(search.rowsRead)],
         ['ms', String(search.ms)],
@@ -616,7 +723,9 @@ async function enrichHadithByShortQuote(
       ],
     });
     return {
-      segment: { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
+      segment: part
+        ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number))
+        : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
       miss: null,
     };
   }

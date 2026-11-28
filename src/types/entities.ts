@@ -91,5 +91,14 @@ export interface TranslatedSegment {
     | 'dorar.net';
   reference?: string; // "2:255" or "Riyad as-Salihin 1"
   note?: string; // e.g. "Poem summarized rather than translated"
+  /**
+   * Set on a `hadith` segment that holds only part of a verified ḥadīth: the
+   * ḥadīth it is part of, as its note names it («Riyāḍ aṣ-Ṣāliḥīn 60», «a
+   * ḥadīth of Ṣaḥīḥ al-Bukhārī»). Such a segment has no English on purpose
+   * (the verified English is of the whole ḥadīth, and a model's is never
+   * shown: FOUND_ISSUES 115), so the card shows its note in place of
+   * "Translation unavailable", which would read as a lookup that failed.
+   */
+  partOf?: string;
   uncertainTerms?: string[];
 }

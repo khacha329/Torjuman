@@ -321,6 +321,11 @@ Thresholds are named constants with comments, tuned only by step 5 (Q10).
 The whole ḥadīth's English with «Quoted in part; this is the whole ḥadīth»
 (Q5). The segment's Arabic stays the book's words.
 
+**Replaced for cards on 2026-11-28** (the owner's instruction; DECISIONS,
+"Answered for the reproduction harness, 2026-11-28"; FOUND_ISSUES 115): a
+part of a ḥadīth keeps the book's words and carries no English, with a note
+naming the ḥadīth it is part of. The sheet (Design 9) keeps the sentence.
+
 ### 5. Marks — [approved] (step 6, unchanged)
 
 ### 6. [CHANGED] How the card path uses it (`enrichHadith`), for any provider
