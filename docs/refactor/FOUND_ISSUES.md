@@ -3058,9 +3058,9 @@ Only stay silent when the candidates genuinely differ."
 
 **The example is not a case of it.** Riyāḍ 316 («من أحق الناس بحسن صحابتي»)
 and 370 («المرء مع من أحب») are two ḥadīth. The card they come from quotes a
-third, «لا تغضب», in the commentator's own words («جاء رجل إلى رسول الله ﷺ
-فقال: أوصني قال: لا تغضب»); the six words it shares with each of the two are
-the opening «جاء رجل إلى رسول الله فقال». Silence is right there, and stays.
+third, «لا تغضب», with an opening in the commentator's own words; the six
+words it shares with each of the two are that opening, «جاء رجل إلى رسول الله
+فقال». Silence is right there, and stays.
 
 **What is real.** Measured over the owner's Riyāḍ sharḥ (book 9260) with the
 app's own modules in Node, each of its 1,654 numbered matn blocks searched
@@ -3095,7 +3095,11 @@ harness's 32 cards, before and after:**
 | a ḥadīth chosen that is not the block's own (read by eye; 125) | 10 | 10 |
 
 Seven searches now resolve, each to the block's own ḥadīth (printed 147 twice,
-600, 1185, 1613 three times). None of the 31 genuine ambiguities resolved and
+600, 1185, 1613 three times). What else a join changes was not counted on
+the searches that already chose a ḥadīth: a wider family lets a model's
+citation stand as the reference when it is within ten of any member
+(`enrich.ts`), and adds to the count the sheet shows as «the same matn
+appears N more times in this collection». None of the 31 genuine ambiguities resolved and
 no search that chose a ḥadīth chose another. No card segment changed: the
 five of the owner's that are one ḥadīth refused as two are further apart than
 the line (Riyāḍ 587 and Bukhārī 52 share 0.71 of the longer; Riyāḍ 42 and
@@ -3109,7 +3113,29 @@ each share 0.50 (Riyāḍ 543 and 997). Across the ten files, a seeded sample of
 one family already, and of those kept apart 125 share 0.70 to 0.75, 97 share
 0.75 to 0.80 and 87 more. Thirty were read, ten from each of those three
 bands: all thirty are one ḥadīth. That is a sample. 0.70 would also resolve
-the owner's card of Riyāḍ 587; the line was not set by it.
+the owner's card of Riyāḍ 587; the line was not set by it. Every share in
+this entry is a full longest common subsequence computed by the measurement
+script, not the shipped `alignedShare`, which stops at the ratio of the two
+lengths when that is already under the line.
+
+**What the test can join that the others could not, and the entry must
+admit.** It needs no run of four words in common: at the floor, two matns of
+thirteen words agreeing on ten of them in order are one family, wherever the
+three others fall. Families are unions, so a third entry within the line of
+two others joins them whatever those two share. And one ḥadīth here means
+the same words: two companions' reports of one sentence are one family, as
+they already were for the window tests, and the one shown is the member the
+matcher prefers (most of the quotation covered, then the book's own
+collection). The sample of thirty was drawn from pairs sharing three rare
+windows; two entries that meet only as holders of a three-to-five-word
+quotation are outside it, and for that search the evidence is the unchanged
+`measure:short-quote` counts alone. "Contenders that differ stay ambiguous"
+is true of the 31 measured, not a guarantee.
+
+**Not put to the owner.** He asked for the outcome. The rule, and three
+quarters as its line, are this session's and are recorded for his answer in
+DECISIONS ("Answered for the reproduction harness, 2026-11-28"), as 110's
+rule was.
 
 The short-quotation search uses the same function. `npm run
 measure:short-quote` after the change: 3 wrong of 1,008 accepted three-word
@@ -3133,8 +3159,8 @@ the new test switched off, two of them fail (290/292).
 
 **Not verified.** The tablet's time for the comparison: it is quadratic, is
 asked only of matns within a quarter of each other's length, and was not
-timed there. Any book but the Riyāḍ sharḥ. V was run once, on the
-branch after 124 (see there), not on this commit alone.
+timed there. Any book but the Riyāḍ sharḥ. V was not run on this commit alone;
+it was run on the branch with 123 and 124 both in: 1138/1138.
 
 ## 124. A citation with words around it is not read, so its collection is not searched first (2026-11-28, measured)
 

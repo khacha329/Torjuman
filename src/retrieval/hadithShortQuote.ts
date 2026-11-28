@@ -30,7 +30,9 @@ import { stripApparatus, stripTakhrij } from './sharh';
 // accepted at three words, 6 of 1,813 at four, 3 of 1,864 at five. The
 // measurement calls a match wrong by the same `sameFamily`, so a wider family
 // lowers the count on its own; what it shows is that the rule accepts the
-// same phrases as before and no more wrong ones among them. Either way it is
+// same phrases as before and no more wrong ones among them. Measured a third
+// time on 2026-11-28, after `sameFamily` gained its test of matns aligned word
+// for word (FOUND_ISSUES 123): the same three counts. Either way it is
 // a measurement under a random citation, not a bound: a
 // real wrong citation points near the true ḥadīth, and similar wording
 // clusters in one kitāb, so it may do worse.

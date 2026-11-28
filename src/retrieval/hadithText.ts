@@ -727,7 +727,8 @@ export function sameFamily(a: string, b: string): boolean {
  * («فقال» for «قال», «فاتني» for «فأتني بها», an added «تعالى»): Riyāḍ 599 and
  * 608 share 16 of 20 words in order and 5 of 10 sampled windows, and a whole
  * matn block of the owner's Riyāḍ sharḥ was refused as "matches more than one
- * ḥadīth" (two of its 1,654 numbered blocks were, both of this kind).
+ * ḥadīth" (three of its 1,654 numbered blocks were refused so; in two of the
+ * three the contenders are one ḥadīth, and both are of this kind).
  *
  * Over the longer matn, not the shorter: a short ḥadīth whose words all sit
  * inside a long one (a closing sentence two reports share, a formula) is a
@@ -735,17 +736,24 @@ export function sameFamily(a: string, b: string): boolean {
  * it was set above everything measured as different and is not the lowest
  * value that would have passed. Measured on the ten files (2026-11-28): of
  * the pairs read by eye, the closest two DIFFERENT ḥadīth with thirteen words
- * of matn each share 0.50 of the longer (Riyāḍ 543 and 997, «لا حسد إلا في
- * اثنتين» from two companions); pairs of one ḥadīth this test joins start at
- * 0.75. Thirty pairs at or above 0.70 that the first two tests keep apart,
+ * of matn each share 0.50 of the longer (Riyāḍ 543 and 997: two reports that
+ * open «لا حسد إلا في اثنتين» and go on to name different things). Thirty pairs at or above 0.70 that the first two tests keep apart,
  * drawn at random from 13,519 pairs sharing three rare windows, were read:
  * all thirty are one ḥadīth (a sample, not a bound). At 0.70 one more of the
  * owner's cards would resolve (Riyāḍ 587 and Bukhārī 52, 0.71); it is left
  * unresolved rather than set the line by the case.
  *
  * "One ḥadīth" here is what it is for the first two tests: the same words,
- * whoever narrates them. Two companions' reports of one sentence are one
- * family, and each is shown under its own collection's name.
+ * whoever narrates them. Two companions' reports of the same sentence, in
+ * the same words throughout, are one family; the member shown is the one the
+ * matcher prefers (below), the others are counted as repetitions or listed
+ * as «also in».
+ *
+ * What it can join that the window tests could not: it needs no run of four
+ * words in common, so at the thirteen-word floor ten words in order are
+ * enough wherever the other three fall; and families are unions, so a third
+ * entry within the line of two others joins them. Neither was seen to join
+ * two ḥadīth in the measurements above; neither is excluded by them.
  */
 export const FAMILY_ALIGNED_SHARE = 0.75;
 

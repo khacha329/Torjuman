@@ -369,3 +369,16 @@ replaces two decisions above and in the ḥadīth plan.
   Open for the owner: whether the flags should be fewer (209 on 97 of his
   own 181 cards' answers, some of them a word in another sense), and
   whether a `(leave in Arabic)` entry's free note should count as its gloss.
+- **123. One ḥadīth refused as two.** The owner's order: "A ḥadīth appearing
+  twice in Riyāḍ (e.g. 316 and 370) is refused as ambiguous. When all
+  candidates are the same ḥadīth, show it. Only stay silent when the
+  candidates genuinely differ." That is the outcome he asked for. How "the
+  same ḥadīth" is decided changes what 110 recorded above, and **the rule
+  has not been put to him**: a third test after 110's two, the longest
+  common subsequence of the two matns' words at least three quarters of the
+  longer, each matn at least thirteen words. Open for the owner: whether to
+  keep it, and whether the line should be 0.70, which would also resolve his
+  card of Riyāḍ 587 and Bukhārī 52 (0.71) and at which ten sampled pairs
+  were all one ḥadīth (FOUND_ISSUES 123). His example is not a case of it:
+  316 and 370 are two ḥadīth, and stay silent. The answer of 2026-11-22
+  stands: a number never chooses between two families.
