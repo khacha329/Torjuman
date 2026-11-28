@@ -96,26 +96,42 @@ const COLLECTION_SLUGS: Record<string, string> = {
  * number («Ṣaḥīḥ Muslim 2680 (narrated by Anas)»), a «cf.» before the name,
  * or a sentence around both. The second collection of a pair was then never
  * searched first, a short quotation was never looked for near its number, and
- * where nothing was read at all the card said a sunnah.com key was needed.
+ * where nothing was read at all and the text search found nothing either,
+ * the card said a sunnah.com key was needed.
  *
- * It is as strict as the anchored pattern about what a number is: the name
- * and the number are adjacent (only «:», «#», «no.», «number» or «hadith»
- * between), the number is not part of a range, a volume and page, a
- * thousands group or a lettered number («2201–2202», «1/9», «6,406»,
- * «2144a» name nothing, as before), and a name that is the end of a person's
- * («Anas ibn Mālik 12») is not a collection. Longer names are tried first,
- * so «abu dawud 4031» is not read as some «dawud». A reference is still only
+ * What a number is. The name and the number are adjacent (only «:», «#»,
+ * «no.», «number» or «hadith» between). The number is refused when anything
+ * after it shows it is not the ḥadīth's own: a range, a volume and page, a
+ * thousands group, a lettered number («2201–2202», «1/9», «6,406», «2144a»,
+ * as the anchored pattern refuses them), and also a book-and-ḥadīth pair or
+ * a count («32:6180», «1.2.13», «45 hadith 2680», «45 2680», «3 times»).
+ * Those last were found by the review of this change: the anchored pattern
+ * never met them, because it reads the whole part or nothing, and the first
+ * version of this one read «Ṣaḥīḥ Muslim 32:6180» as Muslim 32, which with a
+ * key is fetched from sunnah.com and shown unchecked.
+ *
+ * What a name is. A name that ends a person's («Anas ibn Mālik 12», «ʿAbd
+ * al-Malik 5») is not a collection: nothing is read after «ibn», «bin»,
+ * «bn», «bint», «abū», «abī», «b.» or a hyphen. It is not complete: «Imām
+ * Mālik 12» is read as the Muwaṭṭaʾ, which is what it most often means, and
+ * Mālik and Aḥmad are never asked of sunnah.com. The names are listed longest
+ * first; every name that lies inside another names the same collection, so
+ * the order changes no answer. Only the first citation in a part is read
+ * (the parts are already split at «;», «,», «/», «،», «؛» and "and").
+ *
+ * A reference is still only
  * a candidate: the imported English is shown when the text agrees
  * (retrieval/enrich.ts), and sunnah.com's, fetched by number alone, only
  * with a key (FOUND_ISSUES 116).
  */
 const NAME_THEN_NUMBER = new RegExp(
-  '(?<![a-z0-9])(?<!\\b(?:ibn|bin|bint|abu|abi|b\\.) )(' +
+  '(?<![a-z0-9-])(?<!\\b(?:ibn|bin|bn|bint|abu|abi|b\\.)\\s+)(' +
     Object.keys(COLLECTION_SLUGS)
       .sort((a, b) => b.length - a.length)
       .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|') +
-    ')\\s*(?:[:#]|\\bno\\.?|\\bnumber\\b|\\bhadith\\b)?\\s*(\\d+)(?![\\da-z])(?!\\s*[-/,]\\s*\\d)',
+    ')\\s*(?:[:#]|\\bno\\.?|\\bnumber\\b|\\bhadith\\b)?\\s*(\\d+)(?![\\da-z])' +
+    '(?!\\s*[-/,:.]\\s*\\d)(?!\\s+(?:\\d|#|no\\b|number\\b|hadith\\b|times\\b))',
 );
 
 /** Collections recognised in references but never fetched from sunnah.com (see `fetchHadith`). */

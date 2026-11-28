@@ -3065,8 +3065,8 @@ words it shares with each of the two are that opening, «جاء رجل إلى ر
 **What is real.** Measured over the owner's Riyāḍ sharḥ (book 9260) with the
 app's own modules in Node, each of its 1,654 numbered matn blocks searched
 three ways as a card's segment is (the book's collection, then all ten): the
-whole block, twelve words from the middle of its matn, seven words from its
-first third. 50 searches of 4,668 ended "matches more than one ḥadīth". Read
+whole block, twelve words from the middle of its matn where it has fourteen
+(1,435 blocks), seven words from its first third where it has nine (1,579). 50 searches of 4,668 ended "matches more than one ḥadīth". Read
 one by one, in 19 of them every contender is the same ḥadīth (two of the
 three whole blocks: printed 600, which is Riyāḍ 599 and 608, and printed
 1613, which is Bukhārī's file 1438 and 2881); in 31 the contenders are
@@ -3092,7 +3092,7 @@ harness's 32 cards, before and after:**
 | --- | --- | --- |
 | ambiguous, all contenders one ḥadīth | 19 | 12 |
 | ambiguous, contenders differ | 31 | 31 |
-| a ḥadīth chosen that is not the block's own (read by eye; 125) | 10 | 10 |
+| a different ḥadīth chosen, of the choices read (125; 37 were not read) | 10 | 10 |
 
 Seven searches now resolve, each to the block's own ḥadīth (printed 147 twice,
 600, 1185, 1613 three times). What else a join changes was not counted on
@@ -3118,8 +3118,7 @@ this entry is a full longest common subsequence computed by the measurement
 script, not the shipped `alignedShare`, which stops at the ratio of the two
 lengths when that is already under the line.
 
-**What the test can join that the others could not, and the entry must
-admit.** It needs no run of four words in common: at the floor, two matns of
+**What the test can join that the others could not.** It needs no run of four words in common: at the floor, two matns of
 thirteen words agreeing on ten of them in order are one family, wherever the
 three others fall. Families are unions, so a third entry within the line of
 two others joins them whatever those two share. And one ḥadīth here means
@@ -3167,8 +3166,8 @@ it was run on the branch with 123 and 124 both in: 1138/1138.
 **Fixed on `claude/repro-harness`** (commit "124."), checked by V. Found
 while answering the owner's item 3 of 2026-11-28 ("Bukhārī/Muslim/Tirmidhī
 references with no English … Find and fix the cause"). It is the one wiring
-fault found; it is not why those segments have no English (the table at the
-end says why, case by case).
+fault found; it is not why those segments have no English (the table under
+"Why the segments have no English", below, says why).
 
 **What happened.** `parseHadithReferences` (`retrieval/sunnah.ts`) splits a
 reference on «;», «,» and "and" and reads each part only if the whole part is
@@ -3184,10 +3183,23 @@ requires an API key, which is not set in Settings», which is not why (three
 of the owner's segments, all three citing an imported collection).
 
 **The fix.** A part that is not a bare citation is searched for a known
-collection's name directly before a number (`NAME_THEN_NUMBER`). It is as
-strict as before about the number: a range, a volume and page, a thousands
-group and a lettered number still name nothing, and a name that ends a
-person's («Anas ibn Mālik 12») is not a collection.
+collection's name directly before a number (`NAME_THEN_NUMBER`). A range, a
+volume and page, a thousands group and a lettered number still name nothing,
+and a name that ends a person's («Anas ibn Mālik 12») is not a collection.
+Its first version was not as strict as it said: the review found that
+«Ṣaḥīḥ Muslim 32:6180» was read as Muslim 32 (the old parser read nothing
+there), which with a sunnah.com key is fetched and shown unchecked. A
+book-and-ḥadīth pair, two numbers in a row and a count now name nothing as
+well, and a name after a hyphen («ʿAbd al-Malik») is a person's (commit
+"124. Review"). Still read where the old parser read nothing: «Imām Mālik
+12», as the Muwaṭṭaʾ. Only the first citation in a part is read.
+
+What else a newly read citation does, all of it after the text has agreed:
+within ten of a member of the matched family it stands as the card's
+reference in place of the collection's name; a Riyāḍ or Forty number may
+settle an ambiguity (the owner's answer of 2026-11-22); and an ambiguity
+beside a cited collection that is not imported goes on to the reference
+path. `repro-find` proposes more cards as "cited".
 
 **Measured, the same 75 segments, after 123 and then after this:**
 
@@ -3197,7 +3209,7 @@ person's («Anas ibn Mālik 12») is not a collection.
   is that ḥadīth.
 - Three segments that the judge did not count as cited now are, and their
   notes say which imported collection was searched and that nothing matched.
-- One segment is worse off, and the entry should say so: eighteen words of
+- One segment is worse off: eighteen words of
   «من حلف على يمين صبر», cited «Ṣaḥīḥ al-Bukhārī 2416; Ṣaḥīḥ Muslim 138
   (reference to be verified …)», were «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī»
   while Muslim went unread, and are now «This text matches more than one
@@ -3213,9 +3225,36 @@ person's («Anas ibn Mālik 12») is not a collection.
 With a sunnah.com key a citation that is now read is also fetched there by
 its number alone (116). The owner has none.
 
-**The check.** V: twelve expectations beside the parser's existing ones, the
-model's wordings from the cards with what each must name, and the five that
-must still name nothing. Against the parent, the first five fail.
+**The check.** V: twenty expectations beside the parser's existing ones
+(1149 in all, run with this commit). Six must name what they cite, four of
+them the model's wordings from the owner's cards; the parent fails five of
+the six. Fourteen must name nothing. Eight of the twenty came from the
+review, and the first version of this fix (28a394c) fails 7 of those
+eight (run against that commit's parser).
+
+**Why the segments have no English.** The harness's test profile had all ten
+collections imported (its run prints them), so none of this is missing data.
+After 123 and 124, 29 segments of 20 cards cite one of the nine books by
+number and show no English. Each was searched for in all ten files by loose
+word overlap as well as with the app's matcher, and read:
+
+| cause | segments |
+| --- | --- |
+| The book's words are not the files': a misprint, a slip, one word changed in six or eight, or the commentator's own retelling, abridgement or joining of two pieces | 11 |
+| One ḥadīth in wordings too far apart to be called one, so "matches more than one" (123: 0.33 to 0.71 of the longer) | 6 |
+| A short quotation whose cited number cannot be used: Muslim's file follows no offset, Tirmidhī's runs seventy ahead (127) | 4 |
+| Not in any of the ten files in those words | 3 |
+| Under three words or twelve letters | 2 |
+| A dialogue ḥadīth («قال … قال») read as chain of narrators (125) | 2 |
+| The book's verse references inside the quotation (126) | 1 |
+
+None of the 26 that are in the files is a whole ḥadīth: each is a quotation
+of part of one, and a part shows no English by the owner's rule (115), so
+finding them would change the note and not the English. The "ḥadīth at and
+around number N are different ones" note is true each time, and in none of
+those is the number the obstacle: the quotation does not agree with the
+entry at the ḥadīth's true position either, the two pieces of the dialogue
+ḥadīth excepted. Case by case: `explained` in the owner's `cases.json`.
 
 **Not verified.** P and Q were not run: no request and no card in their
 scenarios carries such a reference (by reading their fixtures' references,
@@ -3295,9 +3334,10 @@ one segment, and a pass more for every quotation that finds nothing.
 
 ## 127. Tirmidhī's file runs seventy ahead of the printed numbers, and a short quotation is looked for only ten either side (2026-11-28, measured)
 
-Found with 124. **Recorded, not fixed: it needs the owner's answer**
-(`docs/plans/hadith-short-quote.md`, Q1 and Q13: only Bukhārī has a wider
-window, "because only its drift is measured").
+Found with 124. **Recorded, not fixed: it needs the owner's answer.** Only
+Bukhārī has a wider window (`citedNumberWindow` in `retrieval/hadithJson.ts`,
+whose comment gives the reason: only its drift was measured; the owner's
+answers Q1 and Q13 of `docs/plans/hadith-short-quote.md`).
 
 Four of the owner's segments cite Jāmiʿ at-Tirmidhī by number and quote a
 ḥadīth the file has. The cited numbers are 2396, 2403, 2518 and 2621; the
@@ -3321,9 +3361,10 @@ on, as `citedNumberWindow` already allows; Abū Dāwūd 4031→4032, 4950→4952
 Muslim 140→358, 1532→3820, 1599→4056, 1742→4501, 1767→4553, 1843→4733,
 2132→5532, 2607→6567, 2680→6740: the file's position is about two and a half
 times the printed number, which no window can follow. So a short quotation
-cited from Muslim alone can never be confirmed by its number; such a segment
-is found only if its words are also in a collection whose numbers can be
-used. The numbers are the model's recollection of the printed ones, each
+cited from Muslim alone is confirmed by its number only among the first few
+ḥadīth, where the two numberings are still within ten; past that such a
+segment is found only if its words are also in a collection whose numbers
+can be used. The numbers are the model's recollection of the printed ones, each
 confirmed by the words being in that entry.
 
 ## 128. The whole ḥadīth's verified English is not reachable from a part of it (2026-11-28, the owner's request)

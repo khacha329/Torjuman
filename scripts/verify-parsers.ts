@@ -6018,9 +6018,10 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('Arabic separators ، and ؛ split', parseHadithReferences('Bukhari 1، Muslim 1907؛ Nasai 5').length, 3);
     check('"hadith" before the number', parseHadithReference('Sahih Muslim hadith 1907'), { collection: 'muslim', number: '1907' });
     check('a non-breaking hyphen folds', parseHadithReference('Ṣaḥīḥ al‑Bukhārī 1'), { collection: 'bukhari', number: '1' });
-    // A citation with prose around it (FOUND_ISSUES 124). Each of these named
-    // nothing, or only its first collection, until then; the wordings are the
-    // model's, from the owner's cards.
+    // A citation with prose around it (FOUND_ISSUES 124). The first five lost
+    // a citation until then (the first four are the model's wordings, from
+    // the owner's cards); the next seven are made up, and name nothing before
+    // and after.
     check(
       'a parenthesis after the second citation does not lose it',
       parseHadithReferences('Ṣaḥīḥ al-Bukhārī 5671; Ṣaḥīḥ Muslim 2680 (narrated by Anas)'),
@@ -6041,7 +6042,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       parseHadithReferences('Part of the hadith of Abū Sufyān and Heraclius (Ṣaḥīḥ al-Bukhārī 7; Ṣaḥīḥ Muslim 1773)'),
       [{ collection: 'bukhari', number: '7' }, { collection: 'muslim', number: '1773' }],
     );
-    check('a longer name wins over a shorter one inside it', parseHadithReferences('see Sunan Abī Dāwūd 4031 (ḥasan)'), [{ collection: 'abudawud', number: '4031' }]);
+    check('a name of several words, with words before and after', parseHadithReferences('see Sunan Abī Dāwūd 4031 (ḥasan)'), [{ collection: 'abudawud', number: '4031' }]);
     check('a range of numbers in prose names nothing', parseHadithReferences('Cf. Ṣaḥīḥ al-Bukhārī 2201–2202'), []);
     check('a thousands separator in prose names nothing', parseHadithReferences('cf. Ṣaḥīḥ al-Bukhārī 6,406 (twice)'), []);
     check('a volume/page in prose names nothing', parseHadithReferences('see Musnad Aḥmad 4/200 (weak)'), []);
@@ -6049,6 +6050,16 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('a person whose name ends like a collection is not one', parseHadithReferences('narrated by Anas ibn Mālik 12 times (see the notes)'), []);
     check('a name with no number after it, in prose, names nothing', parseHadithReferences('al-Tirmidhī (number not confirmed)'), []);
     check('a number that does not follow the name names nothing', parseHadithReferences('Muslim, in 3 places (see above)'), []);
+    // A number that is a book's, or a count, is not the ḥadīth's (the review
+    // of 124: its first version read the first of these as Muslim 32).
+    check('book:ḥadīth in prose names nothing, not the book number', parseHadithReferences('see Ṣaḥīḥ Muslim 32:6180 (Anas)'), []);
+    check('book.chapter.ḥadīth in prose names nothing', parseHadithReferences('cf. al-Bukhārī 1.2.13 (in the chapter on faith)'), []);
+    check('a book number before "hadith N" names nothing', parseHadithReferences('see Muslim 45 hadith 2680 (Anas)'), []);
+    check('two numbers in a row name nothing', parseHadithReferences('see Muslim 45 2680 (Anas)'), []);
+    check('a count is not a number', parseHadithReferences('narrated by Muslim 3 times (see above)'), []);
+    check('a name after a hyphen is a person’s', parseHadithReferences('from ʿAbd al-Malik 5 (weak)'), []);
+    check('a person’s name with two spaces before it is still a person’s', parseHadithReferences('narrated by Anas ibn  Mālik 12 (see the notes)'), []);
+    check('a full stop that ends the sentence does not refuse the number', parseHadithReferences('See Ṣaḥīḥ al-Bukhārī 52. The source gives no takhrīj'), [{ collection: 'bukhari', number: '52' }]);
     // The rest of the nine books, as the model transliterates them.
     check(
       'each of the nine books is recognised',

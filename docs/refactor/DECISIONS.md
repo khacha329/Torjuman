@@ -382,6 +382,15 @@ replaces two decisions above and in the ḥadīth plan.
   were all one ḥadīth (FOUND_ISSUES 123). His example is not a case of it:
   316 and 370 are two ḥadīth, and stay silent. The answer of 2026-11-22
   stands: a number never chooses between two families.
+- **124. A citation with words around it.** Not asked of the owner; found
+  under his "Find and fix the cause" and fixed as a fault. It has a cost he
+  should see (FOUND_ISSUES 124): reading the second collection of «Bukhārī N;
+  Muslim M (…)» puts Muslim among the collections searched first, and on his
+  cards one part that was named after Bukhārī is now "matches more than
+  one" (Bukhārī's copy and Muslim's, one ḥadīth too far apart for 123), and
+  one part of Riyāḍ 54 is named after Muslim's copy. No English changed.
+  With a sunnah.com key a citation that is now read is fetched there by its
+  number alone (116).
 - **128. The whole ḥadīth's English behind a toggle on a part.** The owner's
   words: "For a quoted ḥadīth fragment you now show the Arabic plus a note
   instead of English. Add the whole ḥadīth's English behind a "show the full
