@@ -41,7 +41,9 @@ import { agreement, agrees, NEIGHBOUR_WINDOW } from './hadithJson';
 // matn often appears in Bukhārī, Muslim and the Sunan alike. Those are the
 // same ḥadīth, not an ambiguity: candidates whose own Arabic agrees (the same
 // `agreement` the number path uses), as wholes or as matns once each one's
-// chain is left out (`sameFamily`; the second since FOUND_ISSUES 110), are one
+// chain is left out (`sameFamily`; the second since FOUND_ISSUES 110), or
+// whose matns are three quarters of each other word for word in order (since
+// FOUND_ISSUES 123), are one
 // *family*. Two families that cover
 // the same words of the query equally well are a real ambiguity, and nothing
 // is chosen — showing the English of the wrong ḥadīth under a matn is far
@@ -680,7 +682,9 @@ function matnPastChain(arabic: string): string {
 
 /**
  * Whether two entries are the same ḥadīth: their Arabic agrees as wholes, or
- * their matns do once each one's chain of narrators is left out.
+ * their matns do once each one's chain of narrators is left out, or (since
+ * FOUND_ISSUES 123) those matns are nearly all of each other in order
+ * (`FAMILY_ALIGNED_SHARE`, below).
  *
  * The second test is what the header promises («each with its own isnād … the
  * same ḥadīth, not an ambiguity») and the first alone did not deliver.
@@ -708,7 +712,67 @@ export function sameFamily(a: string, b: string): boolean {
   const matnA = matnPastChain(a);
   const matnB = matnPastChain(b);
   if (matnA === '' || matnB === '') return false;
-  return agrees(agreement(matnA, matnB)) || agrees(agreement(matnB, matnA));
+  if (agrees(agreement(matnA, matnB)) || agrees(agreement(matnB, matnA))) return true;
+  return alignedShare(matnA.split(' '), matnB.split(' ')) >= FAMILY_ALIGNED_SHARE;
+}
+
+/**
+ * Least share of the LONGER of two matns that the two must hold in common, in
+ * order, to be one ḥadīth where their four-word windows do not agree
+ * (FOUND_ISSUES 123).
+ *
+ * Why a third test. `agreement` asks for runs of four words, and one changed
+ * word spoils the four windows that hold it. The same ḥadīth printed twice in
+ * Riyāḍ, or under two numbers of Bukhārī, differs by a word every few words
+ * («فقال» for «قال», «فاتني» for «فأتني بها», an added «تعالى»): Riyāḍ 599 and
+ * 608 share 16 of 20 words in order and 5 of 10 sampled windows, and a whole
+ * matn block of the owner's Riyāḍ sharḥ was refused as "matches more than one
+ * ḥadīth" (two of its 1,654 numbered blocks were, both of this kind).
+ *
+ * Over the longer matn, not the shorter: a short ḥadīth whose words all sit
+ * inside a long one (a closing sentence two reports share, a formula) is a
+ * small share of the long one and stays apart. Three quarters is not derived;
+ * it was set above everything measured as different and is not the lowest
+ * value that would have passed. Measured on the ten files (2026-11-28): of
+ * the pairs read by eye, the closest two DIFFERENT ḥadīth with thirteen words
+ * of matn each share 0.50 of the longer (Riyāḍ 543 and 997, «لا حسد إلا في
+ * اثنتين» from two companions); pairs of one ḥadīth this test joins start at
+ * 0.75. Thirty pairs at or above 0.70 that the first two tests keep apart,
+ * drawn at random from 13,519 pairs sharing three rare windows, were read:
+ * all thirty are one ḥadīth (a sample, not a bound). At 0.70 one more of the
+ * owner's cards would resolve (Riyāḍ 587 and Bukhārī 52, 0.71); it is left
+ * unresolved rather than set the line by the case.
+ *
+ * "One ḥadīth" here is what it is for the first two tests: the same words,
+ * whoever narrates them. Two companions' reports of one sentence are one
+ * family, and each is shown under its own collection's name.
+ */
+export const FAMILY_ALIGNED_SHARE = 0.75;
+
+/**
+ * The longest run of words two texts share in order, gaps allowed (their
+ * longest common subsequence), over the length of the longer text.
+ *
+ * Quadratic in the two lengths, so it is asked last and only of matns close
+ * enough in length to reach `FAMILY_ALIGNED_SHARE` at all: the shorter over
+ * the longer bounds the answer, and is returned as it stands when it is
+ * already under the line. Muslim's longest ḥadīth is 1,823 words; two that
+ * long are some three million steps, once.
+ */
+export function alignedShare(a: readonly string[], b: readonly string[]): number {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (long.length === 0) return 0;
+  if (short.length / long.length < FAMILY_ALIGNED_SHARE) return short.length / long.length;
+  const row = new Array<number>(long.length + 1).fill(0);
+  for (let i = 1; i <= short.length; i++) {
+    let diagonal = 0;
+    for (let j = 1; j <= long.length; j++) {
+      const kept = row[j];
+      row[j] = short[i - 1] === long[j - 1] ? diagonal + 1 : Math.max(row[j], row[j - 1]);
+      diagonal = kept;
+    }
+  }
+  return row[long.length] / long.length;
 }
 
 /** Query spans that share at least half of the shorter one. */

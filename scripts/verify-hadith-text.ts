@@ -24,6 +24,8 @@ import {
   findHadithByText,
   foldForMatch,
   INDEX_VERSION,
+  alignedShare,
+  FAMILY_ALIGNED_SHARE,
   isnadEnd,
   MAX_POSTINGS,
   sameFamily,
@@ -41,7 +43,7 @@ import {
   loadHadithIndexes,
   searchHadithText,
 } from '../src/retrieval/hadithTextIndex';
-import { citedWindowFor, sharhCollectionFor } from '../src/retrieval/hadithJson';
+import { agreement, agrees, citedWindowFor, sharhCollectionFor } from '../src/retrieval/hadithJson';
 import {
   chooseShortQuote,
   containsShortQuote,
@@ -510,6 +512,59 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const quoted = find([indexEpsilon, indexZeta], text(core.slice(4, 12)));
   expect('a quotation both copies hold is that ḥadīth, not an ambiguity',
     chosenId(quoted) === 'epsilon:5' && !quoted.ambiguous && quoted.also.map((c) => c.collection).join() === 'zeta', quoted);
+}
+
+{
+  // One ḥadīth printed twice with a word changed every few words: Riyāḍ 599
+  // and 608 on the owner's data (FOUND_ISSUES 123), where the sharḥ's whole
+  // matn block came back as "matches more than one ḥadīth". Six of the
+  // thirty-two words differ, so only the eleven-word run in the middle keeps
+  // any four-word window (8 of 29) and neither of the first two tests can
+  // agree; twenty-six of the thirty-two are shared in order. Before 123
+  // these were two families, and a quotation of that run was ambiguous.
+  const chain = ['وعن', ...words(4), 'عن', ...words(5), 'ان', 'رسول', 'الله'];
+  const core = words(32);
+  // The second printing, and every other report below, under another chain:
+  // a shared chain would agree as whole texts and prove nothing here.
+  const chainTwo = ['حدثنا', ...words(4), 'عن', ...words(5), 'عن', ...words(4), 'قال', 'قال', 'رسول', 'الله'];
+  const change = (positions: readonly number[]) => core.map((word, i) => (positions.includes(i) ? words(1)[0] : word));
+  const second = change([3, 7, 19, 23, 27, 31]);
+  const first = text([...chain, ...core]);
+  const reworded = text([...chainTwo, ...second]);
+  expect('the two printings do not agree by their four-word windows, either way',
+    !agrees(agreement(text(core), text(second))) && !agrees(agreement(text(second), text(core))),
+    [agreement(text(core), text(second)), agreement(text(second), text(core))]);
+  expect('alignedShare: twenty-six of thirty-two words in order', alignedShare(core, second) === 26 / 32, alignedShare(core, second));
+  expect('alignedShare is the same either way round', alignedShare(second, core) === 26 / 32);
+  expect('one matn with six words of thirty-two changed is one family', sameFamily(first, reworded));
+  // Under the line: nine changed words leave 23/32 = 0.72.
+  const further = change([0, 3, 7, 11, 15, 19, 23, 27, 31]);
+  expect('nine changed words of thirty-two are under FAMILY_ALIGNED_SHARE and stay apart',
+    alignedShare(core, further) === 23 / 32 && 23 / 32 < FAMILY_ALIGNED_SHARE && !sameFamily(first, text([...chainTwo, ...further])));
+  // The share is of the LONGER matn. A shorter report whose every word is in
+  // the long one, in order, is under half of it: two ḥadīth.
+  const inside = [...core.slice(0, 5), ...core.slice(9, 13), ...core.slice(17, 22)];
+  expect('a shorter report whose words all lie in a longer one, with gaps, stays apart',
+    alignedShare(core, inside) === 14 / 32 && !sameFamily(first, text([...chainTwo, ...inside])));
+  expect('two different matns of one length share nothing', alignedShare(words(32), words(32)) === 0);
+  expect('alignedShare of nothing is 0', alignedShare([], []) === 0);
+
+  const eta: IndexableEntry[] = [...filler(1, 3), { number: 4, arabic: first }, ...filler(5, 4), { number: 9, arabic: reworded }, ...filler(10, 3)];
+  const indexEta = await buildHadithIndex('eta', eta);
+  arabicByCollection.set('eta', new Map(eta.map((e) => [e.number, e.arabic])));
+  // The eleven words both printings hold alike: each covers the quotation
+  // whole, so nothing but the family test can tell one ḥadīth from two.
+  const run = find([indexEta], text(core.slice(8, 19)));
+  expect('a quotation both printings hold is that ḥadīth with one repetition, not an ambiguity',
+    chosenId(run) === 'eta:4' && !run.ambiguous && run.repetitions === 1, run);
+  // A second ḥadīth that shares the run and little else is still a rival.
+  const other = text([...chainTwo, ...words(10), ...core.slice(8, 19), ...words(11)]);
+  const theta: IndexableEntry[] = [...filler(1, 3), { number: 4, arabic: first }, ...filler(5, 4), { number: 9, arabic: other }, ...filler(10, 3)];
+  const indexTheta = await buildHadithIndex('theta', theta);
+  arabicByCollection.set('theta', new Map(theta.map((e) => [e.number, e.arabic])));
+  const rival = find([indexTheta], text(core.slice(8, 19)));
+  expect('a different ḥadīth of the same length holding the same run stays a second family: ambiguous',
+    rival.ambiguous && rival.chosen === null && alignedShare(core, [...words(10), ...core.slice(8, 19), ...words(11)]) === 11 / 32, rival);
 }
 
 {

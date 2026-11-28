@@ -200,7 +200,13 @@ before):
   ḥadīth are not two ḥadīth: entries whose Arabic agrees are one family, and
   since FOUND_ISSUES 110 that is asked of the matns as well, each one's chain
   of narrators left out, because Riyāḍ's copy and Muslim's open with
-  different chains and fell short of agreeing as wholes.
+  different chains and fell short of agreeing as wholes. Since FOUND_ISSUES
+  123 two matns that are three quarters of each other word for word in
+  order (of the longer one) are one ḥadīth as well: the same ḥadīth printed
+  twice in Riyāḍ differs by a word every few words, which leaves too few
+  four-word runs to agree, and a whole matn block of the sharḥ was refused
+  as two ḥadīth. Contenders that are different ḥadīth sharing a sentence
+  stay ambiguous.
 - **Part of a ḥadīth carries no English.** A verified English is of a whole
   ḥadīth. A card segment that holds only part of one shows the book's words,
   the reference, and a note naming the ḥadīth: «Part of Riyāḍ aṣ-Ṣāliḥīn 60.

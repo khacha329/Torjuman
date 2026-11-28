@@ -3048,3 +3048,90 @@ numbers take in more than the verse, the other source words are in no
 segment of the card. Measured: 12 right-verse segments in 11 of the 181 cards
 lose 134 source words this way (8 or more each). Coverage is measured before
 enrichment, so these cards still say 100%.
+
+## 123. One ḥadīth printed twice with a word changed here and there is called two (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "123."), checked by H. The owner's
+instruction, 2026-11-28: "A ḥadīth appearing twice in Riyāḍ (e.g. 316 and 370)
+is refused as ambiguous. When all candidates are the same ḥadīth, show it.
+Only stay silent when the candidates genuinely differ."
+
+**The example is not a case of it.** Riyāḍ 316 («من أحق الناس بحسن صحابتي»)
+and 370 («المرء مع من أحب») are two ḥadīth. The card they come from quotes a
+third, «لا تغضب», in the commentator's own words («جاء رجل إلى رسول الله ﷺ
+فقال: أوصني قال: لا تغضب»); the six words it shares with each of the two are
+the opening «جاء رجل إلى رسول الله فقال». Silence is right there, and stays.
+
+**What is real.** Measured over the owner's Riyāḍ sharḥ (book 9260) with the
+app's own modules in Node, each of its 1,654 numbered matn blocks searched
+three ways as a card's segment is (the book's collection, then all ten): the
+whole block, twelve words from the middle of its matn, seven words from its
+first third. 50 searches of 4,668 ended "matches more than one ḥadīth". Read
+one by one, in 19 of them every contender is the same ḥadīth (two of the
+three whole blocks: printed 600, which is Riyāḍ 599 and 608, and printed
+1613, which is Bukhārī's file 1438 and 2881); in 31 the contenders are
+different ḥadīth sharing a sentence (the shahāda, the tahlīl, «ثلاثة لا
+يكلمهم الله», «ليلني منكم أولو الأحلام»).
+
+`sameFamily` (`retrieval/hadithText.ts`) compares four-word windows, ten of
+them sampled, as wholes and (110) as matns. One changed word spoils the four
+windows that hold it, and a ḥadīth printed twice differs by a word every few
+words: Riyāḍ 599 and 608 have 16 of the 20 words of the longer matn in common
+in order and 5 of 10 windows; Bukhārī 1438 and 2881, 29 of 38 and 5 of 10.
+
+**The fix** is a third test, asked last: the longest common subsequence of
+the two matns' words is at least three quarters of the LONGER matn
+(`FAMILY_ALIGNED_SHARE`, `alignedShare`), each matn having at least thirteen
+words past its chain (the floor 110 set). Of the longer, so that a short
+report lying whole inside a long one stays apart.
+
+**Measured, the same 4,668 searches and the 75 ḥadīth segments of the
+harness's 32 cards, before and after:**
+
+| | before | after |
+| --- | --- | --- |
+| ambiguous, all contenders one ḥadīth | 19 | 12 |
+| ambiguous, contenders differ | 31 | 31 |
+| a ḥadīth chosen that is not the block's own (read by eye; 125) | 10 | 10 |
+
+Seven searches now resolve, each to the block's own ḥadīth (printed 147 twice,
+600, 1185, 1613 three times). None of the 31 genuine ambiguities resolved and
+no search that chose a ḥadīth chose another. No card segment changed: the
+five of the owner's that are one ḥadīth refused as two are further apart than
+the line (Riyāḍ 587 and Bukhārī 52 share 0.71 of the longer; Riyāḍ 42 and
+Bukhārī 3021, 0.62; Riyāḍ 8 and Bukhārī 123, 0.33; Bukhārī 2928, 3036 and
+4237, 0.53 to 0.59; Nasāʾī 1307 and 1308, 0.51). They stay silent.
+
+Three quarters is a choice, not a derivation. Of 39 pairs labelled by reading
+the contenders above, the closest two different ḥadīth with thirteen words
+each share 0.50 (Riyāḍ 543 and 997). Across the ten files, a seeded sample of
+4,000 entries gave 13,519 pairs sharing three rare windows of matn; 2,453 are
+one family already, and of those kept apart 125 share 0.70 to 0.75, 97 share
+0.75 to 0.80 and 87 more. Thirty were read, ten from each of those three
+bands: all thirty are one ḥadīth. That is a sample. 0.70 would also resolve
+the owner's card of Riyāḍ 587; the line was not set by it.
+
+The short-quotation search uses the same function. `npm run
+measure:short-quote` after the change: 3 wrong of 1,008 accepted three-word
+phrases, 6 of 1,813 at four words, 3 of 1,864 at five, the counts 110
+recorded.
+
+**Rejected, measured.** Letting an ambiguity among the book's own and the
+cited collections be settled by the wider search (a third entry that agrees
+with both): of three book searches it resolved, two joined different ḥadīth
+(Riyāḍ 349 with 350, and 793 with 1835). Ending an entry's chain at the
+Prophet's first mention wherever it falls (`isnadEnd`), which finds dialogue
+ḥadīth such as Riyāḍ 1357: it named the owner's «لا تغضب» quotation "Part of
+Riyāḍ 316", and 24 searches that were right found nothing.
+
+**The check.** H, 292 expectations (282 before): two printings of one
+invented matn with six of thirty-two words changed are one family and a
+quotation both hold is found with one repetition; nine changed words stay
+apart; a shorter report whose words all lie in the longer one stays apart;
+a different ḥadīth holding the same eleven-word run is still ambiguous. With
+the new test switched off, two of them fail (290/292).
+
+**Not verified.** The tablet's time for the comparison: it is quadratic, is
+asked only of matns within a quarter of each other's length, and was not
+timed there. Any book but the Riyāḍ sharḥ. V was run once, on the
+branch after 124 (see there), not on this commit alone.
