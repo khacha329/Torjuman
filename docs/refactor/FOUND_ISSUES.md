@@ -2101,6 +2101,12 @@ count as five; the lookup then finds nothing, as it does for any phrase.
 
 ## 109. No root candidate for a wāw assimilated into a yāʾ (2026-11-27, measured)
 
+**Fixed on `claude/repro-harness`** (commit "109."), on the owner's word
+(2026-11-28: «The dictionary misses an assimilated root»). Checked by V, which
+reproduced it first: ten expectations on single words, of which the seven that
+ask for the new roots failed on the old code (1023 of 1030) and the three that
+pin what must not move passed on both.
+
 Found by the reproduction harness, on «بالنيات» in the first ḥadīth of book
 9260, once 107 let a word inside a ḥadīth be selected. The Dictionary sheet
 opens on (ن ي ء) and offers ب ي ت, ب ن ي, ب ل ي and others; (ن و ي), which
@@ -2110,10 +2116,92 @@ and makes weak variants only where a radical was written as alif
 (`weakVariants`: ء in second or third place becomes و or ي). In نِيّة the wāw
 of the root is assimilated into the yāʾ and the doubling is a mark that
 `normalize` removes, so no letter of the word points to it. The same holds for
-سيّد (س و د) and ميّت (م و ت). Pre-existing. Left unfixed: a rule that offers
-C-و-ي for such stems adds candidates to every word of that shape, and which
-are worth offering is the owner's call. The harness keeps the case
-(`word-assimilated-root`) as an explained failure.
+سيّد (س و د) and ميّت (م و ت). Pre-existing.
+
+The rule (`assimilatedVariants`), applied to the stems the affix stripping
+already produced:
+
+- a stem that is one letter, a yāʾ and a feminine or plural ending («ه», which
+  is how `normalize` leaves ة; «ات»; «ت», the ة opened before a pronoun) gets
+  C-و-ي and C-ي-ي: نيه، نيات، نيت give ن و ي;
+- a three-letter stem with yāʾ in the middle gets C-و-C: سيد gives س و د, ميت
+  gives م و ت, and قيل gives ق و ل.
+
+`stripOnce` refuses an ending that would leave fewer than three letters, which
+is why «نيات» never became «ني». That floor is left as it is, since it keeps
+every other rule off two-letter remainders; the new rule matches the ending
+itself. A bare two-letter word (طيّ، حيّ) is not covered: book 9260 has sixteen
+distinct two-letter words ending in yāʾ, occurring 16,560 times, and 16,323 of
+those are seven particles and pronouns (في، لي، هي، بي، كي، أي، ني). قوّة is a
+different case and is not covered either.
+
+The new candidates rank below every candidate the function already produced:
+their rank is one more than the lowest rank present, so this holds whatever
+the other rules rank. A root an older rule already offers keeps its rank.
+
+**Two things beyond the candidates, which are the owner's to accept or
+refuse.** Neither is in DECISIONS.
+
+1. `Dictionary.lookup` showed the twelve best hits. «بالنيات» has sixteen
+   before (ن و ي), so ranking it last alone would have left it cut, and the
+   case failing. The lookup now shows the same twelve and, after them, any
+   root that only this rule offered. So a long word can show thirteen or
+   fourteen roots where it showed twelve. Nothing in the code limits that
+   number; the measurement below is what says it is small.
+2. The full-text search runs only when the root index has nothing. A word
+   whose only hit is from this rule therefore opens on the guessed root, with
+   no «No root matched directly» notice, where it showed the full-text list
+   or «No entry found». This is the one place a word shows something
+   different from before: 269 words of book 9260, below. The alternative, if
+   the owner prefers it, is to let a hit from this rule alone not count as a
+   hit and show it beside the full-text list; that is a further change to
+   `lookup` and to the sheet, and was not made.
+
+Measured on the owner's exports (2026-11-28; a scratch script, not kept):
+al-Miṣbāḥ's 2,926 distinct roots (19 of them C-و-ي, 3 C-ي-ي) against every
+distinct word of book 9260, 53,846 of them, the old `rootCandidates` and the
+new one side by side.
+
+- Words with a hit in the root index: 49,582 before, 49,851 after.
+- Words with a hit in the root index whose first hit changed: 0. Whose twelve
+  shown hits changed in any place: 0. No candidate was removed and none
+  changed rank.
+- Words that had no hit in the index and now have one: 269; 62 open on a
+  C-و-ي or C-ي-ي root and 207 on a hollow one. 144 of them said «No entry
+  found» before. The other 125 showed entries from the full-text search, and
+  now show the root's entry instead of those. The 269 occur 4,126 times, of
+  which «فيه» alone is 1,684 (it now opens on ف و ه), so that figure is not a
+  count of words put right; سيد، ميت and نيته are 19, 32 and 24.
+- Candidates added: 4,816, to 3,686 words; 0.089 per word over all words.
+- Words that already had a hit and are offered more: 2,198 (2,349 roots, at
+  most three for one word). 51 words now show more than twelve, at most
+  fourteen.
+
+The harness's `word-assimilated-root` passes (the sheet opens on ن ي ء as
+before, with ن و ي the thirteenth root offered) and is no longer an explained
+failure, in `local-data/cases.json` and in the finder that writes it.
+
+Not verified. Whether the 269 newly resolved words open on the right entry:
+they were counted, not read, and for the 125 a wrong guess now stands where a
+full-text list stood («فيه» opens on ف و ه). Any book but 9260 and any
+dictionary but al-Miṣbāḥ. The sheet with thirteen or fourteen roots on the
+tablet in portrait: the roots wrap, and the harness's screenshot at 960×600
+shows thirteen on one line. A word that had one hit and gains a second now
+shows the row of roots where it showed none («قيل»); that was not looked at
+on any screen. The Playwright checks and `npm run build` were not run: the
+only check that opens the Dictionary sheet is R, on a dictionary of one root
+(ع م ل). V builds its dictionary without the book's text, so no kept check
+sees the full-text search being replaced. The measured figures rest on the
+scratch script, which was not kept.
+
+Seen while fixing, pre-existing, left as they are:
+
+- README's «every hit returned» and the same words above `Dictionary.lookup`
+  were not true before this either: the lookup cut at twelve, and still cuts
+  every hit that is not from this rule.
+- `ENDINGS` in `roots.ts` lists «ة», which can never match: the word has been
+  through `normalize`, which turns ة into ه, before any ending is tried. A
+  tāʾ marbūṭa is only ever removed as the pronoun «ه».
 
 ## 110. One ḥadīth under two chains of narrators is called two (2026-11-27, measured)
 

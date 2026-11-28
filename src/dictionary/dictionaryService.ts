@@ -147,11 +147,13 @@ export class Dictionary {
     const candidates = rootCandidates(surface);
     const hits: LookupHit[] = [];
     const seen = new Set<string>();
+    const assimilated = new Set<string>();
 
     for (const candidate of candidates) {
       for (const entry of this.byRoot.get(candidate.root) ?? []) {
         if (seen.has(entry.id)) continue;
         seen.add(entry.id);
+        if (candidate.assimilated) assimilated.add(entry.id);
         hits.push({
           entry,
           matchedRoot: candidate.root,
@@ -163,7 +165,20 @@ export class Dictionary {
 
     if (hits.length > 0) {
       hits.sort((a, b) => a.rank - b.rank);
-      return { surface, hits: hits.slice(0, 12), viaFullText: false };
+      // The twelve best, and after them any root the assimilated-wāw rule
+      // offered. That rule ranks last on purpose, so that no word's first
+      // entry moves, and a long word already fills the twelve: «بالنيات» has
+      // sixteen hits before (ن و ي), the one root it is filed under, which the
+      // cut would drop again (FOUND_ISSUES 109). The twelve are the same
+      // twelve as before. Nothing here limits how many follow them: measured
+      // on the owner's main book, the rule adds at most three roots to a word,
+      // and at most two past the twelve.
+      //
+      // A word with no other hit now opens on such a root, and so no longer
+      // reaches the full-text search below, which runs only when the index
+      // has nothing.
+      const shown = hits.filter((hit, index) => index < 12 || assimilated.has(hit.entry.id));
+      return { surface, hits: shown, viaFullText: false };
     }
 
     return { surface, hits: this.fullTextFallback(surface), viaFullText: true };

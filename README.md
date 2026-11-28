@@ -815,6 +815,21 @@ applies better than a heuristic. If the index misses entirely, a normalized
 full-text search of the dictionary's own blocks catches inflected forms cited
 inside entries. If both miss, that is said plainly — nothing is invented.
 
+A root wāw the word writes as a yāʾ, or not at all, has a rule of its own
+(FOUND_ISSUES 109). نِيّة is from ن و ي: the wāw is assimilated into the yāʾ,
+and the doubling is a mark that normalization removes. سيّد and ميّت are from
+س و د and م و ت, and قيل from ق و ل: the yāʾ is what is written. A stem that
+is one letter, a yāʾ and a feminine or plural ending gets C-و-ي and C-ي-ي, and
+a three-letter stem with yāʾ in the middle gets its hollow wāw form. These
+are the weakest guesses, so they rank below every other candidate, and a word
+that had a hit in the root index opens on the entry it opened on before. A
+word that had none opens on the guess, and the full-text search, which runs
+only when the index has nothing, is no longer reached for it. The sheet shows
+the twelve best hits; a root from this rule is shown after them even when the
+twelve are full, since a long word like «بالنيات» fills them before its real
+root is reached. A bare two-letter word ending in yāʾ (طيّ، حيّ) gets nothing:
+most such words are particles.
+
 One ordering subtlety worth knowing: affixes are stripped on the ordinary
 orthography and hamza is folded to ء only at the end. Folding first turns
 الصلاة into ءلصلءه, and the definite article — now ءل — stops matching the

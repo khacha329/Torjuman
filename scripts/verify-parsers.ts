@@ -1386,6 +1386,50 @@ if (!dictBook) {
   resolves('الإيمان', 'ءمن');        // hamza-initial; the index prints ء
   resolves('المؤمنون', 'ءمن');       // hamza carrier folded to ء
 
+  // FOUND_ISSUES 109: a root wāw the word does not write. In نيّة it is
+  // assimilated into the yāʾ, whose doubling is a mark; in سيّد and ميّت it is
+  // written as a yāʾ. None of the four reached its root before.
+  resolves('النية', 'نوي');
+  resolves('بالنيات', 'نوي');
+  resolves('سيد', 'سود');
+  resolves('ميت', 'موت');
+
+  // The rule ranks below every other, so that a word keeps the entry it
+  // opened on. «بالنيات» opened on (ن ي ء) with sixteen hits, of which the
+  // sheet shows twelve: its new root has to come after those twelve, and has
+  // to survive the cut that drops the other four.
+  const niyyat = dict.lookup('بالنيات');
+  check('109: «بالنيات» still opens on the entry it opened on', niyyat.hits[0]?.entry.root, 'نيء');
+  expect(
+    '109: and (ن و ي) is shown after the twelve best, not cut with the rest',
+    niyyat.hits.length === 13 && niyyat.hits[12].entry.root === 'نوي',
+    `(${niyyat.hits.length} hits, the last under ${niyyat.hits[niyyat.hits.length - 1]?.entry.rootDisplay})`,
+  );
+  check(
+    '109: «قيل» opens on (ق ي ل) as before, with (ق و ل) after it',
+    dict.lookup('قيل').hits.map((hit) => hit.entry.root).join(' '),
+    'قيل قول',
+  );
+  const niyyatCandidates = rootCandidates('بالنيات');
+  const firstAssimilated = niyyatCandidates.findIndex((candidate) => candidate.assimilated);
+  expect(
+    '109: every assimilated candidate is ranked after every other candidate',
+    firstAssimilated > 0 &&
+      niyyatCandidates.slice(firstAssimilated).every((candidate) => candidate.assimilated) &&
+      niyyatCandidates[firstAssimilated].rank > niyyatCandidates[firstAssimilated - 1].rank,
+    `(${niyyatCandidates.length} candidates, the first assimilated one at ${firstAssimilated + 1})`,
+  );
+  // Both rules reach ن ي ي for this word: the alef rule from the stem «نيا»,
+  // and the new one from «نيات». It must stay where the older rule put it.
+  const shared = niyyatCandidates.find((candidate) => candidate.root === 'نيي');
+  check(
+    '109: a root an older rule also finds keeps its rank and is not marked assimilated',
+    [shared?.rank, shared?.assimilated === true],
+    [4, false],
+  );
+  // Two letters ending in yāʾ are mostly particles, and get nothing.
+  check('109: a two-letter particle gets no candidate', rootCandidates('في').length, 0);
+
   expect(
     'a word with no entry reports nothing rather than guessing',
     dict.lookup('زققققق').hits.length === 0,
