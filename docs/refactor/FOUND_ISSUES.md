@@ -131,6 +131,16 @@ Fixed in the check, not the app. Found in Phase 2 step 2a and its review.
 
 ## 8. Byte sizes are written five different ways (2026-11-15, measured)
 
+**Fixed in lane UI-1** (commit "8." on `claude/lane-ui1-settings`; the
+owner's answer of 2026-11-26 in DECISIONS: `formatBytes` for these places,
+with a gigabyte step). All four places below now use it, and so does a fifth
+found while fixing, the offline model's file list in Settings → Translation
+→ Offline translation → diagnostics (`OfflineTranslation.tsx`, the same
+megabytes-only code as Library transfer's), on screen and in the report
+Settings → About → This build copies (`BuildSection.tsx`). The "not enough
+space" message no longer rounds up. Other sizes the entry did not list are
+106.
+
 Only two of the app's byte formatters were the same; Phase 2 step 2c merged
 those into `lib/format.ts` (`formatBytes`: "512 B", "300 KB", "2.5 MB",
 whole kilobytes, one decimal for megabytes). The others differ, so merging
@@ -151,6 +161,12 @@ Left as is. A later, visible change can pick one format. Found in Phase 2
 planning, step 2c and its review.
 
 ## 9. Two progress bars look different from the other seven (2026-11-15, measured)
+
+**Fixed in lane UI-1** (commit "9." on `claude/lane-ui1-settings`, by the
+owner's brief: "Fix FOUND_ISSUES 8 and 9"). Both bars are `ui/kit/ProgressBar`
+now, keeping only their margins (`mb-2` on the import screen, `mt-1.5` on
+the batch bar): `h-1.5`, full width, `transition-all`. The batch bar's
+percentage is `percentOf`, so a zero total gives 0, not `NaN%`.
 
 Phase 2 step 2h put the seven identical progress bars (`h-1.5`, rule-coloured
 track, accent fill) on `ui/kit/ProgressBar`. Two differ, and keep their own
@@ -1949,9 +1965,73 @@ profile on Flash 3.7 moves to Flash 3.8, selecting a passage it already
 translated is a cache miss: a new request, and a second complete card beside
 the Flash 3.7 one. The old cards are not stale (their own model is compared)
 and are kept. As intended, not a defect.
-## 103. Marked text cannot be selected, and a selection across it loses it (2026-11-27, measured)
 
-**Fixed on `claude/repro-harness`** (commit "103."), checked by S, which
+## 103. The Qurʾān sheet sends a missing QUL resource to Reference works (2026-11-26, by reading)
+
+Found by the review of lane UI-1's tabs. `MissingResource`
+(`ui/reader/QuranTabs.tsx` ~228) tells the reader, under the Qurʾān sheet's
+QUL tabs, to "Download one from QUL in a browser and import it in Settings →
+Reference works" ("Settings → Library → Reference works" since lane UI-1
+named the tabs). QUL files are imported in the QUL resources section
+(`ui/settings/QulResources.tsx`); Reference works holds dictionaries and
+commentaries and says nothing of QUL. Its only caller is `QuranSheet.tsx`,
+for a QUL resource. Both sections are on Settings' Library tab, which its
+"Open Settings" button opens since lane UI-1, so the button lands on the
+right tab either way. Pre-existing. Left unfixed.
+
+## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured)
+
+Found by the same review as 103. A section taller than the visible part of
+Settings' scrolling area comes out of an element screenshot clipped at that
+area's bottom edge; the .html is whole. On main the cut is at about 542 CSS
+px at 960×600 (`settings--translation-profiles`, the glossary). Lane UI-1's
+tab bar, above the scrolling area, moves it up to about 496 px, so such
+PNGs show about 46 px less. The "Not captured" list in
+`scripts/verify-markup.mjs` already records the case for
+`settings--translation-profiles--claude.png`. Left as it is.
+
+## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading)
+
+Found by the review of lane UI-1's tabs. Settings → Translation's provider
+cards (`ui/settings/TranslationSection.tsx`, "no key yet") and Ḥadīth
+source (`ui/settings/HadithSourceSection.tsx`) read the key store
+(`services/secrets.ts`) while rendering, and the store has no subscription.
+So saving a key in API keys leaves "no key yet" showing on the other two
+until they render again for another reason (leaving and re-opening
+Settings, or a change in the app's context). Pre-existing on main, where the
+three sections sat in one column. In lane UI-1's first commit every tab tap
+happened to re-render them, which hid it; the second builds the tabs' contents
+once, as main's column was, and it shows as before. Left unfixed.
+
+## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading)
+
+Found by the review of lane UI-1's fix to 8, which they were not part of.
+Settings → Library → QUL resources (`ui/settings/QulResources.tsx` ~230,
+~285, and the totals ~297–306) and Ḥadīth English
+(`ui/settings/HadithJsonResources.tsx` ~266, ~295) write a file's size as
+megabytes with two decimals ("0.36 MB", "3.00 MB"), where everything 8
+named now uses `formatBytes` ("365 KB", "3.0 MB"). The QUL per-file lines
+date from the first commit (810b059) and its totals from 1ed3b24; entry 8
+(2026-11-15) missed them, and Ḥadīth English came later (4946d07). Making
+them match changes text the owner sees, and check U's
+`settings--qul-resources`, `settings--hadith-english--imported`,
+`settings-tab-library` and `settings-proxy-tab-library`. Left as they
+are, for the owner.
+(The QUL section's seed size, ~321, is a fixed approximate figure and is
+not one of them.)
+
+Related, pre-existing: `formatBytes` rounds before it changes unit, so it
+reads "1024 KB" from 1023.5 KB up to 1 MB, and since 8's gigabyte step
+"1024.0 MB" from 1023.95 MB up to 1 GB.
+
+Lane UI-1's entries were numbered 76–79 on its branch, then 83–86 after it
+merged lane C, 85–88 after lane A2, 97–100 after lane B3, and 103–106
+after lane B2. Commit messages before those merges keep the old numbers:
+76, 83, 85 and 97 are 103; 77, 84, 86 and 98 are 104; 78, 85, 87 and 99
+are 105; 79, 86, 88 and 100 are 106.
+## 107. Marked text cannot be selected, and a selection across it loses it (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "107."), checked by S, which
 reproduced it first: three new cases, and its existing «dragged across ~180
 blocks» case, which failed as soon as one of those blocks carried an entity.
 
@@ -1994,12 +2074,12 @@ a tap on one does while a selection is already up. In Chromium a touch tap
 still opens the sheet (the harness's `hadith` case on the real book, and check
 R's click on a verse). U was not run for this change.
 
-## 104. The rail counts a name's honorific among its words (2026-11-27, measured)
+## 108. The rail counts a name's honorific among its words (2026-11-27, measured)
 
-**Fixed on `claude/repro-harness`** (commit "104."), checked by S, which
+**Fixed on `claude/repro-harness`** (commit "108."), checked by S, which
 reproduced it first (four cases on a block that names a person).
 
-Found by the reproduction harness once 103 let a marked name be selected at
+Found by the reproduction harness once 107 let a marked name be selected at
 all. The rail offers Biography for a selection of one to five words
 (`NAME_MAX_WORDS`, `ui/reader/selection.ts`), counted on the raw selection.
 This kind of book writes a name with its honorific after it, and a touch
@@ -2013,10 +2093,10 @@ be looked up. A selection that is only an honorific has none and is offered no
 lookup. A phrase of more than five words with an honorific inside it can now
 count as five; the lookup then finds nothing, as it does for any phrase.
 
-## 105. No root candidate for a wāw assimilated into a yāʾ (2026-11-27, measured)
+## 109. No root candidate for a wāw assimilated into a yāʾ (2026-11-27, measured)
 
 Found by the reproduction harness, on «بالنيات» in the first ḥadīth of book
-9260, once 103 let a word inside a ḥadīth be selected. The Dictionary sheet
+9260, once 107 let a word inside a ḥadīth be selected. The Dictionary sheet
 opens on (ن ي ء) and offers ب ي ت, ب ن ي, ب ل ي and others; (ن و ي), which
 al-Miṣbāḥ has, is not among them. `rootCandidates` (`dictionary/roots.ts`)
 strips «ب» and «ال», reduces «نيات» to three letters by dropping an augment,
@@ -2029,9 +2109,9 @@ C-و-ي for such stems adds candidates to every word of that shape, and which
 are worth offering is the owner's call. The harness keeps the case
 (`word-assimilated-root`) as an explained failure.
 
-## 106. One ḥadīth under two chains of narrators is called two (2026-11-27, measured)
+## 110. One ḥadīth under two chains of narrators is called two (2026-11-27, measured)
 
-**Fixed on `claude/repro-harness`** (commits "106."), checked by H, which
+**Fixed on `claude/repro-harness`** (commits "110."), checked by H, which
 reproduced it first on synthetic text (nine expectations; before the fix the
 two that say one matn under two chains is one family, and is found as one,
 failed). **The owner approved it on 2026-11-27** (DECISIONS, "Answered for the
@@ -2087,9 +2167,9 @@ the ḥadīth at (Bukhārī 52, Bukhārī 123), which the matcher does not use f
 collection whose numbers are not citable (the owner's answer, 2026-11-22).
 Left as it is.
 
-## 107. The dev server serves `local-data/` to the network (2026-11-27, measured)
+## 111. The dev server serves `local-data/` to the network (2026-11-27, measured)
 
-**Fixed on `claude/repro-harness`** (commit "107."), for `local-data/` only.
+**Fixed on `claude/repro-harness`** (commit "111."), for `local-data/` only.
 Found by the review of the reproduction harness, by reading Vite's static
 middleware; then measured: a probe file under `local-data/` came back with
 status 200 from the dev server, and 403 once the rule below was in.
@@ -2113,16 +2193,16 @@ the root too and are served the same way whenever the dev server runs. They
 hold book and dataset text, not secrets; whether to deny them is the owner's
 call (the build does not read them through the server).
 
-## 108. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading)
+## 112. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading)
 
-Found by the review of 104. `HONORIFICS` in `retrieval/narrator.ts` matches
+Found by the review of 108. `HONORIFICS` in `retrieval/narrator.ts` matches
 «رضي الله عنه» with an optional «ما», «م» or «ا» and no word end after it, so
 the feminine plural «عنهن» loses «رضي الله عنه» and keeps «ن» as a word of the
 name: in `foldName`, for the biography lookup, the narrator match and, since
-104, the rail's count of a name's words. Not measured. Pre-existing. Left
+108, the rail's count of a name's words. Not measured. Pre-existing. Left
 unfixed.
 
-## 109. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
+## 113. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
 
 Found by the reproduction harness's paid cases, on the code as merged with
 lane B2. Left unfixed: the remedy is partly a choice of effort, which is the
@@ -2162,6 +2242,7 @@ default, more than the answer. The second changes what a card costs and
 perhaps how it reads, so it is the owner's to choose, with the comparison the
 harness can run.
 
-The reproduction harness's branch wrote 103–108 as 97–102 and renumbered them
-when lane B2 merged its own 97–102 first (+6: 97→103 … 102→108). Its commit
-messages before that merge use the old numbers.
+The reproduction harness's branch wrote 107–113 first as 97–103 and then as
+103–109: lane B2 merged its own 97–102 first, and then lanes UI-1 and UI-2
+their 103–106. Its commit messages before each merge use the numbers of the
+time (97→103→107 … 102→108→112; 109→113).

@@ -229,6 +229,25 @@ fixes needed decisions not recorded above.
   span, reaching the on-device model.** Recorded only; not fixed in lane B3.
   Each needs a rule for spans the parser only guesses at, in its own change.
 
+## Lane UI-1 (Settings), 2026-11-26
+
+The owner's answers to the two questions lane UI-1 asked.
+
+- **8. Byte sizes.** Asked which one format the places in FOUND_ISSUES 8
+  should use (the tablet transfer file's size, the "not enough space"
+  message, the book export's status, the offline storage line, and the
+  offline model's file list), the owner chose `formatBytes` in
+  `lib/format.ts` ("512 B", "300 KB", "2.5 MB") with a gigabyte step added
+  ("1.4 GB"), so a tablet's free space does not read "52345.6 MB". The
+  "not enough space" message stops rounding up. Sizes elsewhere were not
+  part of the question (FOUND_ISSUES 106).
+- **Where "What works offline" goes.** The brief's five Settings tabs did
+  not place it. It goes in About, above "This build" and "Retrieval".
+
+Not a question, recorded so the history reads right: **9** (the import
+screen's and the batch translation bar's own progress bars) was fixed under
+the owner's brief for this lane ("Fix FOUND_ISSUES 8 and 9"), which
+supersedes the Phase 2 Q5 answer to keep the two bars' own markup.
 ## Answered for the reproduction harness, 2026-11-27
 
 The owner's words in the harness's session (`claude/repro-harness`), recorded
@@ -238,15 +257,15 @@ approved definition.
 - **Where the fixes go.** The owner asked for the harness and for what it
   finds to be fixed on its own branch, one bug per commit, each with a
   permanent check ("FIX, branch claude/repro-harness, one bug per commit").
-  So 103, 104, 106 and 107 are fixed there, though 103 and 104 touch the reader's
-  files and 106 the ḥadīth matcher's, and the case list was approved before
+  So 107, 108, 110 and 111 are fixed there, though 107 and 108 touch the reader's
+  files and 110 the ḥadīth matcher's, and the case list was approved before
   any fix ("Approve the list").
-- **106. What one ḥadīth is.** Keep the fix ("keep fix 100", its number
-  before lane B2 merged): two entries
+- **110. What one ḥadīth is.** Keep the fix ("keep fix 100", its number
+  before lanes B2, UI-1 and UI-2 merged): two entries
   are one family when their Arabic agrees as wholes, as
   `docs/plans/hadith-text-matching.md` Design 3.4 and
   `docs/plans/hadith-short-quote.md` Design 3 define it, or when their matns
   agree with each one's chain of narrators left out, each matn at least
   thirteen words. Asked after the review, with the re-measurement in
-  FOUND_ISSUES 106 before him. The answer of 2026-11-22 stands: a number
+  FOUND_ISSUES 110 before him. The answer of 2026-11-22 stands: a number
   never chooses between two families.
