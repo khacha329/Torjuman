@@ -2779,3 +2779,182 @@ looked up once, with the words of whichever came last, and the cut gives
 both the same answer: the same English, and since 115 the same
 `entityIsPart`. A quotation can so be shown as the whole ḥadīth, or the
 whole ḥadīth as a part. Not measured. Pre-existing. Left unfixed.
+
+## 118. A kept term is left without its gloss, and a glossary term rendered otherwise goes unremarked (2026-11-28, measured)
+
+**Fixed 2026-11-28** (commit "118." on `claude/repro-harness`), as the owner
+instructed (DECISIONS, "Answered for the reproduction harness, 2026-11-28").
+Found by the comparison of the owner's cards with Gemini Flash-Lite
+(`scripts/repro-compare.mjs`).
+
+The owner's instruction: "Glossary post-processing, for every provider: after
+translation, where a glossary term's Arabic appears in the English without
+its gloss, insert "(gloss)"; where the model used a different English
+rendering of a glossary term, flag it on the card. The comparison found
+Gemini left 427 Arabic terms bare vs 95 in my cards."
+
+**What was measured.** The glossary and the profile's rule 5 are text in the
+system prompt, and nothing in the app looked at what came back. The
+comparison counts, in the segments a model wrote, every run of Arabic script
+kept in the English and whether it is followed by a parenthesis, is itself
+the parenthesis after an English word, or has neither; and every glossary
+term found as whole words in a segment's Arabic, and whether that segment's
+English has the glossary's rendering. On the 180 cards whole in both
+versions, from the stored results (`npm run repro:compare -- glossary`, no
+provider call):
+
+| | your cards | Gemini Flash-Lite |
+| --- | --- | --- |
+| Arabic terms kept in the English | 1,087 | 744 |
+| with neither a gloss nor an English word before them | 104 | 469 |
+| glossary terms found | 2,104 | 2,039 |
+| rendered as the glossary says | 1,832 | 1,640 |
+| exactly as written | 1,583 | 1,157 |
+
+The owner's 427 and 95 are not these: the stored `measures.json` of
+2026-11-28 02:03, the report's own percentages (63% of 744, 10% of 1,087) and
+today's run all give 469 and 104. Where 427 and 95 come from was not found;
+they may be of the count before the review's corrections (commit e0a2e49),
+which was not run again.
+
+**The rule** (`translation/glossaryPass.ts`, README "The glossary is applied
+by the app, not only asked of the model"). On the card `translate` is about to
+store, for a `prose` or `poetry` segment whose `source` is `model` or
+`offline` and no other:
+
+- *Kept.* A glossary term stands in the English as its Arabic in Arabic
+  script, the run being that term and nothing else, or as the part of its
+  English before the parenthesis (`adab` of `adab (proper conduct)`), in a
+  segment whose Arabic has the term's letters.
+- *Glossed.* A parenthesis follows the term; or the term is itself the
+  parenthesis after the English: the comparison's two forms, by its own two
+  tests, with a straight quote or markdown emphasis also allowed between.
+  And a third the comparison does not have: the gloss's words stand within
+  sixty characters, parentheses not counted.
+- *Bare.* Neither, and not inside a parenthesis. Where a term is bare at
+  every place it stands on the card, the gloss is added after the first:
+  the glossary's parenthesis, or for an entry without one its English. Once a
+  card, from the profiles' wording ("the FIRST time the term appears in the
+  passage" in the owner's Gemini profile; the seeded rule 5 does not say how
+  often) and the glossary's own notes ("Gloss on first use").
+- *Another rendering.* A term stands in a segment's Arabic as whole words
+  and that segment's English has neither its rendering (the whole English,
+  the part before the parenthesis, the part inside it, or one of two
+  alternatives separated by a comma, each without a leading article) nor the
+  term in Arabic script. Flagged: the term and what the glossary gives. The
+  English is not changed.
+- *The note.* "Gloss …: X" gives the gloss (how a `(leave in Arabic)` entry
+  has one; that clause itself is not read for the condition words below); "do not gloss" and "no gloss" forbid one; "when", "sense",
+  "context", "sometimes", "depends" leave the entry out of both, since the
+  pass cannot tell a sense. Any other note is not read.
+
+**After the pass**, the same stored answers, the same count:
+
+| the 180 cards whole in both | your cards | after | Gemini | after |
+| --- | --- | --- | --- | --- |
+| kept terms followed by a gloss | 791 | 806 | 233 | 482 |
+| in parentheses after the English | 192 | 192 | 42 | 42 |
+| with neither | 104 | 89 | 469 | 220 |
+| glossary terms rendered as the glossary says | 1,832 | 1,832 | 1,640 | 1,642 |
+| exactly as written | 1,583 | 1,588 | 1,157 | 1,295 |
+| glosses the pass adds | | 16 on 12 cards | | 285 on 116 cards |
+| of them after Arabic script | | 15 | | 249 |
+| flags the pass raises | | 209 on 97 cards | | 333 on 126 cards |
+
+So retranslating cards like the owner's own would add a gloss to about one
+card in fifteen and put a flag line on about half. All 181 cards: Gemini 472
+bare before, 223 after, 335 flags on 127 cards; the owner's figures are the
+same, the one card not whole in both being a Gemini failure.
+
+**Where the app's rule and the comparison's count differ**, so that neither
+number is read as the other:
+
+- The count's "with neither" is every run of Arabic, glossary term or not;
+  the pass adds only what the glossary gives. Of the 223 that Gemini's 181
+  cards still have bare, 107 are the ṣalawāt («ﷺ», which the glossary says
+  to leave as the glyph, or the formula written out, whose entry is
+  conditional), 36 are «تعالى» alone or after «رحمه الله» (its entry has no
+  gloss to add), about 55 are other formulae whose gloss is a free note or
+  that are not entries («والعياذ بالله» 21, «نسأل الله العافية» 10, «سبحانه»
+  6, «والله أعلم» 4), and the rest are single words and misspellings. To
+  have a `(leave in Arabic)` formula glossed, its note must begin
+  "Gloss …:".
+- The count takes the best form of each distinct run on a card; the pass
+  decides per glossary entry, so «العبادة» bare beside «عبادة (worship)» is
+  one bare term to the count and a glossed entry to the pass.
+- The count's "rendered as the glossary says" does not move, by design:
+  nothing is rewritten. (It rises by 2 for Gemini where an added gloss is
+  also the rendering of another term in the same segment.) "Exactly as
+  written" rises where `īmān` becomes `īmān (faith)`, which is the entry's
+  English, and where «عبادة (worship)» now holds the entry's word.
+- The count calls `faith` alone a miss for `īmān (faith)`; the pass does
+  not flag it, because the profile says to use the English alone after the
+  first time. It also does not flag an entry with a conditional note, a
+  rendering that differs only by its article, or one of two alternatives.
+  The count's misses on these cards (found less rendered: 272 and 399) are
+  therefore more than the flags (209 and 333).
+- A flag is by whole words and not by sense: the most flagged terms on the
+  owner's cards are «عليه الصلاة والسلام» (34, mostly "peace and blessings be
+  upon him" for the glossary's "peace be upon him"), «ذكر» (25, largely the
+  verb), «خلاف» (16), «آية» (15, "verse" for "āyah"), «ملك» (12), «صبر» (11)
+  and «تعالى» (10, "the Exalted" for `(leave in Arabic)`). Some are the
+  model's choice and some are another word of the same letters; the pass
+  cannot tell which, so the line is worded as a place to look.
+
+**The checks.**
+
+- V (`scripts/verify-parsers.ts`, "The glossary pass"): 74 expectations on
+  synthetic sentences. A bare kept term gets its gloss, in Arabic and in Latin
+  script, once a card; the two recognised forms and a gloss nearby are left
+  alone; another rendering is flagged and the segment is the same object; a
+  verse, a ḥadīth with or without a source, and English from the takhrīj
+  table or hadith-json are the same objects though each holds a bare term and
+  another rendering; «بر» is not found in «برهان» nor «عباده» as «عبادة»; the
+  three readings of a note; a second run changes nothing and adds nothing,
+  and the order the glossary is listed in changes nothing. Twenty of them
+  are from the two reviews. The first found by running it that a
+  transliteration ending in ʿ or ʾ was glossed inside the word («rukū
+  (bowing)ʿ», since the fold drops those letters), and that a gloss added for
+  one term could push another term's nearby gloss words past the sixty
+  characters, so that a second run added a second gloss. A second review
+  found the same at the very edge of the distance (the added gloss's own
+  space still counted), and a gloss put between a kept term and a possessive
+  or an underscore joined to it («عبادة' (worship)s»); V has those too.
+- P (`scripts/verify-translate.mjs`): two groups, "the glossary pass, Gemini"
+  and "…, Claude", each one scenario (`glossary-gemini`,
+  `glossary-anthropic`): three synthetic glossary entries, a canned reply with
+  one kept term bare in Latin script, one bare in Arabic script and a third
+  rendered otherwise. The record holds the stored card and the screen; four
+  assertions run every time (the stored English, `glossesAdded`,
+  `glossaryFlags`, and which words the card marks). On the code without the
+  pass wired in, the same two scenarios failed all eight.
+- Q is identical: no request changes. D is identical (run): a card is a
+  row, and the two fields are optional.
+
+**P's record, re-recorded** (LANES rule 4). New: `glossary-gemini`,
+`glossary-anthropic`. Changed, each only by `glossaryFlags` on its cards and
+the flag line on its screens, with every request identical: `stale`, `block`,
+`error-400`, `error-auth`, `error-truncated`, `error-network`,
+`error-cached`, `retranslate-no-key`, `batch`, `batch-again`,
+`busy-fallback`. Why: `stale` writes the glossary entry «تجريبي» = "for
+testing" into that group, and no canned English there says "for testing", so
+from `stale` on every card made over a block that has the word is flagged
+with it. The other 42 scenarios are byte for byte what they were.
+
+**Left as they are, known.** A gloss in the model's own words with no
+parenthesis is not recognised, so the glossary's is added beside it. A
+shared chapter's file carries `glossaryFlags`, undrawn; `share/buildBundle.ts`
+removes what a reader should not hold (the cost), and whether the flags are
+such is the owner's to say. The decisions the rule needed were taken from the
+owner's instruction and the profiles' wording, not asked one by one (LANES
+rule 3): DECISIONS lists each so he can object.
+
+**Not verified.** The tablet: the dotted underline and the two 11 px lines
+were looked at in Chromium at 960×600 and 600×960 (P's screenshots), not on
+the device, and not in DuckDuckGo's WebView. The on-device path: `runOffline`
+is wired the same way and typechecked, but no check here runs a downloaded
+model (P's on-device scenarios fail before a card is made), so a card the
+device makes was not seen with a gloss or a flag; V runs the pass on a
+segment whose source is `offline`. A shared chapter: the flags are hidden
+there by reading, not by a check. Sense: no flag on the owner's cards was
+read against its passage beyond a handful per term.

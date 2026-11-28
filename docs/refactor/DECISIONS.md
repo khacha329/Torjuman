@@ -332,3 +332,40 @@ replaces two decisions above and in the ḥadīth plan.
   holds most but not all of a ḥadīth (the 142) should show the whole
   English, as it does on device by the number route, or none, as it now
   does on a card.
+
+- **118. The glossary is applied by the app after translation.** The owner's
+  instruction: "Glossary post-processing, for every provider: after
+  translation, where a glossary term's Arabic appears in the English without
+  its gloss, insert "(gloss)"; where the model used a different English
+  rendering of a glossary term, flag it on the card. The comparison found
+  Gemini left 427 Arabic terms bare vs 95 in my cards." And for the whole
+  piece of work: every fix "becomes a permanent check (fixture + recorded
+  response) so it stays fixed without live calls. No book text beyond the
+  short passage in the repo", with the standing rule that a ḥadīth or verse
+  is never model text and is never rewritten.
+
+  Applied by that instruction and not asked one by one, so the owner can
+  object (FOUND_ISSUES 118 and the README's section have each in full):
+  - A gloss is added once a card, after the term's first bare place, and
+    not at every place: the Gemini profile's "the FIRST time the term
+    appears in the passage", and the glossary's own "Gloss on first use".
+  - "A glossary term's Arabic" is read as the kept term in either script:
+    «عبادة», and the `adab` of `adab (proper conduct)`.
+  - The gloss is the entry's parenthesis, or its English where it has none
+    («صلاة (prayer)»). An entry whose English is `(leave in Arabic)` has a
+    gloss only if its note begins "Gloss …:"; «تعالى», «ﷺ» and the formulae
+    whose note is itself the gloss get none. That is the owner's to change
+    in the glossary, by writing such a note.
+  - An entry whose note makes the rendering depend on the sense ("when",
+    "sense", "context", "sometimes", "depends") gets neither a gloss nor a
+    flag. Other terms are flagged by whole words whatever their sense, so
+    a flag is a place to look.
+  - `faith` alone for `īmān (faith)`, a rendering without its article, and
+    one of two alternatives are not flagged.
+  - Cards already stored are left as they are; only a new translation or a
+    retranslation is passed over. In a shared chapter the added glosses are
+    marked and the flags are not shown.
+
+  Open for the owner: whether the flags should be fewer (209 on 97 of his
+  own 181 cards' answers, some of them a word in another sense), and
+  whether a `(leave in Arabic)` entry's free note should count as its gloss.

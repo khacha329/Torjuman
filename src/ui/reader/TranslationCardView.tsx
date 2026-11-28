@@ -1,12 +1,19 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BidiText } from '../../components/BidiText';
-import type { ProviderId, TranslatedSegment, TranslationCard } from '../../types';
+import type {
+  GlossAdded,
+  GlossaryFlag,
+  ProviderId,
+  TranslatedSegment,
+  TranslationCard,
+} from '../../types';
 import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import { allProviders, badgeFor, providerFor, findModelOption } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
 import { useReadOnly } from '../../app/readOnly';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
+import { isModelWritten } from '../../translation/glossaryPass';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -206,7 +213,27 @@ export function TranslationCardView({
       {card.status === 'complete' && (
         <div className="space-y-3">
           {card.segments.map((segment, index) => (
-            <SegmentView key={index} segment={segment} />
+            <SegmentView
+              key={index}
+              segment={segment}
+              // The pass records only segments the model wrote; asked again
+              // here, so nothing a card row says can mark or flag a verse or
+              // a ḥadīth.
+              added={
+                isModelWritten(segment)
+                  ? (card.glossesAdded ?? []).filter((gloss) => gloss.segment === index)
+                  : []
+              }
+              // Like the candidate terms below: what the glossary says is the
+              // translator's business, and a visitor has no glossary to check
+              // a rendering against. The added glosses are marked for everyone,
+              // since they say whose words are on the card.
+              flags={
+                readOnly || !isModelWritten(segment)
+                  ? []
+                  : (card.glossaryFlags ?? []).filter((flag) => flag.segment === index)
+              }
+            />
           ))}
         </div>
       )}
@@ -577,7 +604,55 @@ function RetranslateMenu({
   );
 }
 
-function SegmentView({ segment }: { segment: TranslatedSegment }) {
+/**
+ * A segment's English with the glosses the app added marked
+ * (translation/glossaryPass.ts): each is drawn in the muted colour with a
+ * dotted underline, and the line under the segment says what the mark means.
+ * The model's words stay in the ordinary colour, so the two are told apart at
+ * a glance. A record that no longer matches the text at its offset is not
+ * drawn, so the English is never cut in the wrong place.
+ *
+ * With nothing to mark this is the one <BidiText> it always was.
+ */
+function SegmentEnglish({ english, added }: { english: string; added: GlossAdded[] }) {
+  const marks = [...added]
+    .sort((a, b) => a.at - b.at)
+    .filter((gloss) => english.startsWith(gloss.text, gloss.at));
+  if (marks.length === 0) return <BidiText>{english}</BidiText>;
+
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const gloss of marks) {
+    // The space before the parenthesis stays with the model's text.
+    const lead = gloss.text.length - gloss.text.trimStart().length;
+    if (gloss.at + lead < cursor) continue;
+    parts.push(<BidiText key={`t${cursor}`}>{english.slice(cursor, gloss.at + lead)}</BidiText>);
+    parts.push(
+      <span
+        key={`g${gloss.at}`}
+        data-gloss-added=""
+        className="text-muted underline decoration-dotted underline-offset-2"
+      >
+        <BidiText>{gloss.text.slice(lead)}</BidiText>
+      </span>,
+    );
+    cursor = gloss.at + gloss.text.length;
+  }
+  parts.push(<BidiText key={`t${cursor}`}>{english.slice(cursor)}</BidiText>);
+  return <>{parts}</>;
+}
+
+function SegmentView({
+  segment,
+  added,
+  flags,
+}: {
+  segment: TranslatedSegment;
+  /** The glosses the app added to this segment's English. */
+  added: GlossAdded[];
+  /** The glossary terms this segment's English renders otherwise. */
+  flags: GlossaryFlag[];
+}) {
   const style = SEGMENT_STYLE[segment.type];
   const noEnglish = segment.english.trim() === '';
   // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115):
@@ -620,7 +695,7 @@ function SegmentView({ segment }: { segment: TranslatedSegment }) {
         // The primary case for <bdi>: English prose with Arabic terms and their
         // parenthetical glosses embedded in it.
         <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
-          <BidiText>{segment.english}</BidiText>
+          <SegmentEnglish english={segment.english} added={added} />
         </p>
       )}
 
@@ -629,6 +704,30 @@ function SegmentView({ segment }: { segment: TranslatedSegment }) {
           <BidiText>{segment.note}</BidiText>
         </p>
       )}
+
+      {/* What the glossary pass did here, in the note's own style: quiet
+          lines under the text, not a warning. The first explains the dotted
+          glosses above; each of the others names one term the English does
+          not render as the glossary has it, which is a place to look and not
+          a verdict (the pass cannot tell a word's sense). */}
+      {added.length > 0 && (
+        <p dir="ltr" className="ltr-isolate mt-1.5 text-[11px] text-muted italic">
+          <BidiText>
+            {`${added.length === 1 ? 'Gloss' : 'Glosses'} added from the glossary:${added
+              .map((gloss) => `${gloss.text} for ${gloss.arabic}`)
+              .join(';')}.`}
+          </BidiText>
+        </p>
+      )}
+      {flags.map((flag) => (
+        <p
+          key={flag.arabic}
+          dir="ltr"
+          className="ltr-isolate mt-1.5 text-[11px] text-muted italic"
+        >
+          <BidiText>{`Glossary: ${flag.arabic} = ${flag.english}. Not in this English.`}</BidiText>
+        </p>
+      ))}
     </div>
   );
 }

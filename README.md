@@ -1246,6 +1246,99 @@ way in a lesson prepared in March as in one prepared in September — which
 matters, because these lines are read out loud. A line that is only half a
 takhrīj is left to the translator; a partial rendering would be worse than none.
 
+## The glossary is applied by the app, not only asked of the model
+
+The glossary and the profile's rule 5 ("Arabic terms stay in Arabic script
+with a brief English gloss immediately following in parentheses") are
+instructions in the system prompt, and a model follows them as far as it does.
+Measured on the owner's cards translated again by Gemini Flash-Lite
+(`scripts/repro-compare.mjs`, FOUND_ISSUES 118; the 180 of 181 that are whole
+in both versions): the free model kept 744
+Arabic terms in its English and left 469 of them with no gloss, where his own
+cards left 104 of 1,087. What the glossary says about a term is known to the
+app, so `translation/glossaryPass.ts` does two things itself, once, on the card
+`translate` is about to store, after the verses and ḥadīth are filled in, for
+every provider and on the device (`withGlossaryPass` in
+`ui/reader/translationSteps.ts`; Translate the rest, Retranslate and Translate
+all go through `translate`):
+
+- **A gloss is added** where a term stands in a segment's English as the kept
+  term and nothing on the card glosses it: «عبادة» becomes «عبادة (worship)»,
+  «īmān» becomes «īmān (faith)». The kept term is the glossary's Arabic in
+  Arabic script, or the part of its English before the parenthesis where the
+  English has the shape `adab (proper conduct)`. The gloss is the glossary's
+  parenthesis, or, for an entry without one, its English. It goes after the
+  term's **first bare place on the card** and nowhere else: the seeded
+  profile's rule 5 does not say how often, the owner's Gemini profile says
+  "the FIRST time the term appears in the passage", and a card is one passage.
+- **Another rendering is flagged.** Where a term stands in a segment's Arabic
+  and that segment's English has neither the glossary's rendering nor the kept
+  term, the card says so under the segment. The English is left as the model
+  wrote it.
+
+**Scripture is never touched.** Only a `prose` or `poetry` segment whose
+English the model wrote (`source` `model`, or `offline`) is read or changed. A
+`quran` or `hadith` segment, and English from quran.com, sunnah.com,
+hadith-json, dorar.net or the takhrīj table, comes back as the same object.
+
+**A gloss that is there is not doubled**, as far as one can be recognised. A
+term counts as glossed when a parenthesis follows it (a quote mark or markdown
+emphasis may stand between), when it is itself the parenthesis after the
+English («worship (عبادة)»), or when the gloss's own words stand within sixty
+characters of it, parentheses not counted («adab, that is, proper conduct»).
+One such place anywhere on the card and no gloss is added for that term. What
+is not recognised is a gloss in the model's own words with no parenthesis
+(«adab, good manners,»): the glossary's is then added beside it. A term inside
+a longer Arabic quotation, inside a parenthesis, or joined to what follows
+it («adab-based», «عبادة's») is never given one. A transliteration is glossed only
+in a segment whose Arabic has the term's letters, so an entry whose English
+begins with an ordinary word cannot scatter its parenthesis. Two entries with
+the same Arabic («دين» religion, «دين» debt) are one term: either rendering
+counts, and no gloss is added, since nothing says which is meant.
+
+**What a glossary entry's note does.** The note is free text written for the
+model. The pass reads three things in it and nothing else:
+
+| The note | What the pass does |
+| --- | --- |
+| begins, or has a line that begins, "Gloss …:" (`Gloss on first use: may Allah have mercy on him`) | The words after the colon, to the first full stop, are the gloss. That clause is not searched for the condition words of the third row, so `Gloss when first used: …` is a gloss, not a condition; the rest of the note is. This is how an entry whose English is `(leave in Arabic)` gets one; with any other note it has none to add, because a note that is itself the gloss cannot be told from a remark. |
+| says "do not gloss" or "no gloss" | Nothing is ever added after that term. |
+| says "when", "sense", "context", "sometimes" or "depends" (`Gloss this way when used in the Jibrīl-ḥadīth sense`) | The entry is left to the reader: no gloss, no flag. Nothing here can tell which sense a word has where it stands. |
+
+A term whose sense is marked some other way (`Grading`), or not at all («ملك»
+the angel, found for the king), is flagged wherever the word stands. A flag
+is a place to look, not a verdict.
+
+**Whole words.** A term is found in Arabic through `lib/arabic.ts`' fold, as
+whole words, with the article or a one-letter particle before it: «بر» is not
+found in «برهان», «عباده» is not «عبادة», and a plural or a suffixed form is
+not the term. A formula takes its words before a one-word entry inside it.
+
+**On the card.** An added gloss is drawn in the muted colour with a dotted
+underline, and the segment's note line says "Gloss added from the glossary:
+(worship) for عبادة.", so the app's words are told from the model's. Each
+flag is one line in the same small italic: "Glossary: نية = intention. Not in
+this English." A shared chapter shows the marks and not the flags, which are
+about the translator's own glossary. Copy English copies the gloss with the
+rest.
+
+**Stored on the card** as two optional fields, `glossesAdded` and
+`glossaryFlags`, each absent when empty. A card is a plain row, so there is no
+schema change, and the work backup, the whole-tablet transfer and a shared
+chapter carry them as they carry every card field (so a shared chapter's file
+holds the flags, though its reader is not shown them). The cache key is unchanged
+(`cacheKeyFor` does not know the pass exists), and a card served from the cache
+or made before the pass is the card as it was stored: only a new translation,
+or a retranslation, is passed over.
+
+**What it does not do.** It does not rewrite a rendering, add a gloss for a
+term the glossary has no gloss for («تعالى», «ﷺ»: about half of the kept
+terms the Gemini cards still have bare after the pass are the ṣalawāt, which
+the glossary says to leave as the glyph), or gloss Arabic that is not in the
+glossary. The comparison's "with neither" count sees every Arabic run and so
+stays above zero by design: 469 before the pass and 220 after on those cards,
+104 and 89 on the owner's.
+
 ## Arranging the library
 
 The Library shows **Pinned** first, then each **folder** in the order it was

@@ -6455,6 +6455,205 @@ console.log('\nGemini: source pieces, partial replies, the rest of a passage');
   check('a standalone card keeps its anchor and carries the rest of its text', remainderAnchor(blocks, { ...partialCard, standalone: true, partial: { message: '', untranslatedFrom: 9 } })?.sourceText, 'سطر ثان للتجربة.\n\nسطر ثالث للتجربة.');
 }
 
+// ------------------------------------- the glossary pass (FOUND_ISSUES 118)
+//
+// translation/glossaryPass.ts on synthetic segments: every sentence below was
+// written for this check. What is pinned is the rule the owner asked for: a
+// kept term left bare gets its gloss, once a card; a gloss already there in
+// any form is not doubled; a different rendering is flagged and never
+// rewritten; a verse or a ḥadīth segment is returned as the same object.
+
+console.log('\n=== The glossary pass: glosses added, other renderings flagged ===');
+{
+  const { applyGlossary } = await import('../src/translation/glossaryPass');
+  type Segment = Parameters<typeof applyGlossary>[0][number];
+  const entry = (arabic: string, english: string, note: string | null = null) => ({
+    id: `g-${arabic}`, arabic, english, note, addedAt: 0,
+  });
+  const glossary = [
+    entry('عبادة', 'worship', 'Keep Arabic + gloss'),
+    entry('إيمان', 'īmān (faith)', 'Keep Arabic'),
+    entry('نية', 'intention'),
+    entry('بر', 'righteousness'),
+    entry('جوارح', 'the limbs'),
+    entry('قصد', 'aim, intent'),
+    entry('صلاة', 'prayer'),
+    entry('عليه الصلاة والسلام', 'peace be upon him'),
+    entry('كفر', 'kufr (disbelief)'),
+    entry('دار الكفر', 'dār al-kufr (a land of disbelief)'),
+    entry('رحمه الله', '(leave in Arabic)', 'Gloss on first use per document only: may Allah have mercy on him. Also the plural'),
+    entry('رضي الله عنهم', 'may Allah be pleased with them', 'Plural'),
+    entry('رضي الله عنهما', 'may Allah be pleased with them both', 'Dual'),
+    entry('تعالى', '(leave in Arabic)', 'Follows "Allah". No gloss needed after first use'),
+    entry('جهاد', 'jihād', 'Leave in Arabic; do not gloss inline'),
+    entry('إسلام', 'submission to Allah', 'Gloss this way when used in the Jibrīl sense, not as the religion\'s name'),
+    entry('أدب', 'adab (proper conduct)'),
+    entry('ركوع', 'rukūʿ (bowing)'),
+    entry('دعاء', 'duʿāʾ (supplication)'),
+    entry('عز وجل', '(leave in Arabic)', 'Gloss when first used: Mighty and Majestic'),
+    // One Arabic word entered twice, as the glossary screen allows.
+    entry('دين', 'religion'),
+    { ...entry('دين', 'debt'), id: 'g-دين-2' },
+  ];
+  const prose = (arabic: string, english: string, source: Segment['source'] = 'model'): Segment => ({
+    type: 'prose', arabic, english, source,
+  });
+  const run = (...segments: Segment[]) => applyGlossary(segments, glossary);
+  const english = (...segments: Segment[]) => run(...segments).segments.map((segment) => segment.english);
+  const flagsOf = (...segments: Segment[]) => run(...segments).flags.map((flag) => `${flag.segment}: ${flag.arabic} = ${flag.english}`);
+
+  // (a) A kept term left bare gets its gloss.
+  const bareArabic = run(prose('العبادة حق لله', 'العبادة is the right of Allah.'));
+  check('a term kept in Arabic script and left bare gets the glossary\'s gloss', bareArabic.segments[0].english, 'العبادة (worship) is the right of Allah.');
+  check('what was added is recorded: the segment, the offset, the text, the entry', bareArabic.added, [{ segment: 0, at: 'العبادة'.length, text: ' (worship)', arabic: 'عبادة' }]);
+  check('a kept term is not flagged', bareArabic.flags, []);
+  const bareLatin = run(prose('الإيمان كلمة للتجربة', 'Īmān is a word for the test.'));
+  check('a term kept in Latin script («īmān (faith)») and left bare gets its parenthesis, whatever its case', bareLatin.segments[0].english, 'Īmān (faith) is a word for the test.');
+  check('…recorded under the entry\'s Arabic', bareLatin.added, [{ segment: 0, at: 'Īmān'.length, text: ' (faith)', arabic: 'إيمان' }]);
+  check('a macron written as a separate mark stays with its letter', english(prose('الإيمان قول', 'īmān is speech.')), ['īmān (faith) is speech.']);
+  check('the gloss goes after a closing quote that touches the term', english(prose('العبادة حق', '"العبادة" is a right.')), ['"العبادة" (worship) is a right.']);
+  // Review of 118: the gloss went in before the last ʿ or ʾ, «rukū (bowing)ʿ».
+  check('a transliteration that ends in ʿ is glossed after it, not inside it', english(prose('الركوع ركن', 'The rukūʿ is a pillar.')), ['The rukūʿ (bowing) is a pillar.']);
+  check('…and one that ends in ʾ, or is typed with apostrophes', [english(prose('الدعاء مسموع', 'The duʿāʾ is heard.'))[0], english(prose('الدعاء مسموع', "The du'a' is heard."))[0]], ['The duʿāʾ (supplication) is heard.', "The du'a' (supplication) is heard."]);
+  check('a kept term written with a tatweel is still the term', [english(prose('العبادة حق', 'The عبـادة is a right.')), flagsOf(prose('العبادة حق', 'The عبـادة is a right.'))], [['The عبـادة (worship) is a right.'], []]);
+  check('a note that says "Gloss when first used: …" gives the gloss, and is not read as a condition', english(prose('قال الله عز وجل', 'Allah عز وجل said.')), ['Allah عز وجل (Mighty and Majestic) said.']);
+  check('a formula whose English is (leave in Arabic) takes its gloss from a note that begins "Gloss …:"', english(prose('قال النووي رحمه الله', 'An-Nawawī رحمه الله said.')), ['An-Nawawī رحمه الله (may Allah have mercy on him) said.']);
+  check('the dual formula is its own entry, not the plural with an alif', english(prose('عن ابن عباس رضي الله عنهما', 'From Ibn ʿAbbās رضي الله عنهما.')), ['From Ibn ʿAbbās رضي الله عنهما (may Allah be pleased with them both).']);
+  check('the on-device model\'s English is treated as a cloud model\'s is', english(prose('العبادة حق', 'العبادة is a right.', 'offline')), ['العبادة (worship) is a right.']);
+  const two = run(prose('الإيمان والعبادة', 'Both īmān and العبادة are meant.'));
+  check('two glosses in one segment', two.segments[0].english, 'Both īmān (faith) and العبادة (worship) are meant.');
+  check('…each recorded where it stands in the finished English', two.added.map((gloss) => two.segments[gloss.segment].english.slice(gloss.at, gloss.at + gloss.text.length)), [' (faith)', ' (worship)']);
+
+  // Once a card, and never doubled.
+  check('only the first bare place on the card is glossed', english(prose('العبادة حق', 'العبادة is a right.'), prose('العبادة واجبة', 'العبادة is due.')), ['العبادة (worship) is a right.', 'العبادة is due.']);
+  for (const [label, text] of [
+    ['followed by its gloss', 'العبادة (worship) is a right.'],
+    ['followed by its gloss after a closing quote', '"العبادة" (worship) is a right.'],
+    ['itself the parenthesis after the English', 'Worship (العبادة) is a right.'],
+    ['with the gloss\'s words beside it', 'العبادة, that is worship, is a right.'],
+  ] as const) {
+    const segment = prose('العبادة حق', text);
+    const result = run(segment);
+    expect(`a term ${label} is left alone`, result.segments[0] === segment && result.added.length === 0, text);
+  }
+  for (const [label, text] of [
+    ['followed by its gloss', 'Īmān (faith) is speech.'],
+    ['itself the parenthesis after the English', 'Faith (īmān) is speech.'],
+  ] as const) {
+    const segment = prose('الإيمان قول', text);
+    expect(`a Latin term ${label} is left alone`, run(segment).segments[0] === segment, text);
+  }
+  // A gloss in the model's own words, where a parenthesis shows it is one.
+  for (const [label, arabic, text] of [
+    ['ending in ʾ and glossed in other words', 'الدعاء مسموع', 'The duʿāʾ (invocation) is heard.'],
+    ['in markdown emphasis and glossed in other words', 'الأدب حسن', 'The *adab* (good manners) is good.'],
+    ['in straight single quotes and glossed in other words', 'العبادة حق', "The 'العبادة' (devotion) is a right."],
+    ['in the middle of a compound', 'الأدب حسن', 'An adab-based view is good.'],
+    // Second review of 118: «عبادة' (worship)s», «adab_ (proper conduct)rule».
+    ['with a possessive on it', 'العبادة حق', "The عبادة's reward is great."],
+    ['with a curly possessive on it', 'العبادة حق', 'The عبادة’s reward is great.'],
+    ['joined to the next word by an underscore', 'الأدب حسن', 'The adab_rule is good.'],
+  ] as const) {
+    const segment = prose(arabic, text);
+    expect(`a term ${label} is left alone`, run(segment).segments[0] === segment, text);
+  }
+  check('a gloss the model gave a Latin term in a segment without its Arabic still counts as the card\'s', english(prose('كلام آخر للتجربة', 'Here īmān (faith) is named.'), prose('الإيمان كلمة', 'And īmān again.')), ['Here īmān (faith) is named.', 'And īmān again.']);
+  check('with only the plural formula in the glossary, the dual is not glossed as the plural', applyGlossary([prose('عن الرجلين رضي الله عنهما', 'From the two men رضي الله عنهما.')], [entry('رضي الله عنهم', 'may Allah be pleased with them')]).segments[0].english, 'From the two men رضي الله عنهما.');
+  check('one Arabic word entered twice: either rendering is the glossary\'s, and no gloss is added', [flagsOf(prose('الدين يسر', 'The religion is ease.')), flagsOf(prose('الدين ثقيل', 'The debt is heavy.')), flagsOf(prose('الدين يسر', 'The creed is ease.')), english(prose('الدين يسر', 'The دين is ease.'))], [[], [], ['0: دين = debt / religion'], ['The دين is ease.']]);
+  check('a gloss anywhere on the card counts: a bare place before it is left', english(prose('العبادة حق', 'العبادة is a right.'), prose('العبادة واجبة', 'العبادة (worship) is due.')), ['العبادة is a right.', 'العبادة (worship) is due.']);
+  check('a term inside a parenthesis gets none of its own', english(prose('العبادة حق', 'It is a right (as العبادة always is).')), ['It is a right (as العبادة always is).']);
+  check('a term inside a longer Arabic quotation is not glossed in the middle of it', english(prose('قالوا العبادة حق لله', 'They said: العبادة حق لله.')), ['They said: العبادة حق لله.']);
+  check('«kufr» inside another entry\'s «dār al-kufr» is that entry\'s', english(prose('صارت دار الكفر', 'It became a dār al-kufr.')), ['It became a dār al-kufr (a land of disbelief).']);
+  check('a Latin term is glossed only beside its own Arabic', english(prose('هذا كلام آخر', 'This īmān is something else.')), ['This īmān is something else.']);
+
+  // What the note does.
+  check('(leave in Arabic) with no gloss in its note: nothing to add', english(prose('قال الله تعالى', 'Allah تعالى said.')), ['Allah تعالى said.']);
+  check('"do not gloss" in the note: nothing is added', english(prose('الجهاد ماض', 'الجهاد continues.')), ['الجهاد continues.']);
+  check('a note that makes the rendering depend on the sense: no gloss…', english(prose('الإسلام دين', 'الإسلام is a religion.')), ['الإسلام is a religion.']);
+  check('…and no flag', flagsOf(prose('الإسلام دين', 'Islam is a religion.')), []);
+
+  // (b) Another rendering is flagged, and the English is left as written.
+  const other = prose('النية شرط', 'The purpose is a condition.');
+  const flagged = run(other);
+  check('another rendering is flagged: which term, what the glossary gives', flagged.flags, [{ segment: 0, arabic: 'نية', english: 'intention' }]);
+  expect('…and the segment is the model\'s own object, not rewritten', flagged.segments[0] === other && flagged.added.length === 0);
+  check('the glossary\'s rendering, a plural of it or another case: no flag', flagsOf(prose('النية شرط', 'Intentions are a condition.')), []);
+  check('the kept term in Arabic script is not another rendering', flagsOf(prose('النية شرط', 'The نية is a condition.')), []);
+  check('the gloss alone («faith» for «īmān (faith)») is the glossary\'s wording: no flag', flagsOf(prose('الإيمان قول', 'Faith is speech.')), []);
+  check('a leading article is not part of the rendering', flagsOf(prose('الجوارح تعمل', 'His limbs act.')), []);
+  check('either of two alternatives («aim, intent») is the rendering', flagsOf(prose('القصد معتبر', 'The intent counts.')), []);
+  check('(leave in Arabic) rendered in English is flagged', flagsOf(prose('قال الله تعالى', 'Allah, the Exalted, said.')), ['0: تعالى = (leave in Arabic)']);
+  check('a formula takes its words before a one-word entry inside it', flagsOf(prose('قال عليه الصلاة والسلام', 'He, peace be upon him, said.')), []);
+  check('a flag names the segment it is in', flagsOf(prose('العبادة حق', 'العبادة (worship) is a right.'), prose('النية شرط', 'The purpose is a condition.')), ['1: نية = intention']);
+
+  // Whole words.
+  check('a term inside a longer word («بر» in «برهان») is not found in the Arabic', flagsOf(prose('البرهان واضح', 'The proof is clear.')), []);
+  check('…where the word itself is', flagsOf(prose('البر واضح', 'Goodness is clear.')), ['0: بر = righteousness']);
+  check('a longer word kept in the English («برهان») is not the term', english(prose('البرهان واضح', 'The برهان is clear.')), ['The برهان is clear.']);
+  check('a longer Latin word («īmānī») is not the term', english(prose('الإيمان قول', 'The īmānī view is this.')), ['The īmānī view is this.']);
+  check('«عباده» (His servants) is not «عبادة»', flagsOf(prose('يحب الله عباده', 'Allah loves His servants.')), []);
+
+  // Scripture is never model text and is never rewritten.
+  // A stand-in for a verse segment: invented words, and no reference, so it is not mistaken for one.
+  const verse: Segment = { type: 'quran', arabic: 'العبادة والنية', english: 'العبادة and the purpose', source: 'quran.com' };
+  const hadith: Segment = { type: 'hadith', arabic: 'إنما النية والعبادة', english: 'The purpose, and العبادة and īmān', source: 'sunnah.com' };
+  const hadithNoEnglish: Segment = { type: 'hadith', arabic: 'النية والعبادة', english: '' };
+  const hadithUnsourced: Segment = { type: 'hadith', arabic: 'النية والعبادة', english: 'The purpose and العبادة' };
+  const takhrij = prose('رواه النية', 'Narrated by العبادة', 'takhrij-table');
+  const fromJson = prose('النية والعبادة', 'The purpose and العبادة', 'hadith-json');
+  const scripture = [verse, hadith, hadithNoEnglish, hadithUnsourced, takhrij, fromJson];
+  const untouched = applyGlossary(scripture, glossary);
+  expect('a verse, a ḥadīth (with or without a source) and English from a published source or the takhrīj table come back as the same objects', untouched.segments.every((segment, index) => segment === scripture[index]));
+  check('…with nothing added and nothing flagged, though each holds a bare term and another rendering', [untouched.added, untouched.flags], [[], []]);
+  const mixed = run(verse, prose('العبادة حق', 'العبادة is a right.'), hadith);
+  expect('beside a model segment that is glossed, the verse and the ḥadīth are still the same objects', mixed.segments[0] === verse && mixed.segments[2] === hadith && mixed.added.length === 1 && mixed.added[0].segment === 1);
+  expect('a gloss inside a verse does not count as the card\'s gloss: the model\'s segment still gets one', run({ ...verse, english: 'العبادة (worship)' }, prose('العبادة حق', 'العبادة is a right.')).added.length === 1);
+
+  // Nothing to do, and running it again.
+  const plain = [prose('هذا كلام', 'This is speech.')];
+  expect('a card the pass has nothing to do to gets its own array back', applyGlossary(plain, glossary).segments === plain && applyGlossary(plain, []).segments === plain);
+  const card = [
+    prose('الإيمان والعبادة والنية', 'Both īmān and العبادة need a purpose.'),
+    verse,
+    prose('قال النووي رحمه الله تعالى', 'An-Nawawī رحمه الله said, and العبادة again.'),
+    hadith,
+    prose('البر والقصد', 'Goodness and the goal.', 'offline'),
+  ];
+  const once = applyGlossary(card, glossary);
+  const twice = applyGlossary(once.segments, glossary);
+  check('the first run adds and flags', [once.added.length, once.flags.length], [3, 4]);
+  expect('a second run over the result changes no segment', twice.segments.every((segment, index) => segment === once.segments[index]));
+  check('…adds nothing more', twice.added, []);
+  check('…and raises the same flags', twice.flags, once.flags);
+  // Review of 118: a gloss added for one term pushed another term's own
+  // gloss words past the "nearby" distance, and the second run then added one.
+  const pushed = [prose('الأدب في كل عبادة', 'The adab found in each عبادة a seeker does is proper conduct.')];
+  const pushedOnce = applyGlossary(pushed, glossary);
+  const pushedTwice = applyGlossary(pushedOnce.segments, glossary);
+  check('a gloss added for one term does not move another term\'s nearby gloss out of reach', [pushedOnce.segments[0].english, pushedTwice.added, pushedTwice.segments[0] === pushedOnce.segments[0]], ['The adab found in each عبادة (worship) a seeker does is proper conduct.', [], true]);
+  // Second review: at the very edge of the distance the added gloss's own
+  // leading space still counted, and filler of 28 or 29 letters broke it.
+  for (const filler of [27, 28, 29, 30]) {
+    const edge = [prose('الأدب مع العبادة', `Proper conduct, with عبادة ${'z'.repeat(filler)} is adab.`)];
+    const edgeOnce = applyGlossary(edge, glossary);
+    const edgeTwice = applyGlossary(edgeOnce.segments, glossary);
+    expect(`…nor at the edge of the distance (${filler} letters between)`, edgeTwice.added.length === 0 && edgeTwice.segments[0] === edgeOnce.segments[0], edgeOnce.segments[0].english);
+  }
+
+  // The app lists the glossary by when an entry was added, a backup by id.
+  const reversed = applyGlossary(card, [...glossary].reverse());
+  check('the order the glossary is listed in changes nothing', [reversed.segments.map((segment) => segment.english), reversed.added, reversed.flags], [once.segments.map((segment) => segment.english), once.added, once.flags]);
+  const sameButNote = [entry('حكمة', 'wisdom', 'do not gloss'), { ...entry('حكمة', 'wisdom'), id: 'g-حكمة-2' }];
+  const kept = [prose('الحكمة ضالة', 'The حكمة is sought.')];
+  check('…nor does it for two entries that differ only in their note', [applyGlossary(kept, sameButNote).added, applyGlossary(kept, [...sameButNote].reverse()).added], [[], []]);
+  const glyph = [
+    entry('ﷺ', '(leave as ﷺ)', 'Keep the glyph'),
+    entry('صلى الله عليه وسلم', 'may Allah send prayers and peace upon him', 'Only when written out in full in the source'),
+  ];
+  const writtenOut = [prose('قال صلى الله عليه وسلم', 'He, peace be upon him, said.')];
+  check('«ﷺ» and the formula written out are one term, the written entry\'s, whichever is listed first', [applyGlossary(writtenOut, glyph).flags, applyGlossary(writtenOut, [...glyph].reverse()).flags], [[], []]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

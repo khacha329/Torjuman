@@ -8,6 +8,12 @@
 //                                      to see which cards, and send nothing)
 //   npm run repro:compare              measure what has been run so far and
 //                                      write local-data/results/comparison.html
+//   npm run repro:compare -- glossary  the glossary and rule 5 counts before
+//                                      and after the app's own glossary pass
+//                                      (translation/glossaryPass.ts) is applied
+//                                      to the stored cards of both versions;
+//                                      no provider call, and it writes only
+//                                      local-data/results/comparison-glossary.json
 //
 // Why it exists. The owner's cards were made with Claude Sonnet, which is paid
 // for; Gemini Flash-Lite is free. Whether the free model is good enough for
@@ -82,8 +88,8 @@ import {
 const args = process.argv.slice(2);
 const command = args[0] && !args[0].startsWith('--') ? args[0] : 'report';
 const valueOf = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
-if (!['cases', 'judge', 'report'].includes(command)) {
-  console.log(`Unknown command '${command}'. Use cases, judge or nothing (the report).`);
+if (!['cases', 'judge', 'report', 'glossary'].includes(command)) {
+  console.log(`Unknown command '${command}'. Use cases, judge, glossary or nothing (the report).`);
   process.exit(2);
 }
 
@@ -129,6 +135,9 @@ const server = await startVite({ listen: false });
 const arabic = await server.ssrLoadModule('/src/lib/arabic.ts');
 const coverage = await server.ssrLoadModule('/src/translation/coverage.ts');
 const models = await server.ssrLoadModule('/src/translation/models.ts');
+// The pass the app runs on a finished card, for `glossary` below. The counts
+// it is judged by (`measure`) stay this file's own code, not the pass's.
+const glossaryPass = await server.ssrLoadModule('/src/translation/glossaryPass.ts');
 
 const shamelaIdOf = (bookId) => Number(/(\d+)$/.exec(bookId)?.[1] ?? NaN);
 const bookPathOf = (shamelaId) => data.books.find((path) => basename(path).startsWith(`${shamelaId} `)) ?? null;
@@ -1071,12 +1080,132 @@ ${rows.map((row, index) => rowHtml(row, index, notes.get(row.card.id), pageLabel
   console.log(`Report: ${reportPath}`);
 }
 
+// ------------------------------------------- the app's glossary pass, measured
+
+/**
+ * The glossary and rule 5 counts of both versions of every compared card,
+ * before and after the app's glossary pass is applied to the stored segments.
+ *
+ * Nothing is sent anywhere and no stored result is changed: the pass is a
+ * pure function, run here on a copy. It is what a card made today has done to
+ * it (ui/reader/translationSteps.ts `withGlossaryPass`), so the "after"
+ * columns are what the same answers would look like on a card made now, and
+ * the owner's column is what the pass would do to answers like his cards'.
+ */
+function measureGlossaryPass() {
+  const { rows, notRun, skipped } = measureAll();
+  if (rows.length === 0) {
+    console.log(`No results in ${outDir} yet.`);
+    process.exitCode = 2;
+    return;
+  }
+  const passed = (version) => {
+    const result = glossaryPass.applyGlossary(version.segments, backup.glossary ?? []);
+    return { version: { ...version, segments: result.segments }, added: result.added, flags: result.flags };
+  };
+  const cards = rows.map((row) => {
+    const old = passed(row.old);
+    const fresh = passed(row.fresh);
+    return {
+      row,
+      whole: !row.oldMeasures.failed && !row.freshMeasures.failed,
+      old: { before: row.oldMeasures, after: measure(old.version, row.card.sourceText), added: old.added, flags: old.flags, segments: old.version.segments },
+      fresh: { before: row.freshMeasures, after: measure(fresh.version, row.card.sourceText), added: fresh.added, flags: fresh.flags, segments: fresh.version.segments },
+    };
+  });
+
+  const totals = (list, who, when) => {
+    const pick = (read) => sum(list.map((entry) => read(entry[who][when])));
+    return {
+      found: pick((m) => m.glossary.found),
+      asGlossary: pick((m) => m.glossary.exact + m.glossary.close),
+      exactly: pick((m) => m.glossary.exact),
+      kept: pick((m) => m.arabicKept.terms),
+      glossed: pick((m) => m.arabicKept.glossed),
+      aside: pick((m) => m.arabicKept.aside),
+      bare: pick((m) => m.arabicKept.bare),
+    };
+  };
+  // Whether a gloss was added after Arabic script, which the rule 5 count
+  // sees, or after a transliteration, which it does not.
+  const afterArabic = (entry, who, gloss) => /\p{Script=Arabic}/u.test(entry[who].segments[gloss.segment].english.slice(Math.max(0, gloss.at - 3), gloss.at));
+  const did = (list, who) => ({
+    glossesAdded: sum(list.map((entry) => entry[who].added.length)),
+    afterArabic: sum(list.map((entry) => entry[who].added.filter((gloss) => afterArabic(entry, who, gloss)).length)),
+    cardsWithGloss: list.filter((entry) => entry[who].added.length > 0).length,
+    flags: sum(list.map((entry) => entry[who].flags.length)),
+    cardsWithFlag: list.filter((entry) => entry[who].flags.length > 0).length,
+  });
+  const tally = (list, who, what) => {
+    const counts = new Map();
+    for (const entry of list) for (const item of entry[who][what]) counts.set(item.arabic, (counts.get(item.arabic) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([arabic, count]) => ({ arabic, count }));
+  };
+
+  const whole = cards.filter((entry) => entry.whole);
+  const summary = {};
+  for (const [name, list] of [['all', cards], ['wholeInBoth', whole]]) {
+    summary[name] = { cards: list.length };
+    for (const [who, label] of [['old', 'yourCards'], ['fresh', 'gemini']]) {
+      summary[name][label] = { before: totals(list, who, 'before'), after: totals(list, who, 'after'), pass: did(list, who) };
+    }
+  }
+
+  const line = (label, values) => console.log(`  ${label.padEnd(40)}${values.map((value) => String(value).padStart(9)).join('')}`);
+  for (const [name, title] of [['wholeInBoth', `the ${whole.length} cards whole in both versions (the report's rows)`], ['all', `all ${cards.length} cards`]]) {
+    const yours = summary[name].yourCards;
+    const gemini = summary[name].gemini;
+    console.log(`\nGlossary pass, ${title}:`);
+    line('', ['yours', 'after', 'Gemini', 'after']);
+    const row = (label, read) => line(label, [read(yours.before), read(yours.after), read(gemini.before), read(gemini.after)]);
+    row('glossary terms found', (t) => t.found);
+    row('  rendered as the glossary says', (t) => t.asGlossary);
+    row('  exactly as written', (t) => t.exactly);
+    row('Arabic terms kept in the English', (t) => t.kept);
+    row('  followed by a gloss', (t) => t.glossed);
+    row('  in parentheses after the English', (t) => t.aside);
+    row('  with neither', (t) => t.bare);
+    line('glosses the pass added', ['', yours.pass.glossesAdded, '', gemini.pass.glossesAdded]);
+    line('  after Arabic script', ['', yours.pass.afterArabic, '', gemini.pass.afterArabic]);
+    line('  cards given one', ['', yours.pass.cardsWithGloss, '', gemini.pass.cardsWithGloss]);
+    line('flags the pass raised', ['', yours.pass.flags, '', gemini.pass.flags]);
+    line('  cards with one', ['', yours.pass.cardsWithFlag, '', gemini.pass.cardsWithFlag]);
+  }
+
+  const context = (entry, who, gloss) => {
+    const english = entry[who].segments[gloss.segment].english;
+    return english.slice(Math.max(0, gloss.at - 40), gloss.at + gloss.text.length + 20);
+  };
+  const path = join(dataDir, 'results', 'comparison-glossary.json');
+  const keys = loadKeys(process.env.REPRO_KEYS || data.keys);
+  writeFileSync(path, redactor(keys)(JSON.stringify({
+    note: 'Written by `npm run repro:compare -- glossary`: the glossary and rule 5 counts of the comparison before and after translation/glossaryPass.ts is applied to the stored cards. No provider was called and no stored result was changed.',
+    backup: basename(data.backup),
+    notRun,
+    skipped: skipped.length,
+    summary,
+    glossesByTerm: { yourCards: tally(cards, 'old', 'added'), gemini: tally(cards, 'fresh', 'added') },
+    flagsByTerm: { yourCards: tally(cards, 'old', 'flags'), gemini: tally(cards, 'fresh', 'flags') },
+    cards: cards.map((entry) => ({
+      cardId: entry.row.card.id,
+      wholeInBoth: entry.whole,
+      yourCard: { added: entry.old.added.map((gloss) => ({ ...gloss, where: context(entry, 'old', gloss) })), flags: entry.old.flags },
+      gemini: { added: entry.fresh.added.map((gloss) => ({ ...gloss, where: context(entry, 'fresh', gloss) })), flags: entry.fresh.flags },
+    })),
+  }, null, 2)));
+  for (const value of Object.values(keys.values)) {
+    if (readFileSync(path, 'utf8').includes(value)) throw new Error(`an API key is in ${path}. Delete that file; this is a harness bug.`);
+  }
+  console.log(`\nWritten: ${path}`);
+}
+
 // ----------------------------------------------------------------- the run
 
 // Last in the file: the functions above read constants declared between them.
 try {
   if (command === 'cases') await writeCases();
   else if (command === 'judge') await runJudge();
+  else if (command === 'glossary') measureGlossaryPass();
   else await writeReport();
 } finally {
   await server.close();

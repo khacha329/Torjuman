@@ -57,6 +57,13 @@
 // (`piecesSent`). The other groups' canned answers still echo `arabic`, which
 // the parser still reads, so their cards are the cards they were.
 //
+// A group for each cloud provider, "the glossary pass", was added with
+// FOUND_ISSUES 118: three glossary entries written for this check, and a
+// canned reply that leaves one kept term bare in Latin script and one in
+// Arabic script and renders the third otherwise than the glossary. The stored
+// card has the two glosses added and one flag, the screen says so under the
+// segment, and the added glosses are asserted to be the marked ones.
+//
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
 // gives back the same text, otherwise the text itself); the `cards` store's
@@ -1319,6 +1326,56 @@ async function photograph(page, cardId, name) {
   await sleep(600);
 }
 
+// FOUND_ISSUES 118, the glossary pass (translation/glossaryPass.ts). Three
+// entries over words of block 3, synthetic like the block: one whose English
+// keeps the term with a gloss, one kept in Arabic script, one plain rendering.
+const GLOSSARY_ROWS = [
+  { id: 'p-gloss-bayan', arabic: 'بيان', english: 'bayān (clarification)', note: null, addedAt: FIXED_NOW },
+  { id: 'p-gloss-kitab', arabic: 'كتاب', english: 'book', note: 'Keep Arabic + gloss', addedAt: FIXED_NOW },
+  { id: 'p-gloss-qawl', arabic: 'قول', english: 'statement', note: null, addedAt: FIXED_NOW },
+];
+// The reply: «bayān» with no gloss, «كتاب» kept with none, and «القول» as
+// "saying" where the glossary has "statement".
+const GLOSSARY_REPLY = 'The third: in it is a bayān of the earlier saying, and it is not from a real كتاب.';
+const GLOSSARY_STORED = 'The third: in it is a bayān (clarification) of the earlier saying, and it is not from a real كتاب (book).';
+function glossaryGroup(provider) {
+  return async (scenario, { page, nextLoad }) => {
+    const id = `glossary-${provider}`;
+    await scenario(id, 'three glossary entries written and the reader reloaded; block 3 → Translate, answered with one kept term bare in Latin script, one bare in Arabic script, and a third term rendered otherwise: the stored card has both glosses added (glossesAdded) and one flag (glossaryFlags), and the card says so under the segment', async (p) => {
+      await writeRows(page, { glossary: GLOSSARY_ROWS });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await sleep(500);
+      await select(page, ...wholeBlock(2));
+      await railTranslate(page).click();
+      const held = await p.request('the translation');
+      const segments = [prose(TEXTS[2], GLOSSARY_REPLY)];
+      await held.respond(provider === 'anthropic'
+        ? emitTool(segments, { input: 1300, output: 280, cacheRead: 0, cacheWrite: 1100 })
+        : answer(segments, { prompt: 700, candidates: 64 }));
+      const cards = await untilCards(page, 'the card', (rows) => rows.some((row) => row.status === 'complete'));
+      const made = cards.find((row) => row.status === 'complete');
+      // Asserted on every run, not only recorded: the model's wording is
+      // otherwise untouched, the two glosses are where the record says, the
+      // one flag is the term rendered otherwise, and the card marks exactly
+      // the added words.
+      if (made.segments[0].english !== GLOSSARY_STORED) harnessFail(id, `the stored English is not the reply with its two glosses: ${made.segments[0].english}`);
+      const added = (made.glossesAdded ?? []).map((gloss) => `${gloss.arabic}${gloss.text}@${gloss.at}`);
+      const expected = [`بيان (clarification)@${GLOSSARY_STORED.indexOf(' (clarification)')}`, `كتاب (book)@${GLOSSARY_STORED.indexOf(' (book)')}`];
+      if (JSON.stringify(added) !== JSON.stringify(expected)) harnessFail(id, `glossesAdded is ${JSON.stringify(added)}`);
+      const flags = (made.glossaryFlags ?? []).map((flag) => `${flag.segment}: ${flag.arabic} = ${flag.english}`);
+      if (JSON.stringify(flags) !== JSON.stringify(['0: قول = statement'])) harnessFail(id, `glossaryFlags is ${JSON.stringify(flags)}`);
+      // The card row is written before the panel has drawn it: wait for the
+      // drawn card (its flag line), then read what it marks.
+      await within(10_000, 'the card drawn with its flag line', card(page, made.id).getByText('Not in this English').waitFor());
+      const marked = await card(page, made.id).locator('[data-gloss-added]').allInnerTexts();
+      if (JSON.stringify(marked) !== JSON.stringify(['(clarification)', '(book)'])) harnessFail(id, `the card marks ${JSON.stringify(marked)} as added`);
+      await photograph(page, made.id, id);
+    });
+  };
+}
+
 async function stopsGroup(scenario, { page }) {
   await scenario('recitation-halves', 'block 10 → Translate, answered "[ {" with finishReason RECITATION: the passage is sent again in two halves, one request each, and the card is the two halves\' segments', async (p) => {
     await select(page, ...wholeBlock(9));
@@ -1449,6 +1506,11 @@ try {
     profile: { id: 'profile-p-check-offline', name: 'P: on device', providerId: 'offline', model: 'opus-mt-ar-en' },
   }, offlineGroup));
   groups.push(await group(browser, base, 'how a Gemini reply ends', { keys: ['gemini'] }, stopsGroup));
+  groups.push(await group(browser, base, 'the glossary pass, Gemini', { keys: ['gemini'] }, glossaryGroup('gemini')));
+  groups.push(await group(browser, base, 'the glossary pass, Claude', {
+    keys: ['anthropic'],
+    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
+  }, glossaryGroup('anthropic')));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

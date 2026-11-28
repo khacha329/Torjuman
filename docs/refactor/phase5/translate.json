@@ -846,7 +846,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             }
           ],
           "screen": {
@@ -859,7 +866,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               }
             ],
             "rail": null
@@ -1069,7 +1076,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -1120,7 +1134,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -1334,7 +1348,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -1408,7 +1429,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -1626,7 +1647,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -1723,7 +1751,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -2044,7 +2072,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -2166,7 +2201,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -2392,7 +2427,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -2537,7 +2579,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -2767,7 +2809,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -2926,7 +2975,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -3056,7 +3105,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -3217,7 +3273,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -3560,7 +3616,7 @@
                 },
                 {
                   "id": "card_mwkgrdxc001c7d",
-                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgrdxc0021cc8",
@@ -3598,7 +3654,7 @@
                 },
                 {
                   "id": "card_mwkgrdxc001c7d",
-                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgrdxc0021cc8",
@@ -3640,7 +3696,7 @@
                 },
                 {
                   "id": "card_mwkgrdxc001c7d",
-                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgrdxc0021cc8",
@@ -3686,7 +3742,7 @@
                 },
                 {
                   "id": "card_mwkgrdxc001c7d",
-                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgrdxc0021cc8",
@@ -3702,7 +3758,7 @@
                 },
                 {
                   "id": "card_mwkgrdxc009tv0",
-                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgrdxc00a1cu0",
@@ -3823,7 +3879,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -4044,7 +4107,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc00a1cu0",
@@ -4082,7 +4152,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -4098,7 +4168,7 @@
               },
               {
                 "id": "card_mwkgrdxc009tv0",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc00a1cu0",
@@ -4324,7 +4394,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -4545,7 +4622,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc00b164r",
@@ -4582,7 +4666,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             }
           ],
           "screen": {
@@ -4597,7 +4688,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -4613,11 +4704,11 @@
               },
               {
                 "id": "card_mwkgrdxc009tv0",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc00b164r",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nThe second commentary: translated after the failure.\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nThe second commentary: translated after the failure.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc00496c",
@@ -5136,7 +5227,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc0021cc8",
@@ -5357,7 +5455,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc00b164r",
@@ -5394,7 +5499,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             },
             {
               "id": "card_mwkgrdxc00c1dnx",
@@ -5436,7 +5548,14 @@
               },
               "costUsd": null,
               "coverage": 1,
-              "reachedEnd": true
+              "reachedEnd": true,
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "تجريبي",
+                  "english": "for testing"
+                }
+              ]
             }
           ],
           "screen": {
@@ -5451,7 +5570,7 @@
               },
               {
                 "id": "card_mwkgrdxc001c7d",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA fourth placeholder translation: the first test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc0021cc8",
@@ -5467,11 +5586,11 @@
               },
               {
                 "id": "card_mwkgrdxc009tv0",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nThe first commentary: a test sentence, not from a real book.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc00b164r",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nThe second commentary: translated after the failure.\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nThe second commentary: translated after the failure.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               },
               {
                 "id": "card_mwkgrdxc00496c",
@@ -5487,7 +5606,7 @@
               },
               {
                 "id": "card_mwkgrdxc00c1dnx",
-                "text": "▾\nGemini · Flash 3.8\nfree tier\nFlash Lite 3.5 was busy, so Flash 3.8 answered.\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n\nThe twelfth: answered by the fallback model.\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash 3.8\nfree tier\nFlash Lite 3.5 was busy, so Flash 3.8 answered.\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n\nThe twelfth: answered by the fallback model.\n\nGlossary: تجريبي = for testing. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               }
             ],
             "rail": null
@@ -17459,6 +17578,385 @@
               {
                 "id": "card_mwkgq3mo0071146",
                 "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n\nThe model stopped early\n\nGemini stopped for a reason it did not give (OTHER).\n\nFinish reason: OTHER\n\nRetry\nWhat the model did return — kept so this response is not wasted\n[ {\nRetranslate ▾\nCopy English\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "the glossary pass, Gemini",
+      "scenarios": [
+        {
+          "id": "glossary-gemini",
+          "through": "three glossary entries written and the reader reloaded; block 3 → Translate, answered with one kept term bare in Latin script, one bare in Arabic script, and a third term rendered otherwise: the stored card has both glosses added (glossesAdded) and one flag (glossaryFlags), and the card says so under the segment",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\nRender these terms exactly as given wherever they appear:\n\nبيان = bayān (clarification)\nكتاب = book  [Keep Arabic + gloss]\nقول = statement"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الثالثة:\n[2] وفيه بيان لما سبق من القول،\n[3] وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgrdxc001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:2",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 63,
+              "sourceText": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
+                  "english": "The third: in it is a bayān (clarification) of the earlier saying, and it is not from a real كتاب (book).",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "8e5d15b62c61442b",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906120000,
+              "collapsed": false,
+              "cacheKey": "ae74b46c872b02436c5c31d7da7768bfeaee81fea3c65bec3907330f74a682cf",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 700,
+                "outputTokens": 64,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true,
+              "glossesAdded": [
+                {
+                  "segment": 0,
+                  "at": 27,
+                  "text": " (clarification)",
+                  "arabic": "بيان"
+                },
+                {
+                  "segment": 0,
+                  "at": 97,
+                  "text": " (book)",
+                  "arabic": "كتاب"
+                }
+              ],
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "قول",
+                  "english": "statement"
+                }
+              ]
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "panel": [
+              {
+                "id": "card_mwkgrdxc001c7d",
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n\nThe third: in it is a bayān (clarification) of the earlier saying, and it is not from a real كتاب (book).\n\nGlosses added from the glossary: (clarification) for بيان; (book) for كتاب.\n\nGlossary: قول = statement. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "the glossary pass, Claude",
+      "scenarios": [
+        {
+          "id": "glossary-anthropic",
+          "through": "three glossary entries written and the reader reloaded; block 3 → Translate, answered with one kept term bare in Latin script, one bare in Arabic script, and a third term rendered otherwise: the stored card has both glosses added (glossesAdded) and one flag (glossaryFlags), and the card says so under the segment",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://api.anthropic.com/v1/messages",
+              "headers": {
+                "accept": "application/json",
+                "accept-language": "en-US",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-api-key": "(the fake key: asserted here, and nowhere else)",
+                "x-stainless-arch": "(platform, masked)",
+                "x-stainless-helper-method": "stream",
+                "x-stainless-lang": "js",
+                "x-stainless-os": "(platform, masked)",
+                "x-stainless-package-version": "0.120.0",
+                "x-stainless-retry-count": "0",
+                "x-stainless-runtime": "(platform, masked)",
+                "x-stainless-runtime-version": "(platform, masked)",
+                "x-stainless-timeout": "600"
+              },
+              "body": {
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 18048,
+                "system": [
+                  {
+                    "type": "text",
+                    "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\nRender these terms exactly as given wherever they appear:\n\nبيان = bayān (clarification)\nكتاب = book  [Keep Arabic + gloss]\nقول = statement\n\nGive your answer by calling the emit_translation tool, exactly once. Do not write the answer as text.",
+                    "cache_control": {
+                      "type": "ephemeral",
+                      "ttl": "1h"
+                    }
+                  }
+                ],
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                  }
+                ],
+                "tools": [
+                  {
+                    "name": "emit_translation",
+                    "description": "Return the translated segments.",
+                    "strict": true,
+                    "input_schema": {
+                      "type": "object",
+                      "properties": {
+                        "segments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "quran",
+                                  "hadith",
+                                  "poetry",
+                                  "prose"
+                                ],
+                                "description": "What kind of material this segment is."
+                              },
+                              "arabic": {
+                                "type": "string",
+                                "description": "The Arabic of this segment."
+                              },
+                              "english": {
+                                "type": "string",
+                                "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                              },
+                              "reference": {
+                                "type": "string",
+                                "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                              },
+                              "note": {
+                                "type": "string",
+                                "description": "Ambiguity, or a note that a poem was summarised."
+                              },
+                              "uncertainTerms": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Arabic terms that look like glossary candidates but are not in it."
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "arabic",
+                              "english"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "segments"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                ],
+                "tool_choice": {
+                  "type": "auto"
+                },
+                "stream": true
+              }
+            }
+          ],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgrdxc001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:2",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 63,
+              "sourceText": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
+                  "english": "The third: in it is a bayān (clarification) of the earlier saying, and it is not from a real كتاب (book).",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-p-check-claude",
+              "promptVersion": 1,
+              "glossaryHash": "8e5d15b62c61442b",
+              "providerId": "anthropic",
+              "model": "claude-sonnet-5-5",
+              "createdAt": 1794906120000,
+              "collapsed": false,
+              "cacheKey": "f1c6e7c78849249a1790000c27faf3a248ea6cb8191ca77a087dcdc31c35c7c9",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 1300,
+                "outputTokens": 280,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 1100
+              },
+              "costUsd": 0.0098,
+              "coverage": 1,
+              "reachedEnd": true,
+              "glossesAdded": [
+                {
+                  "segment": 0,
+                  "at": 27,
+                  "text": " (clarification)",
+                  "arabic": "بيان"
+                },
+                {
+                  "segment": 0,
+                  "at": 97,
+                  "text": " (book)",
+                  "arabic": "كتاب"
+                }
+              ],
+              "glossaryFlags": [
+                {
+                  "segment": 0,
+                  "arabic": "قول",
+                  "english": "statement"
+                }
+              ]
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n1 translation\nClaude: 1 · $0.0098",
+            "panel": [
+              {
+                "id": "card_mwkgrdxc001c7d",
+                "text": "▾\nClaude · Sonnet 5.5\n$0.0098\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n\nThe third: in it is a bayān (clarification) of the earlier saying, and it is not from a real كتاب (book).\n\nGlosses added from the glossary: (clarification) for بيان; (book) for كتاب.\n\nGlossary: قول = statement. Not in this English.\n\nRetranslate ▾\nCopy English\nDelete"
               }
             ],
             "rail": null

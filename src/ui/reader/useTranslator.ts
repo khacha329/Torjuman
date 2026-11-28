@@ -37,6 +37,7 @@ import {
   samePassage,
   standalonePassage,
   translationRequestFor,
+  withGlossaryPass,
   withoutStream,
 } from './translationSteps';
 
@@ -495,7 +496,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
 
       try {
         if (offline) {
-          const finished = await runOffline(card, useModel);
+          // The glossary pass, as on the cloud path below.
+          const finished = withGlossaryPass(await runOffline(card, useModel), glossary);
           await storage.putCard(finished);
           upsert(finished);
           await dropSuperseded(finished, replaces);
@@ -532,7 +534,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         // is indistinguishable from a complete one at every other layer.
         const coverage = coverageOf(anchor.sourceText, result.segments);
 
-        const finished: TranslationCard = {
+        // The glossary, applied by the app to the model's own segments once
+        // the verses and ḥadīth are in (translation/glossaryPass.ts): the
+        // last step before the card is stored, for every provider.
+        const finished: TranslationCard = withGlossaryPass({
           ...card,
           providerId: outcome.providerId,
           model: outcome.model,
@@ -574,7 +579,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
               .then((book) => (book ? hadithScopeFor(book) : null))
               .catch(() => null),
           }),
-        };
+        }, glossary);
 
         await storage.putCard(finished);
         upsert(finished);
