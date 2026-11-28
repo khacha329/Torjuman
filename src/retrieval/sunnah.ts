@@ -85,6 +85,39 @@ const COLLECTION_SLUGS: Record<string, string> = {
   ahmad: 'ahmad',
 };
 
+/**
+ * A collection's name, as `COLLECTION_SLUGS` knows it, directly before a
+ * number, anywhere in a folded part of a reference: for a citation with prose
+ * around it (FOUND_ISSUES 124).
+ *
+ * Measured on the owner's cards (2026-11-28): of 75 ḥadīth segments in the
+ * harness's 32 cards, 44 carried a citation the anchored pattern in
+ * `parseHadithReferences` did not read (10 of them none at all), because of a parenthesis after the
+ * number («Ṣaḥīḥ Muslim 2680 (narrated by Anas)»), a «cf.» before the name,
+ * or a sentence around both. The second collection of a pair was then never
+ * searched first, a short quotation was never looked for near its number, and
+ * where nothing was read at all the card said a sunnah.com key was needed.
+ *
+ * It is as strict as the anchored pattern about what a number is: the name
+ * and the number are adjacent (only «:», «#», «no.», «number» or «hadith»
+ * between), the number is not part of a range, a volume and page, a
+ * thousands group or a lettered number («2201–2202», «1/9», «6,406»,
+ * «2144a» name nothing, as before), and a name that is the end of a person's
+ * («Anas ibn Mālik 12») is not a collection. Longer names are tried first,
+ * so «abu dawud 4031» is not read as some «dawud». A reference is still only
+ * a candidate: the imported English is shown when the text agrees
+ * (retrieval/enrich.ts), and sunnah.com's, fetched by number alone, only
+ * with a key (FOUND_ISSUES 116).
+ */
+const NAME_THEN_NUMBER = new RegExp(
+  '(?<![a-z0-9])(?<!\\b(?:ibn|bin|bint|abu|abi|b\\.) )(' +
+    Object.keys(COLLECTION_SLUGS)
+      .sort((a, b) => b.length - a.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|') +
+    ')\\s*(?:[:#]|\\bno\\.?|\\bnumber\\b|\\bhadith\\b)?\\s*(\\d+)(?![\\da-z])(?!\\s*[-/,]\\s*\\d)',
+);
+
 /** Collections recognised in references but never fetched from sunnah.com (see `fetchHadith`). */
 export const SUNNAH_COM_SKIPPED: ReadonlySet<string> = new Set(['malik', 'ahmad']);
 
@@ -108,6 +141,11 @@ export function parseHadithReference(raw: string): HadithReference | null {
  * return null, and with it both the sunnah.com and the hadith-json lookups were
  * never tried. So: split on the separators a citation list uses, fold the
  * transliteration to plain ASCII, and accept "no." or "#" before the number.
+ *
+ * A part that is not a bare citation is searched for one (`NAME_THEN_NUMBER`,
+ * FOUND_ISSUES 124): the model also writes "Ṣaḥīḥ Muslim 2144 (the ḥadīth of
+ * Anas …)", "cf. al-Bukhārī 2966" and "Part of the ḥadīth of … (Ṣaḥīḥ
+ * al-Bukhārī 7". Until then such a part named nothing.
  */
 export function parseHadithReferences(raw: string): HadithReference[] {
   const out: HadithReference[] = [];
@@ -117,9 +155,14 @@ export function parseHadithReferences(raw: string): HadithReference[] {
   // (review of 87f2a5e). Such a reference parses to nothing, as it always did.
   for (const part of raw.split(/[;؛،]|,(?!\s*\d)|\/(?!\s*\d)|\band\b/u)) {
     const text = asciiFold(part);
-    const match = /^([a-z0-9' -]+?)\s*(?:[:#]|\bno\.?|\bnumber\b|\bhadith\b)?\s*(\d+)$/.exec(text);
+    let match: readonly string[] | null = /^([a-z0-9' -]+?)\s*(?:[:#]|\bno\.?|\bnumber\b|\bhadith\b)?\s*(\d+)$/.exec(text);
+    let slug = match ? COLLECTION_SLUGS[match[1].replace(/\s+/g, ' ').trim()] : undefined;
+    if (!slug) {
+      // The part is not a bare citation: look for one inside it.
+      match = NAME_THEN_NUMBER.exec(text);
+      slug = match ? COLLECTION_SLUGS[match[1].replace(/\s+/g, ' ').trim()] : undefined;
+    }
     if (!match) continue;
-    const slug = COLLECTION_SLUGS[match[1].replace(/\s+/g, ' ').trim()];
     if (slug && !out.some((ref) => ref.collection === slug && ref.number === match[2])) {
       out.push({ collection: slug, number: match[2] });
     }

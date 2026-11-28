@@ -3135,3 +3135,62 @@ the new test switched off, two of them fail (290/292).
 asked only of matns within a quarter of each other's length, and was not
 timed there. Any book but the Riyāḍ sharḥ. V was run once, on the
 branch after 124 (see there), not on this commit alone.
+
+## 124. A citation with words around it is not read, so its collection is not searched first (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "124."), checked by V. Found
+while answering the owner's item 3 of 2026-11-28 ("Bukhārī/Muslim/Tirmidhī
+references with no English … Find and fix the cause"). It is the one wiring
+fault found; it is not why those segments have no English (the table at the
+end says why, case by case).
+
+**What happened.** `parseHadithReferences` (`retrieval/sunnah.ts`) splits a
+reference on «;», «,» and "and" and reads each part only if the whole part is
+a collection's name and a number. The model writes more than that: «Ṣaḥīḥ
+al-Bukhārī 5671; Ṣaḥīḥ Muslim 2680 (narrated by Anas)» lost Muslim to the
+parenthesis; «cf. al-Bukhārī 2966, Muslim 1742» lost Bukhārī to «cf.»;
+«Ṣaḥīḥ Muslim 2144 (the ḥadīth of Anas …)» named nothing. Measured on the 75
+ḥadīth segments of the harness's 32 cards: 44 carried a citation that was
+not read, 10 of them none at all. What follows from an unread citation: its
+collection is not among those searched first by text; no short quotation is
+looked for near its number; and where nothing is read the card ends «sunnah.com
+requires an API key, which is not set in Settings», which is not why (three
+of the owner's segments, all three citing an imported collection).
+
+**The fix.** A part that is not a bare citation is searched for a known
+collection's name directly before a number (`NAME_THEN_NUMBER`). It is as
+strict as before about the number: a range, a volume and page, a thousands
+group and a lettered number still name nothing, and a name that ends a
+person's («Anas ibn Mālik 12») is not a collection.
+
+**Measured, the same 75 segments, after 123 and then after this:**
+
+- «لا تتمنوا لقاء العدو», four words, cited «cf. al-Bukhārī 2966, Muslim
+  1742»: found as a short quotation in Bukhārī (the file's 2844, 122 below
+  the cited number) and shown as «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī». It
+  is that ḥadīth.
+- Three segments that the judge did not count as cited now are, and their
+  notes say which imported collection was searched and that nothing matched.
+- One segment is worse off, and the entry should say so: eighteen words of
+  «من حلف على يمين صبر», cited «Ṣaḥīḥ al-Bukhārī 2416; Ṣaḥīḥ Muslim 138
+  (reference to be verified …)», were «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī»
+  while Muslim went unread, and are now «This text matches more than one
+  ḥadīth (Ṣaḥīḥ Muslim; Ṣaḥīḥ al-Bukhārī)». The two are one ḥadīth, 0.54 of
+  the longer in common, too far apart for 123's line. No English either way.
+- One segment keeps its ḥadīth under another name: Riyāḍ 54, cited with
+  «al-Bukhārī 6094, Muslim 2607» as well, is now «Part of a ḥadīth of Ṣaḥīḥ
+  Muslim», because Muslim's copy holds more of the quoted words and is now
+  searched beside Riyāḍ's.
+- No segment gained or lost English, none was given a different ḥadīth, and
+  the 4,668 searches of book 9260 (123) are unchanged: they cite nothing.
+
+With a sunnah.com key a citation that is now read is also fetched there by
+its number alone (116). The owner has none.
+
+**The check.** V: twelve expectations beside the parser's existing ones, the
+model's wordings from the cards with what each must name, and the five that
+must still name nothing. Against the parent, the first five fail.
+
+**Not verified.** P and Q were not run: no request and no card in their
+scenarios carries such a reference (by reading their fixtures' references,
+not by running). The tablet: nothing to see but the notes.
