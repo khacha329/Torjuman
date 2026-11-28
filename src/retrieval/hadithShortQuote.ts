@@ -26,7 +26,7 @@ import { stripApparatus } from './sharh';
 // uniformly random Bukhārī citation, matched a wrong ḥadīth in 4 of 2,000
 // samples (4 of 1,008 the rule accepted; 7 of 2,000 at four words, 4 of 2,000
 // at five). Measured again on 2026-11-27, after `sameFamily` also began to
-// compare matns past their chains (FOUND_ISSUES 106): 3 wrong of 1,008
+// compare matns past their chains (FOUND_ISSUES 110): 3 wrong of 1,008
 // accepted at three words, 6 of 1,813 at four, 3 of 1,864 at five. The
 // measurement calls a match wrong by the same `sameFamily`, so a wider family
 // lowers the count on its own; what it shows is that the rule accepts the

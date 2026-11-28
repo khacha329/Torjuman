@@ -273,7 +273,7 @@ export default defineConfig({
       // ask. local-data/ holds what the reproduction harness reads on the
       // owner's PC, keys.json with his real provider keys among it, so
       // without the last entry http://<this PC>:5173/local-data/keys.json
-      // answered anyone on the network (FOUND_ISSUES 107; measured with a
+      // answered anyone on the network (FOUND_ISSUES 111; measured with a
       // probe file, by the review of the harness). Setting `deny` replaces
       // Vite's own list rather than adding to it, so the first four entries
       // are that list, as Vite 7.3.6 has it; keep them when Vite is upgraded.

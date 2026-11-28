@@ -198,7 +198,7 @@ before):
   collection that was not searched: then the old path is tried). A printed or
   cited number may settle it only for Riyāḍ and the Forty. Two copies of one
   ḥadīth are not two ḥadīth: entries whose Arabic agrees are one family, and
-  since FOUND_ISSUES 106 that is asked of the matns as well, each one's chain
+  since FOUND_ISSUES 110 that is asked of the matns as well, each one's chain
   of narrators left out, because Riyāḍ's copy and Muslim's open with
   different chains and fell short of agreeing as wholes.
 

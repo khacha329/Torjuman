@@ -637,7 +637,7 @@ async function runJudge() {
     try {
       // No temperature (this model rejects it), thinking left adaptive, and a
       // limit far above the paragraph asked for, so that the thinking has room
-      // (FOUND_ISSUES 109 is what too little room looks like).
+      // (FOUND_ISSUES 113 is what too little room looks like).
       message = await client.messages.create({
         model,
         max_tokens: 16000,
