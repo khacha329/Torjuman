@@ -56,7 +56,8 @@
 // it: one Translate can be several requests (a retry, a research turn, a
 // passage sent in halves). The cap is one number for both providers, and a
 // Gemini case can end at Claude when Gemini is busy (the app's fallback), so
-// a run's last line says how many requests each provider was sent. The run's cost is printed from the usage each response reports,
+// the run's "Provider requests" line says how many each provider was sent.
+// The run's cost is printed from the usage each response reports,
 // priced with translation/models.ts' own table. Dictionary, biography and
 // ḥadīth lookups and `enrich` call no provider, cost nothing and always run
 // (a ḥadīth tap can still ask dorar.net for a grading, through the dev proxy).
@@ -71,8 +72,9 @@
 // in a row that could not reach the provider at all. That stop is in every
 // run, with or without these flags. A case counts as having a result unless
 // it was skipped, did not run to its end, or was cut short from outside the
-// model (`interrupted`: the rate limit, the cap, the network); those run
-// again, and a `skipped` never replaces an answer the folder already holds.
+// model (`interrupted`: the rate limit, the cap, and for a translate case a
+// network that could not be reached); those run again, and none of them
+// replaces an answer the folder already holds.
 // A result is matched by the case's id alone: change a case's model and give
 // it a new id, or a new folder. The same command is then given again, an hour
 // or a day later. Each run that reaches its end adds a line to the folder's
@@ -159,7 +161,7 @@ const PACE = numberOf('--pace', 0, 0);
 // The name becomes a folder under results/, so it may not name a path out of it.
 // Nor may it start with '-': `--out --resume` is a forgotten name, not a folder.
 if (flag('--out') && !/^\w[\w.-]*$/.test(OUT ?? '')) {
-  console.log("--out takes a folder name of letters, digits, '.', '-' and '_', starting with a letter or digit. Nothing was run.");
+  console.log("--out takes a folder name of letters, digits, '.', '-' and '_', not starting with '.' or '-'. Nothing was run.");
   process.exit(2);
 }
 if (RESUME && !OUT) {
@@ -250,7 +252,7 @@ if (REUSE) {
 }
 
 // Every provider request is counted and captured here, and refused past the cap.
-const paid = { sent: 0, refused: 0, byProvider: { gemini: 0, anthropic: 0 } };
+const paid = { sent: 0, refused: 0, refusedAtCap: 0, byProvider: { gemini: 0, anthropic: 0 } };
 const sentAt = new WeakMap(); // request -> when it left, for the whole time a reply took
 let allowPaid = false;
 let capture = null; // the running case's list of provider exchanges
@@ -258,6 +260,9 @@ await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
   const provider = MODEL_HOSTS[new URL(route.request().url()).hostname];
   if (!allowPaid || paid.sent >= PAID_CAP) {
     paid.refused++;
+    // Counted apart: a request that arrives when no paid case is running (a
+    // retry after its case timed out) is refused too, and is not the cap.
+    if (allowPaid) paid.refusedAtCap++;
     return route.abort('blockedbyclient');
   }
   paid.sent++;
@@ -1040,7 +1045,7 @@ async function runCase(entry) {
 
   capture = [];
   allowPaid = isPaid;
-  const refusedBefore = paid.refused;
+  const refusedBefore = paid.refusedAtCap;
   const before = Date.now();
   try {
     const target = await openAt(range.file, range.startBlockId);
@@ -1105,7 +1110,7 @@ async function runCase(entry) {
     if (exchanges.some((exchange) => exchange.status === 429)) result.rateLimited = true;
     // The harness's own cap refused a request this case sent (its second, say:
     // the cap is tested only where a case starts). The app saw a dead network.
-    if (paid.refused > refusedBefore) result.refusedAtCap = paid.refused - refusedBefore;
+    if (paid.refusedAtCap > refusedBefore) result.refusedAtCap = paid.refusedAtCap - refusedBefore;
     sentByCase = { seconds: result.seconds, requests: result.requests, rateLimited: result.rateLimited, refusedAtCap: result.refusedAtCap };
     if (exchanges.length) writeJson(`${entry.id}.raw.json`, exchanges);
     await page.screenshot({ path: join(outDir, `${entry.id}.png`) }).catch(() => {});
@@ -1119,22 +1124,25 @@ async function runCase(entry) {
 // ----------------------------------------------------------------- the run
 
 /**
- * Whether results/<--out>/ already holds this case's result (--resume).
+ * Whether a result is the model's answer to its case.
  *
- * Not one that was skipped (the cap, a missing key), one the rate limit itself
- * refused, or one that did not run to its end: none of those is an answer, so
- * each runs again. A card that came back as an error or cut off is an answer,
- * and what the comparison is there to count.
+ * Not one that was skipped (the cap, a missing key), one cut short from
+ * outside the model (`interrupted`, see `interruptionOf`), or one that did
+ * not run to its end. A card the model itself failed on, an answer cut off at
+ * the token limit or one that parsed as nothing, is an answer, and what a
+ * comparison is there to count. A 'network' card is tested here too, for a
+ * file written before a run marked it `interrupted` itself.
  */
+const isAnswer = (result) =>
+  (result.outcome === 'pass' || result.outcome === 'fail') && !result.interrupted && result.ranToEnd !== false
+    && result.card?.errorKind !== 'network';
+
+/** Whether results/<--out>/ already holds this case's answer (--resume). */
 function alreadyDone(entry) {
   const path = join(outDir, `${entry.id}.json`);
   if (!existsSync(path)) return false;
   try {
-    const { result } = JSON.parse(readFileSync(path, 'utf8'));
-    // A 'network' card is tested here too, for a file written before a run
-    // marked it `interrupted` itself.
-    return (result.outcome === 'pass' || result.outcome === 'fail') && !result.interrupted && result.ranToEnd !== false
-      && result.card?.errorKind !== 'network';
+    return isAnswer(JSON.parse(readFileSync(path, 'utf8')).result);
   } catch {
     return false; // a file cut short by a killed run
   }
@@ -1152,7 +1160,9 @@ function alreadyDone(entry) {
 function interruptionOf(entry, result) {
   if (result.outcome !== 'pass' && result.outcome !== 'fail') return null;
   const card = result.card ?? null;
-  const whole = card?.status === 'complete' && !card.partial;
+  // A lookup that makes no card (Meaning, Explain) is whole when it passed:
+  // the SDK's own retry got past the 429.
+  const whole = card ? card.status === 'complete' && !card.partial : entry.kind !== 'translate' && result.outcome === 'pass';
   if (result.refusedAtCap && !whole) return 'cap';
   if (result.rateLimited && !whole) return 'rate-limit';
   if (entry.kind === 'translate' && (card?.errorKind === 'network' || (!card && result.ranToEnd !== false && (result.requests ?? []).length === 0 && !/API key/i.test(result.notice ?? '')))) return 'network';
@@ -1180,9 +1190,10 @@ try {
     const interruption = interruptionOf(entry, result);
     if (interruption) result.interrupted = interruption;
     results.push(result);
-    // A case skipped this time (the cap, --no-paid) does not replace the
-    // answer an earlier run left in a folder the runs share.
-    if (!(result.outcome === 'skipped' && OUT && alreadyDone(entry))) writeJson(`${entry.id}.json`, { case: entry, result });
+    // A case that got no answer this time (skipped at the cap or by
+    // --no-paid, the network down) does not replace the answer an earlier run
+    // left in a folder the runs share.
+    if (!(OUT && !isAnswer(result) && alreadyDone(entry))) writeJson(`${entry.id}.json`, { case: entry, result });
     const cost = (result.requests ?? []).reduce((sum, request) => sum + (request.costUsd ?? 0), 0);
     const calls = result.requests?.length ? `, ${result.requests.length} request(s)${cost ? `, $${cost.toFixed(4)}` : ''}` : '';
     const label = result.outcome === 'pass' ? 'PASS' : result.outcome === 'skipped' ? 'SKIP' : result.explained ? 'FAIL (explained)' : 'FAIL';

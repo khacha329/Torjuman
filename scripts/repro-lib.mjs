@@ -2,8 +2,9 @@
 // is, the checks that keep it and the API keys out of the repository, and the
 // readers for the two file formats the deployed app exports.
 //
-// Why it is its own file. `repro.mjs` (run the cases) and `repro-find.mjs`
-// (propose cases from the real data) both read local-data/, and the rules
+// Why it is its own file. `repro.mjs` (run the cases), `repro-find.mjs`
+// (propose cases from the real data) and `repro-compare.mjs` (a free model
+// against the owner's cards) all read local-data/, and the rules
 // about that folder must be one implementation: a second copy of "is this
 // ignored" or "redact the keys" is where one of them stops being true.
 //
@@ -18,9 +19,12 @@
 //     error it stops on, through `redactor`, and `assertNoKeyIn` reads the
 //     results back; repro-find.mjs loads no key at all. The one place a key
 //     is on disk besides keys.json is the test browser's own profile while a
-//     run lasts: see "Where the keys are" in repro.mjs.
+//     run lasts: see "Where the keys are" in repro.mjs. The one place a key
+//     is used outside that browser is repro-compare.mjs' `judge`, which the
+//     owner allowed for that step: Node sends the Anthropic key to
+//     api.anthropic.com, a host the script names itself, and to nothing else.
 //   * The dev server must not serve the folder: vite.config.ts denies
-//     local-data/ (FOUND_ISSUES 107).
+//     local-data/ (FOUND_ISSUES 111).
 //   * Arabic text is compared with the app's own lib/arabic.ts, loaded through
 //     the Vite server (`ssrLoadModule`), never with a regex written here
 //     (CLAUDE.md, Style).
