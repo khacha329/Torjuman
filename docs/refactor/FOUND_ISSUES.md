@@ -2958,3 +2958,93 @@ device makes was not seen with a gloss or a flag; V runs the pass on a
 segment whose source is `offline`. A shared chapter: the flags are hidden
 there by reading, not by a check. Sense: no flag on the owner's cards was
 read against its passage beyond a handful per term.
+
+## 119. Detected verse references are handed to verse segments in order, not by place (2026-11-28, measured)
+
+Found by the comparison of the owner's 181 cards with Gemini Flash-Lite's
+answers to the same ranges, while asking why 27 of his cards have a verse the
+new card lacks. Not a regression: his own cards show it in the same amount.
+Recorded, not fixed; the owner asked for a fix only if it was a regression.
+
+`enrichSegments` (`retrieval/enrich.ts`) shifts one reference off the list of
+locally detected verses for each segment the model typed `quran`, in order:
+the first verse segment gets the first reference, the second the second. The
+list is de-duplicated (`quran/entityService.ts`, `knownReferencesIn`), covers
+the whole blocks of the range and not the selection's offsets
+(`ui/reader/translationSteps.ts`, `passageFor`), and includes ambiguous
+matches. So one verse the model skips, joins, splits or quotes twice moves
+every later reference onto the wrong passage, and the reference the model
+itself gave, often the right one, is overwritten.
+
+Measured on the Gemini cards, where the recorded request and reply give the
+source words under every segment exactly: 64 of 220 verified verse segments,
+in 37 cards, show the verified text of a verse other than the one printed at
+that place (the fetched verse shares under half its words with the segment's
+source words). On the owner's cards, by position between the neighbouring
+segments and so less exactly: about 61 of 233, in 35 cards; 11 of his cards'
+notes say so themselves ("the pre-identified reference … does not appear in
+this passage"). Among the 45 verse segments his cards have and the new cards
+lack, 7 are this, and in 6 of them Gemini's own reference was right.
+
+The text shown is a published translation of a real verse, so the letter of
+the scripture invariant holds; but it stands under words that are another
+verse, with a verified label. A fix would give each `quran` segment the
+detected reference whose words it stands on, and none where no detected verse
+matches its words.
+
+## 120. A verse segment with a range reference is never fetched (2026-11-28, measured)
+
+Found with 119. Not a regression. Recorded, not fixed.
+
+Local detection gives `a:b-c:d` for a quotation that runs over more than one
+verse (`quran/quranIndex.ts`), `enrichSegments` puts that reference on the
+segment, and `fetchVerse` (`retrieval/quran.ts`) refuses anything that is not
+`n:n` before making a request. The segment shows its Arabic with the "could
+not be retrieved" note, which is the invariant doing its work, but nothing
+was tried, and the note reads as a failed retrieval.
+
+Measured: all 40 unavailable verse segments of the 181 Gemini cards (29
+cards) carry a range reference; 12 are Gemini's own range, 25 a single verse
+Gemini named that 119's step replaced with a range from the list, 3 a range
+replaced by another range. On the owner's cards, 40 of 41 (28 cards). None is
+a network failure. Among the 45 lacking segments, 12 are this.
+
+A fix would fetch each verse of a range and show them in order, or at least
+say in the note that a passage of several verses is not looked up.
+
+## 121. A verse the app detected but the model did not mark stays model-translated prose (2026-11-28, measured)
+
+Found with 119. Not a regression: the app has never supplied a verse segment
+on its own on the cloud path. Recorded, not fixed.
+
+On the cloud path nothing makes a `quran` segment except the model. The
+detected references reach the model as one sentence ("have already been
+identified as A, B, C") with no positions, and reach `enrichSegments` only
+for segments the model typed `quran`; what is left of the list is dropped.
+The one place a detected verse becomes a segment by its own position is the
+on-device path (`translation/offline/segmentSelection.ts`).
+
+Measured by searching the prose segments for runs of four or more words of
+any verse either card fetched: 66 passages, 366 verse words, in 40 of the 181
+Gemini cards; 40 passages, 187 words, in 31 of the owner's. In the Gemini run
+112 cards had a detected list (296 references); in 46 Gemini marked fewer
+verse segments than the list holds, and 66 detected references were used for
+nothing. Among the 45 lacking segments, 20 are this (10 of them four words or
+fewer, a phrase of a verse woven into the commentary).
+
+This is verse text carrying the model's English, which the scripture
+invariant forbids in a segment marked as scripture and which the card does
+not mark at all. A fix would split the model's prose segment at a detected
+verse's own offsets, as the on-device path does.
+
+## 122. A verified verse replaces all the numbered pieces Gemini named, and the other words leave the card (2026-11-28, measured)
+
+Found with 119. Particular to the Gemini path; the owner's cards were not made
+on it. Recorded, not fixed.
+
+A Gemini segment's Arabic is the numbered pieces it names. For a verified
+verse `enrichQuran` replaces that Arabic with the verse. Where Gemini's piece
+numbers take in more than the verse, the other source words are in no
+segment of the card. Measured: 12 right-verse segments in 11 of the 181 cards
+lose 134 source words this way (8 or more each). Coverage is measured before
+enrichment, so these cards still say 100%.
