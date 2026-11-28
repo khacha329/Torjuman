@@ -3194,6 +3194,12 @@ well, and a name after a hyphen («ʿAbd al-Malik») is a person's (commit
 "124. Review"). Still read where the old parser read nothing: «Imām Mālik
 12», as the Muwaṭṭaʾ. Only the first citation in a part is read.
 
+Left as it was, and older than 124 (found by the review, by reading): a
+reference is split at its commas before anything is read, so «Ṣaḥīḥ Muslim
+45, ḥadīth 2680» names Muslim 45, a book number, in the bare form as in
+prose. With a key that is fetched unchecked (116); without one the text must
+still agree.
+
 What else a newly read citation does, all of it after the text has agreed:
 within ten of a member of the matched family it stands as the card's
 reference in place of the collection's name; a Riyāḍ or Forty number may
@@ -3227,8 +3233,9 @@ its number alone (116). The owner has none.
 
 **The check.** V: twenty expectations beside the parser's existing ones
 (1149 in all, run with this commit). Six must name what they cite, four of
-them the model's wordings from the owner's cards; the parent fails five of
-the six. Fourteen must name nothing. Eight of the twenty came from the
+them the model's wordings from the owner's cards; the parser before 124
+(68d97d2) gets all six wrong (run against it). Fourteen must name
+nothing. Eight of the twenty came from the
 review, and the first version of this fix (28a394c) fails 7 of those
 eight (run against that commit's parser).
 

@@ -113,7 +113,7 @@ const COLLECTION_SLUGS: Record<string, string> = {
  * What a name is. A name that ends a person's («Anas ibn Mālik 12», «ʿAbd
  * al-Malik 5») is not a collection: nothing is read after «ibn», «bin»,
  * «bn», «bint», «abū», «abī», «b.» or a hyphen. It is not complete: «Imām
- * Mālik 12» is read as the Muwaṭṭaʾ, which is what it most often means, and
+ * Mālik 12» is read as the Muwaṭṭaʾ (likelier in a reference; not measured), and
  * Mālik and Aḥmad are never asked of sunnah.com. The names are listed longest
  * first; every name that lies inside another names the same collection, so
  * the order changes no answer. Only the first citation in a part is read
