@@ -4559,22 +4559,48 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   check('Opus 5.5 runs at high effort', models.outputConfigFor('claude-opus-5-5'), { effort: 'high' });
   check('  every other model keeps its default', models.outputConfigFor('claude-sonnet-5-5'), undefined);
 
-  // Explain's second pass is sized from a short phrase, so it sits on the
-  // 2,048 floor; at high effort Opus 5.5 can spend that thinking.
+  // Explain's second pass is sized from a short phrase, so its answer's
+  // allowance sits on the 2,048 floor. Until FOUND_ISSUES 114 that was the
+  // whole limit on every model but Opus 5.5 (16,000), and on Sonnet 5.5 the
+  // reproduction harness measured the reply cut off at exactly 2,048 tokens,
+  // twice, with thinking in it and no tool call. It now has translation's
+  // room for thinking (FOUND_ISSUES 113), the one rule for both.
   check(
-    "Explain's structuring pass gives Opus 5.5 room to think",
-    models.explainStructureMaxTokens('حسن لغيره', 'claude-opus-5-5'),
-    16_000,
-  );
-  check(
-    '  and leaves other models on the usual sizing',
+    "Explain's structuring pass on Sonnet 5.5 has 16,000 more for thinking",
     models.explainStructureMaxTokens('حسن لغيره', 'claude-sonnet-5-5'),
-    models.maxTokensFor('حسن لغيره', 6, 'claude-sonnet-5-5'),
+    2_048 + 16_000,
   );
   check(
-    '  which still grows with a long phrase',
+    '  and Opus 5.5, which alone had a floor (16,000), the same',
+    models.explainStructureMaxTokens('حسن لغيره', 'claude-opus-5-5'),
+    2_048 + 16_000,
+  );
+  check(
+    '  as has every Claude model offered',
+    models.ANTHROPIC_MODELS.filter(
+      (option) => models.explainStructureMaxTokens('حسن لغيره', option.id) !== 2_048 + 16_000,
+    ).map((option) => option.id),
+    [],
+  );
+  check(
+    '  but Haiku 4.5, which does not think unasked',
+    models.explainStructureMaxTokens('حسن لغيره', 'claude-haiku-4-5'),
+    2_048,
+  );
+  check(
+    '  and a long phrase has twice its answer for thinking, within the ceiling',
     models.explainStructureMaxTokens('ا'.repeat(20_000), 'claude-opus-5-5'),
-    models.maxTokensFor('ا'.repeat(20_000), 6, 'claude-opus-5-5'),
+    128_000,
+  );
+  // A reply cut off at that limit is retried once at the model's ceiling
+  // (explain.ts; the retry itself is exercised by checks Q and P). The
+  // ceiling must be above the first limit, or there is no retry.
+  check(
+    '  and the retry has room above it on every Claude model offered',
+    models.ANTHROPIC_MODELS.filter(
+      (option) => models.outputCeilingFor(option.id) <= models.explainStructureMaxTokens('حسن لغيره', option.id),
+    ).map((option) => option.id),
+    [],
   );
 
   // ---- prices ----------------------------------------------------------------

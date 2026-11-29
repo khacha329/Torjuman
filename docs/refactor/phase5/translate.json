@@ -19402,6 +19402,281 @@
           }
         }
       ]
+    },
+    {
+      "id": "Explain on a Claude profile",
+      "scenarios": [
+        {
+          "id": "claude-explain-cut-off",
+          "through": "a Claude profile, \"بيان لما سبق\" in block 3 selected → the rail's Explain: the research pass, then the structuring pass answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: a complete explanation card, its cost the three replies'",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://api.anthropic.com/v1/messages",
+              "headers": {
+                "accept": "application/json",
+                "accept-language": "en-US",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-api-key": "(the fake key: asserted here, and nowhere else)",
+                "x-stainless-arch": "(platform, masked)",
+                "x-stainless-helper-method": "stream",
+                "x-stainless-lang": "js",
+                "x-stainless-os": "(platform, masked)",
+                "x-stainless-package-version": "0.120.0",
+                "x-stainless-retry-count": "0",
+                "x-stainless-runtime": "(platform, masked)",
+                "x-stainless-runtime-version": "(platform, masked)",
+                "x-stainless-timeout": "600"
+              },
+              "body": {
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 8000,
+                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nAnswer that question, not the translation.\n\nRULES\n\n1. Passages from the user's own library are supplied below. They are the better\n   source: cite them in preference to anything from the web.\n2. Every claim from the web must carry its link. Make no uncited assertions.\n3. Web excerpts are one or two sentences, enough to show relevance. Never\n   reproduce a section of an article, and never assemble a paraphrase dense\n   enough to substitute for reading the source.\n4. Prefer scholarly and institutional sources. Treat forum and Q&A material as\n   weak, and say so if you rely on it.\n5. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n6. If the sources do not settle the question, say so rather than filling the\n   gap.",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<library_passages>(nothing in the library matched)</library_passages>\n\nExplain what this phrase means as a concept. Search the web only for what the library passages do not settle."
+                  }
+                ],
+                "tools": [
+                  {
+                    "type": "web_search_20260209",
+                    "name": "web_search",
+                    "max_uses": 5
+                  }
+                ],
+                "stream": true
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://api.anthropic.com/v1/messages",
+              "headers": {
+                "accept": "application/json",
+                "accept-language": "en-US",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-api-key": "(the fake key: asserted here, and nowhere else)",
+                "x-stainless-arch": "(platform, masked)",
+                "x-stainless-helper-method": "stream",
+                "x-stainless-lang": "js",
+                "x-stainless-os": "(platform, masked)",
+                "x-stainless-package-version": "0.120.0",
+                "x-stainless-retry-count": "0",
+                "x-stainless-runtime": "(platform, masked)",
+                "x-stainless-runtime-version": "(platform, masked)",
+                "x-stainless-timeout": "600"
+              },
+              "body": {
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 18048,
+                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nAnswer that question, not the translation.\n\nRULES\n\n1. Passages from the user's own library are supplied below. They are the better\n   source: cite them in preference to anything from the web.\n2. Every claim from the web must carry its link. Make no uncited assertions.\n3. Web excerpts are one or two sentences, enough to show relevance. Never\n   reproduce a section of an article, and never assemble a paraphrase dense\n   enough to substitute for reading the source.\n4. Prefer scholarly and institutional sources. Treat forum and Q&A material as\n   weak, and say so if you rely on it.\n5. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n6. If the sources do not settle the question, say so rather than filling the\n   gap.\n\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<library_passages>(nothing in the library matched)</library_passages>\n\nExplain what this phrase means as a concept. Search the web only for what the library passages do not settle.\n\n<research_notes>\nResearch: the phrase is a test phrase.\n</research_notes>\n\nNow return the structured explanation."
+                  }
+                ],
+                "tools": [
+                  {
+                    "name": "emit_explanation",
+                    "description": "Return the explanation and the sources it rests on.",
+                    "strict": true,
+                    "input_schema": {
+                      "type": "object",
+                      "properties": {
+                        "explanation": {
+                          "type": "string",
+                          "description": "What the phrase means as a concept, in plain English for a non-native speaker. Grounded in the supplied sources."
+                        },
+                        "localSourceIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "IDs of the supplied library passages actually relied on."
+                        },
+                        "webSources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "siteName": {
+                                "type": "string"
+                              },
+                              "excerpt": {
+                                "type": "string",
+                                "description": "One or two sentences showing relevance. Never a reproduction of the article."
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "title",
+                              "excerpt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "explanation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                ],
+                "tool_choice": {
+                  "type": "auto"
+                },
+                "stream": true
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://api.anthropic.com/v1/messages",
+              "headers": {
+                "accept": "application/json",
+                "accept-language": "en-US",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-api-key": "(the fake key: asserted here, and nowhere else)",
+                "x-stainless-arch": "(platform, masked)",
+                "x-stainless-helper-method": "stream",
+                "x-stainless-lang": "js",
+                "x-stainless-os": "(platform, masked)",
+                "x-stainless-package-version": "0.120.0",
+                "x-stainless-retry-count": "0",
+                "x-stainless-runtime": "(platform, masked)",
+                "x-stainless-runtime-version": "(platform, masked)",
+                "x-stainless-timeout": "600"
+              },
+              "body": {
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 128000,
+                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nAnswer that question, not the translation.\n\nRULES\n\n1. Passages from the user's own library are supplied below. They are the better\n   source: cite them in preference to anything from the web.\n2. Every claim from the web must carry its link. Make no uncited assertions.\n3. Web excerpts are one or two sentences, enough to show relevance. Never\n   reproduce a section of an article, and never assemble a paraphrase dense\n   enough to substitute for reading the source.\n4. Prefer scholarly and institutional sources. Treat forum and Q&A material as\n   weak, and say so if you rely on it.\n5. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n6. If the sources do not settle the question, say so rather than filling the\n   gap.\n\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<library_passages>(nothing in the library matched)</library_passages>\n\nExplain what this phrase means as a concept. Search the web only for what the library passages do not settle.\n\n<research_notes>\nResearch: the phrase is a test phrase.\n</research_notes>\n\nNow return the structured explanation."
+                  }
+                ],
+                "tools": [
+                  {
+                    "name": "emit_explanation",
+                    "description": "Return the explanation and the sources it rests on.",
+                    "strict": true,
+                    "input_schema": {
+                      "type": "object",
+                      "properties": {
+                        "explanation": {
+                          "type": "string",
+                          "description": "What the phrase means as a concept, in plain English for a non-native speaker. Grounded in the supplied sources."
+                        },
+                        "localSourceIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "IDs of the supplied library passages actually relied on."
+                        },
+                        "webSources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "siteName": {
+                                "type": "string"
+                              },
+                              "excerpt": {
+                                "type": "string",
+                                "description": "One or two sentences showing relevance. Never a reproduction of the article."
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "title",
+                              "excerpt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "explanation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                ],
+                "tool_choice": {
+                  "type": "auto"
+                },
+                "stream": true
+              }
+            }
+          ],
+          "states": [
+            {
+              "at": "the explanation card",
+              "bars": [],
+              "session": null,
+              "panel": [
+                {
+                  "id": "explain_mwkgq3mo001c7d",
+                  "text": "▾\nExplanation\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry.\n\nclaude-sonnet-5-5 · $0.3813\nDelete"
+                }
+              ],
+              "rail": null
+            }
+          ],
+          "cards": [],
+          "screen": {
+            "bars": [],
+            "session": null,
+            "panel": [
+              {
+                "id": "explain_mwkgq3mo001c7d",
+                "text": "▾\nExplanation\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry.\n\nclaude-sonnet-5-5 · $0.3813\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        }
+      ]
     }
   ]
 }

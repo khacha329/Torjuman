@@ -4,6 +4,7 @@ import type { LocalSourceRef, TranslationUsage, WebSourceRef } from '../types';
 import { normalize } from '../lib/arabic';
 import {
   explainStructureMaxTokens,
+  outputCeilingFor,
   outputConfigFor,
   ANTHROPIC_EXPLAIN_FALLBACK_MODEL,
   isClaudeModel,
@@ -231,6 +232,9 @@ export async function explainPhrase(options: {
   // the raw a failure keeps (FOUND_ISSUES 54), as translate keeps its own
   // (withRaw, FOUND_ISSUES 15.2); Explain threw the mapped error without it.
   let inFlight = '';
+  // What a structuring reply cut off at its limit had streamed: paid for, so
+  // kept as raw with the notes if the retry fails too.
+  let earlier = '';
 
   try {
     for (let turn = 0; turn < 4; turn++) {
@@ -275,29 +279,65 @@ export async function explainPhrase(options: {
 
     // Pass 2 — structure it. No search; the prompt asks for the tool, since the
     // current models reject a forced tool_choice.
-    const structured = client.messages.stream({
-      model: options.model,
-      max_tokens: explainStructureMaxTokens(options.phrase, options.model),
-      system: answerWithTool(SYSTEM, EXPLAIN_TOOL_NAME),
-      messages: [
-        {
-          role: 'user',
-          content: `${question}\n\n<research_notes>\n${notes}\n</research_notes>\n\nNow return the structured explanation.`,
-        },
-      ],
-      tools: [EXPLAIN_TOOL],
-      tool_choice: { type: 'auto' },
-      output_config: outputConfigFor(options.model),
-    });
-    structured.on('inputJson', (delta) => {
-      inFlight += delta;
-    });
-    structured.on('text', (delta) => {
-      inFlight += delta;
-    });
+    //
+    // The limit has room for the model's thinking, which counts against it
+    // (explainStructureMaxTokens, FOUND_ISSUES 114). A reply cut off at the
+    // limit carries none of the tool's arguments (the measured ones began the
+    // call and sent nothing of it), and was reported as "No structured
+    // explanation was returned", a parse failure, after the research had been
+    // paid for.
+    // It is retried once at the model's ceiling instead, as translation's is
+    // (AnthropicProvider, FOUND_ISSUES 113), and only then reported, as cut
+    // off. One retry: a request cut off is paid for in full and yields
+    // nothing, so climbing by steps would pay for each. The model is not told
+    // its limit, so the higher one does not make it write more; the cost is
+    // the bound on a reply that runs away, 128,000 tokens on the current
+    // models: 1.28 USD on Sonnet 5.5, 2.56 on Opus 5.5, 6.40 on Fable 5.1 and
+    // 0.064 on Haiku 5.5 at PRICES.
+    const ceiling = outputCeilingFor(options.model);
+    let budget = explainStructureMaxTokens(options.phrase, options.model);
+    let final: Anthropic.Message;
+    for (let attempt = 0; ; attempt++) {
+      inFlight = '';
+      const structured = client.messages.stream({
+        model: options.model,
+        max_tokens: budget,
+        system: answerWithTool(SYSTEM, EXPLAIN_TOOL_NAME),
+        messages: [
+          {
+            role: 'user',
+            content: `${question}\n\n<research_notes>\n${notes}\n</research_notes>\n\nNow return the structured explanation.`,
+          },
+        ],
+        tools: [EXPLAIN_TOOL],
+        tool_choice: { type: 'auto' },
+        output_config: outputConfigFor(options.model),
+      });
+      structured.on('inputJson', (delta) => {
+        inFlight += delta;
+      });
+      structured.on('text', (delta) => {
+        inFlight += delta;
+      });
 
-    const final = await structured.finalMessage();
-    addUsage(usage, final.usage);
+      final = await structured.finalMessage();
+      addUsage(usage, final.usage);
+      if (final.stop_reason !== 'max_tokens') break;
+
+      earlier = joinNotes(earlier, inFlight);
+      inFlight = '';
+      if (attempt === 0 && budget < ceiling) {
+        budget = ceiling;
+        continue;
+      }
+      throw new TranslationError(
+        'truncated',
+        attempt === 0
+          ? `The explanation was cut off at the ${budget.toLocaleString()}-token limit.`
+          : `The explanation was cut off at the ${budget.toLocaleString()}-token limit, even after retrying with a larger budget.`,
+        { raw: joinNotes(notes, earlier) || null },
+      );
+    }
 
     const call = final.content.find(
       (block): block is Anthropic.ToolUseBlock =>
@@ -347,6 +387,6 @@ export async function explainPhrase(options: {
   } catch (error) {
     // The notes and the reply in flight, unless the error has raw of its own
     // (the parse error above keeps the unreadable reply, or the notes).
-    throw withRaw(toTranslationError(error), joinNotes(notes, inFlight));
+    throw withRaw(toTranslationError(error), [notes, earlier, inFlight].reduce(joinNotes, ''));
   }
 }

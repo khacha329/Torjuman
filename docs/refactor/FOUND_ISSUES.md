@@ -2488,7 +2488,11 @@ The reproduction harness's branch wrote 107–113 first as 97–103 and then as
 their 103–106. Its commit messages before each merge use the numbers of the
 time (97→103→107 … 102→108→112; 109→113).
 
-## 114. Explain's structuring pass has no room for thinking but on Opus 5.5 (2026-11-28, by reading)
+## 114. Explain's structuring pass has no room for thinking but on Opus 5.5 (2026-11-28, by reading; measured 2026-11-29)
+
+**Fixed 2026-11-29** (commit "114." on `claude/repro-harness`): the limit
+has translation's room for thinking, and a reply cut off at it is retried
+once at the model's ceiling (see "The fix" below). Effort is as it was.
 
 Found by the review of 113's fix. `explainPhrase` sizes its second pass with
 `explainStructureMaxTokens`: six tokens for each estimated token of the
@@ -2503,6 +2507,140 @@ Sonnet 5.5 is the model Explain runs on for the default Claude profile and
 for a Gemini profile (`ANTHROPIC_EXPLAIN_FALLBACK_MODEL`). Not measured: the
 owner's four explanation cards are all from Sonnet 5, and no Explain was run
 on Sonnet 5.5 here. Pre-existing. Left unfixed.
+
+### Measured (2026-11-27 and 2026-11-29)
+
+The reproduction harness's case `explain-again`: Explain on «الملائكة لتضع
+أجنحتها لطالب العلم رضي بما يطلب» (book 9260, p. 103), Claude Sonnet 5.5,
+the same phrase and library each time. From each run's `explain-again.json`
+and the raw streams beside it:
+
+| run | research pass | structuring pass | card |
+| --- | --- | --- | --- |
+| 2026-11-27T21-28-34 | 2,260 out (643 thinking), `end_turn` | limit 2,048; 764 out, no thinking, `tool_use` | complete |
+| 2026-11-29T05-34-11 | 5,099 out (2,009 thinking), `end_turn` | limit 2,048; 2,048 out (389 thinking), `max_tokens` | error, parse |
+| 2026-11-29T05-41-19 | 4,970 out (1,837 thinking), `end_turn` | limit 2,048; 2,048 out (711 thinking), `max_tokens` | error, parse |
+
+Both failures read "No structured explanation was returned". Each cut-off
+reply was a thinking block and then an `emit_explanation` call begun with no
+arguments: one empty `input_json_delta` and then `max_tokens`. The rest of the
+2,048, 1,659 and 1,337 tokens, was the tool's arguments, which the API does not
+stream until a parameter is whole (the claude-api skill: by default it
+"buffers and validates each tool-input parameter"), so nothing of the answer
+arrived and nothing could be recovered from it.
+
+So the limit was spent on thinking and on an answer longer than it allowed,
+not on thinking alone as this entry first said. The answer follows the
+research notes (4,889 and 4,809 characters of text in the failed runs, 2,193
+in the one that passed), and the limit is sized from the phrase. The room the
+fix gives covers both.
+
+### The fix (2026-11-29)
+
+- **The limit.** `explainStructureMaxTokens` in `translation/models.ts` is now
+  translation's rule (FOUND_ISSUES 113), the one helper for both
+  (`withThinkingRoom`): the answer's allowance as before (six tokens for each
+  estimated token of the phrase, floor 2,048), plus 16,000 tokens or twice the
+  allowance where that is more, within the model's ceiling, on the models that
+  think unasked (every Claude model the app offers; not Haiku 4.5). A short
+  phrase now gets 18,048 on Sonnet 5.5, Haiku 5.5, Opus 5.5 and Fable 5.1.
+  `EXPLAIN_STRUCTURE_FLOOR` (16,000 on Opus 5.5 alone) is gone: the rule gives
+  Opus 5.5 more, so it no longer meant anything; its reasoning is in the
+  comment.
+- **The retry.** `explainPhrase` reads `stop_reason` on that pass. After
+  `max_tokens` it retries once at the model's ceiling (128,000 on the current
+  models), and a second cut-off is a `truncated` error ("The explanation was cut
+  off at the 128,000-token limit, even after retrying with a larger budget."),
+  never a parse failure. What a cut-off reply streamed is kept as raw with the
+  notes.
+- **Not changed:** `output_config.effort` (the owner's choice, open under 113);
+  the research pass. Its fixed `max_tokens: 8000` holds its thinking too, and
+  the four runs used 2,260 to 5,099 of it, all ending `end_turn`. It is not
+  sized from an answer's allowance, and a research pass cut off is not an
+  error (the structuring pass runs on the notes it left), so 113's rule does
+  not apply to it, and it is left. The same goes for "dig deeper"'s research
+  pass in translation.
+
+The claude-api facts this rests on (the bundled skill, read 2026-11-29):
+Sonnet 5.5, Opus 5.5 and Haiku 5.5 think when the request has no `thinking`
+field; "Thinking counts toward `max_tokens` even when its text isn't
+returned" (its Sonnet 5.5 section); `thinking: disabled` is a 400 on Sonnet 5.5
+and Opus 5.5, and forced `tool_choice` is a 400 on both; 128K output on Sonnet
+5.5, Opus 5.5 and Haiku 5.5; and `max_tokens` is a ceiling "the model is not
+aware of", so a higher one does not make it write more.
+
+**What it costs**, at `PRICES`. Output is billed as generated, so an
+explanation that fitted costs what it did. One that was cut off no longer
+fails after its research has been paid for: the two failures cost 0.097 and
+0.098 USD by the harness's count, and 0.27 to 0.28 by the API's final counts
+(FOUND_ISSUES 131), for no card. What grows is the bound on a reply that runs
+away: a short phrase's structuring request may generate 18,048 tokens where
+it was 2,048 (0.18 USD on Sonnet 5.5, 0.36 on Opus 5.5 where it was 0.32 at
+16,000, 0.90 on Fable 5.1, 0.009 on Haiku 5.5), and the retry 128,000 (1.28,
+2.56, 6.40 and 0.064 USD). No cache key changes: Explain cards have none, and
+`max_tokens` is not in `cacheKeyFor`.
+
+**The checks.**
+
+- V (`npm run verify`): six expectations. Sonnet 5.5's and Opus 5.5's limit
+  for a short phrase (18,048), every Claude model offered gets it, Haiku 4.5
+  stays at 2,048, a long phrase gets twice its answer within the ceiling
+  (128,000), and the ceiling is above the first limit on every model offered,
+  so the retry has somewhere to go. Four fail on the code before the fix; the
+  three expectations they replace (Opus 5.5 at 16,000, the others on the
+  usual sizing, a long phrase on the usual sizing) said what the old rule did.
+  V cannot see the retry; Q and P do.
+- Q (`npm run verify:requests`): three scenarios with 113's canned model that
+  thinks before it answers, here sending none of the tool's arguments when cut
+  off, as the measured replies did: `explain.thinks-before-answering` (711
+  tokens of thinking, a 2,000-token answer: one structuring request),
+  `explain.thinks-past-the-first-limit` (40,000 of thinking: cut off, and the
+  retry at 128,000 completes it), `explain.cut-off-twice` (200,000: the
+  `truncated` error, three requests). Each is asserted, not only recorded. On
+  the code before the fix all three fail, the first with the measured failure
+  to the word ("parse: No structured explanation was returned.").
+- P (`npm run verify:translate`): `claude-explain-cut-off`, in its own group
+  ("Explain on a Claude profile", last, so no other group's canned message ids
+  move): a phrase selected, the rail's Explain, the research pass, the
+  structuring pass answered with thinking and a tool call cut off at
+  `max_tokens`, then the retry answered with the explanation. It asserts the
+  limits (18,048, then 128,000), a complete card, and the three replies'
+  output tokens on it. On the code before the fix it fails: the limit is
+  2,048 and no retry is sent.
+
+**Re-recorded**, with `-- --write`, in this commit:
+
+- Q (`docs/refactor/phase3/requests.json`): the eleven Explain scenarios that
+  reach the structuring pass, in that request's `max_tokens` alone (2,048
+  becomes 18,048; on `explain.opus` 16,000 becomes 18,048): `tool-call`,
+  `opus`, `research-pause-turn`, `structure-in-text`, `neither`,
+  `cache-usage`, `research-out-of-turns`, `research-multi-text-blocks`,
+  `structure-multi-text-blocks-neither`, `cache-usage-null-then-numbers`,
+  `cache-usage-numbers-then-absent` (all `explain.*`). `values.budgets` in
+  `explainStructureMaxTokens` alone, twelve values: the short text on the six
+  Claude models that think unasked (2,048 or 16,000 becomes 18,048) and the
+  medium one (48,000 becomes 128,000). The three scenarios above are new. 170
+  entries are byte-identical, the translation scenarios among them.
+- P (`docs/refactor/phase5/translate.json`): `claude-explain-cut-off`, new.
+  The other 58 scenarios are byte-identical.
+
+**Live, once** (2026-11-29, `node scripts/repro.mjs --reuse --only
+explain-again --cap 4`, run `2026-11-29T06-03-04`): PASS, two requests. The
+research pass 4,457 output tokens (1,567 thinking), `end_turn`; the
+structuring pass sent with `max_tokens` 18,048, 1,991 output tokens (838
+thinking), `stop_reason: tool_use`, one request; a complete card, 2,556
+characters of explanation. Cost: 0.0912 USD by the harness's summary, 0.218
+by the API's final counts, which is what the card shows (FOUND_ISSUES 131).
+This run's reply would have fitted in the old 2,048 too, by 57 tokens: it
+shows the new limit sent and the card completing, not the failure averted;
+the two failures above are the evidence that it was needed.
+
+**Not verified.** The retry against the real API (canned in Q and P only);
+any model but Sonnet 5.5, live; whether a 128,000-token request counts
+against an account's output-tokens-per-minute limit before anything is
+generated (open under 113 too). An explanation card that fails `truncated`
+shows its message as any other error does; that was not looked at on the
+tablet.
 
 ## 115. Part of a ḥadīth carries the whole ḥadīth's English (2026-11-28, measured)
 
@@ -3841,3 +3979,25 @@ verses whose words are under the segment (at least two of them), which
 dropped 26 verses in 23 segments of the 181 cards, these and a model's
 ranges wider than its quotation together. A fix would round a
 run's end down to a whole word of the muṣḥaf, as its start is.
+
+## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
+
+Found while measuring 114. Recorded, not fixed.
+
+`usageOf` in `scripts/repro.mjs` takes a Claude request's input and cache
+counts from `message_start` and only the output count from `message_delta`.
+On a reply that used the server's web search the input count in
+`message_delta` is far larger: the search results the model read are input
+too. In the four `explain-again` runs the research pass's `message_start`
+says 8,283 input tokens each time and its `message_delta` 49,572, 101,261,
+93,741 and 71,684. So the harness's per-request cost, its summary and the
+"Cost of this run" line understate any request with a search in it: the live
+run of 114 is 0.0912 USD by the harness and 0.218 by the final counts at
+`PRICES`, which is what the app's own card shows (the SDK's `finalMessage`
+carries the final usage, and `addUsage` reads that). A request with no
+server tool reports the same count in both events (the structuring passes
+here), so translation without web lookup is priced right, 113's live run
+among them. That the final count is what the account is billed is inferred
+from the API's usage fields, not checked against the Console. A fix would
+read the input and cache counts from `message_delta` where it has them, as
+the output count already is.

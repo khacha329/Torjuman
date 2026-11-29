@@ -737,6 +737,10 @@ cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
 translation's first limit is the answer's allowance plus room for thinking —
 16,000 tokens, or twice the answer's allowance where that is more
 (`translateMaxTokens` in `translation/models.ts`, with the measurements).
+Explain's structuring pass has the same room and the same one retry at the
+ceiling (`explainStructureMaxTokens`, FOUND_ISSUES 114): sized from a short
+phrase, its 2,048 was cut off on Sonnet 5.5 and the card failed as a parse
+error.
 Output is billed as generated, so unused room costs nothing. How much the model
 thinks is `output_config.effort`, which translation leaves at each model's
 default (and sets to `high` on Opus 5.5); a lower effort would make cards
@@ -895,7 +899,10 @@ from, and never modifies it. **The user's own library is searched first** —
 better material, offline, and citable to a ج/ص he can turn to — with web results
 below, marked unverified, every claim carrying its link and excerpts kept to a
 sentence or two. Two passes, per the structured-output rule: research with
-search on, then structure with the tool.
+search on, then structure with the tool. The structuring pass's limit has room
+for the model's thinking, and a reply cut off at it is retried once at the
+model's ceiling and then reported as cut off, not as a reply that could not be
+read (FOUND_ISSUES 114; see "Claude's limit also holds its thinking").
 
 ## Selection actions
 

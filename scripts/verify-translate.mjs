@@ -404,6 +404,8 @@ function startBlock(block) {
       return { type: block.type, id: block.id, name: block.name, input: {} };
     case 'web_search_tool_result':
       return block.block ?? {};
+    case 'thinking':
+      return { type: 'thinking', thinking: '', signature: '' };
   }
   throw new Error(`startBlock: ${block.type}`);
 }
@@ -421,7 +423,13 @@ function anthropicStream({ model, blocks, stop, usage }) {
       events.push({
         type: 'content_block_delta',
         index,
-        delta: block.type === 'text' ? { type: 'text_delta', text: delta } : { type: 'input_json_delta', partial_json: delta },
+        delta: block.type === 'text'
+          ? { type: 'text_delta', text: delta }
+          // A thinking block's deltas are its signature: its text is empty
+          // when the request sets no thinking.display, as Q's are.
+          : block.type === 'thinking'
+            ? { type: 'signature_delta', signature: delta }
+            : { type: 'input_json_delta', partial_json: delta },
       });
     }
     events.push({ type: 'content_block_stop', index });
@@ -1192,6 +1200,75 @@ async function claudeGroup(scenario, { page, nextLoad, defaultProfile }) {
   });
 }
 
+/** The book's explanation cards, by raw IndexedDB, in id order. */
+const explanationsOf = async (page) => {
+  const { explanationCards } = await dumpDatabase(page, ['explanationCards']);
+  return explanationCards.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+};
+
+// FOUND_ISSUES 114: Explain's structuring reply cut off at its limit, as the
+// reproduction harness measured on Sonnet 5.5 (2026-11-29): thinking, a tool
+// call begun, none of its arguments, `stop_reason: max_tokens` at exactly the
+// limit. Until then the card failed as "No structured explanation was
+// returned"; now the pass is retried once at the model's ceiling, and the
+// second reply completes the card. Its own group, last, so the canned message
+// ids of every group before it are as they were.
+async function explainGroup(scenario, { page }) {
+  const phrase = 'بيان لما سبق';
+  const from = TEXTS[2].indexOf(phrase);
+  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Explain: the research pass, then the structuring pass answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: a complete explanation card, its cost the three replies'`, async (p) => {
+    await select(page, [2, from], [2, from + phrase.length]);
+    await page.getByRole('toolbar', { name: 'Actions for the selected text' })
+      .getByRole('button', { name: 'Explain — what this phrase means as a concept' }).click();
+    const research = await p.request('the research pass');
+    await research.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [{ type: 'text', deltas: ['Research: ', 'the phrase is a test phrase.'] }],
+      stop: 'end_turn',
+      usage: { input: 900, output: 500, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const limitOf = (held) => held.described.body?.max_tokens;
+    const first = await p.request('the structuring pass');
+    if (limitOf(first) !== 18_048) harnessFail('claude-explain-cut-off', `the structuring pass's limit is ${limitOf(first)}, 18,048 expected`);
+    await first.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [
+        { type: 'thinking', deltas: ['sig_p_thinking'] },
+        { type: 'tool_use', id: 'toolu_p_explain', name: 'emit_explanation', deltas: [''] },
+      ],
+      stop: 'max_tokens',
+      usage: { input: 1000, output: 18_048, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const retry = await p.request('the retry at the ceiling');
+    if (limitOf(retry) !== 128_000) harnessFail('claude-explain-cut-off', `the retry's limit is ${limitOf(retry)}, 128,000 expected`);
+    await retry.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [
+        { type: 'thinking', deltas: ['sig_p_thinking'] },
+        {
+          type: 'tool_use',
+          id: 'toolu_p_explain',
+          name: 'emit_explanation',
+          deltas: pieces(JSON.stringify({ explanation: 'A synthetic explanation for check P, after the retry.', localSourceIds: [], webSources: [] }), 40),
+        },
+      ],
+      stop: 'tool_use',
+      usage: { input: 1000, output: 19_000, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const deadline = Date.now() + 20_000;
+    let rows = await explanationsOf(page);
+    while (!rows.some((row) => row.status !== 'loading')) {
+      if (Date.now() > deadline) throw new Error('timed out waiting for the explanation card');
+      await sleep(100);
+      rows = await explanationsOf(page);
+    }
+    const done = rows.find((row) => row.status !== 'loading');
+    if (done.status !== 'complete') harnessFail('claude-explain-cut-off', `the explanation card is ${done.status}: ${done.errorKind}: ${done.error}`);
+    if (done.usage?.outputTokens !== 500 + 18_048 + 19_000) harnessFail('claude-explain-cut-off', `output tokens ${done.usage?.outputTokens}, the three replies' expected`);
+    await p.state('the explanation card');
+  });
+}
+
 async function offlineGroup(scenario, { page, nextLoad, network }) {
   await scenario('offline-no-bundle', 'a profile on the on-device model, the bundled English refused (HTTP 404): no key asked for, no model request, a plain Error mapped by translate itself to errorKind api', async (p) => {
     network.refuseBundledEnglish = true;
@@ -1667,6 +1744,10 @@ try {
     profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
   }, glossaryGroup('anthropic')));
   groups.push(await group(browser, base, 'verse segments by place', { keys: ['gemini'], quranCom: true }, versesGroup));
+  groups.push(await group(browser, base, 'Explain on a Claude profile', {
+    keys: ['anthropic'],
+    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
+  }, explainGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

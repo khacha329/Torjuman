@@ -1852,19 +1852,29 @@ await scenario(
  * thinking alone when the limit ends inside the thinking, the thinking and
  * the first half of the tool's arguments when it ends inside the answer, and
  * the whole card when there is room for both. Output tokens are the limit when
- * the reply is cut off, as the API bills it.
+ * the reply is cut off, as the API bills it. The tool is translation's unless
+ * another is named (Explain's, FOUND_ISSUES 114).
  */
-function thinkingModel(model: string, thinkingTokens: number, answerTokens: number): Queued {
+function thinkingModel(
+  model: string,
+  thinkingTokens: number,
+  answerTokens: number,
+  tool: { id: string; name: string; json: string; buffered?: boolean } = { id: 'toolu_q_emit', name: 'emit_translation', json: SEGMENTS_JSON },
+): Queued {
   const thinking: AnthropicBlock = { type: 'thinking', deltas: ['sig_q_thinking'] };
-  const emit = (deltas: string[]): AnthropicBlock => ({ type: 'tool_use', id: 'toolu_q_emit', name: 'emit_translation', deltas });
-  const all = pieces(SEGMENTS_JSON, 40);
+  const emit = (deltas: string[]): AnthropicBlock => ({ type: 'tool_use', id: tool.id, name: tool.name, deltas });
+  const all = pieces(tool.json, 40);
   return {
     answer: (request) => {
       const limit = (JSON.parse(request.body ?? '{}') as { max_tokens?: number }).max_tokens ?? 0;
       const usage = (output: number): CannedUsage => ({ ...DEFAULT_USAGE, output });
       if (limit <= thinkingTokens) return anthropicStream({ model, blocks: [thinking], stop: 'max_tokens', usage: usage(limit) });
       if (limit < thinkingTokens + answerTokens) {
-        return anthropicStream({ model, blocks: [thinking, emit(all.slice(0, all.length / 2))], stop: 'max_tokens', usage: usage(limit) });
+        // `buffered`: none of the arguments, as the real reply measured in
+        // FOUND_ISSUES 114 had (the API streams a parameter only once it is
+        // whole, so a reply cut off inside it sends one empty delta).
+        const cut = tool.buffered ? [''] : all.slice(0, all.length / 2);
+        return anthropicStream({ model, blocks: [thinking, emit(cut)], stop: 'max_tokens', usage: usage(limit) });
       }
       return anthropicStream({ model, blocks: [thinking, emit(all)], stop: 'tool_use', usage: usage(thinkingTokens + answerTokens) });
     },
@@ -1923,6 +1933,58 @@ await scenario(
   translateAnthropic(translationRequest({ targetText: passageOf(10_000) })),
 );
 expectCard('anthropic.translate.long-selection-thinks-before-answering', 1);
+
+// FOUND_ISSUES 114: Explain's structuring pass, the same exposure. Its limit
+// was the 2,048 floor on every model but Opus 5.5, and the reproduction
+// harness measured it on Sonnet 5.5 (2026-11-29, one phrase, twice): the
+// reply cut off at exactly 2,048 tokens, 389 and 711 of them thinking and the
+// rest an answer not finished, no tool call arriving, and the card failing as
+// "No structured explanation was returned". The canned model below thinks for
+// the larger measured figure and answers in 2,000 tokens, more than the 1,659
+// the first failure had already written when it was cut off. A reply cut off
+// inside the answer sends none of it, as the measured ones did.
+const EXPLAIN_EMIT = { id: 'toolu_q_explain', name: 'emit_explanation', json: EXPLANATION_JSON, buffered: true };
+
+/** Asserted, not only recorded: an explanation, in this many requests (research included). */
+function expectExplanation(id: string, requests: number): void {
+  const entry = record.find((candidate) => candidate.id === id);
+  const outcome = (entry?.outcome ?? {}) as { result?: { explanation?: string }; error?: { kind?: string; message?: string } };
+  const sent = Array.isArray(entry?.requests) ? entry.requests.length : 0;
+  if (!outcome.result?.explanation) {
+    harnessFail(id, `no explanation: ${outcome.error ? `${String(outcome.error.kind)}: ${String(outcome.error.message)}` : 'empty'}`);
+  }
+  if (sent !== requests) harnessFail(id, `${sent} request(s) sent, ${requests} expected`);
+}
+
+await scenario(
+  'explain.thinks-before-answering',
+  [explainResearch(), thinkingModel(SONNET, 711, 2_000, EXPLAIN_EMIT)],
+  explain(),
+);
+expectExplanation('explain.thinks-before-answering', 2);
+
+// A model that thinks past the first limit: that reply is cut off, and the one
+// retry, at the model's ceiling, must complete the explanation.
+await scenario(
+  'explain.thinks-past-the-first-limit',
+  [explainResearch(), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT)],
+  explain(),
+);
+expectExplanation('explain.thinks-past-the-first-limit', 3);
+
+// And past the ceiling too: no third request, and the card says it was cut
+// off, never that the reply could not be parsed.
+await scenario(
+  'explain.cut-off-twice',
+  [explainResearch(), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT)],
+  explain(),
+);
+{
+  const entry = record.find((candidate) => candidate.id === 'explain.cut-off-twice');
+  const error = (entry?.outcome as { error?: { kind?: string } } | undefined)?.error;
+  if (error?.kind !== 'truncated') harnessFail('explain.cut-off-twice', `error kind ${String(error?.kind)}, truncated expected`);
+  if (!Array.isArray(entry?.requests) || entry.requests.length !== 3) harnessFail('explain.cut-off-twice', 'not three requests');
+}
 
 values('values.fallbackChain', () => {
   const both = { crossProvider: true, hasKey: () => true };
