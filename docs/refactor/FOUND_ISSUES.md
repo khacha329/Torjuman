@@ -4007,3 +4007,118 @@ among them. That the final count is what the account is billed is inferred
 from the API's usage fields, not checked against the Console. A fix would
 read the input and cache counts from `message_delta` where it has them, as
 the output count already is.
+
+## 132. Part of a verse carries the whole verse's English (2026-11-29, the owner's order; measured)
+
+**Fixed on `claude/verse-fragments`** (commit "132."), on the card path and
+on device; checked by V, P (`verse-part`) and `npm run repro:compare --
+verses`. Recorded open under 121 by #33 (DECISIONS, 2026-11-29, "Open for
+the owner: part of a verse"). The owner's order of 2026-11-29: "Part of a
+verse shows the whole verse's English … Treat it like ḥadīth fragments
+(115/128): when the selection quotes only part of a verse, show the quoted
+Arabic and a note naming the verse (sūrah:āyah), with the verse's full
+verified English behind "Show the full verse". A quotation covering the
+whole verse is unchanged. Reuse 115's part rule where it fits; if verses
+need a different line, say so and why."
+
+**What happened.** Since 122 a verified verse segment shows the book's own
+words it stands on, and under them the English of the whole verse: on the
+comparison's 181 cards, «وتوبوا إلى الله جميعا أيها المؤمنون لعلكم تفلحون»
+(eight of 24:31's 78 words) under the English of all 78, «وهو العلي العظيم»
+under the whole of 2:255. On device the cut showed the whole verse's muṣḥaf
+text and bundled English for any selection that touched a detected verse.
+
+**The rule** (`quotedShareOf` and `VERSE_PART_BELOW` in
+retrieval/verseFit.ts). A verse is quoted in part when any of its words lies
+outside the stretch of it the quotation quotes: from its first word the
+alignment pairs with the book's to its last, the pairs cut where they jump
+along the verse, each end carried on over words that agree without wāw and
+yāʾ; the verse's words counted only where they have letters. 115's two tests
+(coverage of the matn and the quotation's share by its count of words, each
+under 0.9) do not fit verses as they stand, measured on the 280 verified
+verse segments of the 181 cards (the verse shown after the prose that quotes
+it, 121's, aside):
+
+| | segments |
+| --- | --- |
+| 115's tests on the book's words: a part | 165 |
+| of them quoted whole, every word read by hand | 9 (4:93 twice, 25:70, 72:21, 84:6, 80:42, 17:32, 10:96, 86:9) |
+| 115's tests: whole, with a word of the verse not quoted | 3 (7:32, 11:65; 98:8, whose first word the cut puts in 98:7) |
+
+The bundled muṣḥaf writes many a tanwīn alif apart («مُؤۡمِنࣰ ا»), as a word
+that folds to nothing, which put 4:93 quoted whole at 0.70 of its words; a
+hamza seat at an end (129) drops the last word; and the book's count takes in
+the lead-in and the citation a verse segment keeps (122). So the share is
+read on the verse's side. Then the line: at 0.9 one segment is wrong, 11:65
+without «فعقروها», ten of eleven words, whose English begins "But they
+hamstrung her"; at every word nothing is wrong on these cards. The 0.9 margin
+in 115 is for a ḥadīth the dataset words otherwise than the book; a verse is
+compared with its own text. So a verse is whole only when every word is
+quoted.
+
+Measured after (`npm run repro:compare -- verses`, the stored replies, no
+provider call): of the 280, **158 are now parts, 122 stay whole** (before:
+280 whole, 0 parts). The check's own count (each word of the verse found
+among the segment's, wāw and yāʾ aside, not the app's measure) finds 134 that
+hold at most 0.7 of their verse: every one shows no English and keeps the
+verse; 118 that hold all of it: every one shows the verse's English. Read by
+hand, the book's words against the muṣḥaf: 20 parts and 20 wholes, every
+eighth or so of each, and the 11 nearest the line (share 0.8 to 1): none
+misclassified. The 32 verses shown after the prose that quotes them (121)
+are unchanged: they show the whole verse in the muṣḥaf's text, so their
+English is of the words above it; 20 of them are quoted in part in the prose.
+
+**What a part shows** (`partOfVerse` in retrieval/enrich.ts). The book's
+words, no English, no source, the verse's reference, and the note «Part of
+9:40. The English of the whole verse is not shown under part of it.»
+(`versePartNote`). Under the note, 128's button, **Show the full verse**:
+tapped, «The whole of Qurʾān 9:40», the sentence «This is the whole verse the
+quoted words are part of, in its published English. It is not a translation
+of the quoted words alone. English: <translation>.», the verse's muṣḥaf text
+and its English. The muṣḥaf text is shown, unlike 128's ḥadīth: a verse is
+short, and with it the English reads as the translation of the whole verse
+and not of the words above. A range (120) is measured verse by verse: «وبشر
+الصابرين» then all of 2:156 is part of 2:155 and the whole of 2:156.
+
+**Stored.** `partOf` (now also on a `quran` segment: the verse's reference)
+and a new optional `wholeVerse: { arabic, english, translationName }` on
+`TranslatedSegment`, set only by `partOfVerse` and the on-device cut, from
+the fetched verse (quran.com's, or the bundled muṣḥaf's); a model's segment
+is built field by field by `coerceSegment` and cannot carry it. As 128 read
+for `wholeHadith`: the cache key does not change (no prompt, profile,
+provider or model string changed), no schema change, the work backup, the
+whole-tablet transfer and a shared chapter carry the field, the filter and
+"Copy English" read `english` alone, and open or closed is not stored. Cards
+made before keep the whole verse's English until retranslated.
+
+**On device** (`versePartsOf` in translation/offline/segmentSelection.ts):
+the entity's selected words, across a page break too, are fitted to each
+verse of its reference. Where none is a part the segment is as before. Where
+one is, one segment per verse the words quote: a whole verse its muṣḥaf text
+and bundled English, a part the book's words, no English, the note, and the
+verse in `wholeVerse`.
+
+**The checks.** V: 1,190 (1,176 before); four that asserted English under
+part of a verse now assert the part (the on-device 39:53, «خذ العفو» of
+7:199, a prose segment that is 2:286's opening, and 122's split segment of
+2:286), and new ones for a part, a whole quotation with its lead-in and
+citation, 4:93 and 9:65 whole, 11:65 without one word, 22:18's last five
+words, a range part and whole, the verse after its prose unchanged, and a
+whole verse on device. The verse check asserts 132 (both directions) and
+fails on main's code (134 segments). P: a new scenario `verse-part`,
+recorded with this commit (60 scenarios, 59 before; the other 59
+byte-identical, no request changed): closed, opened and closed again, the
+button at least 44 px high, the taps storing nothing. Q identical to its
+record (no request changed). H 307/307, S 51/51, R 90/90, typecheck and
+`npm run layers -- --check` clean. U, which never passes on this PC (98):
+175 of 358 files match the manifest, as on the parent (128's count), and
+the HTML captures that differ are 98's six; U seeds no card with part of a
+verse, and the ḥadīth toggle's markup is unchanged by its move into the
+shared `WholeBehindToggle`.
+
+**Not verified.** The tablet: the note and the button in both layouts, the
+opened verse (muṣḥaf text at 17 px over its English) in the side panel and
+the bottom sheet, with the real fonts. An on-device card: V runs the cut,
+no check draws one. The owner's own cards are not re-enriched by this
+(cards keep what they stored); what a retranslation would show was measured
+on the Gemini replays only.

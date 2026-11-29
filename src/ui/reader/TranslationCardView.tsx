@@ -13,7 +13,7 @@ import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
 import { useReadOnly } from '../../app/readOnly';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
-import { WHOLE_HADITH_FOUND_IN, wholeHadithLabel } from '../../retrieval/enrich';
+import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
@@ -694,7 +694,86 @@ function WholeHadith({
   onToggle: () => void;
 }) {
   return (
-    <div className="mt-2" data-whole-hadith={open ? 'open' : 'closed'}>
+    <WholeBehindToggle
+      marker={{ 'data-whole-hadith': open ? 'open' : 'closed' }}
+      showLabel="Show the full ḥadīth"
+      hideLabel="Hide the full ḥadīth"
+      heading={wholeHadithLabel(hadith)}
+      attribution={whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+      sentence={WHOLE_HADITH_FOUND_IN}
+      english={whole.english}
+      open={open}
+      onToggle={onToggle}
+    />
+  );
+}
+
+/**
+ * "Show the full verse" under part of a verse (FOUND_ISSUES 132, the owner's
+ * order of 2026-11-29): 128's toggle, the same button, state and place. Open,
+ * it shows the verse's muṣḥaf text above its English, so the English reads
+ * as the translation of the whole verse it is and not of the few words
+ * above, with whose English it is («English: …», as a whole verse's note
+ * says it).
+ */
+function WholeVerse({
+  reference,
+  whole,
+  open,
+  onToggle,
+}: {
+  /** The verse's reference, as the part note has it (`TranslatedSegment.partOf`). */
+  reference: string;
+  whole: NonNullable<TranslatedSegment['wholeVerse']>;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <WholeBehindToggle
+      marker={{ 'data-whole-verse': open ? 'open' : 'closed' }}
+      showLabel="Show the full verse"
+      hideLabel="Hide the full verse"
+      heading={wholeVerseLabel(reference)}
+      attribution="quran.com"
+      sentence={`${WHOLE_VERSE_PART_OF} English: ${whole.translationName}.`}
+      arabic={whole.arabic}
+      english={whole.english}
+      open={open}
+      onToggle={onToggle}
+    />
+  );
+}
+
+/**
+ * The button and what it opens, for a whole ḥadīth (128) or a whole verse
+ * (132). With no `arabic` the markup is 128's as it was.
+ */
+function WholeBehindToggle({
+  marker,
+  showLabel,
+  hideLabel,
+  heading,
+  attribution,
+  sentence,
+  arabic,
+  english,
+  open,
+  onToggle,
+}: {
+  /** The data attribute the checks find the toggle by, and its state. */
+  marker: Record<string, string>;
+  showLabel: string;
+  hideLabel: string;
+  heading: string;
+  attribution: string;
+  sentence: string;
+  arabic?: string;
+  english: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="mt-2" {...marker}>
       <button
         type="button"
         aria-expanded={open}
@@ -704,24 +783,34 @@ function WholeHadith({
         }}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-accent/40 bg-white px-3 text-left text-[13px] font-medium text-accent active:bg-accent/10"
       >
-        <span>{open ? 'Hide the full ḥadīth' : 'Show the full ḥadīth'}</span>
+        <span>{open ? hideLabel : showLabel}</span>
         <span aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       {open && (
         <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5">
           <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
             <span className="font-medium">
-              <BidiText>{wholeHadithLabel(hadith)}</BidiText>
+              <BidiText>{heading}</BidiText>
             </span>
             <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
-              {whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+              {attribution}
             </span>
           </div>
           <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
-            {WHOLE_HADITH_FOUND_IN}
+            {sentence}
           </p>
+          {arabic && (
+            <p
+              dir="rtl"
+              lang="ar"
+              className="arabic mb-2 text-[17px] leading-loose"
+              style={{ ['--reader-line-height' as string]: '2.0' }}
+            >
+              {arabic}
+            </p>
+          )}
           <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
-            <BidiText>{whole.english}</BidiText>
+            <BidiText>{english}</BidiText>
           </p>
         </div>
       )}
@@ -778,10 +867,10 @@ function SegmentView({
 }) {
   const style = SEGMENT_STYLE[segment.type];
   const noEnglish = segment.english.trim() === '';
-  // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115):
-  // its note names the ḥadīth it is part of and says why. "Translation
-  // unavailable" there would read as a lookup that failed, so nothing stands
-  // between the Arabic and the note.
+  // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115),
+  // and since 132 part of a verse: its note names the ḥadīth or verse it is
+  // part of and says why. "Translation unavailable" there would read as a
+  // lookup that failed, so nothing stands between the Arabic and the note.
   const withheld = noEnglish && segment.partOf !== undefined;
   const unavailable = noEnglish && !withheld;
   // The whole ḥadīth's verified English, one tap away (FOUND_ISSUES 128).
@@ -789,6 +878,10 @@ function SegmentView({
   // closed until its button is tapped: the default stays the book's words
   // and the note.
   const whole = withheld && segment.wholeHadith?.english.trim() ? segment.wholeHadith : undefined;
+  // The same for part of a verse (FOUND_ISSUES 132): the whole verse's
+  // verified text and English, on a verse segment only.
+  const wholeVerse =
+    withheld && segment.type === 'quran' && segment.wholeVerse?.english.trim() ? segment.wholeVerse : undefined;
 
   return (
     <div className={`rounded-md ${style.frame} ${style.frame ? 'px-3 py-2.5' : ''}`}>
@@ -835,6 +928,9 @@ function SegmentView({
 
       {whole && segment.partOf !== undefined && (
         <WholeHadith hadith={segment.partOf} whole={whole} open={wholeOpen} onToggle={onToggleWhole} />
+      )}
+      {wholeVerse && segment.partOf !== undefined && (
+        <WholeVerse reference={segment.partOf} whole={wholeVerse} open={wholeOpen} onToggle={onToggleWhole} />
       )}
 
       {/* What the glossary pass did here, in the note's own style: quiet

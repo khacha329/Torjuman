@@ -115,8 +115,20 @@ export interface TranslatedSegment {
    * (the verified English is of the whole ḥadīth, and a model's is never
    * shown: FOUND_ISSUES 115), so the card shows its note in place of
    * "Translation unavailable", which would read as a lookup that failed.
+   *
+   * Also set, since FOUND_ISSUES 132, on a `quran` segment that holds only
+   * part of a verse: the verse's reference («9:40»), for the same reason.
+   * Which of the two it is, is the segment's `type`.
    */
   partOf?: string;
+  /**
+   * Beside `partOf` on a `quran` segment, and only there: the verse the
+   * part is of, its fetched text and published English (quran.com's, or the
+   * bundled muṣḥaf's on device), kept for the card's "Show the full verse"
+   * toggle (FOUND_ISSUES 132, as 128 keeps `wholeHadith`). Not this segment's
+   * English: `english` stays empty. Never a model's.
+   */
+  wholeVerse?: { arabic: string; english: string; translationName: string };
   /**
    * Beside `partOf`, and only there: the published, verified English of the
    * WHOLE ḥadīth the part was found in, kept for the card's "Show the full

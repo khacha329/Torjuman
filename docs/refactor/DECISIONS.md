@@ -518,4 +518,46 @@ object**; each is recorded here with what it decided.
 - **Open for the owner: part of a verse.** A verse segment that quotes part
   of a verse shows the whole verse's verified English, as before. 115 decided
   the opposite for part of a ḥadīth. Whether verses should follow it is his
-  to say; nothing here changes it.
+  to say; nothing here changes it. *Answered by the owner's order of
+  2026-11-29: verses follow it (132, "Answered for the verse fragments"
+  below).*
+
+## Answered for the verse fragments, 2026-11-29
+
+The owner's order (items 1 and 2 of three): part of a verse treated like a
+ḥadīth fragment, and the model's own rendering of a verse woven into its
+prose marked as the model's. The rules below were chosen by the session
+that implements it, **on the owner's behalf, so he can object**; each
+replaces the item "Open for the owner: part of a verse" above where it says
+so.
+
+- **132. When a verse is quoted in part.** When any word of the verse lies
+  outside the stretch the quotation quotes (retrieval/verseFit.ts
+  `quotedShareOf`, `VERSE_PART_BELOW`): measured on the verse's own words
+  (those with letters; the bundled muṣḥaf writes a tanwīn alif apart as a
+  word of its own), from the first word the alignment pairs to the last,
+  the pairs cut where they jump along the verse, each end carried on over
+  words that agree without wāw and yāʾ. Not 115's 0.9: that margin is for a
+  dataset that words a ḥadīth otherwise; a verse is compared with its own
+  text, and at 0.9 11:65 quoted without «فعقروها» would show the English of a
+  clause the book does not quote. On the 181 cards: 158 of 280 verse
+  segments are parts, 122 whole; none read wrong by hand (FOUND_ISSUES 132).
+- **132. What a part shows.** The book's words, no English, no source, the
+  verse's reference, «Part of 9:40. The English of the whole verse is not
+  shown under part of it.», and 128's button "Show the full verse", closed by
+  default. Open: «The whole of Qurʾān 9:40», a sentence that it is the whole
+  verse and not a translation of the quoted words, whose English it is, the
+  verse's muṣḥaf text and its verified English. The muṣḥaf text is shown
+  (128 leaves a ḥadīth's Arabic out): a verse is short, and beside it the
+  English reads as the whole verse's. A range is measured verse by verse.
+- **132. A verse shown after the prose that quotes it (121) is unchanged.**
+  It is the whole verse in the muṣḥaf's text, so its English is of the words
+  it shows, part or not of what the prose quotes (20 of 32 on the 181 cards
+  are quoted in part there).
+- **132. On device the same rule.** A detected verse whose selected words
+  hold part of it is cut per verse: whole verses as before, the part the
+  book's words with the bundled English behind the toggle.
+- **132. Stored, and as 128.** `partOf` on a verse segment (its reference)
+  and a new optional `wholeVerse`; no cache key, schema or prompt change;
+  cards made before keep the whole verse's English until retranslated; the
+  filter and "Copy English" leave the hidden verse out.

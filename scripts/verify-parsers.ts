@@ -1834,13 +1834,46 @@ expect(
   check('with no source attribution', hadithSegment.source, undefined);
   expect('but keeps its Arabic', hadithSegment.arabic === hadithArabic, '');
 
+  // The six words are the opening of 39:53, a verse of twenty: part of it.
+  // Until FOUND_ISSUES 132 the segment carried the whole verse's bundled
+  // English and muṣḥaf text; now the selected words, no English, and the
+  // verse kept for "Show the full verse".
   const verseSegment = segmented.segments.find((s) => s.type === 'quran')!;
-  expect(
-    'the verse carries the bundled English, not a generated one',
-    verseSegment.english.length > 20 && verseSegment.source === 'quran.com',
-    `→ "${verseSegment.english.slice(0, 48)}…"`,
+  const bundled5353 = quranEnglish.at(quran.flatIndexOf(39, 53))!;
+  check(
+    '132: part of a verse on device: the selected words, no English, not a generated one either',
+    [verseSegment.arabic, verseSegment.english, verseSegment.source, verseSegment.partOf, verseSegment.note],
+    [verseArabic, '', undefined, '39:53', 'Part of 39:53. The English of the whole verse is not shown under part of it.'],
+  );
+  check(
+    '  the whole verse behind the toggle is the bundled muṣḥaf’s text and English',
+    [verseSegment.wholeVerse?.arabic === quran.textOf(39, 53), verseSegment.wholeVerse?.english === bundled5353, verseSegment.wholeVerse?.translationName],
+    [true, true, 'Dr. Mustafa Khattab, The Clear Qurʾān (bundled)'],
   );
   check('and its reference', verseSegment.reference, '39:53');
+  {
+    // The whole of a verse selected on device is shown as before: its muṣḥaf
+    // text and bundled English (FOUND_ISSUES 132 changes only a part).
+    const wholeText = `قال تعالى: (وَإِنَّ الْفُجَّارَ لَفِي جَحِيمٍ) وهذا وعيد.`;
+    const wholeBlock = { ...block, id: 'x:p2:0', pageId: 'x:p2', text: wholeText, normalized: normalize(wholeText) };
+    const wholeEntities = detectEntities('x', [wholeBlock] as never, { quran, hadithCollection: null }).filter((e) => e.type === 'quran');
+    const wholeCut = segmentSelection({
+      blocks: [wholeBlock] as never,
+      entities: wholeEntities as never,
+      startBlockId: 'x:p2:0',
+      startOffset: 0,
+      endBlockId: 'x:p2:0',
+      endOffset: wholeText.length,
+      quran,
+      english: quranEnglish,
+      hadithLookup: () => null,
+    }).segments.filter((s) => s.type === 'quran');
+    check(
+      '132: a whole verse on device keeps its muṣḥaf text and bundled English, and no toggle',
+      wholeCut.map((s) => [s.reference, s.arabic === quran.textOf(82, 14), s.english === quranEnglish.at(quran.flatIndexOf(82, 14)), s.partOf, s.wholeVerse]),
+      [['82:14', true, true, undefined, undefined]],
+    );
+  }
 
   // Slotting translations back must not touch scripture.
   const applied = applyProseTranslations(segmented, ['THE AUTHOR SAID', 'THIS SHOWS MERCY']);
@@ -6844,9 +6877,12 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
 
   // Nothing detected (two words are under detection's floor): the model's
   // reference is checked against the words, and a short quotation fits.
+  // (Two of 7:199's seven words: since FOUND_ISSUES 132 a part, so the fit
+  // shows as the reference with no English and the verse behind the toggle.)
   const short = 'فقوله تعالى (خُذِ الْعَفْوَ)';
   check('nothing detected: the model’s reference is checked, and «خذ العفو» fits 7:199',
-    shown(await enrichSegments([verse(short, '7:199')], depsFor(short, []))), [['7:199', 'English of 7:199', 'quran.com']]);
+    (await enrichSegments([verse(short, '7:199')], depsFor(short, []))).map((s) => [s.reference ?? null, s.partOf ?? null, s.wholeVerse?.english ?? null]),
+    [['7:199', '7:199', 'English of 7:199']]);
   const paraphrase = 'فإذا نجاهم أشركوا';
   check('  two words taken from far apart in the verse are a paraphrase, not 29:65',
     shown(await enrichSegments([verse(paraphrase, '29:65')], depsFor(paraphrase, []))), [[null, '', null]]);
@@ -6964,9 +7000,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     aloneBlocks,
     { startOffset: 0, endOffset: alone.length, sourceText: alone },
   );
+  // (The opening of 2:286, so since FOUND_ISSUES 132 a part of it: no
+  // English at all, the verse's behind the toggle.)
   check('a prose segment that is a marked verse with a lead-in becomes that verse, the model’s English gone',
-    (await enrichSegments([prose(alone)], depsFor(alone, alonePlaced))).map((s) => [s.type, s.reference ?? null, s.english]),
-    [['quran', '2:286', 'English of 2:286']]);
+    (await enrichSegments([prose(alone)], depsFor(alone, alonePlaced))).map((s) => [s.type, s.reference ?? null, s.english, s.partOf ?? null]),
+    [['quran', '2:286', '', '2:286']]);
   const notFetched = await enrichSegments([prose(`${lead}(${A})${middle}`)], depsFor(text, placed, ['2:286']));
   check('  a woven verse that cannot be fetched adds nothing, and the note says so',
     notFetched.map((s) => [s.type, s.note ?? null]), [['prose', quranInProseUnavailableNote(['2:286'])]]);
@@ -6998,9 +7036,10 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const overrun = `(${A}) ${after}`;
   const overrunPlaced: Placed[] = [{ reference: '2:286', start: 1, end: A.length + 1, ambiguous: false }];
   const parted = await enrichSegments([verse(overrun, '2:286')], depsFor(overrun, overrunPlaced));
+  // (A is part of 2:286: since FOUND_ISSUES 132 its segment has no English.)
   check('a verse segment that took in eight words or more of commentary is split: the verse, then those words',
-    parted.map((s) => [s.type, s.reference ?? null, s.arabic, s.english]),
-    [['quran', '2:286', `(${A})`, 'English of 2:286'], ['prose', null, after, '']]);
+    parted.map((s) => [s.type, s.reference ?? null, s.arabic, s.english, s.partOf ?? null]),
+    [['quran', '2:286', `(${A})`, '', '2:286'], ['prose', null, after, '', null]]);
   check('  the commentary says it is not the verse and has no English', parted[1].note, quranExtraWordsNote(['2:286']));
   check('  and no word of the passage leaves the card: coverage after enrichment is whole',
     [coverageOf(overrun, parted).ratio, coverageOf(text, skipped).ratio, coverageOf(ikhlas, ikhlasByVerse).ratio], [1, 1, 1]);
@@ -7016,6 +7055,57 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  a lead-in of a few words stays with the verse it introduces',
     (await enrichSegments([verse(lead3, '2:286')], depsFor(lead3, [{ reference: '2:286', start: lead3.indexOf('('), end: lead3.length, ambiguous: false }]))).map((s) => [s.type, s.arabic]),
     [['quran', lead3]]);
+
+  // ---- 132: part of a verse shows the book's words and no English, the
+  // whole verse behind "Show the full verse"; a whole quotation is as it was.
+  const { versePartNote, wholeVerseLabel } = await import('../src/retrieval/enrich');
+  const { isVersePart } = await import('../src/retrieval/verseFit');
+  const placedIn = (id: string, passage: string) => {
+    const own = [{ id, order: 0, type: 'body', text: passage }] as never[];
+    return versesInSelection(detectEntities(id, own, { quran, hadithCollection: null }), own, { startOffset: 0, endOffset: passage.length, sourceText: passage });
+  };
+  const enrichedOne = async (passage: string, reference: string) =>
+    enrichSegments([verse(passage, reference)], depsFor(passage, placedIn(`v132:${reference}`, passage)));
+  const partA = `قال تعالى: (${A})`;
+  const [part] = await enrichedOne(partA, '2:286');
+  check('132: six words of 2:286’s opening: the book’s words, no English, no source, the verse’s reference and the part note',
+    [part.arabic, part.english, part.source, part.reference, part.partOf, part.note],
+    [partA, '', undefined, '2:286', '2:286', versePartNote('2:286')]);
+  check('  and the note in 115’s words', versePartNote('9:40'), 'Part of 9:40. The English of the whole verse is not shown under part of it.');
+  check('  the whole verse is kept behind the toggle: its fetched text and English, and whose English',
+    [part.wholeVerse?.arabic === quran.textOf(2, 286), part.wholeVerse?.english, part.wholeVerse?.translationName],
+    [true, 'English of 2:286', 'Test translation']);
+  check('  under a heading that names it', wholeVerseLabel('2:286'), 'The whole of Qurʾān 2:286');
+  const [wholeB] = await enrichedOne(`(${B}) (آل عمران: ٢٠٠)`, '3:200');
+  check('132: 3:200 quoted whole, with its lead-in and citation: its English as before, no toggle',
+    [wholeB.english, wholeB.source, wholeB.partOf, wholeB.wholeVerse], ['English of 3:200', 'quran.com', undefined, undefined]);
+  // The bundled muṣḥaf writes a tanwīn alif apart («مُؤۡمِنࣰ ا»): not a word.
+  const v493 = 'لأن الله يقول: (وَمَنْ يَقْتُلْ مُؤْمِناً مُتَعَمِّداً فَجَزَاؤُهُ جَهَنَّمُ خَالِداً فِيهَا وَغَضِبَ اللَّهُ عَلَيْهِ وَلَعَنَهُ وَأَعَدَّ لَهُ عَذَاباً عَظِيماً) (النساء: ٩٣).';
+  // A last word the two spellings seat their hamza differently in: still quoted.
+  const v965 = 'لقول الله سبحانه: (وَلَئِنْ سَأَلْتَهُمْ لَيَقُولُنَّ إِنَّمَا كُنَّا نَخُوضُ وَنَلْعَبُ قُلْ أَبِاللَّهِ وَآيَاتِهِ وَرَسُولِهِ كُنْتُمْ تَسْتَهْزِئُونَ)';
+  for (const [passage, reference, why] of [[v493, '4:93', 'its tanwīn alifs written apart in the muṣḥaf'], [v965, '9:65', 'its last word’s hamza seated otherwise']] as const) {
+    const [whole493] = await enrichedOne(passage, reference);
+    check(`132: ${reference} quoted whole, ${why}: whole, its English`, [whole493.english, whole493.partOf ?? null], [`English of ${reference}`, null]);
+  }
+  // One word left out of eleven: 0.9 would call it whole and show the
+  // English of a clause the book does not quote; the line for a verse is
+  // every word (verseFit.ts VERSE_PART_BELOW).
+  const v1165 = 'فَقَالَ تَمَتَّعُوا فِي دَارِكُمْ ثَلاثَةَ أَيَّامٍ ذَلِكَ وَعْدٌ غَيْرُ مَكْذُوبٍ) (هود: من الآية٦٥)';
+  check('132: 11:65 without its first word «فعقروها» is a part', (await enrichedOne(v1165, '11:65')).map((s) => [s.english, s.partOf ?? null]), [['', '11:65']]);
+  check('  as the fit measures it: ten of eleven words', [verseFit(v1165, [quran.textOf(11, 65)!]).quotedShare[0].toFixed(2), isVersePart(verseFit(v1165, [quran.textOf(11, 65)!]), 0)], ['0.91', true]);
+  // Five words at the end of 22:18, whose «أن الله» is near its start too.
+  const v2218 = 'ويقول إِنَّ اللَّهَ يَفْعَلُ مَا يَشَاءُ) (الحج: من الآية١٨)';
+  check('132: «إن الله يفعل ما يشاء», the end of 22:18’s 37 words, is a part, not read from its start',
+    [(await enrichedOne(v2218, '22:18')).map((s) => s.partOf ?? null), verseFit(v2218, [quran.textOf(22, 18)!]).quotedShare[0] < 0.2], [['22:18'], true]);
+  // A range is measured verse by verse: two words at 2:155's end, then 2:156
+  // whole.
+  const v156 = 'قال تعالى: (وَبَشِّرِ الصَّابِرِينَ الَّذِينَ إِذَا أَصَابَتْهُمْ مُصِيبَةٌ قَالُوا إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ) (البقرة: ١٥٥، ١٥٦)';
+  const byVerse = await enrichedOne(v156, '2:155-2:156');
+  check('132: a range is measured verse by verse: 2:155’s last two words a part, 2:156 whole',
+    byVerse.map((s) => [s.reference, s.english, s.partOf ?? null]),
+    [['2:155', '', '2:155'], ['2:156', 'English of 2:156', null]]);
+  check('  a verse shown after the prose that quotes part of it is the whole verse in the muṣḥaf’s text: unchanged',
+    [woven[1].reference, woven[1].english, woven[1].partOf ?? null, woven[1].arabic === quran.textOf(2, 286)], ['2:286', 'English of 2:286', null, true]);
   void fetched;
 }
 

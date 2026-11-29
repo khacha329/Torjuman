@@ -261,6 +261,17 @@ before):
   the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
   from the verified English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
+- **Part of a verse carries no English either.** A verse segment whose words
+  leave out any word of the verse (`isVersePart` in retrieval/verseFit.ts,
+  measured on the verse's own words, its ends matched loosely, a range verse
+  by verse) shows the book's words, the reference, «Part of 9:40. The English
+  of the whole verse is not shown under part of it.», and a button "Show the
+  full verse" that opens the verse's muṣḥaf text and verified English
+  (`wholeVerse`). Not 115's nine tenths: a verse is measured against its own
+  text, and one word left out of eleven was a clause of English the book
+  does not quote. A verse shown after the prose that quotes it is the whole
+  verse in the muṣḥaf's text and keeps its English. The same on device. The
+  owner's order of 2026-11-29 (FOUND_ISSUES 132).
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was

@@ -1159,7 +1159,7 @@ const singleBlockGroup = (id, through, english) => async (scenario, { page }) =>
   });
 };
 
-async function versesGroup(scenario, { page }) {
+async function versesGroup(scenario, { page, nextLoad }) {
   await scenario('verse-by-place', 'blocks 1–3 → Translate, answered with the verse segment given another verse’s reference (14:3) and the third block’s words typed as a verse (14:2); quran.com answered from the committed muṣḥaf: the card shows 14:2, verified, under the verse’s words, and the third segment its Arabic with no English and the note that its words do not match 14:2 (FOUND_ISSUES 119); its coverage is measured after enrichment (122)', async (p) => {
     await select(page, ...THREE_BLOCKS);
     await railTranslate(page).click();
@@ -1170,6 +1170,71 @@ async function versesGroup(scenario, { page }) {
       { type: 'quran', arabic: TEXTS[2].slice(0, TEXTS[2].indexOf('،')), english: '', reference: '14:2' },
     ], { cached: 0 }));
     await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+  });
+
+  // FOUND_ISSUES 132: part of a verse. The opening of 14:2 (its words up to
+  // «ٱلۡأَرۡضِۗ», nine of fifteen) selected and answered as a verse segment.
+  // Asserted on every run, not only recorded: the stored segment has no
+  // English and keeps the verse's text and quran.com's English in
+  // `wholeVerse`; closed (the default) the card shows the part note and none
+  // of that English; opened, the heading, the sentence, the verse's muṣḥaf
+  // text and its English; closed again, as before; the taps store nothing.
+  const partOfVerse = VERSE.slice(0, VERSE.indexOf('وَوَيۡلࣱ')).trim();
+  const verseEnglish = 'P-check English of 14:2';
+  await scenario('verse-part', 'the first nine words of 14:2 selected → Translate, answered as a verse segment for 14:2: the card shows those words, "Part of 14:2. The English of the whole verse is not shown under part of it." and a "Show the full verse" button, none of the verse\'s English; tapped: "The whole of Qurʾān 14:2", the sentence that it is the whole verse the words are part of and not a translation of them, the muṣḥaf\'s text and quran.com\'s English, the button now "Hide the full verse"; tapped again: as before. The stored card is the same row before and after the taps', async (p) => {
+    const where = 'verse-part';
+    await select(page, [1, 0], [1, partOfVerse.length]);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(answer([{ type: 'quran', arabic: partOfVerse, english: '', reference: '14:2' }], { cached: 0 }));
+    const rows = await untilCards(page, 'the card for part of 14:2', (all) => all.some((row) => row.status === 'complete' && row.segments?.some((s) => s.partOf === '14:2')));
+    const made = rows.find((row) => row.segments?.some((s) => s.partOf === '14:2'));
+    const segment = made.segments.find((s) => s.partOf === '14:2');
+    if (segment.english !== '' || segment.source !== undefined) harnessFail(where, `the part's own English or source is set: ${segment.english} / ${segment.source}`);
+    if (segment.wholeVerse?.english !== verseEnglish || segment.wholeVerse?.arabic !== VERSE) harnessFail(where, `the part does not keep the whole verse: ${JSON.stringify(segment.wholeVerse)}`);
+    const note = 'Part of 14:2. The English of the whole verse is not shown under part of it.';
+    const heading = 'The whole of Qurʾān 14:2';
+    const sentence = 'This is the whole verse the quoted words are part of, in its published English.';
+    const shown = card(page, made.id);
+    const show = shown.getByRole('button', { name: 'Show the full verse', exact: true });
+    const hide = shown.getByRole('button', { name: 'Hide the full verse', exact: true });
+    const closedOn = async (when) => {
+      const text = await shown.innerText();
+      for (const hidden of [verseEnglish, heading, sentence]) if (text.includes(hidden)) harnessFail(where, `${when}, the card shows «${hidden}»`);
+      if (!text.includes(note)) harnessFail(where, `${when}, the part note is not on the card`);
+      if (text.includes('Translation unavailable')) harnessFail(where, `${when}, the card says "Translation unavailable"`);
+      if ((await show.getAttribute('aria-expanded')) !== 'false') harnessFail(where, `${when}, the button does not say it is closed`);
+    };
+    await within(10_000, 'the toggle on the card', show.waitFor());
+    const box = await show.boundingBox();
+    if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+    await closedOn('before any tap');
+    const before = await cardsOf(page);
+    await p.state('closed, as the card is made');
+
+    await show.click();
+    await within(10_000, 'the whole verse', hide.waitFor());
+    const open = await shown.innerText();
+    for (const expected of [heading, sentence, verseEnglish, note, 'quran.com']) if (!open.includes(expected)) harnessFail(where, `opened, the card does not show «${expected}»`);
+    if ((await shown.locator('[data-whole-verse] [lang="ar"]').innerText()).trim() !== VERSE.trim()) harnessFail(where, 'opened, the muṣḥaf\'s text of 14:2 is not shown');
+    if ((await hide.getAttribute('aria-expanded')) !== 'true') harnessFail(where, 'opened, the button does not say so');
+    await p.state('opened');
+
+    await hide.click();
+    await within(10_000, 'the toggle closed again', show.waitFor());
+    await closedOn('closed again');
+    if (JSON.stringify(await cardsOf(page)) !== JSON.stringify(before)) harnessFail(where, 'opening and closing the whole verse changed a stored card');
+
+    const opened = async (target) => {
+      const again = target.getByRole('button', { name: 'Show the full verse', exact: true });
+      if (await again.count()) await again.click();
+      await target.getByText(verseEnglish).waitFor();
+      return target.locator('[data-whole-verse]');
+    };
+    await photograph(page, made.id, 'whole-verse-closed');
+    await photograph(page, made.id, 'whole-verse-open', opened);
+    await photographOtherLayouts(page, nextLoad, made.id, 'whole-verse-closed');
+    await photographOtherLayouts(page, nextLoad, made.id, 'whole-verse-open', opened);
   });
 }
 

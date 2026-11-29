@@ -1,6 +1,6 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { HadithRecord, PlacedVerse, TranslatedSegment } from '../types';
+import type { HadithRecord, PlacedVerse, QuranVerse, TranslatedSegment } from '../types';
 import { renderTakhrij } from '../lib/takhrij';
 import { fetchVerse, verseKeysOf, type QuranLookupOptions } from './quran';
 import { recordRetrieval } from '../services/retrievalLog';
@@ -17,7 +17,7 @@ import {
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
 import { findShortQuote, shortQuoteIsPart, textMatchIsPart, type ShortQuoteSearch } from './hadithShortQuote';
 import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun';
-import { markedAsQuotation, placeSegments, verseFit, type SegmentPlace } from './verseFit';
+import { isVersePart, markedAsQuotation, placeSegments, verseFit, type SegmentPlace } from './verseFit';
 import { mushafWords } from '../lib/arabic';
 
 // Replaces the model's placeholder for scripture with the authoritative text.
@@ -158,6 +158,55 @@ export function wholeHadithLabel(hadith: string): string {
  */
 export const WHOLE_HADITH_FOUND_IN =
   'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';
+
+/**
+ * The note under a segment that holds only part of a verse (FOUND_ISSUES
+ * 132), in 115's words for part of a ḥadīth: «Part of 9:40. The English of
+ * the whole verse is not shown under part of it.»
+ */
+export function versePartNote(reference: string): string {
+  return `Part of ${reference}. The English of the whole verse is not shown under part of it.`;
+}
+
+/** The heading over the whole verse behind "Show the full verse": «The whole of Qurʾān 9:40». */
+export function wholeVerseLabel(reference: string): string {
+  return `The whole of Qurʾān ${reference}`;
+}
+
+/**
+ * The sentence under that heading, worded as 128's for a ḥadīth: what is
+ * shown is the verse the quoted words are part of, not a rendering of them.
+ */
+export const WHOLE_VERSE_PART_OF =
+  'This is the whole verse the quoted words are part of, in its published English. It is not a translation of the quoted words alone.';
+
+/**
+ * A verse segment that holds only part of the verse it quotes (FOUND_ISSUES
+ * 132, the owner's order of 2026-11-29): the book's words, no English and no
+ * source (nothing shown came from one), the verse's reference, and 115's
+ * kind of note. The verse's verified text and English are kept beside it in
+ * `wholeVerse`, shown only behind "Show the full verse", as 128 keeps a
+ * ḥadīth's. Only the fetched verse (quran.com's, or the bundled muṣḥaf's on
+ * device) is ever put there, never a model's text.
+ */
+function partOfVerse(
+  segment: TranslatedSegment,
+  arabic: string,
+  reference: string,
+  verse: QuranVerse,
+  note: string | undefined,
+): TranslatedSegment {
+  return {
+    ...segment,
+    arabic,
+    english: '',
+    source: undefined,
+    reference,
+    partOf: reference,
+    wholeVerse: { arabic: verse.arabic, english: verse.english, translationName: verse.translationName },
+    note: joinNotes(note, versePartNote(reference)),
+  };
+}
 
 /** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
 const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
@@ -557,7 +606,7 @@ async function enrichQuran(
     // wider than the quotation names verses that are not on the page.
     const keys = candidate.keys;
     const shown = verses
-      .map((verse, index) => ({ verse, key: keys[index], from: fit.firstWordOf[index] }))
+      .map((verse, index) => ({ verse, key: keys[index], from: fit.firstWordOf[index], index }))
       .filter((_, index) => fit.quotes[index]);
     const { words, first, last } = fit;
     const splitBefore = first >= SPLIT_OFF_WORDS;
@@ -585,12 +634,20 @@ async function enrichQuran(
     const out: TranslatedSegment[] = [];
     if (show === 'book' && splitBefore) out.push(extra(quoted.slice(0, begin)));
     shown.forEach((entry, index) => {
+      const arabic =
+        show === 'mushaf'
+          ? entry.verse.arabic
+          : quoted.slice(startOf(index), index + 1 < shown.length ? startOf(index + 1) : finish).trim();
+      // Part of a verse: the book's words and no English (FOUND_ISSUES 132).
+      // A verse shown after the prose that quotes it (`mushaf`) is the whole
+      // verse in the muṣḥaf's text, so its English is of the words it shows.
+      if (show === 'book' && isVersePart(fit, entry.index)) {
+        out.push(partOfVerse(segment, arabic, entry.key, entry.verse, index === 0 ? segment.note : undefined));
+        return;
+      }
       out.push({
         ...segment,
-        arabic:
-          show === 'mushaf'
-            ? entry.verse.arabic
-            : quoted.slice(startOf(index), index + 1 < shown.length ? startOf(index + 1) : finish).trim(),
+        arabic,
         english: entry.verse.english,
         source: 'quran.com',
         reference: entry.key,
