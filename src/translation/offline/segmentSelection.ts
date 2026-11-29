@@ -1,7 +1,9 @@
-import type { Block, Entity, TranslatedSegment } from '../../types';
+import type { Block, Entity, HadithChoice, TranslatedSegment } from '../../types';
 import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
 import { renderTakhrij } from '../../lib/takhrij';
-import { hadithPartNote } from '../../retrieval/enrich';
+import { HADITH_UNCERTAIN_NAME, hadithPartNote, hadithUncertainPartNote, versePartNote } from '../../retrieval/enrich';
+import { isVersePart, verseFit } from '../../retrieval/verseFit';
+import { markModelWording } from '../../retrieval/modelWording';
 
 // Splitting a selection into pieces BEFORE any model sees it.
 //
@@ -43,7 +45,10 @@ export interface SegmentedSelection {
 export const HADITH_NO_OFFLINE_SOURCE =
   'No verified English translation is available offline for this ḥadīth. It is shown in Arabic only — a machine translation is deliberately not produced for hadith text.';
 
-export const QURAN_OFFLINE_NOTE = 'English: Dr. Mustafa Khattab, The Clear Qurʾān (bundled).';
+/** The bundled English's name, as the offline note and a part's whole verse give it. */
+const BUNDLED_TRANSLATION = 'Dr. Mustafa Khattab, The Clear Qurʾān (bundled)';
+
+export const QURAN_OFFLINE_NOTE = `English: ${BUNDLED_TRANSLATION}.`;
 
 /** A verified translation held locally for a ḥadīth entity's reference. */
 export interface VerifiedHadith {
@@ -60,6 +65,12 @@ export interface VerifiedHadith {
    * selection of such an entity holds the whole ḥadīth.
    */
   entityIsPart?: boolean;
+  /**
+   * The search found this ḥadīth by its text and could not stand behind the
+   * choice (FOUND_ISSUES 125): the candidates, the chosen first. A part then
+   * offers them in place of the whole ḥadīth's English.
+   */
+  choices?: HadithChoice[];
 }
 
 /**
@@ -105,9 +116,11 @@ export function segmentSelection(options: {
   /**
    * The segment each verse was emitted as, by entity id, and the block its
    * text last came from: a verse across a block edge has a share in each
-   * block, and only the first is a segment (FOUND_ISSUES 69).
+   * block, and only the first is a segment (FOUND_ISSUES 69). `done`: the
+   * first share already emitted every selected word of the verse, as its
+   * parts (FOUND_ISSUES 132), so a later share adds nothing.
    */
-  const verseSegments = new Map<string, { slot: number; block: Block }>();
+  const verseSegments = new Map<string, { slot: number; block: Block; done: boolean }>();
   /** The block the last prose text came from, for the join to the next (FOUND_ISSUES 70). */
   let proseBlock: Block | null = null;
 
@@ -278,7 +291,7 @@ export function segmentSelection(options: {
       // repeats the verse's English and note.
       const earlier = verseSegments.get(entity.id);
       if (earlier) {
-        if (entity.textUthmani !== undefined) return;
+        if (earlier.done || entity.textUthmani !== undefined) return;
         if (earlier.slot === segments.length - 1) {
           segments[earlier.slot].arabic += blockJoin(earlier.block, block) + sourceText;
           earlier.block = block;
@@ -290,7 +303,22 @@ export function segmentSelection(options: {
       const range = quran.flatRangeOf(entity.reference);
       const englishText = range ? english.range(range[0], range[1]) : '';
 
-      verseSegments.set(entity.id, { slot: segments.length, block });
+      // Part of a verse: the book's words, no English, and the whole verse
+      // behind "Show the full verse", as on the card path (FOUND_ISSUES 132,
+      // retrieval/enrich.ts). Measured on all the entity's selected words,
+      // across a page break too, against each verse of its reference: the
+      // detected run may quote part of a verse, and the selection may hold
+      // part of the run. Where no verse is a part, the segment is as before.
+      if (range && earlier === undefined) {
+        const parts = versePartsOf(entity, range);
+        if (parts) {
+          verseSegments.set(entity.id, { slot: segments.length, block, done: true });
+          segments.push(...parts);
+          return;
+        }
+      }
+
+      verseSegments.set(entity.id, { slot: segments.length, block, done: false });
       segments.push({
         type: 'quran',
         arabic: entity.textUthmani ?? sourceText,
@@ -336,6 +364,21 @@ export function segmentSelection(options: {
     // It is still not the segment's English and is never added to `prose`.
     const whole = piece.entity !== undefined && selectsWhole(piece.entity) && !verified?.entityIsPart;
 
+    // A part whose ḥadīth the text search could not stand behind offers the
+    // candidates to pick from instead (FOUND_ISSUES 125), as the card path does.
+    if (verified && !whole && verified.choices && verified.choices.length > 0) {
+      segments.push({
+        type: 'hadith',
+        arabic: sourceText,
+        english: '',
+        reference: reference || undefined,
+        partOf: HADITH_UNCERTAIN_NAME,
+        hadithChoices: verified.choices,
+        note: hadithUncertainPartNote(verified.choices.map((choice) => choice.name)),
+      });
+      return;
+    }
+
     if (verified && !whole) {
       segments.push({
         type: 'hadith',
@@ -358,6 +401,104 @@ export function segmentSelection(options: {
       source: verified ? (verified.source ?? 'sunnah.com') : undefined,
       reference: reference || undefined,
       note: verified ? undefined : HADITH_NO_OFFLINE_SOURCE,
+    });
+  }
+
+  /**
+   * The segments for a verse entity of which a verse is quoted only in part
+   * (FOUND_ISSUES 132), or null where none is (the segment is then as it
+   * always was). Words too few to fit the verses are a part unless the
+   * selection holds the whole detected run. One segment per verse the words quote, in
+   * order, as the card path's 120 makes them: a verse quoted whole shows its
+   * muṣḥaf text and bundled English, as before; a part, the book's selected
+   * words, no English, and the verse kept in `wholeVerse`. The words are the
+   * entity's within the selection, across a page break too (`blockJoin`),
+   * shared out at the first quoted word of each verse.
+   */
+  function versePartsOf(entity: Entity, range: [number, number]): TranslatedSegment[] | null {
+    const first = orderOf.get(entity.startBlockId);
+    const last = orderOf.get(entity.endBlockId);
+    if (first === undefined || last === undefined) return null;
+    let text = '';
+    let previous: Block | null = null;
+    for (const block of blocks) {
+      if (block.order < Math.max(first, startOrder) || block.order > Math.min(last, endOrder)) continue;
+      const from = Math.max(
+        block.id === entity.startBlockId ? entity.startOffset : 0,
+        block.id === options.startBlockId ? options.startOffset : 0,
+      );
+      const to = Math.min(
+        block.id === entity.endBlockId ? entity.endOffset : block.text.length,
+        block.id === options.endBlockId ? options.endOffset : block.text.length,
+      );
+      if (to <= from) continue;
+      text += (previous ? blockJoin(previous, block) : '') + block.text.slice(from, to);
+      previous = block;
+    }
+    const flats: number[] = [];
+    for (let flat = range[0]; flat <= range[1]; flat++) flats.push(flat);
+    const verses = flats.map((flat) => {
+      const { surah, ayah } = quran.refAt(flat);
+      return { key: `${surah}:${ayah}`, flat, arabic: quran.textOf(surah, ayah) ?? '' };
+    });
+    const fit = verseFit(text, verses.map((verse) => verse.arabic));
+    const shown = fit.fits ? verses.map((verse, index) => ({ ...verse, index })).filter(({ index }) => fit.quotes[index]) : [];
+    if (shown.length === 0) {
+      // Too few words to fit (a touch selection that holds a word or two of
+      // the verse: review of 7832fd1). Held whole, the detected run is as it
+      // always was; cut short by the selection, it is a part of the verse or
+      // passage it names, shown as one segment with no English.
+      if (selectsWhole(entity)) return null;
+      const englishText = english.range(range[0], range[1]);
+      return [
+        {
+          type: 'quran',
+          arabic: text.trim(),
+          english: '',
+          reference: entity.reference,
+          partOf: entity.reference,
+          ...(englishText.trim() === ''
+            ? {}
+            : {
+                wholeVerse: {
+                  arabic: verses.map((verse) => verse.arabic).join(' '),
+                  english: englishText,
+                  translationName: BUNDLED_TRANSLATION,
+                },
+              }),
+          note: versePartNote(entity.reference),
+        },
+      ];
+    }
+    if (!shown.some(({ index }) => isVersePart(fit, index))) return null;
+    const back = (at: number) => {
+      while (at > 0 && text[at - 1].trim() !== '') at--;
+      return at;
+    };
+    const startOf = (k: number) => (k === 0 ? 0 : back(fit.words[fit.firstWordOf[shown[k].index]].start));
+    return shown.map((verse, k) => {
+      const englishText = english.at(verse.flat) ?? '';
+      if (!isVersePart(fit, verse.index)) {
+        return {
+          type: 'quran',
+          arabic: verse.arabic,
+          english: englishText,
+          source: englishText ? 'quran.com' : undefined,
+          reference: verse.key,
+          note: englishText ? QURAN_OFFLINE_NOTE : QURAN_UNRESOLVED_NOTE,
+        };
+      }
+      return {
+        type: 'quran',
+        arabic: text.slice(startOf(k), k + 1 < shown.length ? startOf(k + 1) : text.length).trim(),
+        english: '',
+        reference: verse.key,
+        partOf: verse.key,
+        ...(englishText.trim() === ''
+          ? {}
+          : { wholeVerse: { arabic: verse.arabic, english: englishText, translationName: BUNDLED_TRANSLATION } }),
+        note: versePartNote(verse.key),
+      };
     });
   }
 
@@ -475,5 +616,8 @@ export function applyProseTranslations(
     };
   }
 
-  return segments;
+  // A ḥadīth the commentary quotes between the book's quotation marks is in
+  // the prose the on-device model translated: its English is marked as the
+  // model's (FOUND_ISSUES 133). Verses never are: detection cuts them out.
+  return markModelWording(segments);
 }

@@ -191,6 +191,12 @@ export interface VerseFit {
   words: MushafWord[];
   first: number;
   last: number;
+  /**
+   * For each verse, the share of its words that lie between the first and the
+   * last of them the quotation quotes, edges matched loosely
+   * (`quotedShareOf`), from 0 to 1: what `isVersePart` reads.
+   */
+  quotedShare: number[];
 }
 
 const OPENERS = '(﴿«{[';
@@ -207,6 +213,102 @@ export function markedAsQuotation(text: string, start: number, end: number): boo
   const tail = text.slice(Math.max(start, end - 2), end + 3);
   if ([...head].some((c) => OPENERS.includes(c)) && [...tail].some((c) => CLOSERS.includes(c))) return true;
   return vocalisation(text.slice(start, end)) >= QUOTATION_VOCALISATION;
+}
+
+/**
+ * A verse whose quoted share (`quotedShareOf`) is under this is quoted in
+ * part (FOUND_ISSUES 132): its segment shows the book's words, no English,
+ * and the whole verse behind "Show the full verse". So a verse is whole only
+ * when the quotation runs from its first word to its last, its ends matched
+ * loosely. Inside, up to three verse words in a row may go unpaired (the cut
+ * at CLUSTER_GAP), because a seated hamza or a re-spelled word there breaks
+ * the pairing and not the quotation; the price is that a quotation that
+ * leaves out up to three words in the middle of a verse reads as whole.
+ *
+ * Not 115's 0.9. That margin is for a ḥadīth the imported dataset words
+ * otherwise than the book; a verse is measured against its own text, and
+ * `quotedShareOf` already absorbs the spellings the two disagree on. On the
+ * comparison's 181 cards the two lines differ on one segment of 280: 11:65
+ * quoted without its first word «فعقروها» ("they hamstrung her"), 10 of 11
+ * words, which 0.9 calls whole and shows under the English of a clause the
+ * book does not quote. No quotation read as whole by hand is called a part at
+ * this line there (DECISIONS, 2026-11-29, verse fragments; the counts are in
+ * FOUND_ISSUES 132).
+ */
+export const VERSE_PART_BELOW = 1;
+
+/** Whether the quotation holds only part of the verse at `index` of a fit. */
+export function isVersePart(fit: VerseFit, index: number): boolean {
+  return (fit.quotedShare[index] ?? 0) < VERSE_PART_BELOW;
+}
+
+/** A word's letters without wāw and yāʾ, which carry the hamza seats the two spellings disagree on (FOUND_ISSUES 129). */
+const skeleton = (word: string) => word.replace(/[وي]/g, '');
+
+/**
+ * The share of a verse's words that lie between the first and the last of
+ * them that the quotation quotes, from 0 to 1 (FOUND_ISSUES 132).
+ *
+ * 115 calls a ḥadīth quoted in part when the match covers under 0.9 of the
+ * matn AND the quotation has under 0.9 of its words, the second because the
+ * book and the dataset word a ḥadīth differently. The same two tests, taken
+ * as they stand, misread verses on the comparison's cards, so they are
+ * measured here on the verse's side:
+ *
+ *   - Words are the verse's words with letters in them. The bundled muṣḥaf
+ *     writes many a tanwīn alif apart from its word («مُؤۡمِنࣰ ا»), which
+ *     `mushafWords` keeps as a word with an empty fold; counted, they put
+ *     4:93 quoted whole at 0.70 of its words.
+ *   - Coverage is the span on the verse, from its first word the cluster
+ *     aligns to its last, not the aligned words alone: a word in the middle
+ *     the two spellings disagree on (a hamza seat, 129) is still quoted.
+ *     Only the longest run of pairs counts (below), so a pair far from the
+ *     quotation's own stretch of the verse adds nothing.
+ *   - The book's own count of words is not used: since 122 a verse segment
+ *     keeps its lead-in and citation («كما قال الله تعالى:», «(البقرة: من
+ *     الآية٢٥٥)»), which would count as words of the verse.
+ *   - At either end the span goes on over verse words the cluster missed
+ *     while the book's next word agrees with them without wāw and yāʾ: a
+ *     verse ending «تَسۡتَهۡزِءُونَ» quoted as «تستهزئون» is quoted to its end.
+ */
+function quotedShareOf(quote: readonly string[], verse: readonly string[], pairs: readonly [number, number][]): number {
+  const counted = verse.map((word) => word !== '');
+  const total = counted.filter(Boolean).length;
+  // The pairs that run on along the verse as well. The cluster is cut by
+  // gaps in the quotation only, so the alignment can pair a short quotation's
+  // common words with the verse's far apart: «إن الله يفعل ما يشاء», five
+  // words at the end of 22:18, has its «أن الله» near the start, and read
+  // from there to the end it was 0.95 of a verse of 37 words. Cut by the same
+  // gap along the verse, the longest run is the quotation's.
+  const runs: [number, number][][] = [];
+  for (const pair of pairs.filter(([, at]) => counted[at])) {
+    const run = runs[runs.length - 1];
+    if (run && pair[1] - run[run.length - 1][1] <= CLUSTER_GAP + 1) run.push(pair);
+    else runs.push([pair]);
+  }
+  const real = runs.reduce<[number, number][]>((best, run) => (run.length > best.length ? run : best), []);
+  if (total === 0 || real.length === 0) return 0;
+  let [qFirst, vFirst] = real[0];
+  let [qLast, vLast] = real[real.length - 1];
+  const step = (at: number, by: number, length: number, keep: (index: number) => boolean) => {
+    for (let next = at + by; next >= 0 && next < length; next += by) if (keep(next)) return next;
+    return -1;
+  };
+  for (;;) {
+    const v = step(vFirst, -1, verse.length, (index) => counted[index]);
+    const q = step(qFirst, -1, quote.length, (index) => quote[index] !== '');
+    if (v < 0 || q < 0 || skeleton(quote[q]) === '' || skeleton(quote[q]) !== skeleton(verse[v])) break;
+    [qFirst, vFirst] = [q, v];
+  }
+  for (;;) {
+    const v = step(vLast, 1, verse.length, (index) => counted[index]);
+    const q = step(qLast, 1, quote.length, (index) => quote[index] !== '');
+    if (v < 0 || q < 0 || skeleton(quote[q]) === '' || skeleton(quote[q]) !== skeleton(verse[v])) break;
+    [qLast, vLast] = [q, v];
+  }
+  let inside = 0;
+  for (let index = vFirst; index <= vLast; index++) if (counted[index]) inside++;
+  return inside / total;
 }
 
 /** Pairs [quotation word, verse word] of the longest common subsequence. */
@@ -260,16 +362,23 @@ export function verseFit(quoted: string, verses: readonly string[]): VerseFit {
 
   const perVerse = verses.map(() => 0);
   const firstWordOf = verses.map(() => -1);
+  const offsetOf: number[] = [];
+  verseWords.reduce((at, list) => (offsetOf.push(at), at + list.length), 0);
+  /** Per verse, the cluster's pairs as [quotation word, word of that verse]. */
+  const pairsOf: [number, number][][] = verses.map(() => []);
   for (const [word, verseWord] of best) {
     const verse = owner[verseWord];
     perVerse[verse]++;
     if (firstWordOf[verse] < 0) firstWordOf[verse] = word;
+    pairsOf[verse].push([word, verseWord - offsetOf[verse]]);
   }
   const aligned = best.length;
   const first = aligned > 0 ? best[0][0] : -1;
   const last = aligned > 0 ? best[aligned - 1][0] : -1;
   const quotes = perVerse.map((count, index) => count > 0 && count >= Math.min(MIN_VERSE_WORDS, verseWords[index].length));
-  const result = { aligned, perVerse, quotes, firstWordOf, words, first, last };
+  const folded = words.map((word) => word.folded);
+  const quotedShare = verseWords.map((list, index) => quotedShareOf(folded, list, pairsOf[index]));
+  const result = { aligned, perVerse, quotes, firstWordOf, words, first, last, quotedShare };
   if (aligned === 0) return { ...result, fits: false };
 
   const span = last - first + 1;

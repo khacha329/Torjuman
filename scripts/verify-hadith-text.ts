@@ -67,8 +67,10 @@ import {
   HADITH_NEEDS_KEY,
   HADITH_QUOTED_IN_PART,
   hadithImportedMissNote,
+  HADITH_UNCERTAIN_NAME,
   hadithNameForPart,
   hadithPartNote,
+  hadithUncertainPartNote,
   hadithShortAmbiguousNote,
   hadithShortQuoteNote,
   WHOLE_HADITH_FOUND_IN,
@@ -93,6 +95,7 @@ import type {
   HadithRecord,
   QulEntry,
   QulResource,
+  TranslatedSegment,
 } from '../src/types';
 
 let passed = 0;
@@ -567,6 +570,69 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const rival = find([indexTheta], text(core.slice(8, 19)));
   expect('a different ḥadīth of the same length holding the same run stays a second family: ambiguous',
     rival.ambiguous && rival.chosen === null && alignedShare(core, [...words(10), ...core.slice(8, 19), ...words(11)]) === 11 / 32, rival);
+}
+
+{
+  // FOUND_ISSUES 125: a choice the search cannot stand behind says so. The
+  // shape of six of the ten wrong choices measured on the owner's Riyāḍ
+  // sharḥ (Riyāḍ 128 given for 1026): the right entry's chain is read to the
+  // end of «قال قال رسول الله», so of the quotation only five words are its
+  // matn and it is refused (MIN_MATN_WORDS); the rival opens with an ordinal
+  // and «عنه», has no chain to `isnadEnd`, and counts the formula as matn.
+  const formulaHead = ['قال', 'رسول', 'الله'];
+  const opening = words(5);
+  const right = text(['وعن', ...words(3), 'عن', ...words(4), 'قال', 'قال', 'رسول', 'الله', ...opening, ...words(16)]);
+  const rivalEntry = text(['الثاني', 'عشر', 'عنه', 'قال', 'قال', 'رسول', 'الله', ...opening.slice(0, 4), ...words(18)]);
+  // Eleven words of a third entry that nothing else holds, and a sentence two others share.
+  const unique = words(11);
+  const sentence = words(9);
+  const tail = words(2);
+  const holder = text([...words(6), ...sentence, ...tail, ...words(10)]);
+  const sharer = text([...words(14), ...sentence, ...words(12)]);
+  // A report with no chain, its quotation the formula and then seven or eight words.
+  const eight = words(8);
+  const bare = text([...words(4), ...formulaHead, ...eight, ...words(9)]);
+  const iota: IndexableEntry[] = [
+    ...filler(1, 4),
+    { number: 5, arabic: right },
+    ...filler(6, 6),
+    { number: 12, arabic: rivalEntry },
+    { number: 13, arabic: text([...words(5), ...unique, ...words(7)]) },
+    { number: 14, arabic: holder },
+    { number: 15, arabic: sharer },
+    { number: 16, arabic: bare },
+    ...filler(17, 4),
+  ];
+  const indexIota = await buildHadithIndex('iota', iota);
+  arabicByCollection.set('iota', new Map(iota.map((e) => [e.number, e.arabic])));
+
+  const formulaQuote = find([indexIota], text([...formulaHead, ...opening]));
+  expect('125: a quotation that opens with the formula is still given the rival, as before (what is chosen does not change)',
+    chosenId(formulaQuote) === 'iota:12' && formulaQuote.chosen?.proofWords === 4, formulaQuote.chosen);
+  expect('125: …and the choice is not confident: four of its matched words are not the formula',
+    formulaQuote.confident === false, formulaQuote.confident);
+  expect('125: …and the entry refused only for too few words past its chain is offered beside it',
+    (formulaQuote.alternatives ?? []).map((c) => `${c.collection}:${c.number}`).join() === 'iota:5', formulaQuote.alternatives);
+
+  const plain = find([indexIota], text(unique));
+  expect('125: eleven words one entry alone holds, none of them the formula: confident, nothing else offered',
+    chosenId(plain) === 'iota:13' && plain.confident === true && (plain.alternatives ?? []).length === 0 && plain.chosen?.proofWords === 11, plain);
+
+  const near = find([indexIota], text([...sentence, ...tail]));
+  expect('125: a rival of another family within two words is not an ambiguity (the choice stands)…',
+    chosenId(near) === 'iota:14' && !near.ambiguous, near);
+  expect('125: …but the choice is not confident, and the rival is offered',
+    near.confident === false && (near.alternatives ?? []).map((c) => `${c.collection}:${c.number}`).join() === 'iota:15', near);
+
+  const seven = find([indexIota], text([...formulaHead, ...eight.slice(0, 7)]));
+  const full = find([indexIota], text([...formulaHead, ...eight]));
+  expect('125: seven words past the formula are under CONFIDENT_PROOF_WORDS; eight are enough',
+    chosenId(seven) === 'iota:16' && seven.chosen?.proofWords === 7 && seven.confident === false &&
+      chosenId(full) === 'iota:16' && full.chosen?.proofWords === 8 && full.confident === true,
+    [seven.chosen, seven.confident, full.chosen, full.confident]);
+
+  const nothing = find([indexIota], text(words(10)));
+  expect('125: nothing chosen is never confident', nothing.chosen === null && nothing.confident === false && (nothing.alternatives ?? []).length === 0);
 }
 
 {
@@ -1521,8 +1587,9 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   // …and half of that same entry's matn is still a part, takhrīj or not.
   const halfBeforeTakhrij = await card(text(tailed.slice(0, 6)), 'Riyāḍ aṣ-Ṣāliḥīn 62');
   expect(
-    '115: six of that ḥadīth’s twelve words are a part: no English',
-    halfBeforeTakhrij.english === '' && halfBeforeTakhrij.partOf === 'Riyāḍ aṣ-Ṣāliḥīn 62',
+    '115: six of that ḥadīth’s twelve words are a part: no English (since 125 six words are too few to stand behind, so it is offered, first, among the candidates)',
+    halfBeforeTakhrij.english === '' && halfBeforeTakhrij.partOf === HADITH_UNCERTAIN_NAME &&
+      halfBeforeTakhrij.hadithChoices?.[0]?.name === 'Riyāḍ aṣ-Ṣāliḥīn 62' && halfBeforeTakhrij.wholeHadith === undefined,
     halfBeforeTakhrij,
   );
 
@@ -1564,11 +1631,165 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   );
   expect(
     '115: two parts of one ḥadīth in one card: neither carries English; the whole ḥadīth and the prose between them keep theirs',
-    several[0].english === '' && several[0].note === RIYAD_PART_NOTE &&
+    // The six words are not confident since 125: the uncertain part's note; the eleven are.
+    several[0].english === '' && several[0].note === hadithUncertainPartNote(['Riyāḍ aṣ-Ṣāliḥīn 60']) &&
       several[1].english === 'Commentary.' &&
       several[2].english === 'english riyadussalihin 61' && several[2].partOf === undefined &&
       several[3].english === '' && several[3].note === RIYAD_PART_NOTE,
     several.map((segment) => [segment.english, segment.note]),
+  );
+  forgetLoadedIndexes();
+}
+
+// --------------- a part the search cannot stand behind (FOUND_ISSUES 125)
+//
+// The owner's order, 2026-11-29: "show the full ḥadīth only when the match is
+// confident; otherwise show the candidates' numbers and let me pick, rather
+// than opening one that may be wrong." The shape is the one six of the ten
+// wrong choices on his Riyāḍ sharḥ had: the right entry's chain is read to
+// the end of «قال قال رسول الله» and refused; the rival opens with an ordinal
+// and «عنه» and counts the formula as matn.
+{
+  forgetLoadedIndexes();
+  const opening = words(5);
+  const rightChain = ['وعن', word(), word(), 'عن', word(), word(), word(), 'قال', 'قال', 'رسول', 'الله'];
+  const ordinalHead = ['الثاني', 'عشر', 'عنه', 'قال', 'قال', 'رسول', 'الله'];
+  const rightMatn = [...opening, ...words(24)];
+  const rivalMatn = [...opening.slice(0, 4), ...words(24)];
+  // Two Riyāḍ entries holding one sentence; the first holds three more words of the quotation.
+  const sentence = words(10);
+  const more = words(3);
+  const chain = ['عن', word(), 'قال', 'رسول', 'الله'];
+  const arabicOfEntry = (collection: string, n: number): string[] =>
+    n === 20 ? [...rightChain, ...rightMatn]
+    : n === 30 ? [...ordinalHead, ...rivalMatn]
+    : collection === 'riyadussalihin' && n === 40 ? [...chain, ...words(8), ...sentence, ...more, ...words(12)]
+    : collection === 'riyadussalihin' && n === 50 ? [...chain, ...words(10), ...sentence, ...words(14)]
+    : [...chain, ...words(24)];
+  const rows = new Map<string, QulEntry>();
+  const resources: QulResource[] = (['riyadussalihin', 'bukhari'] as const).map((collection) => ({
+    id: `qul-125-${collection}`, kind: 'hadith-json', name: collection, fileName: `${collection}.json`, byteSize: 0,
+    entryCount: 60, format: 'json', importedAt: 1, collection,
+  }));
+  for (const resource of resources) {
+    for (let n = 1; n <= 60; n++) {
+      rows.set(`${resource.id}|${resource.collection}:${n}`, {
+        id: `${resource.id}|${resource.collection}:${n}`, resourceId: resource.id, key: `${resource.collection}:${n}`,
+        value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${resource.collection} ${n}`, arabic: text(arabicOfEntry(resource.collection!, n)) },
+      });
+    }
+  }
+  const storage = {
+    async listQulResources() {
+      return resources;
+    },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) {
+      for (const entry of entries) rows.set(entry.id, entry);
+    },
+    async getQulEntry(resourceId: string, key: string) {
+      return rows.get(`${resourceId}|${key}`);
+    },
+    async getHadith() {
+      return undefined;
+    },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: 'riyadussalihin' as string | null,
+  };
+  const card = async (segment: Partial<TranslatedSegment> & { arabic: string }, scope: string = 'riyadussalihin') =>
+    (await enrichSegments([{ type: 'hadith', english: '', ...segment }], { ...deps, hadithScope: scope }))[0];
+  const formulaQuote = text(['قال', 'رسول', 'الله', ...opening]);
+
+  const riyad = await card({ arabic: formulaQuote });
+  expect(
+    '125: a part chosen on the formula offers the candidates, the chosen first: no English, no whole ḥadīth, the uncertain name and note',
+    riyad.english === '' && riyad.source === undefined && riyad.wholeHadith === undefined && riyad.partOf === HADITH_UNCERTAIN_NAME &&
+      (riyad.hadithChoices ?? []).map((choice) => choice.name).join(' | ') === 'Riyāḍ aṣ-Ṣāliḥīn 30 | Riyāḍ aṣ-Ṣāliḥīn 20' &&
+      riyad.note === hadithUncertainPartNote(['Riyāḍ aṣ-Ṣāliḥīn 30', 'Riyāḍ aṣ-Ṣāliḥīn 20']),
+    riyad,
+  );
+  expect(
+    '125: …each with its own dataset English; a citable number is in the name and no file position is given',
+    riyad.hadithChoices?.[0]?.english === 'english riyadussalihin 30' && riyad.hadithChoices?.[1]?.english === 'english riyadussalihin 20' &&
+      riyad.hadithChoices.every((choice) => choice.position === undefined && choice.source === 'hadith-json'),
+    riyad.hadithChoices,
+  );
+  // The words after where the quotation's match ends in each entry: what
+  // tells two reports with one opening apart, in the dataset's own Arabic.
+  expect(
+    '125: …and six of each entry’s own words, from where the match ends',
+    riyad.hadithChoices?.[0]?.words === `… ${rivalMatn.slice(4, 10).join(' ')} …` &&
+      riyad.hadithChoices?.[1]?.words === `… ${rightMatn.slice(5, 11).join(' ')} …`,
+    riyad.hadithChoices?.map((choice) => choice.words),
+  );
+  expect('125: …the reference is the model’s as it came (none here): the uncertain number is not printed as a citation', riyad.reference === undefined, riyad.reference);
+  expect('125: the uncertain note says the search could not identify it, word for word',
+    hadithUncertainPartNote(['Riyāḍ aṣ-Ṣāliḥīn 30', 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', 'a ḥadīth of Ṣaḥīḥ al-Bukhārī']) ===
+      'Part of a ḥadīth the search could not identify with confidence; the closest are Riyāḍ aṣ-Ṣāliḥīn 30; a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of a whole ḥadīth is not shown under part of it.' &&
+      hadithUncertainPartNote(['Riyāḍ aṣ-Ṣāliḥīn 30']).includes('; the closest is Riyāḍ aṣ-Ṣāliḥīn 30. '));
+
+  const bukhari = await card({ arabic: formulaQuote }, 'bukhari');
+  expect(
+    '125: in a collection whose numbers are not citable, the name has none and the file position is kept apart',
+    (bukhari.hadithChoices ?? []).map((choice) => `${choice.name}@${choice.position}`).join(' | ') === 'a ḥadīth of Ṣaḥīḥ al-Bukhārī@30 | a ḥadīth of Ṣaḥīḥ al-Bukhārī@20' &&
+      bukhari.note === hadithUncertainPartNote(['a ḥadīth of Ṣaḥīḥ al-Bukhārī']),
+    bukhari,
+  );
+
+  const quote = text([...sentence, ...more]);
+  const confident = await card({ arabic: quote });
+  expect(
+    '125: thirteen words one ḥadīth holds best by three, none of them the formula: confident, the whole ḥadīth behind the toggle as before',
+    confident.partOf === 'Riyāḍ aṣ-Ṣāliḥīn 40' && confident.wholeHadith?.english === 'english riyadussalihin 40' && confident.hadithChoices === undefined,
+    confident,
+  );
+  const citedOther = await card({ arabic: quote, reference: 'Riyāḍ aṣ-Ṣāliḥīn 50' });
+  expect(
+    '125: …but cited as another Riyāḍ number whose entry the words confirm, it is not confident: the chosen, then the cited one',
+    citedOther.wholeHadith === undefined && citedOther.reference === 'Riyāḍ aṣ-Ṣāliḥīn 50' &&
+      (citedOther.hadithChoices ?? []).map((choice) => choice.name).join(' | ') === 'Riyāḍ aṣ-Ṣāliḥīn 40 | Riyāḍ aṣ-Ṣāliḥīn 50',
+    citedOther,
+  );
+  // The review of 4151902: the cited entry is often offered already (the
+  // right entry as a near miss, the shape of six of the ten wrong choices).
+  // Cited, it is not offered twice.
+  const citedRight = await card({ arabic: formulaQuote, reference: 'Riyāḍ aṣ-Ṣāliḥīn 20' });
+  expect(
+    '125: …cited as the entry already offered beside the chosen, it is offered once, the candidates as without the citation',
+    (citedRight.hadithChoices ?? []).map((choice) => choice.name).join(' | ') === 'Riyāḍ aṣ-Ṣāliḥīn 30 | Riyāḍ aṣ-Ṣāliḥīn 20' &&
+      citedRight.wholeHadith === undefined,
+    citedRight.hadithChoices,
+  );
+  const citedSame = await card({ arabic: quote, reference: 'Riyāḍ aṣ-Ṣāliḥīn 41' });
+  expect('125: …cited near the chosen, where its words confirm the chosen itself, it stays confident',
+    citedSame.wholeHadith?.english === 'english riyadussalihin 40' && citedSame.hadithChoices === undefined, citedSame);
+
+  // A retranslation starts over: a pick and stale candidates never survive enrichment.
+  const stale = { hadithChoices: [{ name: 'x', words: 'x', english: 'stale', source: 'hadith-json' as const }], hadithPicked: 0 };
+  const again = await card({ arabic: formulaQuote, ...stale });
+  const againConfident = await card({ arabic: quote, ...stale });
+  expect(
+    '125: enrichment sets the candidates outright and drops a pick, on an uncertain part and on a confident one',
+    again.hadithPicked === undefined && again.hadithChoices?.[0]?.name === 'Riyāḍ aṣ-Ṣāliḥīn 30' &&
+      againConfident.hadithPicked === undefined && againConfident.hadithChoices === undefined,
+    [again.hadithPicked, again.hadithChoices, againConfident.hadithPicked, againConfident.hadithChoices],
+  );
+
+  // The sheet's search and the on-device translator ask `lookupByText`.
+  const looked = await lookupByText(storage, { collection: 'riyadussalihin' }, formulaQuote);
+  const lookedConfident = await lookupByText(storage, { collection: 'riyadussalihin' }, quote);
+  expect(
+    '125: lookupByText carries the candidates for a part it cannot stand behind, and none for one it can',
+    looked.text.status === 'matched' && looked.text.choices?.map((choice) => choice.name).join(' | ') === 'Riyāḍ aṣ-Ṣāliḥīn 30 | Riyāḍ aṣ-Ṣāliḥīn 20' &&
+      lookedConfident.text.status === 'matched' && lookedConfident.text.choices === undefined,
+    [looked.text, lookedConfident.text],
   );
   forgetLoadedIndexes();
 }
@@ -1767,7 +1988,15 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     expect('69: …and neither share is offered', !reachesModel(across, verseA) && !reachesModel(across, verseB), across.prose);
 
     const fromSecond = cut([a, b], [verse({ textUthmani: mushaf })], ['v2', 0], ['v2', b.text.length]);
-    expect('69: a selection holding only the second share: the verse once', verses(fromSecond).length === 1 && verses(fromSecond)[0].arabic === mushaf, fromSecond.segments);
+    // Since FOUND_ISSUES 132 a selection that holds only part of the verse
+    // shows the selected words and no English, the verse behind its toggle;
+    // until then the whole muṣḥaf text and English stood here.
+    expect(
+      '69/132: a selection holding only the second share: the verse once, as a part (its words, no English)',
+      verses(fromSecond).length === 1 && verses(fromSecond)[0].arabic === verseB && verses(fromSecond)[0].english === '' &&
+        verses(fromSecond)[0].partOf === '1:1' && verses(fromSecond)[0].wholeVerse?.english === 'Synthetic āyah one.',
+      fromSecond.segments,
+    );
 
     // With no muṣḥaf text the segment shows the book's words, and the second
     // share carries them on: by a space across a page break, by a newline
@@ -1947,6 +2176,27 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       muteVerified?.wholeHadith === undefined && !('wholeHadith' in (muteVerified ?? {})) && muteVerified?.partOf === DATASET_NAME && muteVerified?.english === '',
       muteVerified,
     );
+
+    // FOUND_ISSUES 125: a text match the search could not stand behind
+    // reaches the cut with its candidates; a part then offers them and keeps
+    // no whole ḥadīth behind a toggle. The whole entity still shows its English.
+    const candidates = [
+      { name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 7, words: 'كلمات أولى', english: 'Synthetic dataset English 7.', source: 'hadith-json' as const },
+      { name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 9, words: 'كلمات ثانية', english: 'Synthetic dataset English 9.', source: 'hadith-json' as const },
+    ];
+    const uncertain = (): VerifiedHadith => ({ ...dataset(), choices: candidates });
+    const uncertainPart = hadithOf(cut(blocks, [entity], ['h2', midway], ['h2', matn.length], uncertain));
+    expect(
+      '125: on device, part of a ḥadīth not identified with confidence: the candidates, no whole ḥadīth, no English, the uncertain note',
+      uncertainPart?.hadithChoices === candidates && uncertainPart?.wholeHadith === undefined && uncertainPart?.english === '' &&
+        uncertainPart?.partOf === HADITH_UNCERTAIN_NAME && uncertainPart?.note === hadithUncertainPartNote(['a ḥadīth of Ṣaḥīḥ al-Bukhārī']),
+      uncertainPart,
+    );
+    const uncertainWhole = hadithOf(cut(blocks, [entity], ['h2', 0], ['h2', matn.length], uncertain));
+    expect('125: …the whole entity selected is shown as before, with no candidates',
+      uncertainWhole?.english === 'Synthetic dataset English 7.' && uncertainWhole?.hadithChoices === undefined, uncertainWhole);
+    expect('125: …and no candidate’s English is offered to the model',
+      !reachesModel(cut(blocks, [entity], ['h2', midway], ['h2', matn.length], uncertain), 'Synthetic dataset English 9.'));
 
     // No verified English: the note is still the no-offline-source one.
     const unverifiedPart = hadithOf(cut(blocks, [entity], ['h2', midway], ['h2', matn.length]));

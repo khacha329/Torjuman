@@ -284,6 +284,16 @@ const WHOLE_HADITH_HEADING = 'The whole of a ḥadīth of Ṣaḥīḥ al-Bukhā
 const WHOLE_HADITH_SENTENCE = 'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';
 const WHOLE_HADITH_ENGLISH = 'Narrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.';
 const HADITH_JSON_CHIP = 'sunnah.com (via hadith-json)';
+// FOUND_ISSUES 125: a part the search cannot stand behind. The shared wording
+// and the two words after it in the third entry: the third holds all
+// fourteen, the fifth twelve, within two words, so the part offers both.
+// The texts are retrieval/hadithChoices.ts's and enrich.ts's, word for word.
+const CHOICES_QUOTE = `${SYNTHETIC_SHARED} فقد أصاب`;
+const UNCERTAIN_NOTE = 'Part of a ḥadīth the search could not identify with confidence; the closest is a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of a whole ḥadīth is not shown under part of it.';
+const CHOICES_PROMPT = 'The search could not tell which ḥadīth these words are from. Pick one to read its published English.';
+const PICKED_HEADING = 'The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī: your choice';
+const PICKED_SENTENCE = 'Picked by hand from the candidates the search found; the search did not identify it. This is that ḥadīth’s published English, not a translation of the quoted words alone.';
+const CHOICE_ENGLISH = (n) => `Narrated (synthetic): Synthetic English ${n}, written for check P; not a ḥadīth.`;
 // Step 4: a matn written for this check that no entry above holds.
 const UNMATCHED_MATN = 'جملة تجريبية مخترعة لا توجد في المجموعة أبدا ولا يشبهها شيء من نصوصها المصنوعة';
 function sharhRows() {
@@ -1159,7 +1169,7 @@ const singleBlockGroup = (id, through, english) => async (scenario, { page }) =>
   });
 };
 
-async function versesGroup(scenario, { page }) {
+async function versesGroup(scenario, { page, nextLoad }) {
   await scenario('verse-by-place', 'blocks 1–3 → Translate, answered with the verse segment given another verse’s reference (14:3) and the third block’s words typed as a verse (14:2); quran.com answered from the committed muṣḥaf: the card shows 14:2, verified, under the verse’s words, and the third segment its Arabic with no English and the note that its words do not match 14:2 (FOUND_ISSUES 119); its coverage is measured after enrichment (122)', async (p) => {
     await select(page, ...THREE_BLOCKS);
     await railTranslate(page).click();
@@ -1170,6 +1180,102 @@ async function versesGroup(scenario, { page }) {
       { type: 'quran', arabic: TEXTS[2].slice(0, TEXTS[2].indexOf('،')), english: '', reference: '14:2' },
     ], { cached: 0 }));
     await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+  });
+
+  // FOUND_ISSUES 132: part of a verse. The opening of 14:2 (its words up to
+  // «ٱلۡأَرۡضِۗ», nine of fifteen) selected and answered as a verse segment.
+  // Asserted on every run, not only recorded: the stored segment has no
+  // English and keeps the verse's text and quran.com's English in
+  // `wholeVerse`; closed (the default) the card shows the part note and none
+  // of that English; opened, the heading, the sentence, the verse's muṣḥaf
+  // text and its English; closed again, as before; the taps store nothing.
+  const partOfVerse = VERSE.slice(0, VERSE.indexOf('وَوَيۡلࣱ')).trim();
+  const verseEnglish = 'P-check English of 14:2';
+  await scenario('verse-part', 'the first nine words of 14:2 selected → Translate, answered as a verse segment for 14:2: the card shows those words, "Part of 14:2. The English of the whole verse is not shown under part of it." and a "Show the full verse" button, none of the verse\'s English; tapped: "The whole of Qurʾān 14:2", the sentence that it is the whole verse the words are part of and not a translation of them, the muṣḥaf\'s text and quran.com\'s English, the button now "Hide the full verse"; tapped again: as before. The stored card is the same row before and after the taps', async (p) => {
+    const where = 'verse-part';
+    await select(page, [1, 0], [1, partOfVerse.length]);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(answer([{ type: 'quran', arabic: partOfVerse, english: '', reference: '14:2' }], { cached: 0 }));
+    const rows = await untilCards(page, 'the card for part of 14:2', (all) => all.some((row) => row.status === 'complete' && row.segments?.some((s) => s.partOf === '14:2')));
+    const made = rows.find((row) => row.segments?.some((s) => s.partOf === '14:2'));
+    const segment = made.segments.find((s) => s.partOf === '14:2');
+    if (segment.english !== '' || segment.source !== undefined) harnessFail(where, `the part's own English or source is set: ${segment.english} / ${segment.source}`);
+    if (segment.wholeVerse?.english !== verseEnglish || segment.wholeVerse?.arabic !== VERSE) harnessFail(where, `the part does not keep the whole verse: ${JSON.stringify(segment.wholeVerse)}`);
+    const note = 'Part of 14:2. The English of the whole verse is not shown under part of it.';
+    const heading = 'The whole of Qurʾān 14:2';
+    const sentence = 'This is the whole verse the quoted words are part of, in its published English.';
+    const shown = card(page, made.id);
+    const show = shown.getByRole('button', { name: 'Show the full verse', exact: true });
+    const hide = shown.getByRole('button', { name: 'Hide the full verse', exact: true });
+    const closedOn = async (when) => {
+      const text = await shown.innerText();
+      for (const hidden of [verseEnglish, heading, sentence]) if (text.includes(hidden)) harnessFail(where, `${when}, the card shows «${hidden}»`);
+      if (!text.includes(note)) harnessFail(where, `${when}, the part note is not on the card`);
+      if (text.includes('Translation unavailable')) harnessFail(where, `${when}, the card says "Translation unavailable"`);
+      if ((await show.getAttribute('aria-expanded')) !== 'false') harnessFail(where, `${when}, the button does not say it is closed`);
+    };
+    await within(10_000, 'the toggle on the card', show.waitFor());
+    const box = await show.boundingBox();
+    if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+    await closedOn('before any tap');
+    const before = await cardsOf(page);
+    await p.state('closed, as the card is made');
+
+    await show.click();
+    await within(10_000, 'the whole verse', hide.waitFor());
+    const open = await shown.innerText();
+    for (const expected of [heading, sentence, verseEnglish, note, 'quran.com']) if (!open.includes(expected)) harnessFail(where, `opened, the card does not show «${expected}»`);
+    if ((await shown.locator('[data-whole-verse] [lang="ar"]').innerText()).trim() !== VERSE.trim()) harnessFail(where, 'opened, the muṣḥaf\'s text of 14:2 is not shown');
+    if ((await hide.getAttribute('aria-expanded')) !== 'true') harnessFail(where, 'opened, the button does not say so');
+    await p.state('opened');
+
+    await hide.click();
+    await within(10_000, 'the toggle closed again', show.waitFor());
+    await closedOn('closed again');
+    if (JSON.stringify(await cardsOf(page)) !== JSON.stringify(before)) harnessFail(where, 'opening and closing the whole verse changed a stored card');
+
+    const opened = async (target) => {
+      const again = target.getByRole('button', { name: 'Show the full verse', exact: true });
+      if (await again.count()) await again.click();
+      await target.getByText(verseEnglish).waitFor();
+      return target.locator('[data-whole-verse]');
+    };
+    await photograph(page, made.id, 'whole-verse-closed');
+    await photograph(page, made.id, 'whole-verse-open', opened);
+    await photographOtherLayouts(page, nextLoad, made.id, 'whole-verse-closed');
+    await photographOtherLayouts(page, nextLoad, made.id, 'whole-verse-open', opened);
+  });
+
+  // FOUND_ISSUES 133: a verse left in the model's prose. Blocks 1–2 answered
+  // as one prose segment whose English renders 14:2 within the sentence. The
+  // verse is vocalised (a marked quotation) and the prose has more than four
+  // other words, so the prose stays, 14:2's verified segment follows it, and
+  // since the book does not bracket the verse no span can be found: the whole
+  // English is marked as the model's, with the label. Asserted on every run.
+  await scenario('model-wording', 'blocks 1–2 → Translate, answered as one prose segment rendering 14:2 inside its sentence: the card keeps the model\'s English, marked as the model\'s (a dashed line beside it, in italics) with "Dashed line: this English is the model\'s and may hold its own wording of 14:2; verified translation below.", and 14:2\'s verified English after it', async (p) => {
+    const where = 'model-wording';
+    await select(page, [0, 'الفقرة '.length], [1, VERSE.length]);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    const modelEnglish = 'The first test sentence, not from a real book, then: To Allah belongs whatever is in the heavens and the earth.';
+    await held.respond(answer([prose(`${TEXTS[0].slice('الفقرة '.length)}\n\n${VERSE}`, modelEnglish)], { cached: 0 }));
+    const rows = await untilCards(page, 'the card with the woven verse', (all) => all.some((row) => row.status === 'complete' && row.segments?.some((s) => s.modelWording)));
+    const made = rows.find((row) => row.segments?.some((s) => s.modelWording));
+    const segment = made.segments.find((s) => s.modelWording);
+    if (segment.type !== 'prose' || segment.english !== modelEnglish) harnessFail(where, `the marked segment is not the model's prose as it came: ${segment.type} / ${segment.english}`);
+    if (JSON.stringify(segment.modelWording) !== JSON.stringify([{ kind: 'quran', name: '14:2', where: 'below' }])) harnessFail(where, `the marks are ${JSON.stringify(segment.modelWording)}`);
+    const label = "Dashed line: this English is the model's and may hold its own wording of 14:2; verified translation below.";
+    const shown = card(page, made.id);
+    await within(10_000, 'the label', shown.getByText(label).waitFor());
+    const marked = shown.locator('[data-model-wording="whole"]');
+    if ((await marked.count()) !== 1 || !(await marked.innerText()).includes(modelEnglish)) harnessFail(where, 'the model\'s English is not marked as a whole');
+    const style = await marked.evaluate((el) => ({ italic: getComputedStyle(el).fontStyle, border: getComputedStyle(el).borderLeftStyle, described: el.getAttribute('aria-describedby') }));
+    if (style.italic !== 'italic' || style.border !== 'dashed') harnessFail(where, `the mark is not italic with a dashed line: ${JSON.stringify(style)}`);
+    if (!style.described || (await page.locator(`[id="${style.described}"]`).innerText()).trim() !== label) harnessFail(where, 'the mark is not described by its label');
+    if (!(await shown.innerText()).includes('P-check English of 14:2')) harnessFail(where, 'the verse\'s verified English is not on the card');
+    await p.state('the card');
+    await photograph(page, made.id, 'model-wording');
   });
 }
 
@@ -1454,6 +1560,106 @@ function sharhGroup(provider) {
       if ((rows ?? []).some((row) => row.english)) harnessFail(`sharh-${provider}-tap`, 'a hadiths row carries English: the import was cached');
       await sheet.getByRole('button', { name: /close/i }).first().click();
       await within(10_000, 'the sheet closed', sheet.waitFor({ state: 'detached' }));
+    });
+
+    // FOUND_ISSUES 125 (the owner's order, 2026-11-29): a part the search
+    // cannot stand behind offers the candidates to pick from instead of
+    // "Show the full ḥadīth". The shared wording and the two words the third
+    // entry adds after it: the third holds fourteen, the fifth twelve, so the
+    // search chooses the third (not an ambiguity: over a tenth apart) but the
+    // fifth is within two words. Block 5 (the matn, index 4) has no other
+    // translation, and this is the group's last scenario, so no earlier
+    // record holds this card. Asserted on every run: the stored part keeps no
+    // whole ḥadīth and both candidates with their dataset English; closed, the
+    // card shows neither English; a tap on the second shows its English as
+    // "your choice" and stores the pick on this card alone; a reload shows it
+    // still; a second tap clears it and the card is the row it was. No request.
+    await scenario(`sharh-${provider}-hadith-choices`, 'block 5 → Translate: the shared wording and two words more of the third invented entry: chosen as the third, but the fifth matches within two words, so the part shows the candidates (two buttons, each "a ḥadīth of Ṣaḥīḥ al-Bukhārī", "position N in the file" and six of its own words) and no "Show the full ḥadīth"; the second tapped: its English under "…: your choice" and the picked-by-hand sentence, stored on the card; after a reload, still open; tapped again: cleared, the stored card as it was made', async (p) => {
+      const where = `sharh-${provider}-hadith-choices`;
+      const before = await cardsOf(page);
+      await select(page, ...wholeBlock(4));
+      await railTranslate(page).click();
+      const held = await p.request('the translation');
+      await held.respond(respond([prose(TEXTS[4], 'A test sentence (check P, sharḥ group).'), hadith(CHOICES_QUOTE, null)]));
+      await untilCards(page, 'the card', (rows) => newCards(before, rows).some((row) => row.status === 'complete'));
+      const made = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
+      const segment = made?.segments?.find((s) => s.type === 'hadith');
+      if (!segment) throw new Error('the card has no ḥadīth segment');
+      if (segment.english !== '' || segment.source !== undefined) harnessFail(where, `the part's own English or source is set: ${segment.english} / ${segment.source}`);
+      if (segment.wholeHadith !== undefined) harnessFail(where, `an uncertain part keeps a whole ḥadīth behind the toggle: ${JSON.stringify(segment.wholeHadith)}`);
+      if (segment.note !== UNCERTAIN_NOTE) harnessFail(where, `the note is not the uncertain part's: ${segment.note}`);
+      const got = (segment.hadithChoices ?? []).map((choice) => `${choice.name}@${choice.position}: ${choice.english}`).join(' | ');
+      const want = [3, 5].map((n) => `a ḥadīth of Ṣaḥīḥ al-Bukhārī@${n}: Narrated (synthetic): Synthetic English ${n}, written for check P; not a ḥadīth.`).join(' | ');
+      if (got !== want) harnessFail(where, `the candidates are not the third and fifth entries: ${got}`);
+      if (segment.hadithPicked !== undefined) harnessFail(where, `a new card has a pick: ${segment.hadithPicked}`);
+
+      const shown = card(page, made.id);
+      const buttons = shown.locator('[data-hadith-choice]');
+      await within(10_000, 'the candidates on the card', buttons.first().waitFor());
+      const closedOn = async (when) => {
+        const text = await shown.innerText();
+        for (const hidden of [CHOICE_ENGLISH(3), CHOICE_ENGLISH(5), PICKED_SENTENCE]) {
+          if (text.includes(hidden)) harnessFail(where, `${when}, the card shows «${hidden}»`);
+        }
+        for (const expected of [UNCERTAIN_NOTE, CHOICES_PROMPT, 'position 3 in the file', 'position 5 in the file']) {
+          if (!text.includes(expected)) harnessFail(where, `${when}, the card does not show «${expected}»`);
+        }
+        if (text.includes('Show the full ḥadīth')) harnessFail(where, `${when}, the card offers "Show the full ḥadīth"`);
+        if (text.includes('Translation unavailable')) harnessFail(where, `${when}, the card says "Translation unavailable"`);
+      };
+      if ((await buttons.count()) !== 2) harnessFail(where, `${await buttons.count()} candidate buttons, not 2`);
+      for (let i = 0; i < 2; i++) {
+        const box = await buttons.nth(i).boundingBox();
+        if (!box || box.height < 44) harnessFail(where, `candidate ${i + 1} is ${box?.height} px high: under a finger's 44`);
+        if ((await buttons.nth(i).getAttribute('aria-pressed')) !== 'false') harnessFail(where, `candidate ${i + 1} says it is picked before any tap`);
+      }
+      await closedOn('before any tap');
+      await p.state('the candidates, none picked');
+
+      await buttons.nth(1).click();
+      await within(10_000, 'the picked ḥadīth', shown.getByText(CHOICE_ENGLISH(5)).waitFor());
+      const open = await shown.innerText();
+      for (const expected of [PICKED_HEADING, PICKED_SENTENCE, HADITH_JSON_CHIP, CHOICE_ENGLISH(5)]) {
+        if (!open.includes(expected)) harnessFail(where, `picked, the card does not show «${expected}»`);
+      }
+      if (open.includes(CHOICE_ENGLISH(3))) harnessFail(where, 'picked, the card shows the other candidate\'s English as well');
+      if ((await buttons.nth(1).getAttribute('aria-pressed')) !== 'true') harnessFail(where, 'the picked candidate does not say so');
+      await untilCards(page, 'the pick stored', (rows) => rows.find((row) => row.id === made.id)?.segments?.find((s) => s.type === 'hadith')?.hadithPicked === 1);
+      const others = (rows) => JSON.stringify(rows.filter((row) => row.id !== made.id));
+      if (others(await cardsOf(page)) !== others(before)) harnessFail(where, 'picking changed another stored card');
+      await p.state('the fifth entry picked');
+
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await within(10_000, 'the pick after the reload', card(page, made.id).getByText(CHOICE_ENGLISH(5)).waitFor());
+      await p.state('after a reload: still picked');
+
+      const again = card(page, made.id).locator('[data-hadith-choice]');
+      await again.nth(1).click();
+      await untilCards(page, 'the pick cleared', (rows) => {
+        const row = rows.find((r) => r.id === made.id);
+        return row !== undefined && row.segments.every((s) => !('hadithPicked' in s));
+      });
+      const cleared = (await cardsOf(page)).find((row) => row.id === made.id);
+      if (JSON.stringify(cleared) !== JSON.stringify(made)) harnessFail(where, 'cleared, the stored card is not the row it was made as');
+      await closedOn('cleared');
+
+      // P_SCREENSHOTS only (see `photograph`).
+      const picked = async (target) => {
+        const button = target.locator('[data-hadith-choice="1"]');
+        if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+        await target.getByText(CHOICE_ENGLISH(5)).waitFor();
+        return target.locator('[data-hadith-choices]');
+      };
+      await photograph(page, made.id, `hadith-choices-${provider}`);
+      await photograph(page, made.id, `hadith-choices-picked-${provider}`, picked);
+      if (process.env.P_SCREENSHOTS) {
+        const button = card(page, made.id).locator('[data-hadith-choice="1"]');
+        if ((await button.getAttribute('aria-pressed')) === 'true') await button.click();
+        await untilCards(page, 'the pick cleared after the screenshots', (rows) =>
+          rows.find((r) => r.id === made.id)?.segments.every((s) => !('hadithPicked' in s)) ?? false);
+      }
     });
   };
 }

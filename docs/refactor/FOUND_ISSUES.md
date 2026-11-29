@@ -3558,57 +3558,219 @@ not by running). The tablet: nothing to see but the notes.
 
 ## 125. A quotation that opens with a narrative formula is given a different ḥadīth (2026-11-28, measured)
 
-Found by 123's measurement. Older than this branch. **Recorded, not fixed.**
+Found by 123's measurement. Older than this branch. **Fixed on
+`claude/verse-fragments`** (commits "125."), as the owner ordered on
+2026-11-29: "125, the matcher choosing the wrong ḥadīth (at least 10 of
+3,459): list the cases you can find, and fix what's fixable. Where the choice
+stays uncertain, show "Show the full ḥadīth" only when the match is
+confident; otherwise show the candidates' numbers and let me pick, rather
+than opening one that may be wrong." The fix is a test of confidence and a
+picker. **What the search chooses does not change**: no rule was found that
+makes a wrong choice right without loosening a floor (below). The rules
+chosen for the owner are in DECISIONS ("Decided for 125, 2026-11-29").
 
-Of the 4,668 searches of the owner's Riyāḍ sharḥ described in 123, the text
-search chose a ḥadīth 3,459 times. For the 1,600 blocks whose own Riyāḍ entry
-is known (the printed number, or one within ten of it, agrees with the
-block's text), every choice outside that entry's family was read, 32 in all:
-21 are the block's ḥadīth in another collection or under another Riyāḍ
-number, and **10 are a different ḥadīth** (one whole block, five of the
-twelve-word excerpts, four of the seven-word ones). One more names the right
-report under a longer entry that quotes it as «وفي رواية» (printed 956, given
-Riyāḍ 21). The 37 choices made for the other 54 blocks were not read. 123
-and 124 change none of the ten.
+**The cases.** Measured with the app's own modules in Node over the owner's
+Riyāḍ sharḥ (book 9260), the 4,668 searches 123 describes (each numbered matn
+block whole, twelve words from the middle of its matn, seven from its first
+third; Riyāḍ first, then all ten collections), which make **3,466 choices**
+(3,459 before 123), and over every ḥadīth segment of the owner's 193 stored
+cards (the work backup of 2026-11-27): 210 segments, **110 choices**. The
+right entry of a block is the Riyāḍ entry at its printed number, or within
+ten of it, that agrees with its text (1,600 blocks); for the other 54, the
+entry within fifteen holding most of its words in order (inferred). Every
+choice outside the right entry's family was read, 31 in all (28 of blocks
+whose entry is confirmed, 3 inferred): 21 are the same ḥadīth elsewhere (one
+of them, printed 956, the report as Riyāḍ 21 quotes it, «وفي رواية»; this
+entry counted it apart before, 32 in all) and **10 are a different ḥadīth**,
+the ten this entry listed. On the cards no wrong choice was found: all 110 were read in short
+form (the quotation beside the chosen entry's words, the citation, any
+rival), 27 in full. A case-by-case table is in the owner's
+`local-data/results/hadith-125.md`.
 
-The whole block: printed 581 («كنت نهيتكم عن زيارة القبور فزوروها», which the
-sharḥ misprints by a letter) is given Jāmiʿ at-Tirmidhī's ḥadīth of the same
-companion on the meat of sacrifices, which opens with the same words («قال
-رسول الله كنت نهيتكم عن»). Run as a card's segment it comes back «Part of a
-ḥadīth of Jāmiʿ at-Tirmidhī», with no English, also when the reference given
-is `riyadussalihin:581`. Whatever is later shown for the ḥadīth a part
-belongs to is shown for the wrong one here.
+| printed / query | chosen | right | why |
+| --- | --- | --- | --- |
+| 581, whole block | Jāmiʿ at-Tirmidhī (file 1542) | Riyāḍ 580 | A |
+| 1026, 12 words | Riyāḍ 128 | Riyāḍ 1026 | A |
+| 1211, 7 words | Riyāḍ 1212 | Riyāḍ 1211 | C |
+| 1438, 7 words | Riyāḍ 318 | Riyāḍ 1438 | A |
+| 1439, 12 words | Jāmiʿ at-Tirmidhī (file 3552) | Riyāḍ 1439 | A |
+| 1452, 7 words | Riyāḍ 716 | Riyāḍ 1452 | B |
+| 1463, 12 words | Riyāḍ 1446 | Riyāḍ 1463 | C |
+| 1494, 12 words | Riyāḍ 921 | Riyāḍ 1494 | A |
+| 1891, 12 words | Riyāḍ 1881 | Riyāḍ 1891 | C |
+| 1892, 7 words | Jāmiʿ at-Tirmidhī (file 2622) | Riyāḍ 1892 | A |
 
-What the ten share. The words that matched are an opening such as «قال رسول
-الله من توضأ فأحسن الوضوء», «أن رجلا قال يا رسول الله إن», «سمعت رسول الله
-يقول ما من عبد», or a sentence two ḥadīth hold («ما لا عين رأت ولا أذن
-سمعت»), while the block's own entry was refused or scored lower for one of
-three reasons:
+The whole block is the app's own input; the nine excerpts are the
+measurement's (a slice can start inside «صلى الله عليه وسلم» or take in the
+«قال رسول الله» before a matn), so the rate on cards is not measured by them.
 
-- `isnadEnd` reads the block's own entry long, so under six words of the
-  quotation count as matn there (`MIN_MATN_WORDS`), and reads the rival
-  short. It returns 0 for an entry that opens «وعنه» or with an ordinal
-  («الثاني عشر: عنه»), which `CHAIN_OPENERS` does not hold, so the rival's
-  «قال رسول الله» counts as matn.
-- The dataset's own entry is damaged: Riyāḍ's file repeats «صلي الله عليه
-  وسلمي الله عليه وسلم» inside some entries (901, 913, 956 among them), or
-  fuses two words («مالم», «مالا»), and the windows there are lost.
-- The sharḥ's wording of the block matches a neighbour's on those words
-  (printed 1211 and Riyāḍ 1212).
+**The causes.**
 
-The owner's card of «لا تغضب» (123) is the same thing ending in silence
-instead: its opening matched two ḥadīth, so it was called ambiguous between
-two that are both wrong.
+- **A, six.** The narrative formula («قال رسول الله», «سمعت رسول الله يقول»,
+  «يا رسول الله») is chain in the right entry and matn in the rival.
+  `isnadEnd` reads the right entry's chain to the end of the formula, so the
+  quotation has five words of its matn and is refused (`MIN_MATN_WORDS`).
+  The rival opens «وعنه», «وعنها» or with an ordinal («الثاني عشر: عنه»),
+  which `CHAIN_OPENERS` does not hold, or the quoted words are a second
+  report inside an entry («وبهذا الإسناد عن النبي قال»), or a name list
+  with no link word ends its chain after one word; the formula then counts
+  as its matn. In 581 the book's misprint (فزروها) also ends the run early.
+- **B, one.** An excerpt of the formula alone, matched in an entry whose
+  file text repeats the honorific damaged («وسلمي الله عليه وسلم»).
+- **C, three.** A sentence two different ḥadīth hold, the right entry's file
+  text a word off («لا» for the book's «ولا», a missing «إلى», a fused
+  «مالا»), so the other holds more of the quotation.
 
-The excerpts are this measurement's (a slice from the middle of a matn can
-start inside «صلى الله عليه وسلم» or take in the «قال رسول الله» before it);
-a model's segment is cut at the ḥadīth's edges, so the rate on cards is not
-measured by them. The whole block is the app's own input.
+None is a merged family picking a member by collection rank, a numbering
+offset or a short quotation.
 
-Tried and rejected for 123: ending the chain at the Prophet's first mention
-made this worse. A fix would have to make the opening formula count as
-neither chain nor proof (the words up to and including «قال رسول الله …
-يقول» / «يا رسول الله» at the head of a matn), and be measured the same way.
+**Rules measured and rejected** (against the 3,466 and the 110):
+
+| rule | wrong → nothing | newly wrong | right → nothing | cards |
+| --- | --- | --- | --- | --- |
+| a match needs 3 matched matn words that are not the formula | 2 | 0 | 5 excerpts, and 1 ambiguous | 0 |
+| … 4 | 4 | 0 | 26, and 2 ambiguous | 0 |
+| … 5 | 6 | 0 | 92, and 3 ambiguous | 0 |
+| … 6 | 7 | 0 | 234, and 9 ambiguous | 4 parts lose their match |
+| `isnadEnd` reads «وعنه», «وعنها» and an ordinal head as chain | 1 (1026 moves to Musnad Aḥmad file 116, not read) | 0 read | 13 | 0 |
+
+Not one turns a wrong choice into the right one: in six the right entry is
+refused by `MIN_MATN_WORDS`, and accepting it would loosen that floor; in
+three it is never a candidate (one four-word window). The first rule at 3 is
+safe, but it leaves block 581 with nothing where the picker below offers
+Riyāḍ 580, so it was not committed either.
+
+**The fix: confidence.** `findHadithByText` (`retrieval/hadithText.ts`) now
+counts, for each candidate, the matched matn words that are not the
+narrative formula (`proofWords`; the formula is the speech verbs, «يا»,
+«النبي» and «رسول الله», not «أن» or «عن», which a matn uses as words), and
+returns `confident` and `alternatives`. A choice is confident when the
+chosen has at least `CONFIDENT_PROOF_WORDS` (8) such words and no candidate
+of another family the search accepted matched within
+`CONFIDENT_MARGIN_WORDS` (2) of it. On the card path a third test is asked
+of a part (`citedElsewhere` in `retrieval/enrich.ts`): no Riyāḍ or Forty
+citation whose own entry, confirmed by the quoted words at the cited number
+(`findLocalHadith`), is another ḥadīth. A short quotation is confident where
+its entry lies inside the cited collection's window, which `chooseShortQuote`
+already requires of every match. Eight, not six: at six (`MIN_MATN_WORDS`)
+two of the ten stayed confident (1211 and 1463, six and seven words), at
+seven one (DECISIONS records the choice).
+
+**The fix: the picker.** A part that is not confident keeps no whole ḥadīth
+behind "Show the full ḥadīth". It carries `hadithChoices` (optional, on the
+segment; `types/entities.ts`): the chosen, then the alternatives (a rival of
+another family, or an entry refused for too few words past its chain,
+`MIN_MATN_WORDS`, its other measures not asked, each within two
+words) and the confirmed citation's entry, one per family, at most four,
+each with its name as a part note gives it (the number only where it is
+citable), its position in the file where it is not, six of its own Arabic
+words from where the match ends there, and its dataset English
+(`retrieval/hadithChoices.ts`). Its `partOf` is «a ḥadīth not identified with
+confidence», its reference the model's as it came (the matched number is the
+uncertain thing), and its note «Part of a ḥadīth the search could not
+identify with confidence; the closest is … The English of a whole ḥadīth is
+not shown under part of it.», which is all a build older than this shows.
+The card (`TranslationCardView`) shows under the note one 44 px button per
+candidate: the name, «position N in the file» in muted text where the number
+is not citable, and the six words. A tap opens that ḥadīth's English under
+«The whole of …: your choice», with the sentence that it was picked by hand
+and is not a translation of the quoted words; a tap on it again closes it.
+The pick is kept on that card alone (`hadithPicked`, through `putCard`: no
+cache key, other card or stored ḥadīth changes), so it is there after a
+reload and when a popover becomes the bottom sheet; a retranslation sets the
+segment afresh and loses it. In a shared chapter the owner's pick is shown as
+«the owner's choice», and what a visitor opens as not his. The sheet's search
+(`lookupByText`) carries the same candidates and the on-device cut offers
+them on a part. A whole ḥadīth found with a choice that is not confident
+shows its English as before (46 of the 1,428 whole-block matches that show
+English; none on the cards).
+
+**Measured, before and after** (the same 3,466 choices and 110):
+
+| | before | after |
+| --- | --- | --- |
+| wrong choices that open a ḥadīth's English directly (all ten are parts: one tap behind the toggle) | 10 | 0 |
+| card parts with the toggle | 96 | 67 (60 by text, 7 short quotations) |
+| card parts offering candidates | 0 | 29 (26 one candidate, 2 two, 1 three) |
+| whole-block parts with the toggle | 154 | 137 |
+| whole-block parts offering candidates | 0 | 17 (581 and 16 right) |
+| twelve-word excerpt parts with the toggle / candidates | 1,126 / 0 | 810 / 316 |
+| seven-word excerpt parts with the toggle / candidates | 695 / 0 | 0 / 695 |
+
+Of the ten, seven pickers offer the right ḥadīth beside the wrong one; for
+1211, 1452 and 1463 the right entry was never a candidate, so the picker
+offers the wrong one alone, labelled as uncertain. A picker offering one
+candidate is the reader's warning and choice, not a second opinion. On the
+cards the 29 are all right choices by reading: the cost of eight words.
+
+**The checks.**
+
+- **H** (`npm run verify:hadith-text`): 330 expectations (307 before). The
+  search: the formula shape gives the rival, not confident, the refused entry
+  offered; eleven words one entry holds, confident; a rival of another
+  family within two words, not an ambiguity and not confident; seven words
+  past the formula not confident, eight confident; nothing chosen never
+  confident. The card path: an uncertain part's candidates in order, names,
+  positions (none for Riyāḍ, kept apart for Bukhārī), six of each entry's
+  own words, the model's reference, the note word for word; a confident part
+  as before; a Riyāḍ citation confirming another entry makes it uncertain
+  and is offered, one confirming the chosen does not; enrichment drops a
+  pick and stale candidates; `lookupByText` carries candidates for an
+  uncertain part only; on device a part with candidates keeps no whole
+  ḥadīth, the whole entity is as before, and nothing reaches the model.
+  Two 115 expectations now expect the uncertain part for six quoted words.
+  Against the parent's `hadithText.ts`, 7 of the first 8 new fail; against
+  the parent's `enrich.ts`, `HadithSource.ts` and `segmentSelection.ts`, 11.
+  The review of the series found that a cited entry already offered (the
+  right entry as a near miss) was offered twice, past the cap of four
+  (commit "125. Review"): the citation's case that shows it fails against
+  the commit before (329/330), and no measured count changed.
+- **V** (`npm run verify`): 1206/1206 (1204 before, by count: the parent was
+  not run). The owner's three-word Bukhārī case is confident and offers no
+  candidates; the card filter finds no card by a candidate's English.
+- **P** (`npm run verify:translate`): `sharh-gemini-hadith-choices` and
+  `sharh-anthropic-hadith-choices`, new: the shared wording and two words
+  more of the third invented entry give two candidates (the third and fifth
+  entries, «position 3/5 in the file»), no toggle, no English, the note; the
+  buttons 44 px or more; a tap on the second shows its English under «…: your
+  choice» and stores the pick on that card alone; after a reload it is still
+  open; a tap again clears it and the stored card is the row it was made as;
+  no request. Re-recorded with `-- --write` (LANES rule 4): 63 scenarios (61
+  before), 63 requests; the 61 are byte-identical in the record, and only the
+  two new ones were added.
+- **R** (`npm run verify:reader`): one new scenario at 960×600, two checks:
+  a card with one candidate opens from its margin marker as a popover (the
+  marker a third of the way down: from the middle the closed card is already
+  the sheet), and the tap that picks it, which makes it the sheet, leaves it
+  open and stores the pick. With the popover's handler taken out (the pick
+  kept inside the card) the second check fails.
+- Q identical to its record (no request changed). U, run on this tip and on
+  its parent (64330e5) with `VERIFY_OUT` and compared (`--compare`): 358 of
+  358 files identical (each matches the manifest on 175, as U does on this
+  PC, 98). Typecheck, build and `npm run layers -- --check` pass. `npm run
+  repro:compare -- verses` passes. `node scripts/repro.mjs --reuse
+  --no-paid`: 19 passed, 20 failed (all 20 explained), 8 skipped; no case
+  changed status against the last full run (2026-11-29T05-34-11); 0
+  provider requests.
+
+**Not verified.**
+
+- **The tablet.** How the buttons, the Arabic words in them and the opened
+  English read in the 300 px side panel and the bottom sheet with the real
+  fonts; whether a finger hits the right one; Chrome and the DuckDuckGo
+  WebView; the pick after closing and reopening the app there.
+- **A shared chapter showing a pick** («the owner's choice»): by reading
+  only; no check draws one.
+- **On device**: H runs the cut; no check draws an on-device card with
+  candidates.
+- **Two limits found by the review, left as they are.** `sameFamily` is not
+  transitive, and a near miss is compared with the chosen and the rivals
+  offered, not with every member of the chosen's family, so a copy of the
+  chosen ḥadīth (a Bukhārī repetition) can be offered beside it. And
+  `lookupByText` (the sheet, and on device) does not ask the citation test;
+  on device it is reached only when the cited number did not confirm.
+- **Any book but the Riyāḍ sharḥ**, and the cost of the citation test's extra
+  read (21 rows per Riyāḍ or Forty citation on a part) on the tablet.
 
 ## 126. A verse reference printed inside a quoted ḥadīth keeps it from being found (2026-11-28, measured)
 
@@ -3710,7 +3872,7 @@ is about two and a half times the printed number). Where the model's
 citation stood, it is still in the segment's own heading above («Ṣaḥīḥ
 al-Bukhārī 5»).
 
-**The hazard, stated and not fixed: 125.** The text search sometimes names a
+**The hazard, stated and not fixed: 125** (fixed since by 125's own commits: the toggle is drawn only for a confident choice, and the candidates are offered otherwise). The text search sometimes names a
 part after a different ḥadīth: the owner's sharḥ block printed 581 comes back
 «Part of a ḥadīth of Jāmiʿ at-Tirmidhī», another ḥadīth of the same companion
 that opens with the same words. Until now that cost a wrong name in a note.
@@ -4007,3 +4169,275 @@ among them. That the final count is what the account is billed is inferred
 from the API's usage fields, not checked against the Console. A fix would
 read the input and cache counts from `message_delta` where it has them, as
 the output count already is.
+
+## 132. Part of a verse carries the whole verse's English (2026-11-29, the owner's order; measured)
+
+**Fixed on `claude/verse-fragments`** (commit "132."), on the card path and
+on device; checked by V, P (`verse-part`) and `npm run repro:compare --
+verses`. Recorded open under 121 by #33 (DECISIONS, 2026-11-29, "Open for
+the owner: part of a verse"). The owner's order of 2026-11-29: "Part of a
+verse shows the whole verse's English … Treat it like ḥadīth fragments
+(115/128): when the selection quotes only part of a verse, show the quoted
+Arabic and a note naming the verse (sūrah:āyah), with the verse's full
+verified English behind "Show the full verse". A quotation covering the
+whole verse is unchanged. Reuse 115's part rule where it fits; if verses
+need a different line, say so and why."
+
+**What happened.** Since 122 a verified verse segment shows the book's own
+words it stands on, and under them the English of the whole verse: on the
+comparison's 181 cards, «وتوبوا إلى الله جميعا أيها المؤمنون لعلكم تفلحون»
+(eight of 24:31's 78 words) under the English of all 78, «وهو العلي العظيم»
+under the whole of 2:255. On device the cut showed the whole verse's muṣḥaf
+text and bundled English for any selection that touched a detected verse.
+
+**The rule** (`quotedShareOf` and `VERSE_PART_BELOW` in
+retrieval/verseFit.ts). A verse is quoted in part when any of its words lies
+outside the stretch of it the quotation quotes: from its first word the
+alignment pairs with the book's to its last, the pairs cut where they jump
+along the verse by more than four words (so up to three unpaired verse words
+in a row inside the stretch still count as quoted: a seated hamza or a
+re-spelled word, and also, the price of it, a quotation that leaves out up
+to three middle words), each end carried on over words that agree without wāw and
+yāʾ; the verse's words counted only where they have letters. 115's two tests
+(coverage of the matn and the quotation's share by its count of words, each
+under 0.9) do not fit verses as they stand, measured on the 280 verified
+verse segments of the 181 cards (the verse shown after the prose that quotes
+it, 121's, aside):
+
+| | segments |
+| --- | --- |
+| 115's tests on the book's words: a part | 165 |
+| of them quoted whole, every word read by hand | 9 (4:93 twice, 25:70, 72:21, 84:6, 80:42, 17:32, 10:96, 86:9) |
+| 115's tests: whole, with a word of the verse not quoted | 3 (7:32, 11:65; 98:8, whose first word the cut puts in 98:7) |
+
+The bundled muṣḥaf writes many a tanwīn alif apart («مُؤۡمِنࣰ ا»), as a word
+that folds to nothing, which put 4:93 quoted whole at 0.70 of its words; a
+hamza seat at an end (129) drops the last word; and the book's count takes in
+the lead-in and the citation a verse segment keeps (122). So the share is
+read on the verse's side. Then the line: at 0.9 one segment is wrong, 11:65
+without «فعقروها», ten of eleven words, whose English begins "But they
+hamstrung her"; at every word nothing is wrong on these cards. The 0.9 margin
+in 115 is for a ḥadīth the dataset words otherwise than the book; a verse is
+compared with its own text. So a verse is whole only when the quotation
+runs from its first word to its last.
+
+Measured after (`npm run repro:compare -- verses`, the stored replies, no
+provider call): of the 280, **158 are now parts, 122 stay whole** (before:
+280 whole, 0 parts). The check's own count (each word of the verse found
+among the segment's, wāw and yāʾ aside, not the app's measure) finds 134 that
+hold at most 0.7 of their verse: every one shows no English and keeps the
+verse; 118 that hold all of it: every one shows the verse's English. Read by
+hand, the book's words against the muṣḥaf: 20 parts and 20 wholes, every
+eighth or so of each, and the 11 nearest the line (share 0.8 to 1): none
+misclassified. The 32 verses shown after the prose that quotes them (121)
+are unchanged: they show the whole verse in the muṣḥaf's text, so their
+English is of the words above it; 20 of them are quoted in part in the prose.
+
+**What a part shows** (`partOfVerse` in retrieval/enrich.ts). The book's
+words, no English, no source, the verse's reference, and the note «Part of
+9:40. The English of the whole verse is not shown under part of it.»
+(`versePartNote`). Under the note, 128's button, **Show the full verse**:
+tapped, «The whole of Qurʾān 9:40», the sentence «This is the whole verse the
+quoted words are part of, in its published English. It is not a translation
+of the quoted words alone. English: <translation>.», the verse's muṣḥaf text
+and its English. The muṣḥaf text is shown, unlike 128's ḥadīth: a verse is
+short, and with it the English reads as the translation of the whole verse
+and not of the words above. A range (120) is measured verse by verse: «وبشر
+الصابرين» then all of 2:156 is part of 2:155 and the whole of 2:156.
+
+**Stored.** `partOf` (now also on a `quran` segment: the verse's reference)
+and a new optional `wholeVerse: { arabic, english, translationName }` on
+`TranslatedSegment`, set only by `partOfVerse` and the on-device cut, from
+the fetched verse (quran.com's, or the bundled muṣḥaf's); a model's segment
+is built field by field by `coerceSegment` and cannot carry it. As 128 read
+for `wholeHadith`: the cache key does not change (no prompt, profile,
+provider or model string changed), no schema change, the work backup, the
+whole-tablet transfer and a shared chapter carry the field, the filter and
+"Copy English" read `english` alone, and open or closed is not stored. Cards
+made before keep the whole verse's English until retranslated.
+
+**On device** (`versePartsOf` in translation/offline/segmentSelection.ts):
+the entity's selected words, across a page break too, are fitted to each
+verse of its reference. Where none is a part the segment is as before. Where
+one is, one segment per verse the words quote: a whole verse its muṣḥaf text
+and bundled English, a part the book's words, no English, the note, and the
+verse in `wholeVerse`. Words too few to fit the verse at all (a touch
+selection of a word or two of it) are a part too, as one segment naming the
+detected reference, unless the selection holds the whole detected run (from
+the review of the first version of this commit, where such a selection
+still showed the whole verse's English on device).
+
+**The checks.** V: 1,190 (1,176 before); four that asserted English under
+part of a verse now assert the part (the on-device 39:53, «خذ العفو» of
+7:199, a prose segment that is 2:286's opening, and 122's split segment of
+2:286), and new ones for a part, a whole quotation with its lead-in and
+citation, 4:93 and 9:65 whole, 11:65 without one word, 22:18's last five
+words, a range part and whole, the verse after its prose unchanged, and a
+whole verse on device, and (from the review) one word of a verse selected
+on device; 1,191 with it. H 307/307: its 69 expectation for a selection
+holding only the second share of a verse across a page break now asserts
+the part (the share's words, no English, the verse behind the toggle) where
+it asserted the whole muṣḥaf text. The verse check asserts 132 (both directions) and
+fails on main's code (134 segments). P: a new scenario `verse-part`,
+recorded with this commit (60 scenarios, 59 before; the other 59
+byte-identical, no request changed): closed, opened and closed again, the
+button at least 44 px high, the taps storing nothing. Q identical to its
+record (no request changed). H 307/307, S 51/51, R 90/90, typecheck and
+`npm run layers -- --check` clean. U, which never passes on this PC (98):
+175 of 358 files match the manifest, as on the parent (128's count), and
+the HTML captures that differ are 98's six; U seeds no card with part of a
+verse, and the ḥadīth toggle's markup is unchanged by its move into the
+shared `WholeBehindToggle`.
+
+**Not verified.** The tablet: the note and the button in both layouts, the
+opened verse (muṣḥaf text at 17 px over its English) in the side panel and
+the bottom sheet, with the real fonts. An on-device card: V runs the cut,
+no check draws one. The owner's own cards are not re-enriched by this
+(cards keep what they stored); what a retranslation would show was measured
+on the Gemini replays only.
+
+## 133. The model's English for a verse or ḥadīth left in its prose is not marked as the model's (2026-11-29, the owner's order; measured)
+
+**Fixed on `claude/verse-fragments`** (commit "133."), on the card path and
+on device; checked by V, P (`model-wording`) and `npm run repro:compare --
+verses`. The owner's order of 2026-11-29: "A verse woven into the commentary
+(121): the model's own English rendering stays inside the prose. Mark it
+visibly as the model's rendering: a distinct style on those words plus a
+label such as "model's wording of 9:40; verified translation below", so it
+can't be mistaken for the verse's translation. Apply the same to ḥadīth
+wording woven into prose, if that case exists. Never present model text for
+scripture without that marking."
+
+**What happened.** Since 121 a marked verse woven into the model's prose
+keeps the model's English, with a note on the segment, and the verse's
+verified segments after it; nothing on the English itself said which words
+were the model's rendering of the verse. And ḥadīth wording woven into prose
+does exist, more often than verses: this sharḥ quotes the ḥadīth it explains
+between ((…)) (and «…»), and those words stay in the model's prose.
+Measured (four words in a row of a quoted run found in a matn block the book
+prints): on the 181 Gemini replays, 52 such runs in 51 prose segments of 36
+cards (115 quoted runs of four words or more in all; read by hand, nearly
+all are ḥadīth or reports: «خير الأسماء ما حمد وعبد» and a condolence
+formula are the exceptions seen); on the owner's own 181 Claude cards, 33
+runs in 32 segments of 27 cards (72 in all). On device the cut takes verses
+out of the prose but not a ḥadīth the commentary quotes, so the on-device
+model translates those too.
+
+**Where the rendering is** (retrieval/modelWording.ts). No prompt change
+(Q is identical): measured on these cards, the model carries the book's
+brackets and quotation marks into its English in order («(وَتُوبُوا إِلَى
+اللَّهِ جَمِيعاً)» → «(And turn to Allah in repentance, all of you)»). So the
+quotations of the Arabic and of the English are listed (three words or
+more; not a citation with digits, not a gloss after an Arabic word, not
+square brackets; Shamela's «) … )» read as a pair), and only where the two
+lists are equally long, the target lies in one of the Arabic quotations and
+the English one is within half to five times its words is the n-th English
+quotation taken as the n-th Arabic one's rendering. Otherwise nothing is
+guessed: the whole English of the segment is marked.
+
+| on the 181 Gemini replays | exact span | whole segment |
+| --- | --- | --- |
+| prose segments with a woven verse (all 23) | 11 | 12 |
+| prose segments quoting a ḥadīth of the book (51) | 35 | 16 |
+
+Of the 12 whole-segment verse cases, 6 are prose whose English leaves the
+verse out altogether (it ends «as Allah said:»), 3 render it with no
+brackets, 3 have quotations the two sides do not count alike. On the owner's
+cards (ḥadīth only: a stored card does not record which verses enrichment
+wove): 32 segments, 25 exact, 7 whole. Every one of the 46 exact spans on
+the Gemini replays was read by hand against its Arabic: each is the
+rendering of the verse or ḥadīth it names; none is wrong. (Imām Aḥmad's
+words on wiping over khuffs and a Companions' report are among the
+"ḥadīth": the label says «a quoted ḥadīth or report».)
+
+**What the card shows.** An exact span is in italics with a dashed
+underline; a whole segment's English has a dashed line down its left side
+and is in italics. Under the English, a label that names the style, so
+neither colour nor hover is needed: «In italics, dashed underline: the
+model's wording of 9:40; verified translation below.», or «Dashed line: this
+English is the model's and may hold its own wording of 9:40; verified
+translation below.» ("may": in six of the twelve the model left the verse
+out). The marked words are `aria-describedby` the label. A ḥadīth quotation
+whose words are a ḥadīth segment's of the same card with verified English
+(its own or behind "Show the full ḥadīth") is named after it, «verified
+translation above» or «below» by where that segment stands; any other is
+«the model's wording of a quoted ḥadīth or report; no verified translation
+is shown.» No search is made for it (no ḥadīth is looked up that was not
+before), so the label does not claim one was. In the harness no ḥadīth
+collection is imported, so all 54 ḥadīth marks there are of the second kind;
+15 of the quoted runs are words of a ḥadīth segment of their own card, and
+are named where that segment's English is verified (with Riyāḍ imported;
+not run here).
+
+**Stored.** `modelWording` on the prose segment (`ModelWording`: kind, name,
+where, and the span in `english` where found), set by `markModelWording`
+only, at the end of `enrichSegments` and in `applyProseTranslations` on
+device; a model's segment is built field by field and cannot carry it, and
+`markModelWording` drops one any segment arrived with. The glossary pass,
+which writes into the English after enrichment, moves the spans with the
+text and widens one it writes into (`shiftModelWording`). The card checks a
+span still lies in the English, in order, before drawing it, and marks the
+whole English otherwise, never nothing. As 128 and 132: no cache key,
+prompt or schema change; cards made before have no marks until retranslated.
+
+**From the review.** A woven detection whose text does not fit the words
+(a wrong detection) is named in no label,
+as 121's notes already name it nowhere; a gloss after «ﷺ» is not counted as a
+quotation; a quotation found in two ḥadīth segments is named after a
+verified one first. V 1,204. The counts on the replays are unchanged.
+
+**Not fixed, on purpose.** The unmarked verse phrases 121 left alone (89 on
+these cards, mostly four or five words and often not quotations) stay
+unmarked, as 121 decided: marking them would label commentary as scripture.
+A verse or ḥadīth quoted with no quotation marks at all and not detected is
+not found.
+
+**The harness.** The recorded Gemini replies are UTF-8 read as
+windows-1252 (all 290 decode back cleanly): the verse check now decodes
+them before replaying. Until now it read only the Arabic, which is rebuilt
+from the passage's pieces; 119–132's counts are unchanged by it.
+
+**The checks.** V: 1,202 (1,191 before): a bracketed woven verse marked by
+its span and named, its label word for word; the same verse unbracketed
+marked whole; a woven verse that could not be fetched; a ḥadīth quoted in
+the prose named after a verified ḥadīth segment of the card, and one found
+in none; marks a segment arrived with dropped; the quotation lists
+(citations, glosses, square brackets, Shamela's «) … )»); counts that differ
+locating nothing; the glossary shift; on device. The verse check asserts 133
+(every prose segment with a woven verse, and every one quoting a matn of the
+book, carries a mark; no other segment does) and prints the exact and whole
+counts. P: a new scenario `model-wording`, recorded with this commit (61
+scenarios; the other 60 byte-identical, no request changed): the stored
+marks, the marked English in italics with a dashed line, described by its
+label, and the verse's verified English after it. Q identical (no prompt or
+request change). H 307/307, S 51/51, R 90/90, typecheck and layers clean.
+U: 175 of 358 files match the manifest, the same six HTML captures differ
+(98); U seeds no card with a mark, and an unmarked segment's markup is
+unchanged.
+
+**Not verified.** The tablet: the italic dashed span and the dashed line
+beside a whole segment, and whether the label reads clearly at 11 px, in
+both layouts. A card whose exact span is drawn (P draws a whole-segment
+mark; an exact span is checked on the segment, V, and read on the replays,
+not drawn in a check). A ḥadīth named after a verified segment on a real
+card (the harness imports no collection). An on-device card (V runs
+`applyProseTranslations`).
+
+## 134. The harness records a Gemini reply as UTF-8 read as windows-1252, and "Copy English" copies the model's wording of scripture without its mark (2026-11-29, found in the review of 133)
+
+Recorded, not fixed (LANES rule 1).
+
+- **The recording.** `scripts/repro.mjs` keeps each Gemini reply as the
+  text Playwright's `response.text()` gives for an `text/event-stream` body
+  with no charset: UTF-8 read as windows-1252 («â€”» for «—»). Measured: all
+  290 replies of the comparison decode back cleanly. The verse check
+  (`repro-verses.mjs`, since 133) decodes them before replaying; every other
+  reader of the recordings (the comparison's report, the judge) reads them as
+  stored. The app is not affected: its `fetch` decodes UTF-8 (by reading).
+- **"Copy English"** (`TranslationCardView`) copies each segment's English,
+  the model's wording of a woven verse or a quoted ḥadīth included, with no
+  mark and no label: on the clipboard it reads as any other English. The
+  card's loading preview, which shows the reply as it streams, shows the same
+  English unmarked before enrichment. Both are older than 133; the owner's
+  "Never present model text for scripture without that marking" reaches them,
+  and neither is changed here.

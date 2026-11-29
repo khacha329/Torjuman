@@ -80,6 +80,42 @@ export interface PlacedVerse {
   ambiguous: boolean;
 }
 
+/** The model's wording of one verse or ḥadīth inside a prose segment's English (FOUND_ISSUES 133). */
+export interface ModelWording {
+  kind: 'quran' | 'hadith';
+  /** What it renders, as the label names it: «9:40», «Riyāḍ aṣ-Ṣāliḥīn 60», «a quoted ḥadīth or report». */
+  name: string;
+  /** Where on the card its verified translation is: after this segment, before it, or nowhere. */
+  where: 'below' | 'above' | 'none';
+  /**
+   * The rendering's offsets in the segment's `english`, end exclusive. Absent
+   * where it could not be found reliably: the whole English is then marked as
+   * the model's and as possibly holding it.
+   */
+  span?: { start: number; end: number };
+}
+
+/**
+ * One ḥadīth a part may be from, offered on the card when the search could
+ * not identify it with confidence (FOUND_ISSUES 125). Every field is the
+ * imported dataset's; none is a model's.
+ */
+export interface HadithChoice {
+  /** As a part note names a ḥadīth: «Riyāḍ aṣ-Ṣāliḥīn 580», «a ḥadīth of Jāmiʿ at-Tirmidhī». */
+  name: string;
+  /**
+   * The entry's position in the imported file, for a collection whose numbers
+   * are not citable: shown as that ("position N in the file"), never as a
+   * citation. Absent where `name` already carries the citable number.
+   */
+  position?: number;
+  /** A few words of the entry's own Arabic, as the dataset prints them, to tell the candidates apart. */
+  words: string;
+  /** The whole ḥadīth's published English (`composeEnglish`). */
+  english: string;
+  source: 'hadith-json' | 'sunnah.com';
+}
+
 export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {
@@ -115,8 +151,29 @@ export interface TranslatedSegment {
    * (the verified English is of the whole ḥadīth, and a model's is never
    * shown: FOUND_ISSUES 115), so the card shows its note in place of
    * "Translation unavailable", which would read as a lookup that failed.
+   *
+   * Also set, since FOUND_ISSUES 132, on a `quran` segment that holds only
+   * part of a verse: the verse's reference («9:40»), for the same reason.
+   * Which of the two it is, is the segment's `type`.
    */
   partOf?: string;
+  /**
+   * Beside `partOf` on a `quran` segment, and only there: the verse the
+   * part is of, its fetched text and published English (quran.com's, or the
+   * bundled muṣḥaf's on device), kept for the card's "Show the full verse"
+   * toggle (FOUND_ISSUES 132, as 128 keeps `wholeHadith`). Not this segment's
+   * English: `english` stays empty. Never a model's.
+   */
+  wholeVerse?: { arabic: string; english: string; translationName: string };
+  /**
+   * On a segment of the model's prose (or the on-device model's) whose
+   * English renders scripture the commentary quotes: a verse woven into it
+   * (121) or a ḥadīth's words between the book's quotation marks. The card
+   * marks those words as the model's (FOUND_ISSUES 133), so they are never
+   * read as the verse's or the ḥadīth's translation. Set by the app
+   * (retrieval/modelWording.ts), never by a model.
+   */
+  modelWording?: ModelWording[];
   /**
    * Beside `partOf`, and only there: the published, verified English of the
    * WHOLE ḥadīth the part was found in, kept for the card's "Show the full
@@ -129,5 +186,22 @@ export interface TranslatedSegment {
    * card made before this (no toggle until it is retranslated).
    */
   wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
+  /**
+   * In place of `wholeHadith`, beside `partOf`, where the search could not
+   * stand behind its choice (FOUND_ISSUES 125): the chosen first, then the
+   * other ḥadīth the quoted words may be. The card offers them to pick from
+   * rather than opening one that may be wrong. Set by the app, never by a
+   * model, and set outright wherever an enrichment makes a part (a model's
+   * segment never carries the field: `coerceSegment`), so a retranslation starts
+   * with nothing picked.
+   */
+  hadithChoices?: HadithChoice[];
+  /**
+   * The index in `hadithChoices` the reader picked, kept on this card only:
+   * it is the reader's choice, shown as that, and changes nothing the app
+   * stores or looks up anywhere else (no other card, no cache). A shared
+   * chapter shows it as the owner's choice.
+   */
+  hadithPicked?: number;
   uncertainTerms?: string[];
 }

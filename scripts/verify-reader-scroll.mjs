@@ -1402,6 +1402,102 @@ async function landscapeControls(browser, base, profile) {
     );
   });
 
+  // The candidates in a card popover (FOUND_ISSUES 125). A part whose ḥadīth
+  // the search could not stand behind offers candidates to pick from in place
+  // of "Show the full ḥadīth". Picking one opens its English, which makes the
+  // popover the bottom sheet and remounts the card, as in 128's scenario
+  // above. The pick is kept on the card (`hadithPicked`, stored), so the sheet
+  // comes up with it still open; this checks that, and that the stored card
+  // holds the pick. One candidate, as most such parts measured on the
+  // owner's sharḥ offer (176 of 222): with two the closed card is already too
+  // tall for a popover there and opens as the sheet, and there is no change
+  // of container to survive. The same block as above: each scenario has its
+  // own context, and this card is seeded here alone.
+  await scenario(browser, base, profile, 'a card popover that becomes the sheet keeps the picked candidate ḥadīth open', async (page) => {
+    const english = (n) => Array.from({ length: 60 }, (_, i) => `Sentence ${i + 1} of placeholder English ${n}, not from a real book.`).join(' ');
+    const text = textOf(PART_BLOCK);
+    await putRows(page, 'seeding a card with an uncertain part of a ḥadīth', {
+      cards: [{
+        id: 'card-choices', bookId: BOOK, kind: 'translation', startBlockId: blockId(PART_BLOCK), startOffset: 0,
+        endBlockId: blockId(PART_BLOCK), endOffset: text.length, createdAt: 1 + PART_BLOCK, collapsed: false,
+        sourceText: text,
+        segments: [{
+          // A few of the block's words, as a quoted part is: with the whole
+          // block the closed card is too tall for a popover at the middle of
+          // the screen and opens as the sheet, leaving no change to survive.
+          type: 'hadith', arabic: text.split(' ').slice(0, 6).join(' '), english: '',
+          partOf: 'a ḥadīth not identified with confidence',
+          hadithChoices: [
+            { name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 9, words: 'كلمات تجريبية ثانية', english: english('two'), source: 'hadith-json' },
+          ],
+          note: 'Part of a ḥadīth the search could not identify with confidence; the closest is a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of a whole ḥadīth is not shown under part of it.',
+        }],
+        coverage: 1, reachedEnd: true, profileId: 'profile-study-circle', promptVersion: 1, glossaryHash: 'synthetic',
+        providerId: 'gemini', model: 'gemini-3.7-flash', cacheKey: 'synthetic-choices', status: 'complete',
+        usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: null,
+      }],
+    });
+    await page.reload();
+    await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+    await settle(page);
+
+    await page.getByRole('button', { name: 'Hide cards', exact: true }).tap();
+    await settle(page, 400);
+    await jumpToPrinted(page, pageOf(PART_BLOCK));
+    // A third of the way down, not the middle as above: the candidate makes
+    // the closed card taller than 128's, and from the middle it opens as the
+    // sheet at once, leaving no change of container to check (measured: it is
+    // a popover from 0.30 to 0.42 of the height, and the sheet once picked).
+    const marker = page.locator(`[data-index="${PART_BLOCK}"] button[aria-label="Open translation"]`);
+    await marker.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      window.scrollBy(0, rect.top + rect.height / 2 - window.innerHeight / 3);
+    });
+    await settle(page, 500);
+    await marker.tap();
+    const dialog = page.locator('[role="dialog"]');
+    const candidate = dialog.locator('[data-hadith-choice="0"]');
+    await candidate.waitFor({ timeout: 5000 });
+    await settle(page, 400);
+    const read = () => page.evaluate(() => {
+      const panel = document.querySelector('[role="dialog"]');
+      const buttons = Array.from(panel.querySelectorAll('[data-hadith-choice]'));
+      return {
+        sheet: panel.classList.contains('inset-x-0') && panel.classList.contains('bottom-0'),
+        two: panel.innerText.includes('Sentence 60 of placeholder English two'),
+        pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
+        heights: buttons.map((b) => Math.round(b.getBoundingClientRect().height)),
+        toggle: panel.innerText.includes('Show the full ḥadīth'),
+      };
+    });
+    const closed = await read();
+    check(
+      'an uncertain part opens as a popover with its candidate, finger-sized, not picked, no toggle',
+      !closed.sheet && !closed.two && closed.pressed.join() === 'false' &&
+        closed.heights.every((h) => h >= 44) && !closed.toggle,
+      JSON.stringify(closed),
+    );
+    await candidate.tap();
+    await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.includes('Sentence 60 of placeholder English two'), null, { timeout: 5000 }).catch(() => {});
+    await settle(page, 600);
+    const picked = await read();
+    const stored = await page.evaluate(() => new Promise((resolve) => {
+      const open = indexedDB.open('shamela-reader');
+      open.onsuccess = () => {
+        const request = open.result.transaction('cards').objectStore('cards').get('card-choices');
+        request.onsuccess = () => resolve(request.result?.segments?.[0]?.hadithPicked ?? null);
+        request.onerror = () => resolve(null);
+      };
+      open.onerror = () => resolve(null);
+    }));
+    if (shots) await page.screenshot({ path: `${shots}/landscape-960x600-hadith-choice-popover-as-sheet.png` });
+    check(
+      '  and picking one there, which makes it the bottom sheet, leaves that ḥadīth open and stores the pick',
+      picked.sheet && picked.two && picked.pressed.join() === 'true' && stored === 0,
+      `${JSON.stringify(picked)}; stored pick ${stored}`,
+    );
+  });
+
   // An open popover keeps its one outside-tap listener while the reader
   // renders under it (FOUND_ISSUES 34). Scrolling changes the top block, and
   // each change renders the reader; its sheets' `onClose`s are inline arrows,

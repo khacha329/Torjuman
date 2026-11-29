@@ -1,7 +1,8 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { HadithRecord, HadithSourceId } from '../types';
+import type { HadithChoice, HadithRecord, HadithSourceId } from '../types';
 import { fetchHadith, parseHadithReference } from './sunnah';
+import { hadithChoicesFor } from './hadithChoices';
 import { searchDorar, type DorarDiagnostics } from './dorar';
 import { narratorIn } from './narrator';
 import { composeEnglish, findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection } from './hadithJson';
@@ -70,6 +71,13 @@ export type TextLookup =
       repetitions: number;
       /** Found as a short quotation from a number (docs/plans/hadith-short-quote.md). */
       short?: true;
+      /**
+       * Present on a `partial` match the search could not stand behind
+       * (`TextMatchResult.confident`, FOUND_ISSUES 125): the chosen first and
+       * the other ḥadīth the words may be. The on-device cut offers them on
+       * the part instead of the whole ḥadīth's English, as the card path does.
+       */
+      choices?: HadithChoice[];
     }
   | {
       // `too-short`: under three words or twelve letters, so neither search
@@ -342,6 +350,8 @@ export async function lookupByText(
       const tooShort = 'refused' in phrase && phrase.refused !== 'too-long';
       return { local: null, text: { status: tooShort ? 'too-short' : 'no-match', collection } };
     }
+    const partial = entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, arabicText);
+    const choices = partial && !result.confident ? hadithChoicesFor(result, result.entries) : [];
     return {
       local: {
         english,
@@ -352,8 +362,9 @@ export async function lookupByText(
       text: {
         status: 'matched',
         collection,
-        partial: entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, arabicText),
+        partial,
         repetitions: result.repetitions,
+        ...(choices.length > 0 ? { choices } : {}),
       },
     };
   } catch (error) {

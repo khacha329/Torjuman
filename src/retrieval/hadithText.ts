@@ -82,6 +82,32 @@ export const SHINGLE_WORDS = 4;
  */
 export const MAX_POSTINGS = 25;
 
+/**
+ * Fewest matched matn words, the narrative formula left out
+ * (`TextCandidate.proofWords`), for a choice to be confident: the card then
+ * offers "Show the full ḥadīth"; under it, the candidates to pick from
+ * (FOUND_ISSUES 125, `TextMatchResult.confident`).
+ *
+ * Eight, not MIN_MATN_WORDS: measured on the owner's Riyāḍ sharḥ (2026-11-29,
+ * the 3,466 choices of 123's 4,668 searches), nine of the ten choices read as
+ * a different ḥadīth have seven or fewer such words (the tenth has a rival
+ * within CONFIDENT_MARGIN_WORDS), and at six two of them (each a sentence two
+ * ḥadīth share, six and seven words) stayed above the line. The cost, on
+ * the owner's 96 card segments that held a toggle: 29 offer the candidates
+ * instead. A choice with fewer is still made and still named: this decides
+ * what the card offers, never what the search accepts.
+ */
+export const CONFIDENT_PROOF_WORDS = 8;
+
+/**
+ * A candidate of another family that the search accepted, matching within
+ * this many words of the chosen one, makes the choice not confident (125).
+ * Wider than AMBIGUITY_MARGIN, which refuses to choose at all: one measured
+ * wrong choice (Riyāḍ 1881 for 1891, a sentence both hold) won by two words,
+ * eleven to nine, because the right entry's file text fuses «ما لا».
+ */
+export const CONFIDENT_MARGIN_WORDS = 2;
+
 /** Words a chain may skip between two matched windows, on either side. */
 export const MAX_GAP = 6;
 
@@ -217,6 +243,34 @@ const PROPHET = [['رسول', 'الله'], ['النبي']] as const;
 
 /** Said after the Prophet's name before his words; skipped when they follow it. */
 const SPEECH = new Set(['قال', 'يقول', 'قالت']);
+
+/**
+ * The narrative formula: the speech verbs and the Prophet's name that open a
+ * report («قال رسول الله», «سمعت رسول الله يقول», «فقال يا رسول الله»),
+ * wherever they stand. Matched, they say that someone spoke, not which ḥadīth
+ * this is (FOUND_ISSUES 125). Not «أن», «عن»: a matn uses them as words
+ * («واعلموا أن الجنة تحت ظلال السيوف»), and counting them out took three of
+ * the owner's card segments under the line for no reason (measured).
+ *
+ * Why it is needed: `isnadEnd` reads the formula as chain in one entry and as
+ * matn in another. An entry that opens «وعنه», «وعنها» or with an ordinal
+ * («الثاني عشر: عنه») has no chain to it at all, and a second report inside an
+ * entry («وبهذا الإسناد عن النبي قال») lies past its chain. So the rival's
+ * «قال رسول الله من توضأ فأحسن الوضوء» is seven matn words while the right
+ * entry's «من توضأ فأحسن الوضوء خرجت» is five and refused: six of the ten wrong
+ * choices measured in 125 are this. Reading those openers as chain was
+ * measured too and rejected: thirteen right choices then found nothing,
+ * while of the ten wrong ones one found nothing and one went to another entry.
+ */
+const NARRATIVE_FORMULA = new Set([
+  'قال', 'قالت', 'قالا', 'قالوا', 'فقال', 'فقالت', 'فقالوا', 'وقال', 'يقول', 'سمعت', 'سمع',
+  'يا', 'يارسول', 'رسول', 'النبي',
+]);
+
+/** Whether the word at `i` is the narrative formula: one of the above, or the «الله» of «رسول الله». */
+function isNarrativeFormula(words: readonly string[], i: number): boolean {
+  return NARRATIVE_FORMULA.has(words[i]) || (words[i] === 'الله' && (words[i - 1] === 'رسول' || words[i - 1] === 'يارسول'));
+}
 
 /**
  * Most words between two links of one chain: a narrator's name with its nasab
@@ -431,6 +485,13 @@ export interface TextCandidate {
    * `coverageOfEntry` is under 1 for nearly every Bukhārī quotation.
    */
   coverageOfMatn: number;
+  /**
+   * Entry words the chain covers past the isnād that are not the narrative
+   * formula («قال», «رسول الله», «يا», …): the words that say which ḥadīth
+   * this is. Decides `TextMatchResult.confident`, never acceptance
+   * (FOUND_ISSUES 125).
+   */
+  proofWords: number;
   /** The chain's span in the query's folded words, end exclusive. */
   queryStart: number;
   queryEnd: number;
@@ -457,6 +518,41 @@ export interface TextMatchResult {
    * (segment mode only, after the full text matched nothing).
    */
   stripped: boolean;
+  /**
+   * Whether the choice is one to stand behind (FOUND_ISSUES 125): the chosen
+   * matched at least CONFIDENT_PROOF_WORDS words of its matn that are not the
+   * narrative formula, and no candidate of another family the search
+   * accepted came within CONFIDENT_MARGIN_WORDS of it. False whenever nothing
+   * was chosen. A card offers the whole ḥadīth's English behind "Show the
+   * full ḥadīth" only for a confident choice; otherwise it offers
+   * `alternatives` with the chosen to pick from (retrieval/enrich.ts).
+   *
+   * Measured on the owner's Riyāḍ sharḥ (2026-11-29): all ten choices read as
+   * a different ḥadīth are not confident; so are 1,105 of the 3,456 read or
+   * counted right, 691 of them the measurement's seven-word excerpts, which
+   * can never reach eight, and 62 of the 1,581 whole matn blocks (16 of
+   * their 154 parts and 46 whole matches, whose English is shown as before). A choice
+   * that is not confident is still the search's
+   * answer, made as before: no rule that changes the answer was found that
+   * does not loosen a floor (FOUND_ISSUES 125 lists those measured).
+   */
+  confident: boolean;
+  /**
+   * When a ḥadīth was chosen: the other ḥadīth the quoted words may be, best
+   * first, one per family, for the card to offer beside the chosen when the
+   * choice is not confident. Each matched within CONFIDENT_MARGIN_WORDS of
+   * the chosen: a candidate of another family the search accepted, or one it
+   * refused for having too few words past its chain (MIN_MATN_WORDS), its
+   * other measures (MIN_RUN_WORDS, MIN_SHINGLE_HITS, MIN_COVERAGE,
+   * MIN_DENSITY) not asked: the right entry
+   * of block 581 covers under MIN_COVERAGE of the quotation and would not be
+   * offered if they were.
+   * That second kind is where the right ḥadīth was in six of the ten wrong
+   * choices measured: the formula counted as its chain and as the rival's
+   * matn. Offering one is not accepting it: the card names it only as a
+   * candidate the reader may pick.
+   */
+  alternatives: TextCandidate[];
 }
 
 interface Posting {
@@ -575,6 +671,8 @@ interface Chain {
   entryMatched: number;
   /** Of those, the ones at or past `matnFrom`: the entry's matn. */
   matnMatched: number;
+  /** Of those, the ones not the narrative formula (`isNarrativeFormula`). */
+  proofMatched: number;
   shingles: number;
   queryStart: number;
   queryEnd: number;
@@ -644,10 +742,14 @@ function chainFor(
     }
   }
 
+  let proofMatched = 0;
+  for (const at of covered) if (!isNarrativeFormula(entry, at)) proofMatched++;
+
   return {
     matchedWords: matchedQ[best],
     entryMatched: matchedE[best],
     matnMatched: covered.size,
+    proofMatched,
     shingles: count[best],
     queryStart: pairs[first[best]].q,
     queryEnd: pairs[best].q + SHINGLE_WORDS,
@@ -803,6 +905,8 @@ function noMatch(): TextMatchResult {
     contenders: [],
     candidates: [],
     stripped: false,
+    confident: false,
+    alternatives: [],
   };
 }
 
@@ -836,6 +940,10 @@ function matchPass(
   const rank = new Map(indexes.map((index, i) => [index.collection, i]));
   const arabic = new Map<TextCandidate, string>();
   const candidates: TextCandidate[] = [];
+  // Refused for too few words past the chain (and not asked the other
+  // tests): never chosen, but offered
+  // beside a choice that is not confident (`alternatives`, FOUND_ISSUES 125).
+  const nearMisses: TextCandidate[] = [];
 
   for (const posting of postingsFor(indexes, query)) {
     const source = options.arabicOf(posting.collection, posting.number);
@@ -843,7 +951,7 @@ function matchPass(
     const entry = foldForMatch(source).words;
     const matnFrom = isnadEnd(entry);
     const chain = chainFor(query, entry, matnFrom);
-    if (!chain || chain.matnMatched < MIN_MATN_WORDS) continue;
+    if (!chain) continue;
     const candidate: TextCandidate = {
       collection: posting.collection,
       number: posting.number,
@@ -856,7 +964,13 @@ function matchPass(
       coverage: chain.matchedWords / query.length,
       coverageOfEntry: entry.length ? Math.min(1, chain.entryMatched / entry.length) : 0,
       coverageOfMatn: Math.min(1, chain.matnMatched / Math.max(1, entry.length - matnFrom)),
+      proofWords: chain.proofMatched,
     };
+    if (chain.matnMatched < MIN_MATN_WORDS) {
+      nearMisses.push(candidate);
+      arabic.set(candidate, source);
+      continue;
+    }
     if (!accepted(candidate, options.mode)) continue;
     candidates.push(candidate);
     arabic.set(candidate, source);
@@ -936,6 +1050,18 @@ function matchPass(
     }
   }
   also.sort((a, b) => (rank.get(a.collection) ?? 0) - (rank.get(b.collection) ?? 0));
+
+  // FOUND_ISSUES 125: how far to trust the choice, and what else to offer.
+  const close = (candidate: TextCandidate) => candidate.matchedWords >= chosen.matchedWords - CONFIDENT_MARGIN_WORDS;
+  const rivals = ordered.filter((family) => family !== chosenFamily && close(family[0])).map((family) => family[0]);
+  const alternatives = [...rivals];
+  const offered = [chosen, ...rivals];
+  for (const miss of [...nearMisses].sort(byPreference)) {
+    if (!close(miss)) continue;
+    if (offered.some((other) => sameFamily(arabic.get(other)!, arabic.get(miss)!))) continue;
+    alternatives.push(miss);
+    offered.push(miss);
+  }
   return {
     chosen,
     also,
@@ -947,5 +1073,7 @@ function matchPass(
     contenders: [],
     candidates,
     stripped: false,
+    confident: chosen.proofWords >= CONFIDENT_PROOF_WORDS && rivals.length === 0,
+    alternatives,
   };
 }

@@ -194,7 +194,10 @@ export function scopeContaining<T extends CardBase>(
  * Free-text filter over the source Arabic and the translated English.
  *
  * The English is each segment's own. The whole ḥadīth kept behind a part's
- * "Show the full ḥadīth" toggle (`wholeHadith`) is not searched: the card
+ * "Show the full ḥadīth" toggle (`wholeHadith`), and the whole verse behind
+ * "Show the full verse" (`wholeVerse`, FOUND_ISSUES 132), and the candidates'
+ * English under a part whose ḥadīth is uncertain (`hadithChoices`,
+ * FOUND_ISSUES 125, picked or not), are not searched: the card
  * does not show it until it is opened, and since 115 a card is not found by
  * words of an English it does not show. Open for the owner (FOUND_ISSUES
  * 128).

@@ -518,4 +518,114 @@ object**; each is recorded here with what it decided.
 - **Open for the owner: part of a verse.** A verse segment that quotes part
   of a verse shows the whole verse's verified English, as before. 115 decided
   the opposite for part of a ḥadīth. Whether verses should follow it is his
-  to say; nothing here changes it.
+  to say; nothing here changes it. *Answered by the owner's order of
+  2026-11-29: verses follow it (132, "Answered for the verse fragments"
+  below).*
+
+## Answered for the verse fragments, 2026-11-29
+
+The owner's order (items 1 and 2 of three): part of a verse treated like a
+ḥadīth fragment, and the model's own rendering of a verse woven into its
+prose marked as the model's. The rules below were chosen by the session
+that implements it, **on the owner's behalf, so he can object**; each
+replaces the item "Open for the owner: part of a verse" above where it says
+so.
+
+- **132. When a verse is quoted in part.** When any word of the verse lies
+  outside the stretch the quotation quotes (inside the stretch, up to three
+  unpaired verse words in a row are allowed, for spellings that differ; a
+  quotation that leaves out three middle words reads as whole) (retrieval/verseFit.ts
+  `quotedShareOf`, `VERSE_PART_BELOW`): measured on the verse's own words
+  (those with letters; the bundled muṣḥaf writes a tanwīn alif apart as a
+  word of its own), from the first word the alignment pairs to the last,
+  the pairs cut where they jump along the verse, each end carried on over
+  words that agree without wāw and yāʾ. Not 115's 0.9: that margin is for a
+  dataset that words a ḥadīth otherwise; a verse is compared with its own
+  text, and at 0.9 11:65 quoted without «فعقروها» would show the English of a
+  clause the book does not quote. On the 181 cards: 158 of 280 verse
+  segments are parts, 122 whole; none read wrong by hand (FOUND_ISSUES 132).
+- **132. What a part shows.** The book's words, no English, no source, the
+  verse's reference, «Part of 9:40. The English of the whole verse is not
+  shown under part of it.», and 128's button "Show the full verse", closed by
+  default. Open: «The whole of Qurʾān 9:40», a sentence that it is the whole
+  verse and not a translation of the quoted words, whose English it is, the
+  verse's muṣḥaf text and its verified English. The muṣḥaf text is shown
+  (128 leaves a ḥadīth's Arabic out): a verse is short, and beside it the
+  English reads as the whole verse's. A range is measured verse by verse.
+- **132. A verse shown after the prose that quotes it (121) is unchanged.**
+  It is the whole verse in the muṣḥaf's text, so its English is of the words
+  it shows, part or not of what the prose quotes (20 of 32 on the 181 cards
+  are quoted in part there).
+- **132. On device the same rule.** A detected verse whose selected words
+  hold part of it is cut per verse: whole verses as before, the part the
+  book's words with the bundled English behind the toggle.
+- **132. Stored, and as 128.** `partOf` on a verse segment (its reference)
+  and a new optional `wholeVerse`; no cache key, schema or prompt change;
+  cards made before keep the whole verse's English until retranslated; the
+  filter and "Copy English" leave the hidden verse out.
+- **133. Where the model's wording of scripture is in its English.** Found
+  only by the quotation marks the model carries over from the book, matched
+  in order when the Arabic and the English hold as many quotations (three
+  words or more; citations, glosses after Arabic words and square brackets
+  aside); anything else marks the whole English of the segment. No prompt
+  change. On the 181 cards: verses 11 exact, 12 whole of 23; ḥadīth 35 exact,
+  16 whole of 51; every exact span read right by hand (FOUND_ISSUES 133).
+- **133. The style and the label.** An exact span: italics and a dashed
+  underline; a whole segment: italics and a dashed line down its left. The
+  label under the English names the style and the scripture: «In italics,
+  dashed underline: the model's wording of 9:40; verified translation
+  below.» / «Dashed line: this English is the model's and may hold its own
+  wording of 9:40; verified translation below.» The 121 note on the segment
+  stays.
+- **133. Ḥadīth wording in prose.** It exists (52 runs in 51 segments of the
+  Gemini cards, 33 in 32 of the owner's). A run between ((…)) or «…» of three
+  words or more in a prose segment is marked as the model's wording. Named
+  after a ḥadīth segment of the same card whose words it is and whose English
+  is verified, with «verified translation above/below»; otherwise «a quoted
+  ḥadīth or report; no verified translation is shown». No new lookup
+  is made for it, and no verified ḥadīth segment is added (121 adds verses;
+  that is not asked here). The same on device, where these quotations reach
+  the on-device model.
+- **133. Left as 121 decided:** unmarked verse phrases in prose get no mark.
+
+## Decided for 125, 2026-11-29
+
+The owner's order (item 3 of three): "125, the matcher choosing the wrong
+ḥadīth (at least 10 of 3,459): list the cases you can find, and fix what's
+fixable. Where the choice stays uncertain, show "Show the full ḥadīth" only
+when the match is confident; otherwise show the candidates' numbers and let
+me pick, rather than opening one that may be wrong." The rules below were
+decided by the session that coordinates the work, **on the owner's behalf,
+so he can object** (FOUND_ISSUES 125 has the measurements).
+
+- **What the search chooses does not change.** No rule was found that makes
+  any of the ten wrong choices right without loosening `MIN_MATN_WORDS`; the
+  ones measured and rejected are listed in FOUND_ISSUES 125.
+- **Confident means eight.** A part found by its text keeps "Show the full
+  ḥadīth" only when the chosen matched at least eight matn words that are not
+  the narrative formula (`CONFIDENT_PROOF_WORDS`), no candidate of another
+  family matched within two words of it (`CONFIDENT_MARGIN_WORDS`), and no
+  Riyāḍ or Forty citation confirmed by the quoted words names another ḥadīth.
+  Eight, not six: at six two of the ten wrong choices stayed confident, and
+  at eight all ten fall to the picker. The cost on the owner's cards: 29 of
+  the 96 parts with a toggle offer candidates instead, all of them right
+  choices by reading.
+- **Short quotations.** Found by a cited number, a part is confident only
+  where the citation is confirmed by the entry's own words inside the cited
+  collection's window. Every short-quotation match meets that today
+  (`chooseShortQuote` accepts nothing outside the window); the test stands so
+  that a wider search cannot open one found far from its citation.
+- **Numbers.** A candidate shows its collection and number where the
+  collection's numbers are citable (Riyāḍ, the Forty), and six words of the
+  dataset's own Arabic. Where they are not, it shows «position N in the
+  file» in muted text, never as a citation.
+- **Storage.** `hadithChoices` and `hadithPicked`, optional fields of a card's
+  segment; no schema change. The pick is kept on that card only, is lost when
+  the card is retranslated, and a shared chapter shows it labelled as the
+  owner's choice. The uncertain part's stored note says the search could not
+  identify the ḥadīth and names the candidates as a part note names a ḥadīth,
+  so an older build, which knows no buttons, reads it correctly.
+- **Left as they were**, not asked: a whole ḥadīth found with a choice that is
+  not confident shows its English (46 of 1,428 such whole-block matches on the
+  owner's sharḥ; none on his cards); the sheet a tap opens still shows the
+  ḥadīth the search chose.

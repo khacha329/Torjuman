@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { BidiText } from '../../components/BidiText';
 import type {
   GlossAdded,
   GlossaryFlag,
+  HadithChoice,
+  ModelWording,
   ProviderId,
   TranslatedSegment,
   TranslationCard,
@@ -13,8 +15,10 @@ import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
 import { useReadOnly } from '../../app/readOnly';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
-import { WHOLE_HADITH_FOUND_IN, wholeHadithLabel } from '../../retrieval/enrich';
+import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
+import { modelWordingLabel } from '../../retrieval/modelWording';
+import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from '../../retrieval/hadithChoices';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -37,6 +41,7 @@ export function TranslationCardView({
   onDelete,
   onAddGlossaryTerm,
   wholeHadithOpen,
+  onPickHadith,
 }: {
   card: TranslationCard;
   streamingText?: string;
@@ -62,8 +67,17 @@ export function TranslationCardView({
    * the card keeps its own, closed to begin with.
    */
   wholeHadithOpen?: WholeHadithOpen;
+  /**
+   * Keep (or, with `undefined`, clear) the reader's pick among a segment's
+   * candidate ḥadīth on this card (FOUND_ISSUES 125). Left out, and always in
+   * a shared chapter, a pick is shown for the moment and stored nowhere.
+   */
+  onPickHadith?: (segment: number, pick: number | undefined) => void;
 }) {
   const readOnly = useReadOnly();
+  // Picks made where none is stored (read-only, or no handler): by segment.
+  const [shownPicks, setShownPicks] = useState<Record<number, number | undefined>>({});
+  const storesPicks = !readOnly && onPickHadith !== undefined;
   const [copied, setCopied] = useState(false);
   const [showRetranslateMenu, setShowRetranslateMenu] = useState(false);
   const ownWholeOpen = useWholeHadithOpen();
@@ -249,6 +263,11 @@ export function TranslationCardView({
               }
               wholeOpen={wholeOpen.isOpen(index)}
               onToggleWhole={() => wholeOpen.toggle(index)}
+              picked={storesPicks ? segment.hadithPicked : index in shownPicks ? shownPicks[index] : segment.hadithPicked}
+              pickedBy={(pick) => (!readOnly ? 'reader' : pick === segment.hadithPicked ? 'owner' : 'visitor')}
+              onPick={(pick) =>
+                storesPicks ? onPickHadith?.(index, pick) : setShownPicks((was) => ({ ...was, [index]: pick }))
+              }
             />
           ))}
         </div>
@@ -630,10 +649,26 @@ function RetranslateMenu({
  *
  * With nothing to mark this is the one <BidiText> it always was.
  */
-function SegmentEnglish({ english, added }: { english: string; added: GlossAdded[] }) {
+function SegmentEnglish({
+  english,
+  added,
+  wording = [],
+  describedBy,
+}: {
+  english: string;
+  added: GlossAdded[];
+  /**
+   * The model's wording of scripture to mark (FOUND_ISSUES 133), in order and
+   * apart: italic with a dashed underline, so it is told by its shape and not
+   * by colour alone, and described by the label under the segment.
+   */
+  wording?: { start: number; end: number }[];
+  describedBy?: string;
+}) {
   const marks = [...added]
     .sort((a, b) => a.at - b.at)
     .filter((gloss) => english.startsWith(gloss.text, gloss.at));
+  if (wording.length > 0) return <MarkedEnglish english={english} glosses={marks} wording={wording} describedBy={describedBy} />;
   if (marks.length === 0) return <BidiText>{english}</BidiText>;
 
   const parts: ReactNode[] = [];
@@ -659,6 +694,78 @@ function SegmentEnglish({ english, added }: { english: string; added: GlossAdded
 }
 
 /**
+ * The English cut into the model's own text, its wording of scripture
+ * (marked) and the glosses the app added (marked as above, inside a marked
+ * span too). Pieces are cut at every gloss and every span edge.
+ */
+function MarkedEnglish({
+  english,
+  glosses,
+  wording,
+  describedBy,
+}: {
+  english: string;
+  glosses: GlossAdded[];
+  wording: { start: number; end: number }[];
+  describedBy?: string;
+}) {
+  const cuts = new Set<number>([0, english.length]);
+  const glossAt = new Map<number, number>();
+  for (const gloss of glosses) {
+    const lead = gloss.text.length - gloss.text.trimStart().length;
+    glossAt.set(gloss.at + lead, gloss.at + gloss.text.length);
+    cuts.add(gloss.at + lead);
+    cuts.add(gloss.at + gloss.text.length);
+  }
+  for (const span of wording) {
+    cuts.add(Math.max(0, Math.min(span.start, english.length)));
+    cuts.add(Math.max(0, Math.min(span.end, english.length)));
+  }
+  const points = [...cuts].sort((a, b) => a - b);
+  const inWording = (at: number) => wording.findIndex((span) => span.start <= at && at < span.end);
+  const out: ReactNode[] = [];
+  let group: ReactNode[] = [];
+  let groupOf = -1;
+  const flush = () => {
+    if (group.length === 0) return;
+    if (groupOf >= 0) {
+      out.push(
+        <span
+          key={`w${groupOf}`}
+          data-model-wording=""
+          aria-describedby={describedBy}
+          className="italic underline decoration-dashed decoration-1 underline-offset-4"
+        >
+          {group}
+        </span>,
+      );
+    } else out.push(...group);
+    group = [];
+  };
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [from, to] = [points[i], points[i + 1]];
+    if (from === to) continue;
+    const owner = inWording(from);
+    if (owner !== groupOf) {
+      flush();
+      groupOf = owner;
+    }
+    const text = english.slice(from, to);
+    group.push(
+      glossAt.get(from) === to ? (
+        <span key={`g${from}`} data-gloss-added="" className="text-muted underline decoration-dotted underline-offset-2">
+          <BidiText>{text}</BidiText>
+        </span>
+      ) : (
+        <BidiText key={`t${from}`}>{text}</BidiText>
+      ),
+    );
+  }
+  flush();
+  return <>{out}</>;
+}
+
+/**
  * "Show the full ḥadīth" under part of a ḥadīth (FOUND_ISSUES 128, the
  * owner's request of 2026-11-28): the part shows the book's words and a note
  * and no English (115), and this puts the whole ḥadīth's verified English one
@@ -675,7 +782,9 @@ function SegmentEnglish({ english, added }: { english: string; added: GlossAdded
  * a dataset's own position as a number) and the sentence under it says it is
  * the ḥadīth the quoted words were found in, not a translation of them: the
  * text search sometimes names a different ḥadīth (FOUND_ISSUES 125), and
- * this is then that ḥadīth's English. The English is the imported
+ * this is then that ḥadīth's English. Since 125's fix this toggle is drawn
+ * only for a confident choice; otherwise the part offers the candidates
+ * (`HadithChoices`, below). The English is the imported
  * collection's (or, from an on-device card, a cached sunnah.com record's)
  * and is attributed as a whole ḥadīth's is in the segment's heading. Only
  * the English: the Arabic above stays the book's own words, and the whole
@@ -694,7 +803,86 @@ function WholeHadith({
   onToggle: () => void;
 }) {
   return (
-    <div className="mt-2" data-whole-hadith={open ? 'open' : 'closed'}>
+    <WholeBehindToggle
+      marker={{ 'data-whole-hadith': open ? 'open' : 'closed' }}
+      showLabel="Show the full ḥadīth"
+      hideLabel="Hide the full ḥadīth"
+      heading={wholeHadithLabel(hadith)}
+      attribution={whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+      sentence={WHOLE_HADITH_FOUND_IN}
+      english={whole.english}
+      open={open}
+      onToggle={onToggle}
+    />
+  );
+}
+
+/**
+ * "Show the full verse" under part of a verse (FOUND_ISSUES 132, the owner's
+ * order of 2026-11-29): 128's toggle, the same button, state and place. Open,
+ * it shows the verse's muṣḥaf text above its English, so the English reads
+ * as the translation of the whole verse it is and not of the few words
+ * above, with whose English it is («English: …», as a whole verse's note
+ * says it).
+ */
+function WholeVerse({
+  reference,
+  whole,
+  open,
+  onToggle,
+}: {
+  /** The verse's reference, as the part note has it (`TranslatedSegment.partOf`). */
+  reference: string;
+  whole: NonNullable<TranslatedSegment['wholeVerse']>;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <WholeBehindToggle
+      marker={{ 'data-whole-verse': open ? 'open' : 'closed' }}
+      showLabel="Show the full verse"
+      hideLabel="Hide the full verse"
+      heading={wholeVerseLabel(reference)}
+      attribution="quran.com"
+      sentence={`${WHOLE_VERSE_PART_OF} English: ${whole.translationName}.`}
+      arabic={whole.arabic}
+      english={whole.english}
+      open={open}
+      onToggle={onToggle}
+    />
+  );
+}
+
+/**
+ * The button and what it opens, for a whole ḥadīth (128) or a whole verse
+ * (132). With no `arabic` the markup is 128's as it was.
+ */
+function WholeBehindToggle({
+  marker,
+  showLabel,
+  hideLabel,
+  heading,
+  attribution,
+  sentence,
+  arabic,
+  english,
+  open,
+  onToggle,
+}: {
+  /** The data attribute the checks find the toggle by, and its state. */
+  marker: Record<string, string>;
+  showLabel: string;
+  hideLabel: string;
+  heading: string;
+  attribution: string;
+  sentence: string;
+  arabic?: string;
+  english: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="mt-2" {...marker}>
       <button
         type="button"
         aria-expanded={open}
@@ -704,24 +892,121 @@ function WholeHadith({
         }}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-accent/40 bg-white px-3 text-left text-[13px] font-medium text-accent active:bg-accent/10"
       >
-        <span>{open ? 'Hide the full ḥadīth' : 'Show the full ḥadīth'}</span>
+        <span>{open ? hideLabel : showLabel}</span>
         <span aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       {open && (
         <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5">
           <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
             <span className="font-medium">
-              <BidiText>{wholeHadithLabel(hadith)}</BidiText>
+              <BidiText>{heading}</BidiText>
             </span>
             <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
-              {whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+              {attribution}
             </span>
           </div>
           <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
-            {WHOLE_HADITH_FOUND_IN}
+            {sentence}
+          </p>
+          {arabic && (
+            <p
+              dir="rtl"
+              lang="ar"
+              className="arabic mb-2 text-[17px] leading-loose"
+              style={{ ['--reader-line-height' as string]: '2.0' }}
+            >
+              {arabic}
+            </p>
+          )}
+          <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
+            <BidiText>{english}</BidiText>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The candidates under a part whose ḥadīth the search could not identify with
+ * confidence (FOUND_ISSUES 125, the owner's order of 2026-11-29: "otherwise
+ * show the candidates' numbers and let me pick, rather than opening one that
+ * may be wrong"). In place of "Show the full ḥadīth", never beside it.
+ *
+ * One button per candidate, as tall as that toggle (44 px) and the width of
+ * the segment: the ḥadīth's name as the part note gives it (with its number
+ * where the collection's numbers are citable), for any other collection its
+ * position in the imported file in muted text, never as a citation, and six
+ * of its own Arabic words from the dataset, which is what tells two reports
+ * with one opening apart. Nothing depends on hover. A tap opens that ḥadīth's
+ * published English under a heading saying whose choice it is; a tap on the
+ * picked one closes it. A tap here is not a tap on the card
+ * (`stopPropagation`), as with the toggle.
+ *
+ * On the reader's own card the pick is kept on the card (`hadithPicked`), so
+ * it is there after a reload and when a popover becomes the bottom sheet; in
+ * a shared chapter the owner's pick is shown as his, and what a visitor opens
+ * is said to be neither.
+ */
+function HadithChoices({
+  choices,
+  picked,
+  pickedBy,
+  onPick,
+}: {
+  choices: HadithChoice[];
+  picked: number | undefined;
+  pickedBy: (pick: number) => 'reader' | 'owner' | 'visitor';
+  onPick: (pick: number | undefined) => void;
+}) {
+  const shown = picked === undefined ? undefined : choices[picked];
+  return (
+    <div className="mt-2" data-hadith-choices={picked === undefined ? 'none' : String(picked)}>
+      <p dir="ltr" className="ltr-isolate text-[11px] text-muted italic">
+        {HADITH_CHOICES_PROMPT}
+      </p>
+      <div role="group" aria-label="Candidate ḥadīth" className="mt-1.5 space-y-1.5">
+        {choices.map((choice, index) => (
+          <button
+            key={index}
+            type="button"
+            aria-pressed={index === picked}
+            data-hadith-choice={index}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick(index === picked ? undefined : index);
+            }}
+            className={`flex min-h-11 w-full flex-col items-stretch justify-center gap-0.5 rounded-md border px-3 py-1.5 text-left active:bg-accent/10 ${
+              index === picked ? 'border-accent bg-accent/10' : 'border-accent/40 bg-white'
+            }`}
+          >
+            <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium text-accent">
+              <BidiText>{choice.name}</BidiText>
+              {choice.position !== undefined && (
+                <span className="text-[11px] font-normal text-muted">position {choice.position} in the file</span>
+              )}
+            </span>
+            <span dir="rtl" lang="ar" className="arabic text-[15px] leading-relaxed">
+              {choice.words}
+            </span>
+          </button>
+        ))}
+      </div>
+      {shown && picked !== undefined && (
+        <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5" data-hadith-picked="">
+          <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
+            <span className="font-medium">
+              <BidiText>{`${wholeHadithLabel(shown.name)}: ${hadithPickedLabel(pickedBy(picked))}`}</BidiText>
+            </span>
+            <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
+              {shown.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : shown.source}
+            </span>
+          </div>
+          <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
+            {HADITH_PICKED_SENTENCE}
           </p>
           <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
-            <BidiText>{whole.english}</BidiText>
+            <BidiText>{shown.english}</BidiText>
           </p>
         </div>
       )}
@@ -760,12 +1045,35 @@ function useWholeHadithOpen(): WholeHadithOpen {
   };
 }
 
+/**
+ * What of a segment's English to mark as the model's wording of scripture.
+ * A span out of order, overlapping another or past the English (a card
+ * edited by an older build, say) is not trusted: the whole English is marked
+ * then, never nothing.
+ */
+function wordingOf(segment: TranslatedSegment): { marks: ModelWording[]; spans: { start: number; end: number }[]; whole: boolean } {
+  const marks = isModelWritten(segment) && segment.english.trim() !== '' ? (segment.modelWording ?? []) : [];
+  if (marks.length === 0) return { marks, spans: [], whole: false };
+  const spans = marks.map((mark) => mark.span);
+  const sound = spans.every(
+    (span, index) =>
+      span !== undefined &&
+      span.start < span.end &&
+      span.end <= segment.english.length &&
+      (index === 0 || (spans[index - 1]?.end ?? Infinity) <= span.start),
+  );
+  return sound ? { marks, spans: spans as { start: number; end: number }[], whole: false } : { marks: marks.map(({ span: _span, ...mark }) => mark), spans: [], whole: true };
+}
+
 function SegmentView({
   segment,
   added,
   flags,
   wholeOpen,
   onToggleWhole,
+  picked,
+  pickedBy,
+  onPick,
 }: {
   segment: TranslatedSegment;
   /** The glosses the app added to this segment's English. */
@@ -775,13 +1083,18 @@ function SegmentView({
   /** Whether this segment's whole ḥadīth is open, and the tap that changes it. */
   wholeOpen: boolean;
   onToggleWhole: () => void;
+  /** The candidate ḥadīth picked on this segment, if any (FOUND_ISSUES 125). */
+  picked: number | undefined;
+  /** Whose pick a candidate is, for its heading. */
+  pickedBy: (pick: number) => 'reader' | 'owner' | 'visitor';
+  onPick: (pick: number | undefined) => void;
 }) {
   const style = SEGMENT_STYLE[segment.type];
   const noEnglish = segment.english.trim() === '';
-  // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115):
-  // its note names the ḥadīth it is part of and says why. "Translation
-  // unavailable" there would read as a lookup that failed, so nothing stands
-  // between the Arabic and the note.
+  // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115),
+  // and since 132 part of a verse: its note names the ḥadīth or verse it is
+  // part of and says why. "Translation unavailable" there would read as a
+  // lookup that failed, so nothing stands between the Arabic and the note.
   const withheld = noEnglish && segment.partOf !== undefined;
   const unavailable = noEnglish && !withheld;
   // The whole ḥadīth's verified English, one tap away (FOUND_ISSUES 128).
@@ -789,6 +1102,20 @@ function SegmentView({
   // closed until its button is tapped: the default stays the book's words
   // and the note.
   const whole = withheld && segment.wholeHadith?.english.trim() ? segment.wholeHadith : undefined;
+  // The same for part of a verse (FOUND_ISSUES 132): the whole verse's
+  // verified text and English, on a verse segment only.
+  const wholeVerse =
+    withheld && segment.type === 'quran' && segment.wholeVerse?.english.trim() ? segment.wholeVerse : undefined;
+  // In place of the whole ḥadīth, where the search could not stand behind its
+  // choice (FOUND_ISSUES 125): the candidates to pick from. Never beside a
+  // whole ḥadīth: the card path sets one or the other.
+  const choices = withheld && !whole && segment.type === 'hadith' ? (segment.hadithChoices ?? []).filter((choice) => choice.english.trim() !== '') : [];
+  // The model's wording of a verse or ḥadīth inside this English (FOUND_ISSUES
+  // 133): its own spans where they were found and still lie in the English in
+  // order, else the whole English, marked and labelled. Only on what a model
+  // wrote.
+  const wordingLabelId = useId();
+  const wording = wordingOf(segment);
 
   return (
     <div className={`rounded-md ${style.frame} ${style.frame ? 'px-3 py-2.5' : ''}`}>
@@ -822,8 +1149,20 @@ function SegmentView({
       ) : (
         // The primary case for <bdi>: English prose with Arabic terms and their
         // parenthetical glosses embedded in it.
-        <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
-          <SegmentEnglish english={segment.english} added={added} />
+        <p
+          dir="ltr"
+          className={`ltr-isolate text-[14px] leading-relaxed${
+            wording.whole ? ' border-l-2 border-dashed border-muted pl-2 italic' : ''
+          }`}
+          {...(wording.whole ? { 'data-model-wording': 'whole', 'aria-describedby': wordingLabelId } : {})}
+        >
+          <SegmentEnglish english={segment.english} added={added} wording={wording.spans} describedBy={wordingLabelId} />
+        </p>
+      )}
+
+      {wording.marks.length > 0 && (
+        <p id={wordingLabelId} dir="ltr" className="ltr-isolate mt-1.5 text-[11px] font-medium text-muted" data-model-wording-label="">
+          <BidiText>{modelWordingLabel(wording.marks)}</BidiText>
         </p>
       )}
 
@@ -835,6 +1174,17 @@ function SegmentView({
 
       {whole && segment.partOf !== undefined && (
         <WholeHadith hadith={segment.partOf} whole={whole} open={wholeOpen} onToggle={onToggleWhole} />
+      )}
+      {wholeVerse && segment.partOf !== undefined && (
+        <WholeVerse reference={segment.partOf} whole={wholeVerse} open={wholeOpen} onToggle={onToggleWhole} />
+      )}
+      {choices.length > 0 && (
+        <HadithChoices
+          choices={choices}
+          picked={picked !== undefined && picked < choices.length ? picked : undefined}
+          pickedBy={pickedBy}
+          onPick={onPick}
+        />
       )}
 
       {/* What the glossary pass did here, in the note's own style: quiet

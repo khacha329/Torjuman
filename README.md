@@ -247,7 +247,8 @@ before):
   is the ḥadīth the quoted words were found in, in its published English. It
   is not a translation of the quoted words alone.» That wording is on
   purpose: the text search sometimes names a different ḥadīth (FOUND_ISSUES
-  125), and then it is that ḥadīth's English that is shown. Only the
+  125), and then it is that ḥadīth's English that is shown; since 125's fix
+  the button is there only for a confident choice (next item). Only the
   English; the Arabic above stays the book's words, and the whole Arabic is
   what a tap on the ḥadīth in the page shows. The English is kept on the
   segment (`wholeHadith`: the text and whose it is), set where the part is
@@ -261,6 +262,48 @@ before):
   the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
   from the verified English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
+- **Only a confident match opens the whole ḥadīth.** The text search
+  sometimes names a part after a different ḥadīth (ten of 3,466 choices on
+  the owner's Riyāḍ sharḥ, mostly a quotation that opens «قال رسول الله»
+  and matched an entry where that formula is read as matn). So a part gets
+  "Show the full ḥadīth" only where the choice is confident: at least eight
+  of its matched matn words are not the narrative formula, no ḥadīth of
+  another family matched within two words, and no Riyāḍ or Forty citation
+  its words confirm names another ḥadīth (`TextMatchResult.confident`,
+  retrieval/hadithText.ts; `citedElsewhere`, enrich.ts). Otherwise the part
+  offers the candidates instead (`hadithChoices`, retrieval/hadithChoices.ts):
+  a 44 px button each, with its name (a number only where it is citable),
+  «position N in the file» in muted text where it is not, and six of its
+  own Arabic words. A tap opens that ḥadīth's English as «your choice»; the
+  pick is kept on that card only (`hadithPicked`) and is lost when the card
+  is retranslated, and a shared chapter shows it as the owner's. The
+  search's choice itself is unchanged, and its note says it could not be
+  sure, which is all an older build shows. The owner's order of 2026-11-29
+  (FOUND_ISSUES 125).
+- **Part of a verse carries no English either.** A verse segment whose words
+  do not run from the verse's first word to its last (`isVersePart` in
+  retrieval/verseFit.ts, measured on the verse's own words, its ends matched
+  loosely, up to three unpaired words in a row allowed inside for spellings
+  that differ, a range verse by verse) shows the book's words, the reference, «Part of 9:40. The English
+  of the whole verse is not shown under part of it.», and a button "Show the
+  full verse" that opens the verse's muṣḥaf text and verified English
+  (`wholeVerse`). Not 115's nine tenths: a verse is measured against its own
+  text, and one word left out of eleven was a clause of English the book
+  does not quote. A verse shown after the prose that quotes it is the whole
+  verse in the muṣḥaf's text and keeps its English. The same on device. The
+  owner's order of 2026-11-29 (FOUND_ISSUES 132).
+- **The model's wording of scripture is marked as the model's.** Where a
+  verse woven into commentary (121) or a ḥadīth the commentary quotes between
+  ((…)) or «…» stays in the model's prose, its English is the model's. The
+  card marks it: the rendering itself in italics with a dashed underline
+  where it can be found (the n-th quotation of the English for the n-th of
+  the Arabic, when both hold as many), otherwise the whole English with a
+  dashed line beside it; and a label under it, «In italics, dashed
+  underline: the model's wording of 9:40; verified translation below.»
+  (`retrieval/modelWording.ts`, `modelWording` on the segment). Nothing is
+  asked of the model for it. A ḥadīth is named only when its words are a
+  verified ḥadīth segment's on the same card. The owner's order of
+  2026-11-29 (FOUND_ISSUES 133).
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was
