@@ -60,6 +60,55 @@ export interface QuranLookupOptions {
 }
 
 /**
+ * The number of āyāt in each sūrah, al-Fātiḥah first: the bundled muṣḥaf's
+ * own `counts` (public/quran/uthmani.json; check V holds the two equal). Here
+ * so a range can be expanded without loading the muṣḥaf, which retrieval/
+ * does not import (FOUND_ISSUES 120).
+ */
+export const AYAH_COUNTS: readonly number[] = [
+  7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135, 112, 78, 118, 64,
+  77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60, 49,
+  62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52, 44, 28, 28, 20, 56, 40, 31, 50, 40, 46, 42,
+  29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4,
+  5, 6,
+];
+
+/**
+ * The most verses a reference is expanded to. The longest set on the
+ * comparison's 181 cards was five verses; a model that names «2:1-2:286» is
+ * not fetched 286 times.
+ */
+export const MAX_RANGE_VERSES = 10;
+
+/**
+ * Each verse a reference names, in order, as «sūrah:āyah» keys: «2:255»;
+ * «2:255-2:257» as local detection writes a range; «72:21-23», as a model
+ * may; «1:7-2:1» across a sūrah's end. Null for anything else, a verse that
+ * does not exist, a range that runs backwards, or more than MAX_RANGE_VERSES
+ * verses. Until FOUND_ISSUES 120 a range was never fetched at all: `fetchVerse`
+ * takes one verse, and the segment said it "could not be retrieved".
+ */
+export function verseKeysOf(reference: string): string[] | null {
+  const match = /^(\d+):(\d+)(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/.exec(reference.trim());
+  if (!match) return null;
+  const surah = Number(match[1]);
+  const ayah = Number(match[2]);
+  const lastSurah = match[3] ? Number(match[3]) : surah;
+  const lastAyah = match[4] ? Number(match[4]) : ayah;
+  const exists = (s: number, a: number) => s >= 1 && s <= AYAH_COUNTS.length && a >= 1 && a <= AYAH_COUNTS[s - 1];
+  if (!exists(surah, ayah) || !exists(lastSurah, lastAyah)) return null;
+  const keys: string[] = [];
+  let [s, a] = [surah, ayah];
+  for (;;) {
+    keys.push(`${s}:${a}`);
+    if (s === lastSurah && a === lastAyah) return keys;
+    if (keys.length >= MAX_RANGE_VERSES || s > lastSurah || (s === lastSurah && a > lastAyah)) return null;
+    a++;
+    if (a > AYAH_COUNTS[s - 1]) [s, a] = [s + 1, 1];
+  }
+}
+
+/**
  * Fetch a verse by "surah:ayah", caching it locally so repeat lookups are free
  * and work offline afterwards.
  */

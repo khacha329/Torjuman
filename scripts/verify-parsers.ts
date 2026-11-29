@@ -6860,6 +6860,48 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     places.map((p) => (p ? [p.start, p.end] : null)), [[0, text.indexOf('قال: (يَا') + 3], [0, text.indexOf('قال: (يَا') + 3], null]);
   check('«يا أيها» is one word, as the muṣḥaf writes it', mushafWords('يَا أَيُّهَا').length, 1);
   check('  and a verse that opens with it fits the sharḥ’s spelling', verseFit(B, [quran.textOf(3, 200)!]).fits, true);
+
+  // ---- 120: a passage of several verses is fetched verse by verse.
+  const { verseKeysOf, AYAH_COUNTS, MAX_RANGE_VERSES } = await import('../src/retrieval/quran');
+  check('the āyah counts retrieval/ expands ranges with are the bundled muṣḥaf’s', AYAH_COUNTS, quranBundle.counts);
+  check('a reference names its verses: one, a range, a model’s short range, one across a sūrah’s end',
+    ['2:255', '2:255-2:257', '72:21-23', '1:7-2:1'].map(verseKeysOf),
+    [['2:255'], ['2:255', '2:256', '2:257'], ['72:21', '72:22', '72:23'], ['1:7', '2:1']]);
+  check('  and none for a verse that does not exist, a range backwards, or one too long',
+    ['2:300', '2:257-2:255', `2:1-2:${MAX_RANGE_VERSES + 1}`, 'Riyāḍ 12'].map(verseKeysOf), [null, null, null, null]);
+  const ikhlas = 'قال تعالى: (قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ).';
+  const ikhlasBlocks = [{ id: 'v120:0', order: 0, type: 'body', text: ikhlas }] as never[];
+  const ikhlasPlaced = versesInSelection(
+    detectEntities('v120', ikhlasBlocks, { quran, hadithCollection: null }),
+    ikhlasBlocks,
+    { startOffset: 0, endOffset: ikhlas.length, sourceText: ikhlas },
+  );
+  check('a quotation over two verses is detected as a range', ikhlasPlaced.map((v) => v.reference), ['112:1-112:2']);
+  fetched.length = 0;
+  const range = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced));
+  check('  and is shown verse by verse, each verified, in order', shown(range), [['112:1', 'English of 112:1', 'quran.com'], ['112:2', 'English of 112:2', 'quran.com']]);
+  check('  each fetched by itself, as a single verse is', fetched, ['112:1', '112:2']);
+  check('  the model’s note on the first only', (await enrichSegments([{ ...verse(ikhlas, '112:1-112:2'), note: 'Model note.' }], depsFor(ikhlas, ikhlasPlaced))).map((s) => s.note),
+    ['Model note. English: Test translation.', 'English: Test translation.']);
+  // With its citation after it, detection's run reaches into 112:3 by the
+  // «ل» of «(الإخلاص» and names a range of three (FOUND_ISSUES 130): only
+  // the two verses the words quote are shown.
+  const cited = `${ikhlas.slice(0, -1)} (الإخلاص: ١، ٢)`;
+  const citedBlocks = [{ id: 'v120:1', order: 0, type: 'body', text: cited }] as never[];
+  const citedPlaced = versesInSelection(
+    detectEntities('v120', citedBlocks, { quran, hadithCollection: null }),
+    citedBlocks,
+    { startOffset: 0, endOffset: cited.length, sourceText: cited },
+  );
+  check('a citation after a quotation makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:3']);
+  check('  and only the verses the words quote are shown',
+    shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
+  const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
+  check('a model’s range wider than the words is cut to them in the same way',
+    shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);
+  const [missing] = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced, ['112:2']));
+  check('a range with a verse that cannot be fetched is not shown in part: the Arabic and the old note',
+    [missing.reference, missing.english, missing.note], ['112:1-112:2', '', QURAN_UNAVAILABLE]);
   void fetched;
 }
 

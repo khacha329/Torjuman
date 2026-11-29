@@ -2,7 +2,7 @@ import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithRecord, PlacedVerse, TranslatedSegment } from '../types';
 import { renderTakhrij } from '../lib/takhrij';
-import { fetchVerse, type QuranLookupOptions } from './quran';
+import { fetchVerse, verseKeysOf, type QuranLookupOptions } from './quran';
 import { recordRetrieval } from '../services/retrievalLog';
 import { fetchHadith, parseHadithReferences, SUNNAH_COM_SKIPPED, type HadithReference } from './sunnah';
 import {
@@ -291,7 +291,7 @@ export async function enrichSegments(
 
   for (const [index, segment] of segments.entries()) {
     if (segment.type === 'quran') {
-      enriched.push(await enrichQuran(segment, places[index], deps));
+      enriched.push(...(await enrichQuran(segment, places[index], deps)));
     } else if (segment.type === 'hadith') {
       enriched.push(await enrichHadith(segment, deps));
     } else {
@@ -306,94 +306,140 @@ export async function enrichSegments(
   return enriched;
 }
 
-/**
- * The references a verse segment may show, best first: the detected verses
- * under its words, the one with the most of them first; then the model's own
- * reference. A detection that is ambiguous (the same words elsewhere in the
- * muṣḥaf: «إن في خلق السماوات والأرض…» opens both 2:164 and 3:190) comes
- * after the model's reference, so it yields when the model's fits the words
- * too. Otherwise a local detection beats the model's: one was proved against
- * the Qurʾān text, the other was recalled.
- */
-function verseCandidates(segment: TranslatedSegment, place: SegmentPlace | null, deps: EnrichDeps): string[] {
-  const under = place
-    ? (deps.knownVerses ?? [])
-        .map((verse) => ({ verse, overlap: Math.min(verse.end, place.end) - Math.max(verse.start, place.start) }))
-        .filter((entry) => entry.overlap > 0)
-        .sort((a, b) => b.overlap - a.overlap)
-    : [];
-  const ordered = [
-    ...under.filter((entry) => !entry.verse.ambiguous).map((entry) => entry.verse.reference),
-    segment.reference?.trim() ?? '',
-    ...under.filter((entry) => entry.verse.ambiguous).map((entry) => entry.verse.reference),
-  ];
-  return [...new Set(ordered.filter(Boolean))];
+/** A reference a verse segment may show, and the verses it names, in order. */
+interface VerseCandidate {
+  reference: string;
+  /** «sūrah:āyah» keys (`verseKeysOf`); null for a reference that names none. */
+  keys: string[] | null;
 }
 
+/**
+ * The references a verse segment may show, best first: the verses detected
+ * under its words, all of them in reading order as one candidate; then the
+ * model's own reference. A detection that is ambiguous (the same words
+ * elsewhere in the muṣḥaf: «إن في خلق السماوات والأرض…» opens both 2:164 and
+ * 3:190) is left out of the first and comes after the model's reference, so
+ * it yields when the model's fits the words too. Otherwise a local detection
+ * beats the model's: one was proved against the Qurʾān text, the other was
+ * recalled.
+ *
+ * The detected verses are one candidate, not one each (FOUND_ISSUES 120): a
+ * segment the model made of several verses («68:1» to «68:4») stands on all
+ * of them, and `verseFit` says which of them its words really quote.
+ */
+function verseCandidates(segment: TranslatedSegment, place: SegmentPlace | null, deps: EnrichDeps): VerseCandidate[] {
+  const under = place
+    ? (deps.knownVerses ?? []).filter((verse) => verse.end > place.start && verse.start < place.end)
+    : [];
+  const together = (verses: readonly PlacedVerse[]): VerseCandidate | null => {
+    if (verses.length === 0) return null;
+    const keys: string[] = [];
+    for (const verse of verses) {
+      for (const key of verseKeysOf(verse.reference) ?? []) if (!keys.includes(key)) keys.push(key);
+    }
+    return { reference: verses.map((verse) => verse.reference).join(', '), keys: keys.length > 0 ? keys : null };
+  };
+  const model = segment.reference?.trim() ?? '';
+  const ordered = [
+    together(under.filter((verse) => !verse.ambiguous)),
+    model ? { reference: model, keys: verseKeysOf(model) } : null,
+    under.some((verse) => verse.ambiguous) ? together(under) : null,
+  ];
+  const seen = new Set<string>();
+  return ordered.filter((candidate): candidate is VerseCandidate => {
+    if (!candidate) return false;
+    const key = candidate.keys?.join(',') ?? candidate.reference;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * A verse segment, enriched: one verified segment for each verse its words
+ * quote, in order (a range is fetched verse by verse: FOUND_ISSUES 120), or
+ * the segment itself with no English and a note.
+ */
 async function enrichQuran(
   segment: TranslatedSegment,
   place: SegmentPlace | null,
   deps: EnrichDeps,
-): Promise<TranslatedSegment> {
+): Promise<TranslatedSegment[]> {
   // The words the segment stands on: the passage's own where it was placed,
   // otherwise the Arabic the model gave.
   const quoted = place && deps.sourceText !== undefined ? deps.sourceText.slice(place.start, place.end) : segment.arabic;
   const candidates = verseCandidates(segment, place, deps);
 
-  // The first candidate whose text fits the words wins. A candidate that
-  // could not be fetched cannot be checked, so when none fits and one of
-  // them failed the segment says it could not be retrieved, as before 119;
-  // only when every candidate was fetched and none fits does it say the words
-  // do not match.
+  // The first candidate whose text fits the words wins. A candidate with a
+  // verse that could not be fetched cannot be checked, so when none fits and
+  // one of them failed the segment says it could not be retrieved, as before
+  // 119; only when every candidate was fetched and none fits does it say the
+  // words do not match. A passage of several verses is shown only when every
+  // one of them was fetched: a verse missing from the middle would leave its
+  // words under no English, with nothing to say so.
   let unchecked: string | null = null;
-  for (const reference of candidates) {
-    // A range («68:1-68:2») is not fetched (FOUND_ISSUES 120). A single verse
-    // that fits is preferred to it, so a segment whose place was detected as
-    // a range still gets a verse the model named, where that verse fits.
-    const verse = /^\d+:\d+$/.test(reference)
-      ? await fetchVerse(deps.http, deps.storage, reference, deps.quran)
-      : null;
-    if (!verse) {
-      unchecked ??= reference;
+  for (const candidate of candidates) {
+    if (!candidate.keys) continue;
+    const verses = [];
+    for (const key of candidate.keys) {
+      const verse = await fetchVerse(deps.http, deps.storage, key, deps.quran);
+      if (!verse) break;
+      verses.push(verse);
+    }
+    if (verses.length < candidate.keys.length) {
+      unchecked ??= candidate.reference;
       continue;
     }
-    if (!verseFit(quoted, [verse.arabic]).fits) continue;
-    return {
-      ...segment,
-      arabic: verse.arabic,
-      english: verse.english,
-      source: 'quran.com',
-      reference,
-      note: joinNotes(segment.note, `English: ${verse.translationName}.`),
-    };
+    const fit = verseFit(quoted, verses.map((verse) => verse.arabic));
+    if (!fit.fits || !fit.quotes.some(Boolean)) continue;
+    // Only the verses the words quote: a detected range that reaches the
+    // next āyah by a letter or two (FOUND_ISSUES 130) or a model's range
+    // wider than the quotation names verses that are not on the page.
+    const keys = candidate.keys;
+    return verses
+      .map((verse, index) => ({ verse, key: keys[index], quoted: fit.quotes[index] }))
+      .filter((entry) => entry.quoted)
+      .map((entry, index) => ({
+        ...segment,
+        arabic: entry.verse.arabic,
+        english: entry.verse.english,
+        source: 'quran.com' as const,
+        reference: entry.key,
+        note: joinNotes(index === 0 ? segment.note : undefined, `English: ${entry.verse.translationName}.`),
+      }));
   }
 
   if (unchecked !== null || candidates.length === 0) {
-    return {
-      ...segment,
-      // Keep whatever Arabic the model echoed from the source text.
-      english: '',
-      source: undefined,
-      ...(unchecked !== null ? { reference: unchecked } : {}),
-      note: joinNotes(segment.note, QURAN_UNAVAILABLE),
-    };
+    return [
+      {
+        ...segment,
+        // Keep whatever Arabic the model echoed from the source text.
+        english: '',
+        source: undefined,
+        ...(unchecked !== null ? { reference: unchecked } : {}),
+        note: joinNotes(segment.note, QURAN_UNAVAILABLE),
+      },
+    ];
   }
+  const references = candidates.map((candidate) => candidate.reference);
   recordRetrieval({
     kind: 'quran',
     outcome: 'no-match',
-    query: candidates.join(', '),
+    query: references.join('; '),
     summary: 'The words of the verse segment are not the text of any verse it was given, so no English is shown.',
     detail: [['words', quoted.slice(0, 80)]],
   });
-  return {
-    ...segment,
-    english: '',
-    source: undefined,
-    // The words are not this verse's, so no reference stands above them as
-    // if they were; the note names the references they were checked against.
-    reference: undefined,
-    note: joinNotes(segment.note, quranMismatchNote(candidates)),
-  };
+  return [
+    {
+      ...segment,
+      english: '',
+      source: undefined,
+      // The words are not this verse's, so no reference stands above them as
+      // if they were; the note names the references they were checked against.
+      reference: undefined,
+      note: joinNotes(segment.note, quranMismatchNote(references)),
+    },
+  ];
 }
 
 async function enrichHadith(

@@ -3034,6 +3034,39 @@ matches its words.
 
 ## 120. A verse segment with a range reference is never fetched (2026-11-28, measured)
 
+**Fixed on `claude/repro-harness`** (commit "120."), checked by V and by `npm
+run repro:compare -- verses`. The owner's order: "Fetch multi-verse ranges
+verse by verse."
+
+How. `verseKeysOf` (retrieval/quran.ts) names every verse of a reference:
+«2:255-2:257» as detection writes it, «72:21-23» as a model may, a range
+across a sūrah's end, at most 10 verses (the largest set on the 181 cards
+was five). The detected verses under a segment are now one candidate, all of
+them in reading order, so a segment the model made of four verses stands on
+all four. Each verse is fetched by itself with `fetchVerse`, under the cache
+key a single verse has always used, so the sheet and later cards share it;
+the words are checked against the verses together (119's `verseFit`), and a
+verse is shown only when at least two of its words (all, for a shorter
+verse) are in the quotation: a detected range that reaches the next āyah by
+a letter of the citation after it (130) or a model's range wider than the
+quotation names verses that are not on the page. The segment becomes one
+verified segment per verse, in order, the model's note on the first. A
+passage is shown only when every one of its verses was fetched; one that
+fails leaves the segment as before, its Arabic and the "could not be
+retrieved" note naming the range.
+
+Measured with the verse check on the 181 cards: of the 40 segments that were
+unavailable, 39 now show their verses verified; one, a paraphrase of 9:119,
+is the Arabic and 119's note. With 119, of the 65 the list had wrong 60 show
+the verse under them and 5 the Arabic and the note; none of the 37 cards
+shows another verse's text. Of the 148 that were right, 147 keep verified
+English: two now show 3:190 where an ambiguous 2:164 yielded to Gemini's
+3:190-3:191 (the words go on «لأولي الألباب», 3:190's), four show the two
+verses under their words where they showed one (98:7 and 98:8, 8:45 and 8:46,
+10:96 and 10:97, 1:5 and 1:6, the last the one 119 had left unavailable); the
+paraphrase of 29:65 is 119's. 26 verses of detected or model ranges, in 23
+segments, are not shown because the words do not quote them.
+
 Found with 119. Not a regression. Recorded, not fixed.
 
 Local detection gives `a:b-c:d` for a quotation that runs over more than one

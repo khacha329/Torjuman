@@ -46,7 +46,7 @@ import { readBookFile } from './repro-lib.mjs';
  * commit that fixes it, so each fails on the commit before. The others are
  * measured and printed, not asserted.
  */
-const ASSERTED = new Set(['119']);
+const ASSERTED = new Set(['119', '120']);
 
 /**
  * Segments that showed the verse under them before 119, by phase 1's measure,
@@ -118,17 +118,27 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
     return best;
   };
   /** This file's own test that `words` quote verse `key`. */
-  const quotes = (words, key) => {
+  /** The longest run of words `words` shares with verse `key`, «يا أيها» joined as the muṣḥaf writes it. */
+  const runWith = (words, key) => {
     const verse = verseWordsOf(key);
-    if (!verse) return false;
-    // «يا أيها» is one word in the muṣḥaf.
+    if (!verse) return { run: 0, length: 0 };
     const joined = [];
     for (const w of words) {
       if (joined.length && joined[joined.length - 1] === 'ي') joined[joined.length - 1] += w;
       else joined.push(w);
     }
-    const run = Math.max(longestRun(words, verse), longestRun(joined, verse));
-    return run >= 3 || run === verse.length || (run >= 2 && words.length <= 6);
+    return { run: Math.max(longestRun(words, verse), longestRun(joined, verse)), length: verse.length };
+  };
+  /**
+   * This file's own test that `words` quote verse `key`: three words in a
+   * row, or the whole of a short verse, or two words in a segment of six or
+   * fewer. `beside`: another verse shown from the same segment shares three
+   * words in a row with it, so two words of this one at the edge of that
+   * quotation («وبشر الصابرين», the end of 2:155, before 2:156) are its words.
+   */
+  const quotes = (words, key, beside = false) => {
+    const { run, length } = runWith(words, key);
+    return run >= 3 || (length > 0 && run === length) || (run >= 2 && (words.length <= 6 || beside));
   };
   /** Whether verse `key` («3:200») is in `reference` («3:200» or «3:199-3:200»). */
   const inReference = (key, reference) => {
@@ -227,9 +237,15 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
       const verses = out.filter((s) => s.type === 'quran');
       const verified = verses.filter((s) => s.source === 'quran.com');
       const where = `${cardId} segment ${i}`;
+      const strongly = verified.filter((s) => keysOf(s.reference) && runWith(words, s.reference).run >= 3);
+      let wrong = false;
       for (const s of verified) {
         const keys = keysOf(s.reference);
-        if (!keys || !keys.every((key) => quotes(words, key))) failures[119].push(`${where}: shows ${s.reference}, which the words under it do not quote`);
+        const beside = strongly.some((other) => other !== s);
+        if (!keys || !keys.every((key) => quotes(words, key, beside))) {
+          wrong = true;
+          failures[119].push(`${where}: shows ${s.reference}, which the words under it do not quote`);
+        }
       }
       for (const s of verses) if (s.source !== 'quran.com' && /-/.test(s.reference ?? '') && s.note?.includes(enrich.QURAN_UNAVAILABLE)) failures[120].push(`${where}: ${s.reference} not fetched`);
       if (before?.before === 'right' && verified.length === 0) {
@@ -241,7 +257,7 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
         else if (EXPLAINED.has(`${cardId}#${i}`)) console.log(`note 119  ${where}: ${EXPLAINED.get(`${cardId}#${i}`)}`);
         else failures[119].push(`${where}: showed ${before.shownBefore} rightly before, has no verified English now`);
       }
-      const outcome = verified.length ? (verified.every((s) => quotes(words, s.reference)) ? 'right verse' : 'wrong verse') : verses.some((s) => s.note?.includes(enrich.QURAN_UNAVAILABLE)) ? 'unavailable' : 'Arabic + note';
+      const outcome = verified.length ? (wrong ? 'wrong verse' : 'right verse') : verses.some((s) => s.note?.includes(enrich.QURAN_UNAVAILABLE)) ? 'unavailable' : 'Arabic + note';
       rows.push({ card: cardId, segment: i, before: before?.before ?? null, shownBefore: before?.shownBefore ?? null, outcome, shown: verified.map((s) => s.reference) });
       if (before) {
         count(before.before, outcome);

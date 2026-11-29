@@ -485,6 +485,14 @@ object**; each is recorded here with what it decided.
 - **119. The prompt is unchanged.** The model is still told the detected
   references as one list, the selected blocks' whole (check Q identical).
   Only the enrichment uses places.
+- **120. How a range is shown.** One verified segment per verse, in
+  order, each fetched by itself; a verse is shown only when at least two of
+  its words (all, for a verse of one) are in the quotation; at most 10
+  verses a reference. A passage is shown only when every verse of it was
+  fetched: one that fails leaves the whole segment its Arabic and the "could
+  not be retrieved" note, rather than English under some of its words and
+  none, unexplained, under the rest (phase 1 had proposed cutting the words
+  at each verse; it is not needed for this and was not done).
 - **Open for the owner: part of a verse.** A verse segment that quotes part
   of a verse shows the whole verse's verified English, as before. 115 decided
   the opposite for part of a ḥadīth. Whether verses should follow it is his

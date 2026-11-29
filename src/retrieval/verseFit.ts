@@ -111,11 +111,12 @@ export function placeSegments(
 //   woven into a sentence of commentary are an allusion, not a quotation (on
 //   the 181 cards, «ولأفسدوا في الأرض بعد إصلاحها» in 25 words of commentary).
 //
-// On the 181 cards this gives the right verse to 56 of the 65 segments the
-// in-order list had wrong, leaves 5 with no English (no verse is quoted under
-// them) and 4 unavailable (a range, which 120 fetches); of the 148 that were
-// right, 146 keep their verse, one paraphrase of 29:65 loses its English, and
-// one whose place and reference are both a range is unavailable until 120.
+// On the 181 cards, with ranges fetched verse by verse (FOUND_ISSUES 120),
+// this gives the right verse to 60 of the 65 segments the in-order list had
+// wrong and leaves 5 with no English (no verse is quoted under them); of the
+// 148 that were right, 147 keep verified English (two now show 3:190 where an
+// ambiguous 2:164 yielded, four now show the two verses under their words)
+// and one, a paraphrase of 29:65, loses it.
 // ---------------------------------------------------------------------------
 
 /** Aligned words further apart than this in the quotation start a new cluster. */
@@ -126,6 +127,15 @@ export const MIN_ALIGNED = 3;
 export const MIN_DENSITY = 0.6;
 /** The most other words beside a two-word quotation. */
 export const PAIR_OTHERS = 4;
+/**
+ * Of several verses checked together (a range, or the verses detected under
+ * one segment), a verse is shown only when at least this many of its words
+ * (all of them, for a shorter verse) are in the cluster: FOUND_ISSUES 120.
+ * Fewer is a range that reaches the next āyah by a letter or two of a
+ * citation, or a model's range wider than the quotation; on the comparison's
+ * 181 cards, 26 such verses in 23 segments.
+ */
+export const MIN_VERSE_WORDS = 2;
 /** Vocalisation from which a span reads as a quotation (lib/arabic.ts `vocalisation`). */
 export const QUOTATION_VOCALISATION = 0.5;
 
@@ -136,6 +146,8 @@ export interface VerseFit {
   aligned: number;
   /** Aligned words of each verse inside the cluster. */
   perVerse: number[];
+  /** Whether the quotation quotes each verse: MIN_VERSE_WORDS of its words in the cluster. */
+  quotes: boolean[];
   /**
    * For each verse, the index (into `words`) of its first aligned word in the
    * cluster, or -1: where the quotation passes from one verse to the next.
@@ -222,7 +234,8 @@ export function verseFit(quoted: string, verses: readonly string[]): VerseFit {
   const aligned = best.length;
   const first = aligned > 0 ? best[0][0] : -1;
   const last = aligned > 0 ? best[aligned - 1][0] : -1;
-  const result = { aligned, perVerse, firstWordOf, words, first, last };
+  const quotes = perVerse.map((count, index) => count > 0 && count >= Math.min(MIN_VERSE_WORDS, verseWords[index].length));
+  const result = { aligned, perVerse, quotes, firstWordOf, words, first, last };
   if (aligned === 0) return { ...result, fits: false };
 
   const span = last - first + 1;
