@@ -3838,5 +3838,6 @@ letters or fewer.
 The model is then told the range among «the references already identified»,
 and the verse sheet a tap opens shows it. On a card, 120 shows only the
 verses whose words are under the segment (at least two of them), which
-dropped 26 such verses in 23 segments of the 181 cards. A fix would round a
+dropped 26 verses in 23 segments of the 181 cards, these and a model's
+ranges wider than its quotation together. A fix would round a
 run's end down to a whole word of the muṣḥaf, as its start is.
