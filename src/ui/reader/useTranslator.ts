@@ -570,7 +570,11 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
               translationName: settings.quranTranslationName,
             },
             sunnahApiKey: secrets.getSunnahKey(),
-            knownQuranRefs: known.quran,
+            // The selection's text and the verses detected in it, so each
+            // verse segment is given the verse under its own words
+            // (FOUND_ISSUES 119).
+            sourceText: anchor.sourceText,
+            knownVerses: known.verses,
             // Read per translation, not held: a book is one IndexedDB get, and
             // nothing about the scope is stored (hadithScope.ts).
             // A failed read means no scope, never a failed card.

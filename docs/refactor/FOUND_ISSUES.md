@@ -2961,6 +2961,46 @@ read against its passage beyond a handful per term.
 
 ## 119. Detected verse references are handed to verse segments in order, not by place (2026-11-28, measured)
 
+**Fixed on `claude/repro-harness`** (commit "119."), checked by V ("Verse
+segments are given the verse under their words") and by `npm run
+repro:compare -- verses` on the comparison's 181 cards. The owner's order of
+2026-11-28: "References must be matched to segments by position in the
+selection, not handed out in order; a segment whose quotation doesn't match
+its reference's text gets no English, only the Arabic and a note."
+
+How. `passageFor` now also places every verse detected in the selection by
+its offsets in the selection's text (`versesInSelection`, quran/
+entityService.ts; a verse outside the selection's offsets, in a block it
+shares, is not placed). `enrichSegments` finds each segment's words in that
+text (`placeSegments`, retrieval/verseFit.ts: by its folded words, for Claude's
+echoed Arabic and Gemini's pieces alike) and gives a verse segment, as its
+candidates, the detected verses under its words (most words first), then the
+model's own reference; an ambiguous detection comes after the model's. Each
+candidate is fetched and its text checked against the words (`verseFit`; the
+rule and its thresholds are in that file and in DECISIONS, 2026-11-29). The
+first that fits is shown. None fits and all were fetched: the Arabic, no
+English, no reference above it, and the note «These words do not match the
+text of X, the reference given for them…», under the card's amber
+"Translation unavailable". A candidate that could not be fetched keeps the
+old "could not be retrieved" note. The list of references sent to the model
+is unchanged (Q identical), and `quranFold` moved unchanged into
+lib/arabic.ts so retrieval/ can use it without a cycle with quran/.
+
+Measured with the verse check (the stored replies through the app's own
+GeminiProvider and enrichment, the muṣḥaf as quran.com; its own test of
+"the words quote the verse"): of the 65 segments the list had wrong, 56 now
+show the verse under them, 5 show the Arabic and the note (no verse is quoted
+under them: two allusions woven into commentary, two lone citations
+«(غافر: ٣٦، ٣٧)», and «وقال:»), 4 are unavailable (a
+range at their place: 120). None of the 37 cards shows another verse's text.
+Of the 148 segments that were right, 146 keep their verse; one is a
+paraphrase of 29:65 (two of its three words in the verse, far apart), now
+the Arabic and the note; one, whose place and model reference are both the
+range 1:5-1:6, is unavailable until 120 fetches ranges. 120 is the next
+commit; the gap could not be closed in this one without fetching ranges.
+Of the 40 segments that were unavailable, 30 now show a verse the model named
+that fits its words.
+
 Found by the comparison of the owner's 181 cards with Gemini Flash-Lite's
 answers to the same ranges, while asking why 27 of his cards have a verse the
 new card lacks. Not a regression: his own cards show it in the same amount.

@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, Book, Entity, EntityRange } from '../types';
+import type { Block, Book, Entity, EntityRange, PlacedVerse } from '../types';
 import { detectEntities, hadithCollectionFor, unmatchedDelimitedSpans } from './detectEntities';
 import { loadQuranIndex } from './quranIndex';
 import { buildPersonIndex } from '../biography/detectNames';
@@ -213,6 +213,63 @@ export function entityContext(entity: Entity, blocks: Block[]): string {
     .filter((block) => block.order >= from - 1 && block.order <= to)
     .map((block) => block.text)
     .join('\n');
+}
+
+/**
+ * The verses detected in a selection, each placed by offset in the
+ * selection's own text: where the enrichment looks for the verse under each
+ * verse segment's words (FOUND_ISSUES 119).
+ *
+ * `selected` is the selection's blocks in order (`blocksInRange`); its text is
+ * theirs joined as `storedText` joins them (selection.ts): the first from
+ * `startOffset`, the last up to `endOffset`, a blank line between. A verse
+ * that runs past either end of the selection is clipped to it, and one wholly
+ * outside it (a verse elsewhere in the first or last block, which
+ * `knownReferencesIn` does list) is left out. When that join is not the
+ * card's `sourceText` (a selection whose browser text differed from the
+ * stored blocks, or a standalone text with no blocks behind it) no offset can
+ * be trusted, so nothing is placed: the enrichment then checks the model's
+ * own reference against the words instead. Measured: the join is the text in
+ * all 181 of the comparison's cards.
+ */
+export function versesInSelection(
+  entities: Entity[],
+  selected: Block[],
+  anchor: { startOffset: number; endOffset: number; sourceText: string },
+): PlacedVerse[] {
+  if (selected.length === 0) return [];
+  const last = selected.length - 1;
+  const pieces = selected.map((block, index) => ({
+    block,
+    from: index === 0 ? anchor.startOffset : 0,
+    to: index === last ? anchor.endOffset : block.text.length,
+  }));
+  if (pieces.map((piece) => piece.block.text.slice(piece.from, piece.to)).join('\n\n') !== anchor.sourceText) {
+    return [];
+  }
+  const at = new Map<string, { base: number; from: number; to: number }>();
+  let base = 0;
+  for (const piece of pieces) {
+    at.set(piece.block.id, { base, from: piece.from, to: piece.to });
+    base += piece.to - piece.from + 2;
+  }
+  // An offset in a block, as an offset in the selection's text, clipped to
+  // that block's share of it.
+  const offsetIn = (place: { base: number; from: number; to: number }, offset: number) =>
+    place.base + Math.min(Math.max(offset, place.from), place.to) - place.from;
+
+  const placed: PlacedVerse[] = [];
+  for (const entity of entities) {
+    if (entity.type !== 'quran' || entity.matchQuality === 'unresolved') continue;
+    const first = at.get(entity.startBlockId);
+    const end = at.get(entity.endBlockId);
+    if (!first && !end) continue;
+    const start = first ? offsetIn(first, entity.startOffset) : 0;
+    const stop = end ? offsetIn(end, entity.endOffset) : anchor.sourceText.length;
+    if (stop <= start) continue;
+    placed.push({ reference: entity.reference, start, end: stop, ambiguous: entity.matchQuality === 'partial' });
+  }
+  return placed.sort((a, b) => a.start - b.start);
 }
 
 /** References for the verses inside a selected range, for the translator. */

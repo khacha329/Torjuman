@@ -14,6 +14,10 @@
 //                                      to the stored cards of both versions;
 //                                      no provider call, and it writes only
 //                                      local-data/results/comparison-glossary.json
+//   npm run repro:compare -- verses    the stored Gemini replies through the
+//                                      app's verse enrichment again, no
+//                                      provider call, asserting FOUND_ISSUES
+//                                      119-122 on these cards (repro-verses.mjs)
 //
 // Why it exists. The owner's cards were made with Claude Sonnet, which is paid
 // for; Gemini Flash-Lite is free. Whether the free model is good enough for
@@ -84,12 +88,13 @@ import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, redactor,
   sharedFolder, startVite,
 } from './repro-lib.mjs';
+import { checkVerses } from './repro-verses.mjs';
 
 const args = process.argv.slice(2);
 const command = args[0] && !args[0].startsWith('--') ? args[0] : 'report';
 const valueOf = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
-if (!['cases', 'judge', 'report', 'glossary'].includes(command)) {
-  console.log(`Unknown command '${command}'. Use cases, judge, glossary or nothing (the report).`);
+if (!['cases', 'judge', 'report', 'glossary', 'verses'].includes(command)) {
+  console.log(`Unknown command '${command}'. Use cases, judge, glossary, verses or nothing (the report).`);
   process.exit(2);
 }
 
@@ -1206,6 +1211,7 @@ try {
   if (command === 'cases') await writeCases();
   else if (command === 'judge') await runJudge();
   else if (command === 'glossary') measureGlossaryPass();
+  else if (command === 'verses') process.exitCode = await checkVerses({ server, dataDir, data, outDir });
   else await writeReport();
 } finally {
   await server.close();

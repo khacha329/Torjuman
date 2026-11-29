@@ -63,6 +63,23 @@ export interface EntityRange {
   end: number;
 }
 
+/**
+ * A verse detected in a selection, placed by its offsets in the selection's
+ * own text (the card's `sourceText`). Built by `versesInSelection`
+ * (quran/entityService.ts) for the translation's enrichment, which gives each
+ * verse segment the detected verse under its words rather than the next
+ * reference of a list (FOUND_ISSUES 119). Never stored.
+ */
+export interface PlacedVerse {
+  /** "2:255" or "2:255-2:257", as the entity has it. */
+  reference: string;
+  /** Offsets into the selection's text, end exclusive, clipped to it. */
+  start: number;
+  end: number;
+  /** The words also occur elsewhere in the muṣḥaf (the entity's `partial`). */
+  ambiguous: boolean;
+}
+
 export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {

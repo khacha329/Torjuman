@@ -443,3 +443,49 @@ replaces two decisions above and in the ḥadīth plan.
   should be searched by the filter or copied by "Copy English"; whether the
   whole Arabic should be shown beside it; and whether the label should warn
   that the ḥadīth may be the wrong one while 125 stands.
+
+## Answered for the reproduction harness, 2026-11-29
+
+The owner's order for the verse defects the comparison showed: "Fix 119–122
+now, the wrong-verse one first. References must be matched to segments by
+position in the selection, not handed out in order; a segment whose
+quotation doesn't match its reference's text gets no English, only the Arabic
+and a note. Fetch multi-verse ranges verse by verse. Add checks covering the
+37 cards from the comparison." The questions the work raised were answered by
+the session that runs the harness, **on the owner's behalf, so he can
+object**; each is recorded here with what it decided.
+
+- **119. Where the fold lives.** `quranFold` moved unchanged from
+  quran/quranIndex.ts into lib/arabic.ts (still exported from quranIndex):
+  retrieval/ needs it to check a verse's text, and quran/ already imports
+  retrieval/narrator, so importing quran/ from retrieval/ is a cycle the layer
+  check refuses.
+- **119. When a quotation "matches its reference's text".** The words of
+  the segment and of the verse are aligned word by word (longest common
+  subsequence of their `quranFold`ed words, «يا أيها» joined as the muṣḥaf
+  writes it), and the densest cluster is kept (aligned words at most 3 apart).
+  It matches when the cluster has at least 3 aligned words at a density of at
+  least 0.6 (three words in order never matched by chance on the 181 cards;
+  under six in ten is commentary with some of the verse's words); or two
+  words adjacent both in the segment and in the verse, with at most 4 other
+  words in the segment («خذ العفو» under «فقوله تعالى»; two words prove
+  nothing inside a longer passage); or the whole of a verse of one or two
+  words. A cluster under half of the segment's words must also be marked as
+  a quotation, bracketed or vocalised (half its letters marked): a few words
+  of a verse woven into commentary are an allusion. The numbers are
+  constants in retrieval/verseFit.ts with these reasons beside them.
+- **119. What a segment is given.** The detected verses under its words,
+  most words first, then the model's reference; an ambiguous detection (the
+  same words elsewhere in the muṣḥaf) after the model's, so it yields when
+  the model's fits too. The first that fits is shown. None fits: the Arabic,
+  no English, no reference above it, and a note that the words do not match
+  the reference, under the card's amber "Translation unavailable", which
+  stays (no change to the card's markup). A reference that cannot be fetched
+  keeps the "could not be retrieved" note.
+- **119. The prompt is unchanged.** The model is still told the detected
+  references as one list, the selected blocks' whole (check Q identical).
+  Only the enrichment uses places.
+- **Open for the owner: part of a verse.** A verse segment that quotes part
+  of a verse shows the whole verse's verified English, as before. 115 decided
+  the opposite for part of a ḥadīth. Whether verses should follow it is his
+  to say; nothing here changes it.

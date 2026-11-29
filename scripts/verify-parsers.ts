@@ -6735,6 +6735,134 @@ console.log('\n=== The glossary pass: glosses added, other renderings flagged ==
   check('«ﷺ» and the formula written out are one term, the written entry\'s, whichever is listed first', [applyGlossary(writtenOut, glyph).flags, applyGlossary(writtenOut, [...glyph].reverse()).flags], [[], []]);
 }
 
+// ------------------------------------------------- verse segments by place
+
+console.log('\n=== Verse segments are given the verse under their words (FOUND_ISSUES 119–122) ===');
+{
+  // Synthetic commentary around verses of the bundled muṣḥaf, as a sharḥ
+  // prints them (plene alefs, its own vowels, its own brackets). The
+  // comparison's 181 cards are checked the same way over the owner's book by
+  // `npm run repro:compare -- verses`, which stays in local-data/.
+  const { enrichSegments, quranMismatchNote, QURAN_UNAVAILABLE } = await import('../src/retrieval/enrich');
+  const { placeSegments, verseFit } = await import('../src/retrieval/verseFit');
+  const { versesInSelection } = await import('../src/quran/entityService');
+  const { mushafWords } = await import('../src/lib/arabic');
+  type Segment = import('../src/types').TranslatedSegment;
+  type Placed = import('../src/types').PlacedVerse;
+
+  const fetched: string[] = [];
+  /** quran.com from the bundled muṣḥaf; a key in `failing` answers HTTP 500. */
+  const quranCom = (failing: string[] = []) => ({
+    async get(url: string) {
+      const match = /verses\/by_key\/(\d+):(\d+)/.exec(url);
+      const key = match ? `${match[1]}:${match[2]}` : '';
+      fetched.push(key);
+      const text = match ? quran.textOf(Number(match[1]), Number(match[2])) : null;
+      if (!text || failing.includes(key)) return { ok: false, status: failing.includes(key) ? 500 : 404, body: '' };
+      return { ok: true, status: 200, body: JSON.stringify({ verse: { text_uthmani: text, translations: [{ text: `English of ${key}` }] } }) };
+    },
+  });
+  const noCache = { getQuranVerse: async () => null, putQuranVerse: async () => {}, listQulResources: async () => [] };
+  const depsFor = (sourceText: string, knownVerses: Placed[], failing: string[] = []) => ({
+    http: quranCom(failing) as never,
+    storage: noCache as never,
+    quran: { translationId: 1, translationName: 'Test translation' },
+    sunnahApiKey: '',
+    sourceText,
+    knownVerses,
+  });
+  const prose = (arabic: string): Segment => ({ type: 'prose', arabic, english: 'Model English.' });
+  const verse = (arabic: string, reference?: string): Segment => ({ type: 'quran', arabic, english: '', reference });
+  const shown = (segments: Segment[]) =>
+    segments.filter((s) => s.type === 'quran').map((s) => [s.reference ?? null, s.english, s.source ?? null]);
+
+  // Two verses in one block: 2:286's opening, which the model leaves in its
+  // prose, then 3:200, which it marks. Detection finds both.
+  const A = 'لا يُكَلِّفُ اللَّهُ نَفْساً إِلَّا وُسْعَهَا';
+  const B = 'يَا أَيُّهَا الَّذِينَ آمَنُوا اصْبِرُوا وَصَابِرُوا وَرَابِطُوا وَاتَّقُوا اللَّهَ لَعَلَّكُمْ تُفْلِحُونَ';
+  const lead = 'هذا شرح تجريبي للفحص، قال تعالى: ';
+  const middle = '، وفيه بيان، ثم قال: ';
+  const text = `${lead}(${A})${middle}(${B}) (آل عمران: ٢٠٠)`;
+  const blocks = [{ id: 'v119:0', order: 0, type: 'body', text }] as never[];
+  const entities = detectEntities('v119', blocks, { quran, hadithCollection: null });
+  const whole = { startOffset: 0, endOffset: text.length, sourceText: text };
+  const placed = versesInSelection(entities, blocks, whole);
+  check('the two verses are detected and placed in the selection, in order', placed.map((v) => v.reference), ['2:286', '3:200']);
+  check('  each at its own offsets', placed.map((v) => text.slice(v.start, v.end).includes(v.reference === '2:286' ? 'وُسْعَهَا' : 'تُفْلِحُونَ')), [true, true]);
+
+  // The model skips 2:286 (it is in the prose) and marks 3:200. In order,
+  // 3:200's segment was given the first detected reference, 2:286, and showed
+  // its English under 3:200's words: the 65 segments of the comparison.
+  const skipped = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
+    depsFor(text, placed),
+  );
+  check('a verse the model skipped does not move the next one onto its reference', shown(skipped), [['3:200', 'English of 3:200', 'quran.com']]);
+  const misnamed = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:199')],
+    depsFor(text, placed),
+  );
+  check('  the verse detected under the words beats the model’s wrong reference', shown(misnamed), [['3:200', 'English of 3:200', 'quran.com']]);
+
+  // A verse segment over commentary: nothing detected there, and the
+  // model's reference is not these words. No English, and a note saying the
+  // words do not match (not that the lookup failed); no reference above them.
+  const commentary = 'وهذا كلام الشارح في بيان المسألة وليس من القرآن';
+  const offText = `${commentary}.`;
+  const [stray] = await enrichSegments([verse(commentary, '2:286')], depsFor(offText, []));
+  check('a verse segment over words that are not its verse shows no English', [stray.english, stray.source ?? null, stray.reference ?? null], ['', null, null]);
+  check('  and its note says the words do not match the reference', stray.note, quranMismatchNote(['2:286']));
+  check('  which is not the could-not-be-retrieved note', stray.note?.includes(QURAN_UNAVAILABLE), false);
+
+  // Nothing detected (two words are under detection's floor): the model's
+  // reference is checked against the words, and a short quotation fits.
+  const short = 'فقوله تعالى (خُذِ الْعَفْوَ)';
+  check('nothing detected: the model’s reference is checked, and «خذ العفو» fits 7:199',
+    shown(await enrichSegments([verse(short, '7:199')], depsFor(short, []))), [['7:199', 'English of 7:199', 'quran.com']]);
+  const paraphrase = 'فإذا نجاهم أشركوا';
+  check('  two words taken from far apart in the verse are a paraphrase, not 29:65',
+    shown(await enrichSegments([verse(paraphrase, '29:65')], depsFor(paraphrase, []))), [[null, '', null]]);
+
+  // An ambiguous detection (the words are in 94:5 and 94:6 alike) yields to
+  // the model's reference where that fits too; an exact one does not.
+  const twin = '(إِنَّ مَعَ الْعُسْرِ يُسْراً)';
+  const at = (reference: string, ambiguous: boolean): Placed[] => [{ reference, start: 1, end: twin.length - 1, ambiguous }];
+  check('an ambiguous detection yields to the model’s reference that fits the same words',
+    shown(await enrichSegments([verse(twin, '94:6')], depsFor(twin, at('94:5', true)))).map((s) => s[0]), ['94:6']);
+  check('  an exact detection does not',
+    shown(await enrichSegments([verse(twin, '94:6')], depsFor(twin, at('94:5', false)))).map((s) => s[0]), ['94:5']);
+
+  // A lookup that fails cannot be checked: the old note, and the reference.
+  const [offline] = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
+    depsFor(text, placed, ['3:200']),
+  ).then((segments) => segments.filter((s) => s.type === 'quran'));
+  check('a verse that cannot be fetched still says it could not be retrieved',
+    [offline.reference, offline.english, offline.note], ['3:200', '', QURAN_UNAVAILABLE]);
+
+  // The selection's offsets, not the whole block's: a verse elsewhere in the
+  // first block is not this selection's, and one cut by its end is clipped.
+  const from = text.indexOf(middle);
+  const tail = { startOffset: from, endOffset: text.length, sourceText: text.slice(from) };
+  check('a verse in the block but before the selection is not placed in it',
+    versesInSelection(entities, blocks, tail).map((v) => [v.reference, v.start > 0]), [['3:200', true]]);
+  const cut = { startOffset: 0, endOffset: text.indexOf('وُسْعَهَا'), sourceText: text.slice(0, text.indexOf('وُسْعَهَا')) };
+  check('  one the selection cuts is clipped to its end', versesInSelection(entities, blocks, cut).map((v) => v.end), [cut.sourceText.length]);
+  check('  and none is placed when the stored text is not the selection’s',
+    versesInSelection(entities, blocks, { ...whole, sourceText: `${text} ` }), []);
+
+  // Placing a segment's words: Claude's echo with a word spelled otherwise
+  // is placed by its first and last three words; words not in the passage
+  // are not placed at all.
+  const claude = `${lead}(${A.replace('نَفْساً', 'نفسا')})${middle}`.replace('للفحص', 'للتجربة');
+  const places = placeSegments(text, [{ arabic: `${lead}(${A})${middle}` }, { arabic: claude }, { arabic: 'كلام ليس في النص أبدا' }]);
+  check('a segment is placed by its words, a re-spelled one by its end words, an absent one not at all',
+    places.map((p) => (p ? [p.start, p.end] : null)), [[0, text.indexOf('قال: (يَا') + 3], [0, text.indexOf('قال: (يَا') + 3], null]);
+  check('«يا أيها» is one word, as the muṣḥaf writes it', mushafWords('يَا أَيُّهَا').length, 1);
+  check('  and a verse that opens with it fits the sharḥ’s spelling', verseFit(B, [quran.textOf(3, 200)!]).fits, true);
+  void fetched;
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);
