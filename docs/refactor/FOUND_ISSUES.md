@@ -3786,3 +3786,47 @@ sheet with the ḥadīth open.
   125 stands.
 - **R's count before this change** (87) was not measured, and R was not
   run in the container, where its record numbers were made.
+
+## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured)
+
+Found while measuring 119–122. Recorded, not fixed.
+
+`quranFold` (lib/arabic.ts, from quran/quranIndex.ts since 119) deletes the
+seated letters ئ and ؤ and the combining hamza U+0654, so that the sharḥ's
+«ٱلسَّيِّئَاتِ» and the muṣḥaf's tatweel-seated «ٱلسَّيِّـَٔاتِ» agree. But
+the bundled muṣḥaf (public/quran/uthmani.json) has no precomposed ئ or ؤ at
+all: it writes the seat as its own letter followed by U+0654 (ي, و or ى, often
+with a vowel mark between), 642 times in 558 āyāt. The fold deletes the mark
+and keeps the seat, while the sharḥ's ئ is deleted whole: «السرائر» folds to
+«لسرر» in the book and «لسرير» in the muṣḥaf (86:9), «سيئة» to «سيه» against
+«سييه». A quotation's run stops at such a word.
+
+Measured over the selections of the comparison's 181 cards: with the
+muṣḥaf's seats recomposed before the index is built, 52 of the 382 detected
+verses there come out new or different (longer runs, two runs joined, a
+verse found that was not: 42:40 «وجزاء سيئة سيئة مثلها», 16:60, 4:93).
+119's check is not much hurt by it (a cluster survives one unmatched word),
+but detection is. A fix would delete the seat letter with its U+0654 in the
+fold, on both sides, and would change which verses every book has detected,
+so stored entities would need rebuilding (Settings' Re-detect) to show it.
+
+## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured)
+
+Found while measuring 119–122. Recorded, not fixed; 120 keeps it off the
+card.
+
+Detection runs the folded quotation on into the folded corpus as far as the
+letters agree, and the corpus runs one āyah into the next with no space.
+When the next āyah begins with the letter that follows the quotation in the
+book — usually the «ل» of the citation «(الإخلاص: …)» or «(الشورى: …)», the
+article folded to «ل» — the run takes one letter of the next āyah, and the
+entity is a range: «112:1-112:3» for 112:1–2 cited as «(الإخلاص: ١، ٢)» (check
+V has it), «42:11-42:12» for 42:11. Of 50 detected ranges in the
+comparison's selections, 26 reach their first or last āyah by three folded
+letters or fewer.
+
+The model is then told the range among «the references already identified»,
+and the verse sheet a tap opens shows it. On a card, 120 shows only the
+verses whose words are under the segment (at least two of them), which
+dropped 26 such verses in 23 segments of the 181 cards. A fix would round a
+run's end down to a whole word of the muṣḥaf, as its start is.
