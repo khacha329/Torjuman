@@ -782,7 +782,9 @@ function MarkedEnglish({
  * a dataset's own position as a number) and the sentence under it says it is
  * the ḥadīth the quoted words were found in, not a translation of them: the
  * text search sometimes names a different ḥadīth (FOUND_ISSUES 125), and
- * this is then that ḥadīth's English. The English is the imported
+ * this is then that ḥadīth's English. Since 125's fix this toggle is drawn
+ * only for a confident choice; otherwise the part offers the candidates
+ * (`HadithChoices`, below). The English is the imported
  * collection's (or, from an on-device card, a cached sunnah.com record's)
  * and is attributed as a whole ḥadīth's is in the segment's heading. Only
  * the English: the Arabic above stays the book's own words, and the whole

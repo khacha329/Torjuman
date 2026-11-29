@@ -152,7 +152,10 @@ export function wholeHadithLabel(hadith: string): string {
  * (FOUND_ISSUES 125: a quotation that opens with a narrative formula is
  * sometimes given a different ḥadīth), and that ḥadīth's English is then one
  * tap away. So it is worded as the ḥadīth the words were FOUND in, never as a
- * translation of the quoted words.
+ * translation of the quoted words. Since 125's fix the toggle is offered only
+ * for a choice the search can stand behind (`TextMatchResult.confident`;
+ * all ten wrong choices measured fail it), and otherwise the candidates are
+ * offered instead; the wording stays, because confident is not certain.
  */
 export const WHOLE_HADITH_FOUND_IN =
   'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';

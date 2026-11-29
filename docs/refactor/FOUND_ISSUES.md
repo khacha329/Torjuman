@@ -3558,57 +3558,206 @@ not by running). The tablet: nothing to see but the notes.
 
 ## 125. A quotation that opens with a narrative formula is given a different ḥadīth (2026-11-28, measured)
 
-Found by 123's measurement. Older than this branch. **Recorded, not fixed.**
+Found by 123's measurement. Older than this branch. **Fixed on
+`claude/verse-fragments`** (commits "125."), as the owner ordered on
+2026-11-29: "125, the matcher choosing the wrong ḥadīth (at least 10 of
+3,459): list the cases you can find, and fix what's fixable. Where the choice
+stays uncertain, show "Show the full ḥadīth" only when the match is
+confident; otherwise show the candidates' numbers and let me pick, rather
+than opening one that may be wrong." The fix is a test of confidence and a
+picker. **What the search chooses does not change**: no rule was found that
+makes a wrong choice right without loosening a floor (below). The rules
+chosen for the owner are in DECISIONS ("Decided for 125, 2026-11-29").
 
-Of the 4,668 searches of the owner's Riyāḍ sharḥ described in 123, the text
-search chose a ḥadīth 3,459 times. For the 1,600 blocks whose own Riyāḍ entry
-is known (the printed number, or one within ten of it, agrees with the
-block's text), every choice outside that entry's family was read, 32 in all:
-21 are the block's ḥadīth in another collection or under another Riyāḍ
-number, and **10 are a different ḥadīth** (one whole block, five of the
-twelve-word excerpts, four of the seven-word ones). One more names the right
-report under a longer entry that quotes it as «وفي رواية» (printed 956, given
-Riyāḍ 21). The 37 choices made for the other 54 blocks were not read. 123
-and 124 change none of the ten.
+**The cases.** Measured with the app's own modules in Node over the owner's
+Riyāḍ sharḥ (book 9260), the 4,668 searches 123 describes (each numbered matn
+block whole, twelve words from the middle of its matn, seven from its first
+third; Riyāḍ first, then all ten collections), which make **3,466 choices**
+(3,459 before 123), and over every ḥadīth segment of the owner's 193 stored
+cards (the work backup of 2026-11-27): 210 segments, **110 choices**. The
+right entry of a block is the Riyāḍ entry at its printed number, or within
+ten of it, that agrees with its text (1,600 blocks); for the other 54, the
+entry within fifteen holding most of its words in order (inferred). Every
+choice outside the right entry's family was read, 31 in all: 21 are the same
+ḥadīth elsewhere and **10 are a different ḥadīth**, the ten this entry
+listed. On the cards no wrong choice was found: all 110 were read in short
+form (the quotation beside the chosen entry's words, the citation, any
+rival), 27 in full. A case-by-case table is in the owner's
+`local-data/results/hadith-125.md`.
 
-The whole block: printed 581 («كنت نهيتكم عن زيارة القبور فزوروها», which the
-sharḥ misprints by a letter) is given Jāmiʿ at-Tirmidhī's ḥadīth of the same
-companion on the meat of sacrifices, which opens with the same words («قال
-رسول الله كنت نهيتكم عن»). Run as a card's segment it comes back «Part of a
-ḥadīth of Jāmiʿ at-Tirmidhī», with no English, also when the reference given
-is `riyadussalihin:581`. Whatever is later shown for the ḥadīth a part
-belongs to is shown for the wrong one here.
+| printed / query | chosen | right | why |
+| --- | --- | --- | --- |
+| 581, whole block | Jāmiʿ at-Tirmidhī (file 1542) | Riyāḍ 580 | A |
+| 1026, 12 words | Riyāḍ 128 | Riyāḍ 1026 | A |
+| 1211, 7 words | Riyāḍ 1212 | Riyāḍ 1211 | C |
+| 1438, 7 words | Riyāḍ 318 | Riyāḍ 1438 | A |
+| 1439, 12 words | Jāmiʿ at-Tirmidhī (file 3552) | Riyāḍ 1439 | A |
+| 1452, 7 words | Riyāḍ 716 | Riyāḍ 1452 | B |
+| 1463, 12 words | Riyāḍ 1446 | Riyāḍ 1463 | C |
+| 1494, 12 words | Riyāḍ 921 | Riyāḍ 1494 | A |
+| 1891, 12 words | Riyāḍ 1881 | Riyāḍ 1891 | C |
+| 1892, 7 words | Jāmiʿ at-Tirmidhī (file 2622) | Riyāḍ 1892 | A |
 
-What the ten share. The words that matched are an opening such as «قال رسول
-الله من توضأ فأحسن الوضوء», «أن رجلا قال يا رسول الله إن», «سمعت رسول الله
-يقول ما من عبد», or a sentence two ḥadīth hold («ما لا عين رأت ولا أذن
-سمعت»), while the block's own entry was refused or scored lower for one of
-three reasons:
+The whole block is the app's own input; the nine excerpts are the
+measurement's (a slice can start inside «صلى الله عليه وسلم» or take in the
+«قال رسول الله» before a matn), so the rate on cards is not measured by them.
 
-- `isnadEnd` reads the block's own entry long, so under six words of the
-  quotation count as matn there (`MIN_MATN_WORDS`), and reads the rival
-  short. It returns 0 for an entry that opens «وعنه» or with an ordinal
-  («الثاني عشر: عنه»), which `CHAIN_OPENERS` does not hold, so the rival's
-  «قال رسول الله» counts as matn.
-- The dataset's own entry is damaged: Riyāḍ's file repeats «صلي الله عليه
-  وسلمي الله عليه وسلم» inside some entries (901, 913, 956 among them), or
-  fuses two words («مالم», «مالا»), and the windows there are lost.
-- The sharḥ's wording of the block matches a neighbour's on those words
-  (printed 1211 and Riyāḍ 1212).
+**The causes.**
 
-The owner's card of «لا تغضب» (123) is the same thing ending in silence
-instead: its opening matched two ḥadīth, so it was called ambiguous between
-two that are both wrong.
+- **A, six.** The narrative formula («قال رسول الله», «سمعت رسول الله يقول»,
+  «يا رسول الله») is chain in the right entry and matn in the rival.
+  `isnadEnd` reads the right entry's chain to the end of the formula, so the
+  quotation has five words of its matn and is refused (`MIN_MATN_WORDS`).
+  The rival opens «وعنه», «وعنها» or with an ordinal («الثاني عشر: عنه»),
+  which `CHAIN_OPENERS` does not hold, or the quoted words are a second
+  report inside an entry («وبهذا الإسناد عن النبي قال»), or a name list
+  with no link word ends its chain after one word; the formula then counts
+  as its matn. In 581 the book's misprint (فزروها) also ends the run early.
+- **B, one.** An excerpt of the formula alone, matched in an entry whose
+  file text repeats the honorific damaged («وسلمي الله عليه وسلم»).
+- **C, three.** A sentence two different ḥadīth hold, the right entry's file
+  text a word off («لا» for the book's «ولا», a missing «إلى», a fused
+  «مالا»), so the other holds more of the quotation.
 
-The excerpts are this measurement's (a slice from the middle of a matn can
-start inside «صلى الله عليه وسلم» or take in the «قال رسول الله» before it);
-a model's segment is cut at the ḥadīth's edges, so the rate on cards is not
-measured by them. The whole block is the app's own input.
+None is a merged family picking a member by collection rank, a numbering
+offset or a short quotation.
 
-Tried and rejected for 123: ending the chain at the Prophet's first mention
-made this worse. A fix would have to make the opening formula count as
-neither chain nor proof (the words up to and including «قال رسول الله …
-يقول» / «يا رسول الله» at the head of a matn), and be measured the same way.
+**Rules measured and rejected** (against the 3,466 and the 110):
+
+| rule | wrong → nothing | newly wrong | right → nothing | cards |
+| --- | --- | --- | --- | --- |
+| a match needs 3 matched matn words that are not the formula | 2 | 0 | 5 excerpts, and 1 ambiguous | 0 |
+| … 4 | 4 | 0 | 26, and 2 ambiguous | 0 |
+| … 5 | 6 | 0 | 92, and 3 ambiguous | 0 |
+| … 6 | 7 | 0 | 234, and 9 ambiguous | 4 parts lose their match |
+| `isnadEnd` reads «وعنه», «وعنها» and an ordinal head as chain | 1 (1026 moves to Musnad Aḥmad file 116, not read) | 0 read | 13 | 0 |
+
+Not one turns a wrong choice into the right one: in six the right entry is
+refused by `MIN_MATN_WORDS`, and accepting it would loosen that floor; in
+three it is never a candidate (one four-word window). The first rule at 3 is
+safe, but it leaves block 581 with nothing where the picker below offers
+Riyāḍ 580, so it was not committed either.
+
+**The fix: confidence.** `findHadithByText` (`retrieval/hadithText.ts`) now
+counts, for each candidate, the matched matn words that are not the
+narrative formula (`proofWords`; the formula is the speech verbs, «يا»,
+«النبي» and «رسول الله», not «أن» or «عن», which a matn uses as words), and
+returns `confident` and `alternatives`. A choice is confident when the
+chosen has at least `CONFIDENT_PROOF_WORDS` (8) such words and no candidate
+of another family the search accepted matched within
+`CONFIDENT_MARGIN_WORDS` (2) of it. On the card path a third test is asked
+of a part (`citedElsewhere` in `retrieval/enrich.ts`): no Riyāḍ or Forty
+citation whose own entry, confirmed by the quoted words at the cited number
+(`findLocalHadith`), is another ḥadīth. A short quotation is confident where
+its entry lies inside the cited collection's window, which `chooseShortQuote`
+already requires of every match. Eight, not six: at six (`MIN_MATN_WORDS`)
+two of the ten stayed confident (1211 and 1463, six and seven words), at
+seven one (DECISIONS records the choice).
+
+**The fix: the picker.** A part that is not confident keeps no whole ḥadīth
+behind "Show the full ḥadīth". It carries `hadithChoices` (optional, on the
+segment; `types/entities.ts`): the chosen, then the alternatives (a rival of
+another family, or an entry refused only by `MIN_MATN_WORDS`, each within two
+words) and the confirmed citation's entry, one per family, at most four,
+each with its name as a part note gives it (the number only where it is
+citable), its position in the file where it is not, six of its own Arabic
+words from where the match ends there, and its dataset English
+(`retrieval/hadithChoices.ts`). Its `partOf` is «a ḥadīth not identified with
+confidence», its reference the model's as it came (the matched number is the
+uncertain thing), and its note «Part of a ḥadīth the search could not
+identify with confidence; the closest is … The English of a whole ḥadīth is
+not shown under part of it.», which is all a build older than this shows.
+The card (`TranslationCardView`) shows under the note one 44 px button per
+candidate: the name, «position N in the file» in muted text where the number
+is not citable, and the six words. A tap opens that ḥadīth's English under
+«The whole of …: your choice», with the sentence that it was picked by hand
+and is not a translation of the quoted words; a tap on it again closes it.
+The pick is kept on that card alone (`hadithPicked`, through `putCard`: no
+cache key, other card or stored ḥadīth changes), so it is there after a
+reload and when a popover becomes the bottom sheet; a retranslation sets the
+segment afresh and loses it. In a shared chapter the owner's pick is shown as
+«the owner's choice», and what a visitor opens as not his. The sheet's search
+(`lookupByText`) carries the same candidates and the on-device cut offers
+them on a part. A whole ḥadīth found with a choice that is not confident
+shows its English as before (1 of the 1,428 whole-block matches that show
+English; none on the cards).
+
+**Measured, before and after** (the same 3,466 choices and 110):
+
+| | before | after |
+| --- | --- | --- |
+| wrong choices that open a ḥadīth's English directly (all ten are parts: one tap behind the toggle) | 10 | 0 |
+| card parts with the toggle | 96 | 67 (60 by text, 7 short quotations) |
+| card parts offering candidates | 0 | 29 (26 one candidate, 2 two, 1 three) |
+| whole-block parts with the toggle | 154 | 137 |
+| whole-block parts offering candidates | 0 | 17 (581 and 16 right) |
+| twelve-word excerpt parts with the toggle / candidates | 1,126 / 0 | 810 / 316 |
+| seven-word excerpt parts with the toggle / candidates | 695 / 0 | 0 / 695 |
+
+Of the ten, seven pickers offer the right ḥadīth beside the wrong one; for
+1211, 1452 and 1463 the right entry was never a candidate, so the picker
+offers the wrong one alone, labelled as uncertain. A picker offering one
+candidate is the reader's warning and choice, not a second opinion. On the
+cards the 29 are all right choices by reading: the cost of eight words.
+
+**The checks.**
+
+- **H** (`npm run verify:hadith-text`): 329 expectations (307 before). The
+  search: the formula shape gives the rival, not confident, the refused entry
+  offered; eleven words one entry holds, confident; a rival of another
+  family within two words, not an ambiguity and not confident; seven words
+  past the formula not confident, eight confident; nothing chosen never
+  confident. The card path: an uncertain part's candidates in order, names,
+  positions (none for Riyāḍ, kept apart for Bukhārī), six of each entry's
+  own words, the model's reference, the note word for word; a confident part
+  as before; a Riyāḍ citation confirming another entry makes it uncertain
+  and is offered, one confirming the chosen does not; enrichment drops a
+  pick and stale candidates; `lookupByText` carries candidates for an
+  uncertain part only; on device a part with candidates keeps no whole
+  ḥadīth, the whole entity is as before, and nothing reaches the model.
+  Two 115 expectations now expect the uncertain part for six quoted words.
+  Against the parent's `hadithText.ts`, 7 of the first 8 new fail; against
+  the parent's `enrich.ts`, `HadithSource.ts` and `segmentSelection.ts`, 11.
+- **V** (`npm run verify`): 1206/1206 (1204 before, by count: the parent was
+  not run). The owner's three-word Bukhārī case is confident and offers no
+  candidates; the card filter finds no card by a candidate's English.
+- **P** (`npm run verify:translate`): `sharh-gemini-hadith-choices` and
+  `sharh-anthropic-hadith-choices`, new: the shared wording and two words
+  more of the third invented entry give two candidates (the third and fifth
+  entries, «position 3/5 in the file»), no toggle, no English, the note; the
+  buttons 44 px or more; a tap on the second shows its English under «…: your
+  choice» and stores the pick on that card alone; after a reload it is still
+  open; a tap again clears it and the stored card is the row it was made as;
+  no request. Re-recorded with `-- --write` (LANES rule 4): 63 scenarios (61
+  before), 63 requests; the 61 are byte-identical in the record, and only the
+  two new ones were added.
+- **R** (`npm run verify:reader`): one new scenario at 960×600, two checks:
+  a card with one candidate opens from its margin marker as a popover (the
+  marker a third of the way down: from the middle the closed card is already
+  the sheet), and the tap that picks it, which makes it the sheet, leaves it
+  open and stores the pick. With the popover's handler taken out (the pick
+  kept inside the card) the second check fails.
+- Q identical to its record (no request changed). U, run on this tip and on
+  its parent (64330e5) with `VERIFY_OUT` and compared (`--compare`): 358 of
+  358 files identical (each matches the manifest on 175, as U does on this
+  PC, 98). Typecheck, build and `npm run layers -- --check` pass. `npm run
+  repro:compare -- verses` passes. `node scripts/repro.mjs --reuse
+  --no-paid`: 19 passed, 20 failed (all 20 explained), 8 skipped; no case
+  changed status against the last full run (2026-11-29T05-34-11); 0
+  provider requests.
+
+**Not verified.**
+
+- **The tablet.** How the buttons, the Arabic words in them and the opened
+  English read in the 300 px side panel and the bottom sheet with the real
+  fonts; whether a finger hits the right one; Chrome and the DuckDuckGo
+  WebView; the pick after closing and reopening the app there.
+- **A shared chapter showing a pick** («the owner's choice»): by reading
+  only; no check draws one.
+- **On device**: H runs the cut; no check draws an on-device card with
+  candidates.
+- **Any book but the Riyāḍ sharḥ**, and the cost of the citation test's extra
+  read (21 rows per Riyāḍ or Forty citation on a part) on the tablet.
 
 ## 126. A verse reference printed inside a quoted ḥadīth keeps it from being found (2026-11-28, measured)
 
@@ -3710,7 +3859,7 @@ is about two and a half times the printed number). Where the model's
 citation stood, it is still in the segment's own heading above («Ṣaḥīḥ
 al-Bukhārī 5»).
 
-**The hazard, stated and not fixed: 125.** The text search sometimes names a
+**The hazard, stated and not fixed: 125** (fixed since by 125's own commits: the toggle is drawn only for a confident choice, and the candidates are offered otherwise). The text search sometimes names a
 part after a different ḥadīth: the owner's sharḥ block printed 581 comes back
 «Part of a ḥadīth of Jāmiʿ at-Tirmidhī», another ḥadīth of the same companion
 that opens with the same words. Until now that cost a wrong name in a note.

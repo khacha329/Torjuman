@@ -587,3 +587,45 @@ so.
   that is not asked here). The same on device, where these quotations reach
   the on-device model.
 - **133. Left as 121 decided:** unmarked verse phrases in prose get no mark.
+
+## Decided for 125, 2026-11-29
+
+The owner's order (item 3 of three): "125, the matcher choosing the wrong
+ḥadīth (at least 10 of 3,459): list the cases you can find, and fix what's
+fixable. Where the choice stays uncertain, show "Show the full ḥadīth" only
+when the match is confident; otherwise show the candidates' numbers and let
+me pick, rather than opening one that may be wrong." The rules below were
+decided by the session that coordinates the work, **on the owner's behalf,
+so he can object** (FOUND_ISSUES 125 has the measurements).
+
+- **What the search chooses does not change.** No rule was found that makes
+  any of the ten wrong choices right without loosening `MIN_MATN_WORDS`; the
+  ones measured and rejected are listed in FOUND_ISSUES 125.
+- **Confident means eight.** A part found by its text keeps "Show the full
+  ḥadīth" only when the chosen matched at least eight matn words that are not
+  the narrative formula (`CONFIDENT_PROOF_WORDS`), no candidate of another
+  family matched within two words of it (`CONFIDENT_MARGIN_WORDS`), and no
+  Riyāḍ or Forty citation confirmed by the quoted words names another ḥadīth.
+  Eight, not six: at six two of the ten wrong choices stayed confident, and
+  at eight all ten fall to the picker. The cost on the owner's cards: 29 of
+  the 96 parts with a toggle offer candidates instead, all of them right
+  choices by reading.
+- **Short quotations.** Found by a cited number, a part is confident only
+  where the citation is confirmed by the entry's own words inside the cited
+  collection's window. Every short-quotation match meets that today
+  (`chooseShortQuote` accepts nothing outside the window); the test stands so
+  that a wider search cannot open one found far from its citation.
+- **Numbers.** A candidate shows its collection and number where the
+  collection's numbers are citable (Riyāḍ, the Forty), and six words of the
+  dataset's own Arabic. Where they are not, it shows «position N in the
+  file» in muted text, never as a citation.
+- **Storage.** `hadithChoices` and `hadithPicked`, optional fields of a card's
+  segment; no schema change. The pick is kept on that card only, is lost when
+  the card is retranslated, and a shared chapter shows it labelled as the
+  owner's choice. The uncertain part's stored note says the search could not
+  identify the ḥadīth and names the candidates as a part note names a ḥadīth,
+  so an older build, which knows no buttons, reads it correctly.
+- **Left as they were**, not asked: a whole ḥadīth found with a choice that is
+  not confident shows its English (1 of 1,428 such whole-block matches on the
+  owner's sharḥ; none on his cards); the sheet a tap opens still shows the
+  ḥadīth the search chose.

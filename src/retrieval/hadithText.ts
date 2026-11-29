@@ -89,9 +89,10 @@ export const MAX_POSTINGS = 25;
  * (FOUND_ISSUES 125, `TextMatchResult.confident`).
  *
  * Eight, not MIN_MATN_WORDS: measured on the owner's Riyāḍ sharḥ (2026-11-29,
- * the 3,466 choices of 123's 4,668 searches), every one of the ten choices
- * read as a different ḥadīth has seven or fewer such words, and at six two of
- * them (each a sentence two ḥadīth share) stayed above the line. The cost, on
+ * the 3,466 choices of 123's 4,668 searches), nine of the ten choices read as
+ * a different ḥadīth have seven or fewer such words (the tenth has a rival
+ * within CONFIDENT_MARGIN_WORDS), and at six two of them (each a sentence two
+ * ḥadīth share, six and seven words) stayed above the line. The cost, on
  * the owner's 96 card segments that held a toggle: 29 offer the candidates
  * instead. A choice with fewer is still made and still named: this decides
  * what the card offers, never what the search accepts.
@@ -527,8 +528,10 @@ export interface TextMatchResult {
    * `alternatives` with the chosen to pick from (retrieval/enrich.ts).
    *
    * Measured on the owner's Riyāḍ sharḥ (2026-11-29): all ten choices read as
-   * a different ḥadīth are not confident; so are 431 of the 3,456 read or
-   * counted right. A choice that is not confident is still the search's
+   * a different ḥadīth are not confident; so are 1,105 of the 3,456 read or
+   * counted right, 691 of them the measurement's seven-word excerpts, which
+   * can never reach eight, and 62 of the 1,581 whole matn blocks. A choice
+   * that is not confident is still the search's
    * answer, made as before: no rule that changes the answer was found that
    * does not loosen a floor (FOUND_ISSUES 125 lists those measured).
    */

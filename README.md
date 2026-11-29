@@ -247,7 +247,8 @@ before):
   is the ḥadīth the quoted words were found in, in its published English. It
   is not a translation of the quoted words alone.» That wording is on
   purpose: the text search sometimes names a different ḥadīth (FOUND_ISSUES
-  125), and then it is that ḥadīth's English that is shown. Only the
+  125), and then it is that ḥadīth's English that is shown; since 125's fix
+  the button is there only for a confident choice (next item). Only the
   English; the Arabic above stays the book's words, and the whole Arabic is
   what a tap on the ḥadīth in the page shows. The English is kept on the
   segment (`wholeHadith`: the text and whose it is), set where the part is
@@ -261,6 +262,24 @@ before):
   the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
   from the verified English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
+- **Only a confident match opens the whole ḥadīth.** The text search
+  sometimes names a part after a different ḥadīth (ten of 3,466 choices on
+  the owner's Riyāḍ sharḥ, mostly a quotation that opens «قال رسول الله»
+  and matched an entry where that formula is read as matn). So a part gets
+  "Show the full ḥadīth" only where the choice is confident: at least eight
+  of its matched matn words are not the narrative formula, no ḥadīth of
+  another family matched within two words, and no Riyāḍ or Forty citation
+  its words confirm names another ḥadīth (`TextMatchResult.confident`,
+  retrieval/hadithText.ts; `citedElsewhere`, enrich.ts). Otherwise the part
+  offers the candidates instead (`hadithChoices`, retrieval/hadithChoices.ts):
+  a 44 px button each, with its name (a number only where it is citable),
+  «position N in the file» in muted text where it is not, and six of its
+  own Arabic words. A tap opens that ḥadīth's English as «your choice»; the
+  pick is kept on that card only (`hadithPicked`) and is lost when the card
+  is retranslated, and a shared chapter shows it as the owner's. The
+  search's choice itself is unchanged, and its note says it could not be
+  sure, which is all an older build shows. The owner's order of 2026-11-29
+  (FOUND_ISSUES 125).
 - **Part of a verse carries no English either.** A verse segment whose words
   do not run from the verse's first word to its last (`isVersePart` in
   retrieval/verseFit.ts, measured on the verse's own words, its ends matched
