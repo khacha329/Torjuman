@@ -626,6 +626,6 @@ so he can object** (FOUND_ISSUES 125 has the measurements).
   identify the ḥadīth and names the candidates as a part note names a ḥadīth,
   so an older build, which knows no buttons, reads it correctly.
 - **Left as they were**, not asked: a whole ḥadīth found with a choice that is
-  not confident shows its English (1 of 1,428 such whole-block matches on the
+  not confident shows its English (46 of 1,428 such whole-block matches on the
   owner's sharḥ; none on his cards); the sheet a tap opens still shows the
   ḥadīth the search chose.

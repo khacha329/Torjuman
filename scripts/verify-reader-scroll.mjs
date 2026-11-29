@@ -1456,15 +1456,14 @@ async function landscapeControls(browser, base, profile) {
     await settle(page, 500);
     await marker.tap();
     const dialog = page.locator('[role="dialog"]');
-    const second = dialog.locator('[data-hadith-choice="0"]');
-    await second.waitFor({ timeout: 5000 });
+    const candidate = dialog.locator('[data-hadith-choice="0"]');
+    await candidate.waitFor({ timeout: 5000 });
     await settle(page, 400);
     const read = () => page.evaluate(() => {
       const panel = document.querySelector('[role="dialog"]');
       const buttons = Array.from(panel.querySelectorAll('[data-hadith-choice]'));
       return {
         sheet: panel.classList.contains('inset-x-0') && panel.classList.contains('bottom-0'),
-        one: panel.innerText.includes('Sentence 60 of placeholder English one'),
         two: panel.innerText.includes('Sentence 60 of placeholder English two'),
         pressed: buttons.map((b) => b.getAttribute('aria-pressed')),
         heights: buttons.map((b) => Math.round(b.getBoundingClientRect().height)),
@@ -1478,7 +1477,7 @@ async function landscapeControls(browser, base, profile) {
         closed.heights.every((h) => h >= 44) && !closed.toggle,
       JSON.stringify(closed),
     );
-    await second.tap();
+    await candidate.tap();
     await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.innerText.includes('Sentence 60 of placeholder English two'), null, { timeout: 5000 }).catch(() => {});
     await settle(page, 600);
     const picked = await read();

@@ -3578,9 +3578,11 @@ cards (the work backup of 2026-11-27): 210 segments, **110 choices**. The
 right entry of a block is the Riyāḍ entry at its printed number, or within
 ten of it, that agrees with its text (1,600 blocks); for the other 54, the
 entry within fifteen holding most of its words in order (inferred). Every
-choice outside the right entry's family was read, 31 in all: 21 are the same
-ḥadīth elsewhere and **10 are a different ḥadīth**, the ten this entry
-listed. On the cards no wrong choice was found: all 110 were read in short
+choice outside the right entry's family was read, 31 in all (28 of blocks
+whose entry is confirmed, 3 inferred): 21 are the same ḥadīth elsewhere (one
+of them, printed 956, the report as Riyāḍ 21 quotes it, «وفي رواية»; this
+entry counted it apart before, 32 in all) and **10 are a different ḥadīth**,
+the ten this entry listed. On the cards no wrong choice was found: all 110 were read in short
 form (the quotation beside the chosen entry's words, the citation, any
 rival), 27 in full. A case-by-case table is in the owner's
 `local-data/results/hadith-125.md`.
@@ -3657,7 +3659,8 @@ seven one (DECISIONS records the choice).
 **The fix: the picker.** A part that is not confident keeps no whole ḥadīth
 behind "Show the full ḥadīth". It carries `hadithChoices` (optional, on the
 segment; `types/entities.ts`): the chosen, then the alternatives (a rival of
-another family, or an entry refused only by `MIN_MATN_WORDS`, each within two
+another family, or an entry refused for too few words past its chain,
+`MIN_MATN_WORDS`, its other measures not asked, each within two
 words) and the confirmed citation's entry, one per family, at most four,
 each with its name as a part note gives it (the number only where it is
 citable), its position in the file where it is not, six of its own Arabic
@@ -3679,7 +3682,7 @@ segment afresh and loses it. In a shared chapter the owner's pick is shown as
 «the owner's choice», and what a visitor opens as not his. The sheet's search
 (`lookupByText`) carries the same candidates and the on-device cut offers
 them on a part. A whole ḥadīth found with a choice that is not confident
-shows its English as before (1 of the 1,428 whole-block matches that show
+shows its English as before (46 of the 1,428 whole-block matches that show
 English; none on the cards).
 
 **Measured, before and after** (the same 3,466 choices and 110):
@@ -3702,7 +3705,7 @@ cards the 29 are all right choices by reading: the cost of eight words.
 
 **The checks.**
 
-- **H** (`npm run verify:hadith-text`): 329 expectations (307 before). The
+- **H** (`npm run verify:hadith-text`): 330 expectations (307 before). The
   search: the formula shape gives the rival, not confident, the refused entry
   offered; eleven words one entry holds, confident; a rival of another
   family within two words, not an ambiguity and not confident; seven words
@@ -3718,6 +3721,10 @@ cards the 29 are all right choices by reading: the cost of eight words.
   Two 115 expectations now expect the uncertain part for six quoted words.
   Against the parent's `hadithText.ts`, 7 of the first 8 new fail; against
   the parent's `enrich.ts`, `HadithSource.ts` and `segmentSelection.ts`, 11.
+  The review of the series found that a cited entry already offered (the
+  right entry as a near miss) was offered twice, past the cap of four
+  (commit "125. Review"): the citation's case that shows it fails against
+  the commit before (329/330), and no measured count changed.
 - **V** (`npm run verify`): 1206/1206 (1204 before, by count: the parent was
   not run). The owner's three-word Bukhārī case is confident and offers no
   candidates; the card filter finds no card by a candidate's English.
@@ -3756,6 +3763,12 @@ cards the 29 are all right choices by reading: the cost of eight words.
   only; no check draws one.
 - **On device**: H runs the cut; no check draws an on-device card with
   candidates.
+- **Two limits found by the review, left as they are.** `sameFamily` is not
+  transitive, and a near miss is compared with the chosen and the rivals
+  offered, not with every member of the chosen's family, so a copy of the
+  chosen ḥadīth (a Bukhārī repetition) can be offered beside it. And
+  `lookupByText` (the sheet, and on device) does not ask the citation test;
+  on device it is reached only when the cited number did not confirm.
 - **Any book but the Riyāḍ sharḥ**, and the cost of the citation test's extra
   read (21 rows per Riyāḍ or Forty citation on a part) on the tablet.
 

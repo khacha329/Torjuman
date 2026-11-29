@@ -191,7 +191,8 @@ export interface TranslatedSegment {
    * stand behind its choice (FOUND_ISSUES 125): the chosen first, then the
    * other ḥadīth the quoted words may be. The card offers them to pick from
    * rather than opening one that may be wrong. Set by the app, never by a
-   * model, and set outright by every enrichment, so a retranslation starts
+   * model, and set outright wherever an enrichment makes a part (a model's
+   * segment never carries the field: `coerceSegment`), so a retranslation starts
    * with nothing picked.
    */
   hadithChoices?: HadithChoice[];

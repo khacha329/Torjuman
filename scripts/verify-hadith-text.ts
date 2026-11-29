@@ -1757,6 +1757,16 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       (citedOther.hadithChoices ?? []).map((choice) => choice.name).join(' | ') === 'Riyāḍ aṣ-Ṣāliḥīn 40 | Riyāḍ aṣ-Ṣāliḥīn 50',
     citedOther,
   );
+  // The review of 4151902: the cited entry is often offered already (the
+  // right entry as a near miss, the shape of six of the ten wrong choices).
+  // Cited, it is not offered twice.
+  const citedRight = await card({ arabic: formulaQuote, reference: 'Riyāḍ aṣ-Ṣāliḥīn 20' });
+  expect(
+    '125: …cited as the entry already offered beside the chosen, it is offered once, the candidates as without the citation',
+    (citedRight.hadithChoices ?? []).map((choice) => choice.name).join(' | ') === 'Riyāḍ aṣ-Ṣāliḥīn 30 | Riyāḍ aṣ-Ṣāliḥīn 20' &&
+      citedRight.wholeHadith === undefined,
+    citedRight.hadithChoices,
+  );
   const citedSame = await card({ arabic: quote, reference: 'Riyāḍ aṣ-Ṣāliḥīn 41' });
   expect('125: …cited near the chosen, where its words confirm the chosen itself, it stays confident',
     citedSame.wholeHadith?.english === 'english riyadussalihin 40' && citedSame.hadithChoices === undefined, citedSame);

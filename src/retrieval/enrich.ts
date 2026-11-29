@@ -18,6 +18,7 @@ import {
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
 import { foldForMatch, isnadEnd, sameFamily, type TextCandidate } from './hadithText';
 import {
+  HADITH_CHOICES_MAX,
   HADITH_UNCERTAIN_NAME,
   hadithChoiceFor,
   hadithChoicesFor,
@@ -1114,10 +1115,21 @@ async function enrichHadithByText(
       const cited = await citedElsewhere(deps, references, segment.arabic, members, entry.arabic);
       if (!result.confident || cited) {
         choices = hadithChoicesFor(result, result.entries);
-        if (cited) {
+        // The cited entry is often offered already: in six of the ten wrong
+        // choices measured the right entry is a near miss, in one a rival.
+        // Added only when it is not, one per family, and never past the cap
+        // (review of 4151902).
+        const offered = [chosen, ...result.alternatives];
+        const already = offered.some((candidate) => {
+          if (candidate.collection === cited?.collection && candidate.number === cited.entry.number) return true;
+          const arabic = result.entries.get(`${candidate.collection}:${candidate.number}`)?.arabic;
+          return cited !== null && arabic !== undefined && sameFamily(arabic, cited.entry.arabic);
+        });
+        if (cited && !already) {
           const own = hadithChoiceFor(cited.collection, cited.entry, isnadEnd(foldForMatch(cited.entry.arabic).words));
           if (own) choices.splice(1, 0, own);
         }
+        choices = choices.slice(0, HADITH_CHOICES_MAX);
       }
     }
 
@@ -1243,7 +1255,7 @@ async function enrichHadithByShortQuote(
     // found far from its citation behind "Show the full ḥadīth".
     const window = citedWindowFor(ref.collection);
     const confirmed = result.distance >= -window.behind && result.distance <= window.ahead;
-    const shortChoice = part && !confirmed ? hadithChoiceFor(ref.collection, result.entry, 0) : null;
+    const shortChoice = part && !confirmed ? hadithChoiceFor(ref.collection, result.entry, isnadEnd(foldForMatch(result.entry.arabic).words)) : null;
 
     recordRetrieval({
       kind: 'hadith',

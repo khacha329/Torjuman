@@ -530,7 +530,8 @@ export interface TextMatchResult {
    * Measured on the owner's Riyāḍ sharḥ (2026-11-29): all ten choices read as
    * a different ḥadīth are not confident; so are 1,105 of the 3,456 read or
    * counted right, 691 of them the measurement's seven-word excerpts, which
-   * can never reach eight, and 62 of the 1,581 whole matn blocks. A choice
+   * can never reach eight, and 62 of the 1,581 whole matn blocks (16 of
+   * their 154 parts and 46 whole matches, whose English is shown as before). A choice
    * that is not confident is still the search's
    * answer, made as before: no rule that changes the answer was found that
    * does not loosen a floor (FOUND_ISSUES 125 lists those measured).
@@ -541,7 +542,10 @@ export interface TextMatchResult {
    * first, one per family, for the card to offer beside the chosen when the
    * choice is not confident. Each matched within CONFIDENT_MARGIN_WORDS of
    * the chosen: a candidate of another family the search accepted, or one it
-   * refused only for having too few words past its chain (MIN_MATN_WORDS).
+   * refused for having too few words past its chain (MIN_MATN_WORDS), its
+   * other measures (MIN_RUN_WORDS, MIN_COVERAGE) not asked: the right entry
+   * of block 581 covers under MIN_COVERAGE of the quotation and would not be
+   * offered if they were.
    * That second kind is where the right ḥadīth was in six of the ten wrong
    * choices measured: the formula counted as its chain and as the rival's
    * matn. Offering one is not accepting it: the card names it only as a
@@ -935,7 +939,7 @@ function matchPass(
   const rank = new Map(indexes.map((index, i) => [index.collection, i]));
   const arabic = new Map<TextCandidate, string>();
   const candidates: TextCandidate[] = [];
-  // Refused only for too few words past the chain: never chosen, but offered
+  // Refused for too few words past the chain (and not asked the other tests): never chosen, but offered
   // beside a choice that is not confident (`alternatives`, FOUND_ISSUES 125).
   const nearMisses: TextCandidate[] = [];
 
