@@ -4219,7 +4219,7 @@ whole English otherwise, never nothing. As 128 and 132: no cache key,
 prompt or schema change; cards made before have no marks until retranslated.
 
 **From the review.** A woven detection whose text does not fit the words
-(130's range reaching the next āyah, a wrong detection) is named in no label,
+(a wrong detection) is named in no label,
 as 121's notes already name it nowhere; a gloss after «ﷺ» is not counted as a
 quotation; a quotation found in two ḥadīth segments is named after a
 verified one first. V 1,204. The counts on the replays are unchanged.
