@@ -570,6 +570,69 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
 }
 
 {
+  // FOUND_ISSUES 125: a choice the search cannot stand behind says so. The
+  // shape of six of the ten wrong choices measured on the owner's Riyāḍ
+  // sharḥ (Riyāḍ 128 given for 1026): the right entry's chain is read to the
+  // end of «قال قال رسول الله», so of the quotation only five words are its
+  // matn and it is refused (MIN_MATN_WORDS); the rival opens with an ordinal
+  // and «عنه», has no chain to `isnadEnd`, and counts the formula as matn.
+  const formulaHead = ['قال', 'رسول', 'الله'];
+  const opening = words(5);
+  const right = text(['وعن', ...words(3), 'عن', ...words(4), 'قال', 'قال', 'رسول', 'الله', ...opening, ...words(16)]);
+  const rivalEntry = text(['الثاني', 'عشر', 'عنه', 'قال', 'قال', 'رسول', 'الله', ...opening.slice(0, 4), ...words(18)]);
+  // Eleven words of a third entry that nothing else holds, and a sentence two others share.
+  const unique = words(11);
+  const sentence = words(9);
+  const tail = words(2);
+  const holder = text([...words(6), ...sentence, ...tail, ...words(10)]);
+  const sharer = text([...words(14), ...sentence, ...words(12)]);
+  // A report with no chain, its quotation the formula and then seven or eight words.
+  const eight = words(8);
+  const bare = text([...words(4), ...formulaHead, ...eight, ...words(9)]);
+  const iota: IndexableEntry[] = [
+    ...filler(1, 4),
+    { number: 5, arabic: right },
+    ...filler(6, 6),
+    { number: 12, arabic: rivalEntry },
+    { number: 13, arabic: text([...words(5), ...unique, ...words(7)]) },
+    { number: 14, arabic: holder },
+    { number: 15, arabic: sharer },
+    { number: 16, arabic: bare },
+    ...filler(17, 4),
+  ];
+  const indexIota = await buildHadithIndex('iota', iota);
+  arabicByCollection.set('iota', new Map(iota.map((e) => [e.number, e.arabic])));
+
+  const formulaQuote = find([indexIota], text([...formulaHead, ...opening]));
+  expect('125: a quotation that opens with the formula is still given the rival, as before (what is chosen does not change)',
+    chosenId(formulaQuote) === 'iota:12' && formulaQuote.chosen?.proofWords === 4, formulaQuote.chosen);
+  expect('125: …and the choice is not confident: four of its matched words are not the formula',
+    formulaQuote.confident === false, formulaQuote.confident);
+  expect('125: …and the entry refused only for too few words past its chain is offered beside it',
+    (formulaQuote.alternatives ?? []).map((c) => `${c.collection}:${c.number}`).join() === 'iota:5', formulaQuote.alternatives);
+
+  const plain = find([indexIota], text(unique));
+  expect('125: eleven words one entry alone holds, none of them the formula: confident, nothing else offered',
+    chosenId(plain) === 'iota:13' && plain.confident === true && (plain.alternatives ?? []).length === 0 && plain.chosen?.proofWords === 11, plain);
+
+  const near = find([indexIota], text([...sentence, ...tail]));
+  expect('125: a rival of another family within two words is not an ambiguity (the choice stands)…',
+    chosenId(near) === 'iota:14' && !near.ambiguous, near);
+  expect('125: …but the choice is not confident, and the rival is offered',
+    near.confident === false && (near.alternatives ?? []).map((c) => `${c.collection}:${c.number}`).join() === 'iota:15', near);
+
+  const seven = find([indexIota], text([...formulaHead, ...eight.slice(0, 7)]));
+  const full = find([indexIota], text([...formulaHead, ...eight]));
+  expect('125: seven words past the formula are under CONFIDENT_PROOF_WORDS; eight are enough',
+    chosenId(seven) === 'iota:16' && seven.chosen?.proofWords === 7 && seven.confident === false &&
+      chosenId(full) === 'iota:16' && full.chosen?.proofWords === 8 && full.confident === true,
+    [seven.chosen, seven.confident, full.chosen, full.confident]);
+
+  const nothing = find([indexIota], text(words(10)));
+  expect('125: nothing chosen is never confident', nothing.chosen === null && nothing.confident === false && (nothing.alternatives ?? []).length === 0);
+}
+
+{
   // The cap across the scope: a phrase in 13 ḥadīth of each of two collections
   // is under MAX_POSTINGS in each and over it in both together.
   const phrase = words(8);
