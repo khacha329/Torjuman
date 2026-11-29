@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { BidiText } from '../../components/BidiText';
 import type {
   GlossAdded,
   GlossaryFlag,
+  ModelWording,
   ProviderId,
   TranslatedSegment,
   TranslationCard,
@@ -15,6 +16,7 @@ import { useReadOnly } from '../../app/readOnly';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
+import { modelWordingLabel } from '../../retrieval/modelWording';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -630,10 +632,26 @@ function RetranslateMenu({
  *
  * With nothing to mark this is the one <BidiText> it always was.
  */
-function SegmentEnglish({ english, added }: { english: string; added: GlossAdded[] }) {
+function SegmentEnglish({
+  english,
+  added,
+  wording = [],
+  describedBy,
+}: {
+  english: string;
+  added: GlossAdded[];
+  /**
+   * The model's wording of scripture to mark (FOUND_ISSUES 133), in order and
+   * apart: italic with a dashed underline, so it is told by its shape and not
+   * by colour alone, and described by the label under the segment.
+   */
+  wording?: { start: number; end: number }[];
+  describedBy?: string;
+}) {
   const marks = [...added]
     .sort((a, b) => a.at - b.at)
     .filter((gloss) => english.startsWith(gloss.text, gloss.at));
+  if (wording.length > 0) return <MarkedEnglish english={english} glosses={marks} wording={wording} describedBy={describedBy} />;
   if (marks.length === 0) return <BidiText>{english}</BidiText>;
 
   const parts: ReactNode[] = [];
@@ -656,6 +674,78 @@ function SegmentEnglish({ english, added }: { english: string; added: GlossAdded
   }
   parts.push(<BidiText key={`t${cursor}`}>{english.slice(cursor)}</BidiText>);
   return <>{parts}</>;
+}
+
+/**
+ * The English cut into the model's own text, its wording of scripture
+ * (marked) and the glosses the app added (marked as above, inside a marked
+ * span too). Pieces are cut at every gloss and every span edge.
+ */
+function MarkedEnglish({
+  english,
+  glosses,
+  wording,
+  describedBy,
+}: {
+  english: string;
+  glosses: GlossAdded[];
+  wording: { start: number; end: number }[];
+  describedBy?: string;
+}) {
+  const cuts = new Set<number>([0, english.length]);
+  const glossAt = new Map<number, number>();
+  for (const gloss of glosses) {
+    const lead = gloss.text.length - gloss.text.trimStart().length;
+    glossAt.set(gloss.at + lead, gloss.at + gloss.text.length);
+    cuts.add(gloss.at + lead);
+    cuts.add(gloss.at + gloss.text.length);
+  }
+  for (const span of wording) {
+    cuts.add(Math.max(0, Math.min(span.start, english.length)));
+    cuts.add(Math.max(0, Math.min(span.end, english.length)));
+  }
+  const points = [...cuts].sort((a, b) => a - b);
+  const inWording = (at: number) => wording.findIndex((span) => span.start <= at && at < span.end);
+  const out: ReactNode[] = [];
+  let group: ReactNode[] = [];
+  let groupOf = -1;
+  const flush = () => {
+    if (group.length === 0) return;
+    if (groupOf >= 0) {
+      out.push(
+        <span
+          key={`w${groupOf}`}
+          data-model-wording=""
+          aria-describedby={describedBy}
+          className="italic underline decoration-dashed decoration-1 underline-offset-4"
+        >
+          {group}
+        </span>,
+      );
+    } else out.push(...group);
+    group = [];
+  };
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [from, to] = [points[i], points[i + 1]];
+    if (from === to) continue;
+    const owner = inWording(from);
+    if (owner !== groupOf) {
+      flush();
+      groupOf = owner;
+    }
+    const text = english.slice(from, to);
+    group.push(
+      glossAt.get(from) === to ? (
+        <span key={`g${from}`} data-gloss-added="" className="text-muted underline decoration-dotted underline-offset-2">
+          <BidiText>{text}</BidiText>
+        </span>
+      ) : (
+        <BidiText key={`t${from}`}>{text}</BidiText>
+      ),
+    );
+  }
+  flush();
+  return <>{out}</>;
 }
 
 /**
@@ -849,6 +939,26 @@ function useWholeHadithOpen(): WholeHadithOpen {
   };
 }
 
+/**
+ * What of a segment's English to mark as the model's wording of scripture.
+ * A span out of order, overlapping another or past the English (a card
+ * edited by an older build, say) is not trusted: the whole English is marked
+ * then, never nothing.
+ */
+function wordingOf(segment: TranslatedSegment): { marks: ModelWording[]; spans: { start: number; end: number }[]; whole: boolean } {
+  const marks = isModelWritten(segment) && segment.english.trim() !== '' ? (segment.modelWording ?? []) : [];
+  if (marks.length === 0) return { marks, spans: [], whole: false };
+  const spans = marks.map((mark) => mark.span);
+  const sound = spans.every(
+    (span, index) =>
+      span !== undefined &&
+      span.start < span.end &&
+      span.end <= segment.english.length &&
+      (index === 0 || (spans[index - 1]?.end ?? Infinity) <= span.start),
+  );
+  return sound ? { marks, spans: spans as { start: number; end: number }[], whole: false } : { marks: marks.map(({ span: _span, ...mark }) => mark), spans: [], whole: true };
+}
+
 function SegmentView({
   segment,
   added,
@@ -882,6 +992,12 @@ function SegmentView({
   // verified text and English, on a verse segment only.
   const wholeVerse =
     withheld && segment.type === 'quran' && segment.wholeVerse?.english.trim() ? segment.wholeVerse : undefined;
+  // The model's wording of a verse or ḥadīth inside this English (FOUND_ISSUES
+  // 133): its own spans where they were found and still lie in the English in
+  // order, else the whole English, marked and labelled. Only on what a model
+  // wrote.
+  const wordingLabelId = useId();
+  const wording = wordingOf(segment);
 
   return (
     <div className={`rounded-md ${style.frame} ${style.frame ? 'px-3 py-2.5' : ''}`}>
@@ -915,8 +1031,20 @@ function SegmentView({
       ) : (
         // The primary case for <bdi>: English prose with Arabic terms and their
         // parenthetical glosses embedded in it.
-        <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
-          <SegmentEnglish english={segment.english} added={added} />
+        <p
+          dir="ltr"
+          className={`ltr-isolate text-[14px] leading-relaxed${
+            wording.whole ? ' border-l-2 border-dashed border-muted pl-2 italic' : ''
+          }`}
+          {...(wording.whole ? { 'data-model-wording': 'whole', 'aria-describedby': wordingLabelId } : {})}
+        >
+          <SegmentEnglish english={segment.english} added={added} wording={wording.spans} describedBy={wordingLabelId} />
+        </p>
+      )}
+
+      {wording.marks.length > 0 && (
+        <p id={wordingLabelId} dir="ltr" className="ltr-isolate mt-1.5 text-[11px] font-medium text-muted" data-model-wording-label="">
+          <BidiText>{modelWordingLabel(wording.marks)}</BidiText>
         </p>
       )}
 

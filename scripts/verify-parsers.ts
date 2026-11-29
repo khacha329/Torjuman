@@ -7125,6 +7125,65 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     [['2:155', '', '2:155'], ['2:156', 'English of 2:156', null]]);
   check('  a verse shown after the prose that quotes part of it is the whole verse in the muṣḥaf’s text: unchanged',
     [woven[1].reference, woven[1].english, woven[1].partOf ?? null, woven[1].arabic === quran.textOf(2, 286)], ['2:286', 'English of 2:286', null, true]);
+
+  // ---- 133: the model's English for scripture left in its prose is marked.
+  const { quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
+  const wovenProse = `${lead}(${A})${middle}`;
+  const bracketed: Segment = { ...prose(wovenProse), english: 'A test commentary, He said: (Allah does not burden a soul beyond its capacity), and in it is a statement, then He said:' };
+  const [markedProse] = await enrichSegments([bracketed, verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')], depsFor(text, placed));
+  const verseSpan = markedProse.modelWording?.[0]?.span;
+  check('133: a woven verse whose English the model bracketed as the book does: that span is marked, named, its verified English below',
+    [markedProse.modelWording?.map((m) => [m.kind, m.name, m.where]), verseSpan ? bracketed.english.slice(verseSpan.start, verseSpan.end) : null],
+    [[['quran', '2:286', 'below']], '(Allah does not burden a soul beyond its capacity)']);
+  check('  and the label says which words by their style, in the owner’s words',
+    modelWordingLabel(markedProse.modelWording ?? []), "In italics, dashed underline: the model's wording of 2:286; verified translation below.");
+  const unbracketed: Segment = { ...prose(wovenProse), english: 'A test commentary, He said that Allah does not burden a soul beyond its capacity, and in it is a statement.' };
+  const [wholeMarked] = await enrichSegments([unbracketed], depsFor(text, placed));
+  check('133: the same verse rendered without brackets: no span is guessed, the whole English is marked',
+    [wholeMarked.modelWording?.map((m) => [m.kind, m.name, m.where, m.span ?? null]), modelWordingLabel(wholeMarked.modelWording ?? [])],
+    [[['quran', '2:286', 'below', null]], "Dashed line: this English is the model's and may hold its own wording of 2:286; verified translation below."]);
+  const [noVerse] = await enrichSegments([unbracketed], depsFor(text, placed, ['2:286']));
+  check('  a woven verse that could not be fetched: marked, with no verified translation',
+    noVerse.modelWording?.map((m) => [m.name, m.where]), [['2:286', 'none']]);
+  // A ḥadīth the commentary quotes between ((…)), its words a verified
+  // ḥadīth segment's on the same card (synthetic words, not a real ḥadīth).
+  const matnWords = 'هذا متن تجريبي للفحص وليس من كتاب حقيقي أبدا';
+  const sharhQuote = 'قال الشارح: قوله: ((متن تجريبي للفحص وليس)) يعني الكلام.';
+  const quotedIn: Segment[] = [
+    { type: 'hadith', arabic: matnWords, english: 'Synthetic verified English.', source: 'hadith-json', reference: 'riyadussalihin:7' },
+    { type: 'prose', arabic: sharhQuote, english: 'The commentator said: his saying ((a test text for checking, not)) means the speech.', source: 'model' },
+  ];
+  const [, namedQuote] = markModelWording(quotedIn);
+  const namedSpan = namedQuote.modelWording?.[0]?.span;
+  check('133: a ḥadīth quoted in the prose, found in a verified ḥadīth segment of the card: named after it, its translation above, the span marked',
+    [namedQuote.modelWording?.map((m) => [m.kind, m.name, m.where]), namedSpan ? namedQuote.english.slice(namedSpan.start, namedSpan.end) : null],
+    [[['hadith', 'Riyāḍ aṣ-Ṣāliḥīn 7', 'above']], '((a test text for checking, not))']);
+  const [unnamed] = markModelWording([quotedIn[1]]);
+  check('  found in no ḥadīth of the card: «a quoted ḥadīth or report», no verified translation shown',
+    [unnamed.modelWording?.map((m) => [m.name, m.where]), modelWordingLabel(unnamed.modelWording ?? [])],
+    [[[UNIDENTIFIED_QUOTATION, 'none']], "In italics, dashed underline: the model's wording of a quoted ḥadīth or report; no verified translation of it is shown."]);
+  check('  a model cannot keep marks of its own, nor a verse or ḥadīth segment carry any',
+    markModelWording([{ ...quotedIn[0], modelWording: [{ kind: 'hadith', name: 'x', where: 'none' }] }, { ...prose('شرح بلا اقتباس'), source: 'model', modelWording: [{ kind: 'quran', name: '1:1', where: 'none' }] }]).map((s) => s.modelWording ?? null),
+    [null, null]);
+  check('133: quotations: a citation, a one-word gloss, a gloss after Arabic script and square brackets are not; Shamela’s «) … )» is',
+    [quotationGroups('قال تعالى:) لَا يُكَلِّفُ اللَّهُ نَفْساً) (البقرة: ٢٨٦) و(حبة)', 'arabic').length,
+      quotationGroups('He said (the soul is burdened), رحمه الله (may Allah have mercy on him), (faith), [over the khuffs], (Al-Baqarah: 286)', 'english').length],
+    [1, 1]);
+  check('  quotations not as many on both sides: nothing located',
+    locateRenderings('قال: (وَتُوبُوا إِلَى اللَّهِ جَمِيعاً) ثم (أَيُّهَا الْمُؤْمِنُونَ لَعَلَّكُمْ تُفْلِحُونَ)', 'He said: (And turn to Allah all of you) then the believers may succeed.', [{ start: 5, end: 30 }]), null);
+  check('133: a gloss put inside a marked span widens it; spans after it move, spans before it stay',
+    shiftModelWording([
+      { kind: 'quran', name: 'a', where: 'none', span: { start: 0, end: 4 } },
+      { kind: 'quran', name: 'b', where: 'none', span: { start: 5, end: 9 } },
+      { kind: 'quran', name: 'c', where: 'none', span: { start: 10, end: 14 } },
+    ], 6, 3)?.map((m) => m.span),
+    [{ start: 0, end: 4 }, { start: 5, end: 12 }, { start: 13, end: 17 }]);
+  const onDevice = applyProseTranslations(
+    { segments: [{ type: 'prose', arabic: sharhQuote, english: '', source: 'model' }], prose: [{ slot: 0, text: sharhQuote }] },
+    ['The commentator said: his saying ((a test text for checking, not)) means the speech.'],
+  );
+  check('133: on device, the on-device model’s English of a ḥadīth the commentary quotes is marked too',
+    onDevice.map((s) => [s.source, s.modelWording?.map((m) => [m.kind, m.where, Boolean(m.span)])]), [['offline', [['hadith', 'none', true]]]]);
   void fetched;
 }
 

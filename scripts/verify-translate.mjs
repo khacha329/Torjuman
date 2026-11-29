@@ -1236,6 +1236,37 @@ async function versesGroup(scenario, { page, nextLoad }) {
     await photographOtherLayouts(page, nextLoad, made.id, 'whole-verse-closed');
     await photographOtherLayouts(page, nextLoad, made.id, 'whole-verse-open', opened);
   });
+
+  // FOUND_ISSUES 133: a verse left in the model's prose. Blocks 1–2 answered
+  // as one prose segment whose English renders 14:2 within the sentence. The
+  // verse is vocalised (a marked quotation) and the prose has more than four
+  // other words, so the prose stays, 14:2's verified segment follows it, and
+  // since the book does not bracket the verse no span can be found: the whole
+  // English is marked as the model's, with the label. Asserted on every run.
+  await scenario('model-wording', 'blocks 1–2 → Translate, answered as one prose segment rendering 14:2 inside its sentence: the card keeps the model\'s English, marked as the model\'s (a dashed line beside it, in italics) with "Dashed line: this English is the model\'s and may hold its own wording of 14:2; verified translation below.", and 14:2\'s verified English after it', async (p) => {
+    const where = 'model-wording';
+    await select(page, [0, 'الفقرة '.length], [1, VERSE.length]);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    const modelEnglish = 'The first test sentence, not from a real book, then: To Allah belongs whatever is in the heavens and the earth.';
+    await held.respond(answer([prose(`${TEXTS[0].slice('الفقرة '.length)}\n\n${VERSE}`, modelEnglish)], { cached: 0 }));
+    const rows = await untilCards(page, 'the card with the woven verse', (all) => all.some((row) => row.status === 'complete' && row.segments?.some((s) => s.modelWording)));
+    const made = rows.find((row) => row.segments?.some((s) => s.modelWording));
+    const segment = made.segments.find((s) => s.modelWording);
+    if (segment.type !== 'prose' || segment.english !== modelEnglish) harnessFail(where, `the marked segment is not the model's prose as it came: ${segment.type} / ${segment.english}`);
+    if (JSON.stringify(segment.modelWording) !== JSON.stringify([{ kind: 'quran', name: '14:2', where: 'below' }])) harnessFail(where, `the marks are ${JSON.stringify(segment.modelWording)}`);
+    const label = "Dashed line: this English is the model's and may hold its own wording of 14:2; verified translation below.";
+    const shown = card(page, made.id);
+    await within(10_000, 'the label', shown.getByText(label).waitFor());
+    const marked = shown.locator('[data-model-wording="whole"]');
+    if ((await marked.count()) !== 1 || !(await marked.innerText()).includes(modelEnglish)) harnessFail(where, 'the model\'s English is not marked as a whole');
+    const style = await marked.evaluate((el) => ({ italic: getComputedStyle(el).fontStyle, border: getComputedStyle(el).borderLeftStyle, described: el.getAttribute('aria-describedby') }));
+    if (style.italic !== 'italic' || style.border !== 'dashed') harnessFail(where, `the mark is not italic with a dashed line: ${JSON.stringify(style)}`);
+    if (!style.described || (await page.locator(`[id="${style.described}"]`).innerText()).trim() !== label) harnessFail(where, 'the mark is not described by its label');
+    if (!(await shown.innerText()).includes('P-check English of 14:2')) harnessFail(where, 'the verse\'s verified English is not on the card');
+    await p.state('the card');
+    await photograph(page, made.id, 'model-wording');
+  });
 }
 
 async function claudeGroup(scenario, { page, nextLoad, defaultProfile }) {

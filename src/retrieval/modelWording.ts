@@ -1,0 +1,325 @@
+import type { ModelWording, TranslatedSegment } from '../types';
+import { letterFold, mushafWords } from '../lib/arabic';
+import { hadithJsonCollection } from './hadithJson';
+
+// The model's own English for scripture it left inside a prose segment, found
+// and marked as the model's (FOUND_ISSUES 133, the owner's order of
+// 2026-11-29: "Mark it visibly as the model's rendering … so it can't be
+// mistaken for the verse's translation. Apply the same to ḥadīth wording woven
+// into prose … Never present model text for scripture without that marking.").
+//
+// Two kinds reach a prose segment's English:
+//   - a verse the book marks as a quotation, woven into commentary that the
+//     model translated whole (121): the verse's verified segments follow the
+//     prose, and the prose keeps the model's rendering of it;
+//   - a ḥadīth's words the commentary quotes between the book's quotation
+//     marks («…», ((…))), which no ḥadīth segment holds. On the comparison's
+//     181 Gemini cards 115 such runs of four words or more stand in prose
+//     segments, 52 of them words of a matn the book prints; on the owner's
+//     own 181 cards, 72 and 33.
+//
+// Where in the English the rendering is: a model is not asked to mark it, and
+// the prompt is not changed for this (a prompt change re-records check Q and
+// every card's cache key). What the model does do, measured on those cards,
+// is carry the book's brackets and quotation marks into its English in the
+// same order: «(وَتُوبُوا إِلَى اللَّهِ جَمِيعاً)» comes back «(And turn to
+// Allah in repentance, all of you)». So the quotations of the Arabic and of
+// the English are listed (`quotationGroups`), and only where the two lists are
+// as long as each other is the n-th of the English taken for the n-th of the
+// Arabic (`locateRenderings`). Anything else (the model dropped a bracket,
+// added one, rendered the verse without marks, or left it out) and nothing is
+// guessed: the whole English of the segment is marked as the model's,
+// including its wording of the verse or ḥadīth (`span` absent).
+
+/** A quotation in a text: its marks included (`start`, `end`), and the words inside. */
+export interface QuotationGroup {
+  start: number;
+  end: number;
+  words: number;
+}
+
+/**
+ * Fewer words than this between quotation marks are not a quotation of
+ * scripture on either side: a glossed term «(faith)», a single word the
+ * commentary explains «((الخوف))», «(حَبَّةٍ)».
+ */
+export const MIN_QUOTED_WORDS = 3;
+
+const ARABIC_LETTER = /[ء-يٱ]/g;
+const LATIN_LETTER = /[A-Za-zÀ-ɏḀ-ỿ]/g;
+const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
+
+/**
+ * The quotations of `text`, in order: between ((…)), (…), ﴿…﴾, «…», “…”,
+ * "…", and in English ‘…’ and '…' at word boundaries. Citations (a digit
+ * inside, once anything in square brackets is set aside: «(النساء: ١٦٦)»,
+ * «(Al-Mumtahanah: part of ayah 1)») and quotations mostly in the other
+ * script are left out, and so is an English parenthesis straight after a word
+ * in Arabic script, which is the model's gloss of it («رحمه الله (may Allah
+ * have mercy on him)»).
+ *
+ * In the Arabic the book's round brackets are read as alternating marks, not
+ * as pairs: Shamela's text opens many a verse with «)» («قال تعالى:) يَا
+ * أَيُّهَا … أَوْلِيَاءَ)»).
+ */
+export function quotationGroups(text: string, script: 'arabic' | 'english'): QuotationGroup[] {
+  const pairs: [string, string][] = [['((', '))'], ['﴿', '﴾'], ['«', '»'], ['“', '”'], ['"', '"']];
+  if (script === 'english') pairs.push(['‘', '’']);
+  const groups: QuotationGroup[] = [];
+  let at = 0;
+  const wordStart = (i: number) => i === 0 || /[\s([{:—–-]/.test(text[i - 1]);
+  const wordEnd = (i: number) => i >= text.length || /[\s)\]},.;:!?—–-]/.test(text[i]);
+  while (at < text.length) {
+    let close: string | null = null;
+    let open = '';
+    for (const [o, c] of pairs) {
+      if (text.startsWith(o, at)) {
+        open = o;
+        close = c;
+        break;
+      }
+    }
+    if (close === null) {
+      if (text[at] === '(' || (script === 'arabic' && text[at] === ')')) {
+        open = text[at];
+        close = ')';
+      } else if (script === 'english' && text[at] === "'" && wordStart(at)) {
+        open = "'";
+        close = "'";
+      }
+    }
+    if (close === null) {
+      at++;
+      continue;
+    }
+    let end = -1;
+    if (open === '(' || open === ')') {
+      // English: nested pairs; Arabic: the next round bracket of either way.
+      let depth = 0;
+      for (let i = at + 1; i < text.length; i++) {
+        if (script === 'english' && text[i] === '(') depth++;
+        else if (text[i] === ')' || (script === 'arabic' && text[i] === '(')) {
+          if (depth === 0) {
+            end = i + 1;
+            break;
+          }
+          depth--;
+        }
+      }
+    } else {
+      for (let i = text.indexOf(close, at + open.length); i >= 0; i = text.indexOf(close, i + 1)) {
+        if (open !== "'" || wordEnd(i + 1)) {
+          end = i + close.length;
+          break;
+        }
+      }
+    }
+    if (end < 0) {
+      at += open.length;
+      continue;
+    }
+    const inner = text.slice(at + open.length, end - close.length);
+    const plain = inner.replace(/\[[^\]]*\]/g, ' ');
+    const arabic = count(plain, ARABIC_LETTER);
+    const latin = count(plain, LATIN_LETTER);
+    const ownScript = script === 'arabic' ? arabic > latin : latin > arabic;
+    const words = script === 'arabic' ? mushafWords(plain).filter((word) => word.folded !== '').length : plain.split(/\s+/).filter((word) => count(word, LATIN_LETTER) > 0).length;
+    const gloss = script === 'english' && open === '(' && /[؀-ۿ][\s ]*$/.test(text.slice(Math.max(0, at - 3), at));
+    if (ownScript && !/[0-9٠-٩]/.test(plain) && !gloss && words >= MIN_QUOTED_WORDS) groups.push({ start: at, end, words });
+    at = end;
+  }
+  return groups;
+}
+
+/**
+ * For each target (a span of `arabic` that is scripture: a woven verse, a
+ * quoted ḥadīth), the span of `english` that renders it, or null when that
+ * cannot be said (see the head of this file): the two texts' quotations are
+ * not as many, a target lies in no quotation of the Arabic, or the English
+ * quotation is out of all proportion to the Arabic one (under half its words,
+ * or five times as many).
+ */
+export function locateRenderings(
+  arabic: string,
+  english: string,
+  targets: readonly { start: number; end: number }[],
+): ({ start: number; end: number }[] | null) {
+  const inArabic = quotationGroups(arabic, 'arabic');
+  const inEnglish = quotationGroups(english, 'english');
+  if (inArabic.length === 0 || inArabic.length !== inEnglish.length) return null;
+  const spans: { start: number; end: number }[] = [];
+  for (const target of targets) {
+    const overlap = (group: QuotationGroup) => Math.max(0, Math.min(group.end, target.end) - Math.max(group.start, target.start));
+    let best = -1;
+    inArabic.forEach((group, index) => {
+      if (overlap(group) > 0 && (best < 0 || overlap(group) > overlap(inArabic[best]))) best = index;
+    });
+    if (best < 0) return null;
+    const source = inArabic[best];
+    const rendering = inEnglish[best];
+    if (rendering.words * 2 < source.words || rendering.words > source.words * 5) return null;
+    spans.push({ start: rendering.start, end: rendering.end });
+  }
+  return spans;
+}
+
+/**
+ * Runs of a ḥadīth's words that a prose segment's Arabic quotes between the
+ * book's marks for speech, ((…)) and «…», at least MIN_QUOTED_WORDS long:
+ * the commentary's quotations of the ḥadīth it explains. Verses are bracketed
+ * singly and are found by detection instead.
+ */
+export function quotedSpeechIn(arabic: string): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  for (const match of arabic.matchAll(/\(\(([^()]+)\)\)|«([^«»]+)»/g)) {
+    const inner = match[1] ?? match[2] ?? '';
+    if (mushafWords(inner).filter((word) => word.folded !== '').length < MIN_QUOTED_WORDS) continue;
+    if (/[0-9٠-٩]/.test(inner)) continue;
+    out.push({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length });
+  }
+  return out;
+}
+
+/** Four words in a row, as the ḥadīth search compares texts. */
+const RUN = 4;
+
+/**
+ * The ḥadīth segment of the card whose words a quotation is, or null: four
+ * of its words in a row (letterFold) are that segment's, or, for a
+ * quotation shorter than that, all of them.
+ */
+export function hadithQuoted(quoted: string, segments: readonly TranslatedSegment[]): number | null {
+  const words = letterFold(quoted).split(' ').filter(Boolean);
+  const runs = (list: string[]) => {
+    const out = new Set<string>();
+    const n = Math.min(RUN, list.length);
+    for (let i = 0; i + n <= list.length; i++) out.add(list.slice(i, i + n).join(' '));
+    return out;
+  };
+  const wanted = runs(words);
+  for (const [index, segment] of segments.entries()) {
+    if (segment.type !== 'hadith') continue;
+    const own = letterFold(segment.arabic).split(' ').filter(Boolean);
+    const n = Math.min(RUN, words.length);
+    for (let i = 0; i + n <= own.length; i++) if (wanted.has(own.slice(i, i + n).join(' '))) return index;
+  }
+  return null;
+}
+
+/** Whether a ḥadīth segment shows verified English: its own, or the whole ḥadīth behind its toggle. */
+export function hasVerifiedHadith(segment: TranslatedSegment): boolean {
+  return (
+    (segment.english.trim() !== '' && (segment.source === 'sunnah.com' || segment.source === 'hadith-json')) ||
+    Boolean(segment.wholeHadith?.english.trim())
+  );
+}
+
+/**
+ * The label under a segment whose English holds the model's wording of
+ * scripture, in the owner's words: «model's wording of 9:40; verified
+ * translation below».
+ */
+export function modelWordingLabel(marks: readonly ModelWording[]): string {
+  const whole = marks.some((mark) => mark.span === undefined);
+  const named = (list: readonly ModelWording[]) => [...new Set(list.map((mark) => mark.name))].join(', ');
+  const parts: string[] = [];
+  const groups: [ModelWording['where'], string][] = [
+    ['below', 'verified translation below'],
+    ['above', 'verified translation above'],
+    ['none', 'no verified translation of it is shown'],
+  ];
+  for (const [where, tail] of groups) {
+    const list = marks.filter((mark) => mark.where === where);
+    if (list.length > 0) parts.push(`${named(list)}; ${tail}`);
+  }
+  // The label says which words it means by their style, so it does not lean
+  // on colour or on a hover (the tablet has none).
+  return whole
+    ? `Dashed line: this English is the model's and may hold its own wording of ${parts.join('. And of ')}.`
+    : `In italics, dashed underline: the model's wording of ${parts.join('. And of ')}.`;
+}
+
+/** A ḥadīth segment as a label names it: «Riyāḍ aṣ-Ṣāliḥīn 60», «Ṣaḥīḥ al-Bukhārī», or its reference as it stands. */
+function hadithName(segment: TranslatedSegment): string {
+  if (segment.partOf) return segment.partOf;
+  const reference = segment.reference ?? '';
+  const match = /^([a-z-]+):(\d+)$/i.exec(reference);
+  const collection = match ? hadithJsonCollection(match[1]) : undefined;
+  if (!match || !collection) return reference || 'the ḥadīth';
+  return collection.citableNumbers || segment.source === 'sunnah.com' ? `${collection.displayName} ${match[2]}` : collection.displayName;
+}
+
+/** The name of an unidentified quotation: in this kind of sharḥ ((…)) is nearly always a ḥadīth or a report. */
+export const UNIDENTIFIED_QUOTATION = 'a quoted ḥadīth or report';
+
+/** A verse woven into a prose segment, as enrichment found it (121): its span in `text`, and what follows. */
+export interface WovenVerse {
+  start: number;
+  end: number;
+  name: string;
+  where: ModelWording['where'];
+}
+
+/**
+ * The card's segments with `modelWording` set on every segment of the
+ * model's prose whose English renders scripture: the verses enrichment wove
+ * (`woven`, by segment index, with the Arabic their offsets are in), and the
+ * ḥadīth quotations of its Arabic (`quotedSpeechIn`). A quotation whose words
+ * are a ḥadīth segment's of the same card is named after it, with where its
+ * verified English stands; any other is «a quoted ḥadīth or report» with no
+ * verified translation. Nothing a segment arrived with survives: the field is
+ * set here outright, or left off.
+ */
+export function markModelWording(
+  segments: readonly TranslatedSegment[],
+  woven: ReadonlyMap<number, { text: string; verses: readonly WovenVerse[] }> = new Map(),
+): TranslatedSegment[] {
+  return segments.map((segment, index) => {
+    const { modelWording: _ignored, ...plain } = segment;
+    if (segment.type !== 'prose' || (segment.source !== 'model' && segment.source !== 'offline') || segment.english.trim() === '') {
+      return segment.modelWording === undefined ? segment : plain;
+    }
+    const known = woven.get(index);
+    const text = known?.text ?? segment.arabic;
+    const targets: ({ start: number; end: number } & Omit<ModelWording, 'span'>)[] = (known?.verses ?? []).map((verse) => ({
+      start: verse.start,
+      end: verse.end,
+      kind: 'quran',
+      name: verse.name,
+      where: verse.where,
+    }));
+    for (const quote of quotedSpeechIn(text)) {
+      if (targets.some((target) => target.start < quote.end && target.end > quote.start)) continue;
+      const found = hadithQuoted(text.slice(quote.start, quote.end), segments);
+      const verified = found !== null && hasVerifiedHadith(segments[found]);
+      targets.push({
+        ...quote,
+        kind: 'hadith',
+        name: verified ? hadithName(segments[found]) : UNIDENTIFIED_QUOTATION,
+        where: verified ? (found > index ? 'below' : 'above') : 'none',
+      });
+    }
+    if (targets.length === 0) return segment.modelWording === undefined ? segment : plain;
+    targets.sort((a, b) => a.start - b.start);
+    const spans = locateRenderings(text, segment.english, targets);
+    return {
+      ...plain,
+      modelWording: targets.map(({ kind, name, where }, at) => ({ kind, name, where, ...(spans ? { span: spans[at] } : {}) })),
+    };
+  });
+}
+
+/**
+ * Spans moved by text the glossary pass puts into an English (` (gloss)` at
+ * `at`): a span after it moves on, a span around it grows.
+ */
+export function shiftModelWording(marks: readonly ModelWording[] | undefined, at: number, length: number): ModelWording[] | undefined {
+  if (!marks) return marks;
+  return marks.map((mark) => {
+    if (!mark.span) return mark;
+    const { start, end } = mark.span;
+    if (at <= start) return { ...mark, span: { start: start + length, end: end + length } };
+    if (at < end) return { ...mark, span: { start, end: end + length } };
+    return mark;
+  });
+}

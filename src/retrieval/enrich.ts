@@ -19,6 +19,7 @@ import { findShortQuote, shortQuoteIsPart, textMatchIsPart, type ShortQuoteSearc
 import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun';
 import { isVersePart, markedAsQuotation, placeSegments, verseFit, type SegmentPlace } from './verseFit';
 import { mushafWords } from '../lib/arabic';
+import { markModelWording, type WovenVerse } from './modelWording';
 
 // Replaces the model's placeholder for scripture with the authoritative text.
 //
@@ -352,6 +353,8 @@ export async function enrichSegments(
 ): Promise<TranslatedSegment[]> {
   const enriched: TranslatedSegment[] = [];
   const known = deps.knownVerses ?? [];
+  /** The prose segments a marked verse is woven into (121), by index in `enriched`. */
+  const woven = new Map<number, { text: string; verses: WovenVerse[] }>();
 
   // Each segment's place in the selection: a verse segment is given the
   // detected verse under its own words (FOUND_ISSUES 119), and a detected
@@ -429,6 +432,9 @@ export async function enrichSegments(
       // words is named nowhere, since nothing shows it was quoted.
       const verses: TranslatedSegment[] = [];
       const unretrieved: string[] = [];
+      // Each verse's place in the prose, for the marking of the model's
+      // wording of it (FOUND_ISSUES 133), and what follows it on the card.
+      const wovenHere: WovenVerse[] = [];
       for (const verse of held) {
         const shown = await enrichQuran(
           { type: 'quran', arabic: sourceText.slice(verse.start, verse.end), english: '', reference: verse.reference },
@@ -441,8 +447,15 @@ export async function enrichSegments(
           unretrieved.push(verse.reference);
         }
         verses.push(...verified.map((entry) => ({ ...entry, note: joinNotes(QURAN_QUOTED_ABOVE, entry.note) })));
+        wovenHere.push({
+          start: verse.start - place.start,
+          end: verse.end - place.start,
+          name: verified.length > 0 ? verified.map((entry) => entry.reference ?? '').join(', ') : verse.reference,
+          where: verified.length > 0 ? 'below' : 'none',
+        });
       }
       const followed = verses.map((entry) => entry.reference ?? '');
+      woven.set(enriched.length, { text: sourceText.slice(place.start, place.end), verses: wovenHere });
       enriched.push({
         ...prose,
         note: joinNotes(
@@ -455,7 +468,10 @@ export async function enrichSegments(
     }
   }
 
-  return enriched;
+  // The model's own English for scripture left in its prose, marked as the
+  // model's (FOUND_ISSUES 133): the verses woven above, and the ḥadīth the
+  // commentary quotes between the book's quotation marks.
+  return markModelWording(enriched, woven);
 }
 
 /**

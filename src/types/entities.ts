@@ -80,7 +80,22 @@ export interface PlacedVerse {
   ambiguous: boolean;
 }
 
-export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
+/** The model's wording of one verse or ḥadīth inside a prose segment's English (FOUND_ISSUES 133). */
+export interface ModelWording {
+  kind: 'quran' | 'hadith';
+  /** What it renders, as the label names it: «9:40», «Riyāḍ aṣ-Ṣāliḥīn 60», «a quoted ḥadīth or report». */
+  name: string;
+  /** Where on the card its verified translation is: after this segment, before it, or nowhere. */
+  where: 'below' | 'above' | 'none';
+  /**
+   * The rendering's offsets in the segment's `english`, end exclusive. Absent
+   * where it could not be found reliably: the whole English is then marked as
+   * the model's and as possibly holding it.
+   */
+  span?: { start: number; end: number };
+}
+
+export type SegmentType ='quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {
   type: SegmentType;
@@ -129,6 +144,15 @@ export interface TranslatedSegment {
    * English: `english` stays empty. Never a model's.
    */
   wholeVerse?: { arabic: string; english: string; translationName: string };
+  /**
+   * On a segment of the model's prose (or the on-device model's) whose
+   * English renders scripture the commentary quotes: a verse woven into it
+   * (121) or a ḥadīth's words between the book's quotation marks. The card
+   * marks those words as the model's (FOUND_ISSUES 133), so they are never
+   * read as the verse's or the ḥadīth's translation. Set by the app
+   * (retrieval/modelWording.ts), never by a model.
+   */
+  modelWording?: ModelWording[];
   /**
    * Beside `partOf`, and only there: the published, verified English of the
    * WHOLE ḥadīth the part was found in, kept for the card's "Show the full

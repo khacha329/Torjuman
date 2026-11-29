@@ -273,6 +273,18 @@ before):
   does not quote. A verse shown after the prose that quotes it is the whole
   verse in the muṣḥaf's text and keeps its English. The same on device. The
   owner's order of 2026-11-29 (FOUND_ISSUES 132).
+- **The model's wording of scripture is marked as the model's.** Where a
+  verse woven into commentary (121) or a ḥadīth the commentary quotes between
+  ((…)) or «…» stays in the model's prose, its English is the model's. The
+  card marks it: the rendering itself in italics with a dashed underline
+  where it can be found (the n-th quotation of the English for the n-th of
+  the Arabic, when both hold as many), otherwise the whole English with a
+  dashed line beside it; and a label under it, «In italics, dashed
+  underline: the model's wording of 9:40; verified translation below.»
+  (`retrieval/modelWording.ts`, `modelWording` on the segment). Nothing is
+  asked of the model for it. A ḥadīth is named only when its words are a
+  verified ḥadīth segment's on the same card. The owner's order of
+  2026-11-29 (FOUND_ISSUES 133).
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was

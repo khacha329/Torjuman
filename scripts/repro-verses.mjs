@@ -39,6 +39,12 @@
 //        `wholeVerse`); one whose words hold every word of its verse still
 //        shows the verse's English, as before. The whole and part counts
 //        are printed (before 132 every verse segment was whole).
+//   133  every prose segment that holds a verse woven into it (121's note),
+//        and every one whose Arabic quotes a ḥadīth between ((…)) or «…»
+//        (this file's own test: four words in a row of a matn the book
+//        prints), carries a mark of the model's wording of it; and no
+//        segment that is not the model's prose carries one. How many are
+//        marked by an exact span and how many as a whole is printed.
 //
 // The record of the verse segments before the fixes (which were right, wrong
 // or unavailable) is local-data/results/verse-baseline.json, written from the
@@ -53,7 +59,7 @@ import { readBookFile } from './repro-lib.mjs';
  * commit that fixes it, so each fails on the commit before. The others are
  * measured and printed, not asserted.
  */
-const ASSERTED = new Set(['119', '120', '121', '122', '132']);
+const ASSERTED = new Set(['119', '120', '121', '122', '132', '133']);
 
 /**
  * Segments that showed the verse under them before 119, by phase 1's measure,
@@ -65,6 +71,22 @@ const EXPLAINED = new Map([
 
 /** This file's own part: a verse of which the words hold at most this share. */
 const PART_AT_MOST = 0.7;
+
+/** A text that was UTF-8 read as windows-1252, as it was sent; the text unchanged where it is not one. */
+const CP1252 = new TextDecoder('windows-1252');
+const BYTE_OF = new Map(Array.from({ length: 256 }, (_, byte) => [CP1252.decode(new Uint8Array([byte])), byte]));
+function asRecorded(text) {
+  const bytes = [];
+  for (const c of text) {
+    if (!BYTE_OF.has(c)) return text;
+    bytes.push(BYTE_OF.get(c));
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+  } catch {
+    return text;
+  }
+}
 
 const WORD = /[\u0621-\u064A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0671]+/g;
 
@@ -214,8 +236,17 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
   const provider = new GeminiProvider();
   const files = readdirSync(outDir).filter((f) => /^cmp-.*\.json$/.test(f) && !f.endsWith('.raw.json')).sort();
 
-  const failures = { 119: [], 120: [], 121: [], 122: [], 132: [] };
+  const failures = { 119: [], 120: [], 121: [], 122: [], 132: [], 133: [] };
   const parts = { whole: 0, part: 0, ownPart: 0, ownWhole: 0 };
+  const wording = { verses: { span: 0, whole: 0 }, hadith: { span: 0, whole: 0 }, hadithNamed: { onTheCard: 0, unidentified: 0 } };
+  const wovenRows = [];
+  // The book's matn blocks, as runs of four folded words (133's own test).
+  const matnRuns = new Set();
+  for (const block of book.blocks) {
+    if (block.type !== 'hadith_matn') continue;
+    const w = letterFold(block.text).split(' ').filter(Boolean);
+    for (let k = 0; k + 4 <= w.length; k++) matnRuns.add(w.slice(k, k + 4).join(' '));
+  }
   const tally = { right: {}, wrong: {}, wrongFromList: {}, unavailable: {} };
   const rows = [];
   const count = (group, outcome) => { tally[group][outcome] = (tally[group][outcome] ?? 0) + 1; };
@@ -227,6 +258,11 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
   for (const file of files) {
     const saved = JSON.parse(readFileSync(join(outDir, file), 'utf8'));
     const raw = JSON.parse(readFileSync(join(outDir, file.replace('.json', '.raw.json')), 'utf8'))[0];
+    // The recorded reply is UTF-8 read as windows-1252 (every one of the 290
+    // files decodes back cleanly): the model's English came back as «â€”»
+    // for «—». Only its Arabic was read until 133, which is rebuilt from the
+    // passage's pieces; 133 reads its English and its quotation marks.
+    raw.response = asRecorded(raw.response);
     const card = saved.result.card;
     const cardId = saved.case.card;
     const text = card.sourceText;
@@ -361,6 +397,35 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
         if (s.english !== `EN(${s.reference})` || s.partOf !== undefined) failures[132].push(`${where}: quoted whole, and does not show the verse's English`);
       }
     }
+    // ---- 133: the model's English for scripture left in its prose is marked.
+    whole.forEach((s, i) => {
+      const where = `${cardId} segment ${i}`;
+      const marks = s.modelWording ?? [];
+      if (marks.length > 0 && s.type !== 'prose') failures[133].push(`${where}: a ${s.type} segment carries model-wording marks`);
+      if (s.type !== 'prose' || !(s.english ?? '').trim()) return;
+      const spanned = marks.length > 0 && marks.every((mark) => mark.span);
+      const tally133 = (key) => { wording[key][spanned ? 'span' : 'whole']++; };
+      if (/This passage quotes Qurʾān/.test(s.note ?? '')) {
+        tally133('verses');
+        if (!marks.some((mark) => mark.kind === 'quran')) failures[133].push(`${where}: a verse woven into the model's prose, its English not marked as the model's`);
+        else wovenRows.push({ card: cardId, segment: i, spanned, marks, english: s.english, spans: spanned ? marks.map((mark) => s.english.slice(mark.span.start, mark.span.end)) : [] });
+      }
+      // This file's own test of a ḥadīth quoted in the prose: four words in a
+      // row of a run between ((…)) or «…» are words of a matn the book prints.
+      const quoted = [...s.arabic.matchAll(/\(\(([^()]+)\)\)|«([^«»]+)»/g)].map((m) => m[1] ?? m[2]).filter((q) => {
+        const w = letterFold(q).split(' ').filter(Boolean);
+        for (let k = 0; k + 4 <= w.length; k++) if (matnRuns.has(w.slice(k, k + 4).join(' '))) return true;
+        return false;
+      });
+      if (quoted.length > 0) {
+        tally133('hadith');
+        if (!marks.some((mark) => mark.kind === 'hadith')) failures[133].push(`${where}: a ḥadīth quoted in the model's prose, its English not marked as the model's`);
+        else {
+          for (const mark of marks.filter((m) => m.kind === 'hadith')) wording.hadithNamed[mark.where === 'none' ? 'unidentified' : 'onTheCard']++;
+          wovenRows.push({ card: cardId, segment: i, spanned, marks, english: s.english, spans: spanned ? marks.map((mark) => s.english.slice(mark.span.start, mark.span.end)) : [] });
+        }
+      }
+    });
     for (const verse of placed) {
       const standsOn = segments.some((s, i) => s.type === 'quran' && spanOf(records[i])[0] < verse.end && spanOf(records[i])[1] > verse.start);
       if (standsOn) continue;
@@ -380,10 +445,11 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
     wordsBeyondTheVerseSplitOff: { segments: splitOff, words: splitOffWords },
     cardsWithCoverageUnderOne: coverageBelowOne,
     versesShown: parts,
+    modelWordingMarked: wording,
     markedVersesInProse: { shown: markedShown, left: markedLeft, proseSegmentsNoted: proseNoted, versesInsertedAfterThem: insertedAfterProse, proseSegmentsThatBecameVerses: proseBecameVerse }, unmarkedPhrasesLeft: unmarkedLeft,
     failures: Object.fromEntries(Object.entries(failures).map(([issue, list]) => [issue, list.length])),
   };
-  writeFileSync(join(dataDir, 'results', 'verse-check.json'), JSON.stringify({ summary, failures, rows }, null, 1));
+  writeFileSync(join(dataDir, 'results', 'verse-check.json'), JSON.stringify({ summary, failures, rows, wovenRows }, null, 1));
   console.log(JSON.stringify(summary, null, 1));
   for (const [issue, list] of Object.entries(failures)) {
     for (const line of list.slice(0, 8)) console.log(`${ASSERTED.has(issue) ? 'FAIL' : 'open'} ${issue}  ${line}`);

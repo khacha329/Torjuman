@@ -3,6 +3,7 @@ import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
 import { renderTakhrij } from '../../lib/takhrij';
 import { hadithPartNote, versePartNote } from '../../retrieval/enrich';
 import { isVersePart, verseFit } from '../../retrieval/verseFit';
+import { markModelWording } from '../../retrieval/modelWording';
 
 // Splitting a selection into pieces BEFORE any model sees it.
 //
@@ -594,5 +595,8 @@ export function applyProseTranslations(
     };
   }
 
-  return segments;
+  // A ḥadīth the commentary quotes between the book's quotation marks is in
+  // the prose the on-device model translated: its English is marked as the
+  // model's (FOUND_ISSUES 133). Verses never are: detection cuts them out.
+  return markModelWording(segments);
 }

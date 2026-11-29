@@ -4133,3 +4133,124 @@ the bottom sheet, with the real fonts. An on-device card: V runs the cut,
 no check draws one. The owner's own cards are not re-enriched by this
 (cards keep what they stored); what a retranslation would show was measured
 on the Gemini replays only.
+
+## 133. The model's English for a verse or ḥadīth left in its prose is not marked as the model's (2026-11-29, the owner's order; measured)
+
+**Fixed on `claude/verse-fragments`** (commit "133."), on the card path and
+on device; checked by V, P (`model-wording`) and `npm run repro:compare --
+verses`. The owner's order of 2026-11-29: "A verse woven into the commentary
+(121): the model's own English rendering stays inside the prose. Mark it
+visibly as the model's rendering: a distinct style on those words plus a
+label such as "model's wording of 9:40; verified translation below", so it
+can't be mistaken for the verse's translation. Apply the same to ḥadīth
+wording woven into prose, if that case exists. Never present model text for
+scripture without that marking."
+
+**What happened.** Since 121 a marked verse woven into the model's prose
+keeps the model's English, with a note on the segment, and the verse's
+verified segments after it; nothing on the English itself said which words
+were the model's rendering of the verse. And ḥadīth wording woven into prose
+does exist, more often than verses: this sharḥ quotes the ḥadīth it explains
+between ((…)) (and «…»), and those words stay in the model's prose.
+Measured (four words in a row of a quoted run found in a matn block the book
+prints): on the 181 Gemini replays, 52 such runs in 51 prose segments of 36
+cards (115 quoted runs of four words or more in all; read by hand, nearly
+all are ḥadīth or reports: «خير الأسماء ما حمد وعبد» and a condolence
+formula are the exceptions seen); on the owner's own 181 Claude cards, 33
+runs in 32 segments of 27 cards (72 in all). On device the cut takes verses
+out of the prose but not a ḥadīth the commentary quotes, so the on-device
+model translates those too.
+
+**Where the rendering is** (retrieval/modelWording.ts). No prompt change
+(Q is identical): measured on these cards, the model carries the book's
+brackets and quotation marks into its English in order («(وَتُوبُوا إِلَى
+اللَّهِ جَمِيعاً)» → «(And turn to Allah in repentance, all of you)»). So the
+quotations of the Arabic and of the English are listed (three words or
+more; not a citation with digits, not a gloss after an Arabic word, not
+square brackets; Shamela's «) … )» read as a pair), and only where the two
+lists are equally long, the target lies in one of the Arabic quotations and
+the English one is within half to five times its words is the n-th English
+quotation taken as the n-th Arabic one's rendering. Otherwise nothing is
+guessed: the whole English of the segment is marked.
+
+| on the 181 Gemini replays | exact span | whole segment |
+| --- | --- | --- |
+| prose segments with a woven verse (all 23) | 11 | 12 |
+| prose segments quoting a ḥadīth of the book (51) | 35 | 16 |
+
+Of the 12 whole-segment verse cases, 6 are prose whose English leaves the
+verse out altogether (it ends «as Allah said:»), 3 render it with no
+brackets, 3 have quotations the two sides do not count alike. On the owner's
+cards (ḥadīth only: a stored card does not record which verses enrichment
+wove): 32 segments, 25 exact, 7 whole. Every one of the 46 exact spans on
+the Gemini replays was read by hand against its Arabic: each is the
+rendering of the verse or ḥadīth it names; none is wrong. (Imām Aḥmad's
+words on wiping over khuffs and a Companions' report are among the
+"ḥadīth": the label says «a quoted ḥadīth or report».)
+
+**What the card shows.** An exact span is in italics with a dashed
+underline; a whole segment's English has a dashed line down its left side
+and is in italics. Under the English, a label that names the style, so
+neither colour nor hover is needed: «In italics, dashed underline: the
+model's wording of 9:40; verified translation below.», or «Dashed line: this
+English is the model's and may hold its own wording of 9:40; verified
+translation below.» ("may": in six of the twelve the model left the verse
+out). The marked words are `aria-describedby` the label. A ḥadīth quotation
+whose words are a ḥadīth segment's of the same card with verified English
+(its own or behind "Show the full ḥadīth") is named after it, «verified
+translation above» or «below» by where that segment stands; any other is
+«the model's wording of a quoted ḥadīth or report; no verified translation of
+it is shown.» No search is made for it (no ḥadīth is looked up that was not
+before), so the label does not claim one was. In the harness no ḥadīth
+collection is imported, so all 54 ḥadīth marks there are of the second kind;
+15 of the quoted runs are words of a ḥadīth segment of their own card, and
+are named where that segment's English is verified (with Riyāḍ imported;
+not run here).
+
+**Stored.** `modelWording` on the prose segment (`ModelWording`: kind, name,
+where, and the span in `english` where found), set by `markModelWording`
+only, at the end of `enrichSegments` and in `applyProseTranslations` on
+device; a model's segment is built field by field and cannot carry it, and
+`markModelWording` drops one any segment arrived with. The glossary pass,
+which writes into the English after enrichment, moves the spans with the
+text and widens one it writes into (`shiftModelWording`). The card checks a
+span still lies in the English, in order, before drawing it, and marks the
+whole English otherwise, never nothing. As 128 and 132: no cache key,
+prompt or schema change; cards made before have no marks until retranslated.
+
+**Not fixed, on purpose.** The unmarked verse phrases 121 left alone (89 on
+these cards, mostly four or five words and often not quotations) stay
+unmarked, as 121 decided: marking them would label commentary as scripture.
+A verse or ḥadīth quoted with no quotation marks at all and not detected is
+not found.
+
+**The harness.** The recorded Gemini replies are UTF-8 read as
+windows-1252 (all 290 decode back cleanly): the verse check now decodes
+them before replaying. Until now it read only the Arabic, which is rebuilt
+from the passage's pieces; 119–132's counts are unchanged by it.
+
+**The checks.** V: 1,202 (1,191 before): a bracketed woven verse marked by
+its span and named, its label word for word; the same verse unbracketed
+marked whole; a woven verse that could not be fetched; a ḥadīth quoted in
+the prose named after a verified ḥadīth segment of the card, and one found
+in none; marks a segment arrived with dropped; the quotation lists
+(citations, glosses, square brackets, Shamela's «) … )»); counts that differ
+locating nothing; the glossary shift; on device. The verse check asserts 133
+(every prose segment with a woven verse, and every one quoting a matn of the
+book, carries a mark; no other segment does) and prints the exact and whole
+counts. P: a new scenario `model-wording`, recorded with this commit (61
+scenarios; the other 60 byte-identical, no request changed): the stored
+marks, the marked English in italics with a dashed line, described by its
+label, and the verse's verified English after it. Q identical (no prompt or
+request change). H 307/307, S 51/51, R 90/90, typecheck and layers clean.
+U: 175 of 358 files match the manifest, the same six HTML captures differ
+(98); U seeds no card with a mark, and an unmarked segment's markup is
+unchanged.
+
+**Not verified.** The tablet: the italic dashed span and the dashed line
+beside a whole segment, and whether the label reads clearly at 11 px, in
+both layouts. A card whose exact span is drawn (P draws a whole-segment
+mark; an exact span is checked on the segment, V, and read on the replays,
+not drawn in a check). A ḥadīth named after a verified segment on a real
+card (the harness imports no collection). An on-device card (V runs
+`applyProseTranslations`).

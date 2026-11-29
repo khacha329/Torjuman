@@ -88,6 +88,7 @@
 
 import { DISPLAY_MARK_CLASS, letterFold } from '../lib/arabic';
 import type { GlossAdded, GlossaryEntry, GlossaryFlag, TranslatedSegment } from '../types';
+import { shiftModelWording } from '../retrieval/modelWording';
 
 /** What the pass returns: the card's segments, and what it did to them. */
 export interface GlossaryPassResult {
@@ -681,14 +682,18 @@ export function applyGlossary(
   for (const [index, list] of [...bySegment].sort((a, b) => a[0] - b[0])) {
     list.sort((a, b) => a.at - b.at);
     let english = segments[index].english;
+    let wording = segments[index].modelWording;
     let shift = 0;
     for (const insertion of list) {
       const at = insertion.at + shift;
       english = english.slice(0, at) + insertion.text + english.slice(at);
+      // The model's wording of scripture marked in this English (FOUND_ISSUES
+      // 133) moves with the text, or takes in a gloss added inside it.
+      wording = shiftModelWording(wording, at, insertion.text.length);
       added.push({ segment: index, at, text: insertion.text, arabic: insertion.arabic });
       shift += insertion.text.length;
     }
-    out[index] = { ...segments[index], english };
+    out[index] = { ...segments[index], english, ...(wording ? { modelWording: wording } : {}) };
   }
 
   // (b) Read from the English as it now stands, so that a second run over

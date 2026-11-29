@@ -563,3 +563,27 @@ so.
   and a new optional `wholeVerse`; no cache key, schema or prompt change;
   cards made before keep the whole verse's English until retranslated; the
   filter and "Copy English" leave the hidden verse out.
+- **133. Where the model's wording of scripture is in its English.** Found
+  only by the quotation marks the model carries over from the book, matched
+  in order when the Arabic and the English hold as many quotations (three
+  words or more; citations, glosses after Arabic words and square brackets
+  aside); anything else marks the whole English of the segment. No prompt
+  change. On the 181 cards: verses 11 exact, 12 whole of 23; ḥadīth 35 exact,
+  16 whole of 51; every exact span read right by hand (FOUND_ISSUES 133).
+- **133. The style and the label.** An exact span: italics and a dashed
+  underline; a whole segment: italics and a dashed line down its left. The
+  label under the English names the style and the scripture: «In italics,
+  dashed underline: the model's wording of 9:40; verified translation
+  below.» / «Dashed line: this English is the model's and may hold its own
+  wording of 9:40; verified translation below.» The 121 note on the segment
+  stays.
+- **133. Ḥadīth wording in prose.** It exists (52 runs in 51 segments of the
+  Gemini cards, 33 in 32 of the owner's). A run between ((…)) or «…» of three
+  words or more in a prose segment is marked as the model's wording. Named
+  after a ḥadīth segment of the same card whose words it is and whose English
+  is verified, with «verified translation above/below»; otherwise «a quoted
+  ḥadīth or report; no verified translation of it is shown». No new lookup
+  is made for it, and no verified ḥadīth segment is added (121 adds verses;
+  that is not asked here). The same on device, where these quotations reach
+  the on-device model.
+- **133. Left as 121 decided:** unmarked verse phrases in prose get no mark.
