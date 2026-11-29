@@ -3087,6 +3087,37 @@ say in the note that a passage of several verses is not looked up.
 
 ## 121. A verse the app detected but the model did not mark stays model-translated prose (2026-11-28, measured)
 
+**Fixed on `claude/repro-harness`** (commit "121."), in part, as decided
+(DECISIONS, 2026-11-29); checked by V and by `npm run repro:compare --
+verses`.
+
+How. `enrichSegments` now also looks at the verses detected in the selection
+that no verse segment stands on. One that the book marks as a quotation
+(bracketed at both ends, or vocalised, half its letters or more carrying a
+mark: `markedAsQuotation`) and that lies in a segment of the model's prose
+is shown: where the prose is the quotation and at most 4 other words (a
+lead-in, a citation), the segment becomes a verse segment through 119's path
+and the model's English goes; where it is woven into longer commentary, the
+model's English cannot be cut at the verse's words, so the prose stays as it
+is with a note («This passage quotes Qurʾān X; its verified English follows.
+The English here is the model's, which renders the verse as part of the
+sentence.») and the verse's verified segments follow it («Quoted in the
+passage above…»). One that cannot be fetched adds nothing; the note says its
+English could not be retrieved.
+
+**Not fixed, on purpose: the unmarked phrases.** A detection that the book
+does not mark stays the model's prose with no note. On the 181 cards they are
+89 detections in prose, ḥadīth or poetry under no verse segment (phase 1
+counted 80 in prose alone, 365 words), nearly all four or five words,
+detection's floor, and many not quotations at all: «كلمة الله هي العليا»
+eight times is a ḥadīth's wording; «رضي الله عنه- ما» matched 58:22.
+Showing a verse's English beside them would label commentary as scripture.
+
+Measured with the verse check: every marked detection under no verse
+segment, 26 of them, is now shown verified on its card: 23 prose segments
+carry the note with 32 verified verse segments after them (a range shown
+verse by verse), and one prose segment became a verse segment.
+
 Found with 119. Not a regression: the app has never supplied a verse segment
 on its own on the cloud path. Recorded, not fixed.
 

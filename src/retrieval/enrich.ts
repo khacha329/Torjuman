@@ -17,7 +17,8 @@ import {
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
 import { findShortQuote, shortQuoteIsPart, textMatchIsPart, type ShortQuoteSearch } from './hadithShortQuote';
 import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun';
-import { placeSegments, verseFit, type SegmentPlace } from './verseFit';
+import { markedAsQuotation, placeSegments, verseFit, type SegmentPlace } from './verseFit';
+import { mushafWords } from '../lib/arabic';
 
 // Replaces the model's placeholder for scripture with the authoritative text.
 //
@@ -273,21 +274,50 @@ export function hadithAmbiguousNote(candidates: readonly string[]): string {
   return `This text matches more than one ḥadīth ${where}, so none is shown. A model-generated translation is deliberately not substituted.`;
 }
 
+/**
+ * The note on a segment of the model's prose that quotes a verse it did not
+ * mark (FOUND_ISSUES 121), where the verse's verified English follows it.
+ */
+export function quranInProseNote(references: readonly string[]): string {
+  return `This passage quotes Qurʾān ${references.join(', ')}; its verified English follows. The English here is the model's, which renders the verse as part of the sentence.`;
+}
+
+/** The same, where the verse's English could not be retrieved. */
+export function quranInProseUnavailableNote(references: readonly string[]): string {
+  return `This passage quotes Qurʾān ${references.join(', ')}; its verified English could not be retrieved. The English here is the model's, which renders the verse as part of the sentence.`;
+}
+
+/** The note on a verse shown after the prose that quotes it. */
+export const QURAN_QUOTED_ABOVE = 'Quoted in the passage above, whose English is the model’s; this is the verse’s verified English.';
+
+/**
+ * At most this many words of a prose segment beside a marked verse, and the
+ * segment is that verse quoted, not commentary around it (a lead-in «قال
+ * تعالى:» and a citation «(البقرة: ٢٥٥)»): it becomes a verse segment.
+ */
+export const VERSE_ALONE_OTHERS = 4;
+
 export async function enrichSegments(
   segments: TranslatedSegment[],
   deps: EnrichDeps,
 ): Promise<TranslatedSegment[]> {
   const enriched: TranslatedSegment[] = [];
+  const known = deps.knownVerses ?? [];
 
-  // Each segment's place in the selection, for its verse segments: a verse
-  // segment is given the detected verse under its own words (FOUND_ISSUES
-  // 119). Until 119 it was given the next of a list of detected references,
-  // in order, which put 65 verses of the comparison's 181 cards on the wrong
-  // words.
+  // Each segment's place in the selection: a verse segment is given the
+  // detected verse under its own words (FOUND_ISSUES 119), and a detected
+  // verse no verse segment stands on is found in the prose that holds it
+  // (121). Until 119 a verse segment was given the next of a list of
+  // detected references, in order, which put 65 verses of the comparison's
+  // 181 cards on the wrong words.
   const places =
-    deps.sourceText !== undefined && segments.some((segment) => segment.type === 'quran')
+    deps.sourceText !== undefined && (known.length > 0 || segments.some((segment) => segment.type === 'quran'))
       ? placeSegments(deps.sourceText, segments)
       : segments.map(() => null);
+  const overlap = (verse: PlacedVerse, place: SegmentPlace | null) =>
+    place ? Math.max(0, Math.min(verse.end, place.end) - Math.max(verse.start, place.start)) : 0;
+  const standsOn = (verse: PlacedVerse) =>
+    segments.some((segment, index) => segment.type === 'quran' && overlap(verse, places[index]) > 0);
 
   for (const [index, segment] of segments.entries()) {
     if (segment.type === 'quran') {
@@ -299,7 +329,73 @@ export async function enrichSegments(
       // the model already produced one. That is the point of the table: the
       // same thirty phrases come out identically on this path and on the
       // offline one, in the wording the user will read aloud.
-      enriched.push(applyTakhrijTable({ ...segment, source: 'model' }));
+      const prose = applyTakhrijTable({ ...segment, source: 'model' });
+      const place = places[index];
+      // FOUND_ISSUES 121: a verse the app detected, marked in the book as a
+      // quotation (bracketed or vocalised), that the model left in this prose
+      // and no verse segment stands on. Unmarked detections stay as they
+      // are: on the comparison's cards they are 4- and 5-word phrases woven
+      // into the commentary, and many are not quotations at all («كلمة الله
+      // هي العليا» is a ḥadīth's words).
+      const held =
+        segment.type === 'prose' && place && deps.sourceText !== undefined
+          ? known.filter(
+              (verse) =>
+                !standsOn(verse) &&
+                overlap(verse, place) > 0 &&
+                // The segment that holds most of the verse is the one it is shown with.
+                places.every((other) => overlap(verse, other) <= overlap(verse, place)) &&
+                markedAsQuotation(deps.sourceText!, verse.start, verse.end),
+            )
+          : [];
+      if (held.length === 0 || !place) {
+        enriched.push(prose);
+        continue;
+      }
+      const sourceText = deps.sourceText!;
+      const inside = (from: number, to: number) =>
+        mushafWords(sourceText.slice(place.start, place.end)).filter(
+          (word) => word.start + place.start < to && word.end + place.start > from,
+        ).length;
+      const total = inside(place.start, place.end);
+      const quoted = held.reduce((sum, verse) => sum + inside(verse.start, verse.end), 0);
+      if (total - quoted <= VERSE_ALONE_OTHERS) {
+        // The segment is the quotation: a verse segment, through the same
+        // path as one the model marked, so the model's English goes.
+        enriched.push(
+          ...(await enrichQuran(
+            { ...segment, type: 'quran', english: '', reference: undefined },
+            place,
+            deps,
+          )),
+        );
+        continue;
+      }
+      // Woven into commentary: the model's English cannot be cut at the
+      // verse's words, so it stays, and the verse's verified English follows
+      // the segment, with notes on both saying which is which.
+      const verses: TranslatedSegment[] = [];
+      for (const verse of held) {
+        const shown = await enrichQuran(
+          { type: 'quran', arabic: sourceText.slice(verse.start, verse.end), english: '', reference: verse.reference },
+          { start: verse.start, end: verse.end },
+          { ...deps, knownVerses: [verse] },
+        );
+        verses.push(
+          ...shown
+            .filter((entry) => entry.source === 'quran.com')
+            .map((entry) => ({ ...entry, note: joinNotes(QURAN_QUOTED_ABOVE, entry.note) })),
+        );
+      }
+      const references = held.map((verse) => verse.reference);
+      enriched.push({
+        ...prose,
+        note: joinNotes(
+          prose.note,
+          verses.length > 0 ? quranInProseNote(references) : quranInProseUnavailableNote(references),
+        ),
+      });
+      enriched.push(...verses);
     }
   }
 

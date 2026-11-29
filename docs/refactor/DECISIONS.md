@@ -493,6 +493,14 @@ object**; each is recorded here with what it decided.
   not be retrieved" note, rather than English under some of its words and
   none, unexplained, under the rest (phase 1 had proposed cutting the words
   at each verse; it is not needed for this and was not done).
+- **121. A verse left in the model's prose.** Only a detection the book
+  marks as a quotation (bracketed, or vocalised: half its letters or more
+  marked) is acted on. The prose that is the quotation and at most 4 other
+  words becomes a verse segment. Woven into longer commentary, the prose and
+  its model English stay, with a note saying so, and the verse's verified
+  segments are inserted after it, with the muṣḥaf's text. The unmarked
+  phrases, mostly 4–5 words and often not quotations, are left as they are,
+  with no note.
 - **Open for the owner: part of a verse.** A verse segment that quotes part
   of a verse shows the whole verse's verified English, as before. 115 decided
   the opposite for part of a ḥadīth. Whether verses should follow it is his

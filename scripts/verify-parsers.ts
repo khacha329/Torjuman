@@ -6743,7 +6743,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // prints them (plene alefs, its own vowels, its own brackets). The
   // comparison's 181 cards are checked the same way over the owner's book by
   // `npm run repro:compare -- verses`, which stays in local-data/.
-  const { enrichSegments, quranMismatchNote, QURAN_UNAVAILABLE } = await import('../src/retrieval/enrich');
+  const { enrichSegments, quranMismatchNote, quranInProseNote, quranInProseUnavailableNote, QURAN_QUOTED_ABOVE, QURAN_UNAVAILABLE } = await import('../src/retrieval/enrich');
   const { placeSegments, verseFit } = await import('../src/retrieval/verseFit');
   const { versesInSelection } = await import('../src/quran/entityService');
   const { mushafWords } = await import('../src/lib/arabic');
@@ -6797,12 +6797,14 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
     depsFor(text, placed),
   );
-  check('a verse the model skipped does not move the next one onto its reference', shown(skipped), [['3:200', 'English of 3:200', 'quran.com']]);
+  // (2:286, which the model left in its prose, is shown verified after that
+  // prose since FOUND_ISSUES 121: it is bracketed, a marked quotation.)
+  check('a verse the model skipped does not move the next one onto its reference', shown(skipped), [['2:286', 'English of 2:286', 'quran.com'], ['3:200', 'English of 3:200', 'quran.com']]);
   const misnamed = await enrichSegments(
     [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:199')],
     depsFor(text, placed),
   );
-  check('  the verse detected under the words beats the model’s wrong reference', shown(misnamed), [['3:200', 'English of 3:200', 'quran.com']]);
+  check('  the verse detected under the words beats the model’s wrong reference', shown(misnamed).slice(1), [['3:200', 'English of 3:200', 'quran.com']]);
 
   // A verse segment over commentary: nothing detected there, and the
   // model's reference is not these words. No English, and a note saying the
@@ -6836,7 +6838,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const [offline] = await enrichSegments(
     [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
     depsFor(text, placed, ['3:200']),
-  ).then((segments) => segments.filter((s) => s.type === 'quran'));
+  ).then((segments) => segments.filter((s) => s.type === 'quran' && s.reference === '3:200'));
   check('a verse that cannot be fetched still says it could not be retrieved',
     [offline.reference, offline.english, offline.note], ['3:200', '', QURAN_UNAVAILABLE]);
 
@@ -6902,6 +6904,41 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const [missing] = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced, ['112:2']));
   check('a range with a verse that cannot be fetched is not shown in part: the Arabic and the old note',
     [missing.reference, missing.english, missing.note], ['112:1-112:2', '', QURAN_UNAVAILABLE]);
+
+  // ---- 121: a marked verse the model left in its prose.
+  const woven = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
+    depsFor(text, placed),
+  );
+  check('a marked verse woven into the model’s prose keeps the prose and its English, and gains a note',
+    [woven[0].type, woven[0].english, woven[0].note], ['prose', 'Model English.', quranInProseNote(['2:286'])]);
+  check('  the verse’s verified English follows it, said to be the verse quoted above',
+    [woven[1].type, woven[1].reference, woven[1].english, woven[1].note?.startsWith(QURAN_QUOTED_ABOVE)], ['quran', '2:286', 'English of 2:286', true]);
+  const unmarked = `${lead}لا يكلف الله نفسا إلا وسعها${middle}`;
+  const unmarkedBlocks = [{ id: 'v121:0', order: 0, type: 'body', text: unmarked }] as never[];
+  const unmarkedPlaced = versesInSelection(
+    detectEntities('v121', unmarkedBlocks, { quran, hadithCollection: null }),
+    unmarkedBlocks,
+    { startOffset: 0, endOffset: unmarked.length, sourceText: unmarked },
+  );
+  check('a detected verse unbracketed and unvowelled in the prose is a phrase of it: detected',
+    unmarkedPlaced.map((v) => v.reference), ['2:286']);
+  check('  and left as the model’s prose, no note, nothing added',
+    (await enrichSegments([prose(unmarked)], depsFor(unmarked, unmarkedPlaced))).map((s) => [s.type, s.english, s.note ?? null]),
+    [['prose', 'Model English.', null]]);
+  const alone = `قال تعالى: (${A})`;
+  const aloneBlocks = [{ id: 'v121:1', order: 0, type: 'body', text: alone }] as never[];
+  const alonePlaced = versesInSelection(
+    detectEntities('v121', aloneBlocks, { quran, hadithCollection: null }),
+    aloneBlocks,
+    { startOffset: 0, endOffset: alone.length, sourceText: alone },
+  );
+  check('a prose segment that is a marked verse with a lead-in becomes that verse, the model’s English gone',
+    (await enrichSegments([prose(alone)], depsFor(alone, alonePlaced))).map((s) => [s.type, s.reference ?? null, s.english]),
+    [['quran', '2:286', 'English of 2:286']]);
+  const notFetched = await enrichSegments([prose(`${lead}(${A})${middle}`)], depsFor(text, placed, ['2:286']));
+  check('  a woven verse that cannot be fetched adds nothing, and the note says so',
+    notFetched.map((s) => [s.type, s.note ?? null]), [['prose', quranInProseUnavailableNote(['2:286'])]]);
   void fetched;
 }
 
