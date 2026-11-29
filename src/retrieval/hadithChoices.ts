@@ -70,6 +70,27 @@ export function hadithUncertainPartNote(names: readonly string[]): string {
   return `Part of a ḥadīth the search could not identify with confidence; ${closest}. The English of a whole ḥadīth is not shown under part of it.`;
 }
 
+/** Above the candidates on the card. */
+export const HADITH_CHOICES_PROMPT =
+  'The search could not tell which ḥadīth these words are from. Pick one to read its published English.';
+
+/**
+ * Under a picked candidate's heading. It says the reader chose it, not the
+ * search, and what the English is and is not, as WHOLE_HADITH_FOUND_IN does
+ * for a confident part.
+ */
+export const HADITH_PICKED_SENTENCE =
+  'Picked by hand from the candidates the search found; the search did not identify it. This is that ḥadīth’s published English, not a translation of the quoted words alone.';
+
+/**
+ * Whose choice a picked candidate is, for its heading: the reader's own on
+ * their card; the owner's on a shared chapter, where the pick came with the
+ * card; and on a shared chapter a candidate the visitor opened is neither.
+ */
+export function hadithPickedLabel(whose: 'reader' | 'owner' | 'visitor'): string {
+  return whose === 'reader' ? 'your choice' : whose === 'owner' ? 'the owner’s choice' : 'opened by you, not the owner’s choice';
+}
+
 /**
  * A few words of an entry's own Arabic, as the dataset prints it, starting
  * where the quotation's match ends there (`from`, an index into

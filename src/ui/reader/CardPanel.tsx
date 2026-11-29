@@ -53,6 +53,7 @@ export function CardPanel({
   onDelete,
   onEditNote,
   onAddGlossaryTerm,
+  onPickHadith,
 }: {
   /**
    * Translation cards and note cards together. The panel sorts, scopes and
@@ -86,6 +87,8 @@ export function CardPanel({
   onDelete: (card: Card) => void;
   onEditNote: (card: Card) => void;
   onAddGlossaryTerm: (term: string) => void;
+  /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
+  onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
@@ -221,6 +224,7 @@ export function CardPanel({
                   onTranslateRest={() => onTranslateRest(card)}
                   onDelete={() => onDelete(card)}
                   onAddGlossaryTerm={onAddGlossaryTerm}
+                  onPickHadith={onPickHadith ? (segment, pick) => onPickHadith(card, segment, pick) : undefined}
                 />
               )}
             </div>

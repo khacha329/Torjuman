@@ -749,6 +749,27 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     [storage, upsert],
   );
 
+  /**
+   * The reader's pick among a part's candidate ḥadīth (FOUND_ISSUES 125),
+   * kept on this card only, as its collapse state is: no cache key, no
+   * anchor, no other card and no stored ḥadīth is touched, so a guess made
+   * here labels nothing anywhere else. `undefined` clears it. A
+   * retranslation sets the segment afresh and the pick goes with it.
+   */
+  const setHadithPick = useCallback(
+    async (card: TranslationCard, segment: number, pick: number | undefined) => {
+      const segments = card.segments.map((existing, index) => {
+        if (index !== segment) return existing;
+        const { hadithPicked: _was, ...rest } = existing;
+        return pick === undefined ? rest : { ...rest, hadithPicked: pick };
+      });
+      const next = { ...card, segments };
+      upsert(next);
+      await storage.putCard(next);
+    },
+    [storage, upsert],
+  );
+
   const setAllCollapsed = useCallback(
     async (collapsed: boolean, only?: TranslationCard[]) => {
       const targets = (only ?? cards).filter((card) => card.collapsed !== collapsed);
@@ -795,6 +816,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     translateRest,
     remove,
     setCollapsed,
+    setHadithPick,
     setAllCollapsed,
     addGlossaryTerm,
     isStale,

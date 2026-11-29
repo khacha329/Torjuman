@@ -3,6 +3,7 @@ import { BidiText } from '../../components/BidiText';
 import type {
   GlossAdded,
   GlossaryFlag,
+  HadithChoice,
   ModelWording,
   ProviderId,
   TranslatedSegment,
@@ -17,6 +18,7 @@ import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { modelWordingLabel } from '../../retrieval/modelWording';
+import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from '../../retrieval/hadithChoices';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -39,6 +41,7 @@ export function TranslationCardView({
   onDelete,
   onAddGlossaryTerm,
   wholeHadithOpen,
+  onPickHadith,
 }: {
   card: TranslationCard;
   streamingText?: string;
@@ -64,8 +67,17 @@ export function TranslationCardView({
    * the card keeps its own, closed to begin with.
    */
   wholeHadithOpen?: WholeHadithOpen;
+  /**
+   * Keep (or, with `undefined`, clear) the reader's pick among a segment's
+   * candidate ḥadīth on this card (FOUND_ISSUES 125). Left out, and always in
+   * a shared chapter, a pick is shown for the moment and stored nowhere.
+   */
+  onPickHadith?: (segment: number, pick: number | undefined) => void;
 }) {
   const readOnly = useReadOnly();
+  // Picks made where none is stored (read-only, or no handler): by segment.
+  const [shownPicks, setShownPicks] = useState<Record<number, number | undefined>>({});
+  const storesPicks = !readOnly && onPickHadith !== undefined;
   const [copied, setCopied] = useState(false);
   const [showRetranslateMenu, setShowRetranslateMenu] = useState(false);
   const ownWholeOpen = useWholeHadithOpen();
@@ -251,6 +263,11 @@ export function TranslationCardView({
               }
               wholeOpen={wholeOpen.isOpen(index)}
               onToggleWhole={() => wholeOpen.toggle(index)}
+              picked={storesPicks ? segment.hadithPicked : index in shownPicks ? shownPicks[index] : segment.hadithPicked}
+              pickedBy={(pick) => (!readOnly ? 'reader' : pick === segment.hadithPicked ? 'owner' : 'visitor')}
+              onPick={(pick) =>
+                storesPicks ? onPickHadith?.(index, pick) : setShownPicks((was) => ({ ...was, [index]: pick }))
+              }
             />
           ))}
         </div>
@@ -909,6 +926,93 @@ function WholeBehindToggle({
 }
 
 /**
+ * The candidates under a part whose ḥadīth the search could not identify with
+ * confidence (FOUND_ISSUES 125, the owner's order of 2026-11-29: "otherwise
+ * show the candidates' numbers and let me pick, rather than opening one that
+ * may be wrong"). In place of "Show the full ḥadīth", never beside it.
+ *
+ * One button per candidate, as tall as that toggle (44 px) and the width of
+ * the segment: the ḥadīth's name as the part note gives it (with its number
+ * where the collection's numbers are citable), for any other collection its
+ * position in the imported file in muted text, never as a citation, and six
+ * of its own Arabic words from the dataset, which is what tells two reports
+ * with one opening apart. Nothing depends on hover. A tap opens that ḥadīth's
+ * published English under a heading saying whose choice it is; a tap on the
+ * picked one closes it. A tap here is not a tap on the card
+ * (`stopPropagation`), as with the toggle.
+ *
+ * On the reader's own card the pick is kept on the card (`hadithPicked`), so
+ * it is there after a reload and when a popover becomes the bottom sheet; in
+ * a shared chapter the owner's pick is shown as his, and what a visitor opens
+ * is said to be neither.
+ */
+function HadithChoices({
+  choices,
+  picked,
+  pickedBy,
+  onPick,
+}: {
+  choices: HadithChoice[];
+  picked: number | undefined;
+  pickedBy: (pick: number) => 'reader' | 'owner' | 'visitor';
+  onPick: (pick: number | undefined) => void;
+}) {
+  const shown = picked === undefined ? undefined : choices[picked];
+  return (
+    <div className="mt-2" data-hadith-choices={picked === undefined ? 'none' : String(picked)}>
+      <p dir="ltr" className="ltr-isolate text-[11px] text-muted italic">
+        {HADITH_CHOICES_PROMPT}
+      </p>
+      <div role="group" aria-label="Candidate ḥadīth" className="mt-1.5 space-y-1.5">
+        {choices.map((choice, index) => (
+          <button
+            key={index}
+            type="button"
+            aria-pressed={index === picked}
+            data-hadith-choice={index}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPick(index === picked ? undefined : index);
+            }}
+            className={`flex min-h-11 w-full flex-col items-stretch justify-center gap-0.5 rounded-md border px-3 py-1.5 text-left active:bg-accent/10 ${
+              index === picked ? 'border-accent bg-accent/10' : 'border-accent/40 bg-white'
+            }`}
+          >
+            <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium text-accent">
+              <BidiText>{choice.name}</BidiText>
+              {choice.position !== undefined && (
+                <span className="text-[11px] font-normal text-muted">position {choice.position} in the file</span>
+              )}
+            </span>
+            <span dir="rtl" lang="ar" className="arabic text-[15px] leading-relaxed">
+              {choice.words}
+            </span>
+          </button>
+        ))}
+      </div>
+      {shown && picked !== undefined && (
+        <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5" data-hadith-picked="">
+          <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
+            <span className="font-medium">
+              <BidiText>{`${wholeHadithLabel(shown.name)}: ${hadithPickedLabel(pickedBy(picked))}`}</BidiText>
+            </span>
+            <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
+              {shown.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : shown.source}
+            </span>
+          </div>
+          <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
+            {HADITH_PICKED_SENTENCE}
+          </p>
+          <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
+            <BidiText>{shown.english}</BidiText>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Which of a card's segments have their whole ḥadīth open ("Show the full
  * ḥadīth"), by segment index, and the tap that opens or closes one.
  */
@@ -965,6 +1069,9 @@ function SegmentView({
   flags,
   wholeOpen,
   onToggleWhole,
+  picked,
+  pickedBy,
+  onPick,
 }: {
   segment: TranslatedSegment;
   /** The glosses the app added to this segment's English. */
@@ -974,6 +1081,11 @@ function SegmentView({
   /** Whether this segment's whole ḥadīth is open, and the tap that changes it. */
   wholeOpen: boolean;
   onToggleWhole: () => void;
+  /** The candidate ḥadīth picked on this segment, if any (FOUND_ISSUES 125). */
+  picked: number | undefined;
+  /** Whose pick a candidate is, for its heading. */
+  pickedBy: (pick: number) => 'reader' | 'owner' | 'visitor';
+  onPick: (pick: number | undefined) => void;
 }) {
   const style = SEGMENT_STYLE[segment.type];
   const noEnglish = segment.english.trim() === '';
@@ -992,6 +1104,10 @@ function SegmentView({
   // verified text and English, on a verse segment only.
   const wholeVerse =
     withheld && segment.type === 'quran' && segment.wholeVerse?.english.trim() ? segment.wholeVerse : undefined;
+  // In place of the whole ḥadīth, where the search could not stand behind its
+  // choice (FOUND_ISSUES 125): the candidates to pick from. Never beside a
+  // whole ḥadīth: the card path sets one or the other.
+  const choices = withheld && !whole && segment.type === 'hadith' ? (segment.hadithChoices ?? []).filter((choice) => choice.english.trim() !== '') : [];
   // The model's wording of a verse or ḥadīth inside this English (FOUND_ISSUES
   // 133): its own spans where they were found and still lie in the English in
   // order, else the whole English, marked and labelled. Only on what a model
@@ -1059,6 +1175,14 @@ function SegmentView({
       )}
       {wholeVerse && segment.partOf !== undefined && (
         <WholeVerse reference={segment.partOf} whole={wholeVerse} open={wholeOpen} onToggle={onToggleWhole} />
+      )}
+      {choices.length > 0 && (
+        <HadithChoices
+          choices={choices}
+          picked={picked !== undefined && picked < choices.length ? picked : undefined}
+          pickedBy={pickedBy}
+          onPick={onPick}
+        />
       )}
 
       {/* What the glossary pass did here, in the note's own style: quiet

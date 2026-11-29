@@ -32,6 +32,7 @@ export function CardPopover({
   onTranslateRest,
   onDelete,
   onAddGlossaryTerm,
+  onPickHadith,
 }: {
   marker: CardMarker;
   anchor: HTMLElement;
@@ -50,6 +51,8 @@ export function CardPopover({
   onTranslateRest: (card: TranslationCard) => void;
   onDelete: (card: TranslationCard) => void;
   onAddGlossaryTerm: (term: string) => void;
+  /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125): stored on the card, so it outlives the popover becoming the sheet. */
+  onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
 }) {
   const shown = cards.filter((card) => marker.cards.some((entry) => entry.id === card.id));
 
@@ -124,6 +127,7 @@ export function CardPopover({
             }}
             onAddGlossaryTerm={onAddGlossaryTerm}
             wholeHadithOpen={wholeHadithOpenFor(card.id)}
+            onPickHadith={onPickHadith ? (segment, pick) => onPickHadith(card, segment, pick) : undefined}
           />
         ))}
       </div>

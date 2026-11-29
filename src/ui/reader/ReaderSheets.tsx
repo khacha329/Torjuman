@@ -295,6 +295,7 @@ export function ReaderSheets({
           onTranslateRest={(card) => void translator.translateRest(card)}
           onDelete={(card) => void translator.remove(card)}
           onAddGlossaryTerm={(term) => void translator.addGlossaryTerm(term)}
+          onPickHadith={(card, segment, pick) => void translator.setHadithPick(card, segment, pick)}
         />
       )}
 

@@ -6287,6 +6287,23 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [filterCards(filed as never, 'English of 3').length, filterCards(filed as never, '').length],
       [0, 1],
     );
+    // FOUND_ISSUES 125 (decided for the owner, 2026-11-29): a short
+    // quotation found at its citation, inside the collection's window, is
+    // confident, so it keeps the toggle and offers no candidates. And the
+    // candidates an uncertain part offers are not its English either: the
+    // filter does not find a card by them, picked or not.
+    check('  confirmed at its citation, it offers no candidates to pick from', [owner.hadithChoices, owner.hadithPicked], [undefined, undefined]);
+    const uncertainPart = {
+      ...owner,
+      wholeHadith: undefined,
+      hadithChoices: [{ name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 3, words: 'إنما الأعمال بالنيات', english: 'Abu Huraira reported: English of 3', source: 'hadith-json' }],
+      hadithPicked: 0,
+    };
+    check(
+      '  the card filter does not find a card by a candidate’s English, even picked',
+      filterCards([{ id: 'uncertain-card', sourceText: '', segments: [uncertainPart] }] as never, 'English of 3').length,
+      0,
+    );
     // The same three words where the dataset's entry has no English
     // (`composeEnglish` empty): nothing verified to show, so nothing is
     // stored and no toggle can appear. Never a model's text in its place.
