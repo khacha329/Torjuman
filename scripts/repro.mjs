@@ -1242,7 +1242,13 @@ const summary = {
   seconds: Math.round((Date.now() - started) / 1000),
   passed: count('pass'), failed: count('fail'), failedUnexplained: unexplained.length, skipped: count('skipped'),
   paid: {
-    cap: PAID_CAP, requestsSent: paid.sent, requestsRefusedAtTheCap: paid.refused, byProvider: paid.byProvider,
+    cap: PAID_CAP, requestsSent: paid.sent,
+    // Every refused request, and apart from them those refused because the
+    // cap was reached during a paid case: a request that arrives while no paid
+    // case runs (a retry after its case timed out) is refused too, and is not
+    // the cap (the route above counts the two apart).
+    requestsRefused: paid.refused, requestsRefusedAtTheCap: paid.refusedAtCap,
+    byProvider: paid.byProvider,
     claudeUsd: Number(claudeCost.toFixed(4)),
     geminiTokens,
     geminiNote: 'translation/models.ts prices no Gemini model (the free tier is counted in requests), so no dollar figure is given for Gemini.',
