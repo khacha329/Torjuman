@@ -38,7 +38,7 @@ const ANCHOR_WORDS = 3;
  * previous segment ended (segments come in the passage's order), then from
  * the start (a model that went back), then by its first and last three words
  * when its middle differs (a word the model re-spelled), accepted only when
- * the span is within 70–130 % of the segment's length, so two far-apart
+ * the span is within 70 % of the segment's length and 130 % plus two words, so two far-apart
  * quotations of the same opening do not make one huge place.
  */
 export function placeSegments(
@@ -121,9 +121,9 @@ function widen(text: string, arabic: string, start: number, end: number): Segmen
 // chosen on the comparison's 181 cards (local-data/results/verse-fixes.md):
 //
 //   The words of the quotation and of the verse are aligned (the longest
-//   common subsequence of their folded words), and the densest cluster of
-//   aligned words is kept: aligned words at most CLUSTER_GAP apart in the
-//   quotation. A lead-in («كما قال الله تعالى») and a citation («(البقرة: من
+//   common subsequence of their folded words) and cut into clusters wherever
+//   two aligned words are more than CLUSTER_GAP apart in the quotation; the
+//   cluster with the most aligned words is kept. A lead-in («كما قال الله تعالى») and a citation («(البقرة: من
 //   الآية٢٥٥)») fall outside the cluster, so they do not count against a short
 //   quotation; a verse that is not the one quoted shares only common words
 //   scattered through the passage, which fall into small clusters.

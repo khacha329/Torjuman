@@ -463,7 +463,8 @@ object**; each is recorded here with what it decided.
 - **119. When a quotation "matches its reference's text".** The words of
   the segment and of the verse are aligned word by word (longest common
   subsequence of their `quranFold`ed words, «يا أيها» joined as the muṣḥaf
-  writes it), and the densest cluster is kept (aligned words at most 3 apart).
+  writes it), cut into clusters where two aligned words are more than 3
+  apart, and the cluster with the most aligned words is kept.
   It matches when the cluster has at least 3 aligned words at a density of at
   least 0.6 (three words in order never matched by chance on the 181 cards;
   under six in ten is commentary with some of the verse's words); or two
@@ -482,6 +483,11 @@ object**; each is recorded here with what it decided.
   the reference, under the card's amber "Translation unavailable", which
   stays (no change to the card's markup). A reference that cannot be fetched
   keeps the "could not be retrieved" note.
+- **119–122. Cards already stored are left as they are.** A card made
+  before these fixes keeps its verses until it is retranslated
+  (Retranslate): the cache key is unchanged, so selecting the passage again
+  serves the stored card, wrong verse and all. The stored card does not hold
+  the model's segments as they came back, so it cannot be enriched again.
 - **119. The prompt is unchanged.** The model is still told the detected
   references as one list, the selected blocks' whole (check Q identical).
   Only the enrichment uses places.

@@ -56,7 +56,7 @@ const EXPLAINED = new Map([
   ['card_mvqwyjvm00u9jb#5', 'a paraphrase of 29:65, not a quotation: phase 1 counted it right because two of its three words are in the verse, far apart'],
 ]);
 
-const WORD = /[ء-يـً-ٰٟۖ-ۭ࣓-ࣿٱ]+/g;
+const WORD = /[\u0621-\u064A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0671]+/g;
 
 export async function checkVerses({ server, dataDir, data, outDir }) {
   const load = (path) => server.ssrLoadModule(path);
@@ -170,8 +170,8 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
     const tail = text.slice(Math.max(start, end - 2), end + 3);
     if (/[(﴿«{[]/.test(head) && /[)﴾»}\]]/.test(tail)) return true;
     const quoted = text.slice(start, end);
-    const letters = (quoted.match(/[ء-ي]/g) ?? []).length;
-    const marks = (quoted.match(/[ً-ْ]/g) ?? []).length;
+    const letters = (quoted.match(/[\u0621-\u064A]/g) ?? []).length;
+    const marks = (quoted.match(/[\u064B-\u0652]/g) ?? []).length;
     return letters > 0 && marks / letters >= 0.5;
   };
   const keysOf = (reference) => {

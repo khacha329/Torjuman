@@ -3001,6 +3001,10 @@ commit; the gap could not be closed in this one without fetching ranges.
 Of the 40 segments that were unavailable, 30 now show a verse the model named
 that fits its words.
 
+Cards stored before this fix keep their verses until retranslated: the
+cache key is unchanged, so selecting the passage again serves the stored
+card (DECISIONS, 2026-11-29).
+
 Found by the comparison of the owner's 181 cards with Gemini Flash-Lite's
 answers to the same ranges, while asking why 27 of his cards have a verse the
 new card lacks. Not a regression: his own cards show it in the same amount.
