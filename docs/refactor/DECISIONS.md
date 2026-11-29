@@ -511,7 +511,10 @@ object**; each is recorded here with what it decided.
   not the muṣḥaf's text (the verse's sheet shows that): nothing the segment
   covered leaves the card. A run of 8 words or more beyond the verse is its
   own segment, the Arabic and a note; fewer (a lead-in, a citation) stay with
-  the verse. The card's coverage is measured after enrichment.
+  the verse. The card's coverage is measured after enrichment, on the
+  passage's words as the card holds them: a verse shown after its prose (121)
+  is left out, and a ḥadīth is measured as the model gave it, since
+  sunnah.com's whole text may replace its Arabic (`arabicForCoverage`).
 - **Open for the owner: part of a verse.** A verse segment that quotes part
   of a verse shows the whole verse's verified English, as before. 115 decided
   the opposite for part of a ḥadīth. Whether verses should follow it is his
