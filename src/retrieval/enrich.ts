@@ -502,7 +502,13 @@ async function enrichQuran(
   // words under no English, with nothing to say so.
   let unchecked: string | null = null;
   for (const candidate of candidates) {
-    if (!candidate.keys) continue;
+    // A reference that names no verse this app can fetch (a model's
+    // «38:32:33», or a range of more than MAX_RANGE_VERSES) cannot be checked
+    // either: it is unchecked, not "does not match" (review of 8b9d364).
+    if (!candidate.keys) {
+      unchecked ??= candidate.reference;
+      continue;
+    }
     const verses = [];
     for (const key of candidate.keys) {
       const verse = await fetchVerse(deps.http, deps.storage, key, deps.quran);

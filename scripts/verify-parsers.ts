@@ -6901,6 +6901,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
   check('a model’s range wider than the words is cut to them in the same way',
     shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);
+  for (const unreadable of ['38:32:33', '2:1-2:20']) {
+    const [unfetched] = await enrichSegments([verse('كلام ليس من القرآن هنا', unreadable)], depsFor('كلام ليس من القرآن هنا', []));
+    check(`a model reference no verse can be fetched for («${unreadable}») is unchecked, not "does not match"`,
+      [unfetched.reference, unfetched.note], [unreadable, QURAN_UNAVAILABLE]);
+  }
   const [missing] = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced, ['112:2']));
   check('a range with a verse that cannot be fetched is not shown in part: the Arabic and the old note',
     [missing.reference, missing.english, missing.note], ['112:1-112:2', '', QURAN_UNAVAILABLE]);
