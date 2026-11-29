@@ -236,6 +236,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         english: local.english,
         name: hadithNameForPart(local.collection, local.number, local.citable),
         entityIsPart: text.status === 'matched' && text.partial,
+        // A text match the search could not stand behind (FOUND_ISSUES 125).
+        ...(text.status === 'matched' && text.choices ? { choices: text.choices } : {}),
       });
       const records = await Promise.all(
         [...references].map(async ([reference, matn]) => {

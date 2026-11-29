@@ -95,6 +95,27 @@ export interface ModelWording {
   span?: { start: number; end: number };
 }
 
+/**
+ * One ḥadīth a part may be from, offered on the card when the search could
+ * not identify it with confidence (FOUND_ISSUES 125). Every field is the
+ * imported dataset's; none is a model's.
+ */
+export interface HadithChoice {
+  /** As a part note names a ḥadīth: «Riyāḍ aṣ-Ṣāliḥīn 580», «a ḥadīth of Jāmiʿ at-Tirmidhī». */
+  name: string;
+  /**
+   * The entry's position in the imported file, for a collection whose numbers
+   * are not citable: shown as that ("position N in the file"), never as a
+   * citation. Absent where `name` already carries the citable number.
+   */
+  position?: number;
+  /** A few words of the entry's own Arabic, as the dataset prints them, to tell the candidates apart. */
+  words: string;
+  /** The whole ḥadīth's published English (`composeEnglish`). */
+  english: string;
+  source: 'hadith-json' | 'sunnah.com';
+}
+
 export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {
@@ -165,5 +186,21 @@ export interface TranslatedSegment {
    * card made before this (no toggle until it is retranslated).
    */
   wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
+  /**
+   * In place of `wholeHadith`, beside `partOf`, where the search could not
+   * stand behind its choice (FOUND_ISSUES 125): the chosen first, then the
+   * other ḥadīth the quoted words may be. The card offers them to pick from
+   * rather than opening one that may be wrong. Set by the app, never by a
+   * model, and set outright by every enrichment, so a retranslation starts
+   * with nothing picked.
+   */
+  hadithChoices?: HadithChoice[];
+  /**
+   * The index in `hadithChoices` the reader picked, kept on this card only:
+   * it is the reader's choice, shown as that, and changes nothing the app
+   * stores or looks up anywhere else (no other card, no cache). A shared
+   * chapter shows it as the owner's choice.
+   */
+  hadithPicked?: number;
   uncertainTerms?: string[];
 }

@@ -1,7 +1,7 @@
-import type { Block, Entity, TranslatedSegment } from '../../types';
+import type { Block, Entity, HadithChoice, TranslatedSegment } from '../../types';
 import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
 import { renderTakhrij } from '../../lib/takhrij';
-import { hadithPartNote, versePartNote } from '../../retrieval/enrich';
+import { HADITH_UNCERTAIN_NAME, hadithPartNote, hadithUncertainPartNote, versePartNote } from '../../retrieval/enrich';
 import { isVersePart, verseFit } from '../../retrieval/verseFit';
 import { markModelWording } from '../../retrieval/modelWording';
 
@@ -65,6 +65,12 @@ export interface VerifiedHadith {
    * selection of such an entity holds the whole ḥadīth.
    */
   entityIsPart?: boolean;
+  /**
+   * The search found this ḥadīth by its text and could not stand behind the
+   * choice (FOUND_ISSUES 125): the candidates, the chosen first. A part then
+   * offers them in place of the whole ḥadīth's English.
+   */
+  choices?: HadithChoice[];
 }
 
 /**
@@ -357,6 +363,21 @@ export function segmentSelection(options: {
     // whose English it is, exactly as the card path does (FOUND_ISSUES 128).
     // It is still not the segment's English and is never added to `prose`.
     const whole = piece.entity !== undefined && selectsWhole(piece.entity) && !verified?.entityIsPart;
+
+    // A part whose ḥadīth the text search could not stand behind offers the
+    // candidates to pick from instead (FOUND_ISSUES 125), as the card path does.
+    if (verified && !whole && verified.choices && verified.choices.length > 0) {
+      segments.push({
+        type: 'hadith',
+        arabic: sourceText,
+        english: '',
+        reference: reference || undefined,
+        partOf: HADITH_UNCERTAIN_NAME,
+        hadithChoices: verified.choices,
+        note: hadithUncertainPartNote(verified.choices.map((choice) => choice.name)),
+      });
+      return;
+    }
 
     if (verified && !whole) {
       segments.push({
