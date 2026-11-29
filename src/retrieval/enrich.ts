@@ -409,6 +409,31 @@ export async function enrichSegments(
   return enriched;
 }
 
+/**
+ * The Arabic a card's coverage is measured on, after enrichment (FOUND_ISSUES
+ * 122; review of eee6805): each enriched segment's own words, which since 122
+ * are the book's for every verse segment, except two kinds whose Arabic is
+ * not the passage's words in their place:
+ *   - a verse shown after the prose that quotes it (121, its note opens with
+ *     QURAN_QUOTED_ABOVE): its words are counted in that prose already, and
+ *     its muṣḥaf text between two segments could cut the passage's closing
+ *     words apart, which `coverageOf`'s reachedEnd reads as a card that
+ *     stopped early;
+ *   - a ḥadīth, whose Arabic sunnah.com's whole text may replace: the
+ *     model's segment is measured for it. Ḥadīth segments are enriched one
+ *     for one and in order, so the k-th is the model's k-th.
+ */
+export function arabicForCoverage(
+  model: readonly TranslatedSegment[],
+  enriched: readonly TranslatedSegment[],
+): { arabic: string }[] {
+  const hadith = model.filter((segment) => segment.type === 'hadith');
+  let next = 0;
+  return enriched
+    .filter((segment) => !segment.note?.startsWith(QURAN_QUOTED_ABOVE))
+    .map((segment) => (segment.type === 'hadith' ? { arabic: hadith[next++]?.arabic ?? segment.arabic } : segment));
+}
+
 /** A reference a verse segment may show, and the verses it names, in order. */
 interface VerseCandidate {
   reference: string;

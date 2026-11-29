@@ -13,7 +13,7 @@ import {
   type FallbackOutcome,
 } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
-import { enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
+import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
 import { findLocalHadith } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
@@ -559,8 +559,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         // through the passage is indistinguishable from a complete one at
         // every other layer. Until 122 it was measured on the model's
         // segments, before a verse's text replaced the words under it, so a
-        // card that lost words there still said 100 %.
-        const coverage = coverageOf(anchor.sourceText, segments);
+        // card that lost words there still said 100 %. A ḥadīth's segment and
+        // a verse shown after the prose that quotes it are measured as the
+        // passage has them (`arabicForCoverage`).
+        const coverage = coverageOf(anchor.sourceText, arabicForCoverage(result.segments, segments));
 
         // The glossary, applied by the app to the model's own segments once
         // the verses and ḥadīth are in (translation/glossaryPass.ts): the

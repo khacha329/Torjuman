@@ -3167,14 +3167,20 @@ verse. A verse segment with no English keeps the book's words too. The one
 exception is 121's verse shown after the prose that quotes it, whose words
 are already on the card: it shows the muṣḥaf's text. The card's coverage is
 measured after enrichment (useTranslator), so a word that left the card
-would now show.
+would now show. It is measured on the passage's words as the card holds them
+(`arabicForCoverage`, from the review): a verse shown after its prose is
+left out (its words are counted in the prose, and its muṣḥaf text could cut
+the passage's closing words apart, which would read as a card that stopped
+early), and a ḥadīth is measured as the model gave it, since sunnah.com's
+whole text may replace its Arabic.
 
 A word that folds to nothing (a lone «ى» a piece cut from «تعالى» leaves) is
 kept in a segment's place: dropping it was the one word the first version
 of this lost.
 
 Measured with the verse check on the 181 cards: coverage after enrichment is
-no lower than before on every card (it fell on 89 before this commit, where
+no lower than before on every card, and no card's closing words that were
+found before are lost after (it fell on 89 before this commit, where
 a verse's text replaced the words under it); 10 verse segments had a run of
 8 or more words beyond the verse, 110 words, now split off with the note.
 

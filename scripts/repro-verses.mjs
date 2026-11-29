@@ -286,11 +286,17 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
 
     // ---- 121 and 122: the whole card.
     const whole = await enrich.enrichSegments(segments, { ...deps, sourceText: text, knownVerses: placed, knownQuranRefs: known });
-    const before = coverageOf(text, segments).ratio;
-    const after = coverageOf(text, whole).ratio;
+    // As the card measures it: through `arabicForCoverage` where it exists
+    // (from the review of 122), the enriched segments as they are before.
+    const measured = enrich.arabicForCoverage ? enrich.arabicForCoverage(segments, whole) : whole;
+    const coverageBefore = coverageOf(text, segments);
+    const coverageAfter = coverageOf(text, measured);
+    const before = coverageBefore.ratio;
+    const after = coverageAfter.ratio;
+    if (coverageBefore.reachedEnd && !coverageAfter.reachedEnd) failures[122].push(`${cardId}: the passage's closing words are found before enrichment and not after`);
     if (before < 1) coverageBelowOne.before++;
     if (after < 1) coverageBelowOne.after++;
-    if (after + 1e-9 < before) failures[122].push(`${cardId}: coverage ${before.toFixed(3)} before enrichment, ${after.toFixed(3)} after; ${missingWords(text, whole).length} words of the passage are on no segment`);
+    if (after + 1e-9 < before) failures[122].push(`${cardId}: coverage ${before.toFixed(3)} before enrichment, ${after.toFixed(3)} after; ${missingWords(text, measured).length} words of the passage are on no segment`);
     if (enrich.QURAN_QUOTED_ABOVE) {
       insertedAfterProse += whole.filter((s) => s.note?.startsWith(enrich.QURAN_QUOTED_ABOVE)).length;
       proseNoted += whole.filter((s) => s.type === 'prose' && /This passage quotes Qurʾān/.test(s.note ?? '')).length;

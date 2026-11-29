@@ -6978,6 +6978,14 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  the commentary says it is not the verse and has no English', parted[1].note, quranExtraWordsNote(['2:286']));
   check('  and no word of the passage leaves the card: coverage after enrichment is whole',
     [coverageOf(overrun, parted).ratio, coverageOf(text, skipped).ratio, coverageOf(ikhlas, ikhlasByVerse).ratio], [1, 1, 1]);
+  const { arabicForCoverage } = await import('../src/retrieval/enrich');
+  const hadithModel: Segment = { type: 'hadith', arabic: 'نص الحديث كما في الكتاب', english: '' };
+  check('  coverage reads a ḥadīth as the model gave it and leaves out a verse shown after its prose',
+    arabicForCoverage(
+      [prose('شرح'), hadithModel],
+      [prose('شرح'), { ...verse(quran.textOf(2, 286)!, '2:286'), note: QURAN_QUOTED_ABOVE }, { ...hadithModel, arabic: 'نص الحديث كاملا من موقع آخر' }],
+    ).map((s) => s.arabic),
+    ['شرح', 'نص الحديث كما في الكتاب']);
   const lead3 = `قال الله تعالى: (${A})`;
   check('  a lead-in of a few words stays with the verse it introduces',
     (await enrichSegments([verse(lead3, '2:286')], depsFor(lead3, [{ reference: '2:286', start: lead3.indexOf('('), end: lead3.length, ambiguous: false }]))).map((s) => [s.type, s.arabic]),
