@@ -299,6 +299,14 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
       splitOffWords += split.reduce((sum, s) => sum + fold(s.arabic).length, 0);
       proseBecameVerse += segments.filter((s) => s.type === 'prose').length - (whole.filter((s) => s.type === 'prose').length - split.length);
     }
+    // A prose note names exactly the verses shown after it (review of 571b69f).
+    whole.forEach((s, i) => {
+      const named = /This passage quotes Qurʾān ([^;]+); its verified English follows/.exec(s.note ?? '')?.[1];
+      if (!named) return;
+      const after = [];
+      for (let j = i + 1; j < whole.length && whole[j].note?.startsWith(enrich.QURAN_QUOTED_ABOVE); j++) after.push(whole[j].reference);
+      if (named !== after.join(', ')) failures[121].push(`${cardId}: the prose note names ${named}, the verses after it are ${after.join(', ') || 'none'}`);
+    });
     const shownKeys = new Set(whole.filter((s) => s.type === 'quran' && s.source === 'quran.com').map((s) => s.reference));
     for (const verse of placed) {
       const standsOn = segments.some((s, i) => s.type === 'quran' && spanOf(records[i])[0] < verse.end && spanOf(records[i])[1] > verse.start);

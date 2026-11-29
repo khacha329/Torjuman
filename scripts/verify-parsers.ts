@@ -6946,6 +6946,19 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     notFetched.map((s) => [s.type, s.note ?? null]), [['prose', quranInProseUnavailableNote(['2:286'])]]);
   check('  a verse shown after the prose that quotes it shows the muṣḥaf’s text, the book’s words being above',
     woven[1].arabic, quran.textOf(2, 286));
+  // A range detected one āyah too long (FOUND_ISSUES 130), woven into prose:
+  // the note names the verses that follow, not the detection.
+  const wovenCited = `هذا شرح تجريبي للفحص، ${cited} وفيه بيان طويل بعد الآية للتجربة.`;
+  const wovenCitedBlocks = [{ id: 'v121:2', order: 0, type: 'body', text: wovenCited }] as never[];
+  const wovenCitedPlaced = versesInSelection(
+    detectEntities('v121', wovenCitedBlocks, { quran, hadithCollection: null }),
+    wovenCitedBlocks,
+    { startOffset: 0, endOffset: wovenCited.length, sourceText: wovenCited },
+  );
+  const wovenRange = await enrichSegments([prose(wovenCited)], depsFor(wovenCited, wovenCitedPlaced));
+  check('  the prose’s note names the verses that follow it, not a range detected one āyah too long',
+    [wovenCitedPlaced.map((v) => v.reference), wovenRange[0].note, wovenRange.slice(1).map((s) => s.reference)],
+    [['112:1-112:3'], quranInProseNote(['112:1', '112:2']), ['112:1', '112:2']]);
 
   // ---- 122: the words under a verse segment stay on the card.
   const { coverageOf } = await import('../src/translation/coverage');

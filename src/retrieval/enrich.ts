@@ -374,7 +374,12 @@ export async function enrichSegments(
       // Woven into commentary: the model's English cannot be cut at the
       // verse's words, so it stays, and the verse's verified English follows
       // the segment, with notes on both saying which is which.
+      // The notes name what is shown, verse by verse (review of 571b69f): a
+      // range detected one āyah too long (FOUND_ISSUES 130) shows only the
+      // verses its words quote, and a detection whose text does not fit the
+      // words is named nowhere, since nothing shows it was quoted.
       const verses: TranslatedSegment[] = [];
+      const unretrieved: string[] = [];
       for (const verse of held) {
         const shown = await enrichQuran(
           { type: 'quran', arabic: sourceText.slice(verse.start, verse.end), english: '', reference: verse.reference },
@@ -382,18 +387,19 @@ export async function enrichSegments(
           { ...deps, knownVerses: [verse] },
           'mushaf',
         );
-        verses.push(
-          ...shown
-            .filter((entry) => entry.source === 'quran.com')
-            .map((entry) => ({ ...entry, note: joinNotes(QURAN_QUOTED_ABOVE, entry.note) })),
-        );
+        const verified = shown.filter((entry) => entry.source === 'quran.com');
+        if (verified.length === 0 && shown.some((entry) => entry.note?.includes(QURAN_UNAVAILABLE))) {
+          unretrieved.push(verse.reference);
+        }
+        verses.push(...verified.map((entry) => ({ ...entry, note: joinNotes(QURAN_QUOTED_ABOVE, entry.note) })));
       }
-      const references = held.map((verse) => verse.reference);
+      const followed = verses.map((entry) => entry.reference ?? '');
       enriched.push({
         ...prose,
         note: joinNotes(
           prose.note,
-          verses.length > 0 ? quranInProseNote(references) : quranInProseUnavailableNote(references),
+          followed.length > 0 ? quranInProseNote(followed) : undefined,
+          unretrieved.length > 0 ? quranInProseUnavailableNote(unretrieved) : undefined,
         ),
       });
       enriched.push(...verses);
