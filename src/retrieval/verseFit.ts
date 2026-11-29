@@ -75,8 +75,42 @@ export function placeSegments(
       last = tail + n - 1;
     }
     cursor = last + 1;
-    return { start: source[first].start, end: source[last].end };
+    return widen(sourceText, segment.arabic, source[first].start, source[last].end);
   });
+}
+
+/**
+ * A segment's place from its first word to its last, widened to the
+ * characters around them that are its own (FOUND_ISSUES 122: a verse segment
+ * shows the book's words it stands on, so its brackets, its citation's
+ * numbers and its full stop must not fall off).
+ *
+ * Where the segment's own Arabic is the text there (Gemini's always is: it is
+ * rebuilt from the passage's pieces), that is the place. Otherwise (Claude
+ * echoes its Arabic and may re-spell a word) the place takes in what touches
+ * its first and last word with no space between («(», «):»), and after it
+ * every following run with no letter in it («٢٠٠)», «.»).
+ */
+function widen(text: string, arabic: string, start: number, end: number): SegmentPlace {
+  const own = arabic.trim();
+  for (let at = text.lastIndexOf(own, start); at >= 0 && at > start - own.length; at = text.lastIndexOf(own, at - 1)) {
+    if (at <= start && at + own.length >= end) return { start: at, end: at + own.length };
+    if (at === 0) break;
+  }
+  const space = (c: string | undefined) => c === undefined || /\s/.test(c);
+  let from = start;
+  while (from > 0 && !space(text[from - 1])) from--;
+  let to = end;
+  for (;;) {
+    while (to < text.length && !space(text[to])) to++;
+    let next = to;
+    while (next < text.length && space(text[next])) next++;
+    let stop = next;
+    while (stop < text.length && !space(text[stop])) stop++;
+    if (stop === next || mushafWords(text.slice(next, stop)).length > 0) break;
+    to = stop;
+  }
+  return { start: from, end: to };
 }
 
 // ---------------------------------------------------------------------------

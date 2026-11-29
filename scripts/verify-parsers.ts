@@ -6743,7 +6743,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // prints them (plene alefs, its own vowels, its own brackets). The
   // comparison's 181 cards are checked the same way over the owner's book by
   // `npm run repro:compare -- verses`, which stays in local-data/.
-  const { enrichSegments, quranMismatchNote, quranInProseNote, quranInProseUnavailableNote, QURAN_QUOTED_ABOVE, QURAN_UNAVAILABLE } = await import('../src/retrieval/enrich');
+  const { enrichSegments, quranExtraWordsNote, quranMismatchNote, quranInProseNote, quranInProseUnavailableNote, QURAN_QUOTED_ABOVE, QURAN_UNAVAILABLE } = await import('../src/retrieval/enrich');
   const { placeSegments, verseFit } = await import('../src/retrieval/verseFit');
   const { versesInSelection } = await import('../src/quran/entityService');
   const { mushafWords } = await import('../src/lib/arabic');
@@ -6859,7 +6859,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const claude = `${lead}(${A.replace('نَفْساً', 'نفسا')})${middle}`.replace('للفحص', 'للتجربة');
   const places = placeSegments(text, [{ arabic: `${lead}(${A})${middle}` }, { arabic: claude }, { arabic: 'كلام ليس في النص أبدا' }]);
   check('a segment is placed by its words, a re-spelled one by its end words, an absent one not at all',
-    places.map((p) => (p ? [p.start, p.end] : null)), [[0, text.indexOf('قال: (يَا') + 3], [0, text.indexOf('قال: (يَا') + 3], null]);
+    places.map((p) => (p ? [p.start, p.end] : null)), [[0, text.indexOf('قال: (يَا') + 4], [0, text.indexOf('قال: (يَا') + 4], null]);
   check('«يا أيها» is one word, as the muṣḥaf writes it', mushafWords('يَا أَيُّهَا').length, 1);
   check('  and a verse that opens with it fits the sharḥ’s spelling', verseFit(B, [quran.textOf(3, 200)!]).fits, true);
 
@@ -6939,6 +6939,31 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const notFetched = await enrichSegments([prose(`${lead}(${A})${middle}`)], depsFor(text, placed, ['2:286']));
   check('  a woven verse that cannot be fetched adds nothing, and the note says so',
     notFetched.map((s) => [s.type, s.note ?? null]), [['prose', quranInProseUnavailableNote(['2:286'])]]);
+  check('  a verse shown after the prose that quotes it shows the muṣḥaf’s text, the book’s words being above',
+    woven[1].arabic, quran.textOf(2, 286));
+
+  // ---- 122: the words under a verse segment stay on the card.
+  const { coverageOf } = await import('../src/translation/coverage');
+  const [one] = await enrichSegments([verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')], depsFor(text, placed));
+  check('a verified verse shows the book’s own words it stands on, its citation with it',
+    one.arabic, `(${B}) (آل عمران: ٢٠٠)`);
+  const ikhlasByVerse = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced));
+  check('  a passage of several verses shares its words out at the first word of each',
+    ikhlasByVerse.map((s) => s.arabic), ['قال تعالى: (قُلْ هُوَ اللَّهُ أَحَدٌ', 'اللَّهُ الصَّمَدُ).']);
+  const after = 'وهذا شرح تجريبي يطول بعد الآية عشر كلمات أو أكثر من ذلك قليلا.';
+  const overrun = `(${A}) ${after}`;
+  const overrunPlaced: Placed[] = [{ reference: '2:286', start: 1, end: A.length + 1, ambiguous: false }];
+  const parted = await enrichSegments([verse(overrun, '2:286')], depsFor(overrun, overrunPlaced));
+  check('a verse segment that took in eight words or more of commentary is split: the verse, then those words',
+    parted.map((s) => [s.type, s.reference ?? null, s.arabic, s.english]),
+    [['quran', '2:286', `(${A})`, 'English of 2:286'], ['prose', null, after, '']]);
+  check('  the commentary says it is not the verse and has no English', parted[1].note, quranExtraWordsNote(['2:286']));
+  check('  and no word of the passage leaves the card: coverage after enrichment is whole',
+    [coverageOf(overrun, parted).ratio, coverageOf(text, skipped).ratio, coverageOf(ikhlas, ikhlasByVerse).ratio], [1, 1, 1]);
+  const lead3 = `قال الله تعالى: (${A})`;
+  check('  a lead-in of a few words stays with the verse it introduces',
+    (await enrichSegments([verse(lead3, '2:286')], depsFor(lead3, [{ reference: '2:286', start: lead3.indexOf('('), end: lead3.length, ambiguous: false }]))).map((s) => [s.type, s.arabic]),
+    [['quran', lead3]]);
   void fetched;
 }
 

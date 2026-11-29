@@ -529,10 +529,38 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         reportNetworkSuccess();
         const result = outcome.result;
 
-        // Measured before enrichment, against the Arabic that was sent. A
-        // well-formed answer that quietly stopped half way through the passage
-        // is indistinguishable from a complete one at every other layer.
-        const coverage = coverageOf(anchor.sourceText, result.segments);
+        // The verses and ḥadīth filled in from their sources
+        // (retrieval/enrich.ts), each verse segment the verse under its own
+        // words.
+        const segments = await enrichSegments(result.segments, {
+          http,
+          storage,
+          quran: {
+            translationId: settings.quranTranslationId,
+            translationName: settings.quranTranslationName,
+          },
+          sunnahApiKey: secrets.getSunnahKey(),
+          // The selection's text and the verses detected in it, so each
+          // verse segment is given the verse under its own words
+          // (FOUND_ISSUES 119).
+          sourceText: anchor.sourceText,
+          knownVerses: known.verses,
+          // Read per translation, not held: a book is one IndexedDB get, and
+          // nothing about the scope is stored (hadithScope.ts).
+          // A failed read means no scope, never a failed card.
+          hadithScope: await storage
+            .getBook(bookId)
+            .then((book) => (book ? hadithScopeFor(book) : null))
+            .catch(() => null),
+        });
+
+        // Measured after enrichment (FOUND_ISSUES 122), against the Arabic
+        // that was sent. A well-formed answer that quietly stopped half way
+        // through the passage is indistinguishable from a complete one at
+        // every other layer. Until 122 it was measured on the model's
+        // segments, before a verse's text replaced the words under it, so a
+        // card that lost words there still said 100 %.
+        const coverage = coverageOf(anchor.sourceText, segments);
 
         // The glossary, applied by the app to the model's own segments once
         // the verses and ḥadīth are in (translation/glossaryPass.ts): the
@@ -562,27 +590,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
                 },
               }
             : {}),
-          segments: await enrichSegments(result.segments, {
-            http,
-            storage,
-            quran: {
-              translationId: settings.quranTranslationId,
-              translationName: settings.quranTranslationName,
-            },
-            sunnahApiKey: secrets.getSunnahKey(),
-            // The selection's text and the verses detected in it, so each
-            // verse segment is given the verse under its own words
-            // (FOUND_ISSUES 119).
-            sourceText: anchor.sourceText,
-            knownVerses: known.verses,
-            // Read per translation, not held: a book is one IndexedDB get, and
-            // nothing about the scope is stored (hadithScope.ts).
-            // A failed read means no scope, never a failed card.
-            hadithScope: await storage
-              .getBook(bookId)
-              .then((book) => (book ? hadithScopeFor(book) : null))
-              .catch(() => null),
-          }),
+          segments,
         }, glossary);
 
         await storage.putCard(finished);

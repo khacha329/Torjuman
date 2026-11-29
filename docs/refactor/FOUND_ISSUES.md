@@ -3143,6 +3143,37 @@ verse's own offsets, as the on-device path does.
 
 ## 122. A verified verse replaces all the numbered pieces Gemini named, and the other words leave the card (2026-11-28, measured)
 
+**Fixed on `claude/repro-harness`** (commit "122."), checked by V, by `npm
+run repro:compare -- verses`, and by P's new scenario `verse-by-place`
+(recorded with this commit; no other scenario changed), which also takes 119
+through the real reader: a verse segment Gemini gave 14:3 shows 14:2, the
+verse under its words, from a canned quran.com, and a segment over
+commentary typed as 14:2 shows its Arabic and the note. As decided
+(DECISIONS, 2026-11-29).
+
+How. A verified verse segment now shows the book's own words it stands on,
+from its place in the selection (Gemini's pieces exactly; Claude's echo
+placed and widened to its brackets, citation numbers and full stop), not the
+muṣḥaf's text, which the verse's sheet still shows a tap away. Several verses
+under one segment share its words out at the first word of each. Words
+beyond the verse, from 8 on (`SPLIT_OFF_WORDS`), are a segment of their own,
+the Arabic and a note («These words were in the model's segment for X but
+are not the verse…»); fewer, the lead-in and the citation, stay with the
+verse. A verse segment with no English keeps the book's words too. The one
+exception is 121's verse shown after the prose that quotes it, whose words
+are already on the card: it shows the muṣḥaf's text. The card's coverage is
+measured after enrichment (useTranslator), so a word that left the card
+would now show.
+
+A word that folds to nothing (a lone «ى» a piece cut from «تعالى» leaves) is
+kept in a segment's place: dropping it was the one word the first version
+of this lost.
+
+Measured with the verse check on the 181 cards: coverage after enrichment is
+no lower than before on every card (it fell on 89 before this commit, where
+a verse's text replaced the words under it); 10 verse segments had a run of
+8 or more words beyond the verse, 110 words, now split off with the note.
+
 Found with 119. Particular to the Gemini path; the owner's cards were not made
 on it. Recorded, not fixed.
 

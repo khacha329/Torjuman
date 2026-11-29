@@ -46,7 +46,7 @@ import { readBookFile } from './repro-lib.mjs';
  * commit that fixes it, so each fails on the commit before. The others are
  * measured and printed, not asserted.
  */
-const ASSERTED = new Set(['119', '120', '121']);
+const ASSERTED = new Set(['119', '120', '121', '122']);
 
 /**
  * Segments that showed the verse under them before 119, by phase 1's measure,
@@ -68,6 +68,18 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
   const enrich = await load('/src/retrieval/enrich.ts');
   const { blocksInRange } = await load('/src/ui/reader/selection.ts');
   const { coverageOf } = await load('/src/translation/coverage.ts');
+  const { letterFold } = await load('/src/lib/arabic.ts');
+  /** The source's words (as coverage folds them) that no segment returned. */
+  const missingWords = (text, segments) => {
+    const left = new Map();
+    for (const w of letterFold(segments.map((s) => s.arabic).join(' ')).split(' ').filter(Boolean)) left.set(w, (left.get(w) ?? 0) + 1);
+    const missing = [];
+    for (const w of letterFold(text).split(' ').filter(Boolean)) {
+      if ((left.get(w) ?? 0) > 0) left.set(w, left.get(w) - 1);
+      else missing.push(w);
+    }
+    return missing;
+  };
 
   const baselinePath = join(dataDir, 'results', 'verse-baseline.json');
   if (!existsSync(baselinePath)) {
@@ -180,7 +192,8 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
   const rows = [];
   const count = (group, outcome) => { tally[group][outcome] = (tally[group][outcome] ?? 0) + 1; };
   const cards37 = new Map(baseline.cards37.map((id) => [id, { wrongVerse: 0, arabicOnly: 0 }]));
-  let insertedAfterProse = 0, proseNoted = 0, proseBecameVerse = 0;
+  let insertedAfterProse = 0, proseNoted = 0, proseBecameVerse = 0, splitOff = 0, splitOffWords = 0;
+  let coverageBelowOne = { before: 0, after: 0 };
   let referenceChanged = 0, versesAdded = 0, markedLeft = 0, markedShown = 0, unmarkedLeft = 0;
 
   for (const file of files) {
@@ -275,11 +288,16 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
     const whole = await enrich.enrichSegments(segments, { ...deps, sourceText: text, knownVerses: placed, knownQuranRefs: known });
     const before = coverageOf(text, segments).ratio;
     const after = coverageOf(text, whole).ratio;
-    if (after + 1e-9 < before) failures[122].push(`${cardId}: coverage ${before.toFixed(3)} before enrichment, ${after.toFixed(3)} after`);
+    if (before < 1) coverageBelowOne.before++;
+    if (after < 1) coverageBelowOne.after++;
+    if (after + 1e-9 < before) failures[122].push(`${cardId}: coverage ${before.toFixed(3)} before enrichment, ${after.toFixed(3)} after; ${missingWords(text, whole).length} words of the passage are on no segment`);
     if (enrich.QURAN_QUOTED_ABOVE) {
       insertedAfterProse += whole.filter((s) => s.note?.startsWith(enrich.QURAN_QUOTED_ABOVE)).length;
       proseNoted += whole.filter((s) => s.type === 'prose' && /This passage quotes Qurʾān/.test(s.note ?? '')).length;
-      proseBecameVerse += segments.filter((s) => s.type === 'prose').length - whole.filter((s) => s.type === 'prose').length;
+      const split = whole.filter((s) => s.type === 'prose' && /but are not the verse/.test(s.note ?? ''));
+      splitOff += split.length;
+      splitOffWords += split.reduce((sum, s) => sum + fold(s.arabic).length, 0);
+      proseBecameVerse += segments.filter((s) => s.type === 'prose').length - (whole.filter((s) => s.type === 'prose').length - split.length);
     }
     const shownKeys = new Set(whole.filter((s) => s.type === 'quran' && s.source === 'quran.com').map((s) => s.reference));
     for (const verse of placed) {
@@ -298,6 +316,8 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
     rightWithReferenceChanged: referenceChanged,
     rightNowSeveralVerses: versesAdded,
     cards37: { cards: all37.length, withAWrongVerse: all37.filter((c) => c.wrongVerse).length, withASegmentLeftArabicOnly: all37.filter((c) => c.arabicOnly).length },
+    wordsBeyondTheVerseSplitOff: { segments: splitOff, words: splitOffWords },
+    cardsWithCoverageUnderOne: coverageBelowOne,
     markedVersesInProse: { shown: markedShown, left: markedLeft, proseSegmentsNoted: proseNoted, versesInsertedAfterThem: insertedAfterProse, proseSegmentsThatBecameVerses: proseBecameVerse }, unmarkedPhrasesLeft: unmarkedLeft,
     failures: Object.fromEntries(Object.entries(failures).map(([issue, list]) => [issue, list.length])),
   };

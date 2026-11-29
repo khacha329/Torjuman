@@ -380,6 +380,7 @@ export async function enrichSegments(
           { type: 'quran', arabic: sourceText.slice(verse.start, verse.end), english: '', reference: verse.reference },
           { start: verse.start, end: verse.end },
           { ...deps, knownVerses: [verse] },
+          'mushaf',
         );
         verses.push(
           ...shown
@@ -452,14 +453,40 @@ function verseCandidates(segment: TranslatedSegment, place: SegmentPlace | null,
 }
 
 /**
+ * Words beyond the verse in a model's verse segment, from this many on, are
+ * a segment of their own (FOUND_ISSUES 122): commentary the model's piece
+ * numbers took in with the verse. Fewer are the lead-in and the citation
+ * around a quotation («كما قال الله تعالى:», «(البقرة: من الآية٢٥٥)»), and
+ * stay with the verse they introduce. On the comparison's 181 cards 10
+ * verse segments held such a run, 110 words in all.
+ */
+export const SPLIT_OFF_WORDS = 8;
+
+/** The note on words split off a verse segment because they are not the verse. */
+export function quranExtraWordsNote(references: readonly string[]): string {
+  return `These words were in the model's segment for ${references.join(', ')} but are not the verse, and no English was given for them, so none is shown. A model-generated translation is deliberately not substituted.`;
+}
+
+/**
  * A verse segment, enriched: one verified segment for each verse its words
  * quote, in order (a range is fetched verse by verse: FOUND_ISSUES 120), or
  * the segment itself with no English and a note.
+ *
+ * A verified segment shows the book's own words it stands on, not the
+ * muṣḥaf's text (FOUND_ISSUES 122, DECISIONS 2026-11-29): the verse's text
+ * replaced every word the segment covered, and where the model's segment
+ * took in more than the verse those words left the card, while its coverage,
+ * measured before, still said 100 %. Several verses share the words out at
+ * the first word of each; a run of SPLIT_OFF_WORDS words or more beyond the
+ * verse is its own segment, the Arabic and a note. `show: 'mushaf'` is for a
+ * verse shown after the prose that quotes it (121), whose words are already
+ * on the card in that prose: it shows the muṣḥaf's text.
  */
 async function enrichQuran(
   segment: TranslatedSegment,
   place: SegmentPlace | null,
   deps: EnrichDeps,
+  show: 'book' | 'mushaf' = 'book',
 ): Promise<TranslatedSegment[]> {
   // The words the segment stands on: the passage's own where it was placed,
   // otherwise the Arabic the model gave.
@@ -492,24 +519,58 @@ async function enrichQuran(
     // next āyah by a letter or two (FOUND_ISSUES 130) or a model's range
     // wider than the quotation names verses that are not on the page.
     const keys = candidate.keys;
-    return verses
-      .map((verse, index) => ({ verse, key: keys[index], quoted: fit.quotes[index] }))
-      .filter((entry) => entry.quoted)
-      .map((entry, index) => ({
+    const shown = verses
+      .map((verse, index) => ({ verse, key: keys[index], from: fit.firstWordOf[index] }))
+      .filter((_, index) => fit.quotes[index]);
+    const { words, first, last } = fit;
+    const splitBefore = first >= SPLIT_OFF_WORDS;
+    const splitAfter = words.length - 1 - last >= SPLIT_OFF_WORDS;
+    // A cut falls at a space: the bracket or full stop touching a word goes
+    // with that word.
+    const isSpace = (c: string | undefined) => c !== undefined && c.trim() === '';
+    const back = (at: number) => {
+      while (at > 0 && !isSpace(quoted[at - 1])) at--;
+      return at;
+    };
+    const ahead = (at: number) => {
+      while (at < quoted.length && !isSpace(quoted[at])) at++;
+      return at;
+    };
+    const begin = splitBefore ? back(words[first].start) : 0;
+    const finish = splitAfter ? ahead(words[last].end) : quoted.length;
+    const startOf = (index: number) => (index === 0 ? begin : back(words[shown[index].from].start));
+    const extra = (arabic: string): TranslatedSegment => ({
+      type: 'prose',
+      arabic: arabic.trim(),
+      english: '',
+      note: quranExtraWordsNote(shown.map((entry) => entry.key)),
+    });
+    const out: TranslatedSegment[] = [];
+    if (show === 'book' && splitBefore) out.push(extra(quoted.slice(0, begin)));
+    shown.forEach((entry, index) => {
+      out.push({
         ...segment,
-        arabic: entry.verse.arabic,
+        arabic:
+          show === 'mushaf'
+            ? entry.verse.arabic
+            : quoted.slice(startOf(index), index + 1 < shown.length ? startOf(index + 1) : finish).trim(),
         english: entry.verse.english,
-        source: 'quran.com' as const,
+        source: 'quran.com',
         reference: entry.key,
         note: joinNotes(index === 0 ? segment.note : undefined, `English: ${entry.verse.translationName}.`),
-      }));
+      });
+    });
+    if (show === 'book' && splitAfter) out.push(extra(quoted.slice(finish)));
+    return out;
   }
 
   if (unchecked !== null || candidates.length === 0) {
     return [
       {
         ...segment,
-        // Keep whatever Arabic the model echoed from the source text.
+        // The words the segment stands on (122): the passage's own where it
+        // was placed, otherwise the Arabic the model echoed.
+        arabic: quoted,
         english: '',
         source: undefined,
         ...(unchecked !== null ? { reference: unchecked } : {}),
@@ -528,6 +589,7 @@ async function enrichQuran(
   return [
     {
       ...segment,
+      arabic: quoted,
       english: '',
       source: undefined,
       // The words are not this verse's, so no reference stands above them as

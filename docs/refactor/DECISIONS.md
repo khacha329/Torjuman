@@ -501,6 +501,11 @@ object**; each is recorded here with what it decided.
   segments are inserted after it, with the muṣḥaf's text. The unmarked
   phrases, mostly 4–5 words and often not quotations, are left as they are,
   with no note.
+- **122. What a verified verse shows.** The book's own words it stands on,
+  not the muṣḥaf's text (the verse's sheet shows that): nothing the segment
+  covered leaves the card. A run of 8 words or more beyond the verse is its
+  own segment, the Arabic and a note; fewer (a lead-in, a citation) stay with
+  the verse. The card's coverage is measured after enrichment.
 - **Open for the owner: part of a verse.** A verse segment that quotes part
   of a verse shows the whole verse's verified English, as before. 115 decided
   the opposite for part of a ḥadīth. Whether verses should follow it is his

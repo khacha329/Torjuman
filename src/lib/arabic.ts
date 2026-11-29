@@ -185,18 +185,20 @@ const MUSHAF_WORD =
  * writes the vocative يَٰٓأَيُّهَا as one word where the sharḥ writes يا أيها as
  * two. A «يا» standing alone is joined to the word after it, on both sides, so
  * the two agree; «أي» («that is»), which folds to the same letter, is not.
- * A word that folds to nothing (a lone alef or hamza) is left out.
+ * A word that folds to nothing (a lone alef or alef maqṣūra, as a piece cut
+ * from «تعالى» leaves one) is kept with an empty fold, so the words around
+ * it are placed as they stand and it is not left out of a segment's place
+ * (FOUND_ISSUES 122).
  */
 export function mushafWords(text: string): MushafWord[] {
   const words: MushafWord[] = [];
   let vocative = false;
   for (const match of text.matchAll(MUSHAF_WORD)) {
     const folded = quranFold(match[0]);
-    if (folded === '') continue;
     const start = match.index ?? 0;
     const end = start + match[0].length;
     const previous = words[words.length - 1];
-    if (vocative && previous) {
+    if (vocative && previous && folded !== '') {
       previous.folded += folded;
       previous.end = end;
     } else {

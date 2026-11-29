@@ -208,6 +208,15 @@ const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
 
 const BOOK = 'shamela-616161';
 const PER_PAGE = 4;
+/** A verse of the committed muṣḥaf by «sūrah:āyah», or null. */
+const mushafVerse = (() => {
+  const { counts, ayat } = JSON.parse(readFileSync(join(ROOT, 'public/quran/uthmani.json'), 'utf8'));
+  return (key) => {
+    const [surah, ayah] = key.split(':').map(Number);
+    if (!(surah >= 1 && surah <= counts.length && ayah >= 1 && ayah <= counts[surah - 1])) return null;
+    return ayat[counts.slice(0, surah - 1).reduce((sum, count) => sum + count, 0) + ayah - 1];
+  };
+})();
 /** Ibrāhīm 2 from the committed muṣḥaf: U's verse (its sheet has tabs to show). */
 const VERSE = (() => {
   const { counts, ayat } = JSON.parse(readFileSync(join(ROOT, 'public/quran/uthmani.json'), 'utf8'));
@@ -632,7 +641,7 @@ async function centre(page, target) {
  * the key written (or not), the book opened. The model host's requests are
  * held in `pending` until a scenario answers them.
  */
-async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false } = {}, run) {
+async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false, quranCom = false } = {}, run) {
   console.log(`\n=== ${name} ===`);
   step(`${name}: opening a context`);
   const context = await within(60_000, `${name}: opening a context`, browser.newContext({
@@ -654,6 +663,16 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
         return route.fulfill({ status: 404, body: 'Not found' });
       }
       return route.continue();
+    }
+    // quran.com, answered from the committed muṣḥaf, for the group that
+    // checks which verse a verse segment is given (FOUND_ISSUES 119); every
+    // other group's retrieval fails, as before.
+    if (quranCom && url.hostname === 'api.quran.com') {
+      const key = /verses\/by_key\/(\d+:\d+)/.exec(url.pathname)?.[1];
+      const text = key ? mushafVerse(key) : null;
+      return text
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ verse: { text_uthmani: text, translations: [{ text: `P-check English of ${key}` }] } }) })
+        : route.fulfill({ status: 404, body: '' });
     }
     if (MODEL_HOSTS.has(url.hostname)) {
       received++;
@@ -1131,6 +1150,20 @@ const singleBlockGroup = (id, through, english) => async (scenario, { page }) =>
     await untilCards(page, 'the card', (rows) => rows.some((row) => row.status !== 'loading'));
   });
 };
+
+async function versesGroup(scenario, { page }) {
+  await scenario('verse-by-place', 'blocks 1–3 → Translate, answered with the verse segment given another verse’s reference (14:3) and the third block’s words typed as a verse (14:2); quran.com answered from the committed muṣḥaf: the card shows 14:2, verified, under the verse’s words, and the third segment its Arabic with no English and the note that its words do not match 14:2 (FOUND_ISSUES 119); its coverage is measured after enrichment (122)', async (p) => {
+    await select(page, ...THREE_BLOCKS);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(answer([
+      prose(TEXTS[0].slice('الفقرة '.length), 'The first test sentence, not from a real book.'),
+      { type: 'quran', arabic: VERSE, english: '', reference: '14:3' },
+      { type: 'quran', arabic: TEXTS[2].slice(0, TEXTS[2].indexOf('،')), english: '', reference: '14:2' },
+    ], { cached: 0 }));
+    await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+  });
+}
 
 async function claudeGroup(scenario, { page, nextLoad, defaultProfile }) {
   const usage = { input: 1200, output: 300, cacheRead: 2048, cacheWrite: 400 };
@@ -1633,6 +1666,7 @@ try {
     keys: ['anthropic'],
     profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
   }, glossaryGroup('anthropic')));
+  groups.push(await group(browser, base, 'verse segments by place', { keys: ['gemini'], quranCom: true }, versesGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());
