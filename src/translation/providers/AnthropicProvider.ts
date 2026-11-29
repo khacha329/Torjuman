@@ -12,11 +12,11 @@ import {
   ANTHROPIC_DEFAULT_MODEL,
   ANTHROPIC_KEY_CHECK_MODEL,
   ANTHROPIC_MODELS,
-  maxTokensFor,
   outputCeilingFor,
   outputConfigFor,
   costOf,
   SUPERSEDED_ANTHROPIC_MODELS,
+  translateMaxTokens,
 } from '../models';
 import { renderSystem, renderUser } from '../prompt';
 import {
@@ -223,9 +223,11 @@ export class AnthropicProvider implements TranslationProvider {
 
     // Sized against THIS model's ceiling rather than the shared default: the
     // current Claude models accept 128K output tokens, and this call streams,
-    // which is what the SDK requires for a budget that large.
+    // which is what the SDK requires for a budget that large. The first
+    // limit is the answer's allowance and room for the model's thinking,
+    // which counts against it (translateMaxTokens, FOUND_ISSUES 113).
     const ceiling = outputCeilingFor(request.model);
-    let budget = maxTokensFor(request.targetText, 4, request.model);
+    let budget = translateMaxTokens(request.targetText, request.model);
 
     // Every paid word a failure could otherwise lose (FOUND_ISSUES 63): the
     // research notes, an earlier attempt cut off at max_tokens (its tool
@@ -297,9 +299,24 @@ export class AnthropicProvider implements TranslationProvider {
       // Truncation is not a parse failure and needs a different remedy: retry
       // once with a bigger budget rather than telling the user the reply was
       // malformed.
+      //
+      // The retry goes to the model's ceiling, not to double (FOUND_ISSUES
+      // 113). A request cut off is paid for in full and yields nothing, so
+      // the one retry must not be cut off for want of room: at double, a
+      // passage whose first 2,580 tokens went on thinking spent its next
+      // 5,160 the same way and the card failed after 0.088 USD. The model is
+      // not told its limit, so a higher one does not make it write more, and
+      // only what is generated is billed. The cost is the bound on a reply
+      // that runs away, which for the retry is now the ceiling: 128,000
+      // tokens is 1.28 USD on Sonnet 5.5, 2.56 on Opus 5.5 and 6.40 on Fable
+      // 5.1. No card of the owner's has done that. The passage is not split
+      // into parts instead: at the rates measured on his cards (3.7 tokens of
+      // answer and 2.1 of thinking for each estimated token of Arabic) 128,000
+      // tokens is a passage of some 55,000 characters, about sixteen times
+      // his longest card.
       if (message.stop_reason === 'max_tokens') {
         if (attempt === 0 && budget < ceiling) {
-          budget = Math.min(budget * 2, ceiling);
+          budget = ceiling;
           earlier = joinNotes(earlier, partial || textOf(message));
           continue;
         }

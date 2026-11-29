@@ -219,7 +219,9 @@ fixes needed decisions not recorded above.
   until they load. Accepted cost: a card made before the entities load shows
   the no-offline-source note even where a verified English is cached, under
   the same cache key, until it is retranslated.
-- **73. Part of a verified ḥadīth on device.** When the selection holds only
+- **73. Part of a verified ḥadīth on device.** (Replaced on 2026-11-28 for
+  what a part shows: below, "Answered for the reproduction harness,
+  2026-11-28".) When the selection holds only
   part of a ḥadīth whose verified English is cached, the segment shows the
   book's selected words, the whole ḥadīth's English, and the card path's note
   «Quoted in part; this is the whole ḥadīth.» — as Q5 of
@@ -248,3 +250,272 @@ Not a question, recorded so the history reads right: **9** (the import
 screen's and the batch translation bar's own progress bars) was fixed under
 the owner's brief for this lane ("Fix FOUND_ISSUES 8 and 9"), which
 supersedes the Phase 2 Q5 answer to keep the two bars' own markup.
+## Answered for the reproduction harness, 2026-11-27
+
+The owner's words in the harness's session (`claude/repro-harness`), recorded
+because its fixes are outside the four lanes and one of them changes an
+approved definition.
+
+- **Where the fixes go.** The owner asked for the harness and for what it
+  finds to be fixed on its own branch, one bug per commit, each with a
+  permanent check ("FIX, branch claude/repro-harness, one bug per commit").
+  So 107, 108, 110 and 111 are fixed there, though 107 and 108 touch the reader's
+  files and 110 the ḥadīth matcher's, and the case list was approved before
+  any fix ("Approve the list").
+- **110. What one ḥadīth is.** Keep the fix ("keep fix 100", its number
+  before lanes B2, UI-1 and UI-2 merged): two entries
+  are one family when their Arabic agrees as wholes, as
+  `docs/plans/hadith-text-matching.md` Design 3.4 and
+  `docs/plans/hadith-short-quote.md` Design 3 define it, or when their matns
+  agree with each one's chain of narrators left out, each matn at least
+  thirteen words. Asked after the review, with the re-measurement in
+  FOUND_ISSUES 110 before him. The answer of 2026-11-22 stands: a number
+  never chooses between two families.
+
+## Answered for the reproduction harness, 2026-11-28
+
+The owner's instruction for one of the harness's findings, recorded because it
+replaces two decisions above and in the ḥadīth plan.
+
+- **115. Part of a verified ḥadīth shows no English.** The owner's report:
+  "Quoted ḥadīth fragments show the whole ḥadīth's English (e.g. 8 quoted
+  words carrying 32 words of English). Happens on the cloud path with both
+  Claude and Gemini; B3 fixed only on-device. Cases: part-0082tt,
+  part-0b106p, rerun-part-claude, rerun-part-gemini." And his standing rule:
+  "a ḥadīth or verse with no verified English shows the Arabic with a note,
+  never model text." So a segment that holds only part of a verified ḥadīth
+  shows the quoted Arabic as the book prints it, no English, its reference
+  where one is citable, and a note naming the ḥadīth it is part of («Part of
+  Riyāḍ aṣ-Ṣāliḥīn 60. The English of the whole ḥadīth is not shown under
+  part of it.»; a collection whose numbers are not citable is named without
+  one). A segment that holds the whole ḥadīth is unchanged, as far as the
+  app can measure whole and part: FOUND_ISSUES 115 has the count on the
+  owner's Riyāḍ sharḥ, where 142 of 1,563 matn blocks found by text have
+  under nine tenths of the words of the ḥadīth the dataset prints and now
+  show no English on a card.
+
+  This **replaces Q5** of `docs/plans/hadith-text-matching.md` ("the whole
+  English with a 'quoted in part' note") for a card, and **replaces 73**
+  above ("Answered for lane B3": the whole ḥadīth's English and the card
+  path's note for part of a ḥadīth on device). B3's fix had made the
+  on-device path show the whole English under a part as well, as 73 then
+  said it should, so both paths change. `selectsWhole` and the rest of 71
+  and 73 stand.
+
+  Applied by the same rule, not asked one by one, so the owner can object:
+  - Three words confirmed at the cited number by the old exact-number rule
+    (the answer of 2026-11-23, "old rules first") still identify the ḥadīth,
+    and now show no English either. They showed the whole English with no
+    note at all.
+  - On device, a marked quotation that is itself only part of the ḥadīth
+    found for it (a few quoted words in a sharḥ) is a part even when the
+    selection holds all of it.
+  - "Three to five words are always a part" is now measured against the
+    matn, with the text search's threshold, since a part no longer shows
+    English: a short quotation that is its ḥadīth's whole matn keeps the
+    English.
+  - A text match is a part only when it is under the existing threshold
+    (0.9 of the matn) both by the words that matched, the old note's test,
+    and by its count of words. The old test alone put 458 of those 1,563
+    blocks under the line, 316 of them whole by their count of words
+    (counted, not read), and would have taken their English away. The sheet's «Quoted in part» follows the same
+    two tests.
+  - The owner's first Bukhārī test («إنما الأعمال بالنيات», three words,
+    check V's "owner's tablet case") is such a part: found and named, with no
+    English, where the short-quotation search had been built to give it the
+    English.
+
+  Not decided here, and left as they are: the sheet a tap opens, which shows
+  the whole ḥadīth and says «Quoted in part; this is the whole ḥadīth.»; and
+  a ḥadīth confirmed only by its number, which is not measured as whole or
+  part (FOUND_ISSUES 116). Open for the owner: whether a matn block that
+  holds most but not all of a ḥadīth (the 142) should show the whole
+  English, as it does on device by the number route, or none, as it now
+  does on a card.
+
+- **118. The glossary is applied by the app after translation.** The owner's
+  instruction: "Glossary post-processing, for every provider: after
+  translation, where a glossary term's Arabic appears in the English without
+  its gloss, insert "(gloss)"; where the model used a different English
+  rendering of a glossary term, flag it on the card. The comparison found
+  Gemini left 427 Arabic terms bare vs 95 in my cards." And for the whole
+  piece of work: every fix "becomes a permanent check (fixture + recorded
+  response) so it stays fixed without live calls. No book text beyond the
+  short passage in the repo", with the standing rule that a ḥadīth or verse
+  is never model text and is never rewritten.
+
+  Applied by that instruction and not asked one by one, so the owner can
+  object (FOUND_ISSUES 118 and the README's section have each in full):
+  - A gloss is added once a card, after the term's first bare place, and
+    not at every place: the Gemini profile's "the FIRST time the term
+    appears in the passage", and the glossary's own "Gloss on first use".
+  - "A glossary term's Arabic" is read as the kept term in either script:
+    «عبادة», and the `adab` of `adab (proper conduct)`.
+  - The gloss is the entry's parenthesis, or its English where it has none
+    («صلاة (prayer)»). An entry whose English is `(leave in Arabic)` has a
+    gloss only if its note begins "Gloss …:"; «تعالى», «ﷺ» and the formulae
+    whose note is itself the gloss get none. That is the owner's to change
+    in the glossary, by writing such a note.
+  - An entry whose note makes the rendering depend on the sense ("when",
+    "sense", "context", "sometimes", "depends") gets neither a gloss nor a
+    flag. Other terms are flagged by whole words whatever their sense, so
+    a flag is a place to look.
+  - `faith` alone for `īmān (faith)`, a rendering without its article, and
+    one of two alternatives are not flagged.
+  - Cards already stored are left as they are; only a new translation or a
+    retranslation is passed over. In a shared chapter the added glosses are
+    marked and the flags are not shown.
+
+  Open for the owner: whether the flags should be fewer (209 on 97 of his
+  own 181 cards' answers, some of them a word in another sense), and
+  whether a `(leave in Arabic)` entry's free note should count as its gloss.
+- **123. One ḥadīth refused as two.** The owner's order: "A ḥadīth appearing
+  twice in Riyāḍ (e.g. 316 and 370) is refused as ambiguous. When all
+  candidates are the same ḥadīth, show it. Only stay silent when the
+  candidates genuinely differ." That is the outcome he asked for. How "the
+  same ḥadīth" is decided changes what 110 recorded above, and **the rule
+  has not been put to him**: a third test after 110's two, the longest
+  common subsequence of the two matns' words at least three quarters of the
+  longer, each matn at least thirteen words. Open for the owner: whether to
+  keep it, and whether the line should be 0.70, which would also resolve his
+  card of Riyāḍ 587 and Bukhārī 52 (0.71) and at which ten sampled pairs
+  were all one ḥadīth (FOUND_ISSUES 123). His example is not a case of it:
+  316 and 370 are two ḥadīth, and stay silent. The answer of 2026-11-22
+  stands: a number never chooses between two families.
+- **124. A citation with words around it.** Not asked of the owner; found
+  under his "Find and fix the cause" and fixed as a fault. It has a cost he
+  should see (FOUND_ISSUES 124): reading the second collection of «Bukhārī N;
+  Muslim M (…)» puts Muslim among the collections searched first, and on his
+  cards one part that was named after Bukhārī is now "matches more than
+  one" (Bukhārī's copy and Muslim's, one ḥadīth too far apart for 123), and
+  one part of Riyāḍ 54 is named after Muslim's copy. No English changed.
+  With a sunnah.com key a citation that is now read is fetched there by its
+  number alone (116).
+- **128. The whole ḥadīth's English behind a toggle on a part.** The owner's
+  words: "For a quoted ḥadīth fragment you now show the Arabic plus a note
+  instead of English. Add the whole ḥadīth's English behind a "show the full
+  ḥadīth" toggle on that segment, so the verified translation is one tap
+  away." So a segment that holds part of a verified ḥadīth (115) has, under
+  its note, a button "Show the full ḥadīth", closed by default; open, it
+  shows that ḥadīth's verified English. 115's rule stands: the default card
+  is the book's Arabic and the note, and the segment's own English is empty.
+  Only published, verified English is ever behind it (the imported
+  hadith-json English; on device also a cached sunnah.com record's), never a
+  model's; a ḥadīth with no English has no button.
+
+  Decided here and not said by him, so the owner can object (FOUND_ISSUES
+  128 has each in full):
+  - **The heading has no number where the collection's are not citable.**
+    The order for this work asked for the whole ḥadīth to be labelled with
+    "collection and number", as the owner's wish (relayed; his words above
+    do not say it). The heading gives the number for Riyāḍ and the Forty
+    (and for a sunnah.com record), and for the other collections says «The
+    whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī»: the dataset's position there is
+    not the printed number (127 measured Tirmidhī seventy ahead and Muslim
+    at two and a half times it), and the app never prints it as one. The
+    model's own citation, where it stands, is still in the segment's
+    heading above.
+  - **The wording says "found in", not "translation".** «This is the ḥadīth
+    the quoted words were found in, in its published English. It is not a
+    translation of the quoted words alone.» Because the search sometimes
+    names a different ḥadīth (125), whose English is then one tap away. No
+    warning that the ḥadīth may be the wrong one was added.
+  - **English only.** The whole ḥadīth's Arabic is not shown or stored: the
+    Arabic above stays the book's words, the English reads as a whole
+    without it, the whole Arabic is what a tap on the ḥadīth in the page
+    shows, and storing it would about double what each such segment adds to
+    a card, a backup and a shared chapter.
+  - **It is not the segment's English.** The panel's filter does not search
+    it and "Copy English" does not copy it, open or closed.
+  - **Where it sits and how big.** Under the note, the full width of the
+    segment, 44 px high. Open or closed is not stored: a card drawn afresh
+    is closed. Its tap opens the ḥadīth and does not bring the card's text
+    to the middle of the screen, as a tap elsewhere on a card does.
+  - **A card opens as a popover or a sheet as before.** The hidden English
+    is not counted in the length that chooses. Opened inside a popover, a
+    long ḥadīth turns it into the bottom sheet, with the ḥadīth still open.
+  - **A shared chapter carries it**, so a visitor has the button too.
+  - **Cards made before this have no button** until they are retranslated;
+    nothing rewrites stored cards.
+
+  Open for the owner: whether the heading should print the dataset's
+  position after all, marked as the file's own; whether the opened English
+  should be searched by the filter or copied by "Copy English"; whether the
+  whole Arabic should be shown beside it; and whether the label should warn
+  that the ḥadīth may be the wrong one while 125 stands.
+
+## Answered for the reproduction harness, 2026-11-29
+
+The owner's order for the verse defects the comparison showed: "Fix 119–122
+now, the wrong-verse one first. References must be matched to segments by
+position in the selection, not handed out in order; a segment whose
+quotation doesn't match its reference's text gets no English, only the Arabic
+and a note. Fetch multi-verse ranges verse by verse. Add checks covering the
+37 cards from the comparison." The questions the work raised were answered by
+the session that runs the harness, **on the owner's behalf, so he can
+object**; each is recorded here with what it decided.
+
+- **119. Where the fold lives.** `quranFold` moved unchanged from
+  quran/quranIndex.ts into lib/arabic.ts (still exported from quranIndex):
+  retrieval/ needs it to check a verse's text, and quran/ already imports
+  retrieval/narrator, so importing quran/ from retrieval/ is a cycle the layer
+  check refuses.
+- **119. When a quotation "matches its reference's text".** The words of
+  the segment and of the verse are aligned word by word (longest common
+  subsequence of their `quranFold`ed words, «يا أيها» joined as the muṣḥaf
+  writes it), cut into clusters where two aligned words are more than 3
+  apart, and the cluster with the most aligned words is kept.
+  It matches when the cluster has at least 3 aligned words at a density of at
+  least 0.6 (three words in order never matched by chance on the 181 cards;
+  under six in ten is commentary with some of the verse's words); or two
+  words adjacent both in the segment and in the verse, with at most 4 other
+  words in the segment («خذ العفو» under «فقوله تعالى»; two words prove
+  nothing inside a longer passage); or the whole of a verse of one or two
+  words. A cluster under half of the segment's words must also be marked as
+  a quotation, bracketed or vocalised (half its letters marked): a few words
+  of a verse woven into commentary are an allusion. The numbers are
+  constants in retrieval/verseFit.ts with these reasons beside them.
+- **119. What a segment is given.** The detected verses under its words,
+  most words first, then the model's reference; an ambiguous detection (the
+  same words elsewhere in the muṣḥaf) after the model's, so it yields when
+  the model's fits too. The first that fits is shown. None fits: the Arabic,
+  no English, no reference above it, and a note that the words do not match
+  the reference, under the card's amber "Translation unavailable", which
+  stays (no change to the card's markup). A reference that cannot be fetched
+  keeps the "could not be retrieved" note.
+- **119–122. Cards already stored are left as they are.** A card made
+  before these fixes keeps its verses until it is retranslated
+  (Retranslate): the cache key is unchanged, so selecting the passage again
+  serves the stored card, wrong verse and all. The stored card does not hold
+  the model's segments as they came back, so it cannot be enriched again.
+- **119. The prompt is unchanged.** The model is still told the detected
+  references as one list, the selected blocks' whole (check Q identical).
+  Only the enrichment uses places.
+- **120. How a range is shown.** One verified segment per verse, in
+  order, each fetched by itself; a verse is shown only when at least two of
+  its words (all, for a verse of one) are in the quotation; at most 10
+  verses a reference. A passage is shown only when every verse of it was
+  fetched: one that fails leaves the whole segment its Arabic and the "could
+  not be retrieved" note, rather than English under some of its words and
+  none, unexplained, under the rest (phase 1 had proposed cutting the words
+  at each verse; it is not needed for this and was not done).
+- **121. A verse left in the model's prose.** Only a detection the book
+  marks as a quotation (bracketed, or vocalised: half its letters or more
+  marked) is acted on. The prose that is the quotation and at most 4 other
+  words becomes a verse segment. Woven into longer commentary, the prose and
+  its model English stay, with a note saying so, and the verse's verified
+  segments are inserted after it, with the muṣḥaf's text. The unmarked
+  phrases, mostly 4–5 words and often not quotations, are left as they are,
+  with no note.
+- **122. What a verified verse shows.** The book's own words it stands on,
+  not the muṣḥaf's text (the verse's sheet shows that): nothing the segment
+  covered leaves the card. A run of 8 words or more beyond the verse is its
+  own segment, the Arabic and a note; fewer (a lead-in, a citation) stay with
+  the verse. The card's coverage is measured after enrichment, on the
+  passage's words as the card holds them: a verse shown after its prose (121)
+  is left out, and a ḥadīth is measured as the model gave it, since
+  sunnah.com's whole text may replace its Arabic (`arabicForCoverage`).
+- **Open for the owner: part of a verse.** A verse segment that quotes part
+  of a verse shows the whole verse's verified English, as before. 115 decided
+  the opposite for part of a ḥadīth. Whether verses should follow it is his
+  to say; nothing here changes it.

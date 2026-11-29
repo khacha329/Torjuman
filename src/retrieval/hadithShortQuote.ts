@@ -3,8 +3,8 @@ import type { HadithJsonEntry, QulEntry } from '../types';
 import { letterFold } from '../lib/arabic';
 import { delay } from '../lib/delay';
 import { BOOK_NUMBER, SHORT_QUOTE_MAX_RAW_WORDS, SHORT_QUOTE_WORDS, citedWindowFor } from './hadithJson';
-import { MAX_POSTINGS, MIN_RUN_WORDS, foldForMatch, isnadEnd, sameFamily } from './hadithText';
-import { stripApparatus } from './sharh';
+import { MAX_POSTINGS, MIN_RUN_WORDS, QUOTED_IN_PART_BELOW, foldForMatch, isnadEnd, sameFamily } from './hadithText';
+import { stripApparatus, stripTakhrij } from './sharh';
 
 // ---------------------------------------------------------------------------
 // A ḥadīth found from a short quotation (docs/plans/hadith-short-quote.md).
@@ -25,7 +25,15 @@ import { stripApparatus } from './sharh';
 // 2026-11-23): a three-word phrase from another collection's matn, under a
 // uniformly random Bukhārī citation, matched a wrong ḥadīth in 4 of 2,000
 // samples (4 of 1,008 the rule accepted; 7 of 2,000 at four words, 4 of 2,000
-// at five). That is a measurement under a random citation, not a bound: a
+// at five). Measured again on 2026-11-27, after `sameFamily` also began to
+// compare matns past their chains (FOUND_ISSUES 110): 3 wrong of 1,008
+// accepted at three words, 6 of 1,813 at four, 3 of 1,864 at five. The
+// measurement calls a match wrong by the same `sameFamily`, so a wider family
+// lowers the count on its own; what it shows is that the rule accepts the
+// same phrases as before and no more wrong ones among them. Measured a third
+// time on 2026-11-28, after `sameFamily` gained its test of matns aligned word
+// for word (FOUND_ISSUES 123): the same three counts. Either way it is
+// a measurement under a random citation, not a bound: a
 // real wrong citation points near the true ḥadīth, and similar wording
 // clusters in one kitāb, so it may do worse.
 // ---------------------------------------------------------------------------
@@ -74,6 +82,83 @@ export interface FoldedEntry {
 export function foldEntry(arabic: string): FoldedEntry {
   const { words } = foldForMatch(arabic);
   return { words, matnStart: isnadEnd(words) };
+}
+
+/**
+ * The share of a dataset entry's matn that a quotation's words can be, by
+ * count alone: the quotation's words (prepared as `shortQuotePhrase` prepares
+ * them) over the entry's matn.
+ *
+ * The entry's matn ends where its takhrīj begins (`stripTakhrij`: «رواه
+ * مسلم», «متفق عليه», «وفي رواية …» and what follows is not matn, and the
+ * dataset's entries carry one). Where it starts is measured two ways, and the
+ * smaller result that is not zero is used: past the isnād as the matcher
+ * reads a dataset's chain (`isnadEnd`), and past it as the book's side is
+ * stripped (`stripApparatus`). The smaller, because the cost of the two
+ * errors differs since FOUND_ISSUES 115: a share judged too low takes a whole
+ * ḥadīth's English away, a share judged too high leaves a part with the whole
+ * English it had before, now with no note saying so. A quotation with as many
+ * words as that measure, or more, is the whole matn: 1; so is any quotation
+ * where both measures are zero.
+ *
+ * A count, with a count's errors (FOUND_ISSUES 116 lists them). It reads too
+ * high, a part counted as whole, when the entry's measure is cut short
+ * (`isnadEnd` errs long; the takhrīj pattern cuts at the first formula
+ * anywhere in the entry, a mid-text «وفي رواية» or «فأخرجه» included) or
+ * when the quotation's count is swollen by words that are not the ḥadīth's
+ * (commentary inside a model's segment, a chain `stripApparatus` does not
+ * strip). It reads too low, a whole ḥadīth counted as a part, when the
+ * stripper empties or shortens the quotation (one that opens «أخرجه …»).
+ */
+export function shareOfMatnByCount(entryArabic: string, quotation: string): number {
+  const quoted = foldForMatch(stripApparatus(quotation.replace(BOOK_NUMBER, ''))).words.length;
+  const beforeTakhrij = foldForMatch(stripTakhrij(entryArabic)).words;
+  const measures = [
+    beforeTakhrij.length - isnadEnd(beforeTakhrij),
+    foldForMatch(stripApparatus(entryArabic)).words.length,
+  ].filter((words) => words > 0);
+  return measures.length === 0 ? 1 : Math.min(1, quoted / Math.min(...measures));
+}
+
+/**
+ * Whether a quotation confirmed as a short quotation of this entry is only
+ * part of its matn: under QUOTED_IN_PART_BELOW of it by count
+ * (`shareOfMatnByCount`), the threshold the text search uses.
+ *
+ * Until FOUND_ISSUES 115 every short quotation was called a part without
+ * measuring («three to five words of a ḥadīth are always a part of it»), which
+ * cost nothing while a part still showed the whole ḥadīth's English. Now a
+ * part shows none, and a matn can be that short («لا ضرر ولا ضرار» is four
+ * words), so the claim is measured.
+ */
+export function shortQuoteIsPart(entryArabic: string, quotation: string): boolean {
+  return shareOfMatnByCount(entryArabic, quotation) < QUOTED_IN_PART_BELOW;
+}
+
+/**
+ * Whether a quotation the text search matched to this entry is only part of
+ * its matn: the match covers under QUOTED_IN_PART_BELOW of the matn
+ * (`coverageOfMatn`) AND the quotation has under that share of the matn's
+ * words (`shareOfMatnByCount`). One test for the card, the on-device cut and
+ * the sheet, so they cannot disagree about a text match.
+ *
+ * Both, because `coverageOfMatn` alone was built to word a note, and since
+ * FOUND_ISSUES 115 a part shows no English. It counts only the words the
+ * four-word windows matched, over everything past the isnād, so a whole
+ * ḥadīth falls under 0.9 wherever the dataset's entry ends in a takhrīj or
+ * the two printings differ by a word here and there. Measured on the owner's
+ * Riyāḍ sharḥ (2026-11-28, each of its 1,654 numbered matn blocks searched
+ * in the imported Riyāḍ): of 1,563 blocks matched, 458 had `coverageOfMatn`
+ * under 0.9, and 316 of those had at least nine tenths of the words of the
+ * dataset's matn: whole by count, and they would have lost their English.
+ * With both tests 142 are parts, blocks with fewer words than that (a long
+ * ḥadīth printed over several blocks, or printed shorter than the dataset
+ * has it). Both groups were counted, not read one by one. A fragment is far
+ * under both: the owner's that the text search found were 6 to 11 quoted
+ * words.
+ */
+export function textMatchIsPart(coverageOfMatn: number, entryArabic: string, quotation: string): boolean {
+  return coverageOfMatn < QUOTED_IN_PART_BELOW && shareOfMatnByCount(entryArabic, quotation) < QUOTED_IN_PART_BELOW;
 }
 
 /** The conjunctions the dataset fuses to a quotation's first word. */

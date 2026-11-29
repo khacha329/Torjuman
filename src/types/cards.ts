@@ -50,6 +50,36 @@ export interface CardBase {
 
 export type CardStatus = 'loading' | 'complete' | 'error';
 
+/**
+ * A gloss the app added to a segment's English from the glossary
+ * (translation/glossaryPass.ts): the model kept the term and gave it no gloss
+ * anywhere on the card. Recorded so the card can show which words are the
+ * app's and not the model's.
+ */
+export interface GlossAdded {
+  /** The segment's index in the card's `segments`. */
+  segment: number;
+  /** Where `text` begins in that segment's `english`. */
+  at: number;
+  /** What was added, with its leading space: « (proper conduct)». */
+  text: string;
+  /** The glossary entry it came from, by its Arabic. */
+  arabic: string;
+}
+
+/**
+ * A glossary term that stands in a segment's Arabic and that the segment's
+ * English renders neither as the glossary says nor as the kept term. The
+ * English is left as the model wrote it; the card says so under the segment.
+ * The entry's Arabic and English are copied, not referenced, so the line still
+ * reads after the glossary changes.
+ */
+export interface GlossaryFlag {
+  segment: number;
+  arabic: string;
+  english: string;
+}
+
 export interface TranslationCard extends CardBase {
   kind: 'translation';
   sourceText: string; // exact Arabic selected
@@ -111,6 +141,15 @@ export interface TranslationCard extends CardBase {
    * rest", or null when the reply did not say which part it covered.
    */
   partial?: { message: string; untranslatedFrom: number | null };
+  /**
+   * What the glossary pass did when the card was made
+   * (translation/glossaryPass.ts): the glosses it added to the model's
+   * English, and the terms the model rendered otherwise than the glossary.
+   * Each is absent when there was none, and on every card made before the
+   * pass existed (FOUND_ISSUES 118), which is left as it is.
+   */
+  glossesAdded?: GlossAdded[];
+  glossaryFlags?: GlossaryFlag[];
   usedExternalLookup?: boolean;
   /**
    * Translated as its own text, not as part of the block it is anchored on:

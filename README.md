@@ -196,7 +196,71 @@ before):
 - **Ambiguity is never guessed:** two different ḥadīth matching the text
   equally well show the Arabic and say so (on a card, unless the model cited a
   collection that was not searched: then the old path is tried). A printed or
-  cited number may settle it only for Riyāḍ and the Forty.
+  cited number may settle it only for Riyāḍ and the Forty. Two copies of one
+  ḥadīth are not two ḥadīth: entries whose Arabic agrees are one family, and
+  since FOUND_ISSUES 110 that is asked of the matns as well, each one's chain
+  of narrators left out, because Riyāḍ's copy and Muslim's open with
+  different chains and fell short of agreeing as wholes. Since FOUND_ISSUES
+  123 two matns that are three quarters of each other word for word in
+  order (of the longer one) are one ḥadīth as well: the same ḥadīth printed
+  twice in Riyāḍ differs by a word every few words, which leaves too few
+  four-word runs to agree, and a whole matn block of the sharḥ was refused
+  as two ḥadīth. Contenders that are different ḥadīth sharing a sentence
+  stay ambiguous.
+- **Part of a ḥadīth carries no English.** A verified English is of a whole
+  ḥadīth. A card segment that holds only part of one shows the book's words,
+  the reference, and a note naming the ḥadīth: «Part of Riyāḍ aṣ-Ṣāliḥīn 60.
+  The English of the whole ḥadīth is not shown under part of it.», or «Part
+  of a ḥadīth of Ṣaḥīḥ al-Bukhārī. …» where the dataset's number is not
+  citable. It is a part when it has under nine tenths of the matn
+  (`QUOTED_IN_PART_BELOW`): for a short quotation by its count of words
+  against the entry's matn, its chain and its closing takhrīj left out; for
+  a text match by that count and by the words that matched, both
+  (`textMatchIsPart`), because the matched words alone put 458 of the 1,563
+  matn blocks of the owner's Riyāḍ sharḥ under the line, 316 of them whole
+  by their count of words (counted, not read: ḥadīth the dataset words a
+  little differently or prints with a takhrīj).
+  On device it is also a part when the selection stops short of the ḥadīth's
+  first or last word, or when the marked quotation is itself a part of the
+  ḥadīth found for it. No English, because the whole ḥadīth's is not what
+  those words say (on one of the owner's cards the same 361 English words
+  stood under six quoted ones and again under eleven) and a model's is never
+  shown. The
+  card shows the note where "Translation unavailable" would stand, since
+  nothing failed (`partOf` on the segment). The whole ḥadīth keeps its
+  English. A tap is a look-up of the ḥadīth, so the sheet still shows the
+  whole of it and says «Quoted in part; this is the whole ḥadīth.», by the
+  same test. The
+  owner's instruction of 2026-11-28 (FOUND_ISSUES 115), which replaced the
+  plan's Q5: until then a part carried the whole English under that
+  sentence. Not measured yet: a quotation confirmed only by its cited number
+  (sunnah.com's record, or four words and more agreeing with the dataset's
+  entry at that number), which still shows the whole ḥadīth (FOUND_ISSUES
+  116).
+- **The whole ḥadīth is one tap away.** Under the note such a segment has a
+  button, "Show the full ḥadīth", closed by default (the card is otherwise
+  exactly the one above). Open, it shows the whole ḥadīth's verified English
+  under the heading «The whole of Riyāḍ aṣ-Ṣāliḥīn 60» (or «The whole of a
+  ḥadīth of Ṣaḥīḥ al-Bukhārī»: the name the note uses, so a dataset's own
+  position is never printed as a number), the source it is attributed to as
+  on a whole ḥadīth («sunnah.com (via hadith-json)»), and the sentence «This
+  is the ḥadīth the quoted words were found in, in its published English. It
+  is not a translation of the quoted words alone.» That wording is on
+  purpose: the text search sometimes names a different ḥadīth (FOUND_ISSUES
+  125), and then it is that ḥadīth's English that is shown. Only the
+  English; the Arabic above stays the book's words, and the whole Arabic is
+  what a tap on the ḥadīth in the page shows. The English is kept on the
+  segment (`wholeHadith`: the text and whose it is), set where the part is
+  made and never by a model; a ḥadīth with no English stores nothing and has
+  no button, and neither has a card made before this until it is
+  retranslated. It is not the segment's English: the panel's filter does not
+  search it and "Copy English" does not copy it, open or closed. The button
+  is 44 px high and needs no hover. Whether it is open is kept by the card,
+  and for a card opened from a margin marker by the popover above its panel,
+  because opening it can turn a popover into the bottom sheet, which draws
+  the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
+  from the verified English it already holds for the whole ḥadīth. The
+  owner's request of 2026-11-28 (FOUND_ISSUES 128).
 
 The text index (four-word windows, hashed, per collection) is built at import
 and stored beside the ḥadīth in the QUL entry store, so no schema change was
@@ -219,7 +283,9 @@ number: up to 300 below and 10 above for Bukhārī, whose file runs behind the
 standard numbering, ±10 everywhere else. The number never chooses between
 two families. On a card a match comes before sunnah.com; an ambiguity does
 not end the card, and sunnah.com and the old number check still get their
-turn. Taps and on-device translation run the same search, and on device the
+turn. A match names the ḥadīth the words are from; its English is shown only
+where they are its whole matn (above, "Part of a ḥadīth carries no English").
+Taps and on-device translation run the same search, and on device the
 lookups get the ḥadīth's own words, as a tap does. When a cited collection
 is imported and nothing matched, the card says why (too short, too common,
 nothing near the number, a different ḥadīth at it) instead of only asking
@@ -656,10 +722,29 @@ failed far more often than plain translation.
 
 Truncation is distinguished from a parse failure: `stop_reason` /
 `finishReason` is checked on every response, and a token-limit stop retries once
-automatically with the budget doubled (ceiling 32k) before reporting anything.
-`max_tokens` also moved to a 4× multiplier with a 2,048 floor — every segment
-carries the Arabic *and* the English plus the JSON envelope, so output routinely
-exceeds input.
+automatically with a larger budget before reporting anything: Gemini's doubled
+(ceiling 32k), Claude's raised to the model's own ceiling (128k on the current
+models). `max_tokens` also moved to a 4× multiplier with a 2,048 floor — every
+segment carries the Arabic *and* the English plus the JSON envelope, so output
+routinely exceeds input.
+
+**Claude's limit also holds its thinking.** The current Claude models think
+before they answer when a request does not say otherwise, the thinking counts
+against `max_tokens`, and on Sonnet 5.5 and Opus 5.5 it cannot be switched off.
+A limit sized for the answer alone was spent on thinking: 63 of the owner's 82
+Sonnet 5.5 cards went over their first limit and paid for a request that was
+cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
+translation's first limit is the answer's allowance plus room for thinking —
+16,000 tokens, or twice the answer's allowance where that is more
+(`translateMaxTokens` in `translation/models.ts`, with the measurements).
+Explain's structuring pass has the same room and the same one retry at the
+ceiling (`explainStructureMaxTokens`, FOUND_ISSUES 114): sized from a short
+phrase, its 2,048 was cut off on Sonnet 5.5 and the card failed as a parse
+error.
+Output is billed as generated, so unused room costs nothing. How much the model
+thinks is `output_config.effort`, which translation leaves at each model's
+default (and sets to `high` on Opus 5.5); a lower effort would make cards
+cheaper and is the owner's choice, not made here.
 
 **A paid response is never discarded.** On any failure the card shows what did
 come back, in readable form, with the specific reason — truncated, no structured
@@ -764,6 +849,21 @@ applies better than a heuristic. If the index misses entirely, a normalized
 full-text search of the dictionary's own blocks catches inflected forms cited
 inside entries. If both miss, that is said plainly — nothing is invented.
 
+A root wāw the word writes as a yāʾ, or not at all, has a rule of its own
+(FOUND_ISSUES 109). نِيّة is from ن و ي: the wāw is assimilated into the yāʾ,
+and the doubling is a mark that normalization removes. سيّد and ميّت are from
+س و د and م و ت, and قيل from ق و ل: the yāʾ is what is written. A stem that
+is one letter, a yāʾ and a feminine or plural ending gets C-و-ي and C-ي-ي, and
+a three-letter stem with yāʾ in the middle gets its hollow wāw form. These
+are the weakest guesses, so they rank below every other candidate, and a word
+that had a hit in the root index opens on the entry it opened on before. A
+word that had none opens on the guess, and the full-text search, which runs
+only when the index has nothing, is no longer reached for it. The sheet shows
+the twelve best hits; a root from this rule is shown after them even when the
+twelve are full, since a long word like «بالنيات» fills them before its real
+root is reached. A bare two-letter word ending in yāʾ (طيّ، حيّ) gets nothing:
+most such words are particles.
+
 One ordering subtlety worth knowing: affixes are stripped on the ordinary
 orthography and hamza is folded to ء only at the end. Folding first turns
 الصلاة into ءلصلءه, and the definite article — now ءل — stops matching the
@@ -799,7 +899,10 @@ from, and never modifies it. **The user's own library is searched first** —
 better material, offline, and citable to a ج/ص he can turn to — with web results
 below, marked unverified, every claim carrying its link and excerpts kept to a
 sentence or two. Two passes, per the structured-output rule: research with
-search on, then structure with the tool.
+search on, then structure with the tool. The structuring pass's limit has room
+for the model's thinking, and a reply cut off at it is retried once at the
+model's ceiling and then reported as cut off, not as a reply that could not be
+read (FOUND_ISSUES 114; see "Claude's limit also holds its thinking").
 
 ## Selection actions
 
@@ -1179,6 +1282,99 @@ and online, it is free, it needs no network, and «متفق عليه» renders t
 way in a lesson prepared in March as in one prepared in September — which
 matters, because these lines are read out loud. A line that is only half a
 takhrīj is left to the translator; a partial rendering would be worse than none.
+
+## The glossary is applied by the app, not only asked of the model
+
+The glossary and the profile's rule 5 ("Arabic terms stay in Arabic script
+with a brief English gloss immediately following in parentheses") are
+instructions in the system prompt, and a model follows them as far as it does.
+Measured on the owner's cards translated again by Gemini Flash-Lite
+(`scripts/repro-compare.mjs`, FOUND_ISSUES 118; the 180 of 181 that are whole
+in both versions): the free model kept 744
+Arabic terms in its English and left 469 of them with no gloss, where his own
+cards left 104 of 1,087. What the glossary says about a term is known to the
+app, so `translation/glossaryPass.ts` does two things itself, once, on the card
+`translate` is about to store, after the verses and ḥadīth are filled in, for
+every provider and on the device (`withGlossaryPass` in
+`ui/reader/translationSteps.ts`; Translate the rest, Retranslate and Translate
+all go through `translate`):
+
+- **A gloss is added** where a term stands in a segment's English as the kept
+  term and nothing on the card glosses it: «عبادة» becomes «عبادة (worship)»,
+  «īmān» becomes «īmān (faith)». The kept term is the glossary's Arabic in
+  Arabic script, or the part of its English before the parenthesis where the
+  English has the shape `adab (proper conduct)`. The gloss is the glossary's
+  parenthesis, or, for an entry without one, its English. It goes after the
+  term's **first bare place on the card** and nowhere else: the seeded
+  profile's rule 5 does not say how often, the owner's Gemini profile says
+  "the FIRST time the term appears in the passage", and a card is one passage.
+- **Another rendering is flagged.** Where a term stands in a segment's Arabic
+  and that segment's English has neither the glossary's rendering nor the kept
+  term, the card says so under the segment. The English is left as the model
+  wrote it.
+
+**Scripture is never touched.** Only a `prose` or `poetry` segment whose
+English the model wrote (`source` `model`, or `offline`) is read or changed. A
+`quran` or `hadith` segment, and English from quran.com, sunnah.com,
+hadith-json, dorar.net or the takhrīj table, comes back as the same object.
+
+**A gloss that is there is not doubled**, as far as one can be recognised. A
+term counts as glossed when a parenthesis follows it (a quote mark or markdown
+emphasis may stand between), when it is itself the parenthesis after the
+English («worship (عبادة)»), or when the gloss's own words stand within sixty
+characters of it, parentheses not counted («adab, that is, proper conduct»).
+One such place anywhere on the card and no gloss is added for that term. What
+is not recognised is a gloss in the model's own words with no parenthesis
+(«adab, good manners,»): the glossary's is then added beside it. A term inside
+a longer Arabic quotation, inside a parenthesis, or joined to what follows
+it («adab-based», «عبادة's») is never given one. A transliteration is glossed only
+in a segment whose Arabic has the term's letters, so an entry whose English
+begins with an ordinary word cannot scatter its parenthesis. Two entries with
+the same Arabic («دين» religion, «دين» debt) are one term: either rendering
+counts, and no gloss is added, since nothing says which is meant.
+
+**What a glossary entry's note does.** The note is free text written for the
+model. The pass reads three things in it and nothing else:
+
+| The note | What the pass does |
+| --- | --- |
+| begins, or has a line that begins, "Gloss …:" (`Gloss on first use: may Allah have mercy on him`) | The words after the colon, to the first full stop, are the gloss. That clause is not searched for the condition words of the third row, so `Gloss when first used: …` is a gloss, not a condition; the rest of the note is. This is how an entry whose English is `(leave in Arabic)` gets one; with any other note it has none to add, because a note that is itself the gloss cannot be told from a remark. |
+| says "do not gloss" or "no gloss" | Nothing is ever added after that term. |
+| says "when", "sense", "context", "sometimes" or "depends" (`Gloss this way when used in the Jibrīl-ḥadīth sense`) | The entry is left to the reader: no gloss, no flag. Nothing here can tell which sense a word has where it stands. |
+
+A term whose sense is marked some other way (`Grading`), or not at all («ملك»
+the angel, found for the king), is flagged wherever the word stands. A flag
+is a place to look, not a verdict.
+
+**Whole words.** A term is found in Arabic through `lib/arabic.ts`' fold, as
+whole words, with the article or a one-letter particle before it: «بر» is not
+found in «برهان», «عباده» is not «عبادة», and a plural or a suffixed form is
+not the term. A formula takes its words before a one-word entry inside it.
+
+**On the card.** An added gloss is drawn in the muted colour with a dotted
+underline, and the segment's note line says "Gloss added from the glossary:
+(worship) for عبادة.", so the app's words are told from the model's. Each
+flag is one line in the same small italic: "Glossary: نية = intention. Not in
+this English." A shared chapter shows the marks and not the flags, which are
+about the translator's own glossary. Copy English copies the gloss with the
+rest.
+
+**Stored on the card** as two optional fields, `glossesAdded` and
+`glossaryFlags`, each absent when empty. A card is a plain row, so there is no
+schema change, and the work backup, the whole-tablet transfer and a shared
+chapter carry them as they carry every card field (so a shared chapter's file
+holds the flags, though its reader is not shown them). The cache key is unchanged
+(`cacheKeyFor` does not know the pass exists), and a card served from the cache
+or made before the pass is the card as it was stored: only a new translation,
+or a retranslation, is passed over.
+
+**What it does not do.** It does not rewrite a rendering, add a gloss for a
+term the glossary has no gloss for («تعالى», «ﷺ»: about half of the kept
+terms the Gemini cards still have bare after the pass are the ṣalawāt, which
+the glossary says to leave as the glyph), or gloss Arabic that is not in the
+glossary. The comparison's "with neither" count sees every Arabic run and so
+stays above zero by design: 469 before the pass and 220 after on those cards,
+104 and 89 on the owner's.
 
 ## Arranging the library
 

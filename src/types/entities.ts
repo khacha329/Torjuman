@@ -63,6 +63,23 @@ export interface EntityRange {
   end: number;
 }
 
+/**
+ * A verse detected in a selection, placed by its offsets in the selection's
+ * own text (the card's `sourceText`). Built by `versesInSelection`
+ * (quran/entityService.ts) for the translation's enrichment, which gives each
+ * verse segment the detected verse under its words rather than the next
+ * reference of a list (FOUND_ISSUES 119). Never stored.
+ */
+export interface PlacedVerse {
+  /** "2:255" or "2:255-2:257", as the entity has it. */
+  reference: string;
+  /** Offsets into the selection's text, end exclusive, clipped to it. */
+  start: number;
+  end: number;
+  /** The words also occur elsewhere in the muṣḥaf (the entity's `partial`). */
+  ambiguous: boolean;
+}
+
 export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {
@@ -91,5 +108,26 @@ export interface TranslatedSegment {
     | 'dorar.net';
   reference?: string; // "2:255" or "Riyad as-Salihin 1"
   note?: string; // e.g. "Poem summarized rather than translated"
+  /**
+   * Set on a `hadith` segment that holds only part of a verified ḥadīth: the
+   * ḥadīth it is part of, as its note names it («Riyāḍ aṣ-Ṣāliḥīn 60», «a
+   * ḥadīth of Ṣaḥīḥ al-Bukhārī»). Such a segment has no English on purpose
+   * (the verified English is of the whole ḥadīth, and a model's is never
+   * shown: FOUND_ISSUES 115), so the card shows its note in place of
+   * "Translation unavailable", which would read as a lookup that failed.
+   */
+  partOf?: string;
+  /**
+   * Beside `partOf`, and only there: the published, verified English of the
+   * WHOLE ḥadīth the part was found in, kept for the card's "Show the full
+   * ḥadīth" toggle (FOUND_ISSUES 128, the owner's request of 2026-11-28).
+   * It is not this segment's English: `english` stays empty, and the card's
+   * filter and "Copy English" read `english` alone. `source` says whose
+   * English it is, for the attribution beside it: the imported hadith-json
+   * collection (`composeEnglish`), or on device a cached sunnah.com record.
+   * Never a model's. Absent when that ḥadīth has no English, and on every
+   * card made before this (no toggle until it is retranslated).
+   */
+  wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
   uncertainTerms?: string[];
 }

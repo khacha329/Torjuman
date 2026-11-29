@@ -1386,6 +1386,50 @@ if (!dictBook) {
   resolves('الإيمان', 'ءمن');        // hamza-initial; the index prints ء
   resolves('المؤمنون', 'ءمن');       // hamza carrier folded to ء
 
+  // FOUND_ISSUES 109: a root wāw the word does not write. In نيّة it is
+  // assimilated into the yāʾ, whose doubling is a mark; in سيّد and ميّت it is
+  // written as a yāʾ. None of the four reached its root before.
+  resolves('النية', 'نوي');
+  resolves('بالنيات', 'نوي');
+  resolves('سيد', 'سود');
+  resolves('ميت', 'موت');
+
+  // The rule ranks below every other, so that a word keeps the entry it
+  // opened on. «بالنيات» opened on (ن ي ء) with sixteen hits, of which the
+  // sheet shows twelve: its new root has to come after those twelve, and has
+  // to survive the cut that drops the other four.
+  const niyyat = dict.lookup('بالنيات');
+  check('109: «بالنيات» still opens on the entry it opened on', niyyat.hits[0]?.entry.root, 'نيء');
+  expect(
+    '109: and (ن و ي) is shown after the twelve best, not cut with the rest',
+    niyyat.hits.length === 13 && niyyat.hits[12].entry.root === 'نوي',
+    `(${niyyat.hits.length} hits, the last under ${niyyat.hits[niyyat.hits.length - 1]?.entry.rootDisplay})`,
+  );
+  check(
+    '109: «قيل» opens on (ق ي ل) as before, with (ق و ل) after it',
+    dict.lookup('قيل').hits.map((hit) => hit.entry.root).join(' '),
+    'قيل قول',
+  );
+  const niyyatCandidates = rootCandidates('بالنيات');
+  const firstAssimilated = niyyatCandidates.findIndex((candidate) => candidate.assimilated);
+  expect(
+    '109: every assimilated candidate is ranked after every other candidate',
+    firstAssimilated > 0 &&
+      niyyatCandidates.slice(firstAssimilated).every((candidate) => candidate.assimilated) &&
+      niyyatCandidates[firstAssimilated].rank > niyyatCandidates[firstAssimilated - 1].rank,
+    `(${niyyatCandidates.length} candidates, the first assimilated one at ${firstAssimilated + 1})`,
+  );
+  // Both rules reach ن ي ي for this word: the alef rule from the stem «نيا»,
+  // and the new one from «نيات». It must stay where the older rule put it.
+  const shared = niyyatCandidates.find((candidate) => candidate.root === 'نيي');
+  check(
+    '109: a root an older rule also finds keeps its rank and is not marked assimilated',
+    [shared?.rank, shared?.assimilated === true],
+    [4, false],
+  );
+  // Two letters ending in yāʾ are mostly particles, and get nothing.
+  check('109: a two-letter particle gets no candidate', rootCandidates('في').length, 0);
+
   expect(
     'a word with no entry reports nothing rather than guessing',
     dict.lookup('زققققق').hits.length === 0,
@@ -1817,7 +1861,9 @@ expect(
     endOffset: text.length,
     quran,
     english: quranEnglish,
-    hadithLookup: () => ({ arabic: hadithArabic, english: 'Actions are but by intentions.' }),
+    // `name` is what a part of it would be called in its note (FOUND_ISSUES
+    // 115); this selection holds the whole ḥadīth, so it is not shown.
+    hadithLookup: () => ({ arabic: hadithArabic, english: 'Actions are but by intentions.', name: 'Ṣaḥīḥ al-Bukhārī 1' }),
   });
   const verifiedHadith = withVerified.segments.find((s) => s.type === 'hadith')!;
   check('a verified ḥadīth uses the verified English', verifiedHadith.english, 'Actions are but by intentions.');
@@ -4337,7 +4383,7 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
 
 {
   const { coverageOf, isIncomplete, MIN_COVERAGE } = await import('../src/translation/coverage');
-  const { maxTokensFor, outputCeilingFor, MAX_TOKENS_CEILING } = await import(
+  const { maxTokensFor, outputCeilingFor, translateMaxTokens, MAX_TOKENS_CEILING } = await import(
     '../src/translation/models'
   );
 
@@ -4419,6 +4465,41 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
     MAX_TOKENS_CEILING,
   );
   check('  with no model named, the default still applies', maxTokensFor(long), MAX_TOKENS_CEILING);
+
+  // ---- room for thinking (FOUND_ISSUES 113) --------------------------------
+  //
+  // maxTokensFor is the answer's allowance and keeps its contract above. A
+  // Claude translation's limit adds room for the thinking the current models
+  // do unasked, which counts against max_tokens: without it a first request
+  // of 2,580 tokens, and then its retry of 5,160, went on thinking alone.
+  const measured = 'ا'.repeat(1_612);
+  check('the passage that failed was first sent with 2,580', maxTokensFor(measured, 4, 'claude-sonnet-5-5'), 2_580);
+  check('  and now has 16,000 more for thinking', translateMaxTokens(measured, 'claude-sonnet-5-5'), 18_580);
+  check('a short passage has the same room', translateMaxTokens('قصير', 'claude-sonnet-5-5'), 2_048 + 16_000);
+  check(
+    'a long one has twice its answer for thinking',
+    translateMaxTokens('ا'.repeat(10_000), 'claude-sonnet-5-5'),
+    16_000 + 32_000,
+  );
+  check('  within what the model accepts', translateMaxTokens(long, 'claude-sonnet-5-5'), 128_000);
+  check(
+    'Haiku 4.5 does not think unasked and gets no room',
+    translateMaxTokens('قصير', 'claude-haiku-4-5'),
+    2_048,
+  );
+  // A model added to the list of those offered and not to the list of those
+  // that think would silently go back to the answer's allowance alone.
+  const { ANTHROPIC_MODELS } = await import('../src/translation/models');
+  check(
+    'every Claude model offered gets the room',
+    ANTHROPIC_MODELS.filter((option) => translateMaxTokens('قصير', option.id) !== 2_048 + 16_000).map((option) => option.id),
+    [],
+  );
+  check(
+    'nor does a model that is not listed',
+    translateMaxTokens(measured, 'some-unreleased-model'),
+    maxTokensFor(measured, 4, 'some-unreleased-model'),
+  );
 }
 
 console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, prices ===');
@@ -4478,22 +4559,48 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   check('Opus 5.5 runs at high effort', models.outputConfigFor('claude-opus-5-5'), { effort: 'high' });
   check('  every other model keeps its default', models.outputConfigFor('claude-sonnet-5-5'), undefined);
 
-  // Explain's second pass is sized from a short phrase, so it sits on the
-  // 2,048 floor; at high effort Opus 5.5 can spend that thinking.
+  // Explain's second pass is sized from a short phrase, so its answer's
+  // allowance sits on the 2,048 floor. Until FOUND_ISSUES 114 that was the
+  // whole limit on every model but Opus 5.5 (16,000), and on Sonnet 5.5 the
+  // reproduction harness measured the reply cut off at exactly 2,048 tokens,
+  // twice, with thinking in it and no tool call. It now has translation's
+  // room for thinking (FOUND_ISSUES 113), the one rule for both.
   check(
-    "Explain's structuring pass gives Opus 5.5 room to think",
-    models.explainStructureMaxTokens('حسن لغيره', 'claude-opus-5-5'),
-    16_000,
-  );
-  check(
-    '  and leaves other models on the usual sizing',
+    "Explain's structuring pass on Sonnet 5.5 has 16,000 more for thinking",
     models.explainStructureMaxTokens('حسن لغيره', 'claude-sonnet-5-5'),
-    models.maxTokensFor('حسن لغيره', 6, 'claude-sonnet-5-5'),
+    2_048 + 16_000,
   );
   check(
-    '  which still grows with a long phrase',
+    '  and Opus 5.5, which alone had a floor (16,000), the same',
+    models.explainStructureMaxTokens('حسن لغيره', 'claude-opus-5-5'),
+    2_048 + 16_000,
+  );
+  check(
+    '  as has every Claude model offered',
+    models.ANTHROPIC_MODELS.filter(
+      (option) => models.explainStructureMaxTokens('حسن لغيره', option.id) !== 2_048 + 16_000,
+    ).map((option) => option.id),
+    [],
+  );
+  check(
+    '  but Haiku 4.5, which does not think unasked',
+    models.explainStructureMaxTokens('حسن لغيره', 'claude-haiku-4-5'),
+    2_048,
+  );
+  check(
+    '  and a long phrase has twice its answer for thinking, within the ceiling',
     models.explainStructureMaxTokens('ا'.repeat(20_000), 'claude-opus-5-5'),
-    models.maxTokensFor('ا'.repeat(20_000), 6, 'claude-opus-5-5'),
+    128_000,
+  );
+  // A reply cut off at that limit is retried once at the model's ceiling
+  // (explain.ts; the retry itself is exercised by checks Q and P). The
+  // ceiling must be above the first limit, or there is no retry.
+  check(
+    '  and the retry has room above it on every Claude model offered',
+    models.ANTHROPIC_MODELS.filter(
+      (option) => models.outputCeilingFor(option.id) <= models.explainStructureMaxTokens('حسن لغيره', option.id),
+    ).map((option) => option.id),
+    [],
   );
 
   // ---- prices ----------------------------------------------------------------
@@ -5937,6 +6044,48 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('Arabic separators ، and ؛ split', parseHadithReferences('Bukhari 1، Muslim 1907؛ Nasai 5').length, 3);
     check('"hadith" before the number', parseHadithReference('Sahih Muslim hadith 1907'), { collection: 'muslim', number: '1907' });
     check('a non-breaking hyphen folds', parseHadithReference('Ṣaḥīḥ al‑Bukhārī 1'), { collection: 'bukhari', number: '1' });
+    // A citation with prose around it (FOUND_ISSUES 124). The first five lost
+    // a citation until then (the first four are the model's wordings, from
+    // the owner's cards); the next seven are made up, and name nothing before
+    // and after.
+    check(
+      'a parenthesis after the second citation does not lose it',
+      parseHadithReferences('Ṣaḥīḥ al-Bukhārī 5671; Ṣaḥīḥ Muslim 2680 (narrated by Anas)'),
+      [{ collection: 'bukhari', number: '5671' }, { collection: 'muslim', number: '2680' }],
+    );
+    check(
+      'a lone citation with a parenthesis after it',
+      parseHadithReferences('Ṣaḥīḥ Muslim 2144 (the ḥadīth of Anas about the son of Abū Ṭalḥah)'),
+      [{ collection: 'muslim', number: '2144' }],
+    );
+    check(
+      '"cf." before the name, a sentence before that',
+      parseHadithReferences('Part of the hadith of ʿAbdullāh ibn Abī Awfā, muttafaq ʿalayh (narrated by al-Bukhārī and Muslim); cf. al-Bukhārī 2966, Muslim 1742'),
+      [{ collection: 'bukhari', number: '2966' }, { collection: 'muslim', number: '1742' }],
+    );
+    check(
+      'citations inside a parenthesis',
+      parseHadithReferences('Part of the hadith of Abū Sufyān and Heraclius (Ṣaḥīḥ al-Bukhārī 7; Ṣaḥīḥ Muslim 1773)'),
+      [{ collection: 'bukhari', number: '7' }, { collection: 'muslim', number: '1773' }],
+    );
+    check('a name of several words, with words before and after', parseHadithReferences('see Sunan Abī Dāwūd 4031 (ḥasan)'), [{ collection: 'abudawud', number: '4031' }]);
+    check('a range of numbers in prose names nothing', parseHadithReferences('Cf. Ṣaḥīḥ al-Bukhārī 2201–2202'), []);
+    check('a thousands separator in prose names nothing', parseHadithReferences('cf. Ṣaḥīḥ al-Bukhārī 6,406 (twice)'), []);
+    check('a volume/page in prose names nothing', parseHadithReferences('see Musnad Aḥmad 4/200 (weak)'), []);
+    check('a lettered number in prose names nothing', parseHadithReferences('cf. Ṣaḥīḥ Muslim 2144a (Anas)'), []);
+    check('a person whose name ends like a collection is not one', parseHadithReferences('narrated by Anas ibn Mālik 12 times (see the notes)'), []);
+    check('a name with no number after it, in prose, names nothing', parseHadithReferences('al-Tirmidhī (number not confirmed)'), []);
+    check('a number that does not follow the name names nothing', parseHadithReferences('Muslim, in 3 places (see above)'), []);
+    // A number that is a book's, or a count, is not the ḥadīth's (the review
+    // of 124: its first version read the first of these as Muslim 32).
+    check('book:ḥadīth in prose names nothing, not the book number', parseHadithReferences('see Ṣaḥīḥ Muslim 32:6180 (Anas)'), []);
+    check('book.chapter.ḥadīth in prose names nothing', parseHadithReferences('cf. al-Bukhārī 1.2.13 (in the chapter on faith)'), []);
+    check('a book number before "hadith N" names nothing', parseHadithReferences('see Muslim 45 hadith 2680 (Anas)'), []);
+    check('two numbers in a row name nothing', parseHadithReferences('see Muslim 45 2680 (Anas)'), []);
+    check('a count is not a number', parseHadithReferences('narrated by Muslim 3 times (see above)'), []);
+    check('a name after a hyphen is a person’s', parseHadithReferences('from ʿAbd al-Malik 5 (weak)'), []);
+    check('a person’s name with two spaces before it is still a person’s', parseHadithReferences('narrated by Anas ibn  Mālik 12 (see the notes)'), []);
+    check('a full stop that ends the sentence does not refuse the number', parseHadithReferences('See Ṣaḥīḥ al-Bukhārī 52. The source gives no takhrīj'), [{ collection: 'bukhari', number: '52' }]);
     // The rest of the nine books, as the model transliterates them.
     check(
       'each of the nine books is recognised',
@@ -6050,15 +6199,62 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [{ type: 'hadith', arabic: '"إنما الأعمال بالنيات"', english: '', reference: 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907' }] as never,
       { http: {} as never, storage: bukhari as never, quran: {} as never, sunnahApiKey: '' },
     );
+    // Found as a short quotation at the cited number (distance 0), so the
+    // model's list stands. Until FOUND_ISSUES 115 the three words then
+    // carried the whole ḥadīth's English («Abu Huraira reported: English of
+    // 3») under «Quoted in part; this is the whole ḥadīth.» The owner's
+    // instruction of 2026-11-28 replaced that: a part of a ḥadīth is
+    // identified and named, and carries no English, because the whole
+    // ḥadīth's English is not what three of its words say.
     check(
-      '  a takhrīj list and a three-word quotation still get the English',
-      [owner.english, owner.source, owner.reference],
-      ['Abu Huraira reported: English of 3', 'hadith-json', 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907'],
+      '  a takhrīj list and a three-word quotation are still identified, and carry no English',
+      [owner.english, owner.source, owner.reference, owner.partOf],
+      ['', undefined, 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907', 'a ḥadīth of Ṣaḥīḥ al-Bukhārī'],
     );
-    // Found now as a short quotation at the cited number (distance 0), so the
-    // model's list stands and the card says the three words are a part: a
-    // deliberate change of step 3, shown to the owner.
-    check('  and, found, its only note is that the quotation is a part', owner.note, 'Quoted in part; this is the whole ḥadīth.');
+    check(
+      '  and its only note names the ḥadīth they are part of',
+      owner.note,
+      'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.',
+    );
+    // FOUND_ISSUES 128, the owner's request of 2026-11-28: the whole
+    // ḥadīth's verified English is one tap away, behind "Show the full
+    // ḥadīth". The part keeps it in `wholeHadith`, attributed to the
+    // imported dataset; its own English stays empty (asserted above), so the
+    // default card, its filter and "Copy English" are as 115 left them.
+    check(
+      '  the whole ḥadīth’s imported English is kept beside it for the toggle, not as its English',
+      [owner.wholeHadith, owner.english],
+      [{ english: 'Abu Huraira reported: English of 3', source: 'hadith-json' }, ''],
+    );
+    // The panel's filter reads a segment's own English, so a card is still
+    // not found by words of an English it shows only once its toggle is
+    // opened (115 took them out of the filter; 128 leaves them out).
+    const filed = [{ id: 'part-card', sourceText: '', segments: [owner] }];
+    check(
+      '  the card filter does not find a card by the English kept behind the toggle',
+      [filterCards(filed as never, 'English of 3').length, filterCards(filed as never, '').length],
+      [0, 1],
+    );
+    // The same three words where the dataset's entry has no English
+    // (`composeEnglish` empty): nothing verified to show, so nothing is
+    // stored and no toggle can appear. Never a model's text in its place.
+    const silent = {
+      ...bukhari,
+      async getQulEntries(_id: string, keys: string[]) {
+        return bukhariRows
+          .filter((row) => keys.includes(row.key))
+          .map((row) => ({ ...row, value: { ...row.value, narrator: '', text: '' } }));
+      },
+    };
+    const [unspoken] = await enrichSegments(
+      [{ type: 'hadith', arabic: '"إنما الأعمال بالنيات"', english: '', reference: 'Ṣaḥīḥ al-Bukhārī 3; Ṣaḥīḥ Muslim 1907' }] as never,
+      { http: {} as never, storage: silent as never, quran: {} as never, sunnahApiKey: '' },
+    );
+    check(
+      '  and where that ḥadīth has no English nothing is kept: no toggle, no English',
+      [unspoken.wholeHadith, unspoken.english, unspoken.source],
+      [undefined, '', undefined],
+    );
 
     // The Gemini card before its pieces were cut at quotes: the same segment
     // with commentary after the quotation (synthetic words here). Not found,
@@ -6364,6 +6560,463 @@ console.log('\nGemini: source pieces, partial replies, the rest of a passage');
   check('text that no longer matches the blocks gives no anchor', remainderAnchor(blocks, { ...partialCard, sourceText: `${sourceText}!`, partial: { message: '', untranslatedFrom: 2 } }), null);
   check('a partial card that does not say where it stopped gives no anchor', remainderAnchor(blocks, { ...partialCard, partial: { message: '', untranslatedFrom: null } }), null);
   check('a standalone card keeps its anchor and carries the rest of its text', remainderAnchor(blocks, { ...partialCard, standalone: true, partial: { message: '', untranslatedFrom: 9 } })?.sourceText, 'سطر ثان للتجربة.\n\nسطر ثالث للتجربة.');
+}
+
+// ------------------------------------- the glossary pass (FOUND_ISSUES 118)
+//
+// translation/glossaryPass.ts on synthetic segments: every sentence below was
+// written for this check. What is pinned is the rule the owner asked for: a
+// kept term left bare gets its gloss, once a card; a gloss already there in
+// any form is not doubled; a different rendering is flagged and never
+// rewritten; a verse or a ḥadīth segment is returned as the same object.
+
+console.log('\n=== The glossary pass: glosses added, other renderings flagged ===');
+{
+  const { applyGlossary } = await import('../src/translation/glossaryPass');
+  type Segment = Parameters<typeof applyGlossary>[0][number];
+  const entry = (arabic: string, english: string, note: string | null = null) => ({
+    id: `g-${arabic}`, arabic, english, note, addedAt: 0,
+  });
+  const glossary = [
+    entry('عبادة', 'worship', 'Keep Arabic + gloss'),
+    entry('إيمان', 'īmān (faith)', 'Keep Arabic'),
+    entry('نية', 'intention'),
+    entry('بر', 'righteousness'),
+    entry('جوارح', 'the limbs'),
+    entry('قصد', 'aim, intent'),
+    entry('صلاة', 'prayer'),
+    entry('عليه الصلاة والسلام', 'peace be upon him'),
+    entry('كفر', 'kufr (disbelief)'),
+    entry('دار الكفر', 'dār al-kufr (a land of disbelief)'),
+    entry('رحمه الله', '(leave in Arabic)', 'Gloss on first use per document only: may Allah have mercy on him. Also the plural'),
+    entry('رضي الله عنهم', 'may Allah be pleased with them', 'Plural'),
+    entry('رضي الله عنهما', 'may Allah be pleased with them both', 'Dual'),
+    entry('تعالى', '(leave in Arabic)', 'Follows "Allah". No gloss needed after first use'),
+    entry('جهاد', 'jihād', 'Leave in Arabic; do not gloss inline'),
+    entry('إسلام', 'submission to Allah', 'Gloss this way when used in the Jibrīl sense, not as the religion\'s name'),
+    entry('أدب', 'adab (proper conduct)'),
+    entry('ركوع', 'rukūʿ (bowing)'),
+    entry('دعاء', 'duʿāʾ (supplication)'),
+    entry('عز وجل', '(leave in Arabic)', 'Gloss when first used: Mighty and Majestic'),
+    // One Arabic word entered twice, as the glossary screen allows.
+    entry('دين', 'religion'),
+    { ...entry('دين', 'debt'), id: 'g-دين-2' },
+  ];
+  const prose = (arabic: string, english: string, source: Segment['source'] = 'model'): Segment => ({
+    type: 'prose', arabic, english, source,
+  });
+  const run = (...segments: Segment[]) => applyGlossary(segments, glossary);
+  const english = (...segments: Segment[]) => run(...segments).segments.map((segment) => segment.english);
+  const flagsOf = (...segments: Segment[]) => run(...segments).flags.map((flag) => `${flag.segment}: ${flag.arabic} = ${flag.english}`);
+
+  // (a) A kept term left bare gets its gloss.
+  const bareArabic = run(prose('العبادة حق لله', 'العبادة is the right of Allah.'));
+  check('a term kept in Arabic script and left bare gets the glossary\'s gloss', bareArabic.segments[0].english, 'العبادة (worship) is the right of Allah.');
+  check('what was added is recorded: the segment, the offset, the text, the entry', bareArabic.added, [{ segment: 0, at: 'العبادة'.length, text: ' (worship)', arabic: 'عبادة' }]);
+  check('a kept term is not flagged', bareArabic.flags, []);
+  const bareLatin = run(prose('الإيمان كلمة للتجربة', 'Īmān is a word for the test.'));
+  check('a term kept in Latin script («īmān (faith)») and left bare gets its parenthesis, whatever its case', bareLatin.segments[0].english, 'Īmān (faith) is a word for the test.');
+  check('…recorded under the entry\'s Arabic', bareLatin.added, [{ segment: 0, at: 'Īmān'.length, text: ' (faith)', arabic: 'إيمان' }]);
+  check('a macron written as a separate mark stays with its letter', english(prose('الإيمان قول', 'īmān is speech.')), ['īmān (faith) is speech.']);
+  check('the gloss goes after a closing quote that touches the term', english(prose('العبادة حق', '"العبادة" is a right.')), ['"العبادة" (worship) is a right.']);
+  // Review of 118: the gloss went in before the last ʿ or ʾ, «rukū (bowing)ʿ».
+  check('a transliteration that ends in ʿ is glossed after it, not inside it', english(prose('الركوع ركن', 'The rukūʿ is a pillar.')), ['The rukūʿ (bowing) is a pillar.']);
+  check('…and one that ends in ʾ, or is typed with apostrophes', [english(prose('الدعاء مسموع', 'The duʿāʾ is heard.'))[0], english(prose('الدعاء مسموع', "The du'a' is heard."))[0]], ['The duʿāʾ (supplication) is heard.', "The du'a' (supplication) is heard."]);
+  check('a kept term written with a tatweel is still the term', [english(prose('العبادة حق', 'The عبـادة is a right.')), flagsOf(prose('العبادة حق', 'The عبـادة is a right.'))], [['The عبـادة (worship) is a right.'], []]);
+  check('a note that says "Gloss when first used: …" gives the gloss, and is not read as a condition', english(prose('قال الله عز وجل', 'Allah عز وجل said.')), ['Allah عز وجل (Mighty and Majestic) said.']);
+  check('a formula whose English is (leave in Arabic) takes its gloss from a note that begins "Gloss …:"', english(prose('قال النووي رحمه الله', 'An-Nawawī رحمه الله said.')), ['An-Nawawī رحمه الله (may Allah have mercy on him) said.']);
+  check('the dual formula is its own entry, not the plural with an alif', english(prose('عن ابن عباس رضي الله عنهما', 'From Ibn ʿAbbās رضي الله عنهما.')), ['From Ibn ʿAbbās رضي الله عنهما (may Allah be pleased with them both).']);
+  check('the on-device model\'s English is treated as a cloud model\'s is', english(prose('العبادة حق', 'العبادة is a right.', 'offline')), ['العبادة (worship) is a right.']);
+  const two = run(prose('الإيمان والعبادة', 'Both īmān and العبادة are meant.'));
+  check('two glosses in one segment', two.segments[0].english, 'Both īmān (faith) and العبادة (worship) are meant.');
+  check('…each recorded where it stands in the finished English', two.added.map((gloss) => two.segments[gloss.segment].english.slice(gloss.at, gloss.at + gloss.text.length)), [' (faith)', ' (worship)']);
+
+  // Once a card, and never doubled.
+  check('only the first bare place on the card is glossed', english(prose('العبادة حق', 'العبادة is a right.'), prose('العبادة واجبة', 'العبادة is due.')), ['العبادة (worship) is a right.', 'العبادة is due.']);
+  for (const [label, text] of [
+    ['followed by its gloss', 'العبادة (worship) is a right.'],
+    ['followed by its gloss after a closing quote', '"العبادة" (worship) is a right.'],
+    ['itself the parenthesis after the English', 'Worship (العبادة) is a right.'],
+    ['with the gloss\'s words beside it', 'العبادة, that is worship, is a right.'],
+  ] as const) {
+    const segment = prose('العبادة حق', text);
+    const result = run(segment);
+    expect(`a term ${label} is left alone`, result.segments[0] === segment && result.added.length === 0, text);
+  }
+  for (const [label, text] of [
+    ['followed by its gloss', 'Īmān (faith) is speech.'],
+    ['itself the parenthesis after the English', 'Faith (īmān) is speech.'],
+  ] as const) {
+    const segment = prose('الإيمان قول', text);
+    expect(`a Latin term ${label} is left alone`, run(segment).segments[0] === segment, text);
+  }
+  // A gloss in the model's own words, where a parenthesis shows it is one.
+  for (const [label, arabic, text] of [
+    ['ending in ʾ and glossed in other words', 'الدعاء مسموع', 'The duʿāʾ (invocation) is heard.'],
+    ['in markdown emphasis and glossed in other words', 'الأدب حسن', 'The *adab* (good manners) is good.'],
+    ['in straight single quotes and glossed in other words', 'العبادة حق', "The 'العبادة' (devotion) is a right."],
+    ['in the middle of a compound', 'الأدب حسن', 'An adab-based view is good.'],
+    // Second review of 118: «عبادة' (worship)s», «adab_ (proper conduct)rule».
+    ['with a possessive on it', 'العبادة حق', "The عبادة's reward is great."],
+    ['with a curly possessive on it', 'العبادة حق', 'The عبادة’s reward is great.'],
+    ['joined to the next word by an underscore', 'الأدب حسن', 'The adab_rule is good.'],
+  ] as const) {
+    const segment = prose(arabic, text);
+    expect(`a term ${label} is left alone`, run(segment).segments[0] === segment, text);
+  }
+  check('a gloss the model gave a Latin term in a segment without its Arabic still counts as the card\'s', english(prose('كلام آخر للتجربة', 'Here īmān (faith) is named.'), prose('الإيمان كلمة', 'And īmān again.')), ['Here īmān (faith) is named.', 'And īmān again.']);
+  check('with only the plural formula in the glossary, the dual is not glossed as the plural', applyGlossary([prose('عن الرجلين رضي الله عنهما', 'From the two men رضي الله عنهما.')], [entry('رضي الله عنهم', 'may Allah be pleased with them')]).segments[0].english, 'From the two men رضي الله عنهما.');
+  check('one Arabic word entered twice: either rendering is the glossary\'s, and no gloss is added', [flagsOf(prose('الدين يسر', 'The religion is ease.')), flagsOf(prose('الدين ثقيل', 'The debt is heavy.')), flagsOf(prose('الدين يسر', 'The creed is ease.')), english(prose('الدين يسر', 'The دين is ease.'))], [[], [], ['0: دين = debt / religion'], ['The دين is ease.']]);
+  check('a gloss anywhere on the card counts: a bare place before it is left', english(prose('العبادة حق', 'العبادة is a right.'), prose('العبادة واجبة', 'العبادة (worship) is due.')), ['العبادة is a right.', 'العبادة (worship) is due.']);
+  check('a term inside a parenthesis gets none of its own', english(prose('العبادة حق', 'It is a right (as العبادة always is).')), ['It is a right (as العبادة always is).']);
+  check('a term inside a longer Arabic quotation is not glossed in the middle of it', english(prose('قالوا العبادة حق لله', 'They said: العبادة حق لله.')), ['They said: العبادة حق لله.']);
+  check('«kufr» inside another entry\'s «dār al-kufr» is that entry\'s', english(prose('صارت دار الكفر', 'It became a dār al-kufr.')), ['It became a dār al-kufr (a land of disbelief).']);
+  check('a Latin term is glossed only beside its own Arabic', english(prose('هذا كلام آخر', 'This īmān is something else.')), ['This īmān is something else.']);
+
+  // What the note does.
+  check('(leave in Arabic) with no gloss in its note: nothing to add', english(prose('قال الله تعالى', 'Allah تعالى said.')), ['Allah تعالى said.']);
+  check('"do not gloss" in the note: nothing is added', english(prose('الجهاد ماض', 'الجهاد continues.')), ['الجهاد continues.']);
+  check('a note that makes the rendering depend on the sense: no gloss…', english(prose('الإسلام دين', 'الإسلام is a religion.')), ['الإسلام is a religion.']);
+  check('…and no flag', flagsOf(prose('الإسلام دين', 'Islam is a religion.')), []);
+
+  // (b) Another rendering is flagged, and the English is left as written.
+  const other = prose('النية شرط', 'The purpose is a condition.');
+  const flagged = run(other);
+  check('another rendering is flagged: which term, what the glossary gives', flagged.flags, [{ segment: 0, arabic: 'نية', english: 'intention' }]);
+  expect('…and the segment is the model\'s own object, not rewritten', flagged.segments[0] === other && flagged.added.length === 0);
+  check('the glossary\'s rendering, a plural of it or another case: no flag', flagsOf(prose('النية شرط', 'Intentions are a condition.')), []);
+  check('the kept term in Arabic script is not another rendering', flagsOf(prose('النية شرط', 'The نية is a condition.')), []);
+  check('the gloss alone («faith» for «īmān (faith)») is the glossary\'s wording: no flag', flagsOf(prose('الإيمان قول', 'Faith is speech.')), []);
+  check('a leading article is not part of the rendering', flagsOf(prose('الجوارح تعمل', 'His limbs act.')), []);
+  check('either of two alternatives («aim, intent») is the rendering', flagsOf(prose('القصد معتبر', 'The intent counts.')), []);
+  check('(leave in Arabic) rendered in English is flagged', flagsOf(prose('قال الله تعالى', 'Allah, the Exalted, said.')), ['0: تعالى = (leave in Arabic)']);
+  check('a formula takes its words before a one-word entry inside it', flagsOf(prose('قال عليه الصلاة والسلام', 'He, peace be upon him, said.')), []);
+  check('a flag names the segment it is in', flagsOf(prose('العبادة حق', 'العبادة (worship) is a right.'), prose('النية شرط', 'The purpose is a condition.')), ['1: نية = intention']);
+
+  // Whole words.
+  check('a term inside a longer word («بر» in «برهان») is not found in the Arabic', flagsOf(prose('البرهان واضح', 'The proof is clear.')), []);
+  check('…where the word itself is', flagsOf(prose('البر واضح', 'Goodness is clear.')), ['0: بر = righteousness']);
+  check('a longer word kept in the English («برهان») is not the term', english(prose('البرهان واضح', 'The برهان is clear.')), ['The برهان is clear.']);
+  check('a longer Latin word («īmānī») is not the term', english(prose('الإيمان قول', 'The īmānī view is this.')), ['The īmānī view is this.']);
+  check('«عباده» (His servants) is not «عبادة»', flagsOf(prose('يحب الله عباده', 'Allah loves His servants.')), []);
+
+  // Scripture is never model text and is never rewritten.
+  // A stand-in for a verse segment: invented words, and no reference, so it is not mistaken for one.
+  const verse: Segment = { type: 'quran', arabic: 'العبادة والنية', english: 'العبادة and the purpose', source: 'quran.com' };
+  const hadith: Segment = { type: 'hadith', arabic: 'إنما النية والعبادة', english: 'The purpose, and العبادة and īmān', source: 'sunnah.com' };
+  const hadithNoEnglish: Segment = { type: 'hadith', arabic: 'النية والعبادة', english: '' };
+  const hadithUnsourced: Segment = { type: 'hadith', arabic: 'النية والعبادة', english: 'The purpose and العبادة' };
+  const takhrij = prose('رواه النية', 'Narrated by العبادة', 'takhrij-table');
+  const fromJson = prose('النية والعبادة', 'The purpose and العبادة', 'hadith-json');
+  const scripture = [verse, hadith, hadithNoEnglish, hadithUnsourced, takhrij, fromJson];
+  const untouched = applyGlossary(scripture, glossary);
+  expect('a verse, a ḥadīth (with or without a source) and English from a published source or the takhrīj table come back as the same objects', untouched.segments.every((segment, index) => segment === scripture[index]));
+  check('…with nothing added and nothing flagged, though each holds a bare term and another rendering', [untouched.added, untouched.flags], [[], []]);
+  const mixed = run(verse, prose('العبادة حق', 'العبادة is a right.'), hadith);
+  expect('beside a model segment that is glossed, the verse and the ḥadīth are still the same objects', mixed.segments[0] === verse && mixed.segments[2] === hadith && mixed.added.length === 1 && mixed.added[0].segment === 1);
+  expect('a gloss inside a verse does not count as the card\'s gloss: the model\'s segment still gets one', run({ ...verse, english: 'العبادة (worship)' }, prose('العبادة حق', 'العبادة is a right.')).added.length === 1);
+
+  // Nothing to do, and running it again.
+  const plain = [prose('هذا كلام', 'This is speech.')];
+  expect('a card the pass has nothing to do to gets its own array back', applyGlossary(plain, glossary).segments === plain && applyGlossary(plain, []).segments === plain);
+  const card = [
+    prose('الإيمان والعبادة والنية', 'Both īmān and العبادة need a purpose.'),
+    verse,
+    prose('قال النووي رحمه الله تعالى', 'An-Nawawī رحمه الله said, and العبادة again.'),
+    hadith,
+    prose('البر والقصد', 'Goodness and the goal.', 'offline'),
+  ];
+  const once = applyGlossary(card, glossary);
+  const twice = applyGlossary(once.segments, glossary);
+  check('the first run adds and flags', [once.added.length, once.flags.length], [3, 4]);
+  expect('a second run over the result changes no segment', twice.segments.every((segment, index) => segment === once.segments[index]));
+  check('…adds nothing more', twice.added, []);
+  check('…and raises the same flags', twice.flags, once.flags);
+  // Review of 118: a gloss added for one term pushed another term's own
+  // gloss words past the "nearby" distance, and the second run then added one.
+  const pushed = [prose('الأدب في كل عبادة', 'The adab found in each عبادة a seeker does is proper conduct.')];
+  const pushedOnce = applyGlossary(pushed, glossary);
+  const pushedTwice = applyGlossary(pushedOnce.segments, glossary);
+  check('a gloss added for one term does not move another term\'s nearby gloss out of reach', [pushedOnce.segments[0].english, pushedTwice.added, pushedTwice.segments[0] === pushedOnce.segments[0]], ['The adab found in each عبادة (worship) a seeker does is proper conduct.', [], true]);
+  // Second review: at the very edge of the distance the added gloss's own
+  // leading space still counted, and filler of 28 or 29 letters broke it.
+  for (const filler of [27, 28, 29, 30]) {
+    const edge = [prose('الأدب مع العبادة', `Proper conduct, with عبادة ${'z'.repeat(filler)} is adab.`)];
+    const edgeOnce = applyGlossary(edge, glossary);
+    const edgeTwice = applyGlossary(edgeOnce.segments, glossary);
+    expect(`…nor at the edge of the distance (${filler} letters between)`, edgeTwice.added.length === 0 && edgeTwice.segments[0] === edgeOnce.segments[0], edgeOnce.segments[0].english);
+  }
+
+  // The app lists the glossary by when an entry was added, a backup by id.
+  const reversed = applyGlossary(card, [...glossary].reverse());
+  check('the order the glossary is listed in changes nothing', [reversed.segments.map((segment) => segment.english), reversed.added, reversed.flags], [once.segments.map((segment) => segment.english), once.added, once.flags]);
+  const sameButNote = [entry('حكمة', 'wisdom', 'do not gloss'), { ...entry('حكمة', 'wisdom'), id: 'g-حكمة-2' }];
+  const kept = [prose('الحكمة ضالة', 'The حكمة is sought.')];
+  check('…nor does it for two entries that differ only in their note', [applyGlossary(kept, sameButNote).added, applyGlossary(kept, [...sameButNote].reverse()).added], [[], []]);
+  const glyph = [
+    entry('ﷺ', '(leave as ﷺ)', 'Keep the glyph'),
+    entry('صلى الله عليه وسلم', 'may Allah send prayers and peace upon him', 'Only when written out in full in the source'),
+  ];
+  const writtenOut = [prose('قال صلى الله عليه وسلم', 'He, peace be upon him, said.')];
+  check('«ﷺ» and the formula written out are one term, the written entry\'s, whichever is listed first', [applyGlossary(writtenOut, glyph).flags, applyGlossary(writtenOut, [...glyph].reverse()).flags], [[], []]);
+}
+
+// ------------------------------------------------- verse segments by place
+
+console.log('\n=== Verse segments are given the verse under their words (FOUND_ISSUES 119–122) ===');
+{
+  // Synthetic commentary around verses of the bundled muṣḥaf, as a sharḥ
+  // prints them (plene alefs, its own vowels, its own brackets). The
+  // comparison's 181 cards are checked the same way over the owner's book by
+  // `npm run repro:compare -- verses`, which stays in local-data/.
+  const { enrichSegments, quranExtraWordsNote, quranMismatchNote, quranInProseNote, quranInProseUnavailableNote, QURAN_QUOTED_ABOVE, QURAN_UNAVAILABLE } = await import('../src/retrieval/enrich');
+  const { placeSegments, verseFit } = await import('../src/retrieval/verseFit');
+  const { versesInSelection } = await import('../src/quran/entityService');
+  const { mushafWords } = await import('../src/lib/arabic');
+  type Segment = import('../src/types').TranslatedSegment;
+  type Placed = import('../src/types').PlacedVerse;
+
+  const fetched: string[] = [];
+  /** quran.com from the bundled muṣḥaf; a key in `failing` answers HTTP 500. */
+  const quranCom = (failing: string[] = []) => ({
+    async get(url: string) {
+      const match = /verses\/by_key\/(\d+):(\d+)/.exec(url);
+      const key = match ? `${match[1]}:${match[2]}` : '';
+      fetched.push(key);
+      const text = match ? quran.textOf(Number(match[1]), Number(match[2])) : null;
+      if (!text || failing.includes(key)) return { ok: false, status: failing.includes(key) ? 500 : 404, body: '' };
+      return { ok: true, status: 200, body: JSON.stringify({ verse: { text_uthmani: text, translations: [{ text: `English of ${key}` }] } }) };
+    },
+  });
+  const noCache = { getQuranVerse: async () => null, putQuranVerse: async () => {}, listQulResources: async () => [] };
+  const depsFor = (sourceText: string, knownVerses: Placed[], failing: string[] = []) => ({
+    http: quranCom(failing) as never,
+    storage: noCache as never,
+    quran: { translationId: 1, translationName: 'Test translation' },
+    sunnahApiKey: '',
+    sourceText,
+    knownVerses,
+  });
+  const prose = (arabic: string): Segment => ({ type: 'prose', arabic, english: 'Model English.' });
+  const verse = (arabic: string, reference?: string): Segment => ({ type: 'quran', arabic, english: '', reference });
+  const shown = (segments: Segment[]) =>
+    segments.filter((s) => s.type === 'quran').map((s) => [s.reference ?? null, s.english, s.source ?? null]);
+
+  // Two verses in one block: 2:286's opening, which the model leaves in its
+  // prose, then 3:200, which it marks. Detection finds both.
+  const A = 'لا يُكَلِّفُ اللَّهُ نَفْساً إِلَّا وُسْعَهَا';
+  const B = 'يَا أَيُّهَا الَّذِينَ آمَنُوا اصْبِرُوا وَصَابِرُوا وَرَابِطُوا وَاتَّقُوا اللَّهَ لَعَلَّكُمْ تُفْلِحُونَ';
+  const lead = 'هذا شرح تجريبي للفحص، قال تعالى: ';
+  const middle = '، وفيه بيان، ثم قال: ';
+  const text = `${lead}(${A})${middle}(${B}) (آل عمران: ٢٠٠)`;
+  const blocks = [{ id: 'v119:0', order: 0, type: 'body', text }] as never[];
+  const entities = detectEntities('v119', blocks, { quran, hadithCollection: null });
+  const whole = { startOffset: 0, endOffset: text.length, sourceText: text };
+  const placed = versesInSelection(entities, blocks, whole);
+  check('the two verses are detected and placed in the selection, in order', placed.map((v) => v.reference), ['2:286', '3:200']);
+  check('  each at its own offsets', placed.map((v) => text.slice(v.start, v.end).includes(v.reference === '2:286' ? 'وُسْعَهَا' : 'تُفْلِحُونَ')), [true, true]);
+
+  // The model skips 2:286 (it is in the prose) and marks 3:200. In order,
+  // 3:200's segment was given the first detected reference, 2:286, and showed
+  // its English under 3:200's words: the 65 segments of the comparison.
+  const skipped = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
+    depsFor(text, placed),
+  );
+  // (2:286, which the model left in its prose, is shown verified after that
+  // prose since FOUND_ISSUES 121: it is bracketed, a marked quotation.)
+  check('a verse the model skipped does not move the next one onto its reference', shown(skipped), [['2:286', 'English of 2:286', 'quran.com'], ['3:200', 'English of 3:200', 'quran.com']]);
+  const misnamed = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:199')],
+    depsFor(text, placed),
+  );
+  check('  the verse detected under the words beats the model’s wrong reference', shown(misnamed).slice(1), [['3:200', 'English of 3:200', 'quran.com']]);
+
+  // A verse segment over commentary: nothing detected there, and the
+  // model's reference is not these words. No English, and a note saying the
+  // words do not match (not that the lookup failed); no reference above them.
+  const commentary = 'وهذا كلام الشارح في بيان المسألة وليس من القرآن';
+  const offText = `${commentary}.`;
+  const [stray] = await enrichSegments([verse(commentary, '2:286')], depsFor(offText, []));
+  check('a verse segment over words that are not its verse shows no English', [stray.english, stray.source ?? null, stray.reference ?? null], ['', null, null]);
+  check('  and its note says the words do not match the reference', stray.note, quranMismatchNote(['2:286']));
+  check('  which is not the could-not-be-retrieved note', stray.note?.includes(QURAN_UNAVAILABLE), false);
+
+  // Nothing detected (two words are under detection's floor): the model's
+  // reference is checked against the words, and a short quotation fits.
+  const short = 'فقوله تعالى (خُذِ الْعَفْوَ)';
+  check('nothing detected: the model’s reference is checked, and «خذ العفو» fits 7:199',
+    shown(await enrichSegments([verse(short, '7:199')], depsFor(short, []))), [['7:199', 'English of 7:199', 'quran.com']]);
+  const paraphrase = 'فإذا نجاهم أشركوا';
+  check('  two words taken from far apart in the verse are a paraphrase, not 29:65',
+    shown(await enrichSegments([verse(paraphrase, '29:65')], depsFor(paraphrase, []))), [[null, '', null]]);
+
+  // An ambiguous detection (the words are in 94:5 and 94:6 alike) yields to
+  // the model's reference where that fits too; an exact one does not.
+  const twin = '(إِنَّ مَعَ الْعُسْرِ يُسْراً)';
+  const at = (reference: string, ambiguous: boolean): Placed[] => [{ reference, start: 1, end: twin.length - 1, ambiguous }];
+  check('an ambiguous detection yields to the model’s reference that fits the same words',
+    shown(await enrichSegments([verse(twin, '94:6')], depsFor(twin, at('94:5', true)))).map((s) => s[0]), ['94:6']);
+  check('  an exact detection does not',
+    shown(await enrichSegments([verse(twin, '94:6')], depsFor(twin, at('94:5', false)))).map((s) => s[0]), ['94:5']);
+
+  // A lookup that fails cannot be checked: the old note, and the reference.
+  const [offline] = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
+    depsFor(text, placed, ['3:200']),
+  ).then((segments) => segments.filter((s) => s.type === 'quran' && s.reference === '3:200'));
+  check('a verse that cannot be fetched still says it could not be retrieved',
+    [offline.reference, offline.english, offline.note], ['3:200', '', QURAN_UNAVAILABLE]);
+
+  // The selection's offsets, not the whole block's: a verse elsewhere in the
+  // first block is not this selection's, and one cut by its end is clipped.
+  const from = text.indexOf(middle);
+  const tail = { startOffset: from, endOffset: text.length, sourceText: text.slice(from) };
+  check('a verse in the block but before the selection is not placed in it',
+    versesInSelection(entities, blocks, tail).map((v) => [v.reference, v.start > 0]), [['3:200', true]]);
+  const cut = { startOffset: 0, endOffset: text.indexOf('وُسْعَهَا'), sourceText: text.slice(0, text.indexOf('وُسْعَهَا')) };
+  check('  one the selection cuts is clipped to its end', versesInSelection(entities, blocks, cut).map((v) => v.end), [cut.sourceText.length]);
+  check('  and none is placed when the stored text is not the selection’s',
+    versesInSelection(entities, blocks, { ...whole, sourceText: `${text} ` }), []);
+
+  // Placing a segment's words: Claude's echo with a word spelled otherwise
+  // is placed by its first and last three words; words not in the passage
+  // are not placed at all.
+  const claude = `${lead}(${A.replace('نَفْساً', 'نفسا')})${middle}`.replace('للفحص', 'للتجربة');
+  const places = placeSegments(text, [{ arabic: `${lead}(${A})${middle}` }, { arabic: claude }, { arabic: 'كلام ليس في النص أبدا' }]);
+  check('a segment is placed by its words, a re-spelled one by its end words, an absent one not at all',
+    places.map((p) => (p ? [p.start, p.end] : null)), [[0, text.indexOf('قال: (يَا') + 4], [0, text.indexOf('قال: (يَا') + 4], null]);
+  check('«يا أيها» is one word, as the muṣḥaf writes it', mushafWords('يَا أَيُّهَا').length, 1);
+  check('  and a verse that opens with it fits the sharḥ’s spelling', verseFit(B, [quran.textOf(3, 200)!]).fits, true);
+
+  // ---- 120: a passage of several verses is fetched verse by verse.
+  const { verseKeysOf, AYAH_COUNTS, MAX_RANGE_VERSES } = await import('../src/retrieval/quran');
+  check('the āyah counts retrieval/ expands ranges with are the bundled muṣḥaf’s', AYAH_COUNTS, quranBundle.counts);
+  check('a reference names its verses: one, a range, a model’s short range, one across a sūrah’s end',
+    ['2:255', '2:255-2:257', '72:21-23', '1:7-2:1'].map(verseKeysOf),
+    [['2:255'], ['2:255', '2:256', '2:257'], ['72:21', '72:22', '72:23'], ['1:7', '2:1']]);
+  check('  and none for a verse that does not exist, a range backwards, or one too long',
+    ['2:300', '2:257-2:255', `2:1-2:${MAX_RANGE_VERSES + 1}`, 'Riyāḍ 12'].map(verseKeysOf), [null, null, null, null]);
+  const ikhlas = 'قال تعالى: (قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ).';
+  const ikhlasBlocks = [{ id: 'v120:0', order: 0, type: 'body', text: ikhlas }] as never[];
+  const ikhlasPlaced = versesInSelection(
+    detectEntities('v120', ikhlasBlocks, { quran, hadithCollection: null }),
+    ikhlasBlocks,
+    { startOffset: 0, endOffset: ikhlas.length, sourceText: ikhlas },
+  );
+  check('a quotation over two verses is detected as a range', ikhlasPlaced.map((v) => v.reference), ['112:1-112:2']);
+  fetched.length = 0;
+  const range = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced));
+  check('  and is shown verse by verse, each verified, in order', shown(range), [['112:1', 'English of 112:1', 'quran.com'], ['112:2', 'English of 112:2', 'quran.com']]);
+  check('  each fetched by itself, as a single verse is', fetched, ['112:1', '112:2']);
+  check('  the model’s note on the first only', (await enrichSegments([{ ...verse(ikhlas, '112:1-112:2'), note: 'Model note.' }], depsFor(ikhlas, ikhlasPlaced))).map((s) => s.note),
+    ['Model note. English: Test translation.', 'English: Test translation.']);
+  // With its citation after it, detection's run reaches into 112:3 by the
+  // «ل» of «(الإخلاص» and names a range of three (FOUND_ISSUES 130): only
+  // the two verses the words quote are shown.
+  const cited = `${ikhlas.slice(0, -1)} (الإخلاص: ١، ٢)`;
+  const citedBlocks = [{ id: 'v120:1', order: 0, type: 'body', text: cited }] as never[];
+  const citedPlaced = versesInSelection(
+    detectEntities('v120', citedBlocks, { quran, hadithCollection: null }),
+    citedBlocks,
+    { startOffset: 0, endOffset: cited.length, sourceText: cited },
+  );
+  check('a citation after a quotation makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:3']);
+  check('  and only the verses the words quote are shown',
+    shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
+  const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
+  check('a model’s range wider than the words is cut to them in the same way',
+    shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);
+  for (const unreadable of ['38:32:33', '2:1-2:20']) {
+    const [unfetched] = await enrichSegments([verse('كلام ليس من القرآن هنا', unreadable)], depsFor('كلام ليس من القرآن هنا', []));
+    check(`a model reference no verse can be fetched for («${unreadable}») is unchecked, not "does not match"`,
+      [unfetched.reference, unfetched.note], [unreadable, QURAN_UNAVAILABLE]);
+  }
+  const [missing] = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced, ['112:2']));
+  check('a range with a verse that cannot be fetched is not shown in part: the Arabic and the old note',
+    [missing.reference, missing.english, missing.note], ['112:1-112:2', '', QURAN_UNAVAILABLE]);
+
+  // ---- 121: a marked verse the model left in its prose.
+  const woven = await enrichSegments(
+    [prose(`${lead}(${A})${middle}`), verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')],
+    depsFor(text, placed),
+  );
+  check('a marked verse woven into the model’s prose keeps the prose and its English, and gains a note',
+    [woven[0].type, woven[0].english, woven[0].note], ['prose', 'Model English.', quranInProseNote(['2:286'])]);
+  check('  the verse’s verified English follows it, said to be the verse quoted above',
+    [woven[1].type, woven[1].reference, woven[1].english, woven[1].note?.startsWith(QURAN_QUOTED_ABOVE)], ['quran', '2:286', 'English of 2:286', true]);
+  const unmarked = `${lead}لا يكلف الله نفسا إلا وسعها${middle}`;
+  const unmarkedBlocks = [{ id: 'v121:0', order: 0, type: 'body', text: unmarked }] as never[];
+  const unmarkedPlaced = versesInSelection(
+    detectEntities('v121', unmarkedBlocks, { quran, hadithCollection: null }),
+    unmarkedBlocks,
+    { startOffset: 0, endOffset: unmarked.length, sourceText: unmarked },
+  );
+  check('a detected verse unbracketed and unvowelled in the prose is a phrase of it: detected',
+    unmarkedPlaced.map((v) => v.reference), ['2:286']);
+  check('  and left as the model’s prose, no note, nothing added',
+    (await enrichSegments([prose(unmarked)], depsFor(unmarked, unmarkedPlaced))).map((s) => [s.type, s.english, s.note ?? null]),
+    [['prose', 'Model English.', null]]);
+  const alone = `قال تعالى: (${A})`;
+  const aloneBlocks = [{ id: 'v121:1', order: 0, type: 'body', text: alone }] as never[];
+  const alonePlaced = versesInSelection(
+    detectEntities('v121', aloneBlocks, { quran, hadithCollection: null }),
+    aloneBlocks,
+    { startOffset: 0, endOffset: alone.length, sourceText: alone },
+  );
+  check('a prose segment that is a marked verse with a lead-in becomes that verse, the model’s English gone',
+    (await enrichSegments([prose(alone)], depsFor(alone, alonePlaced))).map((s) => [s.type, s.reference ?? null, s.english]),
+    [['quran', '2:286', 'English of 2:286']]);
+  const notFetched = await enrichSegments([prose(`${lead}(${A})${middle}`)], depsFor(text, placed, ['2:286']));
+  check('  a woven verse that cannot be fetched adds nothing, and the note says so',
+    notFetched.map((s) => [s.type, s.note ?? null]), [['prose', quranInProseUnavailableNote(['2:286'])]]);
+  check('  a verse shown after the prose that quotes it shows the muṣḥaf’s text, the book’s words being above',
+    woven[1].arabic, quran.textOf(2, 286));
+  // A range detected one āyah too long (FOUND_ISSUES 130), woven into prose:
+  // the note names the verses that follow, not the detection.
+  const wovenCited = `هذا شرح تجريبي للفحص، ${cited} وفيه بيان طويل بعد الآية للتجربة.`;
+  const wovenCitedBlocks = [{ id: 'v121:2', order: 0, type: 'body', text: wovenCited }] as never[];
+  const wovenCitedPlaced = versesInSelection(
+    detectEntities('v121', wovenCitedBlocks, { quran, hadithCollection: null }),
+    wovenCitedBlocks,
+    { startOffset: 0, endOffset: wovenCited.length, sourceText: wovenCited },
+  );
+  const wovenRange = await enrichSegments([prose(wovenCited)], depsFor(wovenCited, wovenCitedPlaced));
+  check('  the prose’s note names the verses that follow it, not a range detected one āyah too long',
+    [wovenCitedPlaced.map((v) => v.reference), wovenRange[0].note, wovenRange.slice(1).map((s) => s.reference)],
+    [['112:1-112:3'], quranInProseNote(['112:1', '112:2']), ['112:1', '112:2']]);
+
+  // ---- 122: the words under a verse segment stay on the card.
+  const { coverageOf } = await import('../src/translation/coverage');
+  const [one] = await enrichSegments([verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')], depsFor(text, placed));
+  check('a verified verse shows the book’s own words it stands on, its citation with it',
+    one.arabic, `(${B}) (آل عمران: ٢٠٠)`);
+  const ikhlasByVerse = await enrichSegments([verse(ikhlas, '112:1-112:2')], depsFor(ikhlas, ikhlasPlaced));
+  check('  a passage of several verses shares its words out at the first word of each',
+    ikhlasByVerse.map((s) => s.arabic), ['قال تعالى: (قُلْ هُوَ اللَّهُ أَحَدٌ', 'اللَّهُ الصَّمَدُ).']);
+  const after = 'وهذا شرح تجريبي يطول بعد الآية عشر كلمات أو أكثر من ذلك قليلا.';
+  const overrun = `(${A}) ${after}`;
+  const overrunPlaced: Placed[] = [{ reference: '2:286', start: 1, end: A.length + 1, ambiguous: false }];
+  const parted = await enrichSegments([verse(overrun, '2:286')], depsFor(overrun, overrunPlaced));
+  check('a verse segment that took in eight words or more of commentary is split: the verse, then those words',
+    parted.map((s) => [s.type, s.reference ?? null, s.arabic, s.english]),
+    [['quran', '2:286', `(${A})`, 'English of 2:286'], ['prose', null, after, '']]);
+  check('  the commentary says it is not the verse and has no English', parted[1].note, quranExtraWordsNote(['2:286']));
+  check('  and no word of the passage leaves the card: coverage after enrichment is whole',
+    [coverageOf(overrun, parted).ratio, coverageOf(text, skipped).ratio, coverageOf(ikhlas, ikhlasByVerse).ratio], [1, 1, 1]);
+  const { arabicForCoverage } = await import('../src/retrieval/enrich');
+  const hadithModel: Segment = { type: 'hadith', arabic: 'نص الحديث كما في الكتاب', english: '' };
+  check('  coverage reads a ḥadīth as the model gave it and leaves out a verse shown after its prose',
+    arabicForCoverage(
+      [prose('شرح'), hadithModel],
+      [prose('شرح'), { ...verse(quran.textOf(2, 286)!, '2:286'), note: QURAN_QUOTED_ABOVE }, { ...hadithModel, arabic: 'نص الحديث كاملا من موقع آخر' }],
+    ).map((s) => s.arabic),
+    ['شرح', 'نص الحديث كما في الكتاب']);
+  const lead3 = `قال الله تعالى: (${A})`;
+  check('  a lead-in of a few words stays with the verse it introduces',
+    (await enrichSegments([verse(lead3, '2:286')], depsFor(lead3, [{ reference: '2:286', start: lead3.indexOf('('), end: lead3.length, ambiguous: false }]))).map((s) => [s.type, s.arabic]),
+    [['quran', lead3]]);
+  void fetched;
 }
 
 // ------------------------------------------------------------------ done

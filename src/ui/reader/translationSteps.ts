@@ -8,10 +8,11 @@ import type {
 } from '../../types';
 import { newId } from '../../lib/id';
 import { sha256 } from '../../lib/hash';
-import { knownReferencesIn } from '../../quran/entityService';
+import { knownReferencesIn, versesInSelection } from '../../quran/entityService';
 import { TranslationError, type TranslationRequest } from '../../translation/TranslationProvider';
 import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { TRANSLITERATION_INSTRUCTION } from '../../translation/prompt';
+import { applyGlossary } from '../../translation/glossaryPass';
 import { blocksInRange, contextAround, type SelectionAnchor } from './selection';
 
 // The steps of one translation that only compute a value: the passage
@@ -119,23 +120,26 @@ export function isEntryCard(
  * change a shared object.
  */
 export function standalonePassage(): ReturnType<typeof passageFor> {
-  return { selected: [], before: [], after: [], known: { quran: [], hadith: [] } };
+  return { selected: [], before: [], after: [], known: { quran: [], hadith: [], verses: [] } };
 }
 
 export function passageFor(
   blocks: Block[],
   entities: Entity[],
-  anchor: Pick<SelectionAnchor, 'startBlockId' | 'endBlockId'>,
+  anchor: Pick<SelectionAnchor, 'startBlockId' | 'startOffset' | 'endBlockId' | 'endOffset' | 'sourceText'>,
 ) {
   const selected = blocksInRange(blocks, anchor.startBlockId, anchor.endBlockId);
   const { before, after } = contextAround(blocks, anchor.startBlockId, anchor.endBlockId);
 
   // Verses in this passage were resolved locally at import, against the
-  // bundled muṣḥaf. No model call is needed to identify them.
-  const known = knownReferencesIn(
-    entities,
-    new Set(selected.map((block) => block.id)),
-  );
+  // bundled muṣḥaf. No model call is needed to identify them. The references
+  // go to the model as a list (the prompt is unchanged by FOUND_ISSUES 119);
+  // the placed verses go to the enrichment, which gives each verse segment
+  // the verse under its own words.
+  const known = {
+    ...knownReferencesIn(entities, new Set(selected.map((block) => block.id))),
+    verses: versesInSelection(entities, selected, anchor),
+  };
   return { selected, before, after, known };
 }
 
@@ -224,6 +228,29 @@ export function loadingCard({
     // search that never ran (FOUND_ISSUES 43).
     usedExternalLookup: false,
     ...(standalone ? { standalone: true } : {}),
+  };
+}
+
+/**
+ * A finished card with the glossary applied to it (translation/glossaryPass.ts):
+ * a gloss added after a kept term the model left bare, and a flag for each
+ * glossary term the model rendered otherwise. `translate` calls it once, on
+ * the card it is about to store, whichever provider answered and on the
+ * device too, after the verses and ḥadīth are filled in; Translate the rest,
+ * Retranslate and Translate all go through `translate`, so they get it the
+ * same way. A card served from the cache is the card as it was stored.
+ *
+ * The two fields are set only when there is something in them, so a card the
+ * pass had nothing to do to is the card it would have been without it.
+ */
+export function withGlossaryPass(card: TranslationCard, glossary: GlossaryEntry[]): TranslationCard {
+  const { segments, added, flags } = applyGlossary(card.segments, glossary);
+  if (added.length === 0 && flags.length === 0) return card;
+  return {
+    ...card,
+    segments,
+    ...(added.length > 0 ? { glossesAdded: added } : {}),
+    ...(flags.length > 0 ? { glossaryFlags: flags } : {}),
   };
 }
 

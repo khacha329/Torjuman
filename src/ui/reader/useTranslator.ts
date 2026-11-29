@@ -13,14 +13,16 @@ import {
   type FallbackOutcome,
 } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
-import { enrichSegments } from '../../retrieval/enrich';
+import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
 import { findLocalHadith } from '../../retrieval/hadithJson';
-import { findShortByReference, lookupByText } from '../../retrieval/HadithSource';
+import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
+import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { entityText } from '../../quran/entityService';
 import {
   applyProseTranslations,
   segmentSelection,
+  type VerifiedHadith,
 } from '../../translation/offline/segmentSelection';
 import { translateProse } from '../../translation/offline/OfflineProvider';
 import type { SelectionAnchor } from './selection';
@@ -35,6 +37,7 @@ import {
   samePassage,
   standalonePassage,
   translationRequestFor,
+  withGlossaryPass,
   withoutStream,
 } from './translationSteps';
 
@@ -221,6 +224,19 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         .getBook(bookId)
         .then((book) => (book ? hadithScopeFor(book) : null))
         .catch(() => null);
+      // What a search of the imported collection found, as the cut needs it:
+      // the English, the ḥadīth's name for the part note, and whether the
+      // entity's own words are only part of that ḥadīth (a short quotation,
+      // or a text match under QUOTED_IN_PART_BELOW of the matn). The cut
+      // shows the English only under the whole ḥadīth (FOUND_ISSUES 115).
+      const found = (
+        local: { english: string; collection: string; citable: boolean; number: number },
+        text: TextLookup,
+      ) => ({
+        english: local.english,
+        name: hadithNameForPart(local.collection, local.number, local.citable),
+        entityIsPart: text.status === 'matched' && text.partial,
+      });
       const records = await Promise.all(
         [...references].map(async ([reference, matn]) => {
           const record = await storage.getHadith(reference);
@@ -229,11 +245,21 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           // number first, then by text in the book's collection.
           if (record?.english) return [reference, record, null] as const;
           const byNumber = await findLocalHadith(storage, reference, matn);
-          if (byNumber) return [reference, record, byNumber.english] as const;
+          if (byNumber) {
+            const local = {
+              english: byNumber.english,
+              name: hadithNameForPart(byNumber.collection, byNumber.entry.number, byNumber.citable),
+              // Three words confirmed at their number are a part of that
+              // ḥadīth. A longer matn confirmed by shingles is not measured
+              // against the dataset's and counts as whole (FOUND_ISSUES 116).
+              entityIsPart: byNumber.shortQuote === true && shortQuoteIsPart(byNumber.entry.arabic, matn),
+            };
+            return [reference, record, local] as const;
+          }
           // A short quotation from its collection reference, as the sheet and
           // the card find it (docs/plans/hadith-short-quote.md, step 5).
           const byShort = await findShortByReference(storage, reference, matn);
-          if (byShort) return [reference, record, byShort.local.english] as const;
+          if (byShort) return [reference, record, found(byShort.local, byShort.text)] as const;
           if (!scope) return [reference, record, null] as const;
           const printed = /[#:](\d+)$/.exec(reference)?.[1];
           const byText = await lookupByText(
@@ -241,20 +267,23 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
             { collection: scope, numberHint: printed !== undefined ? Number(printed) : undefined },
             matn,
           );
-          return [reference, record, byText.local?.english ?? null] as const;
+          return [reference, record, byText.local ? found(byText.local, byText.text) : null] as const;
         }),
       );
-      const cache = new Map<
-        string,
-        { arabic: string; english: string; source?: 'sunnah.com' | 'hadith-json' }
-      >();
+      const cache = new Map<string, VerifiedHadith>();
       for (const [reference, record, local] of records) {
         if (record?.english) {
-          cache.set(reference, { arabic: record.arabic, english: record.english });
+          // sunnah.com's record is named by its own number. Whether the
+          // entity's words are all of it is not known here (FOUND_ISSUES 116).
+          cache.set(reference, {
+            arabic: record.arabic,
+            english: record.english,
+            name: hadithNameForPart(record.collection, record.number, true),
+          });
         } else if (local) {
           // The book's own matn stays the Arabic; segmentSelection falls back to
           // the selected text when this is empty.
-          cache.set(reference, { arabic: '', english: local, source: 'hadith-json' });
+          cache.set(reference, { arabic: '', source: 'hadith-json', ...local });
         }
       }
 
@@ -467,7 +496,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
 
       try {
         if (offline) {
-          const finished = await runOffline(card, useModel);
+          // The glossary pass, as on the cloud path below.
+          const finished = withGlossaryPass(await runOffline(card, useModel), glossary);
           await storage.putCard(finished);
           upsert(finished);
           await dropSuperseded(finished, replaces);
@@ -499,12 +529,45 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         reportNetworkSuccess();
         const result = outcome.result;
 
-        // Measured before enrichment, against the Arabic that was sent. A
-        // well-formed answer that quietly stopped half way through the passage
-        // is indistinguishable from a complete one at every other layer.
-        const coverage = coverageOf(anchor.sourceText, result.segments);
+        // The verses and ḥadīth filled in from their sources
+        // (retrieval/enrich.ts), each verse segment the verse under its own
+        // words.
+        const segments = await enrichSegments(result.segments, {
+          http,
+          storage,
+          quran: {
+            translationId: settings.quranTranslationId,
+            translationName: settings.quranTranslationName,
+          },
+          sunnahApiKey: secrets.getSunnahKey(),
+          // The selection's text and the verses detected in it, so each
+          // verse segment is given the verse under its own words
+          // (FOUND_ISSUES 119).
+          sourceText: anchor.sourceText,
+          knownVerses: known.verses,
+          // Read per translation, not held: a book is one IndexedDB get, and
+          // nothing about the scope is stored (hadithScope.ts).
+          // A failed read means no scope, never a failed card.
+          hadithScope: await storage
+            .getBook(bookId)
+            .then((book) => (book ? hadithScopeFor(book) : null))
+            .catch(() => null),
+        });
 
-        const finished: TranslationCard = {
+        // Measured after enrichment (FOUND_ISSUES 122), against the Arabic
+        // that was sent. A well-formed answer that quietly stopped half way
+        // through the passage is indistinguishable from a complete one at
+        // every other layer. Until 122 it was measured on the model's
+        // segments, before a verse's text replaced the words under it, so a
+        // card that lost words there still said 100 %. A ḥadīth's segment and
+        // a verse shown after the prose that quotes it are measured as the
+        // passage has them (`arabicForCoverage`).
+        const coverage = coverageOf(anchor.sourceText, arabicForCoverage(result.segments, segments));
+
+        // The glossary, applied by the app to the model's own segments once
+        // the verses and ḥadīth are in (translation/glossaryPass.ts): the
+        // last step before the card is stored, for every provider.
+        const finished: TranslationCard = withGlossaryPass({
           ...card,
           providerId: outcome.providerId,
           model: outcome.model,
@@ -529,24 +592,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
                 },
               }
             : {}),
-          segments: await enrichSegments(result.segments, {
-            http,
-            storage,
-            quran: {
-              translationId: settings.quranTranslationId,
-              translationName: settings.quranTranslationName,
-            },
-            sunnahApiKey: secrets.getSunnahKey(),
-            knownQuranRefs: known.quran,
-            // Read per translation, not held: a book is one IndexedDB get, and
-            // nothing about the scope is stored (hadithScope.ts).
-            // A failed read means no scope, never a failed card.
-            hadithScope: await storage
-              .getBook(bookId)
-              .then((book) => (book ? hadithScopeFor(book) : null))
-              .catch(() => null),
-          }),
-        };
+          segments,
+        }, glossary);
 
         await storage.putCard(finished);
         upsert(finished);

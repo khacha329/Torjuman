@@ -57,6 +57,13 @@
 // (`piecesSent`). The other groups' canned answers still echo `arabic`, which
 // the parser still reads, so their cards are the cards they were.
 //
+// A group for each cloud provider, "the glossary pass", was added with
+// FOUND_ISSUES 118: three glossary entries written for this check, and a
+// canned reply that leaves one kept term bare in Latin script and one in
+// Arabic script and renders the third otherwise than the glossary. The stored
+// card has the two glosses added and one flag, the screen says so under the
+// segment, and the added glosses are asserted to be the marked ones.
+//
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
 // gives back the same text, otherwise the text itself); the `cards` store's
@@ -201,6 +208,15 @@ const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
 
 const BOOK = 'shamela-616161';
 const PER_PAGE = 4;
+/** A verse of the committed muṣḥaf by «sūrah:āyah», or null. */
+const mushafVerse = (() => {
+  const { counts, ayat } = JSON.parse(readFileSync(join(ROOT, 'public/quran/uthmani.json'), 'utf8'));
+  return (key) => {
+    const [surah, ayah] = key.split(':').map(Number);
+    if (!(surah >= 1 && surah <= counts.length && ayah >= 1 && ayah <= counts[surah - 1])) return null;
+    return ayat[counts.slice(0, surah - 1).reduce((sum, count) => sum + count, 0) + ayah - 1];
+  };
+})();
 /** Ibrāhīm 2 from the committed muṣḥaf: U's verse (its sheet has tabs to show). */
 const VERSE = (() => {
   const { counts, ayat } = JSON.parse(readFileSync(join(ROOT, 'public/quran/uthmani.json'), 'utf8'));
@@ -253,6 +269,21 @@ const SYNTHETIC_COLLECTION = [
 // have.
 const SHORT_QUOTE = 'الماء والزرع والمطر';
 const SHORT_SHARED = 'الكلمات التجريبية في';
+// FOUND_ISSUES 115: the first nine of the second entry's eighteen words, a
+// quotation long enough for the text search and half of that entry's matn.
+const SYNTHETIC_PART = SYNTHETIC_MATN.split(' ').slice(0, 9).join(' ');
+// The note under part of a ḥadīth of a collection whose numbers are not
+// citable, as retrieval/enrich.ts words it (`hadithPartNote`).
+const PART_OF_BUKHARI = 'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.';
+// FOUND_ISSUES 128: what "Show the full ḥadīth" shows under that part. The
+// heading names the ḥadīth as the part note does (no number: the dataset's
+// position in Bukhārī is not citable), the sentence is enrich.ts's
+// WHOLE_HADITH_FOUND_IN, and the English is the second invented entry's,
+// narrator line and text, as `composeEnglish` joins them.
+const WHOLE_HADITH_HEADING = 'The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī';
+const WHOLE_HADITH_SENTENCE = 'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';
+const WHOLE_HADITH_ENGLISH = 'Narrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.';
+const HADITH_JSON_CHIP = 'sunnah.com (via hadith-json)';
 // Step 4: a matn written for this check that no entry above holds.
 const UNMATCHED_MATN = 'جملة تجريبية مخترعة لا توجد في المجموعة أبدا ولا يشبهها شيء من نصوصها المصنوعة';
 function sharhRows() {
@@ -373,6 +404,8 @@ function startBlock(block) {
       return { type: block.type, id: block.id, name: block.name, input: {} };
     case 'web_search_tool_result':
       return block.block ?? {};
+    case 'thinking':
+      return { type: 'thinking', thinking: '', signature: '' };
   }
   throw new Error(`startBlock: ${block.type}`);
 }
@@ -390,7 +423,13 @@ function anthropicStream({ model, blocks, stop, usage }) {
       events.push({
         type: 'content_block_delta',
         index,
-        delta: block.type === 'text' ? { type: 'text_delta', text: delta } : { type: 'input_json_delta', partial_json: delta },
+        delta: block.type === 'text'
+          ? { type: 'text_delta', text: delta }
+          // A thinking block's deltas are its signature: its text is empty
+          // when the request sets no thinking.display, as Q's are.
+          : block.type === 'thinking'
+            ? { type: 'signature_delta', signature: delta }
+            : { type: 'input_json_delta', partial_json: delta },
       });
     }
     events.push({ type: 'content_block_stop', index });
@@ -610,7 +649,7 @@ async function centre(page, target) {
  * the key written (or not), the book opened. The model host's requests are
  * held in `pending` until a scenario answers them.
  */
-async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false } = {}, run) {
+async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false, quranCom = false } = {}, run) {
   console.log(`\n=== ${name} ===`);
   step(`${name}: opening a context`);
   const context = await within(60_000, `${name}: opening a context`, browser.newContext({
@@ -632,6 +671,16 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
         return route.fulfill({ status: 404, body: 'Not found' });
       }
       return route.continue();
+    }
+    // quran.com, answered from the committed muṣḥaf, for the group that
+    // checks which verse a verse segment is given (FOUND_ISSUES 119); every
+    // other group's retrieval fails, as before.
+    if (quranCom && url.hostname === 'api.quran.com') {
+      const key = /verses\/by_key\/(\d+:\d+)/.exec(url.pathname)?.[1];
+      const text = key ? mushafVerse(key) : null;
+      return text
+        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ verse: { text_uthmani: text, translations: [{ text: `P-check English of ${key}` }] } }) })
+        : route.fulfill({ status: 404, body: '' });
     }
     if (MODEL_HOSTS.has(url.hostname)) {
       received++;
@@ -1110,6 +1159,20 @@ const singleBlockGroup = (id, through, english) => async (scenario, { page }) =>
   });
 };
 
+async function versesGroup(scenario, { page }) {
+  await scenario('verse-by-place', 'blocks 1–3 → Translate, answered with the verse segment given another verse’s reference (14:3) and the third block’s words typed as a verse (14:2); quran.com answered from the committed muṣḥaf: the card shows 14:2, verified, under the verse’s words, and the third segment its Arabic with no English and the note that its words do not match 14:2 (FOUND_ISSUES 119); its coverage is measured after enrichment (122)', async (p) => {
+    await select(page, ...THREE_BLOCKS);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(answer([
+      prose(TEXTS[0].slice('الفقرة '.length), 'The first test sentence, not from a real book.'),
+      { type: 'quran', arabic: VERSE, english: '', reference: '14:3' },
+      { type: 'quran', arabic: TEXTS[2].slice(0, TEXTS[2].indexOf('،')), english: '', reference: '14:2' },
+    ], { cached: 0 }));
+    await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+  });
+}
+
 async function claudeGroup(scenario, { page, nextLoad, defaultProfile }) {
   const usage = { input: 1200, output: 300, cacheRead: 2048, cacheWrite: 400 };
   await scenario('claude-translate', 'a Claude profile, block 3 → Translate: one request (the strict emit_translation tool); the card\'s cost and usage; the session line "Claude: 1 · $…" and the cached tokens (withCloudRequest\'s cost sum and the provider\'s count)', async (p) => {
@@ -1134,6 +1197,75 @@ async function claudeGroup(scenario, { page, nextLoad, defaultProfile }) {
     const structure = await p.request('the structure pass');
     await structure.respond(emitTool([prose(TEXTS[3], 'The fourth: researched, then translated.')], usage));
     await untilCards(page, 'the card', (rows) => newCards(before, rows).some((row) => row.status === 'complete'));
+  });
+}
+
+/** The book's explanation cards, by raw IndexedDB, in id order. */
+const explanationsOf = async (page) => {
+  const { explanationCards } = await dumpDatabase(page, ['explanationCards']);
+  return explanationCards.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+};
+
+// FOUND_ISSUES 114: Explain's structuring reply cut off at its limit, as the
+// reproduction harness measured on Sonnet 5.5 (2026-11-29): thinking, a tool
+// call begun, none of its arguments, `stop_reason: max_tokens` at exactly the
+// limit. Until then the card failed as "No structured explanation was
+// returned"; now the pass is retried once at the model's ceiling, and the
+// second reply completes the card. Its own group, last, so the canned message
+// ids of every group before it are as they were.
+async function explainGroup(scenario, { page }) {
+  const phrase = 'بيان لما سبق';
+  const from = TEXTS[2].indexOf(phrase);
+  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Explain: the research pass, then the structuring pass answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: a complete explanation card, its cost the three replies'`, async (p) => {
+    await select(page, [2, from], [2, from + phrase.length]);
+    await page.getByRole('toolbar', { name: 'Actions for the selected text' })
+      .getByRole('button', { name: 'Explain — what this phrase means as a concept' }).click();
+    const research = await p.request('the research pass');
+    await research.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [{ type: 'text', deltas: ['Research: ', 'the phrase is a test phrase.'] }],
+      stop: 'end_turn',
+      usage: { input: 900, output: 500, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const limitOf = (held) => held.described.body?.max_tokens;
+    const first = await p.request('the structuring pass');
+    if (limitOf(first) !== 18_048) harnessFail('claude-explain-cut-off', `the structuring pass's limit is ${limitOf(first)}, 18,048 expected`);
+    await first.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [
+        { type: 'thinking', deltas: ['sig_p_thinking'] },
+        { type: 'tool_use', id: 'toolu_p_explain', name: 'emit_explanation', deltas: [''] },
+      ],
+      stop: 'max_tokens',
+      usage: { input: 1000, output: 18_048, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const retry = await p.request('the retry at the ceiling');
+    if (limitOf(retry) !== 128_000) harnessFail('claude-explain-cut-off', `the retry's limit is ${limitOf(retry)}, 128,000 expected`);
+    await retry.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [
+        { type: 'thinking', deltas: ['sig_p_thinking'] },
+        {
+          type: 'tool_use',
+          id: 'toolu_p_explain',
+          name: 'emit_explanation',
+          deltas: pieces(JSON.stringify({ explanation: 'A synthetic explanation for check P, after the retry.', localSourceIds: [], webSources: [] }), 40),
+        },
+      ],
+      stop: 'tool_use',
+      usage: { input: 1000, output: 19_000, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const deadline = Date.now() + 20_000;
+    let rows = await explanationsOf(page);
+    while (!rows.some((row) => row.status !== 'loading')) {
+      if (Date.now() > deadline) throw new Error('timed out waiting for the explanation card');
+      await sleep(100);
+      rows = await explanationsOf(page);
+    }
+    const done = rows.find((row) => row.status !== 'loading');
+    if (done.status !== 'complete') harnessFail('claude-explain-cut-off', `the explanation card is ${done.status}: ${done.errorKind}: ${done.error}`);
+    if (done.usage?.outputTokens !== 500 + 18_048 + 19_000) harnessFail('claude-explain-cut-off', `output tokens ${done.usage?.outputTokens}, the three replies' expected`);
+    await p.state('the explanation card');
   });
 }
 
@@ -1183,10 +1315,14 @@ function sharhGroup(provider) {
     ? emitTool(segments, { input: 1100, output: 260, cacheRead: 1024, cacheWrite: 0 })
     : answer(segments, { prompt: 620, candidates: 110 }));
   const hadith = (arabic, reference) => ({ type: 'hadith', arabic, english: '', reference });
-  return async (scenario, { page, context }) => {
+  return async (scenario, { page, context, nextLoad }) => {
     const sunnahRequests = [];
     context.on('request', (request) => { if (isSunnahUrl(request.url())) sunnahRequests.push(request.url()); });
-    const once = async (id, through, blockIndex, segments, { note = null, sunnahAllowed = false } = {}) => {
+    // `part`: the ḥadīth segment holds part of a verified ḥadīth (FOUND_ISSUES
+    // 115). Asserted on every run, not only recorded: it carries no English,
+    // its note ends with the part note, and the card shows that note with no
+    // "Translation unavailable" box, which would read as a lookup that failed.
+    const once = async (id, through, blockIndex, segments, { note = null, part = null, sunnahAllowed = false } = {}) => {
       const sunnahBefore = sunnahRequests.length;
       await scenario(`sharh-${provider}-${id}`, through, async (p) => {
         const before = await cardsOf(page);
@@ -1195,10 +1331,19 @@ function sharhGroup(provider) {
         const held = await p.request('the translation');
         await held.respond(respond([prose(TEXTS[blockIndex], 'A test sentence (check P, sharḥ group).'), ...segments]));
         await untilCards(page, 'the card', (rows) => newCards(before, rows).some((row) => row.status === 'complete'));
-        if (note) {
-          const card = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
-          const segment = card?.segments?.find((s) => s.type === 'hadith');
-          if (!segment?.note?.startsWith(note)) harnessFail(`sharh-${provider}-${id}`, `the ḥadīth's note is not the reference path's: ${segment?.note}`);
+        const made = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
+        const segment = made?.segments?.find((s) => s.type === 'hadith');
+        if (note && !segment?.note?.startsWith(note)) harnessFail(`sharh-${provider}-${id}`, `the ḥadīth's note is not the reference path's: ${segment?.note}`);
+        if (part) {
+          const where = `sharh-${provider}-${id}`;
+          if (segment?.english !== '') harnessFail(where, `part of a ḥadīth carries English: ${segment?.english}`);
+          if (segment?.source !== undefined) harnessFail(where, `part of a ḥadīth names a source for English it does not show: ${segment?.source}`);
+          if (!segment?.note?.endsWith(part)) harnessFail(where, `the ḥadīth's note does not end with the part note: ${segment?.note}`);
+          if (segment?.arabic !== segments[0].arabic) harnessFail(where, `the ḥadīth's Arabic is not the quoted words: ${segment?.arabic}`);
+          const shown = card(page, made.id);
+          await within(10_000, 'the part note on the card', shown.getByText(part, { exact: false }).first().waitFor());
+          if (await shown.getByText('Translation unavailable').count()) harnessFail(where, 'the card words part of a ḥadīth as "Translation unavailable"');
+          await photograph(page, made.id, `part-of-hadith-${provider}-${id}`);
         }
       });
       const asked = sunnahRequests.length - sunnahBefore;
@@ -1213,14 +1358,85 @@ function sharhGroup(provider) {
     // docs/plans/hadith-short-quote.md, step 3: three words, too few for the
     // text search, found from the citation. Blocks 6 and 12 have no other
     // scenario, so no card here is a cache hit of another.
-    await once('short-quote', 'block 6 → Translate: three words of the fourth invented entry, cited «Ṣaḥīḥ al-Bukhārī 200», far past it: found as a short quotation in the whole synthetic collection; its English, "Ṣaḥīḥ al-Bukhārī" with no number, the short-quotation note, "The model cited …" and "quoted in part"; no sunnah.com request', 5, [hadith(SHORT_QUOTE, 'Ṣaḥīḥ al-Bukhārī 200')], { note: 'Identified by a short quotation' });
+    await once('short-quote', 'block 6 → Translate: three words of the fourth invented entry, cited «Ṣaḥīḥ al-Bukhārī 200», far past it: found as a short quotation in the whole synthetic collection; the three words with NO English (FOUND_ISSUES 115: they are part of that ḥadīth; until then its whole English stood under them), "Ṣaḥīḥ al-Bukhārī" with no number, the short-quotation note, "The model cited …" and the part note; no "Translation unavailable"; no sunnah.com request', 5, [hadith(SHORT_QUOTE, 'Ṣaḥīḥ al-Bukhārī 200')], { note: 'Identified by a short quotation', part: PART_OF_BUKHARI });
     await once('short-quote-ambiguous', 'block 12 → Translate: three words the third and fifth invented entries share, cited «Ṣaḥīḥ al-Bukhārī 4»: two ḥadīth hold them, which does not end the card (the owner\'s answer, 2026-11-23): sunnah.com gets its turn (refused by the plain build, as above) and the old exact-number rule finds the words not at 4, so no English and the short-quotation ambiguity note', 11, [hadith(SHORT_SHARED, 'Ṣaḥīḥ al-Bukhārī 4')], { note: 'These few words occur in more than one ḥadīth', sunnahAllowed: true });
     // Step 4: a long matn the collection does not have, cited at a number it
     // does: the note says what the import found there, not "a key is
     // needed" (a key is set in this group, so no key sentence either).
     await once('imported-miss', 'block 7 → Translate: an invented matn found nowhere in the synthetic Bukhārī, cited «Ṣaḥīḥ al-Bukhārī 3»: no English, and the note that the imported collection matched nothing and the ḥadīth at and around 3 (up to ten either side) are different ones', 6, [hadith(UNMATCHED_MATN, 'Ṣaḥīḥ al-Bukhārī 3')], { note: 'No ḥadīth in the imported Ṣaḥīḥ al-Bukhārī matched this text, and the ḥadīth at and around number 3 (up to 10 either side) are different ones.', sunnahAllowed: true });
+    // FOUND_ISSUES 115, the text search's side of it: nine of a ḥadīth's
+    // eighteen words. Block 8 has no other scenario in this group. It is the
+    // last of the translations, so no earlier scenario's record holds its card.
+    await once('part-by-text', 'block 8 → Translate: the first nine of the second invented entry\'s eighteen words, cited «Ṣaḥīḥ al-Bukhārī 5», within ten of it: found by its text, half of the matn, so the nine words with NO English under the model\'s citation and the part note alone; no "Translation unavailable"; no sunnah.com request', 7, [hadith(SYNTHETIC_PART, 'Ṣaḥīḥ al-Bukhārī 5')], { note: PART_OF_BUKHARI, part: PART_OF_BUKHARI });
     const { hadiths } = await dumpDatabase(page, ['hadiths']);
     if ((hadiths ?? []).length > 0) harnessFail(`sharh-${provider}`, `${hadiths.length} row(s) in the hadiths store: the imported English must never be cached there`);
+
+    // FOUND_ISSUES 128 (the owner's request, 2026-11-28): the whole ḥadīth's
+    // verified English one tap away, on the part-by-text card just made.
+    // Asserted on every run, not only recorded: the part's segment keeps the
+    // invented entry's English in `wholeHadith` and none in `english`; closed
+    // (the default) the card shows none of it; opened it shows the heading
+    // naming the ḥadīth with no number, the found-in sentence, the dataset's
+    // attribution and that English; closed again it is gone; and the taps
+    // store nothing and send nothing.
+    await scenario(`sharh-${provider}-whole-hadith`, 'the part-by-text card\'s "Show the full ḥadīth": closed by default (the nine words, the part note, the button, none of the entry\'s English); tapped: "The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, "sunnah.com (via hadith-json)" and the second invented entry\'s English, the button now "Hide the full ḥadīth"; tapped again: as before. No request, and the stored cards are the same rows before and after', async (p) => {
+      const where = `sharh-${provider}-whole-hadith`;
+      const before = await cardsOf(page);
+      const made = before.find((row) => row.segments?.some((s) => s.type === 'hadith' && s.arabic === SYNTHETIC_PART && s.partOf));
+      const segment = made?.segments.find((s) => s.arabic === SYNTHETIC_PART);
+      if (!made) throw new Error('no card holds the nine words as part of a ḥadīth');
+      if (segment.english !== '' || segment.source !== undefined) harnessFail(where, `the part's own English or source is set: ${segment.english} / ${segment.source}`);
+      if (segment.wholeHadith?.english !== WHOLE_HADITH_ENGLISH || segment.wholeHadith?.source !== 'hadith-json') {
+        harnessFail(where, `the part does not keep the whole ḥadīth's imported English: ${JSON.stringify(segment.wholeHadith)}`);
+      }
+      const shown = card(page, made.id);
+      const show = shown.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
+      const hide = shown.getByRole('button', { name: 'Hide the full ḥadīth', exact: true });
+      const closedOn = async (when) => {
+        const text = await shown.innerText();
+        for (const hidden of [WHOLE_HADITH_ENGLISH, WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE]) {
+          if (text.includes(hidden)) harnessFail(where, `${when}, the card shows «${hidden}»`);
+        }
+        if (!text.includes(PART_OF_BUKHARI)) harnessFail(where, `${when}, the part note is not on the card`);
+        if (text.includes('Translation unavailable')) harnessFail(where, `${when}, the card says "Translation unavailable"`);
+        if ((await show.getAttribute('aria-expanded')) !== 'false') harnessFail(where, `${when}, the button does not say it is closed`);
+      };
+      await within(10_000, 'the toggle on the card', show.waitFor());
+      const box = await show.boundingBox();
+      if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+      await closedOn('before any tap');
+      await p.state('closed, as the card is made');
+
+      await show.click();
+      await within(10_000, 'the whole ḥadīth', hide.waitFor());
+      const open = await shown.innerText();
+      for (const expected of [WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE, HADITH_JSON_CHIP, WHOLE_HADITH_ENGLISH, PART_OF_BUKHARI]) {
+        if (!open.includes(expected)) harnessFail(where, `opened, the card does not show «${expected}»`);
+      }
+      // The dataset's position (2) is not a citable number: the heading is
+      // the collection's name alone.
+      if ((await shown.getByText(WHOLE_HADITH_HEADING, { exact: true }).count()) !== 1) harnessFail(where, 'the heading is not the collection\'s name alone');
+      if ((await hide.getAttribute('aria-expanded')) !== 'true') harnessFail(where, 'opened, the button does not say so');
+      await p.state('opened');
+
+      await hide.click();
+      await within(10_000, 'the toggle closed again', show.waitFor());
+      await closedOn('closed again');
+      if (JSON.stringify(await cardsOf(page)) !== JSON.stringify(before)) harnessFail(where, 'opening and closing the whole ḥadīth changed a stored card');
+
+      // P_SCREENSHOTS only (see `photograph`): closed and open, at both
+      // sizes, in each size's own layout and then in the other one.
+      const opened = async (target) => {
+        const again = target.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
+        if (await again.count()) await again.click();
+        await target.getByText(WHOLE_HADITH_ENGLISH).waitFor();
+        return target.locator('[data-whole-hadith]');
+      };
+      await photograph(page, made.id, `whole-hadith-closed-${provider}`);
+      await photograph(page, made.id, `whole-hadith-open-${provider}`, opened);
+      await photographOtherLayouts(page, nextLoad, made.id, `whole-hadith-closed-${provider}`);
+      await photographOtherLayouts(page, nextLoad, made.id, `whole-hadith-open-${provider}`, opened);
+    });
 
     // Step T1: the matn tapped. Its book-scoped reference finds nothing by
     // number, so the sheet looks for it by text in the book's collection and
@@ -1272,9 +1488,13 @@ const stopsWith = (text, finishReason) => geminiStream([{ text, finishReason, us
  * P_SCREENSHOTS=<dir>: the cards this group makes, photographed at the
  * tablet's two sizes for a PR (CLAUDE.md: a UI change carries screenshots).
  * Off by default and never part of the record; a run that takes them resizes
- * the page and puts it back, so compare nothing from it.
+ * the page and puts it back, so compare nothing from it. `prepare`, if given,
+ * is run on the card at each size before its picture (the layouts are
+ * different trees, so a card's own state, an open "Show the full ḥadīth"
+ * say, does not survive the resize and is set again at each); it may return
+ * the part of the card to put at the middle of the picture.
  */
-async function photograph(page, cardId, name) {
+async function photograph(page, cardId, name, prepare = null) {
   const dir = process.env.P_SCREENSHOTS;
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
@@ -1288,12 +1508,104 @@ async function photograph(page, cardId, name) {
       await sleep(800);
     }
     const target = page.locator(`[data-card-id="${cardId}"]`);
-    if (await target.count()) await target.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    // What `prepare` returns, if anything, is the part of the card to centre.
+    const focus = (prepare && (await target.count()) ? await prepare(target) : null) ?? target;
+    if (await focus.count()) await focus.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     await sleep(400);
     await page.screenshot({ path: join(dir, `${name}-${size.width}x${size.height}.png`) });
   }
   await page.setViewportSize(VIEWPORT);
   await sleep(600);
+}
+
+/**
+ * P_SCREENSHOTS only: the same card in the layout a size does not choose by
+ * itself, the bottom sheet at 960×600 and the panel beside the text at
+ * 600×960 (Settings' panel position, `AppSettings.panelPosition`), so a card
+ * part is seen in both layouts at both sizes. Each needs a reload, with its
+ * own instant as every load here has; the setting, the size and the page are
+ * put back at the end. Like `photograph`, never part of a compared run.
+ */
+async function photographOtherLayouts(page, nextLoad, cardId, name, prepare = null) {
+  const dir = process.env.P_SCREENSHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  const load = async (position, size) => {
+    await patchSettings(page, { panelPosition: position });
+    await page.setViewportSize(size);
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(0)}"]`).waitFor());
+    await sleep(800);
+  };
+  for (const [position, size] of [['sheet', VIEWPORT], ['beside', { width: 600, height: 960 }]]) {
+    await load(position, size);
+    const sheet = page.getByRole('button', { name: /Cards \(\d+\)/ });
+    if (position === 'sheet' && (await sheet.count())) {
+      await sheet.first().click();
+      await sleep(800);
+    }
+    // Every card, not only those of the blocks on screen after the reload.
+    const all = page.getByRole('button', { name: 'All', exact: true });
+    if (await all.count()) await all.first().click();
+    await sleep(400);
+    const target = page.locator(`[data-card-id="${cardId}"]`);
+    const focus = (prepare && (await target.count()) ? await prepare(target) : null) ?? target;
+    if (await focus.count()) await focus.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await sleep(400);
+    await page.screenshot({ path: join(dir, `${name}-${position}-${size.width}x${size.height}.png`) });
+  }
+  await load('auto', VIEWPORT);
+}
+
+// FOUND_ISSUES 118, the glossary pass (translation/glossaryPass.ts). Three
+// entries over words of block 3, synthetic like the block: one whose English
+// keeps the term with a gloss, one kept in Arabic script, one plain rendering.
+const GLOSSARY_ROWS = [
+  { id: 'p-gloss-bayan', arabic: 'بيان', english: 'bayān (clarification)', note: null, addedAt: FIXED_NOW },
+  { id: 'p-gloss-kitab', arabic: 'كتاب', english: 'book', note: 'Keep Arabic + gloss', addedAt: FIXED_NOW },
+  { id: 'p-gloss-qawl', arabic: 'قول', english: 'statement', note: null, addedAt: FIXED_NOW },
+];
+// The reply: «bayān» with no gloss, «كتاب» kept with none, and «القول» as
+// "saying" where the glossary has "statement".
+const GLOSSARY_REPLY = 'The third: in it is a bayān of the earlier saying, and it is not from a real كتاب.';
+const GLOSSARY_STORED = 'The third: in it is a bayān (clarification) of the earlier saying, and it is not from a real كتاب (book).';
+function glossaryGroup(provider) {
+  return async (scenario, { page, nextLoad }) => {
+    const id = `glossary-${provider}`;
+    await scenario(id, 'three glossary entries written and the reader reloaded; block 3 → Translate, answered with one kept term bare in Latin script, one bare in Arabic script, and a third term rendered otherwise: the stored card has both glosses added (glossesAdded) and one flag (glossaryFlags), and the card says so under the segment', async (p) => {
+      await writeRows(page, { glossary: GLOSSARY_ROWS });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await sleep(500);
+      await select(page, ...wholeBlock(2));
+      await railTranslate(page).click();
+      const held = await p.request('the translation');
+      const segments = [prose(TEXTS[2], GLOSSARY_REPLY)];
+      await held.respond(provider === 'anthropic'
+        ? emitTool(segments, { input: 1300, output: 280, cacheRead: 0, cacheWrite: 1100 })
+        : answer(segments, { prompt: 700, candidates: 64 }));
+      const cards = await untilCards(page, 'the card', (rows) => rows.some((row) => row.status === 'complete'));
+      const made = cards.find((row) => row.status === 'complete');
+      // Asserted on every run, not only recorded: the model's wording is
+      // otherwise untouched, the two glosses are where the record says, the
+      // one flag is the term rendered otherwise, and the card marks exactly
+      // the added words.
+      if (made.segments[0].english !== GLOSSARY_STORED) harnessFail(id, `the stored English is not the reply with its two glosses: ${made.segments[0].english}`);
+      const added = (made.glossesAdded ?? []).map((gloss) => `${gloss.arabic}${gloss.text}@${gloss.at}`);
+      const expected = [`بيان (clarification)@${GLOSSARY_STORED.indexOf(' (clarification)')}`, `كتاب (book)@${GLOSSARY_STORED.indexOf(' (book)')}`];
+      if (JSON.stringify(added) !== JSON.stringify(expected)) harnessFail(id, `glossesAdded is ${JSON.stringify(added)}`);
+      const flags = (made.glossaryFlags ?? []).map((flag) => `${flag.segment}: ${flag.arabic} = ${flag.english}`);
+      if (JSON.stringify(flags) !== JSON.stringify(['0: قول = statement'])) harnessFail(id, `glossaryFlags is ${JSON.stringify(flags)}`);
+      // The card row is written before the panel has drawn it: wait for the
+      // drawn card (its flag line), then read what it marks.
+      await within(10_000, 'the card drawn with its flag line', card(page, made.id).getByText('Not in this English').waitFor());
+      const marked = await card(page, made.id).locator('[data-gloss-added]').allInnerTexts();
+      if (JSON.stringify(marked) !== JSON.stringify(['(clarification)', '(book)'])) harnessFail(id, `the card marks ${JSON.stringify(marked)} as added`);
+      await photograph(page, made.id, id);
+    });
+  };
 }
 
 async function stopsGroup(scenario, { page }) {
@@ -1426,6 +1738,16 @@ try {
     profile: { id: 'profile-p-check-offline', name: 'P: on device', providerId: 'offline', model: 'opus-mt-ar-en' },
   }, offlineGroup));
   groups.push(await group(browser, base, 'how a Gemini reply ends', { keys: ['gemini'] }, stopsGroup));
+  groups.push(await group(browser, base, 'the glossary pass, Gemini', { keys: ['gemini'] }, glossaryGroup('gemini')));
+  groups.push(await group(browser, base, 'the glossary pass, Claude', {
+    keys: ['anthropic'],
+    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
+  }, glossaryGroup('anthropic')));
+  groups.push(await group(browser, base, 'verse segments by place', { keys: ['gemini'], quranCom: true }, versesGroup));
+  groups.push(await group(browser, base, 'Explain on a Claude profile', {
+    keys: ['anthropic'],
+    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
+  }, explainGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

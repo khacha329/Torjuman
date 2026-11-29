@@ -1,98 +1,13 @@
-import { normalize } from '../lib/arabic';
+import { quranFold } from '../lib/arabic';
 import { surahName } from '../shamela/quranRefs';
 import { recordRetrieval } from '../services/retrievalLog';
 
-/**
- * The fold used for matching a quotation against the muṣḥaf.
- *
- * The amendment asks for the block-search `normalize` to be used unchanged, on
- * the reasoning that folding both sides removes the orthographic differences
- * between the sharḥ and the muṣḥaf. Measured against the real text, it does not
- * — two systematic differences survive it, and each one alone is enough to make
- * a verse fail to resolve:
- *
- *   1. Dagger alef. The muṣḥaf writes a long ā as a superscript alef
- *      (U+0670) over the preceding letter: ٱلسَّمَٰوَٰتِ, يَرَىٰكَ. The sharḥ
- *      writes it plene: السماوات, يراك. `normalize` strips U+0670 as a
- *      diacritic, leaving السموت against السماوات.
- *   2. Plene vs defective alef. Where the muṣḥaf writes إِلَٰهَ the sharḥ
- *      writes إِلَهَ — the alef is simply absent on one side.
- *
- * Converting U+0670 to alef fixes (1) and breaks (2); stripping it does the
- * reverse. The fold that survives both is to stop treating alef as
- * information: fold alef-maqṣūra to alef, then drop every alef, on both sides.
- * Two spellings that differ only in where alefs are written then agree.
- *
- * This is only ever used for muṣḥaf lookup. `normalize` is untouched and
- * remains the single fold behind block search, exactly as specified.
- */
-
-/**
- * Hamza seats, deleted before `normalize` sees them.
- *
- * The same problem as alef, one letter over. The muṣḥaf writes the hamza of
- * ٱلسَّيِّـَٔاتِ as a combining U+0654 sitting on a tatweel; the sharḥ writes
- * ٱلسَّيِّئَاتِ with a yāʾ-seated ئ. `normalize` strips the combining mark as a
- * diacritic — leaving nothing — but folds ئ to ي, leaving a letter. So the same
- * word came out as لسيت from the muṣḥaf and لسييت from the sharḥ, and a
- * quotation containing it broke mid-word.
- *
- * That is precisely the Hūd 11:114 failure: agreement ran fourteen characters
- * and then stopped inside the fourth word, so whole-word rounding discarded
- * that word and the quotation fell to three words, under the floor. It looked
- * like a length bug and was an orthography bug.
- *
- * Deleting the seat on both sides makes them agree, and follows the rule the
- * fold already applies to alef: where two orthographies disagree about how to
- * write something, the fold stops treating it as information. U+0654/U+0655 are
- * the combining marks; ؤ and ئ are the seated letters. Bare ء is already
- * removed below.
- */
-// Written as escapes deliberately. U+0654/U+0655 are combining marks: a
-// literal one inside a character class renders on top of the bracket and is
-// silently corrupted by the next tool that touches the line.
-//   U+0624 waw-seated, U+0626 ya-seated, U+0654 hamza above, U+0655 below.
-const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
-
-export function quranFold(input: string): string {
-  let folded = normalize(input.replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''))
-    // Alef and the standalone hamza carry no information that survives the
-    // difference between the two orthographies, so both go. ءَامَنُوا in the
-    // muṣḥaf and آمَنُوا in the sharḥ then agree.
-    .replace(/[اء]/g, '')
-    // Word boundaries differ too: the muṣḥaf joins يَٰٓأَيُّهَا where the sharḥ
-    // writes يَا أَيُّهَا as two words. Dropping spaces entirely removes that
-    // whole class of mismatch, and substring search does not need them.
-    .replace(/\s+/g, '');
-
-  for (const [uthmani, common] of ORTHOGRAPHIC_WAW) {
-    folded = folded.split(uthmani).join(common);
-  }
-  return folded;
-}
-
-/**
- * The closed set of words the muṣḥaf spells with an orthographic wāw that the
- * sharḥ writes with an alef: ٱلصَّلَوٰة against الصلاة, ٱلزَّكَوٰة against
- * الزكاة, ٱلۡحَيَوٰة against الحياة.
- *
- * This cannot be done by pattern. In ٱلصَّلَوٰة the wāw is silent, but in
- * ٱلسَّمَٰوَٰت it is a real consonant the sharḥ also writes — both are "wāw
- * followed by dagger alef", so only the word tells them apart. The list is
- * short, closed, and covers the words that actually recur.
- *
- * Applied to both sides. It is one-directional and idempotent, so running it
- * over ordinary sharḥ text changes nothing.
- */
-const ORTHOGRAPHIC_WAW: [uthmani: string, common: string][] = [
-  ['صلوه', 'صله'], // صلوه -> صله
-  ['زكوه', 'زكه'], // زكوه -> زكه
-  ['حيوه', 'حيه'], // حيوه -> حيه
-  ['مشكوه', 'مشكه'], // مشكوه -> مشكه
-  ['نجوه', 'نجه'], // نجوه -> نجه
-  ['غدوه', 'غده'], // غدوه -> غده
-  ['ربوا', 'ربو'], // ربوا -> ربو
-];
+// `quranFold`, the fold for matching a quotation against the muṣḥaf, is in
+// lib/arabic.ts with its reasons, moved there unchanged with FOUND_ISSUES 119
+// so that retrieval/ can fold a verse's text without importing quran/ (which
+// imports retrieval/narrator; the layer check forbids the cycle). It is
+// exported from here as well, for the callers that have always found it here.
+export { quranFold };
 
 // The bundled Qurʾān, indexed for substring matching.
 //

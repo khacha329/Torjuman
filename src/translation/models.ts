@@ -298,6 +298,9 @@ export function costOf(model: string, usage: TranslationUsage): number | null {
  *
  * Arabic runs roughly 2.5 characters per token. The translation plus its JSON
  * envelope is allowed 2.5x that, with a floor for very short selections.
+ *
+ * This is the answer's allowance only. A Claude translation adds room for the
+ * model's thinking on top (`translateMaxTokens`, below).
  */
 export function maxTokensFor(targetText: string, multiplier = 4, model?: string): number {
   const estimatedTargetTokens = Math.ceil(targetText.length / 2.5);
@@ -308,22 +311,113 @@ export function maxTokensFor(targetText: string, multiplier = 4, model?: string)
 }
 
 /**
- * Floor for Explain's structuring pass, where a model thinks at length first.
+ * Room for thinking in a translation's limit, on the Claude models that think
+ * when a request has no `thinking` field: every one this app can call but
+ * Haiku 4.5 (the claude-api skill's table of what omitting the field does,
+ * read 2026-11-28). The same skill, on Sonnet 5.5: "Thinking counts toward
+ * `max_tokens` even when its text isn't returned", and `disabled` is a 400
+ * there and on Opus 5.5, so the thinking cannot be switched off instead.
  *
- * That pass is sized from the phrase, which is short, so it nearly always lands
- * on maxTokensFor's 2,048 floor. Thinking counts against max_tokens, and Opus
- * 5.5 runs at `high` effort here (see EFFORT), so 2,048 can be spent thinking
- * before the tool call is written — a reply cut off with nothing to show for
- * it. Billing is on what is generated, so the higher floor costs nothing when
- * it goes unused.
+ * `maxTokensFor` sizes the answer alone, and that was the whole limit until
+ * FOUND_ISSUES 113. Measured on Sonnet 5.5, the only model measured: three of
+ * the owner's passages run through the reader each had the first request spent
+ * whole on thinking, with no word of the answer, and for one the retry at
+ * double the limit was spent the same way (5,160 tokens of thinking for a
+ * passage estimated at 645 tokens of Arabic: eight for each, and how much
+ * more it would have taken is not known). Of his 82 cards on that model 63
+ * had gone over the first limit; of his 105 on Sonnet 5, 3. What those 82
+ * cards generated beyond 3.7 tokens for each estimated token of Arabic (his
+ * median on Sonnet 5, so roughly their thinking): median 1,700, largest
+ * 4,200, growing with the passage by about 2.1 for each estimated token
+ * (r = 0.68). That count leaves out every card that failed, the one above
+ * included.
+ *
+ * So the room is 16,000 tokens, about three times the 5,160 that was not
+ * enough and the figure Explain's structuring pass then had on Opus 5.5 alone
+ * for the same reason, or twice the answer's allowance where that is more: eight for each
+ * estimated token of Arabic, which is what the measured failure had spent,
+ * and about four times the growth measured. The second rule decides only
+ * above 5,000 characters, longer than any card he has (3,466), so there it is
+ * inferred, not measured.
+ *
+ * Billing is on what is generated, so room that goes unused costs nothing. A
+ * card that used to be cut off costs less: its wasted first request was 0.031
+ * to 0.037 USD of 0.086 to 0.092. What the limit still bounds is a reply that
+ * runs away, and that bound is higher: for a short passage the first request
+ * may now generate 18,048 tokens where it was 2,048, which is 0.18 USD on
+ * Sonnet 5.5, 0.36 on Opus 5.5 and 0.90 on Fable 5.1 at `PRICES`. None of his
+ * 190 cards with usage ran away (the 82, the 105 and three on Gemini): the
+ * most any generated was 12,608, over two requests.
+ *
+ * The same room is given to Explain's structuring pass (FOUND_ISSUES 114),
+ * which is the one other request sized from an answer's allowance: see
+ * `explainStructureMaxTokens`.
+ *
+ * A new Claude model needs a line here, or it gets no room.
  */
-const EXPLAIN_STRUCTURE_FLOOR: Record<string, number> = {
-  [CLAUDE_OPUS_5_5]: 16_000,
-};
+const THINKING_ROOM_FLOOR = 16_000;
+const THINKING_ROOM_PER_ANSWER_TOKEN = 2;
+const THINKS_UNASKED = new Set([
+  CLAUDE_FABLE_5_1,
+  CLAUDE_OPUS_5_5,
+  CLAUDE_SONNET_5_5,
+  CLAUDE_HAIKU_5_5,
+  CLAUDE_OPUS_5,
+  CLAUDE_SONNET_5,
+]);
 
-/** max_tokens for Explain's second pass: the usual sizing, raised where needed. */
+/**
+ * An answer's allowance and, on a model that thinks unasked, room for the
+ * thinking, within the model's ceiling: the one rule for both structuring
+ * requests, translation's and Explain's.
+ */
+function withThinkingRoom(answer: number, model: string): number {
+  if (!THINKS_UNASKED.has(model)) return answer;
+  const thinking = Math.max(THINKING_ROOM_FLOOR, answer * THINKING_ROOM_PER_ANSWER_TOKEN);
+  return Math.min(answer + thinking, outputCeilingFor(model));
+}
+
+/**
+ * max_tokens for a translation's structuring request: the answer's allowance
+ * (`maxTokensFor`, unchanged) and, on a model that thinks unasked, room for
+ * the thinking, within the model's ceiling. A request cut off at this limit
+ * is retried once at the ceiling itself (AnthropicProvider).
+ */
+export function translateMaxTokens(targetText: string, model: string): number {
+  return withThinkingRoom(maxTokensFor(targetText, 4, model), model);
+}
+
+/**
+ * max_tokens for Explain's second pass: six tokens for each estimated token of
+ * the phrase (floor 2,048), and the room for thinking translation has. A
+ * request cut off at this limit is retried once at the model's ceiling
+ * (explain.ts).
+ *
+ * Until FOUND_ISSUES 114 this was the 2,048 floor on every model but Opus
+ * 5.5, which alone had a floor of 16,000 (`EXPLAIN_STRUCTURE_FLOOR`, gone: the
+ * rule gives it 18,048 now). That floor was set because Opus 5.5 runs at
+ * `high` effort here (see EFFORT) and could spend 2,048 thinking before the
+ * tool call was written. Sonnet 5.5 did the same, measured by the
+ * reproduction harness on one phrase (Explain on a phrase of eight words,
+ * 2026-11-29, twice): the structuring reply was cut off at exactly 2,048
+ * tokens, 389 and 711 of them thinking and the rest the tool's arguments,
+ * which the API does not stream until a parameter is whole (the claude-api
+ * skill: by default it "buffers and validates each tool-input parameter"),
+ * so nothing of the answer arrived; the card failed as "No
+ * structured explanation was returned" after about 0.097 USD. The same phrase
+ * had passed two days earlier with no thinking and a 764-token answer.
+ *
+ * So two things outgrew the 2,048: the thinking, and the answer, which
+ * follows the research notes (twice as long in the failed runs) and not the
+ * phrase it is sized from. The room covers both; the sizing from the phrase is
+ * left, since a longer phrase still means a longer answer. Billing is on what
+ * is generated, so room that goes unused costs nothing. The bound on a reply
+ * that runs away rises for a short phrase from 2,048 to 18,048 tokens: 0.18
+ * USD on Sonnet 5.5, 0.36 on Opus 5.5 (from 0.32 at 16,000), 0.90 on Fable
+ * 5.1 and 0.009 on Haiku 5.5 at `PRICES`.
+ */
 export function explainStructureMaxTokens(phrase: string, model: string): number {
-  return Math.max(maxTokensFor(phrase, 6, model), EXPLAIN_STRUCTURE_FLOOR[model] ?? 0);
+  return withThinkingRoom(maxTokensFor(phrase, 6, model), model);
 }
 
 /**

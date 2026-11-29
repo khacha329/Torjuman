@@ -40,7 +40,11 @@ import { agreement, agrees, NEIGHBOUR_WINDOW } from './hadithJson';
 // Bukhārī repeats one matn under many numbers, each with its own isnād, and a
 // matn often appears in Bukhārī, Muslim and the Sunan alike. Those are the
 // same ḥadīth, not an ambiguity: candidates whose own Arabic agrees (the same
-// `agreement` the number path uses) are one *family*. Two families that cover
+// `agreement` the number path uses), as wholes or as matns once each one's
+// chain is left out (`sameFamily`; the second since FOUND_ISSUES 110), or
+// whose matns are three quarters of each other word for word in order (since
+// FOUND_ISSUES 123), are one
+// *family*. Two families that cover
 // the same words of the query equally well are a real ambiguity, and nothing
 // is chosen — showing the English of the wrong ḥadīth under a matn is far
 // worse than showing none.
@@ -126,10 +130,17 @@ export const AMBIGUITY_MARGIN = 0.1;
 export const MAX_CANDIDATES = 40;
 
 /**
- * Below this share of the matched ḥadīth's matn (past its isnād), a card or a
- * sheet says the passage quotes it in part. Not 1: the dataset and the book
- * differ by a word here and there (a «قال», a conjunction) in a quotation that
- * is whole. One constant for both, so the card and the sheet cannot drift.
+ * Below this share of the matched ḥadīth's matn (past its isnād), the passage
+ * quotes it in part. Not 1: the dataset and the book differ by a word here
+ * and there (a «قال», a conjunction) in a quotation that is whole. One
+ * constant for the card, the on-device cut and the sheet, so they cannot
+ * drift.
+ *
+ * Since FOUND_ISSUES 115 it decides more than a note: a part shows NO English
+ * on a card and on device (the sheet still shows the whole ḥadīth and says
+ * «quoted in part»). `coverageOfMatn` under it is therefore not enough on its
+ * own; the tests that apply it are `textMatchIsPart` and `shortQuoteIsPart`
+ * in hadithShortQuote.ts, where the measurement behind them is.
  */
 export const QUOTED_IN_PART_BELOW = 0.9;
 
@@ -414,8 +425,9 @@ export interface TextCandidate {
   /** Entry words the chain covers, over the entry's words: under 1 is a partial quotation. */
   coverageOfEntry: number;
   /**
-   * The same past the entry's isnād (`isnadEnd`). What "quoted in part" is
-   * judged by: a sharḥ quotes the matn without the collection's chain, so
+   * The same past the entry's isnād (`isnadEnd`). One of the two measures
+   * "quoted in part" is judged by (`textMatchIsPart`, hadithShortQuote.ts):
+   * a sharḥ quotes the matn without the collection's chain, so
    * `coverageOfEntry` is under 1 for nearly every Bukhārī quotation.
    */
   coverageOfMatn: number;
@@ -650,8 +662,127 @@ function accepted(candidate: TextCandidate, mode: MatchMode): boolean {
   return candidate.matchedWords / (candidate.queryEnd - candidate.queryStart) >= MIN_DENSITY;
 }
 
+/**
+ * Fewest words past the chain for two entries to be compared as matns:
+ * thirteen, the shortest text `agreement` draws its full sample of ten
+ * four-word windows from. Below that MIN_AGREEMENT is met by two or three
+ * windows, five to seven words in a row, and `isnadEnd` errs long, so a long
+ * report can be left with only its closing sentence as "matn": a closing
+ * sentence two different reports share would have made them one ḥadīth (the
+ * review of the first version of this rule, which used MIN_MATN_WORDS).
+ */
+const FAMILY_MATN_WORDS = SHINGLE_WORDS + 9;
+
+/** An entry's words past its chain of narrators, or '' where too few are left to compare. */
+function matnPastChain(arabic: string): string {
+  const words = foldForMatch(arabic).words;
+  const matn = words.slice(isnadEnd(words));
+  return matn.length >= FAMILY_MATN_WORDS ? matn.join(' ') : '';
+}
+
+/**
+ * Whether two entries are the same ḥadīth: their Arabic agrees as wholes, or
+ * their matns do once each one's chain of narrators is left out, or (since
+ * FOUND_ISSUES 123) those matns are nearly all of each other in order
+ * (`FAMILY_ALIGNED_SHARE`, below).
+ *
+ * The second test is what the header promises («each with its own isnād … the
+ * same ḥadīth, not an ambiguity») and the first alone did not deliver.
+ * `agreement` samples ten shingles evenly across the first text. Where both
+ * entries carry a chain, the shingles that fall in it are another man's
+ * teachers and can never be found in the other entry, so two copies of one
+ * matn fell short of MIN_AGREEMENT for the length of their chains, not for any
+ * difference in what was said. Measured on the owner's data (FOUND_ISSUES 110):
+ * Riyāḍ 53 against Muslim's copy agreed on 5 of 10 as wholes and 8 of 10 as
+ * matns, Riyāḍ 189 against Bukhārī's 4 and then 6, and a quotation both hold
+ * was refused as "matches more than one ḥadīth". The one measured pair of
+ * different ḥadīth sharing a phrase stays apart either way (Riyāḍ 316 and
+ * 370: 3 of 10, then 2 of 9); that is a pair, not a bound.
+ *
+ * The matn is taken with `foldForMatch`, which also drops the honorifics the
+ * whole-text test keeps, so part of the gain is theirs. Under
+ * FAMILY_MATN_WORDS past the chain only the whole-text test stands. This test
+ * only ever joins families the first kept apart, in the text search and in
+ * the short-quotation search alike (`hadithShortQuote.ts` calls it too), and
+ * a join there turns "ambiguous, none shown" into one ḥadīth shown.
+ * Re-measured with it on the real files, 2026-11-27: see hadithShortQuote.ts.
+ */
 export function sameFamily(a: string, b: string): boolean {
-  return agrees(agreement(a, b)) || agrees(agreement(b, a));
+  if (agrees(agreement(a, b)) || agrees(agreement(b, a))) return true;
+  const matnA = matnPastChain(a);
+  const matnB = matnPastChain(b);
+  if (matnA === '' || matnB === '') return false;
+  if (agrees(agreement(matnA, matnB)) || agrees(agreement(matnB, matnA))) return true;
+  return alignedShare(matnA.split(' '), matnB.split(' ')) >= FAMILY_ALIGNED_SHARE;
+}
+
+/**
+ * Least share of the LONGER of two matns that the two must hold in common, in
+ * order, to be one ḥadīth where their four-word windows do not agree
+ * (FOUND_ISSUES 123).
+ *
+ * Why a third test. `agreement` asks for runs of four words, and one changed
+ * word spoils the four windows that hold it. The same ḥadīth printed twice in
+ * Riyāḍ, or under two numbers of Bukhārī, differs by a word every few words
+ * («فقال» for «قال», «فاتني» for «فأتني بها», an added «تعالى»): Riyāḍ 599 and
+ * 608 share 16 of 20 words in order and 5 of 10 sampled windows, and a whole
+ * matn block of the owner's Riyāḍ sharḥ was refused as "matches more than one
+ * ḥadīth" (three of its 1,654 numbered blocks were refused so; in two of the
+ * three the contenders are one ḥadīth, and both are of this kind).
+ *
+ * Over the longer matn, not the shorter: a short ḥadīth whose words all sit
+ * inside a long one (a closing sentence two reports share, a formula) is a
+ * small share of the long one and stays apart. Three quarters is not derived;
+ * it was set above everything measured as different and is not the lowest
+ * value that would have passed. Measured on the ten files (2026-11-28): of
+ * the pairs read by eye, the closest two DIFFERENT ḥadīth with thirteen words
+ * of matn each share 0.50 of the longer (Riyāḍ 543 and 997: two reports that
+ * open «لا حسد إلا في اثنتين» and go on to name different things). Thirty pairs at or above 0.70 that the first two tests keep apart,
+ * drawn at random from 13,519 pairs sharing three rare windows, were read:
+ * all thirty are one ḥadīth (a sample, not a bound). At 0.70 one more of the
+ * owner's cards would resolve (Riyāḍ 587 and Bukhārī 52, 0.71); it is left
+ * unresolved rather than set the line by the case.
+ *
+ * "One ḥadīth" here is what it is for the first two tests: the same text,
+ * whoever narrates it. Two companions' reports of the same sentence are one
+ * family when three quarters of the longer one's words are in the other in
+ * order, so they may differ in up to a quarter of its words, changed, added
+ * or missing (Riyāḍ 599 and 608 above differ in four of twenty); the member
+ * shown is the one the matcher prefers (below), the others are counted as
+ * repetitions or listed as «also in».
+ *
+ * What it can join that the window tests could not: it needs no run of four
+ * words in common, so at the thirteen-word floor ten words in order are
+ * enough wherever the other three fall; and families are unions, so a third
+ * entry within the line of two others joins them. Neither was seen to join
+ * two ḥadīth in the measurements above; neither is excluded by them.
+ */
+export const FAMILY_ALIGNED_SHARE = 0.75;
+
+/**
+ * The longest run of words two texts share in order, gaps allowed (their
+ * longest common subsequence), over the length of the longer text.
+ *
+ * Quadratic in the two lengths, so it is asked last and only of matns close
+ * enough in length to reach `FAMILY_ALIGNED_SHARE` at all: the shorter over
+ * the longer bounds the answer, and is returned as it stands when it is
+ * already under the line. Muslim's longest ḥadīth is 1,823 words; two that
+ * long are some three million steps, once.
+ */
+export function alignedShare(a: readonly string[], b: readonly string[]): number {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (long.length === 0) return 0;
+  if (short.length / long.length < FAMILY_ALIGNED_SHARE) return short.length / long.length;
+  const row = new Array<number>(long.length + 1).fill(0);
+  for (let i = 1; i <= short.length; i++) {
+    let diagonal = 0;
+    for (let j = 1; j <= long.length; j++) {
+      const kept = row[j];
+      row[j] = short[i - 1] === long[j - 1] ? diagonal + 1 : Math.max(row[j], row[j - 1]);
+      diagonal = kept;
+    }
+  }
+  return row[long.length] / long.length;
 }
 
 /** Query spans that share at least half of the shorter one. */

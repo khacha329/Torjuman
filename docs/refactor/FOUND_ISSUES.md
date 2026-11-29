@@ -1482,6 +1482,11 @@ and Translate all select whole blocks, so they are unaffected. On-device cards
 made before keep the whole verified text until retranslated; cache keys are
 unchanged.
 
+**Changed again by 115** (2026-11-28, the owner's instruction): a part keeps
+the selected words as above but shows no English, and its note names the
+ḥadīth it is part of in place of `HADITH_QUOTED_IN_PART`. `selectsWhole` is
+as described here.
+
 Found by the re-review of lane B's fix to 72. `pushEntity` in
 `translation/offline/segmentSelection.ts` emits `verified?.arabic ||
 sourceText`, so a selection covering only part of a ḥadīth whose verified
@@ -1792,7 +1797,8 @@ entity ends before a space and the selection ends one character later); a
 piece of punctuation alone is the usual case (a selection that starts after
 a matn's last word but before its closing «.» or «»»). It shows as a ḥadīth
 segment of one mark, with the no-offline-source note, or, where the ḥadīth's
-English is cached, with that whole English and «Quoted in part» (since 73;
+English is cached, with the part note and no English (since 115; from 73
+until then with that whole English and «Quoted in part»;
 the lookup is by the entity's whole text). Display only; nothing
 reaches the model. Left unfixed.
 
@@ -2029,3 +2035,1975 @@ merged lane C, 85–88 after lane A2, 97–100 after lane B3, and 103–106
 after lane B2. Commit messages before those merges keep the old numbers:
 76, 83, 85 and 97 are 103; 77, 84, 86 and 98 are 104; 78, 85, 87 and 99
 are 105; 79, 86, 88 and 100 are 106.
+## 107. Marked text cannot be selected, and a selection across it loses it (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "107."), checked by S, which
+reproduced it first: three new cases, and its existing «dragged across ~180
+blocks» case, which failed as soon as one of those blocks carried an entity.
+
+Found by the reproduction harness (`npm run repro`) on the owner's own copy of
+book 9260, with the starter case "a name with «رضي الله عنه» attached".
+`BlockText` renders every detected verse, ḥadīth, narrator and name in a span
+with `role="button"`, and `index.css` made every `[role='button']`
+`user-select: none`. The paragraph around it is `user-select: text`, but the
+property is not inherited past an element that sets it. Measured in Chromium at
+960×600 touch on the real book: a paragraph of 254 characters with one marked
+name gave a selection of 234, a paragraph with a verse 134 of 153, and a
+numbered ḥadīth's matn, which is marked from end to end, 0 of 213.
+
+What that did. `peekSelection` and, for a selection inside one block,
+`readSelection` take the text from `Selection.toString()`, which leaves
+unselectable text out:
+
+- a marked name selected for Biography gave an empty text, so the rail never
+  came up;
+- «عمر بن الخطاب رضي الله عنه», the name marked, was looked up as «رضي الله
+  عنه» alone ("No entry for رضي الله عنه");
+- no word inside a numbered ḥadīth could be given to Dictionary or Meaning;
+- a passage selected inside one paragraph around a verse would be stored, and
+  sent to the provider, without the verse (`translationRequestFor` sends
+  `anchor.sourceText`).
+
+A selection over several blocks was never affected: its text comes from the
+stored blocks. None of the owner's cards is short of its range: every card he
+made by selecting spans several blocks, and his single-block cards are whole
+blocks from Translate all and "Translate the surrounding passage", which never
+read a selection.
+
+The fix is one CSS rule, `[data-block-id] [data-entity-id] { user-select:
+text }`. `BlockText`'s comment already said that selection over and across
+entities has to keep working. Not checked, because only the tablet can show
+it: that a long press on a marked name, a verse or a numbered ḥadīth now
+starts a native selection (and whether Android's own action bar then appears
+where it could not before), that a tap on one still opens its sheet, and what
+a tap on one does while a selection is already up. In Chromium a touch tap
+still opens the sheet (the harness's `hadith` case on the real book, and check
+R's click on a verse). U was not run for this change.
+
+## 108. The rail counts a name's honorific among its words (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "108."), checked by S, which
+reproduced it first (four cases on a block that names a person).
+
+Found by the reproduction harness once 107 let a marked name be selected at
+all. The rail offers Biography for a selection of one to five words
+(`NAME_MAX_WORDS`, `ui/reader/selection.ts`), counted on the raw selection.
+This kind of book writes a name with its honorific after it, and a touch
+selection usually takes both: «عمر بن الخطاب رضي الله عنه» is six words, so no
+Biography was offered for it, while «رضي الله عنه» alone, three words and no
+name, was offered one. The lookup itself already drops the honorific
+(`foldName`, `retrieval/narrator.ts`).
+
+The rail now counts the words `foldName` keeps, which are the words that will
+be looked up. A selection that is only an honorific has none and is offered no
+lookup. A phrase of more than five words with an honorific inside it can now
+count as five; the lookup then finds nothing, as it does for any phrase.
+
+## 109. No root candidate for a wāw assimilated into a yāʾ (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "109."), on the owner's word
+(2026-11-28: «The dictionary misses an assimilated root»). Checked by V, which
+reproduced it first: ten expectations on single words, of which the seven that
+ask for the new roots failed on the old code (1023 of 1030) and the three that
+pin what must not move passed on both.
+
+Found by the reproduction harness, on «بالنيات» in the first ḥadīth of book
+9260, once 107 let a word inside a ḥadīth be selected. The Dictionary sheet
+opens on (ن ي ء) and offers ب ي ت, ب ن ي, ب ل ي and others; (ن و ي), which
+al-Miṣbāḥ has, is not among them. `rootCandidates` (`dictionary/roots.ts`)
+strips «ب» and «ال», reduces «نيات» to three letters by dropping an augment,
+and makes weak variants only where a radical was written as alif
+(`weakVariants`: ء in second or third place becomes و or ي). In نِيّة the wāw
+of the root is assimilated into the yāʾ and the doubling is a mark that
+`normalize` removes, so no letter of the word points to it. The same holds for
+سيّد (س و د) and ميّت (م و ت). Pre-existing.
+
+The rule (`assimilatedVariants`), applied to the stems the affix stripping
+already produced:
+
+- a stem that is one letter, a yāʾ and a feminine or plural ending («ه», which
+  is how `normalize` leaves ة; «ات»; «ت», the ة opened before a pronoun) gets
+  C-و-ي and C-ي-ي: نيه، نيات، نيت give ن و ي;
+- a three-letter stem with yāʾ in the middle gets C-و-C: سيد gives س و د, ميت
+  gives م و ت, and قيل gives ق و ل.
+
+`stripOnce` refuses an ending that would leave fewer than three letters, which
+is why «نيات» never became «ني». That floor is left as it is, since it keeps
+every other rule off two-letter remainders; the new rule matches the ending
+itself. A bare two-letter word (طيّ، حيّ) is not covered: book 9260 has sixteen
+distinct two-letter words ending in yāʾ, occurring 16,560 times, and 16,323 of
+those are seven particles and pronouns (في، لي، هي، بي، كي، أي، ني). قوّة is a
+different case and is not covered either.
+
+The new candidates rank below every candidate the function already produced:
+their rank is one more than the lowest rank present, so this holds whatever
+the other rules rank. A root an older rule already offers keeps its rank.
+
+**Two things beyond the candidates, which are the owner's to accept or
+refuse.** Neither is in DECISIONS.
+
+1. `Dictionary.lookup` showed the twelve best hits. «بالنيات» has sixteen
+   before (ن و ي), so ranking it last alone would have left it cut, and the
+   case failing. The lookup now shows the same twelve and, after them, any
+   root that only this rule offered. So a long word can show thirteen or
+   fourteen roots where it showed twelve. Nothing in the code limits that
+   number; the measurement below is what says it is small.
+2. The full-text search runs only when the root index has nothing. A word
+   whose only hit is from this rule therefore opens on the guessed root, with
+   no «No root matched directly» notice, where it showed the full-text list
+   or «No entry found». This is the one place a word shows something
+   different from before: 269 words of book 9260, below. The alternative, if
+   the owner prefers it, is to let a hit from this rule alone not count as a
+   hit and show it beside the full-text list; that is a further change to
+   `lookup` and to the sheet, and was not made.
+
+Measured on the owner's exports (2026-11-28; a scratch script, not kept):
+al-Miṣbāḥ's 2,926 distinct roots (19 of them C-و-ي, 3 C-ي-ي) against every
+distinct word of book 9260, 53,846 of them, the old `rootCandidates` and the
+new one side by side.
+
+- Words with a hit in the root index: 49,582 before, 49,851 after.
+- Words with a hit in the root index whose first hit changed: 0. Whose twelve
+  shown hits changed in any place: 0. No candidate was removed and none
+  changed rank.
+- Words that had no hit in the index and now have one: 269; 62 open on a
+  C-و-ي or C-ي-ي root and 207 on a hollow one. 144 of them said «No entry
+  found» before. The other 125 showed entries from the full-text search, and
+  now show the root's entry instead of those. The 269 occur 4,126 times, of
+  which «فيه» alone is 1,684 (it now opens on ف و ه), so that figure is not a
+  count of words put right; سيد، ميت and نيته are 19, 32 and 24.
+- Candidates added: 4,816, to 3,686 words; 0.089 per word over all words.
+- Words that already had a hit and are offered more: 2,198 (2,349 roots, at
+  most three for one word). 51 words now show more than twelve, at most
+  fourteen.
+
+The harness's `word-assimilated-root` passes (the sheet opens on ن ي ء as
+before, with ن و ي the thirteenth root offered) and is no longer an explained
+failure, in `local-data/cases.json` and in the finder that writes it.
+
+Not verified. Whether the 269 newly resolved words open on the right entry:
+they were counted, not read, and for the 125 a wrong guess now stands where a
+full-text list stood («فيه» opens on ف و ه). Any book but 9260 and any
+dictionary but al-Miṣbāḥ. The sheet with thirteen or fourteen roots on the
+tablet in portrait: the roots wrap, and the harness's screenshot at 960×600
+shows thirteen on one line. A word that had one hit and gains a second now
+shows the row of roots where it showed none («قيل»); that was not looked at
+on any screen. The Playwright checks and `npm run build` were not run: the
+only check that opens the Dictionary sheet is R, on a dictionary of one root
+(ع م ل). V builds its dictionary without the book's text, so no kept check
+sees the full-text search being replaced. The measured figures rest on the
+scratch script, which was not kept.
+
+Seen while fixing, pre-existing, left as they are:
+
+- README's «every hit returned» and the same words above `Dictionary.lookup`
+  were not true before this either: the lookup cut at twelve, and still cuts
+  every hit that is not from this rule.
+- `ENDINGS` in `roots.ts` lists «ة», which can never match: the word has been
+  through `normalize`, which turns ة into ه, before any ending is tried. A
+  tāʾ marbūṭa is only ever removed as the pronoun «ه».
+
+## 110. One ḥadīth under two chains of narrators is called two (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commits "110."), checked by H, which
+reproduced it first on synthetic text (nine expectations; before the fix the
+two that say one matn under two chains is one family, and is found as one,
+failed). **The owner approved it on 2026-11-27** (DECISIONS, "Answered for the
+reproduction harness"), which it needed: it changes what counts
+as one ḥadīth, which `docs/plans/hadith-text-matching.md` Design 3.4 and
+`docs/plans/hadith-short-quote.md` Design 3 define, both approved, as
+`agreement` of the whole texts either way. It does not touch the answer of
+2026-11-22 that a number never chooses between two families.
+
+Found by the reproduction harness's `enrich` cases: 32 of the owner's cards,
+their stored ḥadīth segments put through `retrieval/enrich.ts` again against
+the ten imported collections. Of 58 segments citing a book and a number, ten
+came back «This text matches more than one ḥadīth (Riyāḍ aṣ-Ṣāliḥīn 53; Ṣaḥīḥ
+Muslim), so none is shown». In seven of the ten the contenders are one ḥadīth
+in two collections.
+
+`sameFamily` (`retrieval/hadithText.ts`) asks `agreement` whether either
+entry's Arabic is found in the other, and `agreement` samples ten shingles
+evenly across the whole of the first text. A Riyāḍ entry and its copy in
+Muslim or Bukhārī each open with their own chain (11 of 62 words, and 18 of
+95, for Riyāḍ 53 and Muslim's copy), so the shingles that fall there can never
+agree. Measured: Riyāḍ 53 with Muslim's copy, 5 of 10 as wholes and 8 of 10
+with both chains left out (`isnadEnd`); Riyāḍ 189 with Bukhārī's, 4 and then
+6. The header of `hadithText.ts` already says such copies are «the same
+ḥadīth, not an ambiguity».
+
+The fix adds that second test: where the whole texts do not agree, the matns
+past each chain are compared, if each has at least thirteen words
+(`FAMILY_MATN_WORDS`: the shortest text `agreement` draws its full ten windows
+from). The first version used `MIN_MATN_WORDS`, six; the review pointed out
+that `isnadEnd` errs long, so a long report can be left with its closing
+sentence alone as matn, and at six to twelve words a closing sentence shared
+with a different report would have joined the two. H has that case. The test
+only joins families the first test kept apart, and where it does, the text
+search and the short-quotation search show one ḥadīth where they showed none.
+
+Re-measured on the real files with the rule as it now is (`npm run
+measure:short-quote`, 2026-11-27), Bukhārī under a random citation: 3 wrong of
+1,008 accepted three-word phrases, 6 of 1,813 at four words, 3 of 1,864 at
+five. `hadithShortQuote.ts` records 4, 7 and 4 for the old rule. The
+measurement judges "wrong" with `sameFamily` itself, so the lower counts are
+partly the wider family; the accepted totals are unchanged. On the owner's data five of the ten
+now resolve, each to the right ḥadīth (Riyāḍ 53 four times, Riyāḍ 189 once),
+and no segment that resolved before stopped resolving. The short-quotation
+search (`hadithShortQuote.ts`) uses the same function and so the same rule.
+
+Five stay ambiguous, and should on the text alone: Riyāḍ 316 and 370 are two
+ḥadīth sharing a phrase (3 of 10, then 2 of 9); Riyāḍ 587 and Bukhārī 52, and
+Riyāḍ 42 and Bukhārī's copy, are one ḥadīth in wordings too far apart for
+either test (4 of 10 both ways); «لتكون كلمة الله هي العليا» has five
+contenders. In two of those the model cited the very position the dataset has
+the ḥadīth at (Bukhārī 52, Bukhārī 123), which the matcher does not use for a
+collection whose numbers are not citable (the owner's answer, 2026-11-22).
+Left as it is.
+
+## 111. The dev server serves `local-data/` to the network (2026-11-27, measured)
+
+**Fixed on `claude/repro-harness`** (commit "111."), for `local-data/` only.
+Found by the review of the reproduction harness, by reading Vite's static
+middleware; then measured: a probe file under `local-data/` came back with
+status 200 from the dev server, and 403 once the rule below was in.
+
+`npm run dev` is `vite --host`, and Vite serves any file under the project root
+that `server.fs.deny` does not name. Its own list is `.env`, `.env.*`,
+`*.{crt,pem}` and `**/.git/**`. The harness keeps the owner's real provider
+keys in `local-data/keys.json`, so with the dev server running anyone on the
+network could read them, along with the work backup and the book exports.
+`vite.config.ts` now sets `server.fs.deny` to Vite's four entries plus
+`**/local-data/**`. The harness's own server binds 127.0.0.1 and now refuses
+the folder as well.
+
+Until this is on `main`, the main checkout's `vite.config.ts` does not have the
+rule: with real keys in `local-data/keys.json`, do not run `npm run dev` there.
+The harness reads another path from `REPRO_KEYS`, for a keys file kept outside
+the repository.
+
+Left as it was, pre-existing: `fixtures/`, `qul/` and `hadith-json/` are under
+the root too and are served the same way whenever the dev server runs. They
+hold book and dataset text, not secrets; whether to deny them is the owner's
+call (the build does not read them through the server).
+
+## 112. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading)
+
+Found by the review of 108. `HONORIFICS` in `retrieval/narrator.ts` matches
+«رضي الله عنه» with an optional «ما», «م» or «ا» and no word end after it, so
+the feminine plural «عنهن» loses «رضي الله عنه» and keeps «ن» as a word of the
+name: in `foldName`, for the biography lookup, the narrator match and, since
+108, the rail's count of a name's words. Not measured. Pre-existing. Left
+unfixed.
+
+## 113. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
+
+**Fixed 2026-11-28**, the limit and the retry; the effort is left as it was
+(see "The fix" below). Found by the reproduction harness's paid cases, on the
+code as merged with lane B2.
+
+`AnthropicProvider.translate` sizes `max_tokens` from the passage alone
+(`maxTokensFor(targetText, 4, model)`: four output tokens for each estimated
+token of Arabic, floor 2,048) and sends no `thinking` field. Claude Sonnet 5.5
+thinks when the field is omitted, and thinking counts against `max_tokens`.
+Measured on three of the owner's passages, each run once through the reader:
+
+| first limit | first reply | second limit | second reply |
+| --- | --- | --- | --- |
+| 2,980 | 2,980 tokens, all thinking, `max_tokens` | 5,960 | 4,629, the answer |
+| 3,244 | 3,244, all thinking, `max_tokens` | 6,488 | 4,936, the answer |
+| 2,580 | 2,580, all thinking, `max_tokens` | 5,160 | 5,160, all thinking, `max_tokens` |
+
+Every first request was spent whole on thinking and produced no word of the
+answer; the code's one retry at double the limit then succeeded twice and
+failed once ("The answer was cut off at the 5,160-token limit, even after
+retrying with a larger budget"), after 0.088 USD. The first request is paid
+for each time: 0.031 to 0.037 USD of a card's 0.086 to 0.092.
+
+The owner's cards show the same from the day the profile moved to Sonnet 5.5.
+Output tokens for each estimated token of Arabic: median 3.7 on his Sonnet 5
+cards, where 3 of 105 exceed the first limit, and median 11.4 on his Sonnet
+5.5 cards, where 63 of 82 do. A card cost 0.051 USD on average on Sonnet 5 and
+0.068 on Sonnet 5.5, at the same price per token.
+
+Two remedies, not exclusive. Room for thinking in the limit, as
+`GLOSS_MAX_TOKENS` and `EXPLAIN_STRUCTURE_FLOOR` in `translation/models.ts`
+already give two other calls (output is billed as generated, so a higher limit
+costs nothing unused): that stops the wasted first request and the failed
+card. And a lower `output_config.effort` for translation, which is what
+decides how much the model thinks at all: 2,500 to 5,000 tokens a card at the
+default, more than the answer. The second changes what a card costs and
+perhaps how it reads, so it is the owner's to choose, with the comparison the
+harness can run.
+
+### The fix (2026-11-28)
+
+The owner's instruction: "Long cards cut off at the output limit even after
+retry (rerun-failed-card). Split the passage into parts automatically, or
+raise the ceiling where the model allows it, so a long selection still
+produces a complete card."
+
+**The first limit has room for thinking.** `translateMaxTokens` in
+`translation/models.ts`: the answer's allowance (`maxTokensFor`, unchanged:
+four tokens for each estimated token of Arabic, floor 2,048) plus 16,000
+tokens, or plus twice the answer's allowance where that is more, within the
+model's ceiling. On the Claude models that think when the request has no
+`thinking` field, which the claude-api skill's table (read 2026-11-28) gives
+as every model the app can call but Haiku 4.5; Haiku 4.5 and a model not
+listed get the answer's allowance alone. The measurements the sizes rest on,
+from the owner's work backup of 2026-11-27 (82 Sonnet 5.5 cards, 105 Sonnet 5
+cards, none with web lookup):
+
+- What a Sonnet 5.5 card generated in the request that completed it, beyond
+  3.7 tokens for each estimated token of Arabic (the Sonnet 5 median, so
+  roughly its thinking): median 1,700, 95th percentile 3,340, largest 4,210.
+  It grows with the passage, by about 2.1 tokens for each estimated token of
+  Arabic over a base of about 590 (r = 0.68). The count leaves out any card
+  that failed: the one failed card in the backup carries no usage. And a
+  card that went over its first limit could complete only within double
+  it, so the largest figures are the largest that fitted.
+- The passage that failed (1,612 characters, 645 estimated tokens) spent
+  5,160 tokens on thinking and had not finished: eight for each estimated
+  token. That is the only bound there is on the upper end.
+
+16,000 is about three times that 5,160, and the figure
+`EXPLAIN_STRUCTURE_FLOOR` already uses for Opus 5.5. "Twice the answer's allowance" is
+eight for each estimated token, the failure's own rate and about four times
+the growth measured; it decides only above 5,000 characters, and the owner's
+longest card is 3,466, so above that the rule is inferred, not measured.
+Measured on Sonnet 5.5 only: that Opus 5.5 (at `high`), Haiku 5.5 and Fable
+5.1 think no more than this is not known.
+
+**The retry goes to the model's ceiling** (128,000 tokens on the current
+models, 64,000 on Haiku 4.5), not to double. It stays one retry: a request cut
+off is paid for in full and yields nothing, so climbing by doublings would pay
+for each step. The passage is not split into parts: at the rates measured
+(3.7 tokens of answer and 2.1 of thinking for each estimated token of Arabic)
+128,000 tokens is a passage of some 55,000 characters, about sixteen times
+the longest card, so no selection the owner makes needs it. A selection whose
+first limit is already the ceiling (over about 26,700 characters) has no
+retry, and still reports "even after retrying with a larger budget", as a
+selection over 80,000 characters did before; that wording is left.
+
+**What it costs.** Output is billed as generated and the model is not told
+its limit (the claude-api skill: `max_tokens` "is *not* surfaced to the
+model"), so a card that already completed in one request costs what it did. A
+card that went over its first limit, 63 of the 82, no longer pays for the
+request that was cut off: 0.031 to 0.037 USD of 0.086 to 0.092 on the three
+measured, so over a third less, if the thinking is the same length when it
+is not cut off. That saving is inferred; the one live run below is the only
+measurement of it. What grows is the bound on a reply that runs away, which
+none of the 190 cards with usage did (the 82, the 105 and three on Gemini;
+the most any generated is 12,608 tokens, over two requests): for a short passage the first request may now
+generate 18,048 tokens where it was 2,048 (0.18 USD on Sonnet 5.5, 0.36 on
+Opus 5.5, 0.90 on Fable 5.1, 0.009 on Haiku 5.5), and the retry 128,000
+where it was 4,096 (1.28, 2.56, 6.40 and 0.064 USD). A lower retry limit
+would bound that at the price of a card that can again fail twice.
+
+**Not changed: effort.** `output_config.effort` for translation is as it was:
+each model's own default, and `high` on Opus 5.5. A lower effort remains
+open and is the owner's choice. On Sonnet 5.5 the thinking is about half of
+what a card generates (median 1,700 of 3,560 output tokens in the request
+that completed it), so at 10 USD per million output tokens it is about
+0.017 USD of a card at the median and 0.05 or more on one like the passage
+that failed. The skill's guidance for Sonnet 5.5 is that `low` "skips
+thinking on most simple requests" and that it is the starting point for
+content generation; how much of that 0.017 a lower level saves on these
+passages, and what it does to the translation, is not measured. The
+harness's comparison is how to measure it. Changing effort does not change a
+cache key.
+
+**Gemini: looked at, not changed.** `GeminiProvider` sizes with
+`maxTokensFor(targetText)` and retries once at double (ceiling 32,000). The
+harness's comparison run sent 290 passages of the owner's to
+`gemini-3.5-flash-lite`: every reply ended `STOP`, none reported
+`thoughtsTokenCount`, none needed the retry, and the fullest used 53% of its
+limit (median 28%). Gemini does not echo the Arabic, so its answer is the
+smaller one. No failure to fix. Not measured: the other three Gemini models
+offered (3.8 Flash, 3.6 Flash, 3.1 Flash Lite), and whether any of them
+thinks against `maxOutputTokens`; Google's documentation was not read for
+this.
+
+**The check.** Three scenarios in check Q (`npm run verify:requests`), with
+a canned model that thinks for a given number of tokens before it answers
+and replies according to the `max_tokens` of the request it is answering
+(thinking alone, `stop_reason: max_tokens`, when the limit ends inside the
+thinking). Each asserts that the card completes and in how many requests, so
+the check fails on the outcome, not only on a changed record:
+
+- `anthropic.translate.thinks-before-answering`: the failed passage's size
+  (1,612 synthetic characters) and 5,200 tokens of thinking. One request.
+- `anthropic.translate.thinks-past-the-first-limit`: the same, 40,000 tokens
+  of thinking, which is more than double the first limit. The first request
+  is cut off, the retry completes the card; a retry at double would not.
+- `anthropic.translate.long-selection-thinks-before-answering`: 10,000
+  characters, thinking and answer at the measured rates. One request.
+
+On the code before the fix the second reproduced the measured failure to the
+word ("The answer was cut off at the 5,160-token limit, even after retrying
+with a larger budget") and the other two sent a second request. Check V
+gained eight expectations on the new sizing, one of them that every Claude
+model offered gets the room; `maxTokensFor`'s own are as they were.
+
+**Re-recorded**, with `-- --write`, in the fix's commit (LANES rule 4):
+
+- Q (`docs/refactor/phase3/requests.json`): the 42 scenarios that send a
+  Claude structuring request, in `max_tokens` alone (2,048 becomes 18,048;
+  a retry's 4,096 becomes 128,000): 33 `anthropic.translate.*`, which is
+  every one already recorded but `dig-deeper-stream-error-after-text` (it
+  ends in its research pass), and the nine `fallback.*` in which a Claude
+  model is asked. One of the 42, `anthropic.translate.max-tokens-twice`,
+  also in its error message, which names the limit (4,096 becomes 128,000).
+  `values.budgets` gains `translateMaxTokens` for each model and length. The
+  three scenarios above are new. 136 entries are byte-identical.
+- P (`docs/refactor/phase5/translate.json`): the 11 scenarios with a Claude
+  request (`claude-translate`, `claude-external-lookup` and the nine
+  `sharh-anthropic-*`), in `max_tokens` alone (2,048 becomes 18,048). 40 are
+  byte-identical.
+
+No cache key changes: `max_tokens` is not in `cacheKeyFor`, and no prompt,
+profile version, provider or model string was touched.
+
+**Live, once** (2026-11-28, `node scripts/repro.mjs --reuse --only
+rerun-failed-card --cap 1`, the passage that had failed twice): one request,
+`max_tokens` 18,580, `stop_reason: tool_use`, 2,495 input and 5,799 output
+tokens, 5,215 written to the cache, 0.0838 USD, 20 segments, the passage
+covered to its end. The run was capped at one request, so a second would
+have been refused. Before: two requests, 7,740 output tokens, 0.088 USD and
+no card.
+
+**Not verified.** Any Claude model but Sonnet 5.5, live. A passage longer
+than 3,466 characters, live. The retry at the ceiling against the real API:
+it is exercised only by the canned scenario, and whether a request's
+`max_tokens` counts toward an account's output-tokens-per-minute limit
+before anything is generated was not confirmed (the rate-limits page could
+not be fetched from this PC); if it does, a 128,000-token retry could be
+answered 429 on a low usage tier. The research pass of "dig deeper" and
+Explain's research pass keep their fixed `max_tokens: 8000`, which holds
+their thinking too; neither was measured, and a research pass cut off there
+is not an error: the structuring pass runs on whatever notes it left.
+
+The reproduction harness's branch wrote 107–113 first as 97–103 and then as
+103–109: lane B2 merged its own 97–102 first, and then lanes UI-1 and UI-2
+their 103–106. Its commit messages before each merge use the numbers of the
+time (97→103→107 … 102→108→112; 109→113).
+
+## 114. Explain's structuring pass has no room for thinking but on Opus 5.5 (2026-11-28, by reading; measured 2026-11-29)
+
+**Fixed 2026-11-29** (commit "114." on `claude/repro-harness`): the limit
+has translation's room for thinking, and a reply cut off at it is retried
+once at the model's ceiling (see "The fix" below). Effort is as it was.
+
+Found by the review of 113's fix. `explainPhrase` sizes its second pass with
+`explainStructureMaxTokens`: six tokens for each estimated token of the
+phrase, floor 2,048, and a floor of 16,000 for Opus 5.5 alone
+(`EXPLAIN_STRUCTURE_FLOOR`). A phrase is short, so on Sonnet 5.5, Haiku 5.5
+and Fable 5.1 the limit is 2,048, and those models think before they answer
+as 113 measured for Sonnet 5.5 in translation. Explain does not read
+`stop_reason` on that pass and does not retry: a reply cut off inside its
+thinking has no tool call and no text, and ends as "No structured
+explanation was returned", after the research pass has been paid for.
+Sonnet 5.5 is the model Explain runs on for the default Claude profile and
+for a Gemini profile (`ANTHROPIC_EXPLAIN_FALLBACK_MODEL`). Not measured: the
+owner's four explanation cards are all from Sonnet 5, and no Explain was run
+on Sonnet 5.5 here. Pre-existing. Left unfixed when found (fixed
+2026-11-29, below).
+
+### Measured (2026-11-27 and 2026-11-29)
+
+The reproduction harness's case `explain-again`: Explain on «الملائكة لتضع
+أجنحتها لطالب العلم رضي بما يطلب» (book 9260, p. 103), Claude Sonnet 5.5,
+the same phrase and library each time. From each run's `explain-again.json`
+and the raw streams beside it:
+
+| run | research pass | structuring pass | card |
+| --- | --- | --- | --- |
+| 2026-11-27T21-28-34 | 2,260 out (643 thinking), `end_turn` | limit 2,048; 764 out, no thinking, `tool_use` | complete |
+| 2026-11-29T05-34-11 | 5,099 out (2,009 thinking), `end_turn` | limit 2,048; 2,048 out (389 thinking), `max_tokens` | error, parse |
+| 2026-11-29T05-41-19 | 4,970 out (1,837 thinking), `end_turn` | limit 2,048; 2,048 out (711 thinking), `max_tokens` | error, parse |
+
+Both failures read "No structured explanation was returned". Each cut-off
+reply was a thinking block and then an `emit_explanation` call begun with no
+arguments: one empty `input_json_delta` and then `max_tokens`. The rest of the
+2,048, 1,659 and 1,337 tokens, was the tool's arguments, which the API does not
+stream until a parameter is whole (the claude-api skill: by default it
+"buffers and validates each tool-input parameter"), so nothing of the answer
+arrived and nothing could be recovered from it.
+
+So the limit was spent on thinking and on an answer longer than it allowed,
+not on thinking alone as this entry first said. The answer follows the
+research notes (4,889 and 4,809 characters of text in the failed runs, 2,193
+in the one that passed), and the limit is sized from the phrase. The room the
+fix gives covers both.
+
+### The fix (2026-11-29)
+
+- **The limit.** `explainStructureMaxTokens` in `translation/models.ts` is now
+  translation's rule (FOUND_ISSUES 113), the one helper for both
+  (`withThinkingRoom`): the answer's allowance as before (six tokens for each
+  estimated token of the phrase, floor 2,048), plus 16,000 tokens or twice the
+  allowance where that is more, within the model's ceiling, on the models that
+  think unasked (every Claude model the app offers; not Haiku 4.5). A short
+  phrase now gets 18,048 on Sonnet 5.5, Haiku 5.5, Opus 5.5 and Fable 5.1.
+  `EXPLAIN_STRUCTURE_FLOOR` (16,000 on Opus 5.5 alone) is gone: the rule gives
+  Opus 5.5 more, so it no longer meant anything; its reasoning is in the
+  comment.
+- **The retry.** `explainPhrase` reads `stop_reason` on that pass. After
+  `max_tokens` it retries once at the model's ceiling (128,000 on the current
+  models), and a second cut-off is a `truncated` error ("The explanation was cut
+  off at the 128,000-token limit, even after retrying with a larger budget."),
+  never a parse failure. What a cut-off reply streamed is kept as raw with the
+  notes. Every reply cut off is retried, as translation's are: one cut off
+  after its `explanation` parameter had streamed whole used to become a card
+  with its sources missing, and now pays for the retry instead (not seen in
+  the runs above, where nothing of the arguments arrived).
+- **Not changed:** `output_config.effort` (the owner's choice, open under 113);
+  the research pass. Its fixed `max_tokens: 8000` holds its thinking too, and
+  the four runs used 2,260 to 5,099 of it, all ending `end_turn`. It is not
+  sized from an answer's allowance, and a research pass cut off is not an
+  error (the structuring pass runs on the notes it left), so 113's rule does
+  not apply to it, and it is left. The same goes for "dig deeper"'s research
+  pass in translation.
+
+The claude-api facts this rests on (the bundled skill, read 2026-11-29):
+Sonnet 5.5, Opus 5.5 and Haiku 5.5 think when the request has no `thinking`
+field; "Thinking counts toward `max_tokens` even when its text isn't
+returned" (its Sonnet 5.5 section); `thinking: disabled` is a 400 on Sonnet 5.5
+and Opus 5.5, and forced `tool_choice` is a 400 on both; 128K output on Sonnet
+5.5, Opus 5.5 and Haiku 5.5; and `max_tokens` is a ceiling "the model is not
+aware of", so a higher one does not make it write more.
+
+**What it costs**, at `PRICES`. Output is billed as generated, so an
+explanation that fitted costs what it did. One that was cut off no longer
+fails after its research has been paid for: the two failures cost 0.097 and
+0.098 USD by the harness's count, and 0.27 to 0.28 by the API's final counts
+(FOUND_ISSUES 131), for no card. What grows is the bound on a reply that runs
+away: a short phrase's structuring request may generate 18,048 tokens where
+it was 2,048 (0.18 USD on Sonnet 5.5, 0.36 on Opus 5.5 where it was 0.32 at
+16,000, 0.90 on Fable 5.1, 0.009 on Haiku 5.5), and the retry 128,000 (1.28,
+2.56, 6.40 and 0.064 USD). No cache key changes: Explain cards have none, and
+`max_tokens` is not in `cacheKeyFor`.
+
+**The checks.**
+
+- V (`npm run verify`): six expectations. Sonnet 5.5's and Opus 5.5's limit
+  for a short phrase (18,048), every Claude model offered gets it, Haiku 4.5
+  stays at 2,048, a long phrase gets twice its answer within the ceiling
+  (128,000), and the ceiling is above the first limit on every model offered,
+  so the retry has somewhere to go. Four fail on the code before the fix; the
+  three expectations they replace (Opus 5.5 at 16,000, the others on the
+  usual sizing, a long phrase on the usual sizing) said what the old rule did.
+  V cannot see the retry; Q and P do.
+- Q (`npm run verify:requests`): three scenarios with 113's canned model that
+  thinks before it answers, here sending none of the tool's arguments when cut
+  off, as the measured replies did: `explain.thinks-before-answering` (711
+  tokens of thinking, a 2,000-token answer: one structuring request),
+  `explain.thinks-past-the-first-limit` (40,000 of thinking: cut off, and the
+  retry at 128,000 completes it), `explain.cut-off-twice` (200,000: the
+  `truncated` error, three requests). Each is asserted, not only recorded. On
+  the code before the fix all three fail, the first with the measured failure
+  to the word ("parse: No structured explanation was returned.").
+- P (`npm run verify:translate`): `claude-explain-cut-off`, in its own group
+  ("Explain on a Claude profile", last, so no other group's canned message ids
+  move): a phrase selected, the rail's Explain, the research pass, the
+  structuring pass answered with thinking and a tool call cut off at
+  `max_tokens`, then the retry answered with the explanation. It asserts the
+  limits (18,048, then 128,000), a complete card, and the three replies'
+  output tokens on it. On the code before the fix it fails: the limit is
+  2,048 and no retry is sent.
+
+**Re-recorded**, with `-- --write`, in this commit:
+
+- Q (`docs/refactor/phase3/requests.json`): the eleven Explain scenarios that
+  reach the structuring pass, in that request's `max_tokens` alone (2,048
+  becomes 18,048; on `explain.opus` 16,000 becomes 18,048): `tool-call`,
+  `opus`, `research-pause-turn`, `structure-in-text`, `neither`,
+  `cache-usage`, `research-out-of-turns`, `research-multi-text-blocks`,
+  `structure-multi-text-blocks-neither`, `cache-usage-null-then-numbers`,
+  `cache-usage-numbers-then-absent` (all `explain.*`). `values.budgets` in
+  `explainStructureMaxTokens` alone, twelve values: the short text on the six
+  Claude models that think unasked (2,048 or 16,000 becomes 18,048) and the
+  medium one (48,000 becomes 128,000). The three scenarios above are new. 170
+  entries are byte-identical, the translation scenarios among them.
+- P (`docs/refactor/phase5/translate.json`): `claude-explain-cut-off`, new.
+  The other 58 scenarios are byte-identical.
+
+**Live, once** (2026-11-29, `node scripts/repro.mjs --reuse --only
+explain-again --cap 4`, run `2026-11-29T06-03-04`): PASS, two requests. The
+research pass 4,457 output tokens (1,567 thinking), `end_turn`; the
+structuring pass sent with `max_tokens` 18,048, 1,991 output tokens (838
+thinking), `stop_reason: tool_use`, one request; a complete card, 2,556
+characters of explanation. Cost: 0.0912 USD by the harness's summary, 0.218
+by the API's final counts, which is what the card shows (FOUND_ISSUES 131).
+This run's reply would have fitted in the old 2,048 too, by 57 tokens: it
+shows the new limit sent and the card completing, not the failure averted;
+the two failures above are the evidence that it was needed.
+
+**Not verified.** The retry against the real API (canned in Q and P only);
+any model but Sonnet 5.5, live; whether a 128,000-token request counts
+against an account's output-tokens-per-minute limit before anything is
+generated (open under 113 too). That a cut-off reply's streamed text is kept
+as raw: no check pins it, since every canned cut-off sends none of the tool's
+arguments, as the measured ones did. An explanation card that fails `truncated`
+shows its message as any other error does; that was not looked at on the
+tablet.
+
+## 115. Part of a ḥadīth carries the whole ḥadīth's English (2026-11-28, measured)
+
+**Fixed 2026-11-28** (commit "115." on `claude/repro-harness`), on the card
+path and on device, as the owner instructed (DECISIONS, "Answered for the
+reproduction harness, 2026-11-28"). Found by the reproduction harness on the
+owner's cards.
+
+The owner's report: "Quoted ḥadīth fragments show the whole ḥadīth's English
+(e.g. 8 quoted words carrying 32 words of English). Happens on the cloud path
+with both Claude and Gemini; B3 fixed only on-device."
+
+**What happened.** In `retrieval/enrich.ts` a `hadith` segment found by its
+text (`enrichHadithByText`) or as a short quotation
+(`enrichHadithByShortQuote`) was given the whole imported ḥadīth's English,
+and, where the quotation covered under `QUOTED_IN_PART_BELOW` (0.9) of the
+matn, the note «Quoted in part; this is the whole ḥadīth.» That was Q5 of
+`docs/plans/hadith-text-matching.md`. Measured by putting the stored segments
+of three of the owner's Claude cards through the lookup again (the harness's
+`enrich` cases, no provider call), Arabic words quoted against English words
+shown:
+
+| case | quoted | English | the ḥadīth |
+| --- | --- | --- | --- |
+| part-0082tt | 8 | 32 | Riyāḍ aṣ-Ṣāliḥīn 1428 |
+| part-0082tt | 10 | 65 | Riyāḍ aṣ-Ṣāliḥīn 314 |
+| part-0b106p | 11 | 361 | Riyāḍ aṣ-Ṣāliḥīn 60 |
+| part-0b106p | 6 | 361 | Riyāḍ aṣ-Ṣāliḥīn 60, again |
+| part-002w5q | 4 | 140 | a ḥadīth of Ṣaḥīḥ al-Bukhārī, by a short quotation |
+
+It was not the cloud path alone. Lane B3's fix 73 had made the on-device cut
+(`pushEntity` in `translation/offline/segmentSelection.ts`) do the same on
+purpose: the selected words, the whole ḥadīth's English, the same note. And
+two routes showed the whole English under a few words with no note at all:
+three words confirmed at the cited number by the old exact-number rule
+(`shortQuoteHolds`, reached when the short search is ambiguous), and on
+device a marked quotation of a few words selected whole, since `selectsWhole`
+asks about the selection and not about the entity.
+
+**The rule now.** A segment that holds only part of a verified ḥadīth keeps
+the Arabic as the book prints it, has no English and no `source`, keeps the
+reference it would have had (the matched number where the collection's
+numbers are citable; the model's citation where it stands; else the
+collection's name), and ends its note with `hadithPartNote`:
+
+- «Part of Riyāḍ aṣ-Ṣāliḥīn 60. The English of the whole ḥadīth is not shown
+  under part of it.»
+- «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is
+  not shown under part of it.» where the number is not citable.
+
+The segment also carries `partOf` (the name in that note), a new optional
+field of `TranslatedSegment`. `TranslationCardView` worded every ḥadīth
+segment without English as "Translation unavailable" in an amber box, which
+reads as a lookup that failed; for a segment with `partOf` it now shows
+nothing between the Arabic and the note. Every other segment renders as
+before. The model's own note, the by-text note, the short-quotation note and
+"The model cited …" stay in front of the part note. The retrieval log's
+entries are kept and gain a «shown» line.
+
+What a part is (`retrieval/hadithShortQuote.ts`; the threshold is the
+existing `QUOTED_IN_PART_BELOW`, 0.9, throughout):
+
+- **Card, by text** (`textMatchIsPart`): the match covers under 0.9 of the
+  matn (`coverageOfMatn`, the test the old note used) **and** the quotation
+  has under 0.9 of the matn's words (`shareOfMatnByCount`: its words, the
+  apparatus stripped, over the entry's words between its isnād and its
+  takhrīj). Not `coverageOfMatn` alone, which the task first named and the
+  first version of this fix used: its review asked how often that takes a
+  whole ḥadīth's English away, and the measurement below answered.
+- **Card, short quotation** (`shortQuoteIsPart`): under 0.9 of the matn by
+  that count. Until now every short quotation was called a part without
+  measuring, which cost nothing while a part still showed the English; a
+  matn can be four words, and such a quotation keeps its English.
+- **Card, three words at the cited number** (`findLocalHadith` with
+  `shortQuote`): the same count.
+- **The sheet** uses the same two tests for its «Quoted in part; this is the
+  whole ḥadīth.», so it says it less often than it did: not for a whole
+  ḥadīth the dataset words differently or prints with a takhrīj, and not for
+  a short quotation that is the whole matn.
+
+**Measured on the owner's Riyāḍ sharḥ** (2026-11-28, in the harness's
+browser, counts only): each of its 1,654 numbered matn blocks searched by
+text in the imported Riyāḍ, as a card's whole-ḥadīth segment is. 1,563 were
+matched, 90 found nothing and 1 was ambiguous. Of the 1,563:
+
+| | blocks |
+| --- | --- |
+| `coverageOfMatn` at or above 0.9: whole by the old test | 1,105 |
+| under 0.9, with at least 0.9 of the matn's words: whole now, a part by the old test alone | 316 |
+| under 0.9 on both: a part | 142 |
+
+So the old test alone would have taken the English from 458 of the owner's
+matn blocks, 316 of them whole by their count of words (counted, not read:
+no block was compared with its entry by eye). The 142 have fewer words than
+the dataset's matn (57 under half of it, 85 between half and 0.9): a long
+ḥadīth printed over several blocks, or one the book prints shorter. They
+were counted, not read one by one, so how many of them a reader would call
+the whole ḥadīth is not known; each now shows «Part of Riyāḍ aṣ-Ṣāliḥīn N»
+and no English on a card. Of the 458, 445 are confirmed by the number path,
+which is what an on-device translation and a tap try first for Riyāḍ and
+which does not measure (116): there those blocks show the English. The
+count leans the other way too: `isnadEnd` errs long, so a long matn it
+mistakes for chain can make a few words count as the whole, and the whole
+English is then shown, now with no note (before, it stood under «Quoted in
+part; this is the whole ḥadīth.»). 116 lists the ways the count can be
+wrong in either direction.
+- **On device:** the selection does not hold the entity's words
+  (`selectsWhole`, unchanged), or the entity's own words are a part of the
+  ḥadīth found for them (`entityIsPart`, from the same searches and the
+  same tests: `findShortByReference`, `lookupByText`, `findLocalHadith`).
+  The whole verified Arabic is never shown above a part.
+
+**Unchanged.** A segment that holds the whole ḥadīth, as the tests above
+measure it: its verified English. That is asserted on synthetic entries and
+counted on the owner's Riyāḍ, not read on real text. The sheet a tap opens
+still shows the whole ḥadīth, with «Quoted in part; this is the whole
+ḥadīth.» where the tests call the matn a part (`HADITH_QUOTED_IN_PART`, now
+the sheet's alone). The ḥadīth
+invariant: nothing here reaches a model. The cost of a card: enrichment calls
+no provider. Cache keys: no prompt, profile version, provider or model string
+changed, so a card made before is still a cache hit and keeps the whole
+English until it is retranslated. No schema change: `partOf` is a field of a
+stored card's segment, and an older build that reads such a card shows
+"Translation unavailable" above the note. Smaller things that follow: the
+card filter no longer finds a card by words of an English it does not show,
+"Copy English" copies nothing for a part, and a card with less text may open
+as a popover where it opened as a sheet.
+
+**What the owner loses.** His first Bukhārī test, three words of «إنما
+الأعمال بالنيات» cited by number, was the case the short-quotation search was
+built to give English to. It is still found and named, and now shows no
+English: three words are a part of that ḥadīth.
+
+**The checks.**
+
+- H (`npm run verify:hadith-text`), synthetic words: 282 expectations.
+  Against the parent commit's `src` 27 of them fail (255/282), among them
+  "eight quoted words of a 32-word ḥadīth: the quoted words and NO English",
+  which failed holding `english riyadussalihin 60` under «Quoted in part;
+  this is the whole ḥadīth.» (Measured by putting the parent's `src` files
+  back in the working tree and appending the six functions the new check
+  imports and the parent lacks, `hadithNameForPart`, `hadithPartNote`,
+  `stripTakhrij`, `shareOfMatnByCount`, `shortQuoteIsPart` and
+  `textMatchIsPart`, as exports nothing in the parent calls; the check
+  cannot be built against the parent unmodified.) It covers the card path by
+  text (a citable collection and one that is not, 28 and 29 of 32 words
+  either side of the threshold, two parts of one ḥadīth in one card, a
+  whole ḥadīth whose entry ends in a takhrīj and one worded differently in
+  three places), short quotations (a part, and a four-word matn quoted
+  whole), the exact-number route, and the on-device cut (a selection of
+  part, an entity that is itself a part, the whole).
+- P (`npm run verify:translate`): the sharḥ groups assert, on every run and
+  for both providers, that a part's segment has no English and no source,
+  that its note ends with the part note, and that its card shows the note
+  and no "Translation unavailable".
+- V: the "owner's tablet case" now expects no English and the part note.
+
+**Re-recorded** with `-- --write` in the fix's commit (LANES rule 4), P only
+(`docs/refactor/phase5/translate.json`); 43 scenarios are byte-identical and
+no request changed:
+
+- `sharh-gemini-short-quote`, `sharh-anthropic-short-quote`: the card's
+  ḥadīth segment loses its English and `source` and gains `partOf` and the
+  part note, and the screen shows that; the scenario's description is
+  reworded.
+- `sharh-*-short-quote-ambiguous`, `sharh-*-imported-miss`, `sharh-*-tap`
+  (six): only because each records every card made so far, the one above
+  among them. The tap scenarios also hold the new scenario's card.
+- `sharh-gemini-part-by-text`, `sharh-anthropic-part-by-text`: new. Nine of
+  an invented entry's eighteen words, found by text.
+
+Q, D and U were not re-recorded; Q passes against its record as it stands.
+U was run on the owner's PC, where its screenshots never match: of its 179
+HTML captures 173 match the manifest, among them every ḥadīth sheet (the
+short-quotation one, whose «quoted in part» is now measured, included). The
+six that differ are the Retranslate menu and Settings' two Offline
+translation captures, at both sizes, screens this change does not touch;
+they were not compared with the parent commit's, and are the six that 98
+measured as differing on clean `main` on this PC.
+
+**On the owner's data** (2026-11-28). The three `enrich` cases pass their
+`partNotWhole` expectation; two still fail `citedHasEnglish` on a segment
+that is not a part (a two-word quotation, and a text two ḥadīth share), as
+they did before, which is another matter. `rerun-part-claude` and
+`rerun-part-gemini`, once, capped at three provider requests: both pass, two
+requests sent (Claude 1, Gemini 1), 0.0536 USD of Claude; that run was made
+before the count of words was added to the text test, and was not repeated
+(the three free cases were, on the final code, with the same result).
+Claude's card has
+the same two quotations as the stored one (8 and 10 words) with no English
+and the part notes for Riyāḍ 1428 and 314. Gemini's has the second likewise;
+its first ḥadīth segment holds 28 words, the quotation with commentary before
+and after it, cited as Muslim 482, and is not found (the card says so, with
+the overrun note): not this issue. The harness's judge no longer counts a
+part as a cited ḥadīth that should have English.
+
+**Not verified.** The tablet: how the note reads there in both layouts, on
+an on-device card above all, which no check can make (P has no model). The
+note is the card's only explanation for a part and is set at 11 px, up to
+four sentences long on the short-quotation route. Real text: no whole or
+partial ḥadīth of the owner's was read against its dataset entry, only
+counted. Any collection but Riyāḍ: the count was not run on the sharḥ of
+Bukhārī or Muslim. The on-device hook's own part (`useTranslator`, where the searches' answers
+become `entityIsPart`) is typechecked and read, not run; H runs the cut and
+the searches it is built from.
+
+## 116. A ḥadīth confirmed only by its number is not measured as whole or part (2026-11-28, by reading)
+
+Found while fixing 115. Three routes still show a whole ḥadīth's verified
+English whatever share of it the segment holds, because nothing on them
+measures that share:
+
+- The text search itself where `isnadEnd` errs long on the entry
+  (`coverageOfMatn` and `shareOfMatnByCount` both divide by what it leaves):
+  six words and more of a long matn it mistook for chain can count as the
+  whole. How often is not measured.
+- The count of words 115 added (`shareOfMatnByCount`), found by the review of
+  115's final version, by reading. A text match under 0.9 by what matched
+  that the count calls whole shows the whole English with no note, where
+  before 115 it carried «Quoted in part; this is the whole ḥadīth.» That is
+  right for a whole ḥadīth, and wrong for a part whose count is swollen: the
+  quotation is counted after `stripApparatus` alone, so commentary inside a
+  model's segment counts (the text search accepts a segment with up to 40%
+  of other words) and so does a chain the stripper does not remove. Twenty
+  words of a 32-word matn with ten of commentary are 0.63 by what matched
+  and 0.94 by count: whole. The entry's side can be cut short too: the
+  takhrīj pattern cuts at the first formula anywhere in the entry and has no
+  word end, so a mid-text «وفي رواية», «فأخرجها» or «رواها» ends the measured
+  matn there. And the other way: a whole ḥadīth the book introduces with
+  «أخرجه …» or «رواه …» is stripped to nothing on the quotation's side, counts
+  as 0, and with under 0.9 matched is called a part and loses its English.
+- The exact-number route for three words, again. `shortQuoteHolds` does not
+  look past the isnād, and where `isnadEnd` runs to within three words of an
+  entry's end the smaller measure is no more than the quotation, the share
+  is 1, and the three words show the whole English with no note. (115's
+  first version fell back to the whole entry's length there; the final one
+  does not. Falling back on the short routes alone would close it.)
+- `enrichHadith`'s sunnah.com route (a key is set, and neither the text
+  search nor the short-quotation search returned a segment): the record is
+  fetched by the cited number alone, and its Arabic replaces the segment's,
+  so a few quoted words become the whole ḥadīth in both languages with no
+  note.
+- `findLocalHadith` by shingles (`agrees`): it asks how much of the book's
+  words the dataset's entry holds, not the reverse, so four or five quoted
+  words that the short search found ambiguous, or a longer quotation the
+  text search refused, agree fully with a ḥadīth they are a small part of.
+- On device, a cached sunnah.com record, or that same shingle agreement, for
+  an entity that is itself a quotation of part of the ḥadīth, selected
+  whole.
+
+Each needs the quotation measured against the matn it was matched to, as
+`textMatchIsPart` does for the text search, and for sunnah.com a decision on
+whether a record fetched by number alone should replace the book's Arabic at
+all. The owner has no sunnah.com key, so the first of the number routes does
+not arise for him.
+
+It also makes the two paths disagree for Riyāḍ. A card looks by text first;
+an on-device translation and a tap go by the printed number first, and that
+route never calls a matn of four words or more a part. Measured with 115: of
+the 458 matn blocks of the owner's Riyāḍ sharḥ under 0.9 by what matched,
+445 are confirmed by the number route, so the 142 that a card now shows as
+parts mostly show the whole English on device. Which is right for a block
+that holds, say, two thirds of the ḥadīth the dataset prints is the owner's
+to say. Pre-existing as routes; the disagreement is new with 115. Left
+unfixed.
+
+## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading)
+
+Found by the review of 115. `runOffline` in `ui/reader/useTranslator.ts`
+keeps the text it looks up in a map keyed by the entity's reference, so two
+ḥadīth entities with the same reference in one selection's range (a ḥadīth
+printed whole and three words of it quoted again in the commentary) are
+looked up once, with the words of whichever came last, and the cut gives
+both the same answer: the same English, and since 115 the same
+`entityIsPart`. A quotation can so be shown as the whole ḥadīth, or the
+whole ḥadīth as a part. Not measured. Pre-existing. Left unfixed.
+
+## 118. A kept term is left without its gloss, and a glossary term rendered otherwise goes unremarked (2026-11-28, measured)
+
+**Fixed 2026-11-28** (commit "118." on `claude/repro-harness`), as the owner
+instructed (DECISIONS, "Answered for the reproduction harness, 2026-11-28").
+Found by the comparison of the owner's cards with Gemini Flash-Lite
+(`scripts/repro-compare.mjs`).
+
+The owner's instruction: "Glossary post-processing, for every provider: after
+translation, where a glossary term's Arabic appears in the English without
+its gloss, insert "(gloss)"; where the model used a different English
+rendering of a glossary term, flag it on the card. The comparison found
+Gemini left 427 Arabic terms bare vs 95 in my cards."
+
+**What was measured.** The glossary and the profile's rule 5 are text in the
+system prompt, and nothing in the app looked at what came back. The
+comparison counts, in the segments a model wrote, every run of Arabic script
+kept in the English and whether it is followed by a parenthesis, is itself
+the parenthesis after an English word, or has neither; and every glossary
+term found as whole words in a segment's Arabic, and whether that segment's
+English has the glossary's rendering. On the 180 cards whole in both
+versions, from the stored results (`npm run repro:compare -- glossary`, no
+provider call):
+
+| | your cards | Gemini Flash-Lite |
+| --- | --- | --- |
+| Arabic terms kept in the English | 1,087 | 744 |
+| with neither a gloss nor an English word before them | 104 | 469 |
+| glossary terms found | 2,104 | 2,039 |
+| rendered as the glossary says | 1,832 | 1,640 |
+| exactly as written | 1,583 | 1,157 |
+
+The owner's 427 and 95 are not these: the stored `measures.json` of
+2026-11-28 02:03, the report's own percentages (63% of 744, 10% of 1,087) and
+today's run all give 469 and 104. Where 427 and 95 come from was not found;
+they may be of the count before the review's corrections (commit e0a2e49),
+which was not run again.
+
+**The rule** (`translation/glossaryPass.ts`, README "The glossary is applied
+by the app, not only asked of the model"). On the card `translate` is about to
+store, for a `prose` or `poetry` segment whose `source` is `model` or
+`offline` and no other:
+
+- *Kept.* A glossary term stands in the English as its Arabic in Arabic
+  script, the run being that term and nothing else, or as the part of its
+  English before the parenthesis (`adab` of `adab (proper conduct)`), in a
+  segment whose Arabic has the term's letters.
+- *Glossed.* A parenthesis follows the term; or the term is itself the
+  parenthesis after the English: the comparison's two forms, by its own two
+  tests, with a straight quote or markdown emphasis also allowed between.
+  And a third the comparison does not have: the gloss's words stand within
+  sixty characters, parentheses not counted.
+- *Bare.* Neither, and not inside a parenthesis. Where a term is bare at
+  every place it stands on the card, the gloss is added after the first:
+  the glossary's parenthesis, or for an entry without one its English. Once a
+  card, from the profiles' wording ("the FIRST time the term appears in the
+  passage" in the owner's Gemini profile; the seeded rule 5 does not say how
+  often) and the glossary's own notes ("Gloss on first use").
+- *Another rendering.* A term stands in a segment's Arabic as whole words
+  and that segment's English has neither its rendering (the whole English,
+  the part before the parenthesis, the part inside it, or one of two
+  alternatives separated by a comma, each without a leading article) nor the
+  term in Arabic script. Flagged: the term and what the glossary gives. The
+  English is not changed.
+- *The note.* "Gloss …: X" gives the gloss (how a `(leave in Arabic)` entry
+  has one; that clause itself is not read for the condition words below); "do not gloss" and "no gloss" forbid one; "when", "sense",
+  "context", "sometimes", "depends" leave the entry out of both, since the
+  pass cannot tell a sense. Any other note is not read.
+
+**After the pass**, the same stored answers, the same count:
+
+| the 180 cards whole in both | your cards | after | Gemini | after |
+| --- | --- | --- | --- | --- |
+| kept terms followed by a gloss | 791 | 806 | 233 | 482 |
+| in parentheses after the English | 192 | 192 | 42 | 42 |
+| with neither | 104 | 89 | 469 | 220 |
+| glossary terms rendered as the glossary says | 1,832 | 1,832 | 1,640 | 1,642 |
+| exactly as written | 1,583 | 1,588 | 1,157 | 1,295 |
+| glosses the pass adds | | 16 on 12 cards | | 285 on 116 cards |
+| of them after Arabic script | | 15 | | 249 |
+| flags the pass raises | | 209 on 97 cards | | 333 on 126 cards |
+
+So retranslating cards like the owner's own would add a gloss to about one
+card in fifteen and put a flag line on about half. All 181 cards: Gemini 472
+bare before, 223 after, 335 flags on 127 cards; the owner's figures are the
+same, the one card not whole in both being a Gemini failure.
+
+**Where the app's rule and the comparison's count differ**, so that neither
+number is read as the other:
+
+- The count's "with neither" is every run of Arabic, glossary term or not;
+  the pass adds only what the glossary gives. Of the 223 that Gemini's 181
+  cards still have bare, 107 are the ṣalawāt («ﷺ», which the glossary says
+  to leave as the glyph, or the formula written out, whose entry is
+  conditional), 36 are «تعالى» alone or after «رحمه الله» (its entry has no
+  gloss to add), about 55 are other formulae whose gloss is a free note or
+  that are not entries («والعياذ بالله» 21, «نسأل الله العافية» 10, «سبحانه»
+  6, «والله أعلم» 4), and the rest are single words and misspellings. To
+  have a `(leave in Arabic)` formula glossed, its note must begin
+  "Gloss …:".
+- The count takes the best form of each distinct run on a card; the pass
+  decides per glossary entry, so «العبادة» bare beside «عبادة (worship)» is
+  one bare term to the count and a glossed entry to the pass.
+- The count's "rendered as the glossary says" does not move, by design:
+  nothing is rewritten. (It rises by 2 for Gemini where an added gloss is
+  also the rendering of another term in the same segment.) "Exactly as
+  written" rises where `īmān` becomes `īmān (faith)`, which is the entry's
+  English, and where «عبادة (worship)» now holds the entry's word.
+- The count calls `faith` alone a miss for `īmān (faith)`; the pass does
+  not flag it, because the profile says to use the English alone after the
+  first time. It also does not flag an entry with a conditional note, a
+  rendering that differs only by its article, or one of two alternatives.
+  The count's misses on these cards (found less rendered: 272 and 399) are
+  therefore more than the flags (209 and 333).
+- A flag is by whole words and not by sense: the most flagged terms on the
+  owner's cards are «عليه الصلاة والسلام» (34, mostly "peace and blessings be
+  upon him" for the glossary's "peace be upon him"), «ذكر» (25, largely the
+  verb), «خلاف» (16), «آية» (15, "verse" for "āyah"), «ملك» (12), «صبر» (11)
+  and «تعالى» (10, "the Exalted" for `(leave in Arabic)`). Some are the
+  model's choice and some are another word of the same letters; the pass
+  cannot tell which, so the line is worded as a place to look.
+
+**The checks.**
+
+- V (`scripts/verify-parsers.ts`, "The glossary pass"): 74 expectations on
+  synthetic sentences. A bare kept term gets its gloss, in Arabic and in Latin
+  script, once a card; the two recognised forms and a gloss nearby are left
+  alone; another rendering is flagged and the segment is the same object; a
+  verse, a ḥadīth with or without a source, and English from the takhrīj
+  table or hadith-json are the same objects though each holds a bare term and
+  another rendering; «بر» is not found in «برهان» nor «عباده» as «عبادة»; the
+  three readings of a note; a second run changes nothing and adds nothing,
+  and the order the glossary is listed in changes nothing. Twenty of them
+  are from the two reviews. The first found by running it that a
+  transliteration ending in ʿ or ʾ was glossed inside the word («rukū
+  (bowing)ʿ», since the fold drops those letters), and that a gloss added for
+  one term could push another term's nearby gloss words past the sixty
+  characters, so that a second run added a second gloss. A second review
+  found the same at the very edge of the distance (the added gloss's own
+  space still counted), and a gloss put between a kept term and a possessive
+  or an underscore joined to it («عبادة' (worship)s»); V has those too.
+- P (`scripts/verify-translate.mjs`): two groups, "the glossary pass, Gemini"
+  and "…, Claude", each one scenario (`glossary-gemini`,
+  `glossary-anthropic`): three synthetic glossary entries, a canned reply with
+  one kept term bare in Latin script, one bare in Arabic script and a third
+  rendered otherwise. The record holds the stored card and the screen; four
+  assertions run every time (the stored English, `glossesAdded`,
+  `glossaryFlags`, and which words the card marks). On the code without the
+  pass wired in, the same two scenarios failed all eight.
+- Q is identical: no request changes. D is identical (run): a card is a
+  row, and the two fields are optional.
+
+**P's record, re-recorded** (LANES rule 4). New: `glossary-gemini`,
+`glossary-anthropic`. Changed, each only by `glossaryFlags` on its cards and
+the flag line on its screens, with every request identical: `stale`, `block`,
+`error-400`, `error-auth`, `error-truncated`, `error-network`,
+`error-cached`, `retranslate-no-key`, `batch`, `batch-again`,
+`busy-fallback`. Why: `stale` writes the glossary entry «تجريبي» = "for
+testing" into that group, and no canned English there says "for testing", so
+from `stale` on every card made over a block that has the word is flagged
+with it. The other 42 scenarios are byte for byte what they were.
+
+**Left as they are, known.** A gloss in the model's own words with no
+parenthesis is not recognised, so the glossary's is added beside it. A
+shared chapter's file carries `glossaryFlags`, undrawn; `share/buildBundle.ts`
+removes what a reader should not hold (the cost), and whether the flags are
+such is the owner's to say. The decisions the rule needed were taken from the
+owner's instruction and the profiles' wording, not asked one by one (LANES
+rule 3): DECISIONS lists each so he can object.
+
+**Not verified.** The tablet: the dotted underline and the two 11 px lines
+were looked at in Chromium at 960×600 and 600×960 (P's screenshots), not on
+the device, and not in DuckDuckGo's WebView. The on-device path: `runOffline`
+is wired the same way and typechecked, but no check here runs a downloaded
+model (P's on-device scenarios fail before a card is made), so a card the
+device makes was not seen with a gloss or a flag; V runs the pass on a
+segment whose source is `offline`. A shared chapter: the flags are hidden
+there by reading, not by a check. Sense: no flag on the owner's cards was
+read against its passage beyond a handful per term.
+
+## 119. Detected verse references are handed to verse segments in order, not by place (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "119."), checked by V ("Verse
+segments are given the verse under their words") and by `npm run
+repro:compare -- verses` on the comparison's 181 cards. The owner's order of
+2026-11-28: "References must be matched to segments by position in the
+selection, not handed out in order; a segment whose quotation doesn't match
+its reference's text gets no English, only the Arabic and a note."
+
+How. `passageFor` now also places every verse detected in the selection by
+its offsets in the selection's text (`versesInSelection`, quran/
+entityService.ts; a verse outside the selection's offsets, in a block it
+shares, is not placed). `enrichSegments` finds each segment's words in that
+text (`placeSegments`, retrieval/verseFit.ts: by its folded words, for Claude's
+echoed Arabic and Gemini's pieces alike) and gives a verse segment, as its
+candidates, the detected verses under its words (most words first), then the
+model's own reference; an ambiguous detection comes after the model's. Each
+candidate is fetched and its text checked against the words (`verseFit`; the
+rule and its thresholds are in that file and in DECISIONS, 2026-11-29). The
+first that fits is shown. None fits and all were fetched: the Arabic, no
+English, no reference above it, and the note «These words do not match the
+text of X, the reference given for them…», under the card's amber
+"Translation unavailable". A candidate that could not be fetched keeps the
+old "could not be retrieved" note. The list of references sent to the model
+is unchanged (Q identical), and `quranFold` moved unchanged into
+lib/arabic.ts so retrieval/ can use it without a cycle with quran/.
+
+Measured with the verse check (the stored replies through the app's own
+GeminiProvider and enrichment, the muṣḥaf as quran.com; its own test of
+"the words quote the verse"): of the 65 segments the list had wrong, 56 now
+show the verse under them, 5 show the Arabic and the note (no verse is quoted
+under them: two allusions woven into commentary, two lone citations
+«(غافر: ٣٦، ٣٧)», and «وقال:»), 4 are unavailable (a
+range at their place: 120). None of the 37 cards shows another verse's text.
+Of the 148 segments that were right, 146 keep their verse; one is a
+paraphrase of 29:65 (two of its three words in the verse, far apart), now
+the Arabic and the note; one, whose place and model reference are both the
+range 1:5-1:6, is unavailable until 120 fetches ranges. 120 is the next
+commit; the gap could not be closed in this one without fetching ranges.
+Of the 40 segments that were unavailable, 30 now show a verse the model named
+that fits its words.
+
+Cards stored before this fix keep their verses until retranslated: the
+cache key is unchanged, so selecting the passage again serves the stored
+card (DECISIONS, 2026-11-29).
+
+Found by the comparison of the owner's 181 cards with Gemini Flash-Lite's
+answers to the same ranges, while asking why 27 of his cards have a verse the
+new card lacks. Not a regression: his own cards show it in the same amount.
+Recorded, not fixed; the owner asked for a fix only if it was a regression.
+
+`enrichSegments` (`retrieval/enrich.ts`) shifts one reference off the list of
+locally detected verses for each segment the model typed `quran`, in order:
+the first verse segment gets the first reference, the second the second. The
+list is de-duplicated (`quran/entityService.ts`, `knownReferencesIn`), covers
+the whole blocks of the range and not the selection's offsets
+(`ui/reader/translationSteps.ts`, `passageFor`), and includes ambiguous
+matches. So one verse the model skips, joins, splits or quotes twice moves
+every later reference onto the wrong passage, and the reference the model
+itself gave, often the right one, is overwritten.
+
+Measured on the Gemini cards, where the recorded request and reply give the
+source words under every segment exactly: 64 of 220 verified verse segments,
+in 37 cards, show the verified text of a verse other than the one printed at
+that place (the fetched verse shares under half its words with the segment's
+source words). On the owner's cards, by position between the neighbouring
+segments and so less exactly: about 61 of 233, in 35 cards; 11 of his cards'
+notes say so themselves ("the pre-identified reference … does not appear in
+this passage"). Among the 45 verse segments his cards have and the new cards
+lack, 7 are this, and in 6 of them Gemini's own reference was right.
+
+The text shown is a published translation of a real verse, so the letter of
+the scripture invariant holds; but it stands under words that are another
+verse, with a verified label. A fix would give each `quran` segment the
+detected reference whose words it stands on, and none where no detected verse
+matches its words.
+
+## 120. A verse segment with a range reference is never fetched (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "120."), checked by V and by `npm
+run repro:compare -- verses`. The owner's order: "Fetch multi-verse ranges
+verse by verse."
+
+How. `verseKeysOf` (retrieval/quran.ts) names every verse of a reference:
+«2:255-2:257» as detection writes it, «72:21-23» as a model may, a range
+across a sūrah's end, at most 10 verses (the largest set on the 181 cards
+was five). The detected verses under a segment are now one candidate, all of
+them in reading order, so a segment the model made of four verses stands on
+all four. Each verse is fetched by itself with `fetchVerse`, under the cache
+key a single verse has always used, so the sheet and later cards share it;
+the words are checked against the verses together (119's `verseFit`), and a
+verse is shown only when at least two of its words (all, for a shorter
+verse) are in the quotation: a detected range that reaches the next āyah by
+a letter of the citation after it (130) or a model's range wider than the
+quotation names verses that are not on the page. The segment becomes one
+verified segment per verse, in order, the model's note on the first. A
+passage is shown only when every one of its verses was fetched; one that
+fails leaves the segment as before, its Arabic and the "could not be
+retrieved" note naming the range.
+
+Measured with the verse check on the 181 cards: of the 40 segments that were
+unavailable, 39 now show their verses verified; one, a paraphrase of 9:119,
+is the Arabic and 119's note. With 119, of the 65 the list had wrong 60 show
+the verse under them and 5 the Arabic and the note; none of the 37 cards
+shows another verse's text. Of the 148 that were right, 147 keep verified
+English: two now show 3:190 where an ambiguous 2:164 yielded to Gemini's
+3:190-3:191 (the words go on «لأولي الألباب», 3:190's), four show the two
+verses under their words where they showed one (98:7 and 98:8, 8:45 and 8:46,
+10:96 and 10:97, 1:5 and 1:6, the last the one 119 had left unavailable); the
+paraphrase of 29:65 is 119's. 26 verses of detected or model ranges, in 23
+segments, are not shown because the words do not quote them.
+
+Found with 119. Not a regression. Recorded, not fixed.
+
+Local detection gives `a:b-c:d` for a quotation that runs over more than one
+verse (`quran/quranIndex.ts`), `enrichSegments` puts that reference on the
+segment, and `fetchVerse` (`retrieval/quran.ts`) refuses anything that is not
+`n:n` before making a request. The segment shows its Arabic with the "could
+not be retrieved" note, which is the invariant doing its work, but nothing
+was tried, and the note reads as a failed retrieval.
+
+Measured: all 40 unavailable verse segments of the 181 Gemini cards (29
+cards) carry a range reference; 12 are Gemini's own range, 25 a single verse
+Gemini named that 119's step replaced with a range from the list, 3 a range
+replaced by another range. On the owner's cards, 40 of 41 (28 cards). None is
+a network failure. Among the 45 lacking segments, 12 are this.
+
+A fix would fetch each verse of a range and show them in order, or at least
+say in the note that a passage of several verses is not looked up.
+
+## 121. A verse the app detected but the model did not mark stays model-translated prose (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "121."), in part, as decided
+(DECISIONS, 2026-11-29); checked by V and by `npm run repro:compare --
+verses`.
+
+How. `enrichSegments` now also looks at the verses detected in the selection
+that no verse segment stands on. One that the book marks as a quotation
+(bracketed at both ends, or vocalised, half its letters or more carrying a
+mark: `markedAsQuotation`) and that lies in a segment of the model's prose
+is shown: where the prose is the quotation and at most 4 other words (a
+lead-in, a citation), the segment becomes a verse segment through 119's path
+and the model's English goes; where it is woven into longer commentary, the
+model's English cannot be cut at the verse's words, so the prose stays as it
+is with a note («This passage quotes Qurʾān X; its verified English follows.
+The English here is the model's, which renders the verse as part of the
+sentence.») and the verse's verified segments follow it («Quoted in the
+passage above…»). One that cannot be fetched adds nothing; the note says its
+English could not be retrieved.
+
+**Not fixed, on purpose: the unmarked phrases.** A detection that the book
+does not mark stays the model's prose with no note. On the 181 cards they are
+89 detections in prose, ḥadīth or poetry under no verse segment (phase 1
+counted 80 in prose alone, 365 words), nearly all four or five words,
+detection's floor, and many not quotations at all: «كلمة الله هي العليا»
+eight times is a ḥadīth's wording; «رضي الله عنه- ما» matched 58:22.
+Showing a verse's English beside them would label commentary as scripture.
+
+Measured with the verse check: every marked detection under no verse
+segment, 26 of them, is now shown verified on its card: 23 prose segments
+carry the note with 32 verified verse segments after them (a range shown
+verse by verse), and one prose segment became a verse segment.
+
+Found with 119. Not a regression: the app has never supplied a verse segment
+on its own on the cloud path. Recorded, not fixed.
+
+On the cloud path nothing makes a `quran` segment except the model. The
+detected references reach the model as one sentence ("have already been
+identified as A, B, C") with no positions, and reach `enrichSegments` only
+for segments the model typed `quran`; what is left of the list is dropped.
+The one place a detected verse becomes a segment by its own position is the
+on-device path (`translation/offline/segmentSelection.ts`).
+
+Measured by searching the prose segments for runs of four or more words of
+any verse either card fetched: 66 passages, 366 verse words, in 40 of the 181
+Gemini cards; 40 passages, 187 words, in 31 of the owner's. In the Gemini run
+112 cards had a detected list (296 references); in 46 Gemini marked fewer
+verse segments than the list holds, and 66 detected references were used for
+nothing. Among the 45 lacking segments, 20 are this (10 of them four words or
+fewer, a phrase of a verse woven into the commentary).
+
+This is verse text carrying the model's English, which the scripture
+invariant forbids in a segment marked as scripture and which the card does
+not mark at all. A fix would split the model's prose segment at a detected
+verse's own offsets, as the on-device path does.
+
+## 122. A verified verse replaces all the numbered pieces Gemini named, and the other words leave the card (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "122."), checked by V, by `npm
+run repro:compare -- verses`, and by P's new scenario `verse-by-place`
+(recorded with this commit; no other scenario changed), which also takes 119
+through the real reader: a verse segment Gemini gave 14:3 shows 14:2, the
+verse under its words, from a canned quran.com, and a segment over
+commentary typed as 14:2 shows its Arabic and the note. As decided
+(DECISIONS, 2026-11-29).
+
+How. A verified verse segment now shows the book's own words it stands on,
+from its place in the selection (Gemini's pieces exactly; Claude's echo
+placed and widened to its brackets, citation numbers and full stop), not the
+muṣḥaf's text, which the verse's sheet still shows a tap away. Several verses
+under one segment share its words out at the first word of each. Words
+beyond the verse, from 8 on (`SPLIT_OFF_WORDS`), are a segment of their own,
+the Arabic and a note («These words were in the model's segment for X but
+are not the verse…»); fewer, the lead-in and the citation, stay with the
+verse. A verse segment with no English keeps the book's words too. The one
+exception is 121's verse shown after the prose that quotes it, whose words
+are already on the card: it shows the muṣḥaf's text. The card's coverage is
+measured after enrichment (useTranslator), so a word that left the card
+would now show. It is measured on the passage's words as the card holds them
+(`arabicForCoverage`, from the review): a verse shown after its prose is
+left out (its words are counted in the prose, and its muṣḥaf text could cut
+the passage's closing words apart, which would read as a card that stopped
+early), and a ḥadīth is measured as the model gave it, since sunnah.com's
+whole text may replace its Arabic.
+
+A word that folds to nothing (a lone «ى» a piece cut from «تعالى» leaves) is
+kept in a segment's place: dropping it was the one word the first version
+of this lost.
+
+Measured with the verse check on the 181 cards: coverage after enrichment is
+no lower than before on every card, and no card's closing words that were
+found before are lost after (it fell on 89 before this commit, where
+a verse's text replaced the words under it); 10 verse segments had a run of
+8 or more words beyond the verse, 110 words, now split off with the note.
+
+Found with 119. Particular to the Gemini path; the owner's cards were not made
+on it. Recorded, not fixed.
+
+A Gemini segment's Arabic is the numbered pieces it names. For a verified
+verse `enrichQuran` replaces that Arabic with the verse. Where Gemini's piece
+numbers take in more than the verse, the other source words are in no
+segment of the card. Measured: 12 right-verse segments in 11 of the 181 cards
+lose 134 source words this way (8 or more each). Coverage is measured before
+enrichment, so these cards still say 100%.
+
+## 123. One ḥadīth printed twice with a word changed here and there is called two (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "123."), checked by H. The owner's
+instruction, 2026-11-28: "A ḥadīth appearing twice in Riyāḍ (e.g. 316 and 370)
+is refused as ambiguous. When all candidates are the same ḥadīth, show it.
+Only stay silent when the candidates genuinely differ."
+
+**The example is not a case of it.** Riyāḍ 316 («من أحق الناس بحسن صحابتي»)
+and 370 («المرء مع من أحب») are two ḥadīth. The card they come from quotes a
+third, «لا تغضب», with an opening in the commentator's own words; the six
+words it shares with each of the two are that opening, «جاء رجل إلى رسول الله
+فقال». Silence is right there, and stays.
+
+**What is real.** Measured over the owner's Riyāḍ sharḥ (book 9260) with the
+app's own modules in Node, each of its 1,654 numbered matn blocks searched
+three ways as a card's segment is (the book's collection, then all ten): the
+whole block, twelve words from the middle of its matn where it has fourteen
+(1,435 blocks), seven words from its first third where it has nine (1,579). 50 searches of 4,668 ended "matches more than one ḥadīth". Read
+one by one, in 19 of them every contender is the same ḥadīth (two of the
+three whole blocks: printed 600, which is Riyāḍ 599 and 608, and printed
+1613, which is Bukhārī's file 1438 and 2881); in 31 the contenders are
+different ḥadīth sharing a sentence (the shahāda, the tahlīl, «ثلاثة لا
+يكلمهم الله», «ليلني منكم أولو الأحلام»).
+
+`sameFamily` (`retrieval/hadithText.ts`) compares four-word windows, ten of
+them sampled, as wholes and (110) as matns. One changed word spoils the four
+windows that hold it, and a ḥadīth printed twice differs by a word every few
+words: Riyāḍ 599 and 608 have 16 of the 20 words of the longer matn in common
+in order and 5 of 10 windows; Bukhārī 1438 and 2881, 29 of 38 and 5 of 10.
+
+**The fix** is a third test, asked last: the longest common subsequence of
+the two matns' words is at least three quarters of the LONGER matn
+(`FAMILY_ALIGNED_SHARE`, `alignedShare`), each matn having at least thirteen
+words past its chain (the floor 110 set). Of the longer, so that a short
+report lying whole inside a long one stays apart.
+
+**Measured, the same 4,668 searches and the 75 ḥadīth segments of the
+harness's 32 cards, before and after:**
+
+| | before | after |
+| --- | --- | --- |
+| ambiguous, all contenders one ḥadīth | 19 | 12 |
+| ambiguous, contenders differ | 31 | 31 |
+| a different ḥadīth chosen, of the choices read (125; 37 were not read) | 10 | 10 |
+
+Seven searches now resolve, each to the block's own ḥadīth (printed 147 twice,
+600, 1185, 1613 three times). What else a join changes was not counted on
+the searches that already chose a ḥadīth: a wider family lets a model's
+citation stand as the reference when it is within ten of any member
+(`enrich.ts`), and adds to the count the sheet shows as «the same matn
+appears N more times in this collection». None of the 31 genuine ambiguities resolved and
+no search that chose a ḥadīth chose another. No card segment changed: the
+five of the owner's that are one ḥadīth refused as two are further apart than
+the line (Riyāḍ 587 and Bukhārī 52 share 0.71 of the longer; Riyāḍ 42 and
+Bukhārī 3021, 0.62; Riyāḍ 8 and Bukhārī 123, 0.33; Bukhārī 2928, 3036 and
+4237, 0.53 to 0.59; Nasāʾī 1307 and 1308, 0.51). They stay silent.
+
+Three quarters is a choice, not a derivation. Of 39 pairs labelled by reading
+the contenders above, the closest two different ḥadīth with thirteen words
+each share 0.50 (Riyāḍ 543 and 997). Across the ten files, a seeded sample of
+4,000 entries gave 13,519 pairs sharing three rare windows of matn; 2,453 are
+one family already, and of those kept apart 125 share 0.70 to 0.75, 97 share
+0.75 to 0.80 and 87 more. Thirty were read, ten from each of those three
+bands: all thirty are one ḥadīth. That is a sample. 0.70 would also resolve
+the owner's card of Riyāḍ 587; the line was not set by it. Every share in
+this entry is a full longest common subsequence computed by the measurement
+script, not the shipped `alignedShare`, which stops at the ratio of the two
+lengths when that is already under the line.
+
+**What the test can join that the others could not.** It needs no run of four words in common: at the floor, two matns of
+thirteen words agreeing on ten of them in order are one family, wherever the
+three others fall. Families are unions, so a third entry within the line of
+two others joins them whatever those two share. And one ḥadīth here means
+the same words: two companions' reports of one sentence are one family, as
+they already were for the window tests, and the one shown is the member the
+matcher prefers (most of the quotation covered, then the book's own
+collection). The sample of thirty was drawn from pairs sharing three rare
+windows; two entries that meet only as holders of a three-to-five-word
+quotation are outside it, and for that search the evidence is the unchanged
+`measure:short-quote` counts alone. "Contenders that differ stay ambiguous"
+is true of the 31 measured, not a guarantee.
+
+**Not put to the owner.** He asked for the outcome. The rule, and three
+quarters as its line, are this session's and are recorded for his answer in
+DECISIONS ("Answered for the reproduction harness, 2026-11-28"), as 110's
+rule was.
+
+The short-quotation search uses the same function. `npm run
+measure:short-quote` after the change: 3 wrong of 1,008 accepted three-word
+phrases, 6 of 1,813 at four words, 3 of 1,864 at five, the counts 110
+recorded.
+
+**Rejected, measured.** Letting an ambiguity among the book's own and the
+cited collections be settled by the wider search (a third entry that agrees
+with both): of three book searches it resolved, two joined different ḥadīth
+(Riyāḍ 349 with 350, and 793 with 1835). Ending an entry's chain at the
+Prophet's first mention wherever it falls (`isnadEnd`), which finds dialogue
+ḥadīth such as Riyāḍ 1357: it named the owner's «لا تغضب» quotation "Part of
+Riyāḍ 316", and 24 searches that were right found nothing.
+
+**The check.** H, 292 expectations (282 before): two printings of one
+invented matn with six of thirty-two words changed are one family and a
+quotation both hold is found with one repetition; nine changed words stay
+apart; a shorter report whose words all lie in the longer one stays apart;
+a different ḥadīth holding the same eleven-word run is still ambiguous. With
+the new test switched off, two of them fail (290/292).
+
+**Not verified.** The tablet's time for the comparison: it is quadratic, is
+asked only of matns within a quarter of each other's length, and was not
+timed there. Any book but the Riyāḍ sharḥ. V was not run on this commit alone;
+it was run on the branch with 123 and 124 both in: 1138/1138.
+
+## 124. A citation with words around it is not read, so its collection is not searched first (2026-11-28, measured)
+
+**Fixed on `claude/repro-harness`** (commit "124."), checked by V. Found
+while answering the owner's item 3 of 2026-11-28 ("Bukhārī/Muslim/Tirmidhī
+references with no English … Find and fix the cause"). It is the one wiring
+fault found; it is not why those segments have no English (the table under
+"Why the segments have no English", below, says why).
+
+**What happened.** `parseHadithReferences` (`retrieval/sunnah.ts`) splits a
+reference on «;», «,» and "and" and reads each part only if the whole part is
+a collection's name and a number. The model writes more than that: «Ṣaḥīḥ
+al-Bukhārī 5671; Ṣaḥīḥ Muslim 2680 (narrated by Anas)» lost Muslim to the
+parenthesis; «cf. al-Bukhārī 2966, Muslim 1742» lost Bukhārī to «cf.»;
+«Ṣaḥīḥ Muslim 2144 (the ḥadīth of Anas …)» named nothing. Measured on the 75
+ḥadīth segments of the harness's 32 cards: 44 carried a citation that was
+not read, 10 of them none at all. What follows from an unread citation: its
+collection is not among those searched first by text; no short quotation is
+looked for near its number; and where nothing is read the card ends «sunnah.com
+requires an API key, which is not set in Settings», which is not why (three
+of the owner's segments, all three citing an imported collection).
+
+**The fix.** A part that is not a bare citation is searched for a known
+collection's name directly before a number (`NAME_THEN_NUMBER`). A range, a
+volume and page, a thousands group and a lettered number still name nothing,
+and a name that ends a person's («Anas ibn Mālik 12») is not a collection.
+Its first version was not as strict as it said: the review found that
+«Ṣaḥīḥ Muslim 32:6180» was read as Muslim 32 (the old parser read nothing
+there), which with a sunnah.com key is fetched and shown unchecked. A
+book-and-ḥadīth pair, two numbers in a row and a count now name nothing as
+well, and a name after a hyphen («ʿAbd al-Malik») is a person's (commit
+"124. Review"). Still read where the old parser read nothing: «Imām Mālik
+12», as the Muwaṭṭaʾ. Only the first citation in a part is read.
+
+Left as it was, and older than 124 (found by the review, by reading): a
+reference is split at its commas before anything is read, so «Ṣaḥīḥ Muslim
+45, ḥadīth 2680» names Muslim 45, a book number, in the bare form as in
+prose. With a key that is fetched unchecked (116); without one the text must
+still agree.
+
+What else a newly read citation does, all of it after the text has agreed:
+within ten of a member of the matched family it stands as the card's
+reference in place of the collection's name; a Riyāḍ or Forty number may
+settle an ambiguity (the owner's answer of 2026-11-22); and an ambiguity
+beside a cited collection that is not imported goes on to the reference
+path. `repro-find` proposes more cards as "cited".
+
+**Measured, the same 75 segments, after 123 and then after this:**
+
+- «لا تتمنوا لقاء العدو», four words, cited «cf. al-Bukhārī 2966, Muslim
+  1742»: found as a short quotation in Bukhārī (the file's 2844, 122 below
+  the cited number) and shown as «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī». It
+  is that ḥadīth.
+- Three segments that the judge did not count as cited now are, and their
+  notes say which imported collection was searched and that nothing matched.
+- One segment is worse off: eighteen words of
+  «من حلف على يمين صبر», cited «Ṣaḥīḥ al-Bukhārī 2416; Ṣaḥīḥ Muslim 138
+  (reference to be verified …)», were «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī»
+  while Muslim went unread, and are now «This text matches more than one
+  ḥadīth (Ṣaḥīḥ Muslim; Ṣaḥīḥ al-Bukhārī)». The two are one ḥadīth, 0.54 of
+  the longer in common, too far apart for 123's line. No English either way.
+- One segment keeps its ḥadīth under another name: Riyāḍ 54, cited with
+  «al-Bukhārī 6094, Muslim 2607» as well, is now «Part of a ḥadīth of Ṣaḥīḥ
+  Muslim», because Muslim's copy holds more of the quoted words and is now
+  searched beside Riyāḍ's.
+- No segment gained or lost English, none was given a different ḥadīth, and
+  the 4,668 searches of book 9260 (123) are unchanged: they cite nothing.
+
+With a sunnah.com key a citation that is now read is also fetched there by
+its number alone (116). The owner has none.
+
+**The check.** V: twenty expectations beside the parser's existing ones
+(1149 in all, run with this commit). Six must name what they cite, four of
+them the model's wordings from the owner's cards; the parser before 124
+(68d97d2) gets all six wrong (run against it). Fourteen must name
+nothing. Eight of the twenty came from the
+review, and the first version of this fix (28a394c) fails 7 of those
+eight (run against that commit's parser).
+
+**Why the segments have no English.** The harness's test profile had all ten
+collections imported (its run prints them), so none of this is missing data.
+After 123 and 124, 29 segments of 20 cards cite one of the nine books by
+number and show no English. Each was searched for in all ten files by loose
+word overlap as well as with the app's matcher, and read:
+
+| cause | segments |
+| --- | --- |
+| The book's words are not the files': a misprint, a slip, one word changed in six or eight, or the commentator's own retelling, abridgement or joining of two pieces | 11 |
+| One ḥadīth in wordings too far apart to be called one, so "matches more than one" (123: 0.33 to 0.71 of the longer) | 6 |
+| A short quotation whose cited number cannot be used: Muslim's file follows no offset, Tirmidhī's runs seventy ahead (127) | 4 |
+| Not in any of the ten files in those words | 3 |
+| Under three words or twelve letters | 2 |
+| A dialogue ḥadīth («قال … قال») read as chain of narrators (125) | 2 |
+| The book's verse references inside the quotation (126) | 1 |
+
+None of the 26 that are in the files is a whole ḥadīth: each is a quotation
+of part of one, and a part shows no English by the owner's rule (115), so
+finding them would change the note and not the English. The "ḥadīth at and
+around number N are different ones" note is true each time, and in none of
+those is the number the obstacle: the quotation does not agree with the
+entry at the ḥadīth's true position either, the two pieces of the dialogue
+ḥadīth excepted. Case by case: `explained` in the owner's `cases.json`.
+
+**Not verified.** P and Q were not run: no request and no card in their
+scenarios carries such a reference (by reading their fixtures' references,
+not by running). The tablet: nothing to see but the notes.
+
+## 125. A quotation that opens with a narrative formula is given a different ḥadīth (2026-11-28, measured)
+
+Found by 123's measurement. Older than this branch. **Recorded, not fixed.**
+
+Of the 4,668 searches of the owner's Riyāḍ sharḥ described in 123, the text
+search chose a ḥadīth 3,459 times. For the 1,600 blocks whose own Riyāḍ entry
+is known (the printed number, or one within ten of it, agrees with the
+block's text), every choice outside that entry's family was read, 32 in all:
+21 are the block's ḥadīth in another collection or under another Riyāḍ
+number, and **10 are a different ḥadīth** (one whole block, five of the
+twelve-word excerpts, four of the seven-word ones). One more names the right
+report under a longer entry that quotes it as «وفي رواية» (printed 956, given
+Riyāḍ 21). The 37 choices made for the other 54 blocks were not read. 123
+and 124 change none of the ten.
+
+The whole block: printed 581 («كنت نهيتكم عن زيارة القبور فزوروها», which the
+sharḥ misprints by a letter) is given Jāmiʿ at-Tirmidhī's ḥadīth of the same
+companion on the meat of sacrifices, which opens with the same words («قال
+رسول الله كنت نهيتكم عن»). Run as a card's segment it comes back «Part of a
+ḥadīth of Jāmiʿ at-Tirmidhī», with no English, also when the reference given
+is `riyadussalihin:581`. Whatever is later shown for the ḥadīth a part
+belongs to is shown for the wrong one here.
+
+What the ten share. The words that matched are an opening such as «قال رسول
+الله من توضأ فأحسن الوضوء», «أن رجلا قال يا رسول الله إن», «سمعت رسول الله
+يقول ما من عبد», or a sentence two ḥadīth hold («ما لا عين رأت ولا أذن
+سمعت»), while the block's own entry was refused or scored lower for one of
+three reasons:
+
+- `isnadEnd` reads the block's own entry long, so under six words of the
+  quotation count as matn there (`MIN_MATN_WORDS`), and reads the rival
+  short. It returns 0 for an entry that opens «وعنه» or with an ordinal
+  («الثاني عشر: عنه»), which `CHAIN_OPENERS` does not hold, so the rival's
+  «قال رسول الله» counts as matn.
+- The dataset's own entry is damaged: Riyāḍ's file repeats «صلي الله عليه
+  وسلمي الله عليه وسلم» inside some entries (901, 913, 956 among them), or
+  fuses two words («مالم», «مالا»), and the windows there are lost.
+- The sharḥ's wording of the block matches a neighbour's on those words
+  (printed 1211 and Riyāḍ 1212).
+
+The owner's card of «لا تغضب» (123) is the same thing ending in silence
+instead: its opening matched two ḥadīth, so it was called ambiguous between
+two that are both wrong.
+
+The excerpts are this measurement's (a slice from the middle of a matn can
+start inside «صلى الله عليه وسلم» or take in the «قال رسول الله» before it);
+a model's segment is cut at the ḥadīth's edges, so the rate on cards is not
+measured by them. The whole block is the app's own input.
+
+Tried and rejected for 123: ending the chain at the Prophet's first mention
+made this worse. A fix would have to make the opening formula count as
+neither chain nor proof (the words up to and including «قال رسول الله …
+يقول» / «يا رسول الله» at the head of a matn), and be measured the same way.
+
+## 126. A verse reference printed inside a quoted ḥadīth keeps it from being found (2026-11-28, measured)
+
+Found with 124. **Recorded, not fixed**; a rule was measured and is ready.
+
+A sharḥ prints the sūra and number after a verse quoted inside a ḥadīth,
+«(الصافات: ٨٩)». The words are the book's, not the ḥadīth's, and each one
+breaks four windows. One of the owner's segments (27 words of «لم يكذب
+إبراهيم إلا ثلاث كذبات», two such references and a closing «الحديث») is not
+found for that reason alone.
+
+Measured (the rule in a copy of `src`, 2026-11-28): trying the quotation
+again with every parenthesis that holds a name, a colon and a number of up
+to three digits left out, after the passes `queryPasses` makes now and only
+when they found no candidate, finds that segment in Bukhārī (the file's
+3220; «Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī»). It changed no other of the 75
+card segments and none of the 4,668 searches of book 9260. Not committed:
+one segment, and a pass more for every quotation that finds nothing.
+
+## 127. Tirmidhī's file runs seventy ahead of the printed numbers, and a short quotation is looked for only ten either side (2026-11-28, measured)
+
+Found with 124. **Recorded, not fixed: it needs the owner's answer.** Only
+Bukhārī has a wider window (`citedNumberWindow` in `retrieval/hadithJson.ts`,
+whose comment gives the reason: only its drift was measured; the owner's
+answers Q1 and Q13 of `docs/plans/hadith-short-quote.md`).
+
+Four of the owner's segments cite Jāmiʿ at-Tirmidhī by number and quote a
+ḥadīth the file has. The cited numbers are 2396, 2403, 2518 and 2621; the
+entries that hold those ḥadīth are 2466, 2473, 2588 and 2691. Seventy ahead each
+time. The file has 4,053 entries against 3,956 printed numbers, so the gap
+is 0 at the start and 97 at the end (the ends are inferred from the counts,
+not measured). `citedWindowFor` gives Tirmidhī ten either side, so «العهد
+الذي بيننا وبينهم الصلاة», cited 2621 and in the file's 2691 only, ends «No
+ḥadīth of the imported Jāmiʿ at-Tirmidhī near number 2621 contains these
+words».
+
+Measured (a copy of `src` with `citedNumberWindow: { behind: 10, ahead: 100 }`
+for Tirmidhī): that segment becomes «Part of a ḥadīth of Jāmiʿ at-Tirmidhī»;
+nothing else changes on the 75 segments. The window only refuses: the words
+must already lie in one family of the whole collection.
+
+The other collections, from the same cards (cited number, then the file's):
+Bukhārī 52→52, 283→282, 335→331, 2079→2004, 2966→2844, 3053→2928, 3346→3208,
+3603→3451, 3653→3497, 5671→5457, 6114→5882, behind by more as the book goes
+on, as `citedNumberWindow` already allows; Abū Dāwūd 4031→4032, 4950→4952;
+Muslim 140→358, 1532→3820, 1599→4056, 1742→4501, 1767→4553, 1843→4733,
+2132→5532, 2607→6567, 2680→6740: the file's position is about two and a half
+times the printed number, which no window can follow. So a short quotation
+cited from Muslim alone is confirmed by its number only among the first few
+ḥadīth, where the two numberings are still within ten; past that such a
+segment is found only if its words are also in a collection whose numbers
+can be used. The numbers are the model's recollection of the printed ones, each
+confirmed by the words being in that entry.
+
+## 128. The whole ḥadīth's verified English is not reachable from a part of it (2026-11-28, the owner's request)
+
+**Added 2026-11-28** (commit "128." on `claude/repro-harness`). Not a defect
+found: a request that follows from 115, recorded here in 115's form because
+it changes what a card stores and shows.
+
+The owner's words: "For a quoted ḥadīth fragment you now show the Arabic plus
+a note instead of English. Add the whole ḥadīth's English behind a "show the
+full ḥadīth" toggle on that segment, so the verified translation is one tap
+away."
+
+**What is shown.** A segment that holds part of a verified ḥadīth is, closed,
+exactly what 115 made it: the book's Arabic, its reference, the note «Part of
+…», no English. Under the note there is now one button, **Show the full
+ḥadīth**, the width of the segment and 44 px high (the selection rail's
+button height; the card's own footer buttons are smaller), with nothing on
+hover. Tapped, its label becomes **Hide the full ḥadīth** and under it
+stand:
+
+- a heading, «The whole of Riyāḍ aṣ-Ṣāliḥīn 60» or «The whole of a ḥadīth of
+  Ṣaḥīḥ al-Bukhārī» (`wholeHadithLabel` over the segment's `partOf`, the
+  name `hadithNameForPart` gave the note);
+- whose English it is, as the chip on a whole ḥadīth says it: «sunnah.com
+  (via hadith-json)» (`HADITH_JSON_ATTRIBUTION`), or «sunnah.com» for a
+  record cached from there;
+- the sentence «This is the ḥadīth the quoted words were found in, in its
+  published English. It is not a translation of the quoted words alone.»
+  (`WHOLE_HADITH_FOUND_IN`);
+- the whole ḥadīth's English.
+
+Only the English. The whole ḥadīth's Arabic is neither shown nor stored: the
+Arabic above stays the words the book prints, the English reads as a whole
+without it (narrator line and text, as `composeEnglish` joins them), a tap on
+the ḥadīth in the page already shows the whole of it in both languages, and
+the dataset's Arabic, chain included, would about double what each such
+segment adds to a card. Open for the owner.
+
+**The number.** The order for this work asked for the whole ḥadīth to be
+labelled with its collection and number. The number is there where it may be
+cited: Riyāḍ and the Forty, and a sunnah.com record's own. For the other
+eight collections the heading names the collection alone, as the note does,
+because the dataset's position is not the printed number and the app never
+prints it as one (127: Tirmidhī's file runs seventy ahead, Muslim's position
+is about two and a half times the printed number). Where the model's
+citation stood, it is still in the segment's own heading above («Ṣaḥīḥ
+al-Bukhārī 5»).
+
+**The hazard, stated and not fixed: 125.** The text search sometimes names a
+part after a different ḥadīth: the owner's sharḥ block printed 581 comes back
+«Part of a ḥadīth of Jāmiʿ at-Tirmidhī», another ḥadīth of the same companion
+that opens with the same words. Until now that cost a wrong name in a note.
+Behind the toggle it is that other ḥadīth's whole English, one tap away,
+attributed to sunnah.com. This change does nothing to make the search right.
+What it does is word the label so that it claims only what is true: which
+ḥadīth is shown, that it is the ḥadīth the quoted words were found in, and
+that it is not a translation of them. No warning that the ḥadīth may be the
+wrong one was added; that is open for the owner, as is fixing 125 itself.
+The 116 routes are the other side of the same uncertainty: a part is a part
+by the measures 115 set, and where those call a part whole there is no
+toggle because the English is already shown.
+
+**What is stored.** One new optional field of `TranslatedSegment`
+(`types/entities.ts`):
+
+```ts
+wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
+```
+
+Set beside `partOf` and nowhere else:
+
+- **The card path** (`partOfHadith` in `retrieval/enrich.ts`), at its three
+  places: a text match (`composeEnglish(entry)` of the matched entry), a
+  short quotation (the same, of the entry found), three words at the cited
+  number (`findLocalHadith`'s English). Always `source: 'hadith-json'`. The
+  function sets the field outright, to that English or to nothing, so no
+  value a segment arrived with survives.
+- **On device** (`pushEntity` in `translation/offline/segmentSelection.ts`):
+  the verified English of the whole ḥadīth is already in hand there (the
+  `VerifiedHadith` the cut would have shown under the whole of it), so the
+  part keeps it, with `verified.source`, or `'sunnah.com'` for a cached
+  record. No lookup was added, and `useTranslator.ts` is unchanged.
+
+**Only verified English.** Where the ḥadīth has no English nothing is
+stored and no button is drawn. On the card path that case never becomes a
+part at all: each of the three routes gives up before `partOfHadith` when
+`composeEnglish` is empty, as before this change (H asserts all three). On
+device the cut guards it itself. A model cannot supply the field: a model's
+segment is built field by field by `coerceSegment` (`parseSegments.ts`),
+which knows no such field, and the only caller of `enrichSegments`
+(`useTranslator.ts`) passes it that output. The card draws the button only
+on a segment with `partOf` and no English of its own. Nothing here reaches a
+model and no provider request changed (Q unchanged).
+
+**Read, not run** (the storage questions the order asked):
+
+- **The translation cache key** does not change. `cacheKeyFor`
+  (`translation/prompt.ts`) hashes the selection's block ids and offsets,
+  the profile's id and version, the glossary hash, the provider and the
+  model; no segment is in it, and no prompt, profile version, provider or
+  model string changed. P's own assertion that importing a collection leaves
+  a card's key alone still passes.
+- **No schema change, no `DB_VERSION` bump.** It is a field of a stored
+  card's segment, like `partOf`.
+- **The work backup carries it.** `exportWork` (`idbBackup.ts`) reads each
+  store's rows whole with `getAll` and `importWork` puts them back whole;
+  neither names a segment's fields.
+- **The whole-tablet transfer carries it**: it copies every store's rows
+  raw (`idbTransfer.ts`).
+- **The per-book transfer has no cards in it** (`library/transfer.ts`: "Book
+  content only"), so there is nothing to carry or drop.
+- **An encrypted shared chapter carries it.** `buildBundle` takes `costUsd`,
+  `usage` and `rawResponse` off a card (`withoutTelemetry`) and nothing off
+  its segments, and `isShareBundle` checks the lists' presence, not their
+  fields. So a visitor to a shared chapter has the button too, and the
+  bundle is larger by the whole ḥadīth's English for each part (as it
+  already is by it for each whole ḥadīth).
+- **No whitelist of segment fields** was found in `src/share`, `src/library`
+  or `platform/storage` (searched for `segments`, `uncertainTerms`,
+  `.english`: no match).
+- **An older build** that reads such a card ignores the field: a build with
+  115 shows the part as it did, without the button; one older than 115 shows
+  "Translation unavailable" above the note, as 115 recorded. Either keeps
+  the field when it writes the card back (a collapse, say: `{ ...card,
+  collapsed }`).
+- **Cards made before this have no button** until they are retranslated.
+  Nothing rewrites stored cards.
+
+**Decided here, not said by the owner** (also in DECISIONS, "Answered for the
+reproduction harness, 2026-11-28"):
+
+- **It is not the segment's English.** `english` stays empty. The panel's
+  filter (`filterCards`) reads `english` alone, so a card is still not found
+  by words it shows only when opened; "Copy English" copies the card's own
+  English and leaves the whole ḥadīth out, open or closed. No reason was
+  found to do otherwise: 115 took these words out of both by emptying
+  `english`, and what the filter and the copy are for is the card's
+  rendering of the passage.
+- **Popover or sheet is chosen as before.** A card opened from a margin
+  marker is a popover or the bottom sheet by the length of its own text
+  (`CardPopover`), and the hidden English is not counted, so a card opens as
+  it did.
+- **Opening it in a popover.** The card grows, and a popover that can then
+  show under half of its content becomes the bottom sheet (47), which draws
+  the card afresh (84). So whether a segment's whole ḥadīth is open is kept
+  by the card for a card in the panel, and by `CardPopover`, above its
+  `AnchoredPanel`, for a card in a popover. Kept inside the card there, the
+  sheet came up with the ḥadīth closed again at the tap that opened it
+  (measured: R's new check fails that way with the state moved back).
+- **Open or closed is not stored.** A card drawn afresh is closed: after a
+  reload, and after turning the tablet (the panel beside the text and the
+  bottom sheet are different trees; seen when the screenshots were taken,
+  where the button had to be tapped again at each size).
+- **The button's tap is not a tap on the card.** A tap anywhere else on a
+  card in the panel brings its text to the middle of the screen; opening
+  the whole ḥadīth does not move the reader (as "Translate the rest" does
+  not).
+
+**The checks.**
+
+- **H** (`npm run verify:hadith-text`): 307 expectations (292 before), all
+  synthetic. The field is present with the matched entry's English and
+  `hadith-json` on each card route (by text, citable and not; a short
+  quotation; three words at the cited number) and the segment's own English
+  still empty; absent on a whole ḥadīth; absent, with no part made, where
+  the entry has no English, on each of the three routes; on device, present
+  from a sunnah.com record (attributed to sunnah.com) and from the dataset,
+  for a part selected and for an entity that is itself a part, absent for
+  the whole and where the English is empty, and never offered to the model;
+  the heading for a citable and a non-citable collection (no digit in the
+  second); the found-in sentence pinned word for word. Against the parent's
+  `enrich.ts` and `segmentSelection.ts` (put back in the working tree, with
+  the two new exports the check imports appended as functions nothing calls)
+  6 of the 15 new ones fail, 301/307: the six that assert the field is
+  there.
+- **V** (`npm run verify`): 1141/1141 (1138 before). The "owner's tablet
+  case" asserts the field with the entry's English and the segment's own
+  English empty; the same three words where the entry has no English keep
+  nothing; and `filterCards` does not find the card by the kept English.
+- **P** (`npm run verify:translate`): one new scenario for each provider,
+  `sharh-gemini-whole-hadith` and `sharh-anthropic-whole-hadith`, on the
+  part-by-text card. Asserted on every run: the stored segment keeps the
+  invented entry's English in `wholeHadith` and none in `english`; closed,
+  the card shows none of it, the part note, no "Translation unavailable",
+  and a button at least 44 px high that says it is closed; opened, the
+  heading (the collection's name alone), the sentence, the attribution and
+  that English; closed again, as before; the taps change no stored card and
+  send no request. The record holds the screen closed, opened and closed.
+- **R** (`npm run verify:reader`): one new scenario at 960×600, three
+  checks, on a card with part of a ḥadīth and sixty placeholder sentences
+  behind the toggle. In the panel, with the reader at the top of the book:
+  the tap opens the ḥadīth there and leaves the reader where it was (a tap
+  elsewhere on a card brings its text to the middle; with the button's
+  `stopPropagation` taken out the reader went from 0 to 87,986 px and the
+  check fails). Then from its margin marker with the panel hidden and the
+  marker at the middle of the screen: it opens as a popover with the ḥadīth
+  closed behind a 44 px button, and the tap that opens it, which makes the
+  popover the bottom sheet, leaves it open (with the state kept inside the
+  card the sheet comes up closed and the check fails).
+
+**Re-recorded** with `-- --write` in this commit (LANES rule 4), P only
+(`docs/refactor/phase5/translate.json`): 57 scenarios (55 before), 55
+requests as before; 45 scenarios are byte-identical and no request changed.
+
+- `sharh-gemini-short-quote`, `sharh-anthropic-short-quote`,
+  `sharh-gemini-part-by-text`, `sharh-anthropic-part-by-text`: the card's
+  part segment gains `wholeHadith`, and the screen gains the button's label
+  under the part note.
+- `sharh-*-short-quote-ambiguous`, `sharh-*-imported-miss`, `sharh-*-tap`
+  (six): only because each records every card made so far and the panel
+  that lists them, the cards above among them.
+- `sharh-gemini-whole-hadith`, `sharh-anthropic-whole-hadith`: new.
+
+Q, D and U were not re-recorded. Q passes against its record as it stands
+(no request changed), and so does D (no store, row shape the check writes,
+or storage method changed).
+
+**The other gates, on the owner's PC** (2026-11-28/29): typecheck and build
+exit 0; `npm run layers -- --check`: no cycle, the eleven rules hold; R
+90/90 (the three new checks; 87 before is this entry's arithmetic, the
+parent was not run); S 51/51, untouched. R's report: landscape 240,000 px
+in 33.3 s, 1,905 nodes, 0 long tasks; portrait 175,722 px in 24.4 s, 1,904
+nodes, 0 long tasks (PROGRESS's last, made in the container: 240,000 px in
+33.4 s and 175,800 px in 24.5 s, the same node counts, 0 long tasks; that
+run has no card in it).
+
+**U, compared with the parent.** U never reports PASS on this PC (98). Run
+twice, once with the parent's six `src` files in the working tree and once
+with this change's, each dumped with `VERIFY_OUT`: both match the manifest
+on 175 of 358 files, and the two lists of files that differ are the same
+(the 123 screenshots; the six HTML captures 98 names, the Retranslate menu
+and Settings' two Offline translation captures at both sizes; 54
+screenshots the manifest does not hold). Compared with each other
+(`--compare`), the two dumps are identical, 358 of 358 files, screenshots
+included. So no capture changed because of this: U seeds no card with part
+of a ḥadīth, and a card without one renders the markup it did.
+
+**On the owner's data** (the harness's three free `enrich` cases, no
+provider call, 0 requests; counted, not read): the five part segments of
+his three cards each keep the whole ḥadīth's English now, of 32, 65, 361,
+361 and 140 words, the counts in 115's table, all `hadith-json`; their own
+English is empty; four are named with a number (Riyāḍ) and one without
+(Bukhārī); no segment that is not a part carries the field. The cases pass
+and fail as 115 recorded (one passes, two fail `citedHasEnglish` on a
+segment that is not a part).
+
+**Screenshots** (synthetic books only) are made by `P_SCREENSHOTS=<dir> npm
+run verify:translate -- --out <file>`: the card closed and open, for each
+provider, at 960×600 and 600×960 in each size's own layout and, with
+Settings' panel position forced, in the other one (the bottom sheet at
+960×600, the panel beside the text at 600×960, where it is 300 px wide);
+and by `SCREENSHOT_DIR=<dir> npm run verify:reader`: the popover become the
+sheet with the ḥadīth open.
+
+**Not verified.**
+
+- **The tablet, above all.** Nothing here ran on it. How the button and the
+  opened English read there in both layouts with the real fonts; whether a
+  finger finds the button and a real touch does not also move the reader
+  (R asserts it for Playwright's tap); Chrome and the DuckDuckGo WebView; a
+  long ḥadīth (361 words) inside the side panel and inside the bottom
+  sheet, which scroll.
+- **An on-device card.** P has no on-device model, so no on-device card is
+  ever drawn in a check: H runs the cut that makes the segment, and the
+  card component is the one P draws for a cloud card. The hook between them
+  (`useTranslator`) is unchanged.
+- **A cached sunnah.com record's attribution** («sunnah.com») is asserted
+  on the segment (H) and never drawn in a check. The owner has no sunnah.com
+  key, so the case does not arise for him.
+- **A shared chapter, a work backup and a whole-tablet transfer** carrying
+  the field: by reading only. D writes no such card.
+- **A citable collection's heading on a card** («The whole of Riyāḍ
+  aṣ-Ṣāliḥīn 60»): asserted as a string (H), drawn in no check (P's
+  synthetic collection is Bukhārī).
+- **Whether the ḥadīth shown is the right one.** Not measured here at all:
+  125 stands.
+- **R's count before this change** (87) was not measured, and R was not
+  run in the container, where its record numbers were made.
+
+## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured)
+
+Found while measuring 119–122. Recorded, not fixed.
+
+`quranFold` (lib/arabic.ts, from quran/quranIndex.ts since 119) deletes the
+seated letters ئ and ؤ and the combining hamza U+0654, so that the sharḥ's
+«ٱلسَّيِّئَاتِ» and the muṣḥaf's tatweel-seated «ٱلسَّيِّـَٔاتِ» agree. But
+the bundled muṣḥaf (public/quran/uthmani.json) has no precomposed ئ or ؤ at
+all: it writes the seat as its own letter followed by U+0654 (ي, و or ى, often
+with a vowel mark between), 642 times in 558 āyāt. The fold deletes the mark
+and keeps the seat, while the sharḥ's ئ is deleted whole: «السرائر» folds to
+«لسرر» in the book and «لسرير» in the muṣḥaf (86:9), «سيئة» to «سيه» against
+«سييه». A quotation's run stops at such a word.
+
+Measured over the selections of the comparison's 181 cards: with the
+muṣḥaf's seats recomposed before the index is built, 52 of the 382 detected
+verses there come out new or different (longer runs, two runs joined, a
+verse found that was not: 42:40 «وجزاء سيئة سيئة مثلها», 16:60, 4:93).
+119's check is not much hurt by it (a cluster survives one unmatched word),
+but detection is. A fix would delete the seat letter with its U+0654 in the
+fold, on both sides, and would change which verses every book has detected,
+so stored entities would need rebuilding (Settings' Re-detect) to show it.
+
+## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured)
+
+Found while measuring 119–122. Recorded, not fixed; 120 keeps it off the
+card.
+
+Detection runs the folded quotation on into the folded corpus as far as the
+letters agree, and the corpus runs one āyah into the next with no space.
+When the next āyah begins with the letter that follows the quotation in the
+book — usually the «ل» of the citation «(الإخلاص: …)» or «(الشورى: …)», the
+article folded to «ل» — the run takes one letter of the next āyah, and the
+entity is a range: «112:1-112:3» for 112:1–2 cited as «(الإخلاص: ١، ٢)» (check
+V has it), «42:11-42:12» for 42:11. Of 50 detected ranges in the
+comparison's selections, 26 reach their first or last āyah by three folded
+letters or fewer.
+
+The model is then told the range among «the references already identified»,
+and the verse sheet a tap opens shows it. On a card, 120 shows only the
+verses whose words are under the segment (at least two of them), which
+dropped 26 verses in 23 segments of the 181 cards, these and a model's
+ranges wider than its quotation together. A fix would round a
+run's end down to a whole word of the muṣḥaf, as its start is.
+
+## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
+
+Found while measuring 114. Recorded, not fixed.
+
+`usageOf` in `scripts/repro.mjs` takes a Claude request's input and cache
+counts from `message_start` and only the output count from `message_delta`.
+On a reply that used the server's web search the input count in
+`message_delta` is far larger: the search results the model read are input
+too. In the four `explain-again` runs the research pass's `message_start`
+says 8,283 input tokens each time and its `message_delta` 49,572, 101,261,
+93,741 and 71,684. So the harness's per-request cost, its summary and the
+"Cost of this run" line understate any request with a search in it: the live
+run of 114 is 0.0912 USD by the harness and 0.218 by the final counts at
+`PRICES`, which is what the app's own card shows (the SDK's `finalMessage`
+carries the final usage, and `addUsage` reads that). A request with no
+server tool reports the same count in both events (the structuring passes
+here), so translation without web lookup is priced right, 113's live run
+among them. That the final count is what the account is billed is inferred
+from the API's usage fields, not checked against the Console. A fix would
+read the input and cache counts from `message_delta` where it has them, as
+the output count already is.

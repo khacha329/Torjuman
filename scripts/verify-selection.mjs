@@ -46,14 +46,36 @@ function check(label, actual, expected) {
   );
 }
 
+// One block names a person with the honorific after the name, as this kind of
+// book does and as a touch selection usually takes it: three words of name,
+// three of honorific. The rail offers Biography for up to five words
+// (NAME_MAX_WORDS) and counted the honorific among them, so the commonest way
+// a name is written was a word too long to look up (FOUND_ISSUES 108).
+const NAME_BLOCK = 11;
+const NAME = 'عمر بن الخطاب';
+const HONORIFIC = 'رضي الله عنه';
+
 /** Distinct Arabic per block, long enough that each one wraps over lines. */
 function textOf(index) {
-  return (
+  const text =
     `الفقرة ${index}: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى، ` +
-    `فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله — نهاية ${index}.`
-  );
+    `فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله — نهاية ${index}.`;
+  return index === NAME_BLOCK ? `${text} رواه ${NAME} ${HONORIFIC} في خطبته.` : text;
 }
 const blockId = (index) => `${BOOK}:p1:${index}`;
+
+// One block carries marked text: an entity, as a detected verse, ḥadīth or
+// name is. BlockText renders an entity in a span of its own with
+// role="button", and index.css made every [role='button'] unselectable, so
+// the browser left those words out of Selection.toString() — which is where a
+// selection inside one block takes its text (readSelection). Found on the
+// owner's book by the reproduction harness (FOUND_ISSUES 107): a marked name
+// selected for Biography gave the rail nothing to show, and a name selected
+// with «رضي الله عنه» after it was looked up as «رضي الله عنه» alone.
+const MARKED_BLOCK = 9;
+const MARKED_WORDS = 'الأعمال بالنيات';
+const MARKED_START = textOf(MARKED_BLOCK).indexOf(MARKED_WORDS);
+const MARKED_END = MARKED_START + MARKED_WORDS.length;
 
 /** What a selection from (start, offset) to (end, offset) must yield. */
 function expectedText(start, startOffset, end, endOffset) {
@@ -66,7 +88,7 @@ function expectedText(start, startOffset, end, endOffset) {
 
 async function seed(page) {
   await page.evaluate(
-    async ({ book, count, texts }) => {
+    async ({ book, count, texts, marked }) => {
       const db = await new Promise((resolve, reject) => {
         const request = indexedDB.open('shamela-reader');
         request.onsuccess = () => resolve(request.result);
@@ -83,7 +105,12 @@ async function seed(page) {
         id: book, shamelaId: 424242, title: 'كتاب الاختبار', author: '', publisher: '', edition: '',
         volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 1,
         importStatus: 'complete', totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null,
+        // The size of the name index the entities were built against: none is
+        // imported here, so 0 says they are current and the reader keeps the
+        // one written below instead of detecting afresh (as checks U and P do).
+        nameIndexSize: 0,
       }]);
+      await put('entities', [marked]);
       await put('pages', [{ id: `${book}:p1`, bookId: book, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 }]);
       await put('blocks', Array.from({ length: count }, (_, i) => ({
         id: `${book}:p1:${i}`, bookId: book, pageId: `${book}:p1`, order: i, type: 'body',
@@ -92,7 +119,14 @@ async function seed(page) {
       })));
       db.close();
     },
-    { book: BOOK, count: BLOCKS, texts: Array.from({ length: BLOCKS }, (_, i) => textOf(i)) },
+    {
+      book: BOOK, count: BLOCKS, texts: Array.from({ length: BLOCKS }, (_, i) => textOf(i)),
+      marked: {
+        id: 'entity-marked', bookId: BOOK, startBlockId: blockId(MARKED_BLOCK), startOffset: MARKED_START,
+        endBlockId: blockId(MARKED_BLOCK), endOffset: MARKED_END, type: 'person', reference: MARKED_WORDS,
+        label: MARKED_WORDS, matchQuality: 'exact', detectedAt: 1,
+      },
+    },
   );
 }
 
@@ -363,6 +397,37 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await select(page, blockId(7), 3, blockId(7), 20);
   const single = await translateAndRead(page);
   check('a selection inside one block reads as before', single?.sourceText ?? null, expectedText(7, 3, 7, 20));
+
+  // ---- marked text is part of a selection ---------------------------------
+  check('the marked words are rendered as marked text',
+    await page.locator(`[data-block-id="${blockId(MARKED_BLOCK)}"] [data-entity-id="entity-marked"]`).textContent().catch(() => null),
+    MARKED_WORDS);
+  await clearCards(page);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await select(page, blockId(MARKED_BLOCK), MARKED_START - 6, blockId(MARKED_BLOCK), MARKED_END + 8);
+  const across = await translateAndRead(page);
+  check('a selection across marked text keeps its words', across?.sourceText ?? null,
+    expectedText(MARKED_BLOCK, MARKED_START - 6, MARKED_BLOCK, MARKED_END + 8));
+
+  await clearCards(page);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await select(page, blockId(MARKED_BLOCK), MARKED_START, blockId(MARKED_BLOCK), MARKED_END);
+  const only = await translateAndRead(page);
+  check('a selection of marked text alone brings the rail up, with those words', only?.sourceText ?? null, MARKED_WORDS);
+
+  // ---- a name is offered Biography with its honorific attached -------------
+  const offersBiography = async (phrase) => {
+    const at = textOf(NAME_BLOCK).indexOf(phrase);
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await select(page, blockId(NAME_BLOCK), at, blockId(NAME_BLOCK), at + phrase.length);
+    await page.waitForTimeout(300); // the rail follows a debounced selectionchange
+    return (await page.getByRole('button', { name: /^Biography/ }).count()) === 1;
+  };
+  check('the rail offers Biography for a name', await offersBiography(NAME), true);
+  check('  and for the name with its honorific, six words in all', await offersBiography(`${NAME} ${HONORIFIC}`), true);
+  check('  but not for the honorific alone', await offersBiography(HONORIFIC), false);
+  check('  nor for six words that are not a name', await offersBiography('وإنما لكل امرئ ما نوى، فمن'), false);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
 
   await context.close();
 }

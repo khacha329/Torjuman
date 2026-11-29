@@ -179,6 +179,18 @@ const TAKHRIJ = new RegExp(
   'u',
 );
 
+/**
+ * The text before its takhrīj tail, the isnād left on. For measuring a
+ * dataset entry's matn (hadithShortQuote.ts, `shareOfMatnByCount`): the
+ * entry's chain is measured there by `isnadEnd`, which reads the dataset's
+ * chains, while ISNAD_CLOSER above reads a book's. It cuts at the first
+ * formula anywhere in the text, as `stripApparatus` does, not only at a
+ * closing one.
+ */
+export function stripTakhrij(text: string): string {
+  return text.replace(TAKHRIJ, '').trim();
+}
+
 export function stripApparatus(matn: string): string {
   let text = matn.replace(ENTRY_NUMBER, '');
 

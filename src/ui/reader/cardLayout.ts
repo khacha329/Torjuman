@@ -190,7 +190,15 @@ export function scopeContaining<T extends CardBase>(
   return 'all';
 }
 
-/** Free-text filter over the source Arabic and the translated English. */
+/**
+ * Free-text filter over the source Arabic and the translated English.
+ *
+ * The English is each segment's own. The whole ḥadīth kept behind a part's
+ * "Show the full ḥadīth" toggle (`wholeHadith`) is not searched: the card
+ * does not show it until it is opened, and since 115 a card is not found by
+ * words of an English it does not show. Open for the owner (FOUND_ISSUES
+ * 128).
+ */
 export function filterCards<T extends CardBase & { sourceText?: string; segments?: { english: string }[] }>(
   cards: T[],
   query: string,

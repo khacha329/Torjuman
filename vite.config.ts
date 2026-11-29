@@ -267,6 +267,18 @@ export default defineConfig({
     }),
   ],
   server: {
+    fs: {
+      // The dev server serves any file under the project root that this list
+      // does not name, and `npm run dev` is `vite --host`: the whole LAN can
+      // ask. local-data/ holds what the reproduction harness reads on the
+      // owner's PC, keys.json with his real provider keys among it, so
+      // without the last entry http://<this PC>:5173/local-data/keys.json
+      // answered anyone on the network (FOUND_ISSUES 111; measured with a
+      // probe file, by the review of the harness). Setting `deny` replaces
+      // Vite's own list rather than adding to it, so the first four entries
+      // are that list, as Vite 7.3.6 has it; keep them when Vite is upgraded.
+      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/local-data/**'],
+    },
     proxy: {
       '/shamela': {
         target: 'https://shamela.ws',

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ProviderId, TranslationCard } from '../../types';
-import { TranslationCardView } from './TranslationCardView';
+import { TranslationCardView, type WholeHadithOpen } from './TranslationCardView';
 import { AnchoredPanel } from './AnchoredPanel';
 import type { CardMarker } from './cardLayout';
 
@@ -58,6 +58,28 @@ export function CardPopover({
     shown.length === 1 ? (shown[0]?.id ?? null) : null,
   );
 
+  // Which "Show the full ḥadīth" toggles are open, by card and segment. Kept
+  // here, above the AnchoredPanel, and not inside the card: opening one makes
+  // the card longer, and a popover that can then show under half its content
+  // becomes the bottom sheet, which remounts the card (FOUND_ISSUES 84). Kept
+  // in the card, the state would be lost at the tap that set it and the sheet
+  // would come up with the ḥadīth closed (FOUND_ISSUES 128).
+  const [openWhole, setOpenWhole] = useState<ReadonlySet<string>>(() => new Set());
+  const wholeHadithOpenFor = (cardId: string): WholeHadithOpen => ({
+    isOpen: (segment) => openWhole.has(`${cardId}|${segment}`),
+    toggle: (segment) =>
+      setOpenWhole((was) => {
+        const next = new Set(was);
+        const key = `${cardId}|${segment}`;
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+  });
+
+  // The length that chooses popover or sheet is the card's own text: the
+  // whole ḥadīth behind a part's toggle is not counted while it is closed,
+  // so a card opens as it did before the toggle existed. Opened in a popover
+  // it is placed again like any content that grows (FOUND_ISSUES 47).
   const contentLength = shown.reduce(
     (total, card) =>
       total +
@@ -101,6 +123,7 @@ export function CardPopover({
               if (shown.length === 1) onClose();
             }}
             onAddGlossaryTerm={onAddGlossaryTerm}
+            wholeHadithOpen={wholeHadithOpenFor(card.id)}
           />
         ))}
       </div>

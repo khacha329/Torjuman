@@ -1,8 +1,8 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { HadithRecord, TranslatedSegment } from '../types';
+import type { HadithRecord, PlacedVerse, TranslatedSegment } from '../types';
 import { renderTakhrij } from '../lib/takhrij';
-import { fetchVerse, type QuranLookupOptions } from './quran';
+import { fetchVerse, verseKeysOf, type QuranLookupOptions } from './quran';
 import { recordRetrieval } from '../services/retrievalLog';
 import { fetchHadith, parseHadithReferences, SUNNAH_COM_SKIPPED, type HadithReference } from './sunnah';
 import {
@@ -15,9 +15,10 @@ import {
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
-import { findShortQuote, type ShortQuoteSearch } from './hadithShortQuote';
-import { QUOTED_IN_PART_BELOW } from './hadithText';
+import { findShortQuote, shortQuoteIsPart, textMatchIsPart, type ShortQuoteSearch } from './hadithShortQuote';
 import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun';
+import { markedAsQuotation, placeSegments, verseFit, type SegmentPlace } from './verseFit';
+import { mushafWords } from '../lib/arabic';
 
 // Replaces the model's placeholder for scripture with the authoritative text.
 //
@@ -26,14 +27,49 @@ import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun
 // that reference into real text. When retrieval fails the Arabic is kept and
 // the segment is explicitly marked as unavailable — never filled in by the
 // model.
+//
+// A verified English is of a whole ḥadīth. A segment that holds only part of
+// one (a quotation the text search found, under QUOTED_IN_PART_BELOW of the
+// matn both by what matched and by its count of words: `textMatchIsPart`; or
+// a short quotation of three to five words: `shortQuoteIsPart`) keeps the
+// book's words, carries NO English, and says which ḥadīth it is part of
+// (`hadithPartNote`, `partOf`). The owner's instruction of 2026-11-28
+// (DECISIONS, "Answered for the reproduction harness, 2026-11-28"; FOUND_ISSUES
+// 115): «a ḥadīth or verse with no verified English shows the Arabic with a
+// note, never model text», and the whole ḥadīth's English is not what a
+// fragment says. Until then such a segment carried the whole ḥadīth's English
+// under «Quoted in part; this is the whole ḥadīth.» (Q5 of
+// docs/plans/hadith-text-matching.md): on one of the owner's cards, the same
+// 361 words of English under six quoted words and again under eleven. The
+// on-device cut (translation/offline/segmentSelection.ts) follows the same
+// rule.
+//
+// The whole ḥadīth's verified English is still one tap away: the part keeps
+// it in `wholeHadith`, and the card shows it only behind "Show the full
+// ḥadīth", under a heading that names the ḥadīth and says it is the one the
+// words were found in (FOUND_ISSUES 128, the owner's request of 2026-11-28).
+// The invariant above holds there too: that field is only ever the imported
+// dataset's English (or, on device, a cached sunnah.com record's).
 
 export interface EnrichDeps {
   http: HttpClient;
   storage: StorageAdapter;
   quran: QuranLookupOptions;
   sunnahApiKey: string;
-  /** Verse references detected locally in the selected passage, in order. */
-  knownQuranRefs?: string[];
+  /**
+   * The selection's own text, where each verse segment's words are found
+   * (retrieval/verseFit.ts `placeSegments`). Absent (a caller with no
+   * passage), a verse segment's own Arabic is all there is to check.
+   */
+  sourceText?: string;
+  /**
+   * The verses detected in the selection, placed by offset in `sourceText`
+   * (quran/entityService.ts `versesInSelection`). A verse segment's
+   * candidates are the ones under its words, then the model's own reference
+   * (FOUND_ISSUES 119). Until 119 this was a list of reference strings,
+   * handed one to each verse segment in order.
+   */
+  knownVerses?: PlacedVerse[];
   /**
    * The hadith-json collection the book's ḥadīth belong to (`hadithScopeFor`):
    * searched first by text. A filter, never a proof. The same for Claude and
@@ -44,6 +80,17 @@ export interface EnrichDeps {
 
 export const QURAN_UNAVAILABLE =
   'Translation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.';
+
+/**
+ * The note under a verse segment whose words are not the text of any verse it
+ * was given (FOUND_ISSUES 119): the detected verse at its place and the
+ * model's reference were fetched and none fits the words
+ * (retrieval/verseFit.ts). The card keeps its amber "Translation
+ * unavailable" above this; the note says it is not a failed lookup.
+ */
+export function quranMismatchNote(references: readonly string[]): string {
+  return `These words do not match the text of ${references.join(' or ')}, the reference given for them, so no English is shown. A model-generated translation is deliberately not substituted.`;
+}
 
 export const HADITH_UNAVAILABLE =
   'No verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted.';
@@ -57,7 +104,95 @@ export const HADITH_IMPORT_ONLY =
 export const HADITH_BY_TEXT =
   'Identified by its text; this dataset’s numbering is not the standard one, so no number is given.';
 
+/**
+ * The sheet's sentence (ui/reader/HadithSheet.tsx) where the tapped matn is
+ * only part of the ḥadīth shown: a tap looks a ḥadīth up, and the sheet shows
+ * the whole of it. Until FOUND_ISSUES 115 it was also the card's note under
+ * part of a ḥadīth, above the whole ḥadīth's English. No card is given it
+ * now; cards made before then keep it until they are retranslated.
+ */
 export const HADITH_QUOTED_IN_PART = 'Quoted in part; this is the whole ḥadīth.';
+
+/**
+ * The ḥadīth a part belongs to, as its note names it: «Riyāḍ aṣ-Ṣāliḥīn 60»
+ * where the number may be cited, otherwise «a ḥadīth of Ṣaḥīḥ al-Bukhārī»,
+ * as the other notes leave a dataset's own position out. `citable` defaults
+ * to the collection's own answer (Riyāḍ and the Forty); a caller holding
+ * sunnah.com's number for the ḥadīth passes true.
+ */
+export function hadithNameForPart(
+  slug: string,
+  number: number | string | undefined,
+  citable: boolean = hadithJsonCollection(slug)?.citableNumbers ?? false,
+): string {
+  const name = hadithJsonCollection(slug)?.displayName ?? slug;
+  return citable && number !== undefined && number !== '' ? `${name} ${number}` : `a ḥadīth of ${name}`;
+}
+
+/**
+ * The note under a segment that holds only part of a verified ḥadīth, where
+ * its English would stand. `hadith` is `hadithNameForPart`'s name for it.
+ */
+export function hadithPartNote(hadith: string): string {
+  return `Part of ${hadith}. The English of the whole ḥadīth is not shown under part of it.`;
+}
+
+/**
+ * The heading over the whole ḥadīth's English behind a part's "Show the full
+ * ḥadīth" toggle (FOUND_ISSUES 128): «The whole of Riyāḍ aṣ-Ṣāliḥīn 60», «The
+ * whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī». `hadith` is `hadithNameForPart`'s
+ * name, the one the part note uses, so the two always name the same ḥadīth
+ * and a dataset's own position is never printed as a number here either.
+ */
+export function wholeHadithLabel(hadith: string): string {
+  return `The whole of ${hadith}`;
+}
+
+/**
+ * The sentence under that heading. It says what the English is and what it is
+ * not, because the search that named the ḥadīth can name the wrong one
+ * (FOUND_ISSUES 125: a quotation that opens with a narrative formula is
+ * sometimes given a different ḥadīth), and that ḥadīth's English is then one
+ * tap away. So it is worded as the ḥadīth the words were FOUND in, never as a
+ * translation of the quoted words.
+ */
+export const WHOLE_HADITH_FOUND_IN =
+  'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.';
+
+/** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
+const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
+const WHOLE_SHOWN = 'the ḥadīth’s English';
+
+/**
+ * A segment that holds part of a verified ḥadīth: the book's words, no
+ * English and no source (nothing shown came from one), the reference the
+ * whole ḥadīth would have had, and the part note after any others.
+ *
+ * `wholeEnglish` is the imported English of the whole ḥadīth
+ * (`composeEnglish` of the matched entry), kept beside the part as
+ * `wholeHadith` for the card's toggle and shown nowhere until it is opened
+ * (FOUND_ISSUES 128). It is set here outright, to that or to nothing, so no
+ * value a segment arrived with survives: only the dataset's English can be
+ * behind the toggle, never a model's (`parseSegments` builds a segment field
+ * by field and knows no such field, so a model cannot supply one either).
+ */
+function partOfHadith(
+  segment: TranslatedSegment,
+  reference: string | undefined,
+  notes: readonly (string | undefined)[],
+  hadith: string,
+  wholeEnglish: string,
+): TranslatedSegment {
+  return {
+    ...segment,
+    english: '',
+    source: undefined,
+    reference,
+    partOf: hadith,
+    wholeHadith: wholeEnglish.trim() === '' ? undefined : { english: wholeEnglish, source: 'hadith-json' },
+    note: joinNotes(...notes, hadithPartNote(hadith)),
+  };
+}
 
 /**
  * A short quotation's match (retrieval/hadithShortQuote.ts), in place of
@@ -139,23 +274,54 @@ export function hadithAmbiguousNote(candidates: readonly string[]): string {
   return `This text matches more than one ḥadīth ${where}, so none is shown. A model-generated translation is deliberately not substituted.`;
 }
 
+/**
+ * The note on a segment of the model's prose that quotes a verse it did not
+ * mark (FOUND_ISSUES 121), where the verse's verified English follows it.
+ */
+export function quranInProseNote(references: readonly string[]): string {
+  return `This passage quotes Qurʾān ${references.join(', ')}; its verified English follows. The English here is the model's, which renders the verse as part of the sentence.`;
+}
+
+/** The same, where the verse's English could not be retrieved. */
+export function quranInProseUnavailableNote(references: readonly string[]): string {
+  return `This passage quotes Qurʾān ${references.join(', ')}; its verified English could not be retrieved. The English here is the model's, which renders the verse as part of the sentence.`;
+}
+
+/** The note on a verse shown after the prose that quotes it. */
+export const QURAN_QUOTED_ABOVE = 'Quoted in the passage above, whose English is the model’s; this is the verse’s verified English.';
+
+/**
+ * At most this many words of a prose segment beside a marked verse, and the
+ * segment is that verse quoted, not commentary around it (a lead-in «قال
+ * تعالى:» and a citation «(البقرة: ٢٥٥)»): it becomes a verse segment.
+ */
+export const VERSE_ALONE_OTHERS = 4;
+
 export async function enrichSegments(
   segments: TranslatedSegment[],
   deps: EnrichDeps,
 ): Promise<TranslatedSegment[]> {
   const enriched: TranslatedSegment[] = [];
+  const known = deps.knownVerses ?? [];
 
-  // References resolved locally against the bundled muṣḥaf, consumed in order.
-  // A locally matched reference beats a model-supplied one: one was proved
-  // against the Qurʾān text, the other was recalled.
-  const known = [...(deps.knownQuranRefs ?? [])];
+  // Each segment's place in the selection: a verse segment is given the
+  // detected verse under its own words (FOUND_ISSUES 119), and a detected
+  // verse no verse segment stands on is found in the prose that holds it
+  // (121). Until 119 a verse segment was given the next of a list of
+  // detected references, in order, which put 65 verses of the comparison's
+  // 181 cards on the wrong words.
+  const places =
+    deps.sourceText !== undefined && (known.length > 0 || segments.some((segment) => segment.type === 'quran'))
+      ? placeSegments(deps.sourceText, segments)
+      : segments.map(() => null);
+  const overlap = (verse: PlacedVerse, place: SegmentPlace | null) =>
+    place ? Math.max(0, Math.min(verse.end, place.end) - Math.max(verse.start, place.start)) : 0;
+  const standsOn = (verse: PlacedVerse) =>
+    segments.some((segment, index) => segment.type === 'quran' && overlap(verse, places[index]) > 0);
 
-  for (const segment of segments) {
+  for (const [index, segment] of segments.entries()) {
     if (segment.type === 'quran') {
-      const local = known.shift();
-      enriched.push(
-        await enrichQuran(local ? { ...segment, reference: local } : segment, deps),
-      );
+      enriched.push(...(await enrichQuran(segment, places[index], deps)));
     } else if (segment.type === 'hadith') {
       enriched.push(await enrichHadith(segment, deps));
     } else {
@@ -163,40 +329,312 @@ export async function enrichSegments(
       // the model already produced one. That is the point of the table: the
       // same thirty phrases come out identically on this path and on the
       // offline one, in the wording the user will read aloud.
-      enriched.push(applyTakhrijTable({ ...segment, source: 'model' }));
+      const prose = applyTakhrijTable({ ...segment, source: 'model' });
+      const place = places[index];
+      // FOUND_ISSUES 121: a verse the app detected, marked in the book as a
+      // quotation (bracketed or vocalised), that the model left in this prose
+      // and no verse segment stands on. Unmarked detections stay as they
+      // are: on the comparison's cards they are 4- and 5-word phrases woven
+      // into the commentary, and many are not quotations at all («كلمة الله
+      // هي العليا» is a ḥadīth's words).
+      const held =
+        segment.type === 'prose' && place && deps.sourceText !== undefined
+          ? known.filter(
+              (verse) =>
+                !standsOn(verse) &&
+                overlap(verse, place) > 0 &&
+                // The segment that holds most of the verse is the one it is shown with.
+                places.every((other) => overlap(verse, other) <= overlap(verse, place)) &&
+                markedAsQuotation(deps.sourceText!, verse.start, verse.end),
+            )
+          : [];
+      if (held.length === 0 || !place) {
+        enriched.push(prose);
+        continue;
+      }
+      const sourceText = deps.sourceText!;
+      const inside = (from: number, to: number) =>
+        mushafWords(sourceText.slice(place.start, place.end)).filter(
+          (word) => word.start + place.start < to && word.end + place.start > from,
+        ).length;
+      const total = inside(place.start, place.end);
+      const quoted = held.reduce((sum, verse) => sum + inside(verse.start, verse.end), 0);
+      if (total - quoted <= VERSE_ALONE_OTHERS) {
+        // The segment is the quotation: a verse segment, through the same
+        // path as one the model marked, so the model's English goes.
+        enriched.push(
+          ...(await enrichQuran(
+            { ...segment, type: 'quran', english: '', reference: undefined },
+            place,
+            deps,
+          )),
+        );
+        continue;
+      }
+      // Woven into commentary: the model's English cannot be cut at the
+      // verse's words, so it stays, and the verse's verified English follows
+      // the segment, with notes on both saying which is which.
+      // The notes name what is shown, verse by verse (review of 571b69f): a
+      // range detected one āyah too long (FOUND_ISSUES 130) shows only the
+      // verses its words quote, and a detection whose text does not fit the
+      // words is named nowhere, since nothing shows it was quoted.
+      const verses: TranslatedSegment[] = [];
+      const unretrieved: string[] = [];
+      for (const verse of held) {
+        const shown = await enrichQuran(
+          { type: 'quran', arabic: sourceText.slice(verse.start, verse.end), english: '', reference: verse.reference },
+          { start: verse.start, end: verse.end },
+          { ...deps, knownVerses: [verse] },
+          'mushaf',
+        );
+        const verified = shown.filter((entry) => entry.source === 'quran.com');
+        if (verified.length === 0 && shown.some((entry) => entry.note?.includes(QURAN_UNAVAILABLE))) {
+          unretrieved.push(verse.reference);
+        }
+        verses.push(...verified.map((entry) => ({ ...entry, note: joinNotes(QURAN_QUOTED_ABOVE, entry.note) })));
+      }
+      const followed = verses.map((entry) => entry.reference ?? '');
+      enriched.push({
+        ...prose,
+        note: joinNotes(
+          prose.note,
+          followed.length > 0 ? quranInProseNote(followed) : undefined,
+          unretrieved.length > 0 ? quranInProseUnavailableNote(unretrieved) : undefined,
+        ),
+      });
+      enriched.push(...verses);
     }
   }
 
   return enriched;
 }
 
+/**
+ * The Arabic a card's coverage is measured on, after enrichment (FOUND_ISSUES
+ * 122; review of eee6805): each enriched segment's own words, which since 122
+ * are the book's for every verse segment, except two kinds whose Arabic is
+ * not the passage's words in their place:
+ *   - a verse shown after the prose that quotes it (121, its note opens with
+ *     QURAN_QUOTED_ABOVE): its words are counted in that prose already, and
+ *     its muṣḥaf text between two segments could cut the passage's closing
+ *     words apart, which `coverageOf`'s reachedEnd reads as a card that
+ *     stopped early;
+ *   - a ḥadīth, whose Arabic sunnah.com's whole text may replace: the
+ *     model's segment is measured for it. Ḥadīth segments are enriched one
+ *     for one and in order, so the k-th is the model's k-th.
+ */
+export function arabicForCoverage(
+  model: readonly TranslatedSegment[],
+  enriched: readonly TranslatedSegment[],
+): { arabic: string }[] {
+  const hadith = model.filter((segment) => segment.type === 'hadith');
+  let next = 0;
+  return enriched
+    .filter((segment) => !segment.note?.startsWith(QURAN_QUOTED_ABOVE))
+    .map((segment) => (segment.type === 'hadith' ? { arabic: hadith[next++]?.arabic ?? segment.arabic } : segment));
+}
+
+/** A reference a verse segment may show, and the verses it names, in order. */
+interface VerseCandidate {
+  reference: string;
+  /** «sūrah:āyah» keys (`verseKeysOf`); null for a reference that names none. */
+  keys: string[] | null;
+}
+
+/**
+ * The references a verse segment may show, best first: the verses detected
+ * under its words, all of them in reading order as one candidate; then the
+ * model's own reference. A detection that is ambiguous (the same words
+ * elsewhere in the muṣḥaf: «إن في خلق السماوات والأرض…» opens both 2:164 and
+ * 3:190) is left out of the first and comes after the model's reference, so
+ * it yields when the model's fits the words too. Otherwise a local detection
+ * beats the model's: one was proved against the Qurʾān text, the other was
+ * recalled.
+ *
+ * The detected verses are one candidate, not one each (FOUND_ISSUES 120): a
+ * segment the model made of several verses («68:1» to «68:4») stands on all
+ * of them, and `verseFit` says which of them its words really quote.
+ */
+function verseCandidates(segment: TranslatedSegment, place: SegmentPlace | null, deps: EnrichDeps): VerseCandidate[] {
+  const under = place
+    ? (deps.knownVerses ?? []).filter((verse) => verse.end > place.start && verse.start < place.end)
+    : [];
+  const together = (verses: readonly PlacedVerse[]): VerseCandidate | null => {
+    if (verses.length === 0) return null;
+    const keys: string[] = [];
+    for (const verse of verses) {
+      for (const key of verseKeysOf(verse.reference) ?? []) if (!keys.includes(key)) keys.push(key);
+    }
+    return { reference: verses.map((verse) => verse.reference).join(', '), keys: keys.length > 0 ? keys : null };
+  };
+  const model = segment.reference?.trim() ?? '';
+  const ordered = [
+    together(under.filter((verse) => !verse.ambiguous)),
+    model ? { reference: model, keys: verseKeysOf(model) } : null,
+    under.some((verse) => verse.ambiguous) ? together(under) : null,
+  ];
+  const seen = new Set<string>();
+  return ordered.filter((candidate): candidate is VerseCandidate => {
+    if (!candidate) return false;
+    const key = candidate.keys?.join(',') ?? candidate.reference;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Words beyond the verse in a model's verse segment, from this many on, are
+ * a segment of their own (FOUND_ISSUES 122): commentary the model's piece
+ * numbers took in with the verse. Fewer are the lead-in and the citation
+ * around a quotation («كما قال الله تعالى:», «(البقرة: من الآية٢٥٥)»), and
+ * stay with the verse they introduce. On the comparison's 181 cards 10
+ * verse segments held such a run, 110 words in all.
+ */
+export const SPLIT_OFF_WORDS = 8;
+
+/** The note on words split off a verse segment because they are not the verse. */
+export function quranExtraWordsNote(references: readonly string[]): string {
+  return `These words were in the model's segment for ${references.join(', ')} but are not the verse, and no English was given for them, so none is shown. A model-generated translation is deliberately not substituted.`;
+}
+
+/**
+ * A verse segment, enriched: one verified segment for each verse its words
+ * quote, in order (a range is fetched verse by verse: FOUND_ISSUES 120), or
+ * the segment itself with no English and a note.
+ *
+ * A verified segment shows the book's own words it stands on, not the
+ * muṣḥaf's text (FOUND_ISSUES 122, DECISIONS 2026-11-29): the verse's text
+ * replaced every word the segment covered, and where the model's segment
+ * took in more than the verse those words left the card, while its coverage,
+ * measured before, still said 100 %. Several verses share the words out at
+ * the first word of each; a run of SPLIT_OFF_WORDS words or more beyond the
+ * verse is its own segment, the Arabic and a note. `show: 'mushaf'` is for a
+ * verse shown after the prose that quotes it (121), whose words are already
+ * on the card in that prose: it shows the muṣḥaf's text.
+ */
 async function enrichQuran(
   segment: TranslatedSegment,
+  place: SegmentPlace | null,
   deps: EnrichDeps,
-): Promise<TranslatedSegment> {
-  const reference = segment.reference?.trim() ?? '';
-  const verse = reference
-    ? await fetchVerse(deps.http, deps.storage, reference, deps.quran)
-    : null;
+  show: 'book' | 'mushaf' = 'book',
+): Promise<TranslatedSegment[]> {
+  // The words the segment stands on: the passage's own where it was placed,
+  // otherwise the Arabic the model gave.
+  const quoted = place && deps.sourceText !== undefined ? deps.sourceText.slice(place.start, place.end) : segment.arabic;
+  const candidates = verseCandidates(segment, place, deps);
 
-  if (!verse) {
-    return {
-      ...segment,
-      // Keep whatever Arabic the model echoed from the source text.
-      english: '',
-      source: undefined,
-      note: joinNotes(segment.note, QURAN_UNAVAILABLE),
+  // The first candidate whose text fits the words wins. A candidate with a
+  // verse that could not be fetched cannot be checked, so when none fits and
+  // one of them failed the segment says it could not be retrieved, as before
+  // 119; only when every candidate was fetched and none fits does it say the
+  // words do not match. A passage of several verses is shown only when every
+  // one of them was fetched: a verse missing from the middle would leave its
+  // words under no English, with nothing to say so.
+  let unchecked: string | null = null;
+  for (const candidate of candidates) {
+    // A reference that names no verse this app can fetch (a model's
+    // «38:32:33», or a range of more than MAX_RANGE_VERSES) cannot be checked
+    // either: it is unchecked, not "does not match" (review of 8b9d364).
+    if (!candidate.keys) {
+      unchecked ??= candidate.reference;
+      continue;
+    }
+    const verses = [];
+    for (const key of candidate.keys) {
+      const verse = await fetchVerse(deps.http, deps.storage, key, deps.quran);
+      if (!verse) break;
+      verses.push(verse);
+    }
+    if (verses.length < candidate.keys.length) {
+      unchecked ??= candidate.reference;
+      continue;
+    }
+    const fit = verseFit(quoted, verses.map((verse) => verse.arabic));
+    if (!fit.fits || !fit.quotes.some(Boolean)) continue;
+    // Only the verses the words quote: a detected range that reaches the
+    // next āyah by a letter or two (FOUND_ISSUES 130) or a model's range
+    // wider than the quotation names verses that are not on the page.
+    const keys = candidate.keys;
+    const shown = verses
+      .map((verse, index) => ({ verse, key: keys[index], from: fit.firstWordOf[index] }))
+      .filter((_, index) => fit.quotes[index]);
+    const { words, first, last } = fit;
+    const splitBefore = first >= SPLIT_OFF_WORDS;
+    const splitAfter = words.length - 1 - last >= SPLIT_OFF_WORDS;
+    // A cut falls at a space: the bracket or full stop touching a word goes
+    // with that word.
+    const isSpace = (c: string | undefined) => c !== undefined && c.trim() === '';
+    const back = (at: number) => {
+      while (at > 0 && !isSpace(quoted[at - 1])) at--;
+      return at;
     };
+    const ahead = (at: number) => {
+      while (at < quoted.length && !isSpace(quoted[at])) at++;
+      return at;
+    };
+    const begin = splitBefore ? back(words[first].start) : 0;
+    const finish = splitAfter ? ahead(words[last].end) : quoted.length;
+    const startOf = (index: number) => (index === 0 ? begin : back(words[shown[index].from].start));
+    const extra = (arabic: string): TranslatedSegment => ({
+      type: 'prose',
+      arabic: arabic.trim(),
+      english: '',
+      note: quranExtraWordsNote(shown.map((entry) => entry.key)),
+    });
+    const out: TranslatedSegment[] = [];
+    if (show === 'book' && splitBefore) out.push(extra(quoted.slice(0, begin)));
+    shown.forEach((entry, index) => {
+      out.push({
+        ...segment,
+        arabic:
+          show === 'mushaf'
+            ? entry.verse.arabic
+            : quoted.slice(startOf(index), index + 1 < shown.length ? startOf(index + 1) : finish).trim(),
+        english: entry.verse.english,
+        source: 'quran.com',
+        reference: entry.key,
+        note: joinNotes(index === 0 ? segment.note : undefined, `English: ${entry.verse.translationName}.`),
+      });
+    });
+    if (show === 'book' && splitAfter) out.push(extra(quoted.slice(finish)));
+    return out;
   }
 
-  return {
-    ...segment,
-    arabic: verse.arabic,
-    english: verse.english,
-    source: 'quran.com',
-    reference,
-    note: joinNotes(segment.note, `English: ${verse.translationName}.`),
-  };
+  if (unchecked !== null || candidates.length === 0) {
+    return [
+      {
+        ...segment,
+        // The words the segment stands on (122): the passage's own where it
+        // was placed, otherwise the Arabic the model echoed.
+        arabic: quoted,
+        english: '',
+        source: undefined,
+        ...(unchecked !== null ? { reference: unchecked } : {}),
+        note: joinNotes(segment.note, QURAN_UNAVAILABLE),
+      },
+    ];
+  }
+  const references = candidates.map((candidate) => candidate.reference);
+  recordRetrieval({
+    kind: 'quran',
+    outcome: 'no-match',
+    query: references.join('; '),
+    summary: 'The words of the verse segment are not the text of any verse it was given, so no English is shown.',
+    detail: [['words', quoted.slice(0, 80)]],
+  });
+  return [
+    {
+      ...segment,
+      arabic: quoted,
+      english: '',
+      source: undefined,
+      // The words are not this verse's, so no reference stands above them as
+      // if they were; the note names the references they were checked against.
+      reference: undefined,
+      note: joinNotes(segment.note, quranMismatchNote(references)),
+    },
+  ];
 }
 
 async function enrichHadith(
@@ -265,16 +703,40 @@ async function enrichHadith(
       if (local) break;
     }
     if (local) {
+      // Renumbered to the dataset only where its numbers are citable; for
+      // every collection but Riyāḍ and the Forty, the dataset's position is
+      // not (or not proven to be) the standard number.
+      const reference = local.citable ? `${local.collection}:${local.entry.number}` : segment.reference;
+      // Three words confirmed at the cited number (`shortQuoteHolds`) are a
+      // part of that ḥadīth like any other short quotation, so no English
+      // (FOUND_ISSUES 115). A longer quotation confirmed by shingles is not
+      // measured against the matn here and keeps the English (FOUND_ISSUES
+      // 116).
+      if (local.shortQuote && shortQuoteIsPart(local.entry.arabic, segment.arabic)) {
+        recordRetrieval({
+          kind: 'hadith',
+          outcome: 'hit',
+          query: segment.arabic.slice(0, 80),
+          summary: `A short quotation found at the cited number in ${hadithJsonCollection(local.collection)?.displayName ?? local.collection}.`,
+          detail: [
+            ['matched', `${local.collection} position ${local.entry.number}`],
+            ['shown', PART_SHOWN],
+            ['reference', segment.reference ?? '(none)'],
+          ],
+        });
+        return partOfHadith(
+          segment,
+          reference,
+          [segment.note],
+          hadithNameForPart(local.collection, local.entry.number, local.citable),
+          local.english,
+        );
+      }
       return {
         ...segment,
         english: local.english,
         source: 'hadith-json',
-        // Renumbered to the dataset only where its numbers are citable; for
-        // every collection but Riyāḍ and the Forty, the dataset's position is
-        // not (or not proven to be) the standard number.
-        reference: local.citable
-          ? `${local.collection}:${local.entry.number}`
-          : segment.reference,
+        reference,
       };
     }
     // A cited collection is imported and still gave nothing: say why
@@ -368,7 +830,9 @@ function describeCandidate(slug: string, number: number): string {
 }
 
 /**
- * The imported English for a `hadith` segment, found by its text; null when
+ * The imported English for a `hadith` segment, found by its text (for a part
+ * of the ḥadīth found, the segment with the part note and no English:
+ * FOUND_ISSUES 115); null when
  * nothing is imported, nothing matched, the English is empty, or the match is
  * ambiguous while the model cited a collection that was not searched — the
  * caller then tries the references as before, sunnah.com included (the
@@ -495,7 +959,9 @@ async function enrichHadithByText(
       notes.push(HADITH_BY_TEXT);
       if (segment.reference) notes.push(`The model cited ${segment.reference}.`);
     }
-    if (chosen.coverageOfMatn < QUOTED_IN_PART_BELOW) notes.push(HADITH_QUOTED_IN_PART);
+    // A part of this ḥadīth is identified and named, with no English
+    // (FOUND_ISSUES 115). `entry` is set here: its English was read above.
+    const part = entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, segment.arabic);
 
     recordRetrieval({
       kind: 'hadith',
@@ -507,11 +973,15 @@ async function enrichHadithByText(
         ['matched', `${chosen.collection} position ${chosen.number}`],
         ['coverage of the passage', chosen.coverage.toFixed(2)],
         ['coverage of the matn', chosen.coverageOfMatn.toFixed(2)],
+        ['shown', part ? PART_SHOWN : WHOLE_SHOWN],
         ['repetitions', String(result.repetitions)],
         ['also in', result.also.map((member) => member.collection).join(', ') || '(none)'],
         ['reference', segment.reference ?? '(none)'],
       ],
     });
+    if (part) {
+      return partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number), english);
+    }
     return {
       ...segment,
       english,
@@ -524,8 +994,10 @@ async function enrichHadithByText(
 }
 
 /**
- * The imported English for a short quotation, proved by a cited number
- * (`findShortQuote`). Without a match the reference path runs.
+ * The ḥadīth a short quotation is from, proved by a cited number
+ * (`findShortQuote`): named in the part note with no English, or shown with
+ * its English where the few words are its whole matn (FOUND_ISSUES 115).
+ * Without a match the reference path runs.
  *
  * Each reference is tried in the model's order and the first match wins.
  * When none matched, `miss` is why the first cited collection that is
@@ -598,8 +1070,10 @@ async function enrichHadithByShortQuote(
       notes.push(hadithShortQuoteNote(name));
       if (segment.reference) notes.push(`The model cited ${segment.reference}.`);
     }
-    // Three to five words of a ḥadīth are always a part of it.
-    notes.push(HADITH_QUOTED_IN_PART);
+    // Three to five words are a part of nearly every ḥadīth they are found
+    // in, and a part shows no English (FOUND_ISSUES 115). Measured all the
+    // same, because a matn can be that short (`shortQuoteIsPart`).
+    const part = shortQuoteIsPart(result.entry.arabic, segment.arabic);
 
     recordRetrieval({
       kind: 'hadith',
@@ -609,6 +1083,7 @@ async function enrichHadithByShortQuote(
       detail: [
         ['matched', `${ref.collection} position ${result.entry.number}`],
         ['distance from the cited number', String(result.distance)],
+        ['shown', part ? PART_SHOWN : WHOLE_SHOWN],
         ['family', result.family.join(', ')],
         ['rows read', String(search.rowsRead)],
         ['ms', String(search.ms)],
@@ -616,7 +1091,9 @@ async function enrichHadithByShortQuote(
       ],
     });
     return {
-      segment: { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
+      segment: part
+        ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number), english)
+        : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
       miss: null,
     };
   }

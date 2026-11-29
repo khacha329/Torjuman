@@ -24,8 +24,11 @@ import {
   findHadithByText,
   foldForMatch,
   INDEX_VERSION,
+  alignedShare,
+  FAMILY_ALIGNED_SHARE,
   isnadEnd,
   MAX_POSTINGS,
+  sameFamily,
   type HadithTextIndex,
   type IndexableEntry,
   type TextMatchOptions,
@@ -40,13 +43,16 @@ import {
   loadHadithIndexes,
   searchHadithText,
 } from '../src/retrieval/hadithTextIndex';
-import { citedWindowFor, sharhCollectionFor } from '../src/retrieval/hadithJson';
+import { agreement, agrees, citedWindowFor, sharhCollectionFor } from '../src/retrieval/hadithJson';
 import {
   chooseShortQuote,
   containsShortQuote,
   findShortQuote,
   foldEntry,
+  shareOfMatnByCount,
+  shortQuoteIsPart,
   shortQuotePhrase,
+  textMatchIsPart,
 } from '../src/retrieval/hadithShortQuote';
 import { hadithScopeFor } from '../src/ui/reader/hadithScope';
 import { letterFold } from '../src/lib/arabic';
@@ -56,18 +62,24 @@ import type { HttpClient } from '../src/platform/http/HttpClient';
 import { findShortByReference, lookupByText, lookupHadith } from '../src/retrieval/HadithSource';
 import {
   enrichSegments,
+  HADITH_BY_TEXT,
   HADITH_KEY_WOULD_HELP,
   HADITH_NEEDS_KEY,
   HADITH_QUOTED_IN_PART,
   hadithImportedMissNote,
+  hadithNameForPart,
+  hadithPartNote,
   hadithShortAmbiguousNote,
   hadithShortQuoteNote,
+  WHOLE_HADITH_FOUND_IN,
+  wholeHadithLabel,
 } from '../src/retrieval/enrich';
 import type { QuranLookupOptions } from '../src/retrieval/quran';
 import {
   HADITH_NO_OFFLINE_SOURCE,
   segmentSelection,
   type SegmentedSelection,
+  type VerifiedHadith,
 } from '../src/translation/offline/segmentSelection';
 import { splitSentences } from '../src/translation/offline/sentences';
 import { QuranEnglish, QuranIndex } from '../src/quran/quranIndex';
@@ -454,6 +466,107 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('the matn without the collection’s isnād: its matn is wholly covered', matnOnly.chosen?.coverageOfMatn === 1 && (matnOnly.chosen?.coverageOfEntry ?? 1) < 1, matnOnly.chosen);
   const chainAndLittle = find([indexDelta], text([...chain, ...matnY.slice(0, 4)]));
   expect('isnād plus under MIN_MATN_WORDS of matn: refused', chainAndLittle.chosen === null && chainAndLittle.candidates.length === 0, chainAndLittle);
+}
+
+{
+  // One ḥadīth in two collections, each under its own chain of narrators and
+  // worded a little differently: Riyāḍ 53 and Muslim's copy of it on the
+  // owner's data (FOUND_ISSUES 110), where a quotation both hold came back as
+  // "matches more than one ḥadīth". Each entry is about half chain, so half of
+  // the ten shingles `agreement` samples across an entry fall in a chain the
+  // other entry does not have, and the two never reached MIN_AGREEMENT as
+  // wholes. The chain words are real (`isnadEnd` reads them); the names and
+  // the matn are made up.
+  const chainOne = ['وعن', ...words(4), 'عن', ...words(5), 'عن', ...words(4), 'ان', 'رسول', 'الله'];
+  const chainTwo = ['حدثنا', ...words(4), 'حدثنا', ...words(5), 'عن', ...words(5), 'عن', ...words(4), 'قال', 'قال', 'رسول', 'الله'];
+  const core = words(24);
+  const reworded = [...core.slice(0, 16), ...words(4), ...core.slice(20)];
+  const epsilon: IndexableEntry[] = [...filler(1, 4), { number: 5, arabic: text([...chainOne, ...core]) }, ...filler(6, 4)];
+  const zeta: IndexableEntry[] = [...filler(1, 8), { number: 9, arabic: text([...chainTwo, ...reworded]) }, ...filler(10, 4)];
+  const indexEpsilon = await buildHadithIndex('epsilon', epsilon);
+  const indexZeta = await buildHadithIndex('zeta', zeta);
+  arabicByCollection.set('epsilon', new Map(epsilon.map((e) => [e.number, e.arabic])));
+  arabicByCollection.set('zeta', new Map(zeta.map((e) => [e.number, e.arabic])));
+
+  expect('isnadEnd reads both chains to their end',
+    foldedIsnadEnd(epsilon[4].arabic) === chainOne.length && foldedIsnadEnd(zeta[8].arabic) === chainTwo.length);
+  expect('one matn under two chains is one family', sameFamily(epsilon[4].arabic, zeta[8].arabic));
+  expect('two matns under those chains are not',
+    !sameFamily(text([...chainOne, ...words(24)]), text([...chainTwo, ...words(24)])));
+  // Too little matn past the chain to compare. Twelve words, one short of
+  // the floor, are the same twelve here and still not called one ḥadīth: at
+  // that length a shared closing sentence would be enough (the review).
+  expect('nor two entries with almost no matn past their chains',
+    !sameFamily(text([...chainOne, ...core.slice(0, 5)]), text([...chainTwo, ...core.slice(0, 5)])));
+  expect('nor two entries with twelve words past their chains, even the same twelve',
+    !sameFamily(text([...chainOne, ...core.slice(0, 12)]), text([...chainTwo, ...core.slice(0, 12)])));
+  expect('thirteen words past the chain are enough to compare',
+    sameFamily(text([...chainOne, ...core.slice(0, 13)]), text([...chainTwo, ...core.slice(0, 13)])));
+  // A long report whose last sentence a different, short one shares: the
+  // short one's matn is nearly all in the long one, the long one's is not in it.
+  {
+    const closing = words(9);
+    const long = text([...chainOne, ...words(30), ...closing]);
+    const short = text([...chainTwo, ...words(3), ...closing]);
+    expect('a different report sharing only a closing sentence stays apart', !sameFamily(long, short));
+  }
+
+  const quoted = find([indexEpsilon, indexZeta], text(core.slice(4, 12)));
+  expect('a quotation both copies hold is that ḥadīth, not an ambiguity',
+    chosenId(quoted) === 'epsilon:5' && !quoted.ambiguous && quoted.also.map((c) => c.collection).join() === 'zeta', quoted);
+}
+
+{
+  // One ḥadīth printed twice with a word changed every few words: Riyāḍ 599
+  // and 608 on the owner's data (FOUND_ISSUES 123), where the sharḥ's whole
+  // matn block came back as "matches more than one ḥadīth". Six of the
+  // thirty-two words differ, so only the eleven-word run in the middle keeps
+  // any four-word window (8 of 29) and neither of the first two tests can
+  // agree; twenty-six of the thirty-two are shared in order. Before 123
+  // these were two families, and a quotation of that run was ambiguous.
+  const chain = ['وعن', ...words(4), 'عن', ...words(5), 'ان', 'رسول', 'الله'];
+  const core = words(32);
+  // The second printing, and every other report below, under another chain:
+  // a shared chain would agree as whole texts and prove nothing here.
+  const chainTwo = ['حدثنا', ...words(4), 'عن', ...words(5), 'عن', ...words(4), 'قال', 'قال', 'رسول', 'الله'];
+  const change = (positions: readonly number[]) => core.map((word, i) => (positions.includes(i) ? words(1)[0] : word));
+  const second = change([3, 7, 19, 23, 27, 31]);
+  const first = text([...chain, ...core]);
+  const reworded = text([...chainTwo, ...second]);
+  expect('the two printings do not agree by their four-word windows, either way',
+    !agrees(agreement(text(core), text(second))) && !agrees(agreement(text(second), text(core))),
+    [agreement(text(core), text(second)), agreement(text(second), text(core))]);
+  expect('alignedShare: twenty-six of thirty-two words in order', alignedShare(core, second) === 26 / 32, alignedShare(core, second));
+  expect('alignedShare is the same either way round', alignedShare(second, core) === 26 / 32);
+  expect('one matn with six words of thirty-two changed is one family', sameFamily(first, reworded));
+  // Under the line: nine changed words leave 23/32 = 0.72.
+  const further = change([0, 3, 7, 11, 15, 19, 23, 27, 31]);
+  expect('nine changed words of thirty-two are under FAMILY_ALIGNED_SHARE and stay apart',
+    alignedShare(core, further) === 23 / 32 && 23 / 32 < FAMILY_ALIGNED_SHARE && !sameFamily(first, text([...chainTwo, ...further])));
+  // The share is of the LONGER matn. A shorter report whose every word is in
+  // the long one, in order, is under half of it: two ḥadīth.
+  const inside = [...core.slice(0, 5), ...core.slice(9, 13), ...core.slice(17, 22)];
+  expect('a shorter report whose words all lie in a longer one, with gaps, stays apart',
+    alignedShare(core, inside) === 14 / 32 && !sameFamily(first, text([...chainTwo, ...inside])));
+  expect('two different matns of one length share nothing', alignedShare(words(32), words(32)) === 0);
+  expect('alignedShare of nothing is 0', alignedShare([], []) === 0);
+
+  const eta: IndexableEntry[] = [...filler(1, 3), { number: 4, arabic: first }, ...filler(5, 4), { number: 9, arabic: reworded }, ...filler(10, 3)];
+  const indexEta = await buildHadithIndex('eta', eta);
+  arabicByCollection.set('eta', new Map(eta.map((e) => [e.number, e.arabic])));
+  // The eleven words both printings hold alike: each covers the quotation
+  // whole, so nothing but the family test can tell one ḥadīth from two.
+  const run = find([indexEta], text(core.slice(8, 19)));
+  expect('a quotation both printings hold is that ḥadīth with one repetition, not an ambiguity',
+    chosenId(run) === 'eta:4' && !run.ambiguous && run.repetitions === 1, run);
+  // A second ḥadīth that shares the run and little else is still a rival.
+  const other = text([...chainTwo, ...words(10), ...core.slice(8, 19), ...words(11)]);
+  const theta: IndexableEntry[] = [...filler(1, 3), { number: 4, arabic: first }, ...filler(5, 4), { number: 9, arabic: other }, ...filler(10, 3)];
+  const indexTheta = await buildHadithIndex('theta', theta);
+  arabicByCollection.set('theta', new Map(theta.map((e) => [e.number, e.arabic])));
+  const rival = find([indexTheta], text(core.slice(8, 19)));
+  expect('a different ḥadīth of the same length holding the same run stays a second family: ambiguous',
+    rival.ambiguous && rival.chosen === null && alignedShare(core, [...words(10), ...core.slice(8, 19), ...words(11)]) === 11 / 32, rival);
 }
 
 {
@@ -925,33 +1038,108 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const card = async (reference: string) =>
     (await enrichSegments([{ type: 'hadith', arabic: text(quote), english: '', reference }], deps))[0];
 
+  // FOUND_ISSUES 115 (the owner's instruction, 2026-11-28): three words of a
+  // ḥadīth are a part of it, and a part is identified and named but carries
+  // no English. Until then each of these three cards carried the whole
+  // ḥadīth's English, the first two under «Quoted in part; this is the whole
+  // ḥadīth.» and the third under no note at all.
+  const BUKHARI_PART = 'a ḥadīth of Ṣaḥīḥ al-Bukhārī';
+  const bukhariPartNote = `Part of ${BUKHARI_PART}. The English of the whole ḥadīth is not shown under part of it.`;
+  expect('115: the part note for a collection whose numbers are not citable names it without a number', hadithPartNote(hadithNameForPart('bukhari', 900)) === bukhariPartNote, hadithPartNote(hadithNameForPart('bukhari', 900)));
   const farCard = await card('bukhari:1000');
   expect(
-    'S3: a short quotation 100 behind the citation: its English under the collection’s name',
-    farCard.source === 'hadith-json' && farCard.english === 'english 900' && farCard.reference === 'Ṣaḥīḥ al-Bukhārī',
+    'S3: a short quotation 100 behind the citation: identified under the collection’s name, the quoted words, no English',
+    farCard.english === '' && farCard.source === undefined && farCard.arabic === text(quote) && farCard.reference === 'Ṣaḥīḥ al-Bukhārī' && farCard.partOf === BUKHARI_PART,
     farCard,
   );
   expect(
-    'S3: …with the short-quotation note, the model’s citation and “quoted in part”',
-    farCard.note === joinNotesForCheck(hadithShortQuoteNote('Ṣaḥīḥ al-Bukhārī'), 'The model cited bukhari:1000.', HADITH_QUOTED_IN_PART),
+    'S3: …with the short-quotation note, the model’s citation and the part note',
+    farCard.note === joinNotesForCheck(hadithShortQuoteNote('Ṣaḥīḥ al-Bukhārī'), 'The model cited bukhari:1000.', bukhariPartNote),
     farCard.note,
   );
   const closeCard = await card('bukhari:905');
-  expect('S3: within ten of a family member the model’s citation stands', closeCard.reference === 'bukhari:905' && closeCard.note === HADITH_QUOTED_IN_PART, closeCard);
+  expect(
+    'S3: within ten of a family member the model’s citation stands, over the part note alone and no English',
+    closeCard.reference === 'bukhari:905' && closeCard.note === bukhariPartNote && closeCard.english === '' && closeCard.partOf === BUKHARI_PART,
+    closeCard,
+  );
+
+  // FOUND_ISSUES 128 (the owner's request, 2026-11-28): the whole ḥadīth's
+  // verified English is kept beside the part, for the card's "Show the full
+  // ḥadīth" toggle. It is the matched entry's English and the dataset's, and
+  // the segment's own English stays empty. Entry 900 is the family member
+  // the short search chose (S2).
+  const wholeOf = (segment: { wholeHadith?: { english: string; source: string } }) =>
+    segment.wholeHadith ? `${segment.wholeHadith.source}: ${segment.wholeHadith.english}` : 'none';
+  expect(
+    '128: a short quotation keeps the whole ḥadīth’s English beside it, attributed to the dataset; its own English stays empty',
+    wholeOf(farCard) === 'hadith-json: english 900' && wholeOf(closeCard) === 'hadith-json: english 900' && farCard.english === '' && closeCard.english === '',
+    [farCard.wholeHadith, closeCard.wholeHadith],
+  );
+  expect(
+    '128: the heading over it names the ḥadīth as the part note does, with no number where the collection’s are not citable',
+    wholeHadithLabel(hadithNameForPart('bukhari', 900)) === 'The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī' &&
+      wholeHadithLabel(hadithNameForPart('riyadussalihin', 60)) === 'The whole of Riyāḍ aṣ-Ṣāliḥīn 60' &&
+      !/\d/.test(wholeHadithLabel(hadithNameForPart('bukhari', 900))),
+    [wholeHadithLabel(hadithNameForPart('bukhari', 900)), wholeHadithLabel(hadithNameForPart('riyadussalihin', 60))],
+  );
+  // The hazard of FOUND_ISSUES 125 (the search can name the wrong ḥadīth) is
+  // why the sentence under the heading is worded as it is; pinned so a later
+  // rewording cannot quietly call it a translation of the quoted words.
+  expect(
+    '128: the sentence under it says the words were found in that ḥadīth, and that it is not a translation of them',
+    WHOLE_HADITH_FOUND_IN === 'This is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.',
+    WHOLE_HADITH_FOUND_IN,
+  );
+  // The family's two entries with no English: the short search still matches
+  // 900, and there is nothing verified to show, so nothing is stored and the
+  // segment is not called a part of anything (the reference path then finds
+  // nothing at 1000 either).
+  const english200 = store.get('qul-short|bukhari:200')!;
+  const english900 = store.get('qul-short|bukhari:900')!;
+  put({ ...(english200.value as HadithJsonEntry), text: '' });
+  put({ ...(english900.value as HadithJsonEntry), text: '' });
+  expect('128: (the setup: the short search still matches the entry that has no English)', (await search(1000)).result.status === 'matched');
+  const muteShort = await card('bukhari:1000');
+  expect(
+    '128: a short quotation of a ḥadīth with no English: nothing stored, no part, no English',
+    muteShort.wholeHadith === undefined && muteShort.partOf === undefined && muteShort.english === '' && muteShort.source === undefined,
+    muteShort,
+  );
+  store.set('qul-short|bukhari:200', english200);
+  store.set('qul-short|bukhari:900', english900);
 
   // The owner's answer of 2026-11-23 (review of 13604c5): an ambiguity in the
   // whole collection does not end the card. Here the phrase is in two
   // families (200/900 and 1000), but the cited 1000 has it and none of its
-  // ten neighbours do, so the old exact-number rule still gives 1000's
-  // English, under the model's reference and with no short-quotation note.
+  // ten neighbours do, so the old exact-number rule still finds 1000, under
+  // the model's reference and with no short-quotation note. Since 115 that
+  // identifies the ḥadīth the three words are part of, and shows no English.
   put(withQuote(1000));
   expect('S3: (the setup: the short search alone is ambiguous here)', (await search(1000)).result.status === 'ambiguous');
   const exactHolds = await card('bukhari:1000');
   expect(
-    'S3: ambiguous in the collection, but the old exact-number rule holds: its English',
-    exactHolds.english === 'english 1000' && exactHolds.source === 'hadith-json' && exactHolds.reference === 'bukhari:1000' && exactHolds.note === undefined,
+    'S3: ambiguous in the collection, but the old exact-number rule holds: named as the ḥadīth they are part of, no English',
+    exactHolds.english === '' && exactHolds.source === undefined && exactHolds.reference === 'bukhari:1000' && exactHolds.note === bukhariPartNote && exactHolds.partOf === BUKHARI_PART,
     exactHolds,
   );
+  expect(
+    '128: three words confirmed at the cited number keep that entry’s English beside them; their own stays empty',
+    wholeOf(exactHolds) === 'hadith-json: english 1000' && exactHolds.english === '',
+    exactHolds.wholeHadith,
+  );
+  // The same entry with no English: the exact-number rule has nothing
+  // verified to give (`findLocalHadith` answers null), so no part and nothing
+  // stored.
+  const english1000 = store.get('qul-short|bukhari:1000')!;
+  put({ ...(english1000.value as HadithJsonEntry), text: '' });
+  const muteExact = await card('bukhari:1000');
+  expect(
+    '128: three words at the number of a ḥadīth with no English: nothing stored, no part, no English',
+    muteExact.wholeHadith === undefined && muteExact.partOf === undefined && muteExact.english === '',
+    muteExact,
+  );
+  store.set('qul-short|bukhari:1000', english1000);
   put(row(1000, [...chain, ...words(20)]));
 
   const BUKHARI = 'Ṣaḥīḥ al-Bukhārī';
@@ -1051,9 +1239,11 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   // (findShortByReference, then lookupByText) over the same store: the same
   // ḥadīth as the card for the same quotation and number.
   const scoped = await lookupByText(shortStorage, { collection: 'bukhari', numberHint: 1000 }, text(quote));
+  // The sheet shows the ḥadīth looked up, whole, and says the matn is a part
+  // of it; the card (since 115) names the same ḥadīth and shows no English.
   expect(
-    'S5: a tap in a sharḥ with the book’s number: the card’s ḥadīth, marked a short quotation, quoted in part',
-    scoped.local?.english === farCard.english && scoped.text.status === 'matched' && scoped.text.short === true && scoped.text.partial && scoped.text.repetitions === 1,
+    'S5: a tap in a sharḥ with the book’s number: the ḥadīth the card names, marked a short quotation, quoted in part',
+    scoped.local?.english === 'english 900' && scoped.local?.number === 900 && scoped.text.status === 'matched' && scoped.text.short === true && scoped.text.partial && scoped.text.repetitions === 1,
     scoped,
   );
   const unnumbered = await lookupByText(shortStorage, { collection: 'bukhari' }, text(quote));
@@ -1066,7 +1256,11 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('S5: nothing near the book’s number: none-near', farNumber.text.status === 'none-near', farNumber.text);
 
   const byReference = await findShortByReference(shortStorage, 'bukhari:1000', text(quote));
-  expect('S5: on device, by the collection reference: the same English', byReference?.local.english === farCard.english, byReference);
+  expect(
+    'S5: on device, by the collection reference: the same ḥadīth, and the entity’s words are a part of it',
+    byReference?.local.english === 'english 900' && byReference?.local.number === 900 && byReference?.text.status === 'matched' && byReference.text.partial,
+    byReference,
+  );
   expect('S5: a book-scoped reference is not a collection reference', (await findShortByReference(shortStorage, 'book-x#1000', text(quote))) === null);
   const tapped = await lookupHadith(
     deps.http,
@@ -1075,8 +1269,8 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     { online: false, preferred: 'hadith-json', sunnahApiKey: '' },
   );
   expect(
-    'S5: a tap on a collection reference: the same English, "identified by a short quotation"',
-    tapped.record?.english === farCard.english && tapped.record?.sourceId === 'hadith-json' && tapped.text?.status === 'matched' && tapped.text.short === true,
+    'S5: a tap on a collection reference: that ḥadīth’s English, "identified by a short quotation"',
+    tapped.record?.english === 'english 900' && tapped.record?.sourceId === 'hadith-json' && tapped.text?.status === 'matched' && tapped.text.short === true,
     { record: tapped.record, text: tapped.text },
   );
   failFullRead = true;
@@ -1120,10 +1314,263 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const fromEntity = await findShortByReference(shortStorage, 'bukhari:1000', entityText(quoteEntity, [block]));
   const fromBlock = await findShortByReference(shortStorage, 'bukhari:1000', block.text);
   expect(
-    'S5: on device the entity’s words find the card’s ḥadīth; the whole block would not',
-    fromEntity?.local.english === farCard.english && fromBlock === null,
+    'S5: on device the entity’s words find the ḥadīth the card names; the whole block would not',
+    fromEntity?.local.english === 'english 900' && fromBlock === null,
     { fromEntity, fromBlock },
   );
+
+  // FOUND_ISSUES 115: "three to five words are a part" is measured, not
+  // assumed, now that a part shows no English. A ḥadīth whose whole matn is
+  // four words, quoted whole, is the whole ḥadīth: its English is shown, on
+  // the card and on device, and the sheet does not call it quoted in part.
+  const wholeShort = [longWord(), longWord(), longWord(), longWord()];
+  put(row(950, [...chain, ...wholeShort]));
+  const wholeShortCard = (await enrichSegments([{ type: 'hadith', arabic: text(wholeShort), english: '', reference: 'bukhari:950' }], deps))[0];
+  expect(
+    '115: a short quotation that is the ḥadīth’s whole matn: its English, the model’s citation, no part note',
+    wholeShortCard.english === 'english 950' && wholeShortCard.source === 'hadith-json' && wholeShortCard.reference === 'bukhari:950' && wholeShortCard.note === undefined && wholeShortCard.partOf === undefined,
+    wholeShortCard,
+  );
+  const wholeShortOnDevice = await findShortByReference(shortStorage, 'bukhari:950', text(wholeShort));
+  expect(
+    '115: …and on device and on the sheet it is not a part',
+    wholeShortOnDevice?.local.english === 'english 950' && wholeShortOnDevice.text.status === 'matched' && wholeShortOnDevice.text.partial === false,
+    wholeShortOnDevice,
+  );
+  expect(
+    '115: shortQuoteIsPart: three words of a matn of twenty-three are a part; four of four are not; three of four are',
+    shortQuoteIsPart(withQuote(1).arabic, text(quote)) && !shortQuoteIsPart(text([...chain, ...wholeShort]), text(wholeShort)) && shortQuoteIsPart(text([...chain, ...wholeShort]), text(wholeShort.slice(0, 3))),
+  );
+  put(row(950, [...chain, ...words(20)]));
+}
+
+// ------------------------- part of a ḥadīth on the card path (FOUND_ISSUES 115)
+//
+// The owner's cards, 2026-11-28: eight quoted words of a ḥadīth over the 32
+// words of the whole ḥadīth's English, and six over 361, under «Quoted in
+// part; this is the whole ḥadīth.» The rule since: a segment that holds only
+// part of a verified ḥadīth keeps the book's words, carries no English and no
+// source, keeps the reference, and names the ḥadīth it is part of. The whole
+// ḥadīth is unchanged. Synthetic collections under the slugs of Riyāḍ
+// (numbers citable) and Bukhārī (not), so both wordings of the note are
+// reached; the words are made up as everywhere here.
+{
+  forgetLoadedIndexes();
+  const chain = ['عن', word(), 'قال', 'رسول', 'الله'];
+  const matn = words(32);
+  const other = words(30);
+  // Two whole ḥadīth the text search's `coverageOfMatn` alone would call
+  // parts: one the dataset prints with a takhrīj after it, one the dataset
+  // words differently in three places.
+  const tailed = words(12);
+  const takhrijTail = ['رواه', ...words(3)];
+  const variant = words(20);
+  const variantInBook = variant.map((w, i) => (i === 4 || i === 10 || i === 16 ? word() : w));
+  const rows = new Map<string, QulEntry>();
+  const resources: QulResource[] = (['riyadussalihin', 'bukhari'] as const).map((collection) => ({
+    id: `qul-part-${collection}`, kind: 'hadith-json', name: collection, fileName: `${collection}.json`, byteSize: 0,
+    entryCount: 80, format: 'json', importedAt: 1, collection,
+  }));
+  for (const resource of resources) {
+    for (let n = 1; n <= 80; n++) {
+      const arabic =
+        n === 60 ? [...chain, ...matn]
+        : n === 61 ? [...chain, ...other]
+        : n === 62 ? [...chain, ...tailed, ...takhrijTail]
+        : n === 63 ? [...chain, ...variant]
+        : [...chain, ...words(24)];
+      rows.set(`${resource.id}|${resource.collection}:${n}`, {
+        id: `${resource.id}|${resource.collection}:${n}`, resourceId: resource.id, key: `${resource.collection}:${n}`,
+        value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${resource.collection} ${n}`, arabic: text(arabic) },
+      });
+    }
+  }
+  // FOUND_ISSUES 128: Riyāḍ's entry 64 has no English. Its words are the
+  // ones the loop above gave it (no new random words, so every other case
+  // here keeps the text it had); only its English is emptied.
+  const muteRow = rows.get('qul-part-riyadussalihin|riyadussalihin:64')!;
+  const muteEntry = muteRow.value as HadithJsonEntry;
+  rows.set(muteRow.id, { ...muteRow, value: { ...muteEntry, text: '' } });
+  const muteWords = muteEntry.arabic.split(' ').slice(chain.length);
+  const storage = {
+    async listQulResources() {
+      return resources;
+    },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) {
+      for (const entry of entries) rows.set(entry.id, entry);
+    },
+    async getQulEntry(resourceId: string, key: string) {
+      return rows.get(`${resourceId}|${key}`);
+    },
+    async getHadith() {
+      return undefined;
+    },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: 'riyadussalihin' as string | null,
+  };
+  const card = async (arabic: string, reference?: string, extra: { note?: string; scope?: string | null } = {}) =>
+    (await enrichSegments(
+      [{ type: 'hadith', arabic, english: '', reference, note: extra.note }],
+      extra.scope === undefined ? deps : { ...deps, hadithScope: extra.scope },
+    ))[0];
+
+  const RIYAD_PART_NOTE = 'Part of Riyāḍ aṣ-Ṣāliḥīn 60. The English of the whole ḥadīth is not shown under part of it.';
+  expect('115: the part note names a citable ḥadīth by its number', hadithPartNote(hadithNameForPart('riyadussalihin', 60)) === RIYAD_PART_NOTE, hadithPartNote(hadithNameForPart('riyadussalihin', 60)));
+
+  // Eight words from the middle of a 32-word matn: a quarter of it.
+  const eight = text(matn.slice(10, 18));
+  const part = await card(eight, 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect(
+    '115: eight quoted words of a 32-word ḥadīth: the quoted words and NO English (it carried the whole ḥadīth’s)',
+    part.arabic === eight && part.english === '' && part.source === undefined,
+    part,
+  );
+  expect(
+    '115: …with its citable reference, and the note naming the ḥadīth it is part of',
+    part.reference === 'riyadussalihin:60' && part.partOf === 'Riyāḍ aṣ-Ṣāliḥīn 60' && part.note === RIYAD_PART_NOTE,
+    part,
+  );
+  expect('115: …and no card is told «this is the whole ḥadīth»', !(part.note ?? '').includes(HADITH_QUOTED_IN_PART), part.note);
+  // FOUND_ISSUES 128: the whole ḥadīth's English is kept beside the part for
+  // the card's toggle, and is not the part's English.
+  expect(
+    '128: a part found by its text keeps the whole ḥadīth’s English beside it, attributed to the dataset; its own English stays empty',
+    part.wholeHadith?.english === 'english riyadussalihin 60' && part.wholeHadith?.source === 'hadith-json' && part.english === '' && part.source === undefined,
+    part.wholeHadith,
+  );
+  const partWithNote = await card(eight, 'Riyāḍ aṣ-Ṣāliḥīn 60', { note: 'The model’s own note.' });
+  expect('115: the model’s note stays before the part note', partWithNote.note === `The model’s own note. ${RIYAD_PART_NOTE}` && partWithNote.english === '', partWithNote.note);
+  const partUncited = await card(eight);
+  expect(
+    '115: the same words with no citation: found by text all the same, the same card',
+    partUncited.english === '' && partUncited.reference === 'riyadussalihin:60' && partUncited.note === RIYAD_PART_NOTE,
+    partUncited,
+  );
+
+  // The whole ḥadīth is unchanged: its verified English.
+  const whole = await card(text(matn), 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect(
+    '115: the whole matn: the ḥadīth’s English, as before, and no part note',
+    whole.english === 'english riyadussalihin 60' && whole.source === 'hadith-json' && whole.reference === 'riyadussalihin:60' && whole.note === undefined && whole.partOf === undefined,
+    whole,
+  );
+  expect('128: …and a whole ḥadīth carries nothing for a toggle: its English is already shown', whole.wholeHadith === undefined, whole.wholeHadith);
+  // An entry with no English (the dataset has some: `composeEnglish` empty).
+  // Eight of its words are found by text all the same, but there is no
+  // verified English to keep, so nothing is stored and it is not a part.
+  const mute = await card(text(muteWords.slice(8, 16)), 'Riyāḍ aṣ-Ṣāliḥīn 64');
+  expect(
+    '128: eight words of a ḥadīth with no English: nothing stored, no part, no English',
+    mute.wholeHadith === undefined && mute.partOf === undefined && mute.english === '' && mute.source === undefined,
+    mute,
+  );
+  const wholeWithChain = await card(text([...chain, ...matn]), 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect('115: …and with its chain of narrators', wholeWithChain.english === 'english riyadussalihin 60' && wholeWithChain.partOf === undefined, wholeWithChain);
+
+  // The existing threshold decides (QUOTED_IN_PART_BELOW, 0.9 of the matn):
+  // 29 of 32 words is the whole ḥadīth, 28 is a part.
+  const nearlyAll = await card(text(matn.slice(0, 29)), 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect('115: 29 of 32 words of the matn (0.91) is the whole ḥadīth: its English', nearlyAll.english === 'english riyadussalihin 60' && nearlyAll.partOf === undefined, nearlyAll);
+  const justUnder = await card(text(matn.slice(0, 28)), 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect('115: 28 of 32 (0.88) is a part: no English, the part note', justUnder.english === '' && justUnder.note === RIYAD_PART_NOTE, justUnder);
+
+  // The threshold on what matched is not enough on its own (the review of
+  // 115's first version, and the measurement in hadithShortQuote.ts: on the
+  // owner's Riyāḍ sharḥ 316 matns whole by their count of words fell under it).
+  // A whole ḥadīth keeps
+  // its English where the dataset's entry carries a takhrīj after the matn,
+  // or words it differently here and there: by its count of words it is the
+  // whole matn (`textMatchIsPart` asks both).
+  const loadedRiyad = await loadHadithIndexes(storage, ['riyadussalihin']);
+  const coverageOf = async (query: string) =>
+    (await searchHadithText(storage, loadedRiyad, query, { mode: 'segment' })).chosen?.coverageOfMatn ?? -1;
+  const tailedCoverage = await coverageOf(text(tailed));
+  expect('115: (the setup: a whole matn before the entry’s takhrīj covers under 0.9 of what follows the isnād)', tailedCoverage > 0 && tailedCoverage < 0.9, tailedCoverage);
+  const wholeBeforeTakhrij = await card(text(tailed), 'Riyāḍ aṣ-Ṣāliḥīn 62');
+  expect(
+    '115: a whole ḥadīth whose dataset entry ends in a takhrīj keeps its English',
+    wholeBeforeTakhrij.english === 'english riyadussalihin 62' && wholeBeforeTakhrij.source === 'hadith-json' && wholeBeforeTakhrij.partOf === undefined && wholeBeforeTakhrij.note === undefined,
+    wholeBeforeTakhrij,
+  );
+  const variantCoverage = await coverageOf(text(variantInBook));
+  expect('115: (the setup: a whole matn differing in three words covers under 0.9 of it)', variantCoverage > 0 && variantCoverage < 0.9, variantCoverage);
+  const wholeVariant = await card(text(variantInBook), 'Riyāḍ aṣ-Ṣāliḥīn 63');
+  expect(
+    '115: a whole ḥadīth the dataset words differently in three places keeps its English',
+    wholeVariant.english === 'english riyadussalihin 63' && wholeVariant.partOf === undefined && wholeVariant.note === undefined,
+    wholeVariant,
+  );
+  const entry62 = text([...chain, ...tailed, ...takhrijTail]);
+  expect(
+    '115: shareOfMatnByCount leaves the entry’s takhrīj out: twelve of twelve is 1, six of twelve a half',
+    shareOfMatnByCount(entry62, text(tailed)) === 1 && shareOfMatnByCount(entry62, text(tailed.slice(0, 6))) === 0.5,
+    [shareOfMatnByCount(entry62, text(tailed)), shareOfMatnByCount(entry62, text(tailed.slice(0, 6)))],
+  );
+  expect(
+    '115: textMatchIsPart needs both: low coverage with a full count is whole; low coverage with a low count is a part; high coverage is whole',
+    !textMatchIsPart(0.5, entry62, text(tailed)) && textMatchIsPart(0.5, entry62, text(tailed.slice(0, 6))) && !textMatchIsPart(0.95, entry62, text(tailed.slice(0, 6))),
+  );
+  // …and half of that same entry's matn is still a part, takhrīj or not.
+  const halfBeforeTakhrij = await card(text(tailed.slice(0, 6)), 'Riyāḍ aṣ-Ṣāliḥīn 62');
+  expect(
+    '115: six of that ḥadīth’s twelve words are a part: no English',
+    halfBeforeTakhrij.english === '' && halfBeforeTakhrij.partOf === 'Riyāḍ aṣ-Ṣāliḥīn 62',
+    halfBeforeTakhrij,
+  );
+
+  // A collection whose numbers are not citable: named without a number.
+  const BUKHARI_PART_NOTE = 'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.';
+  const nearCitation = await card(eight, 'Ṣaḥīḥ al-Bukhārī 62', { scope: 'bukhari' });
+  expect(
+    '115: in Bukhārī, cited within ten: the model’s citation stands, no English, the collection named without a number',
+    nearCitation.english === '' && nearCitation.source === undefined && nearCitation.reference === 'Ṣaḥīḥ al-Bukhārī 62' && nearCitation.note === BUKHARI_PART_NOTE && nearCitation.partOf === 'a ḥadīth of Ṣaḥīḥ al-Bukhārī',
+    nearCitation,
+  );
+  expect(
+    '128: …and keeps that ḥadīth’s English beside it (the dataset’s position, 60, is in neither the name nor the heading)',
+    nearCitation.wholeHadith?.english === 'english bukhari 60' && nearCitation.wholeHadith?.source === 'hadith-json' &&
+      wholeHadithLabel(nearCitation.partOf ?? '') === 'The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī',
+    nearCitation.wholeHadith,
+  );
+  const farCitation = await card(eight, 'Ṣaḥīḥ al-Bukhārī 9999', { scope: 'bukhari' });
+  expect(
+    '115: …cited far off: the collection’s name, the by-text note, the model’s citation, then the part note',
+    farCitation.english === '' && farCitation.reference === 'Ṣaḥīḥ al-Bukhārī' &&
+      farCitation.note === `${HADITH_BY_TEXT} The model cited Ṣaḥīḥ al-Bukhārī 9999. ${BUKHARI_PART_NOTE}`,
+    farCitation,
+  );
+  const wholeBukhari = await card(text(matn), 'Ṣaḥīḥ al-Bukhārī 62', { scope: 'bukhari' });
+  expect('115: …and the whole matn there keeps its English', wholeBukhari.english === 'english bukhari 60' && wholeBukhari.source === 'hadith-json' && wholeBukhari.note === undefined, wholeBukhari);
+
+  // Two parts of one ḥadīth in one card (the owner's card had six words and
+  // eleven of the same ḥadīth, each over all 361 words of its English), with
+  // a whole ḥadīth and prose between them.
+  const several = await enrichSegments(
+    [
+      { type: 'hadith', arabic: text(matn.slice(0, 6)), english: '', reference: 'Riyāḍ aṣ-Ṣāliḥīn 60' },
+      { type: 'prose', arabic: text(words(5)), english: 'Commentary.' },
+      { type: 'hadith', arabic: text(other), english: '', reference: 'Riyāḍ aṣ-Ṣāliḥīn 61' },
+      { type: 'hadith', arabic: text(matn.slice(12, 23)), english: '', reference: 'Riyāḍ aṣ-Ṣāliḥīn 60' },
+    ],
+    deps,
+  );
+  expect(
+    '115: two parts of one ḥadīth in one card: neither carries English; the whole ḥadīth and the prose between them keep theirs',
+    several[0].english === '' && several[0].note === RIYAD_PART_NOTE &&
+      several[1].english === 'Commentary.' &&
+      several[2].english === 'english riyadussalihin 61' && several[2].partOf === undefined &&
+      several[3].english === '' && several[3].note === RIYAD_PART_NOTE,
+    several.map((segment) => [segment.english, segment.note]),
+  );
+  forgetLoadedIndexes();
 }
 
 // ------------------------------------------- the on-device cut (lane B3)
@@ -1178,7 +1625,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     entities: Entity[],
     from: [string, number],
     to: [string, number],
-    hadithLookup: (reference: string) => { arabic: string; english: string; source?: 'sunnah.com' | 'hadith-json' } | null = () => null,
+    hadithLookup: (reference: string) => VerifiedHadith | null = () => null,
   ): SegmentedSelection =>
     segmentSelection({
       blocks,
@@ -1389,10 +1836,13 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     expect('70: prose before and after a matn: two spans, not one', withMatn.prose.length === 2 && JSON.stringify(types(withMatn)) === '["prose","hadith","prose"]', withMatn);
   }
 
-  // FOUND_ISSUES 73. A verified translation is of the whole ḥadīth: shown
-  // whole only when the selection holds it; a part keeps the selected words,
-  // with the whole English and the "quoted in part" note (the owner's answer,
-  // 2026-11-26).
+  // FOUND_ISSUES 73 and 115. A verified translation is of the whole ḥadīth:
+  // shown only when the selection holds the whole of it. A part keeps the
+  // selected words and, since 115 (the owner's instruction, 2026-11-28),
+  // shows no English: its note names the ḥadīth it is part of, as the card
+  // path's does. Between 73 and 115 a part carried the whole English under
+  // «Quoted in part; this is the whole ḥadīth.» (the owner's answer of
+  // 2026-11-26, now replaced).
   {
     const before = text(words(6));
     const matn = text(words(12));
@@ -1404,8 +1854,13 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     ];
     const entity = matnEntity(blocks[1], 'seg#7');
     const verifiedArabic = text(words(12));
-    const sunnah = () => ({ arabic: verifiedArabic, english: 'Synthetic verified English 7.' });
-    const dataset = () => ({ arabic: '', english: 'Synthetic dataset English 7.', source: 'hadith-json' as const });
+    const SUNNAH_NAME = hadithNameForPart('riyadussalihin', '7', true);
+    const DATASET_NAME = hadithNameForPart('bukhari', 7);
+    const sunnahPartNote = 'Part of Riyāḍ aṣ-Ṣāliḥīn 7. The English of the whole ḥadīth is not shown under part of it.';
+    const datasetPartNote = 'Part of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.';
+    expect('115: on device the part note is the card path’s, by the same two functions', hadithPartNote(SUNNAH_NAME) === sunnahPartNote && hadithPartNote(DATASET_NAME) === datasetPartNote, [hadithPartNote(SUNNAH_NAME), hadithPartNote(DATASET_NAME)]);
+    const sunnah = (): VerifiedHadith => ({ arabic: verifiedArabic, english: 'Synthetic verified English 7.', name: SUNNAH_NAME });
+    const dataset = (): VerifiedHadith => ({ arabic: '', english: 'Synthetic dataset English 7.', source: 'hadith-json', name: DATASET_NAME });
     const hadithOf = (segmented: SegmentedSelection) => segmented.segments.find((segment) => segment.type === 'hadith');
     const midway = matn.indexOf(' ', matn.indexOf(' ') + 1) + 1;
 
@@ -1421,28 +1876,77 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     const fromMidway = cut(blocks, [entity], ['h2', midway], ['h3', after.length], sunnah);
     const tailPart = hadithOf(fromMidway);
     expect(
-      '73: part of it selected: the selected words, the whole English, "quoted in part"',
-      tailPart?.arabic === matn.slice(midway) &&
-        tailPart?.english === 'Synthetic verified English 7.' &&
-        tailPart?.note === HADITH_QUOTED_IN_PART &&
-        tailPart?.source === 'sunnah.com' &&
-        tailPart?.reference === 'seg#7',
+      '115: part of it selected: the selected words and NO English (it carried the whole ḥadīth’s)',
+      tailPart?.arabic === matn.slice(midway) && tailPart?.english === '' && tailPart?.source === undefined,
       tailPart,
     );
+    expect(
+      '115: …with its reference, and the note naming the ḥadīth it is part of',
+      tailPart?.reference === 'seg#7' && tailPart?.partOf === SUNNAH_NAME && tailPart?.note === sunnahPartNote,
+      tailPart,
+    );
+    expect('115: …and no on-device card is told «this is the whole ḥadīth»', !(tailPart?.note ?? '').includes(HADITH_QUOTED_IN_PART), tailPart?.note);
     expect('73: …and still not offered', !reachesModel(fromMidway, matn), fromMidway.prose);
     const headPart = hadithOf(cut(blocks, [entity], ['h1', 0], ['h2', midway - 1], sunnah));
-    expect('73: a selection ending inside it: its opening words, "quoted in part"', headPart?.arabic === matn.slice(0, midway - 1) && headPart?.note === HADITH_QUOTED_IN_PART, headPart);
+    expect('115: a selection ending inside it: its opening words, no English, the part note', headPart?.arabic === matn.slice(0, midway - 1) && headPart?.english === '' && headPart?.note === sunnahPartNote, headPart);
 
     // The imported dataset gives English only; the Arabic was the book's
-    // words already, and a part now says so.
+    // words already. A part of it shows no English either.
     const datasetPart = hadithOf(cut(blocks, [entity], ['h2', midway], ['h2', matn.length], dataset));
     expect(
-      '73: hadith-json, part of it: the selected words, its English, "quoted in part"',
-      datasetPart?.arabic === matn.slice(midway) && datasetPart?.source === 'hadith-json' && datasetPart?.note === HADITH_QUOTED_IN_PART,
+      '115: hadith-json, part of it: the selected words, no English, the collection named without a number',
+      datasetPart?.arabic === matn.slice(midway) && datasetPart?.english === '' && datasetPart?.source === undefined && datasetPart?.note === datasetPartNote && datasetPart?.partOf === DATASET_NAME,
       datasetPart,
     );
     const datasetWhole = hadithOf(cut(blocks, [entity], ['h2', 0], ['h2', matn.length], dataset));
-    expect('73: hadith-json, all of it: the book’s matn, its English, no note', datasetWhole?.arabic === matn && datasetWhole?.note === undefined, datasetWhole);
+    expect(
+      '73: hadith-json, all of it: the book’s matn, its English, no note',
+      datasetWhole?.arabic === matn && datasetWhole?.english === 'Synthetic dataset English 7.' && datasetWhole?.source === 'hadith-json' && datasetWhole?.note === undefined && datasetWhole?.partOf === undefined,
+      datasetWhole,
+    );
+
+    // The entity is itself only part of the ḥadīth found for it (a few quoted
+    // words in a sharḥ, found as a short quotation or by text under the
+    // threshold): selecting all of it does not make it the ḥadīth. Before
+    // 115 this showed the whole English under no note at all.
+    const quotedPart = (): VerifiedHadith => ({ ...dataset(), entityIsPart: true });
+    const wholeEntityOfPart = cut(blocks, [entity], ['h2', 0], ['h2', matn.length], quotedPart);
+    expect(
+      '115: an entity that is itself a part, selected whole: the book’s words, no English, the part note',
+      hadithOf(wholeEntityOfPart)?.arabic === matn && hadithOf(wholeEntityOfPart)?.english === '' && hadithOf(wholeEntityOfPart)?.note === datasetPartNote,
+      hadithOf(wholeEntityOfPart),
+    );
+    const sunnahOfPart = hadithOf(cut(blocks, [entity], ['h2', 0], ['h2', matn.length], () => ({ ...sunnah(), entityIsPart: true })));
+    expect('115: …and never the whole verified Arabic above the few words', sunnahOfPart?.arabic === matn && sunnahOfPart?.english === '' && sunnahOfPart?.note === sunnahPartNote, sunnahOfPart);
+    expect('115: …and a part is still never offered to the model', !reachesModel(wholeEntityOfPart, matn) && wholeEntityOfPart.prose.length === 0, wholeEntityOfPart.prose);
+
+    // FOUND_ISSUES 128: on device the whole ḥadīth's verified English is
+    // already in hand at the cut (it is what the whole ḥadīth would show),
+    // so the part keeps it for the card's toggle, with whose English it is.
+    // Nothing is looked up for it and none of it is prose.
+    expect(
+      '128: on device, part of a sunnah.com record keeps its English beside it, attributed to sunnah.com; its own stays empty',
+      tailPart?.wholeHadith?.english === 'Synthetic verified English 7.' && tailPart?.wholeHadith?.source === 'sunnah.com' && tailPart?.english === '',
+      tailPart?.wholeHadith,
+    );
+    expect(
+      '128: …part of an imported ḥadīth keeps the dataset’s, and so does an entity that is itself a part',
+      datasetPart?.wholeHadith?.english === 'Synthetic dataset English 7.' && datasetPart?.wholeHadith?.source === 'hadith-json' &&
+        hadithOf(wholeEntityOfPart)?.wholeHadith?.english === 'Synthetic dataset English 7.' && hadithOf(wholeEntityOfPart)?.english === '',
+      [datasetPart?.wholeHadith, hadithOf(wholeEntityOfPart)?.wholeHadith],
+    );
+    expect(
+      '128: …the whole ḥadīth carries nothing for a toggle, and the kept English is never offered to the model',
+      wholeMatn?.wholeHadith === undefined && datasetWhole?.wholeHadith === undefined &&
+        !reachesModel(fromMidway, 'Synthetic verified English 7.') && fromMidway.prose.every((span) => !span.text.includes('Synthetic')),
+      [wholeMatn?.wholeHadith, datasetWhole?.wholeHadith, fromMidway.prose],
+    );
+    const muteVerified = hadithOf(cut(blocks, [entity], ['h2', midway], ['h2', matn.length], () => ({ ...dataset(), english: '' })));
+    expect(
+      '128: …and where the ḥadīth found has no English, nothing is stored: the part note alone',
+      muteVerified?.wholeHadith === undefined && !('wholeHadith' in (muteVerified ?? {})) && muteVerified?.partOf === DATASET_NAME && muteVerified?.english === '',
+      muteVerified,
+    );
 
     // No verified English: the note is still the no-offline-source one.
     const unverifiedPart = hadithOf(cut(blocks, [entity], ['h2', midway], ['h2', matn.length]));
@@ -1461,14 +1965,14 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       wordsOnly,
     );
     const lastWordShort = hadithOf(cut(numbered, [numberedEntity], ['h2', printedMatn.indexOf(matn)], ['h2', printedMatn.lastIndexOf(' ')], sunnah));
-    expect('73: …but without its last word: part of it', lastWordShort?.note === HADITH_QUOTED_IN_PART, lastWordShort);
+    expect('73: …but without its last word: part of it', lastWordShort?.note === sunnahPartNote && lastWordShort?.english === '', lastWordShort);
 
     // A span with no letter keeps its own bounds (review of bcc4da6): a
     // selection of its last mark alone is part of it, never the whole.
     const letterless = '١٢ - .';
     const bare = [blocks[0], { ...blocks[1], text: letterless, normalized: letterless }, blocks[2]];
     const markOnly = hadithOf(cut(bare, [matnEntity(bare[1], 'seg#7')], ['h2', letterless.length - 1], ['h2', letterless.length], sunnah));
-    expect('73: a span with no letter, its last mark selected: part, not the whole verified text', markOnly?.note === HADITH_QUOTED_IN_PART && markOnly?.arabic === '.', markOnly);
+    expect('73: a span with no letter, its last mark selected: part, not the whole verified text', markOnly?.note === sunnahPartNote && markOnly?.arabic === '.' && markOnly?.english === '', markOnly);
   }
 }
 

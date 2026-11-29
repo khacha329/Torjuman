@@ -1,12 +1,20 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BidiText } from '../../components/BidiText';
-import type { ProviderId, TranslatedSegment, TranslationCard } from '../../types';
+import type {
+  GlossAdded,
+  GlossaryFlag,
+  ProviderId,
+  TranslatedSegment,
+  TranslationCard,
+} from '../../types';
 import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import { allProviders, badgeFor, providerFor, findModelOption } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
 import { useReadOnly } from '../../app/readOnly';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
+import { WHOLE_HADITH_FOUND_IN, wholeHadithLabel } from '../../retrieval/enrich';
+import { isModelWritten } from '../../translation/glossaryPass';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -28,6 +36,7 @@ export function TranslationCardView({
   onTranslateRest,
   onDelete,
   onAddGlossaryTerm,
+  wholeHadithOpen,
 }: {
   card: TranslationCard;
   streamingText?: string;
@@ -47,11 +56,23 @@ export function TranslationCardView({
   onTranslateRest?: () => void;
   onDelete: () => void;
   onAddGlossaryTerm: (term: string) => void;
+  /**
+   * Which segments have "Show the full ḥadīth" open, when the card's owner
+   * keeps that (the card popover: see `useWholeHadithOpen` below). Left out,
+   * the card keeps its own, closed to begin with.
+   */
+  wholeHadithOpen?: WholeHadithOpen;
 }) {
   const readOnly = useReadOnly();
   const [copied, setCopied] = useState(false);
   const [showRetranslateMenu, setShowRetranslateMenu] = useState(false);
+  const ownWholeOpen = useWholeHadithOpen();
+  const wholeOpen = wholeHadithOpen ?? ownWholeOpen;
 
+  // "Copy English" copies the card's own English. The whole ḥadīth behind a
+  // part's toggle is not this card's rendering of the passage and is left
+  // out, open or closed (FOUND_ISSUES 128), as the panel's filter leaves it
+  // out (`filterCards`).
   const englishText = card.segments
     .map((segment) => segment.english)
     .filter(Boolean)
@@ -206,7 +227,29 @@ export function TranslationCardView({
       {card.status === 'complete' && (
         <div className="space-y-3">
           {card.segments.map((segment, index) => (
-            <SegmentView key={index} segment={segment} />
+            <SegmentView
+              key={index}
+              segment={segment}
+              // The pass records only segments the model wrote; asked again
+              // here, so nothing a card row says can mark or flag a verse or
+              // a ḥadīth.
+              added={
+                isModelWritten(segment)
+                  ? (card.glossesAdded ?? []).filter((gloss) => gloss.segment === index)
+                  : []
+              }
+              // Like the candidate terms below: what the glossary says is the
+              // translator's business, and a visitor has no glossary to check
+              // a rendering against. The added glosses are marked for everyone,
+              // since they say whose words are on the card.
+              flags={
+                readOnly || !isModelWritten(segment)
+                  ? []
+                  : (card.glossaryFlags ?? []).filter((flag) => flag.segment === index)
+              }
+              wholeOpen={wholeOpen.isOpen(index)}
+              onToggleWhole={() => wholeOpen.toggle(index)}
+            />
           ))}
         </div>
       )}
@@ -577,9 +620,175 @@ function RetranslateMenu({
   );
 }
 
-function SegmentView({ segment }: { segment: TranslatedSegment }) {
+/**
+ * A segment's English with the glosses the app added marked
+ * (translation/glossaryPass.ts): each is drawn in the muted colour with a
+ * dotted underline, and the line under the segment says what the mark means.
+ * The model's words stay in the ordinary colour, so the two are told apart at
+ * a glance. A record that no longer matches the text at its offset is not
+ * drawn, so the English is never cut in the wrong place.
+ *
+ * With nothing to mark this is the one <BidiText> it always was.
+ */
+function SegmentEnglish({ english, added }: { english: string; added: GlossAdded[] }) {
+  const marks = [...added]
+    .sort((a, b) => a.at - b.at)
+    .filter((gloss) => english.startsWith(gloss.text, gloss.at));
+  if (marks.length === 0) return <BidiText>{english}</BidiText>;
+
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const gloss of marks) {
+    // The space before the parenthesis stays with the model's text.
+    const lead = gloss.text.length - gloss.text.trimStart().length;
+    if (gloss.at + lead < cursor) continue;
+    parts.push(<BidiText key={`t${cursor}`}>{english.slice(cursor, gloss.at + lead)}</BidiText>);
+    parts.push(
+      <span
+        key={`g${gloss.at}`}
+        data-gloss-added=""
+        className="text-muted underline decoration-dotted underline-offset-2"
+      >
+        <BidiText>{gloss.text.slice(lead)}</BidiText>
+      </span>,
+    );
+    cursor = gloss.at + gloss.text.length;
+  }
+  parts.push(<BidiText key={`t${cursor}`}>{english.slice(cursor)}</BidiText>);
+  return <>{parts}</>;
+}
+
+/**
+ * "Show the full ḥadīth" under part of a ḥadīth (FOUND_ISSUES 128, the
+ * owner's request of 2026-11-28): the part shows the book's words and a note
+ * and no English (115), and this puts the whole ḥadīth's verified English one
+ * tap away without putting it under the few quoted words.
+ *
+ * Closed by default; nothing is stored, so a card drawn afresh is closed
+ * again. Whether it is open is held by the card (`useWholeHadithOpen`), not
+ * here. A real button the height of the selection rail's (44 px), since the
+ * card's footer buttons are too small to be the one way to the English on a
+ * tablet, and nothing here depends on hover. A tap on it is not a tap on the
+ * card (`stopPropagation`), as with "Translate the rest".
+ *
+ * Open, the heading names the ḥadīth as the part note does (`partOf`; never
+ * a dataset's own position as a number) and the sentence under it says it is
+ * the ḥadīth the quoted words were found in, not a translation of them: the
+ * text search sometimes names a different ḥadīth (FOUND_ISSUES 125), and
+ * this is then that ḥadīth's English. The English is the imported
+ * collection's (or, from an on-device card, a cached sunnah.com record's)
+ * and is attributed as a whole ḥadīth's is in the segment's heading. Only
+ * the English: the Arabic above stays the book's own words, and the whole
+ * Arabic is what a tap on the ḥadīth in the page shows.
+ */
+function WholeHadith({
+  hadith,
+  whole,
+  open,
+  onToggle,
+}: {
+  /** The ḥadīth's name, as the part note has it (`TranslatedSegment.partOf`). */
+  hadith: string;
+  whole: NonNullable<TranslatedSegment['wholeHadith']>;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="mt-2" data-whole-hadith={open ? 'open' : 'closed'}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggle();
+        }}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-accent/40 bg-white px-3 text-left text-[13px] font-medium text-accent active:bg-accent/10"
+      >
+        <span>{open ? 'Hide the full ḥadīth' : 'Show the full ḥadīth'}</span>
+        <span aria-hidden>{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5">
+          <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
+            <span className="font-medium">
+              <BidiText>{wholeHadithLabel(hadith)}</BidiText>
+            </span>
+            <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
+              {whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+            </span>
+          </div>
+          <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
+            {WHOLE_HADITH_FOUND_IN}
+          </p>
+          <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
+            <BidiText>{whole.english}</BidiText>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Which of a card's segments have their whole ḥadīth open ("Show the full
+ * ḥadīth"), by segment index, and the tap that opens or closes one.
+ */
+export interface WholeHadithOpen {
+  isOpen: (segment: number) => boolean;
+  toggle: (segment: number) => void;
+}
+
+/**
+ * That state, for whoever must keep it. A card in the panel keeps its own
+ * (`TranslationCardView` calls this when it is given none). The card popover
+ * keeps it above its `AnchoredPanel` instead (CardPopover.tsx): opening the
+ * whole ḥadīth makes the card longer, a popover that can no longer show half
+ * of its content becomes the bottom sheet, and that change remounts the card
+ * (FOUND_ISSUES 84), so state kept inside the card would be lost at the very
+ * tap that set it, and the sheet would come up with the ḥadīth closed again.
+ */
+function useWholeHadithOpen(): WholeHadithOpen {
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
+  return {
+    isOpen: (segment) => open.has(segment),
+    toggle: (segment) =>
+      setOpen((was) => {
+        const next = new Set(was);
+        if (!next.delete(segment)) next.add(segment);
+        return next;
+      }),
+  };
+}
+
+function SegmentView({
+  segment,
+  added,
+  flags,
+  wholeOpen,
+  onToggleWhole,
+}: {
+  segment: TranslatedSegment;
+  /** The glosses the app added to this segment's English. */
+  added: GlossAdded[];
+  /** The glossary terms this segment's English renders otherwise. */
+  flags: GlossaryFlag[];
+  /** Whether this segment's whole ḥadīth is open, and the tap that changes it. */
+  wholeOpen: boolean;
+  onToggleWhole: () => void;
+}) {
   const style = SEGMENT_STYLE[segment.type];
-  const unavailable = segment.english.trim() === '';
+  const noEnglish = segment.english.trim() === '';
+  // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115):
+  // its note names the ḥadīth it is part of and says why. "Translation
+  // unavailable" there would read as a lookup that failed, so nothing stands
+  // between the Arabic and the note.
+  const withheld = noEnglish && segment.partOf !== undefined;
+  const unavailable = noEnglish && !withheld;
+  // The whole ḥadīth's verified English, one tap away (FOUND_ISSUES 128).
+  // Only on a part (`withheld`), only when that ḥadīth has an English, and
+  // closed until its button is tapped: the default stays the book's words
+  // and the note.
+  const whole = withheld && segment.wholeHadith?.english.trim() ? segment.wholeHadith : undefined;
 
   return (
     <div className={`rounded-md ${style.frame} ${style.frame ? 'px-3 py-2.5' : ''}`}>
@@ -606,7 +815,7 @@ function SegmentView({ segment }: { segment: TranslatedSegment }) {
         </p>
       )}
 
-      {unavailable ? (
+      {withheld ? null : unavailable ? (
         <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[12px] text-amber-900">
           Translation unavailable
         </p>
@@ -614,7 +823,7 @@ function SegmentView({ segment }: { segment: TranslatedSegment }) {
         // The primary case for <bdi>: English prose with Arabic terms and their
         // parenthetical glosses embedded in it.
         <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
-          <BidiText>{segment.english}</BidiText>
+          <SegmentEnglish english={segment.english} added={added} />
         </p>
       )}
 
@@ -623,6 +832,34 @@ function SegmentView({ segment }: { segment: TranslatedSegment }) {
           <BidiText>{segment.note}</BidiText>
         </p>
       )}
+
+      {whole && segment.partOf !== undefined && (
+        <WholeHadith hadith={segment.partOf} whole={whole} open={wholeOpen} onToggle={onToggleWhole} />
+      )}
+
+      {/* What the glossary pass did here, in the note's own style: quiet
+          lines under the text, not a warning. The first explains the dotted
+          glosses above; each of the others names one term the English does
+          not render as the glossary has it, which is a place to look and not
+          a verdict (the pass cannot tell a word's sense). */}
+      {added.length > 0 && (
+        <p dir="ltr" className="ltr-isolate mt-1.5 text-[11px] text-muted italic">
+          <BidiText>
+            {`${added.length === 1 ? 'Gloss' : 'Glosses'} added from the glossary:${added
+              .map((gloss) => `${gloss.text} for ${gloss.arabic}`)
+              .join(';')}.`}
+          </BidiText>
+        </p>
+      )}
+      {flags.map((flag) => (
+        <p
+          key={flag.arabic}
+          dir="ltr"
+          className="ltr-isolate mt-1.5 text-[11px] text-muted italic"
+        >
+          <BidiText>{`Glossary: ${flag.arabic} = ${flag.english}. Not in this English.`}</BidiText>
+        </p>
+      ))}
     </div>
   );
 }

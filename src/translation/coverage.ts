@@ -7,9 +7,9 @@ import type { TranslatedSegment } from '../types';
 // The failure this exists to catch
 //
 // Truncation — the model running out of output budget — is already handled:
-// both providers see `stop_reason: max_tokens`, retry once with double the
-// budget, and then raise a `truncated` error the reader can see. That path is
-// loud and it works.
+// both providers see `stop_reason: max_tokens`, retry once with a larger
+// budget (Gemini double, Claude its model's ceiling), and then raise a
+// `truncated` error the reader can see. That path is loud and it works.
 //
 // The quiet failure is different and was unhandled. On a long selection the
 // model can return a perfectly well-formed answer that simply stops early —
