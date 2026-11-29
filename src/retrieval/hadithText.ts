@@ -743,11 +743,13 @@ export function sameFamily(a: string, b: string): boolean {
  * owner's cards would resolve (Riyāḍ 587 and Bukhārī 52, 0.71); it is left
  * unresolved rather than set the line by the case.
  *
- * "One ḥadīth" here is what it is for the first two tests: the same words,
- * whoever narrates them. Two companions' reports of the same sentence, in
- * the same words throughout, are one family; the member shown is the one the
- * matcher prefers (below), the others are counted as repetitions or listed
- * as «also in».
+ * "One ḥadīth" here is what it is for the first two tests: the same text,
+ * whoever narrates it. Two companions' reports of the same sentence are one
+ * family when three quarters of the longer one's words are in the other in
+ * order, so they may differ in up to a quarter of its words, changed, added
+ * or missing (Riyāḍ 599 and 608 above differ in four of twenty); the member
+ * shown is the one the matcher prefers (below), the others are counted as
+ * repetitions or listed as «also in».
  *
  * What it can join that the window tests could not: it needs no run of four
  * words in common, so at the thirteen-word floor ten words in order are
