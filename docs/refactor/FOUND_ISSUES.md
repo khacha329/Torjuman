@@ -2506,7 +2506,8 @@ explanation was returned", after the research pass has been paid for.
 Sonnet 5.5 is the model Explain runs on for the default Claude profile and
 for a Gemini profile (`ANTHROPIC_EXPLAIN_FALLBACK_MODEL`). Not measured: the
 owner's four explanation cards are all from Sonnet 5, and no Explain was run
-on Sonnet 5.5 here. Pre-existing. Left unfixed.
+on Sonnet 5.5 here. Pre-existing. Left unfixed when found (fixed
+2026-11-29, below).
 
 ### Measured (2026-11-27 and 2026-11-29)
 
@@ -2552,7 +2553,10 @@ fix gives covers both.
   models), and a second cut-off is a `truncated` error ("The explanation was cut
   off at the 128,000-token limit, even after retrying with a larger budget."),
   never a parse failure. What a cut-off reply streamed is kept as raw with the
-  notes.
+  notes. Every reply cut off is retried, as translation's are: one cut off
+  after its `explanation` parameter had streamed whole used to become a card
+  with its sources missing, and now pays for the retry instead (not seen in
+  the runs above, where nothing of the arguments arrived).
 - **Not changed:** `output_config.effort` (the owner's choice, open under 113);
   the research pass. Its fixed `max_tokens: 8000` holds its thinking too, and
   the four runs used 2,260 to 5,099 of it, all ending `end_turn`. It is not
@@ -2638,7 +2642,9 @@ the two failures above are the evidence that it was needed.
 **Not verified.** The retry against the real API (canned in Q and P only);
 any model but Sonnet 5.5, live; whether a 128,000-token request counts
 against an account's output-tokens-per-minute limit before anything is
-generated (open under 113 too). An explanation card that fails `truncated`
+generated (open under 113 too). That a cut-off reply's streamed text is kept
+as raw: no check pins it, since every canned cut-off sends none of the tool's
+arguments, as the measured ones did. An explanation card that fails `truncated`
 shows its message as any other error does; that was not looked at on the
 tablet.
 

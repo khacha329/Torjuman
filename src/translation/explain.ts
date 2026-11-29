@@ -281,11 +281,14 @@ export async function explainPhrase(options: {
     // current models reject a forced tool_choice.
     //
     // The limit has room for the model's thinking, which counts against it
-    // (explainStructureMaxTokens, FOUND_ISSUES 114). A reply cut off at the
-    // limit carries none of the tool's arguments (the measured ones began the
-    // call and sent nothing of it), and was reported as "No structured
+    // (explainStructureMaxTokens, FOUND_ISSUES 114). The two replies measured
+    // cut off at the limit carried none of the tool's arguments (each began
+    // the call and sent nothing of it), and were reported as "No structured
     // explanation was returned", a parse failure, after the research had been
-    // paid for.
+    // paid for. A reply cut off after its `explanation` parameter had streamed
+    // whole would carry that parameter; it used to become a card with its
+    // sources missing, and is now retried like any reply cut off, as
+    // translation's are.
     // It is retried once at the model's ceiling instead, as translation's is
     // (AnthropicProvider, FOUND_ISSUES 113), and only then reported, as cut
     // off. One retry: a request cut off is paid for in full and yields
