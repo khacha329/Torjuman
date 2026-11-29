@@ -95,7 +95,7 @@ export interface ModelWording {
   span?: { start: number; end: number };
 }
 
-export type SegmentType ='quran' | 'hadith' | 'poetry' | 'prose';
+export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {
   type: SegmentType;

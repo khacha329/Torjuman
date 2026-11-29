@@ -447,12 +447,18 @@ export async function enrichSegments(
           unretrieved.push(verse.reference);
         }
         verses.push(...verified.map((entry) => ({ ...entry, note: joinNotes(QURAN_QUOTED_ABOVE, entry.note) })));
-        wovenHere.push({
-          start: verse.start - place.start,
-          end: verse.end - place.start,
-          name: verified.length > 0 ? verified.map((entry) => entry.reference ?? '').join(', ') : verse.reference,
-          where: verified.length > 0 ? 'below' : 'none',
-        });
+        // A detection whose text does not fit the words is named nowhere,
+        // as above (review of 571b69f): nothing shows it was quoted, so no
+        // label names it either (review of 133). One that could not be
+        // fetched is named, with no verified translation.
+        if (verified.length > 0 || unretrieved.includes(verse.reference)) {
+          wovenHere.push({
+            start: verse.start - place.start,
+            end: verse.end - place.start,
+            name: verified.length > 0 ? verified.map((entry) => entry.reference ?? '').join(', ') : verse.reference,
+            where: verified.length > 0 ? 'below' : 'none',
+          });
+        }
       }
       const followed = verses.map((entry) => entry.reference ?? '');
       woven.set(enriched.length, { text: sourceText.slice(place.start, place.end), verses: wovenHere });

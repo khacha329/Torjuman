@@ -45,8 +45,8 @@ export interface QuotationGroup {
  */
 export const MIN_QUOTED_WORDS = 3;
 
-const ARABIC_LETTER = /[ء-يٱ]/g;
-const LATIN_LETTER = /[A-Za-zÀ-ɏḀ-ỿ]/g;
+const ARABIC_LETTER = /[\u0621-\u064A\u0671]/g;
+const LATIN_LETTER = /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/g;
 const count = (text: string, pattern: RegExp) => text.match(pattern)?.length ?? 0;
 
 /**
@@ -124,7 +124,7 @@ export function quotationGroups(text: string, script: 'arabic' | 'english'): Quo
     const latin = count(plain, LATIN_LETTER);
     const ownScript = script === 'arabic' ? arabic > latin : latin > arabic;
     const words = script === 'arabic' ? mushafWords(plain).filter((word) => word.folded !== '').length : plain.split(/\s+/).filter((word) => count(word, LATIN_LETTER) > 0).length;
-    const gloss = script === 'english' && open === '(' && /[؀-ۿ][\s ]*$/.test(text.slice(Math.max(0, at - 3), at));
+    const gloss = script === 'english' && open === '(' && /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF][\s\u00A0]*$/.test(text.slice(Math.max(0, at - 3), at));
     if (ownScript && !/[0-9٠-٩]/.test(plain) && !gloss && words >= MIN_QUOTED_WORDS) groups.push({ start: at, end, words });
     at = end;
   }
@@ -197,13 +197,20 @@ export function hadithQuoted(quoted: string, segments: readonly TranslatedSegmen
     return out;
   };
   const wanted = runs(words);
+  // A verified one first: the same words can be in a part with no English
+  // and in the whole ḥadīth beside it (review of 133).
+  let first: number | null = null;
   for (const [index, segment] of segments.entries()) {
     if (segment.type !== 'hadith') continue;
     const own = letterFold(segment.arabic).split(' ').filter(Boolean);
     const n = Math.min(RUN, words.length);
-    for (let i = 0; i + n <= own.length; i++) if (wanted.has(own.slice(i, i + n).join(' '))) return index;
+    let found = false;
+    for (let i = 0; i + n <= own.length && !found; i++) found = wanted.has(own.slice(i, i + n).join(' '));
+    if (!found) continue;
+    if (hasVerifiedHadith(segment)) return index;
+    first ??= index;
   }
-  return null;
+  return first;
 }
 
 /** Whether a ḥadīth segment shows verified English: its own, or the whole ḥadīth behind its toggle. */
@@ -226,7 +233,7 @@ export function modelWordingLabel(marks: readonly ModelWording[]): string {
   const groups: [ModelWording['where'], string][] = [
     ['below', 'verified translation below'],
     ['above', 'verified translation above'],
-    ['none', 'no verified translation of it is shown'],
+    ['none', 'no verified translation is shown'],
   ];
   for (const [where, tail] of groups) {
     const list = marks.filter((mark) => mark.where === where);

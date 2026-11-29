@@ -7161,7 +7161,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const [unnamed] = markModelWording([quotedIn[1]]);
   check('  found in no ḥadīth of the card: «a quoted ḥadīth or report», no verified translation shown',
     [unnamed.modelWording?.map((m) => [m.name, m.where]), modelWordingLabel(unnamed.modelWording ?? [])],
-    [[[UNIDENTIFIED_QUOTATION, 'none']], "In italics, dashed underline: the model's wording of a quoted ḥadīth or report; no verified translation of it is shown."]);
+    [[[UNIDENTIFIED_QUOTATION, 'none']], "In italics, dashed underline: the model's wording of a quoted ḥadīth or report; no verified translation is shown."]);
   check('  a model cannot keep marks of its own, nor a verse or ḥadīth segment carry any',
     markModelWording([{ ...quotedIn[0], modelWording: [{ kind: 'hadith', name: 'x', where: 'none' }] }, { ...prose('شرح بلا اقتباس'), source: 'model', modelWording: [{ kind: 'quran', name: '1:1', where: 'none' }] }]).map((s) => s.modelWording ?? null),
     [null, null]);
@@ -7169,6 +7169,14 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     [quotationGroups('قال تعالى:) لَا يُكَلِّفُ اللَّهُ نَفْساً) (البقرة: ٢٨٦) و(حبة)', 'arabic').length,
       quotationGroups('He said (the soul is burdened), رحمه الله (may Allah have mercy on him), (faith), [over the khuffs], (Al-Baqarah: 286)', 'english').length],
     [1, 1]);
+  check('  nor a gloss after «ﷺ» (review of 133)',
+    quotationGroups('The Prophet ﷺ (peace be upon him) said', 'english').length, 0);
+  // A detection at the woven verse's place whose text does not fit its words
+  // (here 3:200 named over 2:286's words): nothing shows it was quoted, so no
+  // label names it (review of 133, as 121's notes do: FOUND_ISSUES 130).
+  const misfit: Placed[] = [{ reference: '3:200', start: text.indexOf(A), end: text.indexOf(A) + A.length, ambiguous: false }];
+  const [notNamed] = await enrichSegments([unbracketed], depsFor(text, misfit));
+  check('133: a woven detection that does not fit the words is named in no label', notNamed.modelWording ?? null, null);
   check('  quotations not as many on both sides: nothing located',
     locateRenderings('قال: (وَتُوبُوا إِلَى اللَّهِ جَمِيعاً) ثم (أَيُّهَا الْمُؤْمِنُونَ لَعَلَّكُمْ تُفْلِحُونَ)', 'He said: (And turn to Allah all of you) then the believers may succeed.', [{ start: 5, end: 30 }]), null);
   check('133: a gloss put inside a marked span widens it; spans after it move, spans before it stay',

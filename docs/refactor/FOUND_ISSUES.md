@@ -4199,8 +4199,8 @@ out). The marked words are `aria-describedby` the label. A ḥadīth quotation
 whose words are a ḥadīth segment's of the same card with verified English
 (its own or behind "Show the full ḥadīth") is named after it, «verified
 translation above» or «below» by where that segment stands; any other is
-«the model's wording of a quoted ḥadīth or report; no verified translation of
-it is shown.» No search is made for it (no ḥadīth is looked up that was not
+«the model's wording of a quoted ḥadīth or report; no verified translation
+is shown.» No search is made for it (no ḥadīth is looked up that was not
 before), so the label does not claim one was. In the harness no ḥadīth
 collection is imported, so all 54 ḥadīth marks there are of the second kind;
 15 of the quoted runs are words of a ḥadīth segment of their own card, and
@@ -4217,6 +4217,12 @@ text and widens one it writes into (`shiftModelWording`). The card checks a
 span still lies in the English, in order, before drawing it, and marks the
 whole English otherwise, never nothing. As 128 and 132: no cache key,
 prompt or schema change; cards made before have no marks until retranslated.
+
+**From the review.** A woven detection whose text does not fit the words
+(130's range reaching the next āyah, a wrong detection) is named in no label,
+as 121's notes already name it nowhere; a gloss after «ﷺ» is not counted as a
+quotation; a quotation found in two ḥadīth segments is named after a
+verified one first. V 1,204. The counts on the replays are unchanged.
 
 **Not fixed, on purpose.** The unmarked verse phrases 121 left alone (89 on
 these cards, mostly four or five words and often not quotations) stay
@@ -4254,3 +4260,22 @@ mark; an exact span is checked on the segment, V, and read on the replays,
 not drawn in a check). A ḥadīth named after a verified segment on a real
 card (the harness imports no collection). An on-device card (V runs
 `applyProseTranslations`).
+
+## 134. The harness records a Gemini reply as UTF-8 read as windows-1252, and "Copy English" copies the model's wording of scripture without its mark (2026-11-29, found in the review of 133)
+
+Recorded, not fixed (LANES rule 1).
+
+- **The recording.** `scripts/repro.mjs` keeps each Gemini reply as the
+  text Playwright's `response.text()` gives for an `text/event-stream` body
+  with no charset: UTF-8 read as windows-1252 («â€”» for «—»). Measured: all
+  290 replies of the comparison decode back cleanly. The verse check
+  (`repro-verses.mjs`, since 133) decodes them before replaying; every other
+  reader of the recordings (the comparison's report, the judge) reads them as
+  stored. The app is not affected: its `fetch` decodes UTF-8 (by reading).
+- **"Copy English"** (`TranslationCardView`) copies each segment's English,
+  the model's wording of a woven verse or a quoted ḥadīth included, with no
+  mark and no label: on the clipboard it reads as any other English. The
+  card's loading preview, which shows the reply as it streams, shows the same
+  English unmarked before enrichment. Both are older than 133; the owner's
+  "Never present model text for scripture without that marking" reaches them,
+  and neither is changed here.

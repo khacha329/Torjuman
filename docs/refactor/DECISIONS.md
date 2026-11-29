@@ -582,7 +582,7 @@ so.
   words or more in a prose segment is marked as the model's wording. Named
   after a ḥadīth segment of the same card whose words it is and whose English
   is verified, with «verified translation above/below»; otherwise «a quoted
-  ḥadīth or report; no verified translation of it is shown». No new lookup
+  ḥadīth or report; no verified translation is shown». No new lookup
   is made for it, and no verified ḥadīth segment is added (121 adds verses;
   that is not asked here). The same on device, where these quotations reach
   the on-device model.
