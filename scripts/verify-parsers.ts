@@ -1873,6 +1873,25 @@ expect(
       wholeCut.map((s) => [s.reference, s.arabic === quran.textOf(82, 14), s.english === quranEnglish.at(quran.flatIndexOf(82, 14)), s.partOf, s.wholeVerse]),
       [['82:14', true, true, undefined, undefined]],
     );
+    // A touch selection that holds one word of it: too few to fit, and the
+    // detected run is not held whole, so a part (review of 7832fd1).
+    const oneWord = wholeText.indexOf('الْفُجَّارَ');
+    const oneCut = segmentSelection({
+      blocks: [wholeBlock] as never,
+      entities: wholeEntities as never,
+      startBlockId: 'x:p2:0',
+      startOffset: oneWord,
+      endBlockId: 'x:p2:0',
+      endOffset: oneWord + 'الْفُجَّارَ'.length,
+      quran,
+      english: quranEnglish,
+      hadithLookup: () => null,
+    }).segments;
+    check(
+      '132: one word of a verse selected on device is a part: no English, the verse behind the toggle',
+      oneCut.map((s) => [s.type, s.arabic, s.english, s.partOf, s.wholeVerse?.english === quranEnglish.at(quran.flatIndexOf(82, 14))]),
+      [['quran', 'الْفُجَّارَ', '', '82:14', true]],
+    );
   }
 
   // Slotting translations back must not touch scripture.

@@ -262,9 +262,10 @@ before):
   from the verified English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
 - **Part of a verse carries no English either.** A verse segment whose words
-  leave out any word of the verse (`isVersePart` in retrieval/verseFit.ts,
-  measured on the verse's own words, its ends matched loosely, a range verse
-  by verse) shows the book's words, the reference, «Part of 9:40. The English
+  do not run from the verse's first word to its last (`isVersePart` in
+  retrieval/verseFit.ts, measured on the verse's own words, its ends matched
+  loosely, up to three unpaired words in a row allowed inside for spellings
+  that differ, a range verse by verse) shows the book's words, the reference, «Part of 9:40. The English
   of the whole verse is not shown under part of it.», and a button "Show the
   full verse" that opens the verse's muṣḥaf text and verified English
   (`wholeVerse`). Not 115's nine tenths: a verse is measured against its own

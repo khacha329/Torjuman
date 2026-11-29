@@ -4032,7 +4032,10 @@ text and bundled English for any selection that touched a detected verse.
 retrieval/verseFit.ts). A verse is quoted in part when any of its words lies
 outside the stretch of it the quotation quotes: from its first word the
 alignment pairs with the book's to its last, the pairs cut where they jump
-along the verse, each end carried on over words that agree without wāw and
+along the verse by more than four words (so up to three unpaired verse words
+in a row inside the stretch still count as quoted: a seated hamza or a
+re-spelled word, and also, the price of it, a quotation that leaves out up
+to three middle words), each end carried on over words that agree without wāw and
 yāʾ; the verse's words counted only where they have letters. 115's two tests
 (coverage of the matn and the quotation's share by its count of words, each
 under 0.9) do not fit verses as they stand, measured on the 280 verified
@@ -4053,8 +4056,8 @@ read on the verse's side. Then the line: at 0.9 one segment is wrong, 11:65
 without «فعقروها», ten of eleven words, whose English begins "But they
 hamstrung her"; at every word nothing is wrong on these cards. The 0.9 margin
 in 115 is for a ḥadīth the dataset words otherwise than the book; a verse is
-compared with its own text. So a verse is whole only when every word is
-quoted.
+compared with its own text. So a verse is whole only when the quotation
+runs from its first word to its last.
 
 Measured after (`npm run repro:compare -- verses`, the stored replies, no
 provider call): of the 280, **158 are now parts, 122 stay whole** (before:
@@ -4096,7 +4099,11 @@ the entity's selected words, across a page break too, are fitted to each
 verse of its reference. Where none is a part the segment is as before. Where
 one is, one segment per verse the words quote: a whole verse its muṣḥaf text
 and bundled English, a part the book's words, no English, the note, and the
-verse in `wholeVerse`.
+verse in `wholeVerse`. Words too few to fit the verse at all (a touch
+selection of a word or two of it) are a part too, as one segment naming the
+detected reference, unless the selection holds the whole detected run (from
+the review of the first version of this commit, where such a selection
+still showed the whole verse's English on device).
 
 **The checks.** V: 1,190 (1,176 before); four that asserted English under
 part of a verse now assert the part (the on-device 39:53, «خذ العفو» of
@@ -4104,7 +4111,11 @@ part of a verse now assert the part (the on-device 39:53, «خذ العفو» of
 2:286), and new ones for a part, a whole quotation with its lead-in and
 citation, 4:93 and 9:65 whole, 11:65 without one word, 22:18's last five
 words, a range part and whole, the verse after its prose unchanged, and a
-whole verse on device. The verse check asserts 132 (both directions) and
+whole verse on device, and (from the review) one word of a verse selected
+on device; 1,191 with it. H 307/307: its 69 expectation for a selection
+holding only the second share of a verse across a page break now asserts
+the part (the share's words, no English, the verse behind the toggle) where
+it asserted the whole muṣḥaf text. The verse check asserts 132 (both directions) and
 fails on main's code (134 segments). P: a new scenario `verse-part`,
 recorded with this commit (60 scenarios, 59 before; the other 59
 byte-identical, no request changed): closed, opened and closed again, the

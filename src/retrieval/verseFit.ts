@@ -219,7 +219,11 @@ export function markedAsQuotation(text: string, start: number, end: number): boo
  * A verse whose quoted share (`quotedShareOf`) is under this is quoted in
  * part (FOUND_ISSUES 132): its segment shows the book's words, no English,
  * and the whole verse behind "Show the full verse". So a verse is whole only
- * when every word of it is quoted, its ends matched loosely.
+ * when the quotation runs from its first word to its last, its ends matched
+ * loosely. Inside, up to three verse words in a row may go unpaired (the cut
+ * at CLUSTER_GAP), because a seated hamza or a re-spelled word there breaks
+ * the pairing and not the quotation; the price is that a quotation that
+ * leaves out up to three words in the middle of a verse reads as whole.
  *
  * Not 115's 0.9. That margin is for a ḥadīth the imported dataset words
  * otherwise than the book; a verse is measured against its own text, and
@@ -257,9 +261,9 @@ const skeleton = (word: string) => word.replace(/[وي]/g, '');
  *     4:93 quoted whole at 0.70 of its words.
  *   - Coverage is the span on the verse, from its first word the cluster
  *     aligns to its last, not the aligned words alone: a word in the middle
- *     the two spellings disagree on (a hamza seat, 129) is still quoted. The
- *     span can only be larger than the aligned count, so 115's first test is
- *     inside this one.
+ *     the two spellings disagree on (a hamza seat, 129) is still quoted.
+ *     Only the longest run of pairs counts (below), so a pair far from the
+ *     quotation's own stretch of the verse adds nothing.
  *   - The book's own count of words is not used: since 122 a verse segment
  *     keeps its lead-in and citation («كما قال الله تعالى:», «(البقرة: من
  *     الآية٢٥٥)»), which would count as words of the verse.

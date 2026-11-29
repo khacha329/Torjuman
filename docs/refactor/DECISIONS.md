@@ -532,7 +532,9 @@ replaces the item "Open for the owner: part of a verse" above where it says
 so.
 
 - **132. When a verse is quoted in part.** When any word of the verse lies
-  outside the stretch the quotation quotes (retrieval/verseFit.ts
+  outside the stretch the quotation quotes (inside the stretch, up to three
+  unpaired verse words in a row are allowed, for spellings that differ; a
+  quotation that leaves out three middle words reads as whole) (retrieval/verseFit.ts
   `quotedShareOf`, `VERSE_PART_BELOW`): measured on the verse's own words
   (those with letters; the bundled muṣḥaf writes a tanwīn alif apart as a
   word of its own), from the first word the alignment pairs to the last,

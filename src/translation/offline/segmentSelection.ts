@@ -384,9 +384,9 @@ export function segmentSelection(options: {
 
   /**
    * The segments for a verse entity of which a verse is quoted only in part
-   * (FOUND_ISSUES 132), or null where none is, or where its words do not fit
-   * its verses at all (the segment is then as it always was: detection found
-   * those words in the muṣḥaf). One segment per verse the words quote, in
+   * (FOUND_ISSUES 132), or null where none is (the segment is then as it
+   * always was). Words too few to fit the verses are a part unless the
+   * selection holds the whole detected run. One segment per verse the words quote, in
    * order, as the card path's 120 makes them: a verse quoted whole shows its
    * muṣḥaf text and bundled English, as before; a part, the book's selected
    * words, no English, and the verse kept in `wholeVerse`. The words are the
@@ -420,8 +420,34 @@ export function segmentSelection(options: {
       return { key: `${surah}:${ayah}`, flat, arabic: quran.textOf(surah, ayah) ?? '' };
     });
     const fit = verseFit(text, verses.map((verse) => verse.arabic));
-    if (!fit.fits) return null;
-    const shown = verses.map((verse, index) => ({ ...verse, index })).filter(({ index }) => fit.quotes[index]);
+    const shown = fit.fits ? verses.map((verse, index) => ({ ...verse, index })).filter(({ index }) => fit.quotes[index]) : [];
+    if (shown.length === 0) {
+      // Too few words to fit (a touch selection that holds a word or two of
+      // the verse: review of 7832fd1). Held whole, the detected run is as it
+      // always was; cut short by the selection, it is a part of the verse or
+      // passage it names, shown as one segment with no English.
+      if (selectsWhole(entity)) return null;
+      const englishText = english.range(range[0], range[1]);
+      return [
+        {
+          type: 'quran',
+          arabic: text.trim(),
+          english: '',
+          reference: entity.reference,
+          partOf: entity.reference,
+          ...(englishText.trim() === ''
+            ? {}
+            : {
+                wholeVerse: {
+                  arabic: verses.map((verse) => verse.arabic).join(' '),
+                  english: englishText,
+                  translationName: BUNDLED_TRANSLATION,
+                },
+              }),
+          note: versePartNote(entity.reference),
+        },
+      ];
+    }
     if (!shown.some(({ index }) => isVersePart(fit, index))) return null;
     const back = (at: number) => {
       while (at > 0 && text[at - 1].trim() !== '') at--;

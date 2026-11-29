@@ -1767,7 +1767,15 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     expect('69: …and neither share is offered', !reachesModel(across, verseA) && !reachesModel(across, verseB), across.prose);
 
     const fromSecond = cut([a, b], [verse({ textUthmani: mushaf })], ['v2', 0], ['v2', b.text.length]);
-    expect('69: a selection holding only the second share: the verse once', verses(fromSecond).length === 1 && verses(fromSecond)[0].arabic === mushaf, fromSecond.segments);
+    // Since FOUND_ISSUES 132 a selection that holds only part of the verse
+    // shows the selected words and no English, the verse behind its toggle;
+    // until then the whole muṣḥaf text and English stood here.
+    expect(
+      '69/132: a selection holding only the second share: the verse once, as a part (its words, no English)',
+      verses(fromSecond).length === 1 && verses(fromSecond)[0].arabic === verseB && verses(fromSecond)[0].english === '' &&
+        verses(fromSecond)[0].partOf === '1:1' && verses(fromSecond)[0].wholeVerse?.english === 'Synthetic āyah one.',
+      fromSecond.segments,
+    );
 
     // With no muṣḥaf text the segment shows the book's words, and the second
     // share carries them on: by a space across a page break, by a newline
