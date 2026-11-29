@@ -543,7 +543,8 @@ export interface TextMatchResult {
    * choice is not confident. Each matched within CONFIDENT_MARGIN_WORDS of
    * the chosen: a candidate of another family the search accepted, or one it
    * refused for having too few words past its chain (MIN_MATN_WORDS), its
-   * other measures (MIN_RUN_WORDS, MIN_COVERAGE) not asked: the right entry
+   * other measures (MIN_RUN_WORDS, MIN_SHINGLE_HITS, MIN_COVERAGE,
+   * MIN_DENSITY) not asked: the right entry
    * of block 581 covers under MIN_COVERAGE of the quotation and would not be
    * offered if they were.
    * That second kind is where the right ḥadīth was in six of the ten wrong
@@ -939,7 +940,8 @@ function matchPass(
   const rank = new Map(indexes.map((index, i) => [index.collection, i]));
   const arabic = new Map<TextCandidate, string>();
   const candidates: TextCandidate[] = [];
-  // Refused for too few words past the chain (and not asked the other tests): never chosen, but offered
+  // Refused for too few words past the chain (and not asked the other
+  // tests): never chosen, but offered
   // beside a choice that is not confident (`alternatives`, FOUND_ISSUES 125).
   const nearMisses: TextCandidate[] = [];
 
