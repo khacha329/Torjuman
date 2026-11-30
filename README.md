@@ -373,6 +373,19 @@ letters, two that are not «قال رسول الله» and the like, lying in th
 with a note saying where the ḥadīth was found. A citation's «…, no. 2» is
 read too («Forty Hadith of an-Nawawī, no. 2»).
 
+**Candidates where the search cannot choose, and the owner's confirmation**
+(FOUND_ISSUES 137, the owner's order of 2026-11-30). Where the text search
+ends between exactly two ḥadīth, each matched past the narrative formula and
+each with an English, or a short quotation is in two families one of which
+lies where the cited number lands, the card offers the two in 125's picker
+instead of only "Translation unavailable"; neither's English shows until it
+is tapped. A tap is kept on the card and, as the owner's confirmation, per
+passage (`hadithConfirmations`, DB 13): by the book, the block holding the
+quoted words and those words folded, so a retranslation and any other card
+over the same words show it picked. It is shown on those cards, never
+written onto them, and a tap taking it back removes it. In the work backup
+and the tablet transfer; a shared chapter carries none.
+
 ### Dependencies beyond the spec's list
 
 Three, all flagged rather than assumed:

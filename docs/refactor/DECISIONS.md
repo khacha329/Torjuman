@@ -674,3 +674,14 @@ measurements).
   words in order with gaps": a three-word
   phrase scattered through a long matn proves nothing. Context also settles a
   part 125 offered among candidates (14 on the stored cards).
+- **What is offered** (137): two at most, each with an English, only where
+  the search had exactly two contenders, each matched on six words past the
+  narrative formula; a short quotation's two only where one lies where the
+  cited number lands. Never a ḥadīth's English until it is tapped, labelled
+  «your choice» as 125's picks are.
+- **The confirmation's key** (137): book id, the block that holds the quoted
+  words, and the words folded, not offsets (the model's segments and
+  brackets differ between two cards over the same words). Shown on every card
+  of the book whose segment offers the confirmed candidate; written onto no
+  card but the one tapped. Per book, in the work backup and the tablet
+  transfer; a shared chapter carries none.

@@ -116,6 +116,28 @@ export interface HadithChoice {
   source: 'hadith-json' | 'sunnah.com';
 }
 
+/**
+ * The owner's confirmation of which ḥadīth a quoted passage is, made with a tap
+ * on one of a card's `hadithChoices` (the owner's order of 2026-11-30, item 4).
+ * Kept per passage rather than on the card, so it survives a retranslation and
+ * applies to every card over the same quoted words in the same book. Its own
+ * store, `hadithConfirmations` (version 13); the owner's work, so it is in the
+ * work backup and goes with its book when the book is deleted.
+ */
+export interface HadithConfirmation {
+  /** `${bookId}|${blockId}|${quote}` */
+  key: string;
+  bookId: string;
+  blockId: string;
+  /** The quotation's folded words, joined by single spaces. */
+  quote: string;
+  /** The confirmed candidate as `HadithChoice` names it. */
+  name: string;
+  /** `HadithChoice.position`, where the collection's numbers are not citable. */
+  position?: number;
+  confirmedAt: number;
+}
+
 export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
 
 export interface TranslatedSegment {

@@ -19,7 +19,7 @@ import {
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
-import { foldForMatch, isNarrativeFormula, isnadEnd, sameFamily, type TextCandidate } from './hadithText';
+import { foldForMatch, isNarrativeFormula, isnadEnd, MIN_MATN_WORDS, sameFamily, type TextCandidate } from './hadithText';
 import {
   HADITH_CHOICES_MAX,
   HADITH_UNCERTAIN_NAME,
@@ -308,6 +308,42 @@ function uncertainPartOfHadith(
     hadithChoices: choices,
     hadithPicked: undefined,
     note: joinNotes(...notes, hadithUncertainPartNote(choices.map((choice) => choice.name))),
+  };
+}
+
+/**
+ * The sentence after an ambiguity's note where candidates are offered
+ * (FOUND_ISSUES 137).
+ */
+export function hadithOfferedNote(count: number): string {
+  return count === 1
+    ? 'The closest is offered below to confirm; it is not shown until you choose it.'
+    : `The ${count} closest are offered below to confirm; none is shown until you choose one.`;
+}
+
+/**
+ * A segment the search could not tell between ḥadīth, offering the closest to
+ * confirm (FOUND_ISSUES 137, the owner's order of 2026-11-30, item 4: "When
+ * nothing is certain, offer the best one or two candidates for me to confirm
+ * with a tap"). Shaped as 125's uncertain part, so the card draws the same
+ * picker and an older build shows the note: no English, no source, the
+ * model's reference, the ambiguity's own note and the offer.
+ */
+function ambiguousOffer(
+  segment: TranslatedSegment,
+  notes: readonly (string | undefined)[],
+  choices: HadithChoice[],
+): TranslatedSegment {
+  return {
+    ...segment,
+    english: '',
+    source: undefined,
+    reference: segment.reference,
+    partOf: HADITH_UNCERTAIN_NAME,
+    wholeHadith: undefined,
+    hadithChoices: choices,
+    hadithPicked: undefined,
+    note: joinNotes(...notes, hadithOfferedNote(choices.length)),
   };
 }
 
@@ -627,6 +663,12 @@ const CONTEXT_PROOF_WORDS = 2;
 
 /** Words in nearly every ḥadīth that are not the narrative formula, and prove nothing either. */
 const CONTEXT_COMMON = new Set(['الله', 'تعالى', 'عز', 'وجل', 'عن', 'أن', 'أنه', 'عليه', 'في', 'من', 'ما', 'لا'].map((word) => foldForMatch(word).words.join(' ')));
+
+/** A quotation's words, folded as a short quotation is, that are neither the narrative formula nor `CONTEXT_COMMON`. */
+function tellingWords(quotation: string): number {
+  const words = foldForMatch(stripApparatus(quotation.replace(BOOK_NUMBER, ''))).words;
+  return words.filter((word, i) => !isNarrativeFormula(words, i) && !CONTEXT_COMMON.has(word)).length;
+}
 
 /** Whether a quotation's words lie in an entry's matn, as consecutive whole words. */
 function contextHolds(entryArabic: string, quotation: string): boolean {
@@ -1089,6 +1131,13 @@ async function enrichHadith(
       });
       const keyWouldHelp =
         !deps.sunnahApiKey && references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection));
+      if (short.miss.status === 'ambiguous' && short.offers?.length) {
+        return ambiguousOffer(
+          segment,
+          [segment.note, hadithImportedMissNote(short.miss), keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined],
+          short.offers,
+        );
+      }
       return {
         ...segment,
         english: '',
@@ -1252,6 +1301,28 @@ async function enrichHadithByText(
         summary: `More than one ḥadīth matches this text: ${named.join('; ')}.`,
         detail: [['searched', searched], ['reference', segment.reference ?? '(none)']],
       });
+      // FOUND_ISSUES 137: the two closest contenders are offered to confirm,
+      // each with its own English, and neither is shown until one is picked.
+      // Not where a contender matched on little but the formula: «جاء رجل إلى
+      // رسول الله فقال» opens two different ḥadīth of Riyāḍ and is in neither
+      // a quotation of «لا تغضب» could be (123), and offering them would be
+      // offering two wrong ḥadīth. Each must have matched MIN_MATN_WORDS words
+      // past the narrative formula.
+      const offers = result.contenders
+        .map((candidate) => {
+          if (candidate.proofWords < MIN_MATN_WORDS) return null;
+          const entry = result.entries.get(`${candidate.collection}:${candidate.number}`);
+          return entry ? hadithChoiceFor(candidate.collection, entry, candidate.entryEnd) : null;
+        })
+        .slice(0, HADITH_TIE_CHOICES);
+      // Only where each of them has an English to show: offering one of two
+      // because the other has none would read as a choice between them.
+      // And only between two: where more contend, the words are a sentence
+      // many ḥadīth share (the shahāda, the tahlīl, 123's 31), and the two
+      // offered would most often both be others (measured on book 9260).
+      if (result.contenders.length <= HADITH_TIE_CHOICES && offers.length > 0 && offers.every((choice) => choice !== null)) {
+        return ambiguousOffer(segment, [segment.note, hadithAmbiguousNote(named)], offers as HadithChoice[]);
+      }
       return {
         ...segment,
         english: '',
@@ -1398,8 +1469,11 @@ async function enrichHadithByShortQuote(
   references: readonly HadithReference[],
   deps: EnrichDeps,
   noCandidateIn: ReadonlySet<string>,
-): Promise<{ segment: TranslatedSegment | null; miss: ImportedMiss | null }> {
+): Promise<{ segment: TranslatedSegment | null; miss: ImportedMiss | null; offers?: HadithChoice[] }> {
   let miss: ImportedMiss | null = null;
+  // FOUND_ISSUES 137: where the first ambiguous collection has a family where
+  // the cited number lands, its nearest two, to offer if nothing else answers.
+  let offers: HadithChoice[] | undefined;
   if (segment.arabic.trim() === '' || references.length === 0) return { segment: null, miss };
   for (const ref of references) {
     const cited = Number(ref.number);
@@ -1425,6 +1499,13 @@ async function enrichHadithByShortQuote(
       // note may say nothing matched only where that search really ran on
       // this collection and found no candidate (review of 15bcf20).
       if (result.status === 'too-long' && !noCandidateIn.has(ref.collection)) continue;
+      if (result.status === 'ambiguous' && miss === null && result.offered?.length && tellingWords(segment.arabic) >= CONTEXT_PROOF_WORDS) {
+        const offered = result.offered
+          .slice(0, HADITH_TIE_CHOICES)
+          .map((entry) => hadithChoiceFor(ref.collection, entry, isnadEnd(foldForMatch(entry.arabic).words)));
+        // As for the text search's: each with an English, or none offered.
+        if (offered.every((choice) => choice !== null)) offers = offered as HadithChoice[];
+      }
       miss ??= {
         status: result.status,
         name,
@@ -1514,7 +1595,7 @@ async function enrichHadithByShortQuote(
     };
   }
 
-  return { segment: null, miss };
+  return { segment: null, miss, offers };
 }
 
 /**

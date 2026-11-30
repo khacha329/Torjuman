@@ -204,7 +204,16 @@ export type ShortQuoteChoice =
       tiebroken?: true;
       rivals?: HadithJsonEntry[];
     }
-  | { status: 'ambiguous'; families: number }
+  | {
+      status: 'ambiguous';
+      families: number;
+      /**
+       * Where at least one family has a member in the window: the member of
+       * each family nearest the cited number, those in the window first
+       * (FOUND_ISSUES 137), for a card to offer when nothing else answers.
+       */
+      offered?: HadithJsonEntry[];
+    }
   | { status: 'common'; entries: number }
   | { status: 'none-near' };
 
@@ -248,9 +257,17 @@ export function chooseShortQuote(
   const byDistance = (a: HadithJsonEntry, b: HadithJsonEntry) =>
     Math.abs(a.number - cited) - Math.abs(b.number - cited) || a.number - b.number;
   if (families > 1) {
-    if (!tiebreak) return { status: 'ambiguous', families };
     const placed = new Set(hits.map((entry, i) => (inWindow(entry) ? root(i) : -1)).filter((r) => r !== -1));
-    if (placed.size !== 1) return { status: 'ambiguous', families };
+    const nearestOf = (r: number) => hits.filter((_, i) => root(i) === r).sort(byDistance)[0];
+    const offered =
+      placed.size === 0
+        ? undefined
+        : [...new Set(hits.map((_, i) => root(i)))]
+            .map((r) => ({ entry: nearestOf(r), placed: placed.has(r) }))
+            .sort((a, b) => Number(b.placed) - Number(a.placed) || byDistance(a.entry, b.entry))
+            .map(({ entry }) => entry);
+    const ambiguous: ShortQuoteChoice = { status: 'ambiguous', families, ...(offered ? { offered } : {}) };
+    if (!tiebreak || placed.size !== 1) return ambiguous;
     const [chosenRoot] = placed;
     const members = hits.filter((_, i) => root(i) === chosenRoot);
     const near = members.filter(inWindow).sort(byDistance);

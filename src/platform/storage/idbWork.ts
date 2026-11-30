@@ -4,6 +4,7 @@ import type {
   BookPlacement,
   ExplanationCard,
   GlossaryEntry,
+  HadithConfirmation,
   LibraryFolder,
   Mark,
   ReadingPosition,
@@ -17,7 +18,8 @@ import type { Schema } from './idbSchema';
 
 // The user's work: marks, cards, profiles, glossary, reading positions,
 // settings, explanation and sharḥ cards, share records and word glosses —
-// and, since version 12, how the library is arranged (placements, folders).
+// and, since version 12, how the library is arranged (placements, folders);
+// since version 13, the owner's confirmed ḥadīth per quoted passage.
 // Moved verbatim from IdbStorageAdapter.ts in restructure Phase 4 step 4f
 // (docs/refactor/plans/phase4-storage.md), each method made a function whose
 // first parameter fetches the database handle — a fetcher rather than the
@@ -335,4 +337,29 @@ export async function deleteLibraryFolder(
     tx.objectStore('libraryFolders').delete(id),
   ]);
   await tx.done;
+}
+
+// The owner's confirmed ḥadīth per quoted passage (version 13; see
+// HadithConfirmation). Added after restructure Phase 4, so not moved code. The
+// caller builds the key; these only store rows under it.
+
+export async function getHadithConfirmations(
+  handle: () => IDBPDatabase<Schema>,
+  bookId: string,
+): Promise<HadithConfirmation[]> {
+  return handle().getAllFromIndex('hadithConfirmations', 'byBook', bookId);
+}
+
+export async function putHadithConfirmation(
+  handle: () => IDBPDatabase<Schema>,
+  row: HadithConfirmation,
+): Promise<void> {
+  await handle().put('hadithConfirmations', row);
+}
+
+export async function deleteHadithConfirmation(
+  handle: () => IDBPDatabase<Schema>,
+  key: string,
+): Promise<void> {
+  await handle().delete('hadithConfirmations', key);
 }

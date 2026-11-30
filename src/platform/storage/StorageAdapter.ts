@@ -13,6 +13,7 @@ import type {
   LibraryFolder,
   Mark,
   WordGloss,
+  HadithConfirmation,
   HadithRecord,
   Page,
   QulCompilation,
@@ -101,6 +102,13 @@ export interface WorkBundle {
    */
   bookPlacements?: BookPlacement[];
   libraryFolders?: LibraryFolder[];
+  /**
+   * The owner's confirmed ḥadīth per quoted passage (version 13). The owner's
+   * own work with no other copy, as cards and marks are; keyed by block id,
+   * which is deterministic, so it binds to a book imported afresh on the new
+   * tablet. Absent on a bundle written before version 13, hence optional.
+   */
+  hadithConfirmations?: HadithConfirmation[];
   settings: AppSettings | null;
 }
 
@@ -303,6 +311,12 @@ export interface StorageAdapter {
   putLibraryFolder(folder: LibraryFolder): Promise<void>;
   /** Removes the folder; its books move to Unfiled. No book is deleted. */
   deleteLibraryFolder(id: string): Promise<void>;
+
+  // The owner's confirmed ḥadīth per quoted passage, keyed
+  // `${bookId}|${blockId}|${quote}` by the caller — see HadithConfirmation.
+  getHadithConfirmations(bookId: string): Promise<HadithConfirmation[]>;
+  putHadithConfirmation(row: HadithConfirmation): Promise<void>;
+  deleteHadithConfirmation(key: string): Promise<void>;
 
   // Work backup — user work only, never book content and never API keys
   exportWork(): Promise<WorkBundle>;

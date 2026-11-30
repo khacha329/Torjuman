@@ -4666,3 +4666,95 @@ comma before a name are as before. P and Q identical to their records.
 pass the helper's answer, not the reader's). Books other than the Riyāḍ
 sharḥ; a sharḥ of Bukhārī or Muslim gets no passage context, as its printed
 numbers do not line up.
+
+## 137. Nothing is offered where the search cannot choose, and a pick is lost with its card (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "137." on `claude/hadith-numbering`). The
+owner's order, item 4: "When nothing is certain, offer the best one or two
+candidates for me to confirm with a tap; store my confirmation per passage."
+
+**What happened.** 125's picker was drawn only on a part the text search
+chose without confidence. A segment the search could not choose at all,
+«This text matches more than one ḥadīth …» or «These few words occur in more
+than one ḥadīth …», showed "Translation unavailable" and nothing to confirm.
+And a pick was kept on its card alone (`hadithPicked`): a retranslation set
+the segment afresh and lost it, and another card over the same words never had
+it.
+
+**The offer.** Where the text search ends ambiguous between two ḥadīth, each
+matched on at least `MIN_MATN_WORDS` words that are not the narrative formula,
+and each with an English, the two are offered to confirm (`ambiguousOffer`,
+retrieval/enrich.ts), shaped as 125's uncertain part, so the card draws the
+same picker: no English, no source, the ambiguity's note and «The 2 closest are
+offered below to confirm; none is shown until you choose one.»
+(`hadithOfferedNote`). Where a short quotation is in more than one family and
+at least one lies where the cited number lands, and nothing else answers
+(sunnah.com, the exact-number rule), the nearest two, those in the window
+first (`ShortQuoteChoice.offered`), with two words past the formula. Not
+offered: an ambiguity among three or more (on book 9260 a sentence many ḥadīth
+share, the shahāda or the tahlīl, whose two offered were most often both
+others); one whose contenders matched on the formula («جاء رجل إلى رسول الله
+فقال», 123's «لا تغضب»); one where an offered ḥadīth has no English.
+
+**The confirmation, per passage.** A tap on a candidate is stored, as before,
+on its card, and now also as the passage's confirmation (`HadithConfirmation`,
+store `hadithConfirmations`, DB_VERSION 13, made by the storage specialist):
+keyed by the book, the block that holds the quoted words and those words
+folded (`hadithPassageKey`, retrieval/hadithChoices.ts). Not the card, nor
+offsets: the model brackets and spells the quotation its own way and cuts its
+segments differently each time, so two cards over the same words have
+different offsets, while the folded words in one block are the same. A
+quotation no one block holds keeps its pick on the card only. Every card of
+the book is shown with the confirmations applied (`withHadithConfirmations`,
+in `useTranslator`'s `cards`): a segment offering the confirmed candidate,
+and not picked on its own card, shows it picked. Shown so, never written so:
+collapsing or picking writes the card as stored. A tap that takes the pick
+back removes the confirmation. The store is per book (taken with its book,
+kept when the book is replaced), in the work backup (an older backup imports
+as before) and in the whole-tablet transfer; a shared chapter's adapter has
+none, so a visitor sees only the picks stored on the owner's cards, labelled
+«the owner's choice» as before (125).
+
+**Measured** (local-data/results/hadith-numbering.md; after 135 and 136):
+
+| | "Translation unavailable" now offering candidates | segments offering 1 / 2 / 3+ candidates in all | newly English inline |
+| --- | --- | --- | --- |
+| stored cards, 210 segments | 6 (81 → 75) | 14 / 11 / 1 | 0 |
+| Gemini cards, 147 segments | 4 (71 → 67) | 11 / 12 / 0 | 0 |
+| book 9260, 6,247 searches as 125 made them | 20 (1,313 → 1,293) | 981 / 56 / 11 | 0 |
+| book 9260, 4,593 excerpts with their block's context | 9 (1,142 → 1,133) | 306 / 31 / 10 | 0 |
+
+The ten card offers were read: in each both candidates hold the quoted words;
+in eight the first or second is the ḥadīth quoted (Saʿd's, the ʿĪd sermon,
+the dead of Badr, Ḥāṭib's twice, Mūsā's patience, the false oath's, «ألا وإن
+في الجسد مضغة»); in two (one card's segment, stored
+and Gemini) «أحيني ما علمت الحياة خير لي» offers two copies of ʿAmmār's
+duʿāʾ in an-Nasāʾī, whose words those are, and not the cited Bukhārī 5671 /
+Muslim 2680 (Anas, «ما كانت الحياة»): the book's wording is ʿAmmār's. On book
+9260, of the 20, 12 offer the block's own Riyāḍ entry, 6 the same ḥadīth in
+another collection or printed twice, and 2 two other ḥadīth that share the
+quoted sentence (printed 1377 «لا حسد إلا في اثنتين», 1588 «ثلاثة لا يكلمهم
+الله»): **2 offers hold only other ḥadīth**, labelled as candidates and
+opened only by a tap. Before the two floors above were added, 6 more card
+segments and 23 more of the book's were offered, among them «لا تغضب» (123)
+and the shahāda's excerpts, each with two wrong ḥadīth.
+
+**The checks.** H, 378 expectations: S4's and 135's ambiguities now offer
+their two, the nearer first, with the note word for word; a formula-only
+ambiguity offers nothing; the passage key (two bracketings one passage,
+another book or block another, across two blocks none) and the confirmation
+shown (a retranslated card picked, the card's own pick winning, a card
+without the confirmed candidate and another block left alone). P:
+`sharh-*-hadith-choices` asserts, beyond 125's, one confirmation row for the
+picked candidate keyed by book, block and words (block 5 given the invented
+reply's words for the scenario and put back), the card stored again with no
+pick showing it picked after a reload without the pick being written, and
+the row gone when the pick is taken back. Re-recorded (LANES rule 4), with
+the scenarios that changed listed in the commit. D: the store, an upgrade
+from 12, the three methods, the backup round trip and an old backup
+(re-baselined by the storage specialist: 47 scenarios, 44 before).
+
+**Not verified.** The tablet: the picker on more segments, and a pick
+showing on another card. A shared chapter showing a confirmation (by reading:
+the adapter returns none). A card over words that span two blocks (no
+confirmation, by design and by H).

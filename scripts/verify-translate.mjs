@@ -1574,7 +1574,7 @@ function sharhGroup(provider) {
     // card shows neither English; a tap on the second shows its English as
     // "your choice" and stores the pick on this card alone; a reload shows it
     // still; a second tap clears it and the card is the row it was. No request.
-    await scenario(`sharh-${provider}-hadith-choices`, 'block 5 → Translate: the shared wording and two words more of the third invented entry: chosen as the third, but the fifth matches within two words, so the part shows the candidates (two buttons, each "a ḥadīth of Ṣaḥīḥ al-Bukhārī", "position N in the file" and six of its own words) and no "Show the full ḥadīth"; the second tapped: its English under "…: your choice" and the picked-by-hand sentence, stored on the card; after a reload, still open; tapped again: cleared, the stored card as it was made', async (p) => {
+    await scenario(`sharh-${provider}-hadith-choices`, 'block 5 → Translate: the shared wording and two words more of the third invented entry: chosen as the third, but the fifth matches within two words, so the part shows the candidates (two buttons, each "a ḥadīth of Ṣaḥīḥ al-Bukhārī", "position N in the file" and six of its own words) and no "Show the full ḥadīth"; the second tapped: its English under "…: your choice" and the picked-by-hand sentence, stored on the card; after a reload, still open; since 137 the pick is also the passage’s confirmation (one row, the book, the block, the words), so the card stored again as made, with no pick, as a retranslation over the same words stores it, shows it picked after a reload; tapped again: cleared, the confirmation gone, the stored card as it was made', async (p) => {
       const where = `sharh-${provider}-hadith-choices`;
       const before = await cardsOf(page);
       await select(page, ...wholeBlock(4));
@@ -1616,6 +1616,17 @@ function sharhGroup(provider) {
       await closedOn('before any tap');
       await p.state('the candidates, none picked');
 
+      // FOUND_ISSUES 137: a confirmation is kept by the block that holds the
+      // quoted words, and the invented reply's words are not block 5's. So
+      // for this scenario block 5 is given them too, and put back at its end.
+      const blockRow = (await dumpDatabase(page, ['blocks'])).blocks.find((b) => b.id === made.startBlockId);
+      if (!blockRow) throw new Error('the card\'s block is not stored');
+      await writeRows(page, { blocks: [{ ...blockRow, text: `${blockRow.text} ${CHOICES_QUOTE}` }] });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await within(10_000, 'the candidates after the reload', buttons.first().waitFor());
+
       await buttons.nth(1).click();
       await within(10_000, 'the picked ḥadīth', shown.getByText(CHOICE_ENGLISH(5)).waitFor());
       const open = await shown.innerText();
@@ -1627,6 +1638,16 @@ function sharhGroup(provider) {
       await untilCards(page, 'the pick stored', (rows) => rows.find((row) => row.id === made.id)?.segments?.find((s) => s.type === 'hadith')?.hadithPicked === 1);
       const others = (rows) => JSON.stringify(rows.filter((row) => row.id !== made.id));
       if (others(await cardsOf(page)) !== others(before)) harnessFail(where, 'picking changed another stored card');
+      // FOUND_ISSUES 137: the pick is the passage's confirmation too.
+      const confirmationsOf = async () => (await dumpDatabase(page, ['hadithConfirmations'])).hadithConfirmations;
+      const until = Date.now() + 10_000;
+      let confirmed = await confirmationsOf();
+      while (confirmed.length === 0 && Date.now() < until) { await sleep(100); confirmed = await confirmationsOf(); }
+      const row = confirmed[0];
+      if (confirmed.length !== 1 || row.name !== 'a ḥadīth of Ṣaḥīḥ al-Bukhārī' || row.position !== 5 || row.bookId !== made.bookId ||
+        row.key !== `${row.bookId}|${row.blockId}|${row.quote}` || !made.startBlockId || row.blockId !== made.startBlockId) {
+        harnessFail(where, `the confirmation is not one row for the fifth entry, keyed by the book, the card's block and the words: ${JSON.stringify(confirmed.map(({ confirmedAt: _at, ...rest }) => rest))}`);
+      }
       await p.state('the fifth entry picked');
 
       await nextLoad();
@@ -1634,6 +1655,18 @@ function sharhGroup(provider) {
       await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
       await within(10_000, 'the pick after the reload', card(page, made.id).getByText(CHOICE_ENGLISH(5)).waitFor());
       await p.state('after a reload: still picked');
+
+      // The card stored as it was made, with no pick on it, as a
+      // retranslation over the same words stores its card: the passage's
+      // confirmation shows it picked all the same.
+      await writeRows(page, { cards: [made] });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await within(10_000, 'the confirmation on a card with no pick of its own', card(page, made.id).getByText(CHOICE_ENGLISH(5)).waitFor());
+      if ((await card(page, made.id).locator('[data-hadith-choice="1"]').getAttribute('aria-pressed')) !== 'true') harnessFail(where, 'the confirmed candidate does not say it is picked');
+      if ((await cardsOf(page)).find((r) => r.id === made.id)?.segments?.some((s) => s.hadithPicked !== undefined)) harnessFail(where, 'showing the confirmation wrote a pick onto the card');
+      await p.state('a card over the same words with no pick: the confirmation shows');
 
       const again = card(page, made.id).locator('[data-hadith-choice]');
       await again.nth(1).click();
@@ -1643,7 +1676,14 @@ function sharhGroup(provider) {
       });
       const cleared = (await cardsOf(page)).find((row) => row.id === made.id);
       if (JSON.stringify(cleared) !== JSON.stringify(made)) harnessFail(where, 'cleared, the stored card is not the row it was made as');
+      const gone = Date.now() + 10_000;
+      while ((await confirmationsOf()).length > 0 && Date.now() < gone) await sleep(100);
+      if ((await confirmationsOf()).length !== 0) harnessFail(where, 'cleared, the passage\'s confirmation is still stored');
       await closedOn('cleared');
+      await writeRows(page, { blocks: [blockRow] });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the block is put back', page.locator('[data-entity-id="entity-hadith"]').waitFor());
 
       // P_SCREENSHOTS only (see `photograph`).
       const picked = async (target) => {

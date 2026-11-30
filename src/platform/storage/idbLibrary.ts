@@ -90,7 +90,13 @@ export async function deleteBook(
  */
 const BOOK_TEXT_STORES = ['tocNodes', 'pages', 'blocks'] as const;
 const BOOK_DERIVED_STORES = ['entities', 'dictionaryEntries', 'biographyEntries'] as const;
-const BOOK_WORK_STORES = ['marks', 'cards', 'explanationCards', 'sharhCards'] as const;
+const BOOK_WORK_STORES = [
+  'marks',
+  'cards',
+  'explanationCards',
+  'sharhCards',
+  'hadithConfirmations',
+] as const;
 
 true satisfies SameUnion<
   BookStore,

@@ -9,6 +9,7 @@ import type {
   Entity,
   ExplanationCard,
   GlossaryEntry,
+  HadithConfirmation,
   HadithRecord,
   LibraryFolder,
   Mark,
@@ -461,6 +462,23 @@ export class ShareStorageAdapter implements StorageAdapter {
   putBookPlacements = ignored;
   putLibraryFolder = ignored;
   deleteLibraryFolder = ignored;
+
+  // -------------------------------------------- confirmed ḥadīth, per passage
+
+  /**
+   * None, for the shared book and every other. The owner's pick reaches a
+   * visitor only as the `hadithPicked` already on each card in the bundle,
+   * shown as the owner's; no confirmation row travels in a bundle, and none of
+   * the visitor's own may be laid over the owner's chapter. A visitor's tap is
+   * not stored: the two writes are ignored, as `putCard` is, so a tap never
+   * throws into the reader.
+   */
+  async getHadithConfirmations(): Promise<HadithConfirmation[]> {
+    return [];
+  }
+
+  putHadithConfirmation = ignored;
+  deleteHadithConfirmation = ignored;
 
   // ------------------------------------------------------ crawl, position
 
