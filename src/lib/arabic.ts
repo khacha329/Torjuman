@@ -127,12 +127,13 @@ const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
  * mark between. The bundled muṣḥaf (public/quran/uthmani.json) has no
  * precomposed ئ or ؤ at all; it writes every one of them this way: this
  * pattern matches 1,613 times in 1,288 āyāt (642 times in 558 āyāt with the
- * hamza directly after its seat, the count FOUND_ISSUES 129 first gave). HAMZA_SEAT alone deleted the mark and kept the seat, while the
- * sharḥ's ئ went whole, so «السرائر» folded to لسرر in the book and لسرير in
- * the muṣḥaf (86:9), and a quotation's run stopped at the word
- * (FOUND_ISSUES 129). Deleted with its seat, before HAMZA_SEAT and before ى
- * becomes alef, the two spellings agree; on the sharḥ's side, which writes
- * the letter precomposed, it finds nothing.
+ * hamza directly after its seat, the count FOUND_ISSUES 129 first gave).
+ * HAMZA_SEAT alone deleted the mark and kept the seat, while the sharḥ's ئ
+ * went whole, so «السرائر» folded to لسرر in the book and لسرير in the muṣḥaf
+ * (86:9), and a quotation's run stopped at the word (FOUND_ISSUES 129).
+ * Deleted with its seat, before HAMZA_SEAT and before ى becomes alef, the two
+ * spellings agree; on the sharḥ's side, which writes the letter precomposed,
+ * it finds nothing.
  *   U+064A yāʾ, U+0648 wāw, U+0649 alif maqṣūra; between: the ḥarakāt and
  *   small marks except the hamzas themselves; then U+0654 hamza above.
  */

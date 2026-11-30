@@ -384,8 +384,8 @@ async function fileRecord(blob: Blob): Promise<{ type: string; text: string; bas
 
 /**
  * A per-book file with one block line removed: the header still counts it.
- * Uncompressed, so the name does not end in .gz and the reader takes it as
- * plain text.
+ * Uncompressed, so it has no gzip magic bytes and the reader takes it as plain
+ * text (by its content since FOUND_ISSUES 78; the name no longer decides).
  */
 function shortFile(text: string): File {
   const lines = text.split('\n');

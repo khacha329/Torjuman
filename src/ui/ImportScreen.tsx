@@ -39,8 +39,8 @@ export function ImportScreen() {
   // showing takes the screen, as one already running at mount does. Only from
   // the form — a preview being read, or a crawl panel, is left alone. Both
   // conditions, as at mount: `subscribe` replays the last progress at once, and
-  // a crawl whose start threw can leave it saying 'running' with nothing
-  // running (FOUND_ISSUES 80), which must not take the screen.
+  // until FOUND_ISSUES 80 was fixed a crawl whose start threw left it saying
+  // 'running' with nothing running, which must not take the screen.
   useEffect(
     () =>
       crawler.subscribe((progress) => {

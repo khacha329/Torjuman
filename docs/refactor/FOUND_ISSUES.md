@@ -5169,3 +5169,25 @@ Library's Resume import and the crawl panel's Resume are no-ops in the same
 way while another book crawls. Not measured. Pre-existing. A fix could have
 the batch wait for the crawler to be free, or a crawl queue in `Crawler`
 (DECISIONS, fix batch 2, 81). Left unfixed.
+
+## 143. Two crawls can start together in the gap before `Crawler.start` says it is running (2026-11-30, by reading)
+
+Found by the review of fix batch 2. `Crawler.start` returns at once when
+`running` is set, but sets it only after four IndexedDB reads (`getBook`,
+`listTocNodes`, `listFetchedPageIndices`, `getCrawlState`,
+`ingest/crawler.ts`). Two starts inside that gap — a catalog batch's next
+book and a tap elsewhere — both run, share one `progress` and one `paused`
+flag, and double the rate of requests to Shamela. It also narrows 81's fix:
+while a batch's next book is in those reads, Add book sees nothing running
+and its Import can start a second crawl. A few milliseconds; not measured.
+Pre-existing. A fix would set `running` before the first await and clear it
+if the reads fail. Left unfixed.
+
+## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading)
+
+Found by the review of 79. `BackupSection.relay` shows busy from the tap,
+which 79's fix copied, but has no ref: a second tap that reaches the
+handler before React has rendered the disabled buttons (two clicks
+dispatched in one task) still starts a second upload under another code.
+79 added the ref to the whole-tablet copy and was measured there; this copy
+was not measured. Left unfixed: not one of the batch's issues.
