@@ -1965,7 +1965,7 @@ the Linux container; on the PC it can only be compared with a dump of `main`
 made there (`VERIFY_OUT`, as the script's header describes). The line-ending
 part is FOUND_ISSUES 92 too (lane B3), found the same day. Left as it is.
 
-## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading)
+## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane B2. The Retranslate menu's "Same provider and
 model" (`ui/reader/TranslationCardView.tsx`) calls `onRetranslate()` with
@@ -1975,6 +1975,21 @@ active profile's provider and model, not the card's. A card made on another
 model, or on another profile, is retranslated on the profile's. Older than
 lane B2; more visible since, as a fallback card names a model the profile
 does not use. Left unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first on the owner's data
+with a probe built on the reproduction harness (a copy of its kept profile,
+every model request aborted): a Claude Sonnet 5.5 card in book 9260,
+Retranslate ▾ → Same provider and model, sent its request to Gemini
+Flash-Lite 3.5, the active profile's model. The menu now passes the card's
+own provider and model (`RetranslateMenu` in
+`ui/reader/TranslationCardView.tsx`), a retired model moved to its successor
+as a saved profile is (`successorModel`), and an on-device card is parked
+like any on-device run while Experimental features is off. The same probe
+then sent the request to Claude Sonnet 5.5. The card is still retranslated
+under the active profile's prompt and version, as before: the menu item
+names a provider and model, not a profile. Retry on a failed card
+(`ErrorPanel`) still takes the profile's, as it did. Check P's Retranslate
+scenarios are unchanged (each card there was made on the profile's model).
 
 ## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading)
 
