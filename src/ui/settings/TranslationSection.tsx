@@ -1,4 +1,5 @@
 import { useApp } from '../../app/AppContext';
+import { useKeyChanges } from '../../app/useKeyChanges';
 import { secrets } from '../../services/secrets';
 import { ANTHROPIC_CROSS_FALLBACK_MODEL } from '../../translation/models';
 import {
@@ -27,6 +28,8 @@ import { Section } from './Section';
  */
 export function TranslationSection() {
   const { activeProfile, runningProfile, saveProfile, settings, updateSettings } = useApp();
+  // The provider cards' "no key yet" follows a save in API keys (FOUND_ISSUES 105).
+  useKeyChanges();
   // A profile set to on-device while Experimental features is off runs on the
   // default cloud provider (`runnableProvider`). The cards and the model list
   // show what runs, and the card that runs it says why; the profile itself

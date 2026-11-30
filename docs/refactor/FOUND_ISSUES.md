@@ -2043,7 +2043,7 @@ PNGs show about 46 px less. The "Not captured" list in
 `scripts/verify-markup.mjs` already records the case for
 `settings--translation-profiles--claude.png`. Left as it is.
 
-## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading)
+## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane UI-1's tabs. Settings → Translation's provider
 cards (`ui/settings/TranslationSection.tsx`, "no key yet") and Ḥadīth
@@ -2055,6 +2055,17 @@ Settings, or a change in the app's context). Pre-existing on main, where the
 three sections sat in one column. In lane UI-1's first commit every tab tap
 happened to re-render them, which hid it; the second builds the tabs' contents
 once, as main's column was, and it shows as before. Left unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a harness-based
+probe on a copy of the kept profile: with no Gemini and no sunnah.com key,
+both saved in API keys, the Gemini card and Ḥadīth source's sunnah.com still
+said "no key yet" while the keys were in localStorage. `services/secrets.ts`
+now counts every save or clear and tells its subscribers (and hears another
+tab's change through the `storage` event, registered once as `useOnline`
+does since 97), and `app/useKeyChanges.ts` re-renders the two sections on
+it. The same probe then showed both badges gone. Other readers of the store
+outside Settings (the reader's no-key banner, which polls; CompileTab; the
+ḥadīth sheet) are unchanged.
 
 ## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading)
 
