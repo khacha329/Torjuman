@@ -157,6 +157,18 @@ export class Crawler {
         fetchedPages: stored.size,
         importStatus: complete ? 'complete' : 'in-progress',
       });
+    } catch (error) {
+      // Anything here can throw — saving the crawl state, the book row, the
+      // entities or the root index (a full disk, say) — and `finally` alone
+      // cleared only `running`, so the progress kept saying 'running': the
+      // Library showed "Importing…" for a crawl that had stopped and hid
+      // Resume import until a reload (FOUND_ISSUES 80). The error still goes
+      // to the caller, as before.
+      this.emit({
+        status: 'failed',
+        lastError: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
     } finally {
       this.running = false;
     }

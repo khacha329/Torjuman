@@ -1650,7 +1650,7 @@ same probe then sent one. (A first version of the probe answered the relay
 at once, so the first upload had ended before the second tap and two sends
 were correct; it was replaced by the one above.)
 
-## 80. A crawl whose start throws keeps saying it is running (2026-11-26, by reading)
+## 80. A crawl whose start throws keeps saying it is running (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. `Crawler.start` (`ingest/crawler.ts`) sets
 `progress` with status `'running'` before its work, and if anything in it
@@ -1659,6 +1659,16 @@ clears only `running`: `progress.status` stays `'running'`. The Library then
 shows "Importing…" for that book and hides Resume import until a reload.
 (`ImportScreen`'s listener from the fix to 6 checks `isRunning` too, so it is
 not misled.) Pre-existing; left as is.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first through the app's own
+`Crawler` (the dev server's SSR loader, as repro:find loads modules) on book
+12145 as its export holds it, every page stored, with the storage refusing
+writes as a full disk would: `start` threw, `isRunning` was false and
+`progress.status` stayed 'running', with no `lastError`. `start` now
+catches, emits status 'failed' with the error as `lastError`, and throws it
+on as before, so the Library offers Resume import. The same probe then read
+'failed' and the error. A throw before the crawl's progress is set (an
+unknown book) is unchanged: there is no progress to correct.
 
 ## 81. Adding a book while a catalog batch crawls never crawls it (2026-11-26, by reading)
 
