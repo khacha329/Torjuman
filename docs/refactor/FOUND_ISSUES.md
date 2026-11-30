@@ -2345,7 +2345,7 @@ the root too and are served the same way whenever the dev server runs. They
 hold book and dataset text, not secrets; whether to deny them is the owner's
 call (the build does not read them through the server).
 
-## 112. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading)
+## 112. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of 108. `HONORIFICS` in `retrieval/narrator.ts` matches
 «رضي الله عنه» with an optional «ما», «م» or «ا» and no word end after it, so
@@ -2353,6 +2353,19 @@ the feminine plural «عنهن» loses «رضي الله عنه» and keeps «ن
 name: in `foldName`, for the biography lookup, the narrator match and, since
 108, the rail's count of a name's words. Not measured. Pre-existing. Left
 unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe that ran
+the app's own `foldName` (the dev server's SSR loader, as repro:find loads
+it) over the owner's book exports: three real blocks, in books 10906 and
+9260, folded a name before «رضي الله عنهن» with a stray «ن» («نساؤه ـ رضي
+الله عنهن» → «نساوه ن»). `HONORIFICS` now takes «ن» among «عنه»'s endings
+and requires the word to end there; the same probe then folded all three
+without it, and «عنه», «عنها», «عنهما», «عنهم» fold as before. Check V gains
+two cases beside the bracket one. A rijāl work's name index built before
+this (`biography/names.ts` folds each title) keeps the old fold for a title
+that carries «رضي الله عنهن» until the book is imported again; no such title
+was looked for. `CLOSERS`' own «رضي الله عنه» is an anchor, not a fold, and
+is unchanged.
 
 ## 113. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
 
