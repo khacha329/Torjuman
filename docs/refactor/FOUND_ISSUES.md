@@ -1610,7 +1610,7 @@ Harmless to the reader and to the user's work; it costs room, up to one
 book's text. Left as is: clearing them on `deleteBook`, or on boot, is the
 owner's call.
 
-## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading)
+## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. Where the browser cannot gzip, `exportBook`
 (`library/transfer.ts`) returns NDJSON uncompressed (`application/x-ndjson`),
@@ -1619,6 +1619,16 @@ but `LibraryTransfer` saves every book file under `exportFilename`'s
 (`file.name.endsWith('.gz')`), so that file fails to import on any device.
 `deviceTransfer.ts` tells the two apart by content instead. Pre-existing;
 left as is.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe on a copy
+of the harness's profile: the owner's export of book 12145 decompressed to
+its NDJSON and named `….hashiya.gz`, as a browser without gzip would save
+it, failed in Settings → Library transfer with "Import failed: The
+compressed data was not valid: incorrect header check." `importBookFile` now
+decides by the gzip magic bytes, as `deviceTransfer.ts` does, so the file
+name no longer matters; the same probe then imported it (3,532 pages, 7,423
+paragraphs). The export still names an uncompressed file `.hashiya.gz`; it
+now imports anyway, so the name was left.
 
 ## 79. A quick second tap on Send through the proxy starts a second upload (2026-11-26, by reading)
 

@@ -203,8 +203,15 @@ export async function importBookFile(
 ): Promise<ImportOutcome> {
   const onProgress = options.onProgress ?? (() => {});
 
+  // Decided by the gzip magic bytes, not the name, as the whole-tablet
+  // transfer does (deviceTransfer.ts `readLines`). Where the browser cannot
+  // gzip, `exportBook` returns the NDJSON uncompressed, and the screen still
+  // saves it under `exportFilename`'s `.hashiya.gz`; deciding by the name, that
+  // file failed to import anywhere ("incorrect header check", FOUND_ISSUES 78).
+  // Sharing apps rename files too; the content does not lie.
+  const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  const looksCompressed = magic[0] === 0x1f && magic[1] === 0x8b;
   let stream: ReadableStream = file.stream();
-  const looksCompressed = file.name.endsWith('.gz');
   if (looksCompressed) {
     if (!canGunzip()) {
       throw new Error('This browser cannot read compressed transfer files.');
