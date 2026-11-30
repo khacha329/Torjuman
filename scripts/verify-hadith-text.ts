@@ -2581,6 +2581,65 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   forgetLoadedIndexes();
 }
 
+// The review of 9ef2b04: a quotation named from its context in a collection
+// whose numbers are not citable keeps the model's citation only as the other
+// paths keep one, and the commonest words prove nothing.
+{
+  forgetLoadedIndexes();
+  const own = generator(20261132);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const chain = ['حدثنا', w(), 'عن', w(), 'قال', 'رسول', 'الله'];
+  const matn = ws(32);
+  const common = ['قال', 'الله', 'تعالى'];
+  const rows = new Map<string, QulEntry>();
+  const resource: QulResource = {
+    id: 'qul-136b', kind: 'hadith-json', name: 'bukhari', fileName: 'bukhari.json', byteSize: 0,
+    entryCount: 80, format: 'json', importedAt: 1, collection: 'bukhari',
+  };
+  for (let n = 1; n <= 80; n++) {
+    rows.set(`qul-136b|bukhari:${n}`, {
+      id: `qul-136b|bukhari:${n}`, resourceId: 'qul-136b', key: `bukhari:${n}`,
+      value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english bukhari ${n}`, arabic: text([...chain, ...(n === 60 ? [...matn, ...common] : ws(24))]) },
+    });
+  }
+  const storage = {
+    async listQulResources() { return [resource]; },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getHadith() { return undefined; },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: 'bukhari' as string | null,
+  };
+  const seg = (words: readonly string[], reference?: string): TranslatedSegment => ({ type: 'hadith', arabic: `((${text(words)}))`, english: '', reference });
+  const eleven = seg(matn.slice(12, 23), 'Ṣaḥīḥ al-Bukhārī 62');
+  const BUKHARI_PART = 'a ḥadīth of Ṣaḥīḥ al-Bukhārī';
+  const [wrongCitation] = await enrichSegments([seg(matn.slice(4, 7), 'Ṣaḥīḥ Muslim 2310'), eleven], deps);
+  expect(
+    '136: found from the card in Bukhārī, cited as another collection: the collection’s name, not the citation, and "The model cited …"',
+    wrongCitation.partOf === BUKHARI_PART && wrongCitation.reference === 'Ṣaḥīḥ al-Bukhārī' &&
+      (wrongCitation.note ?? '').includes('The model cited Ṣaḥīḥ Muslim 2310.'),
+    wrongCitation,
+  );
+  const [noCitation] = await enrichSegments([seg(matn.slice(4, 7)), eleven], deps);
+  expect('136: …and citing nothing: the collection’s name, no "The model cited"', noCitation.reference === 'Ṣaḥīḥ al-Bukhārī' && !(noCitation.note ?? '').includes('The model cited'), noCitation);
+  const [commonWords] = await enrichSegments([seg(common), eleven], deps);
+  expect('136: «قال الله تعالى», though in that ḥadīth, identifies nothing', commonWords.partOf === undefined, commonWords);
+  forgetLoadedIndexes();
+}
+
 // ------------------------------------------------------------------- summary
 
 console.log(`check H: ${passed}/${passed + failures.length}`);

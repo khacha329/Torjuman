@@ -268,19 +268,8 @@ const NARRATIVE_FORMULA = new Set([
 ]);
 
 /** Whether the word at `i` is the narrative formula: one of the above, or the «الله» of «رسول الله». */
-function isNarrativeFormula(words: readonly string[], i: number): boolean {
+export function isNarrativeFormula(words: readonly string[], i: number): boolean {
   return NARRATIVE_FORMULA.has(words[i]) || (words[i] === 'الله' && (words[i - 1] === 'رسول' || words[i - 1] === 'يارسول'));
-}
-
-/**
- * How many of a quotation's folded words are not the narrative formula: the
- * words that can say which ḥadīth it is. «قال سمعت رسول الله» has none, and
- * is in nearly every ḥadīth, so it identifies none (FOUND_ISSUES 136).
- */
-export function proofWordCount(words: readonly string[]): number {
-  let count = 0;
-  for (let i = 0; i < words.length; i++) if (!isNarrativeFormula(words, i)) count++;
-  return count;
 }
 
 /**

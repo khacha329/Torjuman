@@ -670,6 +670,7 @@ measurements).
 - **What "contains this quote" means** (136): the quotation's words, folded
   as a short quotation is, consecutive in the ḥadīth's matn, at least three
   words and twelve letters (the short quotation's floor), and two words not
-  the narrative formula. Not "the words in order with gaps": a three-word
+  the narrative formula nor «الله», «تعالى», «عن» and the like. Not "the
+  words in order with gaps": a three-word
   phrase scattered through a long matn proves nothing. Context also settles a
   part 125 offered among candidates (14 on the stored cards).

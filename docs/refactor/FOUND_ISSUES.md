@@ -4592,9 +4592,15 @@ no. 2)» named Muslim alone: the reference was split at the comma before «no.
   passage's, then the card's nearest.
 - The proof is the words: the quotation, prepared as a short quotation is,
   lies in that ḥadīth's matn as consecutive whole words (`containsShortQuote`),
-  with at least three words, twelve letters and two words that are not the
-  narrative formula (`proofWordCount`). The context names where to look, as
-  a cited number does; it is not itself a proof.
+  with at least three words, twelve letters and two words that are neither
+  the narrative formula (`isNarrativeFormula`) nor one of the commonest
+  words («الله», «تعالى», «عن», «أن» …, `CONTEXT_COMMON`). The context names
+  where to look, as a cited number does; it is not itself a proof.
+- The reference is given as the other paths give it: the number where it is
+  citable; the model's citation only where it names that collection within
+  ten of the entry; otherwise the collection's name and «The model cited …»
+  (commit "136. Review": the first version printed the model's citation
+  unchecked over a ḥadīth found in another collection).
 - What is shown is the rule of 115 and 128: a part keeps the book's words, no
   English, «Part of Riyāḍ aṣ-Ṣāliḥīn 60» and the whole ḥadīth behind the
   toggle; the note says why, «Identified from the passage: these words are in
@@ -4611,7 +4617,7 @@ no. 2)» named Muslim alone: the reference was split at the comma before «no.
 | --- | --- | --- | --- |
 | stored cards, 210 segments | 10 (91 → 81) | 14 | 0 |
 | Gemini cards, 147 segments | 4 (75 → 71) | 5 | 0 |
-| book 9260, 4,593 excerpts with their block as the passage | 104 (1,241 → 1,137) | 675 | 0 |
+| book 9260, 4,593 excerpts with their block as the passage | 99 (1,241 → 1,142) | 673 | 0 |
 
 The 33 card changes were read against the ḥadīth named, each: the quoted
 words are in it and it is the ḥadīth quoted (Riyāḍ 6 for Saʿd's «اللهم أمض
@@ -4621,9 +4627,11 @@ Sulaymān b. Ṣurad and Saʿd ḥadīth where a neighbour was found there). **N
 wrong: 0.** The book's 779 were counted, not read: each excerpt is words of
 its own block and the ḥadīth is that block's, confirmed by its matn, so they
 are right by construction (a dozen were looked at). Book 9260's searches as
-125 made them, with no context, are unchanged. The two-proof-word floor took
-seven excerpts that were the formula and a word or two («قال سمعت رسول
-الله») back out of the book's count; no card changed with it.
+125 made them, with no context, are unchanged. The two-word floor took twelve
+excerpts that were the formula or the commonest words and a word or two
+(«قال سمعت رسول الله») back out of the book's count; no card changed with it,
+and the citation rule changed four cards' reference to the collection's name
+(three now named after the cited Muslim's copy of the same ḥadīth).
 
 The owner's case, the card rebuilt from his selection in book 9260 (the
 commentary block on Riyāḍ 60 that quotes both): A was «No ḥadīth of the
@@ -4635,16 +4643,20 @@ from the passage. Both are Ḥadīth Jibrīl. The owner reported B as «Part of
 Riyāḍ aṣ-Ṣāliḥīn 60» already; his card's segment is not in the backup, so the
 difference is not explained.
 
-**The checks.** H, 363 expectations (345 before): three words identified
+**The checks.** H, 366 expectations (345 before): three words identified
 from the card in either order, from the passage, printed one off; out of
 order, two words, words the ḥadīth does not hold, a printed number whose matn
-disagrees, and the formula alone identify nothing; six words offered among
+disagrees, the formula alone and «قال الله تعالى» identify nothing; a
+quotation found from the card in Bukhārī and cited as Muslim is named
+«Ṣaḥīḥ al-Bukhārī» with «The model cited …»; six words offered among
 candidates become the toggle beside the eleven; a neighbour itself offered
 among candidates is no context; `hadithInPassage` past «[الشرح]», reaching
 the next matn, and none for Bukhārī or no collection. 115's two-parts case
 now expects its six words named from the card. Against the parent's
 `enrich.ts`, `sunnah.ts`, `translationSteps.ts` and `useTranslator.ts`, with
-stubs of the two new exports, 8 fail (354/362, before the formula case). V,
+stubs of the two new exports, 8 fail (354/362, before the formula case),
+and against 9ef2b04's `enrich.ts` and `hadithText.ts` the review's two fail
+(364/366). V,
 four parser expectations (1210): the owner's citation names Muslim 8 and the
 Forty's 2 and «, number 13» is read; a book number before «, no. N» and a
 comma before a name are as before. P and Q identical to their records.

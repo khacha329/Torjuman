@@ -19,7 +19,7 @@ import {
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
-import { foldForMatch, isnadEnd, proofWordCount, sameFamily, type TextCandidate } from './hadithText';
+import { foldForMatch, isNarrativeFormula, isnadEnd, sameFamily, type TextCandidate } from './hadithText';
 import {
   HADITH_CHOICES_MAX,
   HADITH_UNCERTAIN_NAME,
@@ -625,15 +625,22 @@ export function hadithContextNote(from: 'card' | 'passage', name: string): strin
 /** Fewest words of a quotation, past the narrative formula, that its context may identify. */
 const CONTEXT_PROOF_WORDS = 2;
 
+/** Words in nearly every ḥadīth that are not the narrative formula, and prove nothing either. */
+const CONTEXT_COMMON = new Set(['الله', 'تعالى', 'عز', 'وجل', 'عن', 'أن', 'أنه', 'عليه', 'في', 'من', 'ما', 'لا'].map((word) => foldForMatch(word).words.join(' ')));
+
 /** Whether a quotation's words lie in an entry's matn, as consecutive whole words. */
 function contextHolds(entryArabic: string, quotation: string): boolean {
   const unnumbered = quotation.replace(BOOK_NUMBER, '');
   const words = foldForMatch(stripApparatus(unnumbered)).words;
   const letters = words.reduce((sum, word) => sum + word.length, 0);
   if (words.length < SHORT_QUOTE_WORDS || letters < SHORT_QUOTE_MIN_LETTERS) return false;
-  // Two words at least that are not «قال», «رسول الله», «سمعت» and the like:
-  // the formula is in every ḥadīth of a passage, so it proves none of them.
-  if (proofWordCount(words) < CONTEXT_PROOF_WORDS) return false;
+  // Two words at least that are not «قال», «رسول الله», «سمعت» and the like
+  // (`isNarrativeFormula`): the formula is in every ḥadīth of a passage, so
+  // it proves none of them.
+  // Nor «الله», «تعالى» and the like, which the formula count keeps (review
+  // of 9ef2b04: «قال الله تعالى» would otherwise pass).
+  const telling = words.filter((word, i) => !isNarrativeFormula(words, i) && !CONTEXT_COMMON.has(word));
+  if (telling.length < CONTEXT_PROOF_WORDS) return false;
   return containsShortQuote(foldEntry(entryArabic), words);
 }
 
@@ -680,9 +687,19 @@ async function identifyFromContext(
 
     const collection = hadithJsonCollection(place.collection);
     const name = hadithNameForPart(place.collection, place.entry.number);
+    // Labelled as the text and short-quotation paths label a match (review of
+    // 9ef2b04): the number where it is citable; the model's citation only
+    // where it names this collection within NEIGHBOUR_WINDOW of the entry;
+    // otherwise the collection's name and "The model cited …".
+    const citedNear = (input.reference ? parseHadithReferences(input.reference) : []).some(
+      (ref) => ref.collection === place.collection && Math.abs(Number(ref.number) - place.entry.number) <= NEIGHBOUR_WINDOW,
+    );
     const reference = collection?.citableNumbers
       ? `${place.collection}:${place.entry.number}`
-      : (input.reference ?? collection?.displayName ?? place.collection);
+      : citedNear
+        ? input.reference
+        : (collection?.displayName ?? place.collection);
+    const modelCited = !collection?.citableNumbers && !citedNear && input.reference ? `The model cited ${input.reference}.` : undefined;
     const part = shortQuoteIsPart(place.entry.arabic, input.arabic);
     recordRetrieval({
       kind: 'hadith',
@@ -696,7 +713,7 @@ async function identifyFromContext(
         ['reference', input.reference ?? '(none)'],
       ],
     });
-    const notes = [input.note, hadithContextNote(place.from, name)];
+    const notes = [input.note, hadithContextNote(place.from, name), modelCited];
     enriched[at] = identified(
       part
         ? partOfHadith(input, reference, notes, name, english)
