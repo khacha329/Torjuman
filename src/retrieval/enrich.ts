@@ -278,6 +278,9 @@ function partOfHadith(
     reference,
     partOf: hadith,
     wholeHadith: wholeEnglish.trim() === '' ? undefined : { english: wholeEnglish, source: 'hadith-json' },
+    // Chosen after enrichment, on this very object (FOUND_ISSUES 138): none
+    // a segment arrived with survives.
+    hadithExcerpt: undefined,
     hadithChoices: undefined,
     hadithPicked: undefined,
     note: joinNotes(...notes, hadithPartNote(hadith)),
@@ -305,6 +308,7 @@ function uncertainPartOfHadith(
     reference: segment.reference,
     partOf: HADITH_UNCERTAIN_NAME,
     wholeHadith: undefined,
+    hadithExcerpt: undefined,
     hadithChoices: choices,
     hadithPicked: undefined,
     note: joinNotes(...notes, hadithUncertainPartNote(choices.map((choice) => choice.name))),
@@ -649,6 +653,19 @@ const identifiedAs = new WeakMap<TranslatedSegment, { collection: string; entry:
 function identified(segment: TranslatedSegment, collection: string, entry: HadithJsonEntry): TranslatedSegment {
   identifiedAs.set(segment, { collection, entry });
   return segment;
+}
+
+/**
+ * The imported entry a segment of `enrichSegments`' answer was identified as,
+ * while that answer is in hand: the ḥadīth a confident part is part of, whose
+ * English the verified excerpt is cut from (FOUND_ISSUES 138,
+ * translation/hadithExcerpt.ts). Not stored: the part keeps only the English
+ * (128 left the Arabic out of the card), and the excerpt is chosen right
+ * after enrichment, on these very objects. Undefined for any other segment,
+ * and for a copy of one.
+ */
+export function verifiedEntryOf(segment: TranslatedSegment): { collection: string; entry: HadithJsonEntry } | undefined {
+  return identifiedAs.get(segment);
 }
 
 /** The note on a quotation identified from its card or its passage. */

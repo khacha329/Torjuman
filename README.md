@@ -282,6 +282,31 @@ before):
   search's choice itself is unchanged, and its note says it could not be
   sure, which is all an older build shows. The owner's order of 2026-11-29
   (FOUND_ISSUES 125).
+- **A part shows the sentences of the verified English that hold its
+  words.** Under the book's Arabic of a confident part stands «Excerpt from
+  Riyāḍ aṣ-Ṣāliḥīn 60» (or «… a ḥadīth of Ṣaḥīḥ al-Bukhārī», as the note names
+  it) and the sentences of that ḥadīth's published English that render the
+  quoted words, in the verified English's own style, with its chip and a line
+  saying a model chose the sentences and wrote none of them; the whole stays
+  behind "Show the full ḥadīth". The app cuts the English into numbered
+  sentences (the narrator's line one of them; retrieval/excerptUnits.ts) and
+  asks a model which run of them renders the quotation
+  (translation/hadithExcerpt.ts): its answer is two numbers, and what is
+  shown is the app's own slice of the English between them, never text the
+  model wrote. The slice is kept only if it is not the whole English, not
+  longer than 2.5 words for each quoted word plus its longest sentence, not
+  shorter than half a word for each, and near where the quoted words lie in
+  the ḥadīth's matn (within 0.15 of the text, measured as a share of the matn
+  after its chain and of the English after the narrator's line, since the
+  dataset is not aligned sentence by sentence). Asked right after enrichment, whose rule that it
+  reaches no model stands, of Claude Haiku 5.5 whenever a Claude key is set
+  (about 0.0003 USD a part, added to the card's cost), otherwise of the
+  card's Gemini model; never on device or offline, and not where the English
+  is one sentence. An uncertain part asks when a candidate is picked, and
+  keeps it on that candidate. A retranslation keeps the excerpt the replaced
+  card had for the same words. "Copy English" and the panel's filter take the
+  excerpt with its label. Any failure leaves the part as it was. The owner's
+  order of 2026-11-30 (FOUND_ISSUES 138).
 - **Part of a verse carries no English either.** A verse segment whose words
   do not run from the verse's first word to its last (`isVersePart` in
   retrieval/verseFit.ts, measured on the verse's own words, its ends matched

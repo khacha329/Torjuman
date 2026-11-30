@@ -7223,6 +7223,153 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   void fetched;
 }
 
+// --------------------------------------------- 138: the verified excerpt
+//
+// FOUND_ISSUES 138, the owner's order of 2026-11-30: a model picks which
+// sentences of a part's ḥadīth's published English render the quoted Arabic;
+// the app accepts them only as a verbatim slice of that English, shows them
+// inline as «Excerpt from …», and the whole stays behind the toggle. Written
+// for this check: an invented ḥadīth in B's shape (a narrator line, then a
+// long sentence listing several things, the quoted words in it), Arabic and
+// English alike; no dataset text.
+{
+  const {
+    excerptUnits, checkExcerpt, quotationPlace, choiceEntry, shownExcerpt, excerptText, hadithExcerptLabel, excerptKey,
+  } = await import('../src/retrieval/excerptUnits');
+  const { excerptFor, withHadithExcerpts, excerptProviderFor, EXCERPT_TOOL_NAME } = await import('../src/translation/hadithExcerpt');
+  const { composeEnglish } = await import('../src/retrieval/hadithJson');
+  const { enrichSegments, verifiedEntryOf } = await import('../src/retrieval/enrich');
+  const { filterCards } = await import('../src/ui/reader/cardLayout');
+  const { ANTHROPIC_EXCERPT_MODEL } = await import('../src/translation/models');
+
+  const ARABIC =
+    'عن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة وتمشي الطريق الرابع إن استطعت فقال صدقت ثم سأل عن الأمر الثاني فقال أن تذكر الكلمات التجريبية دائما';
+  const entry = {
+    t: 'hadith-json' as const, number: 2, idInBook: 2, chapterId: 1, chapterEnglish: 'A test chapter',
+    narrator: 'A synthetic narrator (check V) reported:',
+    text:
+      'We sat with a teacher in a test garden. A stranger came and asked him about the first matter. ' +
+      'He replied, "The first matter is that you say the test words, and that you keep the second rule; that you give the third gift, and walk the fourth road if you are able." ' +
+      'The stranger said: "You have spoken truly." Then he asked about the second matter (i.e., the inner one). He replied, "It is that you remember the test words always."  .',
+    arabic: ARABIC,
+  };
+  const QUOTE = '«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»';
+  const cut = excerptUnits(entry);
+  const unit = (i: number) => cut.english.slice(cut.units[i].start, cut.units[i].end);
+  check('138: the English is cut over exactly the string composeEnglish makes', cut.english, composeEnglish(entry));
+  check('  the narrator line is a unit of its own, then one per sentence: seven', [cut.units.length, cut.narratorUnits, unit(0)], [7, 1, 'A synthetic narrator (check V) reported:']);
+  check('  a sentence ends after its closing quotation mark, not at «;» or a comma', unit(3).endsWith('if you are able."') && unit(3).startsWith('He replied, "The first'), true);
+  check('  not after «i.e.», and the dataset’s trailing « .» is gone, as composeEnglish drops it', [unit(5), unit(6)], ['Then he asked about the second matter (i.e., the inner one).', 'He replied, "It is that you remember the test words always."']);
+  const place = quotationPlace(QUOTE, ARABIC);
+  check('  the quoted words are placed in the Arabic, a third of the way in', place !== null && place.from > 0.25 && place.to < 0.6, true);
+
+  const accepted = checkExcerpt(cut, QUOTE, ARABIC, 3, 3);
+  check('138: the sentence that holds the quoted words is accepted, as the English’s own slice', accepted, { ok: true, english: unit(3) });
+  check('  a verbatim part of the published English, word for word', accepted.ok && composeEnglish(entry).includes(accepted.english), true);
+  const reasons = ([[0, 0], [1, 6], [0, 6], [6, 6], [2, 5], [-1, 2], [3, 2], [3, 7], [1.5, 3]] as [number, number][]).map(([a, b]) => {
+    const result = checkExcerpt(cut, QUOTE, ARABIC, a, b);
+    return result.ok ? 'ok' : result.reason;
+  });
+  check('  rejected: the narrator alone, the whole (with or without him), elsewhere, too long, and numbers that are not sentences',
+    reasons, ['narrator-only', 'whole', 'whole', 'elsewhere', 'too-long', 'out-of-range', 'out-of-range', 'out-of-range', 'out-of-range']);
+  check('  a sentence beside the place is allowed (the place is a share, not a sentence)', checkExcerpt(cut, QUOTE, ARABIC, 2, 3).ok, true);
+  check('  a sentence far shorter than a long quotation is not taken for all of it',
+    checkExcerpt(cut, `«${ARABIC.split(' ').slice(10, 40).join(' ')}»`, ARABIC, 2, 2), { ok: false, reason: 'too-short' });
+  check('  words found nowhere in the Arabic are not placed, so nothing passes', checkExcerpt(cut, '«كلمات لا توجد هنا أبدا»', ARABIC, 3, 3), { ok: false, reason: 'not-placed' });
+
+  check('138: a candidate’s entry from its name: a citable number', choiceEntry({ name: 'Riyāḍ aṣ-Ṣāliḥīn 580', source: 'hadith-json' }), { collection: 'riyadussalihin', number: 580 });
+  check('  a non-citable collection by its position in the file',
+    choiceEntry({ name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 12, source: 'hadith-json' }), { collection: 'bukhari', number: 12 });
+  check('  none for sunnah.com’s, or a non-citable name with no position',
+    [choiceEntry({ name: 'Riyāḍ aṣ-Ṣāliḥīn 580', source: 'sunnah.com' }), choiceEntry({ name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', source: 'hadith-json' })], [null, null]);
+
+  // The card path end to end, without a model: the part enrichment makes
+  // knows its entry while the answer is in hand, and a retranslation keeps
+  // the excerpt the card it replaces had for the same words, asking nothing.
+  const rows = [1, 2, 3].map((n) => ({
+    id: `r|riyadussalihin:${n}`, resourceId: 'r', key: `riyadussalihin:${n}`,
+    value: n === 2 ? entry : { ...entry, number: n, idInBook: n, arabic: `حديث تجريبي آخر رقمه ${n} لا يشبه غيره في شيء من كلماته المخترعة للفحص`, text: `Another test text ${n}.` },
+  }));
+  const storage = {
+    async getHadith() { return undefined; },
+    async putHadith() {},
+    async listQulResources() { return [{ id: 'r', kind: 'hadith-json', collection: 'riyadussalihin', entryCount: rows.length }]; },
+    async getQulEntries(_id: string, keys: string[]) { return rows.filter((row) => keys.includes(row.key)); },
+    async getQulEntry(_id: string, key: string) { return rows.find((row) => row.key === key); },
+  };
+  // Three words cited at their number: a short quotation, part of entry 2.
+  const SHORT = '«تقول الكلمات التجريبية»';
+  const [part] = await enrichSegments(
+    [{ type: 'hadith', arabic: SHORT, english: '', reference: 'riyadussalihin:2' }] as never,
+    { http: {} as never, storage: storage as never, quran: {} as never, sunnahApiKey: '' },
+  );
+  check('138: the quoted words are a confident part of the invented ḥadīth, its English behind the toggle',
+    [part.partOf, part.english, part.wholeHadith?.english === composeEnglish(entry), part.hadithExcerpt], ['Riyāḍ aṣ-Ṣāliḥīn 2', '', true, undefined]);
+  check('  and enrichment’s answer knows which entry it is, for the excerpt', [verifiedEntryOf(part)?.collection, verifiedEntryOf(part)?.entry.number], ['riyadussalihin', 2]);
+  const earlier = { english: unit(3), first: 3, last: 3, units: 7, key: excerptKey('riyadussalihin', 2, SHORT), model: ANTHROPIC_EXCERPT_MODEL };
+  const kept = await withHadithExcerpts([part], null, [{ ...part, hadithExcerpt: earlier }]);
+  check('  a retranslation keeps the replaced card’s excerpt for the same words, with no request', [kept.segments[0].hadithExcerpt, kept.requests.length], [earlier, 0]);
+  const none = await withHadithExcerpts([part], null, [{ ...part, hadithExcerpt: { ...earlier, key: 'riyadussalihin:3|x' } }]);
+  check('  not another ḥadīth’s, and with no provider nothing is asked', [none.segments[0].hadithExcerpt, none.requests.length], [undefined, 0]);
+  check('  a copy of the part is not the part: no entry, so nothing is asked for it', verifiedEntryOf({ ...part }), undefined);
+
+  const shown = { ...part, hadithExcerpt: earlier };
+  check('138: the card shows it under «Excerpt from Riyāḍ aṣ-Ṣāliḥīn 2»; copied and filtered with that label',
+    [shownExcerpt(shown)?.name, excerptText(shown)], ['Riyāḍ aṣ-Ṣāliḥīn 2', `${hadithExcerptLabel('Riyāḍ aṣ-Ṣāliḥīn 2')}: ${unit(3)}`]);
+  check('  an excerpt that is not in the English it was cut from is never shown', shownExcerpt({ ...part, hadithExcerpt: { ...earlier, english: 'Words a model wrote.' } }), null);
+  check('  nor on a segment with English of its own', shownExcerpt({ ...shown, english: 'Some English.' }), null);
+  const pickedPart = {
+    ...part, wholeHadith: undefined, hadithExcerpt: undefined, hadithPicked: 0,
+    hadithChoices: [{ name: 'Riyāḍ aṣ-Ṣāliḥīn 2', words: 'أن تقول الكلمات', english: composeEnglish(entry), source: 'hadith-json' as const, excerpt: earlier }],
+  };
+  check('  a picked candidate’s excerpt is shown as that candidate’s', [shownExcerpt(pickedPart)?.name, shownExcerpt(pickedPart)?.picked], ['Riyāḍ aṣ-Ṣāliḥīn 2', true]);
+  check('  and none before it is picked', shownExcerpt({ ...pickedPart, hadithPicked: undefined }), null);
+  check('  the panel’s filter finds a card by its excerpt (the owner’s decision 4), and not by the whole behind the toggle',
+    [filterCards([{ id: 'x', sourceText: '', segments: [shown] }] as never, 'second rule').length, filterCards([{ id: 'x', sourceText: '', segments: [shown] }] as never, 'remember the test words').length],
+    [1, 0]);
+
+  check('138: Haiku whenever a Claude key is set; else the Gemini card’s own model; never on device',
+    [
+      excerptProviderFor({ anthropic: 'a', gemini: 'g' }, { providerId: 'gemini', model: 'gemini-3.5-flash-lite' })?.model,
+      excerptProviderFor({ anthropic: '', gemini: 'g' }, { providerId: 'gemini', model: 'gemini-3.5-flash-lite' })?.model,
+      excerptProviderFor({ anthropic: '', gemini: 'g' }, { providerId: 'anthropic', model: 'claude-sonnet-5-5' }),
+      excerptProviderFor({ anthropic: 'a', gemini: 'g' }, { providerId: 'offline', model: 'x' }),
+    ],
+    [ANTHROPIC_EXCERPT_MODEL, 'gemini-3.5-flash-lite', null, null]);
+
+  // The request, answered by canned replies: the two numbers are read, the
+  // rest of the reply never is.
+  const realFetch = globalThis.fetch;
+  const reply = (content: unknown[], stop = 'tool_use') => new Response(JSON.stringify({
+    id: 'msg_v', type: 'message', role: 'assistant', model: ANTHROPIC_EXCERPT_MODEL, content, stop_reason: stop, stop_sequence: null,
+    usage: { input_tokens: 700, output_tokens: 40, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const tool = (input: unknown) => [{ type: 'tool_use', id: 'toolu_v', name: EXCERPT_TOOL_NAME, input }];
+  const ask = async (response: Response) => {
+    globalThis.fetch = (async () => response) as typeof globalThis.fetch;
+    try {
+      return await excerptFor({ quotation: QUOTE, collection: 'riyadussalihin', entry, name: 'Riyāḍ aṣ-Ṣāliḥīn 2' },
+        { providerId: 'anthropic', model: ANTHROPIC_EXCERPT_MODEL, apiKey: 'sk-ant-v-check' });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  const good = await ask(reply(tool({ found: true, first: 4, last: 4 })));
+  check('138: a good span (sentence 4, counted from 1 as asked): the slice, priced', [good.outcome, good.excerpt?.english, good.excerpt?.first, good.request?.costUsd],
+    ['shown', unit(3), 3, (700 * 0.1 + 40 * 0.5) / 1_000_000]);
+  const written = await ask(reply([{ type: 'text', text: 'The English is: "The first matter is to say the test words." {"found": true, "first": 2, "last": 2}' }], 'end_turn'));
+  check('  a reply in text: only its numbers are read, and sentence 2 is not where the words are', [written.outcome, written.excerpt], ['elsewhere', null]);
+  check('  a span of the whole English is not shown', (await ask(reply(tool({ found: true, first: 1, last: 7 })))).outcome, 'whole');
+  check('  numbers that are not sentences are not shown', (await ask(reply(tool({ found: true, first: 9, last: 12 })))).outcome, 'out-of-range');
+  check('  found false: nothing', (await ask(reply(tool({ found: false, first: 0, last: 0 })))).outcome, 'none');
+  check('  a refusal: nothing', (await ask(reply([], 'refusal'))).outcome, 'refused');
+  check('  an error: nothing, and no request counted', await ask(new Response(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'x' } }), { status: 401, headers: { 'content-type': 'application/json' } })).then((run) => [run.outcome, run.request]),
+    ['failed: auth', null]);
+  const oneSentence = await excerptFor({ quotation: QUOTE, collection: 'riyadussalihin', entry: { ...entry, text: 'One test sentence.' }, name: 'x' },
+    { providerId: 'anthropic', model: ANTHROPIC_EXCERPT_MODEL, apiKey: 'sk-ant-v-check' });
+  check('  an English of one sentence after the narrator: nothing to choose, so nothing is asked', [oneSentence.outcome, oneSentence.request], ['one sentence', null]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

@@ -685,3 +685,67 @@ measurements).
   of the book whose segment offers the confirmed candidate; written onto no
   card but the one tapped. Per book, in the work backup and the tablet
   transfer; a shared chapter carries none.
+
+## Decided for 138, 2026-11-30
+
+The owner's order of 2026-11-30, item 3: "Verified excerpt for parts, as
+asked before: the model picks the sentence span of the verified English that
+matches the quoted Arabic; accept it only as a verbatim substring; show it
+inline labelled "excerpt from <collection> <number>"; the full ḥadīth stays
+behind the toggle. The model selects, never writes. Test on B." No earlier
+request for it was found (FOUND_ISSUES, DECISIONS, docs/plans, the harness's
+results), so his words here are the wording. Decided by the session that
+coordinates the work, **on the owner's behalf, so he can object**
+(FOUND_ISSUES 138 has the measurements):
+
+1. **Who chooses.** Claude Haiku 5.5 whenever a Claude key is set, whatever
+   the card's provider; otherwise the card's own Gemini model on its key;
+   nothing on device or offline.
+2. **Sentences.** The units are the English's sentences, as the owner wrote,
+   the narrator's line one of them; no cut at «;» or a comma. Measured in
+   phase 1 on the 67 confident parts of the stored cards, by where the
+   quoted words lie: a span of sentences was a median of 40 words, of
+   clauses 27; B's sentence is 54 words, the five pillars, for eleven quoted
+   words.
+3. **An uncertain part** (125, 137) asks nothing at translation; when the
+   reader picks or confirms a candidate, that candidate's excerpt is asked
+   for, checked the same way, and kept on that candidate on the card.
+4. **"Copy English" and the panel's filter** take the excerpt, with its
+   label «Excerpt from …: …». 128's rule for the whole ḥadīth behind the
+   toggle stands.
+5. **The excerpt's cost is the card's**: added to `costUsd`, priced by its own
+   model; the session counts each request under its provider.
+6. **The harness's live cases** are in `local-data/cases.json`, a new kind
+   `excerpt`.
+
+Decided by the implementing session, within those, so the owner can object:
+
+- **What "verbatim substring" means.** The model answers with two sentence
+  numbers; the excerpt is the app's slice of the stored English between
+  them, so it is a substring by construction, and is checked to be one all
+  the same. Nothing is normalised at the check: the stored English is
+  `composeEnglish`'s (white space collapsed to one space, ends trimmed, a
+  trailing « .» dropped when it was composed), and only the slice's own ends
+  are trimmed.
+- **The checks that keep a choice.** Not the whole English (the toggle shows
+  that), not the narrator's line alone, at most 2.5 English words per quoted
+  word plus its longest sentence (Riyāḍ's English has 1.49 words per Arabic
+  word at the median, 2.15 at the 95th centile), at least half a word per
+  quoted word (so a few sentences of a long quotation are not shown as all
+  of it), and within 0.15 of where the quoted words lie, by share of the
+  matn after its chain and of the English after the narrator's line, since
+  the dataset gives neither text sentence by sentence. The last two were set
+  from the live run (FOUND_ISSUES 138): a sentence beside the place, and a
+  chain of 44 words, put right sentences outside a narrower test.
+- **When nothing is asked.** An English of one sentence after the narrator,
+  quoted words the app cannot place in the Arabic, a part not identified on
+  this translation's own answer (a stored card is not reworked: cards made
+  before keep no excerpt until retranslated), and a retranslation whose
+  replaced card has the excerpt for the same ḥadīth and words.
+- **One try, twenty seconds.** No SDK retries for the excerpt; the card waits
+  at most 20 s for it, and is stored without it after.
+- **How it is shown.** Directly under the book's Arabic, in the verified
+  English's style (none of 133's marks of the model's wording), with the
+  dataset's chip and a line that the model chose the sentences and wrote none
+  of them. A non-citable collection is named without a number, as the note
+  names it.

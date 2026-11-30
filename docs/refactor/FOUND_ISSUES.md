@@ -4769,3 +4769,151 @@ the quoted words in different blocks, and are then two passages.
 showing on another card. A shared chapter showing a confirmation (by reading:
 the adapter returns none). A card over words that span two blocks (no
 confirmation, by design and by H).
+
+## 138. A part of a ḥadīth shows none of its verified English inline (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "138." on `claude/hadith-numbering`). The
+owner's order of 2026-11-30, item 3: "Verified excerpt for parts, as asked
+before: the model picks the sentence span of the verified English that
+matches the quoted Arabic; accept it only as a verbatim substring; show it
+inline labelled "excerpt from <collection> <number>"; the full ḥadīth stays
+behind the toggle. The model selects, never writes. Test on B." The earlier
+request was not found in FOUND_ISSUES, DECISIONS, docs/plans or the
+harness's results. The rules are in DECISIONS, "Decided for 138".
+
+**What happened.** Since 115 a part of a verified ḥadīth shows the book's
+Arabic and the note «Part of Riyāḍ aṣ-Ṣāliḥīn 60 …», and since 128 the whole
+ḥadīth's English behind "Show the full ḥadīth". Nothing of that English was
+inline, though the sentence that renders the quoted words is in it: B
+(«أن تشهد أن لا إله إلا الله وأن محمداً رسول الله», part of Riyāḍ 60, 361
+words of English) showed none of it until the toggle was opened.
+
+**The excerpt.** retrieval/excerptUnits.ts cuts the whole ḥadīth's English,
+exactly as `composeEnglish` composed it, into numbered sentences: the
+narrator's line, then each sentence (after . ! ? and any closing quotation
+mark, before a capital; not after «i.e.» and the like or an initial).
+translation/hadithExcerpt.ts sends the quotation, the entry's Arabic and
+those numbered sentences and asks for the first and last of the fewest that
+translate the quotation: a strict tool `choose_sentences` `{found, first,
+last}`, tool_choice auto, a text fallback that reads only the numbers. The
+excerpt is the app's slice of the stored English between them. It is kept
+only if it is not the whole English, not the narrator's line alone, at most
+2.5 English words for each quoted word plus its longest sentence, and within
+a sentence of where the quoted words lie in the Arabic, measured by share of
+each text (the dataset gives neither sentence by sentence). Nothing is asked
+where the English is one sentence after the narrator, or the quoted words
+cannot be placed in the Arabic.
+
+**When and of whom.** Right after enrichment (whose rule that nothing there
+reaches a model stands), on its answer: the parts know their entries then
+(`verifiedEntryOf`, enrich.ts; not stored). Claude Haiku 5.5 whenever a
+Claude key is set, at effort low, max_tokens 16,256 (`excerptMaxTokens`:
+the answer's 256 and the thinking room of 113), one try, 20 s at most;
+otherwise the card's Gemini model with a responseSchema; never on device or
+offline. A retranslation keeps the replaced card's excerpt for the same
+ḥadīth and words. An uncertain part (125, 137) asks when a candidate is
+picked, and keeps the excerpt on that candidate. The cost is the card's.
+
+**Facts used** (the claude-api skill, read 2026-11-30): `claude-haiku-5-5`,
+0.10 / 0.50 USD per million tokens in / out up to 100,000 tokens of prompt,
+as `PRICES` has it; Haiku 5.5 thinks by default at effort `medium`, and
+thinking counts against `max_tokens`; the skill advises a lower effort over
+`thinking: disabled` for a short answer. It also says Haiku 5.5 accepts a
+forced `tool_choice` and `disabled` thinking at `high` or below, unlike Sonnet
+and Opus 5.5 (the order for this work said both were 400s); CLAUDE.md trap 4
+is followed all the same. Gemini's request reuses the app's own shapes
+(responseSchema from translation, `maxOutputTokens` 4000 from QUL compile);
+its documentation was not read for this.
+
+**Live, through the harness** (2026-11-30, `local-data/results/excerpt-*`;
+cases `excerpt-b-claude`, `excerpt-b-gemini`, `excerpt-card-*` for each of
+the 111 stored cards with a ḥadīth segment, and `excerpt-gemini-*`, 14 of
+them on Gemini). 95 requests in all: 77 to Haiku 5.5, 0.0268 USD, and 18 to
+Gemini Flash Lite 3.5 (B twice on each, 0.0010 USD a time on Haiku; the
+first B run was under the place rule's first form, below).
+
+- **B.** Both models chose sentence 6 of 22, «He (ﷺ) replied, "Islam is to
+  testify that none has the right to be worshipped but Allah, and that
+  Muhammad (ﷺ) is the Messenger of Allah; that you observe Salat …"», the
+  sentence that holds the quoted shahāda and the four pillars after it: shown
+  under «Excerpt from Riyāḍ aṣ-Ṣāliḥīn 60». The card's other part,
+  «أخبرني عن الإسلام» in Muslim's file, both chose sentence 16 of 33 («…
+  Muhammad, inform me about al-Islam.»), right; the place rule's first form
+  refused it, measuring the place over the whole entry, whose chain is 44 of
+  its 328 words. It now measures after the chain, with 0.15 of the text as
+  slack, and shows it.
+- **The owner's measure, on Haiku** (the final rules applied to the
+  recorded answers; no request sent again). 123 part segments on the 112
+  cards: 97 confident, 26 offered among candidates (no request at
+  translation). Of the 97, 69 show an excerpt; 18 have an English of one
+  sentence after the narrator, and 2 quotations could not be placed, so
+  nothing was asked; 8 parts (6 requests) were refused: the whole English
+  chosen (2, right but what the toggle shows), more than 2.5 words a quoted
+  word (1, the right span of a duʿāʾ the dataset gives in transliteration
+  and in English), under half a word a quoted word (1: 470 quoted words of a
+  long story given three of its sentences), not near the place (1 request,
+  three parts of one card: «واعلموا أن الجنة تحت ظلال السيوف», the right
+  sentence, refused because the English's narrator line holds a preamble the
+  Arabic has after its chain), and none found (1). 73 requests, a median of
+  1,582 tokens in (at most 13,246) and 184 out (at most 489, thinking
+  included), 0.00034 USD each.
+- **Read against the Arabic, every accepted excerpt** (67 requests, 69
+  parts): no excerpt is the wrong sentence. 68 parts hold the whole quoted
+  passage; 1 holds its first half only (card 0o1atu, segment 4: the sentence
+  on the opening in Gog and Magog's wall, without Zaynab's question and the
+  answer that follow in the quotation), shown. Of the 6 refused requests, 4
+  refused a right choice (the whole twice, the transliterated duʿāʾ, the
+  place), 1 a true but partial one (three sentences of 470 quoted words) and
+  1 had no choice: the rules caught no wrong sentence, because the models
+  gave none.
+- **Gemini** (14 cards and B): its choice was Haiku's on 15 of 16 requests.
+  On the 470-word quotation it chose the story's last sentence, a true part
+  of the quotation, refused as under half a word a quoted word; the rule was
+  added for this and Haiku's three sentences of the same quotation.
+- **Not measured live: book 9260's numbered blocks.** Offline, by where the
+  quoted words lie (phase 1, the place rule's first form): of its 137
+  confident whole-block parts, 103 would be neither the whole English nor
+  too long; 17 more offer candidates.
+
+**Cache keys and storage.** No prompt, profile, provider or model string of
+the translation changed: cache keys are unchanged (Q's pinned values are
+identical), and a card made before is still a cache hit and has no excerpt
+until it is retranslated. A new optional field `hadithExcerpt` on a segment
+and `excerpt` on a `HadithChoice`; no schema change. The popover counts a
+shown excerpt in the length that chooses popover or sheet.
+
+**The checks.** V (`npm run verify`) 1,244 (34 new): the cut (narrator,
+quotation marks, «i.e.», the trailing « .»), every rejection (a sentence far shorter than a long quotation among them), the accepted
+slice verbatim, a candidate's entry from its name, enrichment's part knowing
+its entry and a copy of it not, a retranslation keeping an excerpt without a
+request, what the card shows, copies and filters, the provider rule, and the
+request answered by canned replies (a good span, a text reply, the whole,
+out of range, found false, a refusal, an error, one sentence). Q: 15 new
+scenarios (`excerpt.*`), the request for each provider and how each answer
+ends; the other 174 identical. P: two new groups, the verified excerpt on
+Claude and on Gemini, five scenarios each, on the sharḥ book with three of
+its invented entries given an English of several sentences in B's shape: a
+good span shown inline with its label, chip and line, the toggle unchanged;
+a span not where the words are, numbers that are not sentences, and a
+refusal, each leaving the part as before; an uncertain part asking nothing
+until a candidate is picked, then its excerpt shown and stored, and nothing
+asked when it is picked again. The other 63 scenarios byte-identical.
+
+**The gates.** Typecheck and build clean; `npm run layers -- --check`: no
+cycle, the eleven rules hold. H 381/381, R 92/92, S 51/51, D identical to its
+record. U never passes on this PC (98); dumped for this commit and for its parent (312f30f, a worktree in scratch), the two are identical, 358 of 358 files, and 175 match the manifest, the same as the parent. `npm run repro:compare -- verses` passes (119–122, 132,
+133). `node scripts/repro.mjs --reuse --no-paid`: 27 passed, 14 failed, all
+14 explained; eight `explained` notes that 135–137 had made untrue were
+rewritten in `local-data/cases.json` (part-002w5q, older-0d14l2, older-0k13s5,
+older-1e1ddc, older-9m12o6, older-7a1d69 now pass; older-006yg0's and
+older-0081n2's second segments are now offered, not silent).
+
+**Re-recorded** (LANES rule 4), only by adding: Q's 15 `excerpt.*`
+scenarios (the other 174 identical) and P's 10 `excerpt-*` scenarios (the
+other 63 byte-identical, no request of theirs changed).
+
+**Not verified.** The tablet: the excerpt above the note in both layouts,
+and its length in the side panel. A shared chapter carrying it (by reading:
+`buildBundle` keeps segment fields). The Gemini request's `maxOutputTokens`
+for a thinking model. A confirmation shown on another card (137) has no
+excerpt there unless picked on that card.

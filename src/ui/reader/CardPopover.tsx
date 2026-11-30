@@ -3,6 +3,7 @@ import type { ProviderId, TranslationCard } from '../../types';
 import { TranslationCardView, type WholeHadithOpen } from './TranslationCardView';
 import { AnchoredPanel } from './AnchoredPanel';
 import type { CardMarker } from './cardLayout';
+import { excerptText } from '../../retrieval/excerptUnits';
 
 // Shown when a margin marker is tapped while the card panel is closed.
 //
@@ -82,12 +83,13 @@ export function CardPopover({
   // The length that chooses popover or sheet is the card's own text: the
   // whole ḥadīth behind a part's toggle is not counted while it is closed,
   // so a card opens as it did before the toggle existed. Opened in a popover
-  // it is placed again like any content that grows (FOUND_ISSUES 47).
+  // it is placed again like any content that grows (FOUND_ISSUES 47). A
+  // part's verified excerpt is shown, so it is counted (FOUND_ISSUES 138).
   const contentLength = shown.reduce(
     (total, card) =>
       total +
       card.sourceText.length +
-      card.segments.reduce((sum, segment) => sum + segment.english.length, 0),
+      card.segments.reduce((sum, segment) => sum + (segment.english || excerptText(segment)).length, 0),
     0,
   );
 

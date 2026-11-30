@@ -18,6 +18,7 @@ import { findLocalHadith } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { hadithPassageKey, withHadithConfirmations } from '../../retrieval/hadithChoices';
+import { excerptForChoice, excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { entityText } from '../../quran/entityService';
 import {
@@ -610,6 +611,32 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         // passage has them (`arabicForCoverage`).
         const coverage = coverageOf(anchor.sourceText, arabicForCoverage(result.segments, segments));
 
+        // Each confident part's verified excerpt (FOUND_ISSUES 138): the
+        // sentences of its ḥadīth's published English that render the quoted
+        // words, chosen by a model as two numbers and checked by the app
+        // (translation/hadithExcerpt.ts). After enrichment, whose rule that
+        // nothing there reaches a model stands; on its answer, whose parts
+        // know their entries. A retranslation keeps the excerpts the card it
+        // replaces had for the same words. Anything that goes wrong leaves the
+        // parts as they were: the card is never failed for it.
+        let excerpts: Awaited<ReturnType<typeof withHadithExcerpts>> = { segments, requests: [], outcomes: [] };
+        try {
+          excerpts = await withHadithExcerpts(
+            segments,
+            excerptProviderFor(
+              { anthropic: secrets.getProviderKey('anthropic'), gemini: secrets.getProviderKey('gemini') },
+              { providerId: outcome.providerId, model: outcome.model },
+            ),
+            replaces?.segments ?? [],
+          );
+        } catch {
+          // The parts as enrichment left them.
+        }
+        // The excerpts' cost is the card's too (the owner's decision 5): a
+        // Claude excerpt under a Gemini card gives that card a cost.
+        const excerptCost = excerpts.requests.reduce((sum, request) => sum + (request.costUsd ?? 0), 0);
+        const priced = excerpts.requests.some((request) => request.costUsd !== null);
+
         // The glossary, applied by the app to the model's own segments once
         // the verses and ḥadīth are in (translation/glossaryPass.ts): the
         // last step before the card is stored, for every provider.
@@ -621,7 +648,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           status: 'complete',
           usedExternalLookup: result.searched === true,
           usage: result.usage,
-          costUsd: result.costUsd,
+          costUsd: priced ? (result.costUsd ?? 0) + excerptCost : result.costUsd,
           coverage: coverage.ratio,
           reachedEnd: coverage.reachedEnd,
           // The reply stopped part-way: what came back whole is the card's
@@ -638,7 +665,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
                 },
               }
             : {}),
-          segments,
+          segments: excerpts.segments,
         }, glossary);
 
         await storage.putCard(finished);
@@ -646,6 +673,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         await dropSuperseded(finished, replaces);
 
         setStats((previous) => withCloudRequest(previous, outcome.providerId, result));
+        // Each excerpt request is a request of its own, under its provider.
+        for (const request of excerpts.requests) {
+          setStats((previous) => withCloudRequest(previous, request.providerId, request));
+        }
 
         return finished;
       } catch (caught) {
@@ -824,32 +855,75 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       const quoted = stored.segments[segment];
       const place = quoted ? hadithPassageKey(stored.bookId, blocksInRange(blocks, stored.startBlockId, stored.endBlockId), quoted.arabic) : null;
       const choice = pick === undefined ? undefined : quoted?.hadithChoices?.[pick];
-      if (!place) return;
-      try {
-        if (choice) {
-          const row: HadithConfirmation = {
-            key: place.key,
-            bookId: stored.bookId,
-            blockId: place.blockId,
-            quote: place.quote,
-            name: choice.name,
-            ...(choice.position !== undefined ? { position: choice.position } : {}),
-            confirmedAt: Date.now(),
-          };
-          await storage.putHadithConfirmation(row);
-          setConfirmations((was) => new Map(was).set(row.key, row));
-        } else {
-          await storage.deleteHadithConfirmation(place.key);
-          setConfirmations((was) => {
-            const next = new Map(was);
-            next.delete(place.key);
-            return next;
-          });
+      if (place) {
+        try {
+          if (choice) {
+            const row: HadithConfirmation = {
+              key: place.key,
+              bookId: stored.bookId,
+              blockId: place.blockId,
+              quote: place.quote,
+              name: choice.name,
+              ...(choice.position !== undefined ? { position: choice.position } : {}),
+              confirmedAt: Date.now(),
+            };
+            await storage.putHadithConfirmation(row);
+            setConfirmations((was) => new Map(was).set(row.key, row));
+          } else {
+            await storage.deleteHadithConfirmation(place.key);
+            setConfirmations((was) => {
+              const next = new Map(was);
+              next.delete(place.key);
+              return next;
+            });
+          }
+        } catch {
+          // The pick on the card is stored already; the passage's confirmation
+          // is the extra, and a failed write leaves it as it was.
         }
-      } catch {
-        // The pick on the card is stored already; the passage's confirmation
-        // is the extra, and a failed write leaves it as it was.
       }
+
+      // The picked candidate's verified excerpt (FOUND_ISSUES 138, the
+      // owner's decision 3 of "Decided for 138"): asked for now that the
+      // reader has said which ḥadīth the words are, never before. Kept on the
+      // candidate, on this card, so picking it again asks nothing; the cost
+      // is the card's, as at translation. A failure leaves the pick as it is.
+      if (!choice || pick === undefined || !quoted || choice.excerpt) return;
+      const run = await excerptForChoice(
+        storage,
+        quoted,
+        pick,
+        excerptProviderFor(
+          { anthropic: secrets.getProviderKey('anthropic'), gemini: secrets.getProviderKey('gemini') },
+          stored,
+        ),
+      ).catch(() => null);
+      if (!run) return;
+      if (run.request) {
+        const request = run.request;
+        setStats((previous) => withCloudRequest(previous, request.providerId, request));
+      }
+      // The card as it is now: the reader may have picked again, or deleted
+      // or retranslated it, while the request was out.
+      const latest = cardsRef.current.find((existing) => existing.id === stored.id);
+      const there = latest?.segments[segment];
+      if (!latest || !there || there.arabic !== quoted.arabic || there.hadithChoices?.[pick]?.name !== choice.name) return;
+      const excerpt = run.excerpt;
+      const cost = run.request?.costUsd ?? null;
+      if (!excerpt && cost === null) return;
+      const updated: TranslationCard = {
+        ...latest,
+        segments: excerpt
+          ? latest.segments.map((existing, index) =>
+              index !== segment
+                ? existing
+                : { ...existing, hadithChoices: existing.hadithChoices?.map((option, at) => (at === pick ? { ...option, excerpt } : option)) },
+            )
+          : latest.segments,
+        ...(cost !== null ? { costUsd: (latest.costUsd ?? 0) + cost } : {}),
+      };
+      upsert(updated);
+      await storage.putCard(updated).catch(() => undefined);
     },
     [storage, upsert, blocks],
   );
