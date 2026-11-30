@@ -1630,7 +1630,7 @@ name no longer matters; the same probe then imported it (3,532 pages, 7,423
 paragraphs). The export still names an uncompressed file `.hashiya.gz`; it
 now imports anyway, so the name was left.
 
-## 79. A quick second tap on Send through the proxy starts a second upload (2026-11-26, by reading)
+## 79. A quick second tap on Send through the proxy starts a second upload (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. `DeviceTransfer.relay` disables its buttons
 only once `sendViaRelay` reports its first piece, which comes after the code's
@@ -1638,6 +1638,17 @@ id and key are derived, so a second tap in that gap starts a second upload
 under another code. The work backup's copy of the route (lane C) is busy from
 the tap; the tablet transfer's is left as is: it is not one of lane C's issues
 (LANES.md rule 1).
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe on the
+dev server given a placeholder proxy that the browser answers itself,
+uploads held in flight: a transfer file made, then Send through the proxy
+tapped twice, the second tap in the task after the first (inside the gap
+while the code's id and key are derived). Two uploads went, under two codes.
+`DeviceTransfer.relay` now shows busy from the tap, as the work backup's
+copy does, and a ref refuses a second tap that comes before that render. The
+same probe then sent one. (A first version of the probe answered the relay
+at once, so the first upload had ended before the second tap and two sends
+were correct; it was replaced by the one above.)
 
 ## 80. A crawl whose start throws keeps saying it is running (2026-11-26, by reading)
 

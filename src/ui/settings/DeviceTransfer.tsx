@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { navigate } from '../../app/router';
 import { exportDevice, type DeviceTransferProgress } from '../../library/deviceTransfer';
@@ -31,6 +31,8 @@ export function DeviceTransfer() {
   const [status, setStatus] = useState<string | null>(null);
   const [relayProgress, setRelayProgress] = useState<RelayProgress | null>(null);
   const [relayCode, setRelayCode] = useState<string | null>(null);
+  /** True from a tap on Send through the proxy until its upload ends. */
+  const relaying = useRef(false);
 
   const create = async () => {
     setFile(null);
@@ -73,14 +75,23 @@ export function DeviceTransfer() {
   };
 
   const relay = async () => {
-    if (!file) return;
+    // One upload at a time, decided at the tap. The buttons were disabled
+    // only once `sendViaRelay` reported its first piece, after the code's id
+    // and key are derived, and a second tap in that gap started a second
+    // upload under another code (FOUND_ISSUES 79). So the buttons show busy
+    // from the tap, as the work backup's copy of this route does, and a ref
+    // refuses a second tap that comes before that render does.
+    if (!file || relaying.current) return;
+    relaying.current = true;
     setStatus(null);
     setRelayCode(null);
+    setRelayProgress({ done: 0, total: 1, message: 'Preparing to send…' });
     try {
       setRelayCode(await sendViaRelay(file, { onProgress: setRelayProgress }));
     } catch (error) {
       setStatus(`Could not send it: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
+      relaying.current = false;
       setRelayProgress(null);
     }
   };
