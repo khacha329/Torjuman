@@ -7005,9 +7005,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  each fetched by itself, as a single verse is', fetched, ['112:1', '112:2']);
   check('  the model’s note on the first only', (await enrichSegments([{ ...verse(ikhlas, '112:1-112:2'), note: 'Model note.' }], depsFor(ikhlas, ikhlasPlaced))).map((s) => s.note),
     ['Model note. English: Test translation.', 'English: Test translation.']);
-  // With its citation after it, detection's run reaches into 112:3 by the
-  // «ل» of «(الإخلاص» and names a range of three (FOUND_ISSUES 130): only
-  // the two verses the words quote are shown.
+  // With its citation after it, detection's run reached into 112:3 by the
+  // «ل» of «(الإخلاص» and named a range of three (FOUND_ISSUES 130). Since
+  // 130's fix the reference is read from the words kept and the run's end is
+  // rounded to a whole word of the muṣḥaf, so it names the two; and 120's
+  // cut still shows only the verses the words quote.
   const cited = `${ikhlas.slice(0, -1)} (الإخلاص: ١، ٢)`;
   const citedBlocks = [{ id: 'v120:1', order: 0, type: 'body', text: cited }] as never[];
   const citedPlaced = versesInSelection(
@@ -7015,7 +7017,13 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     citedBlocks,
     { startOffset: 0, endOffset: cited.length, sourceText: cited },
   );
-  check('a citation after a quotation makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:3']);
+  check('a citation after a quotation no longer makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:2']);
+  // And the citation word that is one letter once folded, «آل» of «(آل
+  // عمران», before an āyah that begins with it.
+  const imran = 'قال تعالى: (إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي الْأَلْبَابِ) (آل عمران: ١٩٠)';
+  check('nor does «(آل عمران» after 3:190',
+    detectEntities('v130', [{ id: 'v130:0', order: 0, type: 'body', text: imran }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').map((e) => e.reference), ['3:190']);
   check('  and only the verses the words quote are shown',
     shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];

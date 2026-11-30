@@ -4223,7 +4223,7 @@ above. Check V gains two cases beside Hūd 11:114's. **Stored entities do not
 change by themselves:** each book shows the new detection after Settings'
 Re-detect. No cache key, schema or stored text depends on the fold.
 
-## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured)
+## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while measuring 119–122. Recorded, not fixed; 120 keeps it off the
 card.
@@ -4244,6 +4244,36 @@ verses whose words are under the segment (at least two of them), which
 dropped 26 verses in 23 segments of the 181 cards, these and a model's
 ranges wider than its quotation together. A fix would round a
 run's end down to a whole word of the muṣḥaf, as its start is.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with the same probe as
+129 (the app's `detectEntities` over the comparison's selections, book
+9260): «قل هو الله أحد الله الصمد (الإخلاص: ١، ٢)» detected as 112:1-112:3,
+and, after 129's fix, 53 ranges among 368 verses. Two changes in `quran/`.
+`detectEntities` reads the reference from the letters of the book words it
+keeps, not from the whole run, so a letter its rounding drops no longer
+reaches the reference. And the run's end is first rounded down to a whole
+word of the muṣḥaf (`QuranIndex.wholeWordEnd`), as this entry proposed: «(آل
+عمران» folds to «ل», a whole word of the book, and needed it. A word ends
+both after its fold and after its last letter, because every āyah of the
+bundled muṣḥaf ends with an invisible U+200F that the fold keeps; without
+the second, every quotation ending on an āyah's last word lost that word.
+
+Measured with the same probe after the fix: the Ikhlāṣ example is
+112:1-112:2, «(آل عمران: ١٩٠)» after 3:190 is 3:190, ranges 53 → 31. Of the
+368 verses, 333 are unchanged, 21 change only their reference (a stray āyah
+gone), 8 end a word earlier, and 6 are no longer detected: four-word runs
+whose last book word matched only the opening of a muṣḥaf word — «الحمد لله
+الذي لا» («لا» against «لَمۡ»; the dhikr «الحمد لله الذي لا يحمد على مكروه
+سواه», twice), «وفي سبيل الله ما» and «في نار جهنم خالداً» (ḥadīth wording),
+but also «إذا غشيهم موج كالظل» (31:32's «كَٱلظُّلَلِ») and «الذين يقتلون في
+سبيل» (61:4's «سَبِيلِهِۦ»), loose quotations of a verse. That trade is the
+owner's to confirm (DECISIONS, fix batch 2). The start is not rounded the
+same way: tried, it dropped quotations that leave off a word's prefix («كلمة
+الله هي العليا» for 9:40's «وَكَلِمَةُ ٱللَّهِ»), so it was taken back; the
+start case that remains is recorded as a new entry after this one. Check V's
+case, which pinned the wrong range, now pins 112:1-112:2, and gains the «(آل
+عمران» case. As with 129, stored entities change only after Settings'
+Re-detect.
 
 ## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
 
