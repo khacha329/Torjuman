@@ -7020,11 +7020,18 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('a citation after a quotation no longer makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:2']);
   // And the citation word that is one letter once folded, «آل» of «(آل
   // عمران», before an āyah that begins with it.
-  // 3:185, whose next āyah begins with «ل» («لَتُبۡلَوُنَّ»), as «آل» folds.
+  // 3:185, whose next āyah begins with «ل» («لَتُبۡلَوُنَّ»), as «آل» folds;
+  // detected whole, as one entity. (3:190 was the first case written: its
+  // opening is also 2:164's, and detection splits it in two, on main as
+  // here — FOUND_ISSUES 145 — so it is checked below for 130's part only.)
   const imran = 'قال تعالى: (كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ وَإِنَّمَا تُوَفَّوْنَ أُجُورَكُمْ يَوْمَ الْقِيَامَةِ فَمَنْ زُحْزِحَ عَنِ النَّارِ وَأُدْخِلَ الْجَنَّةَ فَقَدْ فَازَ وَمَا الْحَيَاةُ الدُّنْيَا إِلَّا مَتَاعُ الْغُرُورِ) (آل عمران: ١٨٥)';
   check('nor does «(آل عمران» after 3:185',
     detectEntities('v130', [{ id: 'v130:0', order: 0, type: 'body', text: imran }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').map((e) => e.reference), ['3:185']);
+  const imran190 = 'قال تعالى: (إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي الْأَلْبَابِ) (آل عمران: ١٩٠)';
+  check('  nor after 3:190, which no reference takes into 3:191 (its split with 2:164 is 145)',
+    detectEntities('v130', [{ id: 'v130:1', order: 0, type: 'body', text: imran190 }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').some((e) => e.reference.includes('3:191')), false);
   check('  and only the verses the words quote are shown',
     shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];

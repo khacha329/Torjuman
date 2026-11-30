@@ -4,7 +4,7 @@
 # clone on the owner's PC wrote every text file with CRLF — the records the
 # checks compare against among them — while the checks write LF. Check Q then
 # failed on an unchanged tree ("every entry is equal; the header or the
-# formatting differs"), and P and U on the same ground (FOUND_ISSUES 92). The
+# formatting differs"), and P on the same ground (FOUND_ISSUES 92). The
 # repository had no .gitattributes; this makes LF the rule here, not each
 # clone's setting.
 #

@@ -2043,11 +2043,16 @@ changes (onboarding and onboarding--claude without the on-device box, the
 About tab with Experimental features, the Retranslate menu without the
 on-device models, and the new section's own capture), were rewritten from
 this PC's dump, each diff read against main's first. A second run then
-matched all 181 DOM files. The screenshots are the part left: 2 of 181 match
-here, 123 differ and 56 are not in the record, by the renderer; making U
-pass on this PC means changing what U compares, which is the owner's call
-(DECISIONS, "Questions from fix batch 2"). The PNG lines of the screens this
-batch changed still need a container `--write-manifest`.
+matched all 181 DOM files. The screenshots are the part left: of the
+record's 125 PNG lines, 2 match here and 123 differ, by the renderer; making
+U pass on this PC means changing what U compares, which is the owner's call
+(DECISIONS, "Questions from fix batch 2"). 56 more PNGs the run takes have
+no line at all: 54 left out by earlier lanes on purpose (as 92 says) and the
+new section's 2; U counts a missing image as differing, so it fails in the
+container too until they are written. The PNG lines of the screens whose
+text changed (onboarding, onboarding--claude, reader-retranslate, and, since
+89a124b, settings--offline-translation and settings--offline-downloading)
+also need a container `--write-manifest`.
 
 ## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
@@ -4376,6 +4381,13 @@ case, which pinned the wrong range, now pins 112:1-112:2, and gains the «(آل
 عمران» case. As with 129, stored entities change only after Settings'
 Re-detect.
 
+V's «(آل عمران» case is on 3:185, detected whole; on 3:190, as first
+written, detection also gave 2:164 for the quotation's opening, which the
+two āyāt share. That split is the same on main (2:164 and 3:190-3:191, the
+second taking «(آل» into its tint) and is recorded as 145; V checks 3:190
+only for 130's part, that no reference reaches 3:191. (Added after the
+batch's last review.)
+
 ## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
 
 Found while measuring 114. Recorded, not fixed.
@@ -5221,3 +5233,19 @@ handler before React has rendered the disabled buttons (two clicks
 dispatched in one task) still starts a second upload under another code.
 79 added the ref to the whole-tablet copy and was measured there; this copy
 was not measured. Left unfixed: not one of the batch's issues.
+
+## 145. A whole quotation of an āyah whose opening another āyah shares is split between the two (2026-11-30, measured)
+
+Found by the last review of fix batch 2. «(إِنَّ فِي خَلْقِ السَّمَاوَاتِ
+وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي
+الْأَلْبَابِ)», all of 3:190, is detected as two entities: 2:164 for «إِنَّ
+فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ», which 2:164 also opens
+with, and 3:190 for the rest. Measured on main (e2d305e) and after the
+batch, with and without a citation after it; the comparison's cards show it
+in book 9260 (2:164 and 3:190 in one block). `locate` keeps the longest run
+from each anchor and reports the first of a tie, and the scan then takes the
+remaining words from the next anchor, so the āyah the whole quotation
+belongs to is never asked about. Not measured beyond this case.
+Pre-existing. A fix could try, for a run that ends before the quotation
+does, whether another occurrence of the same opening runs on further. Left
+unfixed.
