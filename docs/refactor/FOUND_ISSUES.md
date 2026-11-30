@@ -1610,6 +1610,14 @@ Harmless to the reader and to the user's work; it costs room, up to one
 book's text. Left as is: clearing them on `deleteBook`, or on boot, is the
 owner's call.
 
+**Reproduced, not fixed: waiting for the owner (fix batch 2, 2026-11-30).**
+On a copy of the harness's profile, an import of book 9260 through Settings
+→ Library transfer, its page closed once staged blocks were being written,
+left 357 table of contents rows, 3,500 pages and 2,500 blocks under
+`staging:shamela-9260` after the app was opened again, and no book row lists
+them, as above. The choice this entry leaves to the owner (on Remove, on
+boot, or both) is set out in DECISIONS, "Questions from fix batch 2".
+
 ## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. Where the browser cannot gzip, `exportBook`
