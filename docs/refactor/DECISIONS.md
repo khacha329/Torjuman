@@ -802,3 +802,28 @@ says or needs the owner's decision, write it here, and carry on. Numbers are
   once, the book created and shown as waiting, crawled after the running
   one — which would also cover 142 (a batch's book started while a hand-added
   one crawls). Say if you want the queue.
+- **98. Check U's screenshots on the Windows PC — the DOM part fixed; the
+  screenshot part waits for this.** The six DOM captures that never matched
+  (`reader-retranslate`, `settings--offline-translation`,
+  `settings--offline-downloading`, at both sizes) were not a Windows effect:
+  89a124b (2026-11-21) renamed NLLB-200 «— better» to «— larger» and changed
+  its size and note, which all six show, and U was not re-recorded. Their
+  `.html` lines are re-recorded from this PC (DOM is the same on both
+  platforms; it matched for every other capture), with the batch's own
+  changes. What remains is every screenshot: on this PC about 125 PNGs differ
+  from the container's record and 50-odd are not in it, because the fonts
+  render differently, so U cannot pass here as recorded. The options:
+  1. Record per platform: a second manifest for Windows, written here with
+     `--write-manifest`, U comparing against the one for the platform it
+     runs on. Both must be kept up to date by whoever changes a screen.
+  2. Compare screenshots only on the platform the manifest was written on
+     (the manifest says which); elsewhere, compare DOM only and say so.
+     Cheap, but on this PC U then checks no pixels at all.
+  3. Leave it: U passes only in the container, and on this PC is compared
+     with a dump of main made here, as lanes have done (98's own advice).
+  *Recommended*: 2, with the run's summary saying plainly that the
+  screenshots were not compared. CLAUDE.md forbids weakening a check to get
+  green, which is why this is the owner's call and not done here. Either
+  way the PNG lines for the screens this batch changed (onboarding, About,
+  the Retranslate menu, the new Experimental features section) need a
+  container `--write-manifest`, which this PC cannot make.

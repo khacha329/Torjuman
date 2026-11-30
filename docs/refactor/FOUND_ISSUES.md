@@ -2015,7 +2015,7 @@ something re-reads it (the next render reads `navigator.onLine`), but a
 screen left open does not update by itself. Not caused by 62 (the shared
 `emit` behaved the same). Left unfixed.
 
-## 98. Check U's record does not reproduce on the owner's Windows PC (2026-11-26, measured)
+## 98. Check U's record does not reproduce on the owner's Windows PC (2026-11-26, measured; DOM part fixed in fix batch 2, 2026-11-30, screenshots waiting for the owner)
 
 Found by lane B2, which ran the checks on the owner's PC (Windows 11, Node
 22.23.1, Playwright 1.63's Chromium 153). On clean `main` (`5e72107`), U
@@ -2031,6 +2031,23 @@ fails on "the header or the formatting" until the clone is set to
 the Linux container; on the PC it can only be compared with a dump of `main`
 made there (`VERIFY_OUT`, as the script's header describes). The line-ending
 part is FOUND_ISSUES 92 too (lane B3), found the same day. Left as it is.
+
+**Partly fixed (fix batch 2, 2026-11-30).** U was run on this PC on main (in
+a clone with LF files) and on the branch. On main the six DOM captures
+failed as above; the reason is now found, and it is not Windows: 89a124b
+(2026-11-21) renamed NLLB-200 «— better» to «— larger» and changed its size
+and note, which every one of the six shows (the two Offline translation
+captures list the models, as does the Retranslate menu), and U was not
+re-recorded then. Their `.html` lines, and those of the screens this batch
+changes (onboarding and onboarding--claude without the on-device box, the
+About tab with Experimental features, the Retranslate menu without the
+on-device models, and the new section's own capture), were rewritten from
+this PC's dump, each diff read against main's first. A second run then
+matched all 181 DOM files. The screenshots are the part left: 2 of 181 match
+here, 123 differ and 56 are not in the record, by the renderer; making U
+pass on this PC means changing what U compares, which is the owner's call
+(DECISIONS, "Questions from fix batch 2"). The PNG lines of the screens this
+batch changed still need a container `--write-manifest`.
 
 ## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
