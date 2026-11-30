@@ -810,6 +810,13 @@ console.log('\n=== Short quotations (Amendment 15 Part 2) ===');
   check('as an exact match, not a guess', hud[0]?.matchQuality, 'exact');
   check('covering all four words', hud[0]?.matchedWords, 4);
 
+  // FOUND_ISSUES 129: the muṣḥaf writes every seated hamza as its seat letter
+  // with a combining hamza after it, which the fold once read as a letter.
+  const sarair = quran.textOf(86, 9)!.split(/\s+/).find((w) => quranFold(w).startsWith('لسر'))!;
+  check('the muṣḥaf\'s seat-and-hamza folds as the sharḥ\'s ئ does (86:9)', quranFold(sarair), quranFold('السرائر'));
+  const sayyia = detectIn('قال تعالى: (وجزاء سيئة سيئة مثلها) فالجزاء من جنس العمل');
+  check('«وجزاء سيئة سيئة مثلها» is detected', sayyia.map((e) => e.reference).join(','), '42:40');
+
   // Five words: comfortably above the floor, and never in doubt. Kept inside a
   // single āyah so this tests length and nothing else — the range case is
   // covered separately by 26:218-26:219 above.

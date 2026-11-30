@@ -4187,7 +4187,7 @@ sheet with the ḥadīth open.
 - **R's count before this change** (87) was not measured, and R was not
   run in the container, where its record numbers were made.
 
-## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured)
+## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while measuring 119–122. Recorded, not fixed.
 
@@ -4209,6 +4209,19 @@ verse found that was not: 42:40 «وجزاء سيئة سيئة مثلها», 16:
 but detection is. A fix would delete the seat letter with its U+0654 in the
 fold, on both sides, and would change which verses every book has detected,
 so stored entities would need rebuilding (Settings' Re-detect) to show it.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first as it was measured: a
+probe on the harness's library ran the app's `detectEntities` with the
+bundled muṣḥaf over the selections of the comparison's 181 cards (book
+9260): 382 verses, «السرائر» not found in the fold of 86:9, «وجزاء سيئة سيئة
+مثلها» found nowhere. `quranFold` (lib/arabic.ts) now deletes the muṣḥaf's
+seat letter (yāʾ, wāw, alif maqṣūra) with its U+0654 and any marks between
+(`DECOMPOSED_SEAT`), before HAMZA_SEAT, so both spellings fold alike. The
+same probe then: «السرائر» in 86:9, 42:40 found, and 52 of the detected
+verses new or different (longer runs, runs joined: 368 in all), as measured
+above. Check V gains two cases beside Hūd 11:114's. **Stored entities do not
+change by themselves:** each book shows the new detection after Settings'
+Re-detect. No cache key, schema or stored text depends on the fold.
 
 ## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured)
 
