@@ -4483,7 +4483,7 @@ from al-Minhāj (1711, ʿAbd al-Bāqī's numbers in brackets) and Fatḥ al-Bār
 | an-Nasāʾī | 5,768 | 5,758 | +2 | yes (inferred from one) | 1 card citation |
 | Ibn Mājah | 4,345 | 4,341 | +2 | yes (inferred from one) | 1 card citation |
 | Bukhārī | 7,277 | Fatḥ al-Bārī's 7,563 | −15 at 627 … −163 at 3786 … −287 at 7558 | no | 40 of Fatḥ al-Bārī's 45; 30 card citations |
-| Muslim | 7,459 (every chain an entry) | ʿAbd al-Bāqī's 3,033 | about 2.5 × the number, introduction first (8 → 92, 2680 → 6740) | no | 1,631 of al-Minhāj's 2,255; 38 card citations |
+| Muslim | 7,459 (every chain an entry) | ʿAbd al-Bāqī's 3,033 | about 2.5 × the number, introduction first (8 → 92, 2680 → 6740) | no | 1,631 of al-Minhāj's 2,255; 38 card citations (25 of them found by the text search, the rest by a unique short phrase) |
 | Tirmidhī | 4,053 | 3,956 | 0 at 96, +16 at 1421, +70 at 2396–2621 | no | 8 card citations |
 | Mālik | 1,985 | not measured | — | not known | none |
 | Aḥmad | 1,374 (the translated part) | the Musnad's ~27,000 | — | no (counts) | none |
@@ -4531,7 +4531,10 @@ first holds the quoted words and is the cited ḥadīth (Muslim 223 twice, 1637,
 times, 3792, 6048, 2416 with Muslim 138; Tirmidhī 96 with Riyāḍ 19; Riyāḍ 21,
 1290), and the second offered is the same ḥadīth in another wording or
 collection (Riyāḍ's copy beside Bukhārī's, mostly) or another ḥadīth holding
-the same words. **Newly wrong: 0.** Book 9260's numbered matn blocks, searched
+the same words. **Newly wrong: 0.** No segment that was identified before
+(the toggle, English, or a picker) changed: a tie broken by a number ends the
+search before sunnah.com and the exact-number rule, and on these cards it
+never pre-empted a match they made. Book 9260's numbered matn blocks, searched
 as 125 searched them (6,247 searches): no change, as none cites a number of
 these three collections. The owner's case A: Muslim 8 now lands among the
 file's 17–167 (item 2, FOUND_ISSUES 136, has the card).

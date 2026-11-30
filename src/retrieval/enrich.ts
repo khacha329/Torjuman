@@ -211,14 +211,16 @@ function partOfVerse(
   };
 }
 
-/** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
 /**
  * Most ḥadīth offered where a cited number broke a tie (FOUND_ISSUES 135):
- * the one it chose and the nearest other. The owner's order of 2026-11-30,
+ * the one it chose and the one it was chosen over (for a short quotation the
+ * other family's member nearest the cited number; for the text search the
+ * best of the families that contended). The owner's order of 2026-11-30,
  * item 4: "offer the best one or two candidates for me to confirm".
  */
 const HADITH_TIE_CHOICES = 2;
 
+/** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
 const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
 const CHOICES_SHOWN = 'the quoted words with no English, and the candidates to pick from: not identified with confidence';
 const WHOLE_SHOWN = 'the ḥadīth’s English';
@@ -831,7 +833,13 @@ async function enrichHadith(
   // exact-number rule (`shortQuoteHolds`) still get their turn, and the
   // ambiguity is only the note when they too find nothing (owner's answer,
   // 2026-11-23, review of 13604c5; Q9: the existing paths stay). Any other
-  // miss in an imported collection is kept for the note, too.
+  // miss in an imported collection is kept for the note, too. A tie the cited
+  // number broke (FOUND_ISSUES 135) is not an ambiguity: it ends here, as two
+  // ḥadīth to pick from, before sunnah.com and the exact-number rule, as a
+  // tie the text search broke ends before the reference path. Where the
+  // exact-number rule would have confirmed one of the two, that one lies in
+  // the window too and is offered first; measured on the owner's cards, no
+  // segment that was identified before became a picker.
   const short = await enrichHadithByShortQuote(segment, references, deps, noCandidateIn);
   if (short.segment) return short.segment;
 
@@ -1166,6 +1174,7 @@ async function enrichHadithByText(
         ['coverage of the matn', chosen.coverageOfMatn.toFixed(2)],
         ['shown', choices ? CHOICES_SHOWN : part ? PART_SHOWN : WHOLE_SHOWN],
         ['confident', String(result.confident)],
+        ['tie broken by the cited number', result.tiebroken ? 'yes' : 'no'],
         ['proof words', String(chosen.proofWords)],
         ['repetitions', String(result.repetitions)],
         ['also in', result.also.map((member) => member.collection).join(', ') || '(none)'],
@@ -1270,10 +1279,12 @@ async function enrichHadithByShortQuote(
     const part = shortQuoteIsPart(result.entry.arabic, segment.arabic);
     // Confident only where the citation is confirmed by the entry's own words
     // inside the collection's window (FOUND_ISSUES 125, decided for the owner
-    // 2026-11-29). `chooseShortQuote` accepts no entry outside the window and
-    // none whose words a second family also holds, so today every match
-    // passes; the test is kept so that a wider search cannot open a ḥadīth
-    // found far from its citation behind "Show the full ḥadīth".
+    // 2026-11-29). `chooseShortQuote` accepts no entry outside the window, so
+    // today every match passes; the test is kept so that a wider search
+    // cannot open a ḥadīth found far from its citation behind "Show the full
+    // ḥadīth". Since FOUND_ISSUES 135 it may accept one whose words a second
+    // family also holds (`tiebroken`), and that is never opened either: it is
+    // offered beside the other (`tieChoices`).
     const window = citedWindowFor(ref.collection, cited);
     const confirmed = result.distance >= -window.behind && result.distance <= window.ahead;
     const choiceOf = (entry: typeof result.entry) =>

@@ -457,7 +457,8 @@ export interface NumberHint {
    * `numberBreaksTies` and `citedWindowFor` in hadithJson.ts): the file's
    * positions from `from` to `to`. When the words fit more than one ḥadīth
    * equally and exactly one of them has a member there, that one is chosen,
-   * `tiebroken` and never `confident`. Absent, the hint only orders copies.
+   * `tiebroken` and never `confident`. Absent, the hint orders copies and,
+   * with `inDatasetNumbering`, may prove a family as before.
    */
   window?: { from: number; to: number };
 }
@@ -1093,8 +1094,11 @@ function matchPass(
   const close = (candidate: TextCandidate) => candidate.matchedWords >= chosen.matchedWords - CONFIDENT_MARGIN_WORDS;
   // The families a broken tie was broken between are rivals whatever their
   // margin: the number chose among them, not the words.
+  // A broken tie's rivals come first, so the one it was broken against is
+  // the second ḥadīth a card offers (review of 2029a30).
   const rivals = ordered
     .filter((family) => family !== chosenFamily && (close(family[0]) || (tiebroken && contending.includes(family))))
+    .sort((a, b) => (tiebroken ? Number(contending.includes(b)) - Number(contending.includes(a)) : 0))
     .map((family) => family[0]);
   const alternatives = [...rivals];
   const offered = [chosen, ...rivals];

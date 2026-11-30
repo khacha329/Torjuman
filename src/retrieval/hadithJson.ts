@@ -89,18 +89,22 @@ export interface HadithJsonCollection {
    * Bukhārī's `ahead` is written as 10, not NEIGHBOUR_WINDOW, because this
    * table is built before that constant is declared below.
    *
-   * Only Bukhārī has one, because only its drift is measured: the file is
+   * Bukhārī had the first, because its drift was measured first: the file is
    * behind the standard numbering by 0 at the start, 239 at standard 6406, 244
    * at 6682 and 286 at the end (`citableNumbers` above), and 241 at 6607 (the
    * owner's «إنما الأعمال بالخواتيم», the file's 6366; measured for the plan,
    * docs/plans/hadith-short-quote.md, Current state). None of those anchors
    * has the file ahead. So 300 behind covers the end with margin, and 10
-   * ahead covers small local disorder. Muslim's numbering is unrelated to
-   * the standard, and the other six were never measured, so they keep ±10
-   * (owner's answers Q1 and Q13 of docs/plans/hadith-short-quote.md). The
-   * window never chooses between two ḥadīth: the phrase must already lie in
-   * one family of the whole collection, and the number only refuses that
-   * family when it lies far from the citation.
+   * ahead covers small local disorder. Until FOUND_ISSUES 135 every other
+   * collection kept ±10 (owner's answers Q1 and Q13 of
+   * docs/plans/hadith-short-quote.md), and the window never chose between two
+   * ḥadīth. Since 135 Muslim's window is `citedPositions` below, and in
+   * Bukhārī, Muslim and Tirmidhī (`numberBreaksTies`) the window may break a
+   * tie on a card: where the phrase lies in two families and only one has a
+   * member in the window, that one is offered first, beside the other, never
+   * opened. Elsewhere the phrase must still lie in one family of the whole
+   * collection, and the number only refuses that family when it lies far
+   * from the citation.
    *
    * Tirmidhī's since FOUND_ISSUES 135: 10 behind, 100 ahead, the window 127
    * measured. The file runs ahead of the printed numbers as it goes on (+0 at
@@ -226,7 +230,7 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     citableNumbers: false,
     sharhTitles: ['أبي داود', 'أبى داود'],
     // The owner's cards' citations confirmed by their words: 7 of 7 one or
-    // two above the cited number (3236, 3892, 4031, 4950, 4990, 5230).
+    // two above the cited number (3236, 3892, 4031 twice, 4950, 4990, 5230).
     numbersLineUp: true,
   },
   {
@@ -303,8 +307,9 @@ export function hadithJsonCollection(slug: string): HadithJsonCollection | undef
  * The window around a cited number where a short quotation's ḥadīth may lie:
  * from `behind` below the cited number to `ahead` above it. For a collection
  * with `citedPositions` it is drawn around the file's position for that
- * number, so either side can be negative: for Muslim 8 it is 32 to 152 above
- * the cited 8 (`behind` −24, `ahead` 144). Without `cited` such a collection
+ * number, so either side can be negative: Muslim 8 lands at the file's 92, so
+ * its window is the file's 17 to 167 (`behind` −9, `ahead` 159, counted from
+ * the cited 8). Without `cited` such a collection
  * has the default ±NEIGHBOUR_WINDOW.
  */
 export function citedWindowFor(slug: string, cited?: number): { behind: number; ahead: number } {
