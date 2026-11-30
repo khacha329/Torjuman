@@ -4556,3 +4556,101 @@ now. Muslim's line between 116 and 626 rests on no pair (al-Minhāj's export
 holds three numbers there); a citation there is looked for along the line.
 Mālik: no citation of it on the owner's data, so not measured. Whether
 Tirmidhī's gap keeps under 100 past 2621 is inferred from the counts.
+
+## 136. A short quotation is looked for without the card's or the passage's own ḥadīth (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "136." on `claude/hadith-numbering`). The
+owner's order, item 2: "Short quotes: use the card's context. If a
+neighbouring segment of the same card or block resolved to a ḥadīth whose text
+contains this quote, use it. Also try every collection the citation names
+(here Muslim AND the Forty), and Riyāḍ itself." His card: «أخبرني عن
+الإسلام» (case A) beside eleven words of Ḥadīth Jibrīl found as Riyāḍ 60
+(case B).
+
+**What happened.** `enrichSegments` looked each ḥadīth segment up alone. A
+quotation of three to five words was found only by a cited number; on the
+owner's Riyāḍ sharḥ most of them cite nothing, because they are the
+commentary quoting the ḥadīth it explains. 55 of the 100 unidentified ḥadīth
+segments on his stored cards had no citation the parser could read. And the
+citation «Ṣaḥīḥ Muslim 8 (ḥadīth of Jibrīl; also Forty Hadith of an-Nawawī,
+no. 2)» named Muslim alone: the reference was split at the comma before «no.
+2», so the Forty was never searched.
+
+**The fix.**
+
+- After every ḥadīth segment of a card is looked up, one that is still
+  unidentified, or only offered among candidates (125), is looked for in the
+  ḥadīth its context names (`identifyFromContext`, retrieval/enrich.ts):
+  another segment of the same card identified with confidence (by text, a
+  short quotation, or the cited number; never one offered among candidates),
+  and the numbered ḥadīth the passage holds or comments on
+  (`EnrichDeps.knownHadith`: the numbered matn blocks in the selection and
+  the last one before it, `hadithInPassage` in ui/reader/translationSteps.ts,
+  only in a book whose collection's numbers line up with its file, each
+  confirmed by the block's matn at its printed number with `findLocalHadith`).
+  A ḥadīth in a collection the segment cites is tried first, then the
+  passage's, then the card's nearest.
+- The proof is the words: the quotation, prepared as a short quotation is,
+  lies in that ḥadīth's matn as consecutive whole words (`containsShortQuote`),
+  with at least three words, twelve letters and two words that are not the
+  narrative formula (`proofWordCount`). The context names where to look, as
+  a cited number does; it is not itself a proof.
+- What is shown is the rule of 115 and 128: a part keeps the book's words, no
+  English, «Part of Riyāḍ aṣ-Ṣāliḥīn 60» and the whole ḥadīth behind the
+  toggle; the note says why, «Identified from the passage: these words are in
+  Riyāḍ aṣ-Ṣāliḥīn 60, the ḥadīth this passage comments on.» or «Identified
+  from the card: …, which another segment of this card was found to be.» A
+  quotation that is the whole matn would show the English; none measured is.
+- A comma before «no. N» or «number N» no longer splits a reference
+  (`parseHadithReferences`), and `NAME_THEN_NUMBER` reads «Forty Hadith of
+  an-Nawawī, no. 2» as the Forty's 2.
+
+**Measured** (local-data/results/hadith-numbering.md; each count after 135):
+
+| | "Translation unavailable" newly identified | candidates become the toggle | newly English inline |
+| --- | --- | --- | --- |
+| stored cards, 210 segments | 10 (91 → 81) | 14 | 0 |
+| Gemini cards, 147 segments | 4 (75 → 71) | 5 | 0 |
+| book 9260, 4,593 excerpts with their block as the passage | 104 (1,241 → 1,137) | 675 | 0 |
+
+The 33 card changes were read against the ḥadīth named, each: the quoted
+words are in it and it is the ḥadīth quoted (Riyāḍ 6 for Saʿd's «اللهم أمض
+لأصحابي هجرتهم» and «ولا تردهم على أعقابهم», Riyāḍ 7, 19, 21, 25, 26, 31, 41,
+45, 52, 53 four times, 54, 55, 57 twice, 60, 241; Bukhārī's Ḥunayn, Usayd, an-Nuʿmān, Usāma,
+Sulaymān b. Ṣurad and Saʿd ḥadīth where a neighbour was found there). **Newly
+wrong: 0.** The book's 779 were counted, not read: each excerpt is words of
+its own block and the ḥadīth is that block's, confirmed by its matn, so they
+are right by construction (a dozen were looked at). Book 9260's searches as
+125 made them, with no context, are unchanged. The two-proof-word floor took
+seven excerpts that were the formula and a word or two («قال سمعت رسول
+الله») back out of the book's count; no card changed with it.
+
+The owner's case, the card rebuilt from his selection in book 9260 (the
+commentary block on Riyāḍ 60 that quotes both): A was «No ḥadīth of the
+imported Ṣaḥīḥ Muslim near number 8 …» and is, since 135, «Part of a ḥadīth
+of Ṣaḥīḥ Muslim» (Ḥadīth Jibrīl, the file's 92) with the toggle; B, eleven
+words of the shahāda that four Riyāḍ ḥadīth hold, was offered among four
+candidates in this rebuild and is now «Part of Riyāḍ aṣ-Ṣāliḥīn 60», named
+from the passage. Both are Ḥadīth Jibrīl. The owner reported B as «Part of
+Riyāḍ aṣ-Ṣāliḥīn 60» already; his card's segment is not in the backup, so the
+difference is not explained.
+
+**The checks.** H, 363 expectations (345 before): three words identified
+from the card in either order, from the passage, printed one off; out of
+order, two words, words the ḥadīth does not hold, a printed number whose matn
+disagrees, and the formula alone identify nothing; six words offered among
+candidates become the toggle beside the eleven; a neighbour itself offered
+among candidates is no context; `hadithInPassage` past «[الشرح]», reaching
+the next matn, and none for Bukhārī or no collection. 115's two-parts case
+now expects its six words named from the card. Against the parent's
+`enrich.ts`, `sunnah.ts`, `translationSteps.ts` and `useTranslator.ts`, with
+stubs of the two new exports, 8 fail (354/362, before the formula case). V,
+four parser expectations (1210): the owner's citation names Muslim 8 and the
+Forty's 2 and «, number 13» is read; a book number before «, no. N» and a
+comma before a name are as before. P and Q identical to their records.
+
+**Not verified.** The tablet. A real card made through the reader with
+`knownHadith` (H runs the cut and the helper; the harness's `enrich` cases
+pass the helper's answer, not the reader's). Books other than the Riyāḍ
+sharḥ; a sharḥ of Bukhārī or Muslim gets no passage context, as its printed
+numbers do not line up.

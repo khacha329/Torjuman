@@ -359,6 +359,20 @@ numbers line up the rule above stands (the number never chooses), and so
 does the sheet's and on-device search, which is not given the tiebreak.
 Mālik's and Aḥmad's numbers were never measured, and are left as they were.
 
+**The card's and the passage's own ḥadīth** (FOUND_ISSUES 136, the owner's
+order of 2026-11-30). A sharḥ quotes the ḥadīth it explains a few words at a
+time and cites nothing. So once a card's ḥadīth segments are looked up, one
+that is still unidentified, or only offered among candidates, is looked for
+in the ḥadīth its context names: another segment of the same card found with
+confidence, and the numbered ḥadīth the passage holds or comments on (the
+matn blocks in the selection and the last one before it, in a book whose
+numbers line up with its collection's file, each confirmed by its own matn).
+The words are the proof, as with a short quotation: three or more, twelve
+letters, two that are not «قال رسول الله» and the like, lying in that
+ḥadīth's matn as consecutive whole words. What shows is the part rule above,
+with a note saying where the ḥadīth was found. A citation's «…, no. 2» is
+read too («Forty Hadith of an-Nawawī, no. 2»).
+
 ### Dependencies beyond the spec's list
 
 Three, all flagged rather than assumed:

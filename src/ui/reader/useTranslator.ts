@@ -35,6 +35,7 @@ import {
   passageFor,
   remainderAnchor,
   samePassage,
+  hadithInPassage,
   standalonePassage,
   translationRequestFor,
   withGlossaryPass,
@@ -531,6 +532,14 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         reportNetworkSuccess();
         const result = outcome.result;
 
+        // Read per translation, not held: a book is one IndexedDB get, and
+        // nothing about the scope is stored (hadithScope.ts).
+        // A failed read means no scope, never a failed card.
+        const hadithScope = await storage
+          .getBook(bookId)
+          .then((book) => (book ? hadithScopeFor(book) : null))
+          .catch(() => null);
+
         // The verses and ḥadīth filled in from their sources
         // (retrieval/enrich.ts), each verse segment the verse under its own
         // words.
@@ -547,13 +556,11 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           // (FOUND_ISSUES 119).
           sourceText: anchor.sourceText,
           knownVerses: known.verses,
-          // Read per translation, not held: a book is one IndexedDB get, and
-          // nothing about the scope is stored (hadithScope.ts).
-          // A failed read means no scope, never a failed card.
-          hadithScope: await storage
-            .getBook(bookId)
-            .then((book) => (book ? hadithScopeFor(book) : null))
-            .catch(() => null),
+          hadithScope,
+          // The numbered ḥadīth the passage holds or comments on, where a
+          // short quotation nothing else identified is looked for
+          // (FOUND_ISSUES 136). None for a passage translated on its own.
+          knownHadith: standalone ? [] : hadithInPassage(blocks, anchor, hadithScope),
         });
 
         // Measured after enrichment (FOUND_ISSUES 122), against the Arabic

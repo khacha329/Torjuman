@@ -14,6 +14,8 @@ import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { TRANSLITERATION_INSTRUCTION } from '../../translation/prompt';
 import { applyGlossary } from '../../translation/glossaryPass';
 import { blocksInRange, contextAround, type SelectionAnchor } from './selection';
+import { hadithJsonCollection } from '../../retrieval/hadithJson';
+import type { KnownHadith } from '../../retrieval/enrich';
 
 // The steps of one translation that only compute a value: the passage
 // around the selection, the request handed to the provider, the loading and
@@ -141,6 +143,40 @@ export function passageFor(
     verses: versesInSelection(entities, selected, anchor),
   };
   return { selected, before, after, known };
+}
+
+/**
+ * The numbered ḥadīth a passage holds or comments on, for the card's ḥadīth
+ * lookup (`EnrichDeps.knownHadith`, FOUND_ISSUES 136): the numbered matn
+ * blocks in the selection and the last one before it (a sharḥ comments on
+ * the ḥadīth it last printed). Not stopped at a heading: the owner's Riyāḍ
+ * sharḥ puts «[الشرح]», a chapter title, between every matn and its
+ * commentary, and a chapter's opening commentary that is not about the last
+ * ḥadīth costs nothing, since its words must still be found in that
+ * ḥadīth's matn. Only in a book whose collection's
+ * numbers line up with the file's (`numbersLineUp`: Riyāḍ, the Forty, …), so
+ * the printed number points near the ḥadīth; the lookup still confirms it by
+ * the block's words. Nothing is read: the blocks are in memory.
+ */
+export function hadithInPassage(
+  blocks: Block[],
+  anchor: Pick<SelectionAnchor, 'startBlockId' | 'endBlockId'>,
+  collection: string | null,
+): KnownHadith[] {
+  if (!collection || !hadithJsonCollection(collection)?.numbersLineUp) return [];
+  const start = blocks.findIndex((block) => block.id === anchor.startBlockId);
+  const end = blocks.findIndex((block) => block.id === anchor.endBlockId);
+  if (start < 0) return [];
+  const numbered = (block: Block) => block.type === 'hadith_matn' && Boolean(block.hadithNumber);
+  const found: Block[] = [];
+  for (let i = start; i >= 0; i--) {
+    if (numbered(blocks[i])) {
+      found.push(blocks[i]);
+      break;
+    }
+  }
+  for (let i = start + 1; i <= Math.max(start, end); i++) if (numbered(blocks[i])) found.push(blocks[i]);
+  return found.map((block) => ({ reference: `${collection}:${block.hadithNumber}`, arabic: block.text }));
 }
 
 export function translationRequestFor({

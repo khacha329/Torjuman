@@ -6138,6 +6138,17 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('a name after a hyphen is a person’s', parseHadithReferences('from ʿAbd al-Malik 5 (weak)'), []);
     check('a person’s name with two spaces before it is still a person’s', parseHadithReferences('narrated by Anas ibn  Mālik 12 (see the notes)'), []);
     check('a full stop that ends the sentence does not refuse the number', parseHadithReferences('See Ṣaḥīḥ al-Bukhārī 52. The source gives no takhrīj'), [{ collection: 'bukhari', number: '52' }]);
+    // FOUND_ISSUES 136: a comma before «no. N» is not a separator. The
+    // owner's card of 2026-11-30 named the Forty this way, and it was never
+    // searched.
+    check(
+      '136: the owner’s citation names Muslim and the Forty',
+      parseHadithReferences('Ṣaḥīḥ Muslim 8 (ḥadīth of Jibrīl; also Forty Hadith of an-Nawawī, no. 2)'),
+      [{ collection: 'muslim', number: '8' }, { collection: 'nawawi40', number: '2' }],
+    );
+    check('136: «, number 13» after a name', parseHadithReferences('Forty Hadith of an-Nawawi, number 13'), [{ collection: 'nawawi40', number: '13' }]);
+    check('136: a book number before «, no. N» is read as before, and nothing more', parseHadithReferences('Ṣaḥīḥ Muslim 45, no. 2680'), [{ collection: 'muslim', number: '45' }]);
+    check('136: a comma before a plain name still splits', parseHadithReferences('Muslim 8, Forty Hadith of an-Nawawi 2'), [{ collection: 'muslim', number: '8' }, { collection: 'nawawi40', number: '2' }]);
     // The rest of the nine books, as the model transliterates them.
     check(
       'each of the nine books is recognised',

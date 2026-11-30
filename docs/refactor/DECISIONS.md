@@ -660,3 +660,16 @@ measurements).
   a printed ʿAbd al-Bāqī number and a file position, measured on the owner's
   al-Minhāj. Numbers only, no text of either; the alternative, a scale
   factor, misses by 104 at the median.
+- **The card's and the passage's context** (136). "A neighbouring segment of
+  the same card or block" is read as: another ḥadīth segment of the same card
+  identified with confidence, and the numbered matn blocks the selection holds
+  or follows (the last before it, not stopped at «[الشرح]»). Only for books
+  whose numbers line up with their collection's file. A neighbour that is
+  only offered among candidates gives no context. Order: a ḥadīth in a
+  collection the segment cites, then the passage's, then the card's nearest.
+- **What "contains this quote" means** (136): the quotation's words, folded
+  as a short quotation is, consecutive in the ḥadīth's matn, at least three
+  words and twelve letters (the short quotation's floor), and two words not
+  the narrative formula. Not "the words in order with gaps": a three-word
+  phrase scattered through a long matn proves nothing. Context also settles a
+  part 125 offered among candidates (14 on the stored cards).
