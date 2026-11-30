@@ -117,7 +117,7 @@
 //   imported now. It answers "would this card's ḥadīth resolve today" for
 //   free; what it cannot show is what today's model would return. A card the
 //   work backup does not hold yet (made after it) is given inline instead of
-//   `card`: `range` (as below) and `segments`, the model's ḥadīth segments
+//   `card`: `range` (as described under "and what to act on") and `segments`, the model's ḥadīth segments
 //   as the owner's card shows them (`arabic` and `reference`). Since
 //   FOUND_ISSUES 136 the lookup is also given the passage's numbered ḥadīth,
 //   as the reader gives it (`hadithInPassage`).
@@ -971,12 +971,6 @@ function usageOf(exchange) {
 // ------------------------------------------------- enriching again, free
 
 /**
- * A stored card's ḥadīth segments through retrieval/enrich.ts once more, in
- * the page, with the app's own storage and HTTP client and no sunnah.com key
- * (the owner has none). The app's modules are imported from the dev server by
- * the paths the app itself loads them from.
- */
-/**
  * An `enrich` case's card given inline (`range` and `segments`): for a card
  * newer than the work backup. Its segments are the case's, as the model
  * returned them on the owner's card.
@@ -995,6 +989,12 @@ function inlineCard(entry) {
   };
 }
 
+/**
+ * A stored card's ḥadīth segments through retrieval/enrich.ts once more, in
+ * the page, with the app's own storage and HTTP client and no sunnah.com key
+ * (the owner has none). The app's modules are imported from the dev server by
+ * the paths the app itself loads them from.
+ */
 async function enrichAgain(card) {
   return page.evaluate(async ({ card }) => {
     const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }, steps] = await Promise.all([
@@ -1032,7 +1032,8 @@ async function enrichAgain(card) {
     // segment is rebuilt from the four fields above.)
     const hadithScope = book ? hadithScopeFor(book) : null;
     // The passage's numbered ḥadīth, as the reader hands them over (FOUND_ISSUES 136).
-    const knownHadith = steps.hadithInPassage ? steps.hadithInPassage(await storage.listBlocks(card.bookId), card, hadithScope) : [];
+    // None for a passage translated on its own, as the reader gives none.
+    const knownHadith = steps.hadithInPassage && !card.standalone ? steps.hadithInPassage(await storage.listBlocks(card.bookId), card, hadithScope) : [];
     const enriched = await enrich.enrichSegments(asReturned.map((item) => item.segment), {
       http: new WebHttpClient(),
       storage,

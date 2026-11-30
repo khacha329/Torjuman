@@ -4689,9 +4689,11 @@ same picker: no English, no source, the ambiguity's note and «The 2 closest are
 offered below to confirm; none is shown until you choose one.»
 (`hadithOfferedNote`). Where a short quotation is in more than one family and
 at least one lies where the cited number lands, and nothing else answers
-(sunnah.com, the exact-number rule), the nearest two, those in the window
-first (`ShortQuoteChoice.offered`), with two words past the formula. Not
-offered: an ambiguity among three or more (on book 9260 a sentence many ḥadīth
+(sunnah.com, the exact-number rule), and there are exactly two families, the
+two, the one in the window first (`ShortQuoteChoice.offered`), with two words
+past the formula (commit "137. Review": the first version offered the nearest
+two of any number of families, against this entry and the README). Not
+offered: an ambiguity among three or more, by text or as a short quotation (on book 9260 a sentence many ḥadīth
 share, the shahāda or the tahlīl, whose two offered were most often both
 others); one whose contenders matched on the formula («جاء رجل إلى رسول الله
 فقال», 123's «لا تغضب»); one where an offered ḥadīth has no English.
@@ -4753,6 +4755,15 @@ the row gone when the pick is taken back. Re-recorded (LANES rule 4), with
 the scenarios that changed listed in the commit. D: the store, an upgrade
 from 12, the three methods, the backup round trip and an old backup
 (re-baselined by the storage specialist: 47 scenarios, 44 before).
+
+**Left as it is, found by the review.** Taking a confirmation back is
+lopsided: cleared on card B, where it was only shown, it is gone from every
+card but A, where the tap was made and which keeps its own stored pick; and a
+different pick on B replaces the confirmation while A keeps its own. Two
+cards over the same words can then show different picks, each labelled «your
+choice», and nothing says a shown pick was made on another card. A card
+whose range begins at the matn and one over the commentary alone may find
+the quoted words in different blocks, and are then two passages.
 
 **Not verified.** The tablet: the picker on more segments, and a pick
 showing on another card. A shared chapter showing a confirmation (by reading:

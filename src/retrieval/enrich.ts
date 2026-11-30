@@ -1134,7 +1134,7 @@ async function enrichHadith(
       if (short.miss.status === 'ambiguous' && short.offers?.length) {
         return ambiguousOffer(
           segment,
-          [segment.note, hadithImportedMissNote(short.miss), keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined],
+          [segment.note, hadithImportedMissNote(short.miss), keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined, overrunNote(segment.arabic)],
           short.offers,
         );
       }

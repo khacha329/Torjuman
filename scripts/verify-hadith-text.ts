@@ -2435,6 +2435,13 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   );
   expect('135: …without the tiebreak, as before, ambiguous', chooseShortQuote(tieHits, 8, muslim8).status === 'ambiguous');
   expect('135: …and with it, two families both outside the window stay ambiguous', chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250), true).status === 'ambiguous');
+  // FOUND_ISSUES 137: two families are offered when nothing else answers; three are not.
+  const twoOffered = chooseShortQuote(tieHits, 8, { behind: 0, ahead: 100 });
+  expect('137: two families, one in the window: both offered, that one first', twoOffered.status === 'ambiguous' && twoOffered.offered?.map((entry) => entry.number).join() === '95,400', twoOffered);
+  const third: HadithJsonEntry = { ...tieHits[0], number: 120, arabic: text([...chain, ...ws(10), ...tie, ...ws(14)]) };
+  const threeFamilies = chooseShortQuote([...tieHits, third], 8, { behind: 0, ahead: 100 });
+  expect('137: three families: ambiguous, and nothing offered', threeFamilies.status === 'ambiguous' && threeFamilies.families === 3 && threeFamilies.offered === undefined, threeFamilies);
+  expect('137: two families, neither in the window: nothing offered', chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250)).status === 'ambiguous' && (chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250)) as { offered?: unknown }).offered === undefined);
   const tiedCard = await card(text(tie), 'Ṣaḥīḥ Muslim 8');
   expect(
     '135: on the card, a tie the number broke is offered to pick from, the chosen first, and nothing opened (it was "These few words occur in more than one ḥadīth")',

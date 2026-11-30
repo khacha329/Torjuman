@@ -376,8 +376,8 @@ read too («Forty Hadith of an-Nawawī, no. 2»).
 **Candidates where the search cannot choose, and the owner's confirmation**
 (FOUND_ISSUES 137, the owner's order of 2026-11-30). Where the text search
 ends between exactly two ḥadīth, each matched past the narrative formula and
-each with an English, or a short quotation is in two families one of which
-lies where the cited number lands, the card offers the two in 125's picker
+each with an English, or a short quotation is in exactly two families one of
+which lies where the cited number lands, the card offers the two in 125's picker
 instead of only "Translation unavailable"; neither's English shows until it
 is tapped. A tap is kept on the card and, as the owner's confirmation, per
 passage (`hadithConfirmations`, DB 13): by the book, the block holding the

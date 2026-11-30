@@ -208,9 +208,10 @@ export type ShortQuoteChoice =
       status: 'ambiguous';
       families: number;
       /**
-       * Where at least one family has a member in the window: the member of
-       * each family nearest the cited number, those in the window first
-       * (FOUND_ISSUES 137), for a card to offer when nothing else answers.
+       * Where there are exactly two families and at least one has a member
+       * in the window: the member of each nearest the cited number, one in
+       * the window first (FOUND_ISSUES 137), for a card to offer when
+       * nothing else answers.
        */
       offered?: HadithJsonEntry[];
     }
@@ -259,8 +260,11 @@ export function chooseShortQuote(
   if (families > 1) {
     const placed = new Set(hits.map((entry, i) => (inWindow(entry) ? root(i) : -1)).filter((r) => r !== -1));
     const nearestOf = (r: number) => hits.filter((_, i) => root(i) === r).sort(byDistance)[0];
+    // Offered only between two families, as the text search's offer is
+    // (review of c2eb9fc): in three or more the phrase is one many ḥadīth
+    // share, and the two nearest would most often both be others.
     const offered =
-      placed.size === 0
+      placed.size === 0 || families !== 2
         ? undefined
         : [...new Set(hits.map((_, i) => root(i)))]
             .map((r) => ({ entry: nearestOf(r), placed: placed.has(r) }))
