@@ -48,9 +48,16 @@ const INVISIBLE = new RegExp(
   'g',
 );
 
-/** Honorifics that appear on one side and not the other. */
+/**
+ * Honorifics that appear on one side and not the other.
+ *
+ * «عنه» takes every ending it is written with — «عنهما», «عنهم», «عنها» and
+ * the feminine plural «عنهن» — and must end the word: without «ن» among them
+ * and without the word end, «رضي الله عنهن» lost «رضي الله عنه» and left «ن»
+ * standing as a word of the name (FOUND_ISSUES 112).
+ */
 const HONORIFICS =
-  /\s*(?:رضي\s+الله\s+عنه(?:ما|م|ا)?|رحمه\s+الله|صلي\s+الله\s+عليه\s+وسلم|عليه\s+السلام)\s*/g;
+  /\s*(?:رضي\s+الله\s+عنه(?:ما|م|ن|ا)?(?![\u0621-\u064A])|رحمه\s+الله|صلي\s+الله\s+عليه\s+وسلم|عليه\s+السلام)\s*/g;
 
 /**
  * Fold a personal name for comparison.

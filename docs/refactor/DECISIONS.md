@@ -749,3 +749,87 @@ Decided by the implementing session, within those, so the owner can object:
   dataset's chip and a line that the model chose the sentences and wrote none
   of them. A non-citable collection is named without a number, as the note
   names it.
+
+## Questions from fix batch 2, 2026-11-30
+
+The batch's order: stop on an issue that is something other than its entry
+says or needs the owner's decision, write it here, and carry on. Numbers are
+`FOUND_ISSUES.md` section numbers.
+
+- **77. Where an unfinished import's staged rows are cleared — not fixed,
+  waiting for this.** Reproduced as the entry says: on a copy of the
+  harness's profile, an import of book 9260 closed mid-way left 357 table of
+  contents rows, 3,500 pages and 2,500 blocks under `staging:shamela-9260`,
+  which no book lists. The entry leaves the choice to the owner. The
+  options:
+  1. **Library → Remove clears them too** (`deleteBook(id)` also deleting
+     `stagedId(id)`). Always safe, but reaches only a book that is listed:
+     a fresh import that died leaves nothing to tap Remove on.
+  2. **On boot**, after the database opens, every staged row is removed.
+     Reaches all of them, and no import is running in this tab at boot; a
+     second tab importing at that moment would lose its staged rows and fail
+     its count check, keeping the book as it was (the same as any failed
+     import since 24).
+  3. Both. *Recommended*: 1 costs nothing, and 2 is the only one that
+     reaches every case; a staged copy is at most one book's text.
+  The whole-tablet transfer would keep copying whatever is left until then.
+- **130. Six four-word runs no longer detected — fixed; confirm the trade.**
+  Rounding a run's end down to a whole word of the muṣḥaf, as the entry
+  proposed, drops runs whose last book word matched only the opening of a
+  muṣḥaf word. Over the comparison's 181 cards that is six: two of the dhikr
+  «الحمد لله الذي لا يحمد على مكروه سواه» («لا» against «لَمۡ»), two ḥadīth
+  wordings («وفي سبيل الله ما لقيت», «في نار جهنم خالداً مخلداً»), and two
+  loose quotations of a verse («إذا غشيهم موج كالظل» for 31:32's
+  «كَٱلظُّلَلِ», «الذين يقتلون في سبيل الله» for 61:4's «سَبِيلِهِۦ»). The
+  first four were never verses; the last two are the price. Rounding the
+  start the same way was tried and taken back: it lost quotations that
+  leave off a word's prefix («كلمة الله هي العليا», 9:40). Say if the trade
+  should go the other way.
+- **Step 1. Tapping the highlighted Gemini card while a profile is parked —
+  left as it is; confirm.** With Experimental features off, a profile set to
+  on-device shows Gemini's card selected, with the note. Tapping that card,
+  which looks like doing nothing, saves the profile as Gemini on its default
+  model and drops the on-device setting, with no prompt (it is
+  `chooseProvider`, as for any card). Choosing a model in the list does the
+  same, on purpose. Alternatives: make a tap on the already-running card do
+  nothing while parked, or ask first.
+- **81. A book added while another is importing — fixed by waiting;
+  queuing is the alternative.** Add book's Import is now disabled, with a
+  line saying which page of how many the other import is on, until that
+  crawl finishes or is paused; nothing is created meanwhile. Under a catalog
+  batch that can mean waiting the batch out (it pauses between books only for
+  a preview). The alternative is a queue in `Crawler`: Import accepted at
+  once, the book created and shown as waiting, crawled after the running
+  one — which would also cover 142 (a batch's book started while a hand-added
+  one crawls). Say if you want the queue.
+- **98. Check U's screenshots on the Windows PC — the DOM part fixed; the
+  screenshot part waits for this.** The six DOM captures that never matched
+  (`reader-retranslate`, `settings--offline-translation`,
+  `settings--offline-downloading`, at both sizes) were not a Windows effect:
+  89a124b (2026-11-21) renamed NLLB-200 «— better» to «— larger» and changed
+  its size and note, which all six show, and U was not re-recorded. Their
+  `.html` lines are re-recorded from this PC (DOM is the same on both
+  platforms; it matched for every other capture), with the batch's own
+  changes. What remains is every screenshot: of the record's 125 PNG lines, 2 match on
+  this PC and 123 differ, because the fonts render differently; and 56 more
+  PNGs have no line at all (54 left out by earlier lanes on purpose, 2 for the
+  new section), which U counts as differing on every machine, the container
+  included, until they are written. So U cannot pass here as recorded.
+  The options:
+  1. Record per platform: a second manifest for Windows, written here with
+     `--write-manifest`, U comparing against the one for the platform it
+     runs on. Both must be kept up to date by whoever changes a screen.
+  2. Compare screenshots only on the platform the manifest was written on
+     (the manifest says which); elsewhere, compare DOM only and say so.
+     Cheap, but on this PC U then checks no pixels at all.
+  3. Leave it: U is compared with the record only in the container (after
+     a `--write-manifest` there, since it fails there too as the record
+     stands), and on this PC with a dump of main made here, as lanes have
+     done (98's own advice).
+  *Recommended*: 2, with the run's summary saying plainly that the
+  screenshots were not compared. CLAUDE.md forbids weakening a check to get
+  green, which is why this is the owner's call and not done here. Either
+  way the PNG lines for the screens whose text changed (onboarding,
+  onboarding--claude, reader-retranslate, and since 89a124b the two Offline
+  translation captures) and the missing ones need a container
+  `--write-manifest`, which this PC cannot make.

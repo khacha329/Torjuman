@@ -1610,7 +1610,15 @@ Harmless to the reader and to the user's work; it costs room, up to one
 book's text. Left as is: clearing them on `deleteBook`, or on boot, is the
 owner's call.
 
-## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading)
+**Reproduced, not fixed: waiting for the owner (fix batch 2, 2026-11-30).**
+On a copy of the harness's profile, an import of book 9260 through Settings
+→ Library transfer, its page closed once staged blocks were being written,
+left 357 table of contents rows, 3,500 pages and 2,500 blocks under
+`staging:shamela-9260` after the app was opened again, and no book row lists
+them, as above. The choice this entry leaves to the owner (on Remove, on
+boot, or both) is set out in DECISIONS, "Questions from fix batch 2".
+
+## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. Where the browser cannot gzip, `exportBook`
 (`library/transfer.ts`) returns NDJSON uncompressed (`application/x-ndjson`),
@@ -1620,7 +1628,17 @@ but `LibraryTransfer` saves every book file under `exportFilename`'s
 `deviceTransfer.ts` tells the two apart by content instead. Pre-existing;
 left as is.
 
-## 79. A quick second tap on Send through the proxy starts a second upload (2026-11-26, by reading)
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe on a copy
+of the harness's profile: the owner's export of book 12145 decompressed to
+its NDJSON and named `….hashiya.gz`, as a browser without gzip would save
+it, failed in Settings → Library transfer with "Import failed: The
+compressed data was not valid: incorrect header check." `importBookFile` now
+decides by the gzip magic bytes, as `deviceTransfer.ts` does, so the file
+name no longer matters; the same probe then imported it (3,532 pages, 7,423
+paragraphs). The export still names an uncompressed file `.hashiya.gz`; it
+now imports anyway, so the name was left.
+
+## 79. A quick second tap on Send through the proxy starts a second upload (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. `DeviceTransfer.relay` disables its buttons
 only once `sendViaRelay` reports its first piece, which comes after the code's
@@ -1629,7 +1647,18 @@ under another code. The work backup's copy of the route (lane C) is busy from
 the tap; the tablet transfer's is left as is: it is not one of lane C's issues
 (LANES.md rule 1).
 
-## 80. A crawl whose start throws keeps saying it is running (2026-11-26, by reading)
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe on the
+dev server given a placeholder proxy that the browser answers itself,
+uploads held in flight: a transfer file made, then Send through the proxy
+tapped twice, the second tap in the task after the first (inside the gap
+while the code's id and key are derived). Two uploads went, under two codes.
+`DeviceTransfer.relay` now shows busy from the tap, as the work backup's
+copy does, and a ref refuses a second tap that comes before that render. The
+same probe then sent one. (A first version of the probe answered the relay
+at once, so the first upload had ended before the second tap and two sends
+were correct; it was replaced by the one above.)
+
+## 80. A crawl whose start throws keeps saying it is running (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. `Crawler.start` (`ingest/crawler.ts`) sets
 `progress` with status `'running'` before its work, and if anything in it
@@ -1639,12 +1668,37 @@ shows "Importing…" for that book and hides Resume import until a reload.
 (`ImportScreen`'s listener from the fix to 6 checks `isRunning` too, so it is
 not misled.) Pre-existing; left as is.
 
-## 81. Adding a book while a catalog batch crawls never crawls it (2026-11-26, by reading)
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first through the app's own
+`Crawler` (the dev server's SSR loader, as repro:find loads modules) on book
+12145 as its export holds it, every page stored, with the storage refusing
+writes as a full disk would: `start` threw, `isRunning` was false and
+`progress.status` stayed 'running', with no `lastError`. `start` now
+catches, emits status 'failed' with the error as `lastError`, and throws it
+on as before, so the Library offers Resume import. The same probe then read
+'failed' and the error. A throw before the crawl's progress is set (an
+unknown book) is unchanged: there is no progress to correct.
+
+## 81. Adding a book while a catalog batch crawls never crawls it (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. While a catalog batch import is crawling,
 confirming a preview on Add book calls `crawler.start`, which returns at once
 (`if (this.running) return`). The new book is created but never crawled, and
 its panel says "Starting import…" for good. Pre-existing; left as is.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe on the
+dev server and an empty profile, shamela.ws answered in the browser from the
+owner's saved pages (`fixtures/`), later pages held so a crawl stays
+running, in the entry's order: the suggested library's batch started and
+left running, Add book → a preview, the batch's book then created and
+crawling, the preview's Import. The new book was created, its panel said
+"Starting import…", and none of its pages was ever asked for. Add book now
+follows the crawler: while another book is crawling, the preview's Import is
+disabled with a line saying so (which page of how many), and `confirm`
+refuses as well, so nothing is created; it comes back when that crawl
+finishes or is paused. The same probe then: Import disabled with the reason,
+no book created. Queuing the book to start after the running one instead is
+an option for the owner (DECISIONS, fix batch 2). The mirror case — a
+batch's next book started while a book added by hand is crawling — is 142.
 
 ## 82. Settings' work-backup description is still the short list (2026-11-26, by reading)
 
@@ -1695,7 +1749,7 @@ marked or tappable, and nothing says why. Since 71 the on-device cut no longer
 depends on it for
 ḥadīth; verses still do (86). Lane A2's file. Not measured. Left unfixed.
 
-## 86. On device, a verse without an entity reaches the model (2026-11-26, by reading)
+## 86. On device, a verse without an entity reaches the model (2026-11-26, by reading; parked 2026-11-30)
 
 Found by the review of lane B3's fix to 71. **Against "Scripture is never
 added to the prose list"** (README, "The invariant"; the header of
@@ -1725,7 +1779,17 @@ unresolved one is not always a verse, and cutting it would keep commentary
 from the model too. Left unfixed: the owner asked for it to be recorded only
 (2026-11-26; DECISIONS, "Answered for lane B3").
 
-## 87. On device, a ḥadīth quoted in the commentary reaches the model (2026-11-26, by reading)
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. A fix needs the owner's word on what an unresolved `quran` span is
+(above), so it waits for the translator to come back. With the switch on,
+this entry holds exactly as written.
+
+## 87. On device, a ḥadīth quoted in the commentary reaches the model (2026-11-26, by reading; parked 2026-11-30)
 
 Found by the review of lane B3's records for 71, 85 and 86. **Against the
 ḥadīth invariant** as README states it. The detector makes a ḥadīth entity
@@ -1745,6 +1809,16 @@ lemma the commentary explains, which is commentary and should be translated,
 so cutting every `quote` span would keep that from the model too. Left
 unfixed: the owner asked for it to be recorded only (2026-11-26; DECISIONS,
 "Answered for lane B3").
+
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. A fix needs the owner's word on the `quote` kind (above), so it
+waits for the translator to come back. With the switch on, this entry holds
+exactly as written.
 
 ## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured)
 
@@ -1774,7 +1848,7 @@ keep `stripApparatus` from matching it. Not measured, and not known to occur
 in an imported book. Pre-existing for the search; 75 reuses the class without
 changing it. Left unfixed.
 
-## 90. The on-device verse note credits Khattab, but Pickthall is bundled (2026-11-26, by reading)
+## 90. The on-device verse note credits Khattab, but Pickthall is bundled (2026-11-26, by reading; parked 2026-11-30)
 
 Found while fixing 69 (check H prints the note). `QURAN_OFFLINE_NOTE` in
 `translation/offline/segmentSelection.ts` reads "English: Dr. Mustafa
@@ -1786,6 +1860,18 @@ names the wrong translator, and one README says is not shipped.
 `ui/settings/OfflineCapabilities.tsx` ~21 says the same ("The muṣḥaf and
 Khattab’s translation ship with the app"; lane UI-1's area). A fix changes
 card text only, not cache keys; stored cards keep the old note. Left unfixed.
+
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. Only on-device cards carry the note, so with the switch off no new
+card names the wrong translator. `OfflineCapabilities`' line «The muṣḥaf and
+Khattab’s translation ship with the app» is still wrong with the switch off
+(Pickthall is what ships) and is left as it is with the rest of this entry.
+With the switch on, this entry holds exactly as written.
 
 ## 91. A whitespace-only ḥadīth piece becomes a segment (2026-11-26, by reading)
 
@@ -1802,7 +1888,7 @@ until then with that whole English and «Quoted in part»;
 the lookup is by the entity's whole text). Display only; nothing
 reaches the model. Left unfixed.
 
-## 92. On a Windows checkout with `core.autocrlf`, the recorded checks fail on line endings (2026-11-26, measured)
+## 92. On a Windows checkout with `core.autocrlf`, the recorded checks fail on line endings (2026-11-26, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while running lane B3's checks on a Windows PC (Git for Windows, which
 sets `core.autocrlf=true` in its system gitconfig). The checkout's text files
@@ -1825,6 +1911,19 @@ Measured against the record at 5e72107; lanes C and A2 have re-recorded U
 since, and merged main fails here the same way (143 of 294). A fix could add
 a `.gitattributes` (`* text=auto eol=lf`) or make the comparisons ignore CR;
 U's dependence on the renderer is a separate question. Left unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first on the owner's PC in a
+fresh clone of the branch, made with Git for Windows' system
+`core.autocrlf=true` (306 files written CRLF): on an unchanged tree Q failed
+with "every entry is equal; the header or the formatting differs" and P with
+"every scenario is equal; the header or the formatting differs". A
+`.gitattributes` (`* text=auto eol=lf`, binaries marked) now makes every
+checkout LF whatever the machine's git says; the one file stored CRLF in the
+index (`scripts/probe-offline.mjs`) was renormalized in the same commit. A
+fresh clone with the same system setting then wrote every text file LF, and
+Q and P both passed there, identical to their records. An existing CRLF
+checkout keeps its files until they are written again; the file's header
+says how to convert one. U's part is 98.
 
 ## 93. The overrun check strips apparatus from sharḥ prose (2026-11-26, by reading)
 
@@ -1916,7 +2015,7 @@ something re-reads it (the next render reads `navigator.onLine`), but a
 screen left open does not update by itself. Not caused by 62 (the shared
 `emit` behaved the same). Left unfixed.
 
-## 98. Check U's record does not reproduce on the owner's Windows PC (2026-11-26, measured)
+## 98. Check U's record does not reproduce on the owner's Windows PC (2026-11-26, measured; DOM part fixed in fix batch 2, 2026-11-30, screenshots waiting for the owner)
 
 Found by lane B2, which ran the checks on the owner's PC (Windows 11, Node
 22.23.1, Playwright 1.63's Chromium 153). On clean `main` (`5e72107`), U
@@ -1933,7 +2032,29 @@ the Linux container; on the PC it can only be compared with a dump of `main`
 made there (`VERIFY_OUT`, as the script's header describes). The line-ending
 part is FOUND_ISSUES 92 too (lane B3), found the same day. Left as it is.
 
-## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading)
+**Partly fixed (fix batch 2, 2026-11-30).** U was run on this PC on main (in
+a clone with LF files) and on the branch. On main the six DOM captures
+failed as above; the reason is now found, and it is not Windows: 89a124b
+(2026-11-21) renamed NLLB-200 «— better» to «— larger» and changed its size
+and note, which every one of the six shows (the two Offline translation
+captures list the models, as does the Retranslate menu), and U was not
+re-recorded then. Their `.html` lines, and those of the screens this batch
+changes (onboarding and onboarding--claude without the on-device box, the
+About tab with Experimental features, the Retranslate menu without the
+on-device models, and the new section's own capture), were rewritten from
+this PC's dump, each diff read against main's first. A second run then
+matched all 181 DOM files. The screenshots are the part left: of the
+record's 125 PNG lines, 2 match here and 123 differ, by the renderer; making
+U pass on this PC means changing what U compares, which is the owner's call
+(DECISIONS, "Questions from fix batch 2"). 56 more PNGs the run takes have
+no line at all: 54 left out by earlier lanes on purpose (as 92 says) and the
+new section's 2; U counts a missing image as differing, so it fails in the
+container too until they are written. The PNG lines of the screens whose
+text changed (onboarding, onboarding--claude, reader-retranslate, and, since
+89a124b, settings--offline-translation and settings--offline-downloading)
+also need a container `--write-manifest`.
+
+## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane B2. The Retranslate menu's "Same provider and
 model" (`ui/reader/TranslationCardView.tsx`) calls `onRetranslate()` with
@@ -1943,6 +2064,24 @@ active profile's provider and model, not the card's. A card made on another
 model, or on another profile, is retranslated on the profile's. Older than
 lane B2; more visible since, as a fallback card names a model the profile
 does not use. Left unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first on the owner's data
+with a probe built on the reproduction harness (a copy of its kept profile,
+every model request aborted): a Claude Sonnet 5.5 card in book 9260,
+Retranslate ▾ → Same provider and model, sent its request to Gemini
+Flash-Lite 3.5, the active profile's model. The menu now passes the card's
+own provider and model (`RetranslateMenu` in
+`ui/reader/TranslationCardView.tsx`) — for a card a fallback model answered,
+the model it asked for, through the same chain, as Translate the rest does
+(DECISIONS, lane B2), so a Gemini card Haiku answered is not sent to Haiku at
+a cost — a retired model moved to its successor
+as a saved profile is (`successorModel`), and an on-device card is parked
+like any on-device run while Experimental features is off. The same probe
+then sent the request to Claude Sonnet 5.5. The card is still retranslated
+under the active profile's prompt and version, as before: the menu item
+names a provider and model, not a profile. Retry on a failed card
+(`ErrorPanel`) still takes the profile's, as it did. Check P's Retranslate
+scenarios are unchanged (each card there was made on the profile's model).
 
 ## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading)
 
@@ -1996,7 +2135,7 @@ PNGs show about 46 px less. The "Not captured" list in
 `scripts/verify-markup.mjs` already records the case for
 `settings--translation-profiles--claude.png`. Left as it is.
 
-## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading)
+## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane UI-1's tabs. Settings → Translation's provider
 cards (`ui/settings/TranslationSection.tsx`, "no key yet") and Ḥadīth
@@ -2008,6 +2147,17 @@ Settings, or a change in the app's context). Pre-existing on main, where the
 three sections sat in one column. In lane UI-1's first commit every tab tap
 happened to re-render them, which hid it; the second builds the tabs' contents
 once, as main's column was, and it shows as before. Left unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a harness-based
+probe on a copy of the kept profile: with no Gemini and no sunnah.com key,
+both saved in API keys, the Gemini card and Ḥadīth source's sunnah.com still
+said "no key yet" while the keys were in localStorage. `services/secrets.ts`
+now counts every save or clear and tells its subscribers (and hears another
+tab's change through the `storage` event, registered once as `useOnline`
+does since 97), and `app/useKeyChanges.ts` re-renders the two sections on
+it. The same probe then showed both badges gone. Other readers of the store
+outside Settings (the reader's no-key banner, which polls; CompileTab; the
+ḥadīth sheet) are unchanged.
 
 ## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading)
 
@@ -2287,7 +2437,7 @@ the root too and are served the same way whenever the dev server runs. They
 hold book and dataset text, not secrets; whether to deny them is the owner's
 call (the build does not read them through the server).
 
-## 112. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading)
+## 112. «رضي الله عنهن» folds to a stray «ن» (2026-11-27, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of 108. `HONORIFICS` in `retrieval/narrator.ts` matches
 «رضي الله عنه» with an optional «ما», «م» or «ا» and no word end after it, so
@@ -2295,6 +2445,25 @@ the feminine plural «عنهن» loses «رضي الله عنه» and keeps «ن
 name: in `foldName`, for the biography lookup, the narrator match and, since
 108, the rail's count of a name's words. Not measured. Pre-existing. Left
 unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe that ran
+the app's own `foldName` (the dev server's SSR loader, as repro:find loads
+it) over the owner's book exports: three real blocks, in books 10906 and
+9260, folded a name before «رضي الله عنهن» with a stray «ن» («نساؤه ـ رضي
+الله عنهن» → «نساوه ن»). `HONORIFICS` now takes «ن» among «عنه»'s endings
+and requires the word to end there; the same probe then folded all three
+without it, and «عنه», «عنها», «عنهما», «عنهم» fold as before. Check V gains
+two cases beside the bracket one. A rijāl work's name index built before
+this (`biography/names.ts` folds each title) keeps the old fold for a title
+that carries «رضي الله عنهن» until the book is imported again; no such title
+was looked for. `CLOSERS`' own «رضي الله عنه» is an anchor, not a fold, and
+is unchanged.
+
+Besides the name index, `foldName` builds narrator profile keys
+(`biography/itqan.ts`, `taqrib.ts`) and narrator entity references
+(`quran/detectEntities.ts`). Those are stored and keep the old fold until
+the book or the rijāl work is imported or detected again; only a name with
+«رضي الله عنهن» attached is affected. (Added after the batch's review.)
 
 ## 113. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
 
@@ -2913,7 +3082,7 @@ that holds, say, two thirds of the ḥadīth the dataset prints is the owner's
 to say. Pre-existing as routes; the disagreement is new with 115. Left
 unfixed.
 
-## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading)
+## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading; parked 2026-11-30)
 
 Found by the review of 115. `runOffline` in `ui/reader/useTranslator.ts`
 keeps the text it looks up in a map keyed by the entity's reference, so two
@@ -2923,6 +3092,16 @@ looked up once, with the words of whichever came last, and the cut gives
 both the same answer: the same English, and since 115 the same
 `entityIsPart`. A quotation can so be shown as the whole ḥadīth, or the
 whole ḥadīth as a part. Not measured. Pre-existing. Left unfixed.
+
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. Only the on-device path keys its lookups by reference, so with the
+switch off no card is made this way. With the switch on, this entry holds
+exactly as written.
 
 ## 118. A kept term is left without its gloss, and a glossary term rendered otherwise goes unremarked (2026-11-28, measured)
 
@@ -4106,7 +4285,7 @@ sheet with the ḥadīth open.
 - **R's count before this change** (87) was not measured, and R was not
   run in the container, where its record numbers were made.
 
-## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured)
+## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while measuring 119–122. Recorded, not fixed.
 
@@ -4129,7 +4308,27 @@ but detection is. A fix would delete the seat letter with its U+0654 in the
 fold, on both sides, and would change which verses every book has detected,
 so stored entities would need rebuilding (Settings' Re-detect) to show it.
 
-## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured)
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first as it was measured: a
+probe on the harness's library ran the app's `detectEntities` with the
+bundled muṣḥaf over the selections of the comparison's 181 cards (book
+9260): 382 verses, «السرائر» not found in the fold of 86:9, «وجزاء سيئة سيئة
+مثلها» found nowhere. `quranFold` (lib/arabic.ts) now deletes the muṣḥaf's
+seat letter (yāʾ, wāw, alif maqṣūra) with its U+0654 and any marks between
+(`DECOMPOSED_SEAT`), before HAMZA_SEAT, so both spellings fold alike. The
+same probe then: «السرائر» in 86:9, 42:40 found, and 52 of the detected
+verses new or different (longer runs, runs joined: 368 in all), as measured
+above. Check V gains two cases beside Hūd 11:114's. **Stored entities do not
+change by themselves:** each book shows the new detection after Settings'
+Re-detect. No cache key, schema or stored text depends on the fold.
+
+The fold has other users besides detection, and they follow it for new
+cards: `mushafWords`, so 119's verse check (`retrieval/verseFit.ts`),
+`enrich.ts` and `modelWording.ts`. The decomposed seat as this fix deletes
+it, vowel marks between included, matches 1,613 times in 1,288 āyāt; the 642
+in 558 above count only a hamza directly after its seat. (Added after the
+batch's review.)
+
+## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while measuring 119–122. Recorded, not fixed; 120 keeps it off the
 card.
@@ -4150,6 +4349,44 @@ verses whose words are under the segment (at least two of them), which
 dropped 26 verses in 23 segments of the 181 cards, these and a model's
 ranges wider than its quotation together. A fix would round a
 run's end down to a whole word of the muṣḥaf, as its start is.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with the same probe as
+129 (the app's `detectEntities` over the comparison's selections, book
+9260): «قل هو الله أحد الله الصمد (الإخلاص: ١، ٢)» detected as 112:1-112:3,
+and, after 129's fix, 53 ranges among 368 verses. Two changes in `quran/`.
+`detectEntities` reads the reference from the letters of the book words it
+keeps, not from the whole run, so a letter its rounding drops no longer
+reaches the reference. And the run's end is first rounded down to a whole
+word of the muṣḥaf (`QuranIndex.wholeWordEnd`), as this entry proposed: «(آل
+عمران» folds to «ل», a whole word of the book, and needed it. A word ends
+both after its fold and after its last letter, because 820 āyāt of the
+bundled muṣḥaf end with an invisible U+200F (after an open tanwīn) that the
+fold keeps; without the second, a quotation ending on one of those āyāt's
+last word lost that word.
+
+Measured with the same probe after the fix: the Ikhlāṣ example is
+112:1-112:2, «(آل عمران: ١٩٠)» after 3:190 is 3:190, ranges 53 → 31. Of the
+368 verses, 333 are unchanged, 21 change only their reference (a stray āyah
+gone), 8 end a word earlier, and 6 are no longer detected: four-word runs
+whose last book word matched only the opening of a muṣḥaf word — «الحمد لله
+الذي لا» («لا» against «لَمۡ»; the dhikr «الحمد لله الذي لا يحمد على مكروه
+سواه», twice), «وفي سبيل الله ما» and «في نار جهنم خالداً» (ḥadīth wording),
+but also «إذا غشيهم موج كالظل» (31:32's «كَٱلظُّلَلِ») and «الذين يقتلون في
+سبيل» (61:4's «سَبِيلِهِۦ»), loose quotations of a verse. That trade is the
+owner's to confirm (DECISIONS, fix batch 2). The start is not rounded the
+same way: tried, it dropped quotations that leave off a word's prefix («كلمة
+الله هي العليا» for 9:40's «وَكَلِمَةُ ٱللَّهِ»), so it was taken back; the
+start case that remains is 139. Check V's
+case, which pinned the wrong range, now pins 112:1-112:2, and gains the «(آل
+عمران» case. As with 129, stored entities change only after Settings'
+Re-detect.
+
+V's «(آل عمران» case is on 3:185, detected whole; on 3:190, as first
+written, detection also gave 2:164 for the quotation's opening, which the
+two āyāt share. That split is the same on main (2:164 and 3:190-3:191, the
+second taking «(آل» into its tint) and is recorded as 145; V checks 3:190
+only for 130's part, that no reference reaches 3:191. (Added after the
+batch's last review.)
 
 ## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
 
@@ -4924,3 +5161,91 @@ is neither shown nor counted; two quick picks of different candidates can
 lose one stored excerpt and its cost (asked again at the next pick), as the
 card's other writers can; and a card with a confident part is stored up to
 20 s later than before.
+
+## 139. A verse quotation's start can reach back into the āyah before it (2026-11-30, measured)
+
+Found while fixing 130. `locate` extends a run letter by letter both ways
+from its anchor, and the corpus runs one āyah into the next with no space,
+so a book word before the quotation whose letters end the previous āyah is
+taken in. In book 9260 «عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ) …»: «عاد» folds to
+«عد», the last two letters of 89:6's «بِعَادٍ», so the entity is 89:6-89:10
+and its tint begins at «عاد». One of the 31 ranges left over the
+comparison's 181 cards after 130. Rounding the start up to a whole word of
+the muṣḥaf, as 130 rounds the end, fixes this one and loses quotations
+that leave off a word's prefix («كلمة الله هي العليا» for 9:40's
+«وَكَلِمَةُ ٱللَّهِ»), so it was not done (DECISIONS, fix batch 2). A fix
+could accept a start inside a muṣḥaf word only when the letters before it
+in that word are a prefix (و, ف, ب, ل). Left unfixed.
+
+## 140. A quotation that runs across the end of an āyah closed by U+200F is split (2026-11-30, by reading)
+
+Found by the review of fix batch 2. 820 āyāt of the bundled muṣḥaf end with
+an invisible U+200F after an open tanwīn, and `quranFold` keeps it; book
+text never has one. So a run from the end of one of those āyāt into the
+next stops at the mark, and the quotation is found, if at all, as two runs
+that must each reach four words. Not measured. Pre-existing. A fix would
+drop U+200F in the fold (on both sides, and the word ends 130 added after
+a word's last letter would then be the only ones needed). Left unfixed.
+
+## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured)
+
+Found while checking the fix that parked the on-device translator. With
+Experimental features on and a profile set to on-device, Translation
+profiles says "This profile runs on Gemini — opus-mt-ar-en" and the
+Translation section's model list offers Gemini's models with none of them
+chosen: `providerFor` and `modelsFor` fall back to the default provider for
+any id that is not a cloud one. Pre-existing; with the switch off (the
+default) the profile runs on Gemini and both say so correctly. Left
+unfixed.
+
+## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading)
+
+Found while fixing 81, its mirror. `CatalogImportBatch` creates each book and
+then awaits `crawler.start(book.id)`, which returns at once if the crawler
+is busy — with a book added by hand in the gap between two of the batch's
+books, say, or one resumed from the Library. It then reads
+`crawler.current`, finds another book's progress there, and marks the row
+'done' (`finished.bookId === book.id` fails, so not 'partial'): a book
+reported imported, created, never crawled, its entities never built. The
+Library's Resume import and the crawl panel's Resume are no-ops in the same
+way while another book crawls. Not measured. Pre-existing. A fix could have
+the batch wait for the crawler to be free, or a crawl queue in `Crawler`
+(DECISIONS, fix batch 2, 81). Left unfixed.
+
+## 143. Two crawls can start together in the gap before `Crawler.start` says it is running (2026-11-30, by reading)
+
+Found by the review of fix batch 2. `Crawler.start` returns at once when
+`running` is set, but sets it only after four IndexedDB reads (`getBook`,
+`listTocNodes`, `listFetchedPageIndices`, `getCrawlState`,
+`ingest/crawler.ts`). Two starts inside that gap — a catalog batch's next
+book and a tap elsewhere — both run, share one `progress` and one `paused`
+flag, and double the rate of requests to Shamela. It also narrows 81's fix:
+while a batch's next book is in those reads, Add book sees nothing running
+and its Import can start a second crawl. A few milliseconds; not measured.
+Pre-existing. A fix would set `running` before the first await and clear it
+if the reads fail. Left unfixed.
+
+## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading)
+
+Found by the review of 79. `BackupSection.relay` shows busy from the tap,
+which 79's fix copied, but has no ref: a second tap that reaches the
+handler before React has rendered the disabled buttons (two clicks
+dispatched in one task) still starts a second upload under another code.
+79 added the ref to the whole-tablet copy and was measured there; this copy
+was not measured. Left unfixed: not one of the batch's issues.
+
+## 145. A whole quotation of an āyah whose opening another āyah shares is split between the two (2026-11-30, measured)
+
+Found by the last review of fix batch 2. «(إِنَّ فِي خَلْقِ السَّمَاوَاتِ
+وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي
+الْأَلْبَابِ)», all of 3:190, is detected as two entities: 2:164 for «إِنَّ
+فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ», which 2:164 also opens
+with, and 3:190 for the rest. Measured on main (e2d305e) and after the
+batch, with and without a citation after it; the comparison's cards show it
+in book 9260 (2:164 and 3:190 in one block). `locate` keeps the longest run
+from each anchor and reports the first of a tie, and the scan then takes the
+remaining words from the next anchor, so the āyah the whole quotation
+belongs to is never asked about. Not measured beyond this case.
+Pre-existing. A fix could try, for a run that ends before the quotation
+does, whether another occurrence of the same opening runs on further. Left
+unfixed.

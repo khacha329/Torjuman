@@ -1,3 +1,4 @@
+import { useApp } from '../../app/AppContext';
 import { useOnline } from '../../app/useOnline';
 import { SettingsSection } from '../kit';
 
@@ -12,6 +13,21 @@ interface Capability {
   offline: 'yes' | 'no' | 'conditional';
   detail?: string;
 }
+
+// The one row that depends on a setting: the on-device translator is parked
+// behind Experimental features (AppSettings.experimentalFeatures), and with it
+// off nothing translates without a network.
+const TRANSLATING_ROW: Capability = {
+  label: 'Translating new passages',
+  offline: 'conditional',
+  detail: 'With the on-device model downloaded. Otherwise needs a cloud provider.',
+};
+const TRANSLATING_ROW_PARKED: Capability = {
+  label: 'Translating new passages',
+  offline: 'no',
+  detail:
+    'Needs a cloud provider. On-device translation is an experimental feature, switched off (Settings → About).',
+};
 
 const CAPABILITIES: Capability[] = [
   { label: 'Reading, navigation, contents, search', offline: 'yes' },
@@ -35,11 +51,7 @@ const CAPABILITIES: Capability[] = [
   { label: 'Dictionary lookup', offline: 'yes', detail: 'Once a dictionary is imported.' },
   { label: 'Cached translations, glosses and explanations', offline: 'yes' },
   { label: 'Marks, notes, glossary', offline: 'yes' },
-  {
-    label: 'Translating new passages',
-    offline: 'conditional',
-    detail: 'With the on-device model downloaded. Otherwise needs a cloud provider.',
-  },
+  TRANSLATING_ROW,
   {
     label: 'Explain a phrase',
     offline: 'conditional',
@@ -52,6 +64,10 @@ const CAPABILITIES: Capability[] = [
 
 export function OfflineCapabilities() {
   const online = useOnline();
+  const { settings } = useApp();
+  const capabilities = settings.experimentalFeatures
+    ? CAPABILITIES
+    : CAPABILITIES.map((row) => (row === TRANSLATING_ROW ? TRANSLATING_ROW_PARKED : row));
 
   return (
     <SettingsSection>
@@ -69,7 +85,7 @@ export function OfflineCapabilities() {
       </div>
 
       <ul className="space-y-1.5">
-        {CAPABILITIES.map((capability) => (
+        {capabilities.map((capability) => (
           <li
             key={capability.label}
             className="flex items-start gap-3 border-b border-rule/50 pb-1.5 text-sm last:border-0"

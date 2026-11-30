@@ -39,6 +39,45 @@ export const OFFLINE_PROVIDER_ID = 'offline' as const;
 
 export const DEFAULT_PROVIDER_ID: CloudProviderId = 'gemini';
 
+/**
+ * Whether a run on this provider is parked: the on-device translator while
+ * Settings' Experimental features is off (AppSettings.experimentalFeatures).
+ */
+export function isParked(id: ProviderId, experimentalFeatures: boolean): boolean {
+  return id === OFFLINE_PROVIDER_ID && !experimentalFeatures;
+}
+
+/**
+ * The provider and model a translation actually runs on.
+ *
+ * A profile set to on-device keeps that setting while the experimental switch
+ * is off, so turning the switch on again brings it back as it was; until then
+ * it runs on the default cloud provider's default model. Only the run moves:
+ * the stored profile is never rewritten here. The cache key is built from what
+ * this returns, so a parked profile's cards are Gemini cards, cached as such.
+ */
+export function runnableProvider(
+  providerId: ProviderId,
+  model: string,
+  experimentalFeatures: boolean,
+): { providerId: ProviderId; model: string; parked: boolean } {
+  if (!isParked(providerId, experimentalFeatures)) return { providerId, model, parked: false };
+  return {
+    providerId: DEFAULT_PROVIDER_ID,
+    model: PROVIDERS[DEFAULT_PROVIDER_ID].defaultModel,
+    parked: true,
+  };
+}
+
+/** A profile as it runs (`runnableProvider`), with everything else its own. */
+export function runningProfileOf<P extends { providerId: ProviderId; model: string }>(
+  profile: P,
+  experimentalFeatures: boolean,
+): P {
+  const run = runnableProvider(profile.providerId, profile.model, experimentalFeatures);
+  return run.parked ? { ...profile, providerId: run.providerId, model: run.model } : profile;
+}
+
 export function providerFor(id: ProviderId): TranslationProvider {
   return isCloudProvider(id) ? PROVIDERS[id] : PROVIDERS[DEFAULT_PROVIDER_ID];
 }

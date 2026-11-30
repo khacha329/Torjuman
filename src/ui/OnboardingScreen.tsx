@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useApp } from '../app/AppContext';
 import { secrets } from '../services/secrets';
 import { navigate } from '../app/router';
 import { providerFor } from '../translation/providers/registry';
@@ -17,6 +18,7 @@ import { Button, inputClass } from './kit';
 // intends to teach from.
 
 export function OnboardingScreen({ onDone }: { onDone: () => void }) {
+  const { settings } = useApp();
   const [providerId, setProviderId] = useState<CloudProviderId>('gemini');
   const [key, setKey] = useState('');
   const [state, setState] = useState<'idle' | 'testing' | 'invalid' | 'error'>('idle');
@@ -142,17 +144,23 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
           )}
 
           {/* The third path: no account at all. Presented honestly — lower
-              quality, and a download — not as an equal of the cloud options. */}
-          <div className="mt-4 rounded-md border border-slate-300 bg-slate-50 p-3">
-            <p className="mb-1 text-sm font-medium">Or translate on this device</p>
-            <p className="mb-2 text-xs text-slate-600">
-              No account and no key. Download a translation model once (about 75 MB) and it
-              works with no network at all. Lower quality than either option above — good
-              for reading along and getting the gist, not for a passage you will teach
-              from. Qurʾānic verses still show their proper translation, which is bundled.
-            </p>
-            <Button onClick={onDone}>Skip for now and set it up in Settings</Button>
-          </div>
+              quality, and a download — not as an equal of the cloud options.
+              Only with Experimental features on, which a first run never has:
+              the on-device translator is parked behind that switch
+              (2026-11-30), and "Skip for now" above stays the way past this
+              screen. */}
+          {settings.experimentalFeatures && (
+            <div className="mt-4 rounded-md border border-slate-300 bg-slate-50 p-3">
+              <p className="mb-1 text-sm font-medium">Or translate on this device</p>
+              <p className="mb-2 text-xs text-slate-600">
+                No account and no key. Download a translation model once (about 75 MB) and it
+                works with no network at all. Lower quality than either option above — good
+                for reading along and getting the gist, not for a passage you will teach
+                from. Qurʾānic verses still show their proper translation, which is bundled.
+              </p>
+              <Button onClick={onDone}>Skip for now and set it up in Settings</Button>
+            </div>
+          )}
 
           <p className="mt-4 border-t border-rule pt-3 text-xs text-muted">
             {providerId === 'gemini' ? (

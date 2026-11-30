@@ -13,7 +13,9 @@ import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import { allProviders, badgeFor, providerFor, findModelOption, modelLabel, providerIdForModel } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
+import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
+import { useApp } from '../../app/AppContext';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
@@ -320,6 +322,7 @@ export function TranslationCardView({
             </button>
             {showRetranslateMenu && (
               <RetranslateMenu
+                card={card}
                 onPick={(options) => {
                   setShowRetranslateMenu(false);
                   onRetranslate(options);
@@ -590,18 +593,37 @@ function StopReasonLine({ stopReason }: { stopReason?: string }) {
 
 /** "Retranslate with…" — upgrade a quick free-tier check to Sonnet. */
 function RetranslateMenu({
+  card,
   onPick,
   onClose,
 }: {
+  card: TranslationCard;
   onPick: (options?: { providerId?: ProviderId; model?: string }) => void;
   onClose: () => void;
 }) {
+  // The on-device models are offered only with Experimental features on: the
+  // translator is parked behind that switch (AppSettings.experimentalFeatures).
+  const { settings } = useApp();
   return (
     <>
       <button className="fixed inset-0 z-10 cursor-default" onClick={onClose} aria-hidden />
       <div className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-lg border border-rule bg-white p-1 shadow-lg">
+        {/* The card's own provider and model, not the profile's: with no
+            options `translate` takes the active profile's, so a card made on
+            another model or profile was retranslated on that one
+            (FOUND_ISSUES 99). A card a fallback model answered asks the model
+            it asked for, through the same chain, as Translate the rest does
+            (DECISIONS, lane B2): a Gemini card Haiku answered goes back to
+            Gemini, not to a paid Haiku request. A retired model goes to its
+            successor, as a saved profile does; an on-device card is parked
+            like any other on-device run while Experimental features is off. */}
         <button
-          onClick={() => onPick()}
+          onClick={() =>
+            onPick({
+              providerId: card.fallback?.fromProviderId ?? card.providerId,
+              model: successorModel(card.fallback?.fromModel ?? card.model),
+            })
+          }
           className="block w-full rounded px-2 py-1.5 text-left text-[12px] hover:bg-parchment"
         >
           Same provider and model
@@ -625,18 +647,20 @@ function RetranslateMenu({
             ))}
           </div>
         ))}
-        <div className="mt-1 border-t border-rule/60 pt-1">
-          <p className="px-2 py-0.5 text-[10px] text-muted">On device · no key</p>
-          {OFFLINE_MODELS.map((model) => (
-            <button
-              key={model.id}
-              onClick={() => onPick({ providerId: 'offline', model: model.id })}
-              className="block w-full rounded px-2 py-1.5 text-left text-[12px] hover:bg-parchment"
-            >
-              {model.label}
-            </button>
-          ))}
-        </div>
+        {settings.experimentalFeatures && (
+          <div className="mt-1 border-t border-rule/60 pt-1">
+            <p className="px-2 py-0.5 text-[10px] text-muted">On device · no key</p>
+            {OFFLINE_MODELS.map((model) => (
+              <button
+                key={model.id}
+                onClick={() => onPick({ providerId: 'offline', model: model.id })}
+                className="block w-full rounded px-2 py-1.5 text-left text-[12px] hover:bg-parchment"
+              >
+                {model.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

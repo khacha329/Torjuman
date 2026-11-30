@@ -152,25 +152,45 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
       continue;
     }
 
+    // The run's end, first rounded down to a whole word of the muṣḥaf
+    // (`wholeWordEnd`, FOUND_ISSUES 130); query and corpus move together, as
+    // they agree letter for letter inside the run. The start is not: see
+    // `wholeWordEnd`.
+    const runFrom = run.corpusFrom;
+    const queryFrom = run.queryFrom;
+    const runTo = quran.wholeWordEnd(run.corpusTo);
+    const queryTo = run.queryTo - (run.corpusTo - runTo);
+
     // Round the matched character span outward to whole words: entities are
     // anchored at word granularity so the tint never bisects a word.
     let startWord = wordIndex;
-    while (startWord > 0 && words[startWord - 1].foldedStart >= run.queryFrom) startWord--;
+    while (startWord > 0 && words[startWord - 1].foldedStart >= queryFrom) startWord--;
 
     let endWord = startWord;
     while (
       endWord < words.length &&
-      words[endWord].foldedStart + words[endWord].foldedLength <= run.queryTo
+      words[endWord].foldedStart + words[endWord].foldedLength <= queryTo
     ) {
       endWord++;
     }
 
     if (endWord - startWord >= MIN_MATCH_WORDS) {
+      // The reference is read from the letters of the words kept, not from
+      // the whole run. The corpus runs one āyah into the next with no space,
+      // so a run whose book text goes on with a letter the next āyah begins
+      // with — usually the «ل» of a citation «(الإخلاص: …)» — took that letter
+      // too: the words dropped it, the reference did not, and 112:1–2 came
+      // out as «112:1-112:3» (FOUND_ISSUES 130). Query and corpus agree letter
+      // for letter inside the run, so the same trim applies to both. (A book
+      // word that is itself one such letter, «آل» of «(آل عمران», is a whole
+      // word of the book; the muṣḥaf rounding above is what drops it.)
+      const keptFrom = words[startWord].foldedStart;
+      const keptTo = words[endWord - 1].foldedStart + words[endWord - 1].foldedLength;
       found.push({
         startWord,
         endWord,
-        corpusFrom: run.corpusFrom,
-        corpusTo: run.corpusTo,
+        corpusFrom: runFrom + (keptFrom - queryFrom),
+        corpusTo: runTo - (queryTo - keptTo),
         ambiguous: run.ambiguous,
       });
       wordIndex = Math.max(endWord, wordIndex + 1);

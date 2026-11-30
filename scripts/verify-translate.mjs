@@ -659,7 +659,7 @@ async function centre(page, target) {
  * the key written (or not), the book opened. The model host's requests are
  * held in `pending` until a scenario answers them.
  */
-async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false, quranCom = false, english = {} } = {}, run) {
+async function group(browser, base, name, { keys = ['gemini'], profile = null, settings = {}, sharh = false, quranCom = false, english = {} } = {}, run) {
   console.log(`\n=== ${name} ===`);
   step(`${name}: opening a context`);
   const context = await within(60_000, `${name}: opening a context`, browser.newContext({
@@ -815,7 +815,7 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
     step(`${name}: seeding`);
     ({ profiles: [defaultProfile] } = await dumpDatabase(page, ['profiles']));
     const profiles = profile ? [{ ...defaultProfile, ...profile }] : [];
-    const seed = bookRows({ profiles, settings: profile ? { activeProfileId: profile.id } : {}, sharh, english });
+    const seed = bookRows({ profiles, settings: { ...(profile ? { activeProfileId: profile.id } : {}), ...settings }, sharh, english });
     await writeRows(page, seed.rows);
     await patchSettings(page, seed.settings);
     step(`${name}: opening the book`);
@@ -1372,6 +1372,24 @@ async function explainGroup(scenario, { page }) {
     if (done.status !== 'complete') harnessFail('claude-explain-cut-off', `the explanation card is ${done.status}: ${done.errorKind}: ${done.error}`);
     if (done.usage?.outputTokens !== 500 + 18_048 + 19_000) harnessFail('claude-explain-cut-off', `output tokens ${done.usage?.outputTokens}, the three replies' expected`);
     await p.state('the explanation card');
+  });
+}
+
+// The on-device profile with Experimental features off (2026-11-30). Recorded,
+// and asserted on every run: the stored profile still says on-device, so the
+// switch turned on again brings it back as it was.
+async function parkedGroup(scenario, { page }) {
+  await scenario('offline-parked', 'block 3 → Translate on a profile set to the on-device model with Experimental features off: the request goes to Gemini’s default model and the card is a Gemini card (runnableProvider); the stored profile keeps its on-device setting', async (p) => {
+    await select(page, ...wholeBlock(2));
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(blockAnswer(2, 'The third: parked on-device profile', { prompt: 650, candidates: 60 }));
+    await untilCards(page, 'the card', (rows) => rows.some((row) => row.status !== 'loading'));
+    const { profiles } = await dumpDatabase(page, ['profiles']);
+    const stored = profiles.find((row) => row.id === 'profile-p-check-offline');
+    if (stored?.providerId !== 'offline' || stored?.model !== 'opus-mt-ar-en') {
+      harnessFail('offline-parked', `the stored profile is ${stored?.providerId} / ${stored?.model}, not offline / opus-mt-ar-en`);
+    }
   });
 }
 
@@ -2140,10 +2158,20 @@ try {
     profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
     sharh: true,
   }, sharhGroup('anthropic')));
+  // With Experimental features on: the on-device translator is parked behind
+  // it (2026-11-30), and these two scenarios are the translator's own.
   groups.push(await group(browser, base, 'a profile on the device', {
     keys: [],
     profile: { id: 'profile-p-check-offline', name: 'P: on device', providerId: 'offline', model: 'opus-mt-ar-en' },
+    settings: { experimentalFeatures: true },
   }, offlineGroup));
+  // The same profile with the switch off, as every tablet has it until the
+  // owner turns it on: the run goes to the default cloud provider's default
+  // model, the card is a Gemini card, and the profile is left as it was.
+  groups.push(await group(browser, base, 'a profile on the device, parked', {
+    keys: ['gemini'],
+    profile: { id: 'profile-p-check-offline', name: 'P: on device', providerId: 'offline', model: 'opus-mt-ar-en' },
+  }, parkedGroup));
   groups.push(await group(browser, base, 'how a Gemini reply ends', { keys: ['gemini'] }, stopsGroup));
   groups.push(await group(browser, base, 'the glossary pass, Gemini', { keys: ['gemini'] }, glossaryGroup('gemini')));
   groups.push(await group(browser, base, 'the glossary pass, Claude', {

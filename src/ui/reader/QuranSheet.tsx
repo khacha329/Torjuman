@@ -64,7 +64,7 @@ export function QuranSheet({
   onClose: () => void;
   onTranslateSurrounding: () => void;
 }) {
-  const { http, storage, settings, activeProfile } = useApp();
+  const { http, storage, settings, runningProfile } = useApp();
   const readOnly = useReadOnly();
   const [data, setData] = useState<QuranSheetData | null>(null);
   const [tab, setTab] = useState<TabId>('translation');
@@ -242,8 +242,8 @@ export function QuranSheet({
           entity={entity}
           ayahKey={ayahKey}
           data={data}
-          providerId={activeProfile.providerId}
-          model={activeProfile.model}
+          providerId={runningProfile.providerId}
+          model={runningProfile.model}
         />
       )}
     </AnchoredPanel>

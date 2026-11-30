@@ -74,6 +74,9 @@ export const MIN_MATCH_WORDS = 4;
  */
 const ANCHOR_CHARS = 8;
 
+/** What follows a word's last letter in its fold (U+200F, at the end of 820 āyāt). */
+const TRAILING_NON_LETTERS = /[^\u0621-\u064A]+$/;
+
 export class QuranIndex {
   readonly edition: string;
   private readonly ayat: string[];
@@ -86,6 +89,8 @@ export class QuranIndex {
   private readonly offsets: number[];
   /** Folded-character anchor at each word start -> corpus positions. */
   private readonly anchors = new Map<string, number[]>();
+  /** 1 at each corpus position where a word of the muṣḥaf ends. */
+  private readonly wordEnds: Uint8Array;
 
   constructor(bundle: { edition: string; counts: number[]; ayat: string[] }) {
     this.edition = bundle.edition;
@@ -117,6 +122,7 @@ export class QuranIndex {
     // begin at it, so a quotation can be located from any word it starts on
     // without scanning the corpus.
     let position = 0;
+    this.wordEnds = new Uint8Array(this.corpus.length + 1);
     for (const ayah of this.ayat) {
       for (const word of ayah.split(/\s+/)) {
         const folded = quranFold(word);
@@ -127,9 +133,41 @@ export class QuranIndex {
           if (bucket) bucket.push(position);
           else this.anchors.set(key, [position]);
         }
+        // A word ends after its last letter as well as after the fold: 820 āyāt
+        // of the bundled muṣḥaf end with an invisible U+200F after an open
+        // tanwīn, which the fold keeps, and a quotation ends on the letters.
+        this.wordEnds[position + folded.replace(TRAILING_NON_LETTERS, '').length] = 1;
         position += folded.length;
+        this.wordEnds[position] = 1;
       }
     }
+  }
+
+  /**
+   * The last end of a muṣḥaf word at or before `corpusTo`.
+   *
+   * A run is found from an anchor, a word start of the muṣḥaf, and `locate`
+   * extends it letter by letter both ways, so its end can stop inside a
+   * word. The corpus runs one āyah into the next with no space, so a
+   * quotation followed by a word that begins with the next āyah's first
+   * letter — «(آل عمران: …)», whose «آل» folds to «ل», before «ٱلَّذِينَ» —
+   * ran one letter into that āyah, and the reference took it in
+   * (FOUND_ISSUES 130); a run whose last book word matched only the opening
+   * of a muṣḥaf word («لا» against «لَمۡ») was a quotation that is not there.
+   * detectEntities rounds the run's end down to here before it rounds to
+   * the book's words.
+   *
+   * The start is not rounded the same way, on purpose: a book quoting a verse
+   * routinely leaves off a word's prefix — «كلمة الله هي العليا» for 9:40's
+   * «وَكَلِمَةُ ٱللَّهِ هِيَ ٱلۡعُلۡيَا» — and rounding the start up to a whole word
+   * dropped such quotations under the four-word floor (measured over the
+   * comparison's cards, 2026-11-30). A start that reaches back into the tail
+   * of the previous āyah is left as it was (FOUND_ISSUES 139).
+   */
+  wholeWordEnd(corpusTo: number): number {
+    let end = Math.min(corpusTo, this.wordEnds.length - 1);
+    while (end > 0 && this.wordEnds[end] === 0) end--;
+    return end;
   }
 
   get ayahCount(): number {

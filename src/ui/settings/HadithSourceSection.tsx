@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { useKeyChanges } from '../../app/useKeyChanges';
 import { secrets } from '../../services/secrets';
 import { probeDorar } from '../../retrieval/dorar';
 import { HADITH_SOURCES } from '../../retrieval/HadithSource';
@@ -24,6 +25,8 @@ const SAMPLE = 'إنما الأعمال بالنيات';
 
 export function HadithSourceSection() {
   const { http, settings, updateSettings } = useApp();
+  // sunnah.com's "no key yet" follows a save in API keys (FOUND_ISSUES 105).
+  useKeyChanges();
   const [probe, setProbe] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

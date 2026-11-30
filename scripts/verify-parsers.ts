@@ -810,6 +810,13 @@ console.log('\n=== Short quotations (Amendment 15 Part 2) ===');
   check('as an exact match, not a guess', hud[0]?.matchQuality, 'exact');
   check('covering all four words', hud[0]?.matchedWords, 4);
 
+  // FOUND_ISSUES 129: the muṣḥaf writes every seated hamza as its seat letter
+  // with a combining hamza after it, which the fold once read as a letter.
+  const sarair = quran.textOf(86, 9)!.split(/\s+/).find((w) => quranFold(w).startsWith('لسر'))!;
+  check('the muṣḥaf\'s seat-and-hamza folds as the sharḥ\'s ئ does (86:9)', quranFold(sarair), quranFold('السرائر'));
+  const sayyia = detectIn('قال تعالى: (وجزاء سيئة سيئة مثلها) فالجزاء من جنس العمل');
+  check('«وجزاء سيئة سيئة مثلها» is detected', sayyia.map((e) => e.reference).join(','), '42:40');
+
   // Five words: comfortably above the floor, and never in doubt. Kept inside a
   // single āyah so this tests length and nothing else — the range case is
   // covered separately by 26:218-26:219 above.
@@ -2725,6 +2732,10 @@ const { searchDorar } = await import('../src/retrieval/dorar');
 
   // ---- the two sides are written differently -----------------------------
   check('brackets are stripped', foldName('[عمر بن الخطاب]'), foldName('عمر بن الخطاب'));
+  // FOUND_ISSUES 112: the feminine plural honorific leaves nothing behind,
+  // and the other endings fold as before.
+  check('«رضي الله عنهن» is removed whole', foldName('نساؤه رضي الله عنهن'), 'نساوه');
+  check('the other endings fold as before', foldName('ابن عمر رضي الله عنهما'), 'بن عمر');
   expect(
     'bracketed and unbracketed forms match',
     narratorMatches('عمر بن الخطاب', '[عمر بن الخطاب]'),
@@ -6994,9 +7005,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  each fetched by itself, as a single verse is', fetched, ['112:1', '112:2']);
   check('  the model’s note on the first only', (await enrichSegments([{ ...verse(ikhlas, '112:1-112:2'), note: 'Model note.' }], depsFor(ikhlas, ikhlasPlaced))).map((s) => s.note),
     ['Model note. English: Test translation.', 'English: Test translation.']);
-  // With its citation after it, detection's run reaches into 112:3 by the
-  // «ل» of «(الإخلاص» and names a range of three (FOUND_ISSUES 130): only
-  // the two verses the words quote are shown.
+  // With its citation after it, detection's run reached into 112:3 by the
+  // «ل» of «(الإخلاص» and named a range of three (FOUND_ISSUES 130). Since
+  // 130's fix the reference is read from the words kept and the run's end is
+  // rounded to a whole word of the muṣḥaf, so it names the two; and 120's
+  // cut still shows only the verses the words quote.
   const cited = `${ikhlas.slice(0, -1)} (الإخلاص: ١، ٢)`;
   const citedBlocks = [{ id: 'v120:1', order: 0, type: 'body', text: cited }] as never[];
   const citedPlaced = versesInSelection(
@@ -7004,7 +7017,21 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     citedBlocks,
     { startOffset: 0, endOffset: cited.length, sourceText: cited },
   );
-  check('a citation after a quotation makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:3']);
+  check('a citation after a quotation no longer makes detection name one verse too many', citedPlaced.map((v) => v.reference), ['112:1-112:2']);
+  // And the citation word that is one letter once folded, «آل» of «(آل
+  // عمران», before an āyah that begins with it.
+  // 3:185, whose next āyah begins with «ل» («لَتُبۡلَوُنَّ»), as «آل» folds;
+  // detected whole, as one entity. (3:190 was the first case written: its
+  // opening is also 2:164's, and detection splits it in two, on main as
+  // here — FOUND_ISSUES 145 — so it is checked below for 130's part only.)
+  const imran = 'قال تعالى: (كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ وَإِنَّمَا تُوَفَّوْنَ أُجُورَكُمْ يَوْمَ الْقِيَامَةِ فَمَنْ زُحْزِحَ عَنِ النَّارِ وَأُدْخِلَ الْجَنَّةَ فَقَدْ فَازَ وَمَا الْحَيَاةُ الدُّنْيَا إِلَّا مَتَاعُ الْغُرُورِ) (آل عمران: ١٨٥)';
+  check('nor does «(آل عمران» after 3:185',
+    detectEntities('v130', [{ id: 'v130:0', order: 0, type: 'body', text: imran }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').map((e) => e.reference), ['3:185']);
+  const imran190 = 'قال تعالى: (إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي الْأَلْبَابِ) (آل عمران: ١٩٠)';
+  check('  nor after 3:190, which no reference takes into 3:191 (its split with 2:164 is 145)',
+    detectEntities('v130', [{ id: 'v130:1', order: 0, type: 'body', text: imran190 }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').some((e) => e.reference.includes('3:191')), false);
   check('  and only the verses the words quote are shown',
     shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
@@ -7057,8 +7084,10 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     notFetched.map((s) => [s.type, s.note ?? null]), [['prose', quranInProseUnavailableNote(['2:286'])]]);
   check('  a verse shown after the prose that quotes it shows the muṣḥaf’s text, the book’s words being above',
     woven[1].arabic, quran.textOf(2, 286));
-  // A range detected one āyah too long (FOUND_ISSUES 130), woven into prose:
-  // the note names the verses that follow, not the detection.
+  // A range one āyah too long, woven into prose: the note names the verses
+  // that follow, not the range. Detection made such a range from a citation
+  // until FOUND_ISSUES 130 was fixed; it now names the two, so the wide range
+  // is also given by hand below, as the 120 case gives a model's.
   const wovenCited = `هذا شرح تجريبي للفحص، ${cited} وفيه بيان طويل بعد الآية للتجربة.`;
   const wovenCitedBlocks = [{ id: 'v121:2', order: 0, type: 'body', text: wovenCited }] as never[];
   const wovenCitedPlaced = versesInSelection(
@@ -7067,9 +7096,14 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     { startOffset: 0, endOffset: wovenCited.length, sourceText: wovenCited },
   );
   const wovenRange = await enrichSegments([prose(wovenCited)], depsFor(wovenCited, wovenCitedPlaced));
-  check('  the prose’s note names the verses that follow it, not a range detected one āyah too long',
+  check('  the prose’s note names the verses that follow it, and detection names only those',
     [wovenCitedPlaced.map((v) => v.reference), wovenRange[0].note, wovenRange.slice(1).map((s) => s.reference)],
-    [['112:1-112:3'], quranInProseNote(['112:1', '112:2']), ['112:1', '112:2']]);
+    [['112:1-112:2'], quranInProseNote(['112:1', '112:2']), ['112:1', '112:2']]);
+  const wovenWide: Placed[] = wovenCitedPlaced.map((v) => ({ ...v, reference: '112:1-112:3' }));
+  const wovenWideRange = await enrichSegments([prose(wovenCited)], depsFor(wovenCited, wovenWide));
+  check('  and given a range one āyah too long, the note still names only the verses that follow',
+    [wovenWideRange[0].note, wovenWideRange.slice(1).map((s) => s.reference)],
+    [quranInProseNote(['112:1', '112:2']), ['112:1', '112:2']]);
 
   // ---- 122: the words under a verse segment stay on the card.
   const { coverageOf } = await import('../src/translation/coverage');

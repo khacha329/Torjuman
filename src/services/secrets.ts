@@ -41,13 +41,38 @@ function read(key: string): string {
   }
 }
 
+// Who to tell when a key changes. A badge that says whether a key is set
+// ("no key yet" on Settings → Translation's provider cards and on Ḥadīth
+// source) reads the store while it renders; with no way to hear of a save in
+// API keys, it kept saying "no key yet" until something else re-rendered it
+// (FOUND_ISSUES 105). `version` counts the changes, so React's
+// useSyncExternalStore (app/useKeyChanges.ts) has a value to compare.
+let version = 0;
+const listeners = new Set<() => void>();
+
+function changed(): void {
+  version++;
+  for (const listener of listeners) listener();
+}
+
+// A key written by another tab of the app. Registered once and never removed,
+// as app/useOnline.ts does its window listeners (FOUND_ISSUES 97); guarded for
+// the scripts that import this module in Node.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || API_KEY_STORAGE_KEYS.includes(event.key)) changed();
+  });
+}
+
 function write(key: string, value: string): void {
   try {
     if (value.trim() === '') localStorage.removeItem(key);
     else localStorage.setItem(key, value.trim());
   } catch {
     // Nothing useful to do; the settings screen shows the value as unsaved.
+    return;
   }
+  changed();
 }
 
 export const secrets = {
@@ -63,4 +88,13 @@ export const secrets = {
     ),
   getSunnahKey: () => read(SUNNAH_KEY),
   setSunnahKey: (value: string) => write(SUNNAH_KEY, value),
+  /** Call `onChange` after any key is saved or cleared; returns the unsubscribe. */
+  subscribe: (onChange: () => void): (() => void) => {
+    listeners.add(onChange);
+    return () => {
+      listeners.delete(onChange);
+    };
+  },
+  /** How many times a key has changed in this page's life. */
+  version: (): number => version,
 };

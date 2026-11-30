@@ -560,7 +560,14 @@ function seedReader({ compile = false, sharh = null } = {}) {
 
 // ------------------------------------------------------------------ browser
 
-async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, reader = null, hadithJson = false, network = {} } = {}) {
+/**
+ * Settings → About → Experimental features on. The on-device translator is
+ * parked behind it (2026-11-30): with it off, Settings hides Offline
+ * translation, which these captures have always included.
+ */
+const EXPERIMENTAL_ON = { experimentalFeatures: true };
+
+async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
     hasTouch: true,
@@ -698,7 +705,10 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         : hadithJson
           ? { ...seedRows(), ...seedHadithJson() }
           : seedRows());
-    if (readerSeed?.settings) {
+    // A reader seed's settings and the page's own (`settings`: Experimental
+    // features for the Settings captures, since 2026-11-30).
+    const settingsPatch = readerSeed?.settings || settings ? { ...readerSeed?.settings, ...settings } : null;
+    if (settingsPatch) {
       // Merged into the row the first boot wrote (idbWork.ts: one row, key
       // 'app'), so every other setting is what it would have been.
       await page.evaluate(async (patch) => {
@@ -716,7 +726,7 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
           tx.onerror = () => reject(tx.error);
         });
         db.close();
-      }, readerSeed.settings);
+      }, settingsPatch);
     }
   }
   await page.reload();
@@ -909,7 +919,9 @@ async function plainCaptures(browser, base, profile, dir) {
   // reached by tapping it in the bar. Per tab: settings-tab-<id> (the panel's
   // HTML, the viewport's screenshot — what the tablet shows, the top bar and
   // the tab bar included), settings-tab-<id>--bar, then every section in it.
-  page = await fresh();
+  // With Experimental features on, so the parked on-device section (Offline
+  // translation) is captured as before, and the switch's own section with it.
+  page = await fresh({ settings: EXPERIMENTAL_ON });
   await go(page, '#/settings');
   await page.waitForFunction(() => window.location.hash === '#/settings/translation');
   const slugs = new Set();
@@ -962,7 +974,7 @@ async function plainCaptures(browser, base, profile, dir) {
   await page.context().close();
 
   // ProgressBar 7: the model download, one small file answered, the rest held (see the route).
-  page = await fresh({ network: { modelDownload: true } });
+  page = await fresh({ network: { modelDownload: true }, settings: EXPERIMENTAL_ON });
   await go(page, '#/settings/translation');
   const offline = section(page, 'Offline translation');
   await offline.waitFor();
@@ -1346,7 +1358,7 @@ async function readerCaptures(fresh, profile, dir) {
 }
 
 async function proxyCaptures(browser, base, profile, dir) {
-  const fresh = () => newPage(browser, base, profile, { network: { holdProxy: true } });
+  const fresh = (options = {}) => newPage(browser, base, profile, { network: { holdProxy: true }, ...options });
   let page;
 
   for (const [name, hash] of [
@@ -1363,8 +1375,8 @@ async function proxyCaptures(browser, base, profile, dir) {
 
   // Every tab, each panel whole (HTML and screenshot), as the single column
   // was captured before the tabs: the proxy build's differences are spread
-  // over several sections.
-  page = await fresh();
+  // over several sections. Experimental features on, as in the first walk.
+  page = await fresh({ settings: EXPERIMENTAL_ON });
   await go(page, '#/settings');
   await page.waitForFunction(() => window.location.hash === '#/settings/translation');
   for (const [id, label] of SETTINGS_TABS) {
