@@ -115,7 +115,12 @@
 //   segments, as the model returned them then (the app's own notes and English
 //   taken off), are put through retrieval/enrich.ts again against what is
 //   imported now. It answers "would this card's ḥadīth resolve today" for
-//   free; what it cannot show is what today's model would return.
+//   free; what it cannot show is what today's model would return. A card the
+//   work backup does not hold yet (made after it) is given inline instead of
+//   `card`: `range` (as below) and `segments`, the model's ḥadīth segments
+//   as the owner's card shows them (`arabic` and `reference`). Since
+//   FOUND_ISSUES 136 the lookup is also given the passage's numbered ḥadīth,
+//   as the reader gives it (`hadithInPassage`).
 //   provider, model   for translate: which provider and model the profile is
 //             pinned to for this case (default: the profile as it is)
 //   profile   for translate: the profile's id or name (default: the card's own
@@ -888,6 +893,9 @@ function judge(expected, result) {
       (!wanted.reference || lower(segment.reference).includes(lower(wanted.reference))) &&
       (!wanted.english || lower(segment.english).includes(lower(wanted.english))) &&
       (!wanted.note || lower(segment.note).includes(lower(wanted.note))) &&
+      (!wanted.partOf || lower(segment.partOf).includes(lower(wanted.partOf))) &&
+      (wanted.wholeHadith === undefined || (segment.wholeHadith !== undefined) === wanted.wholeHadith) &&
+      (wanted.arabic === undefined || fold(segment.arabic).includes(fold(wanted.arabic))) &&
       (wanted.maxEnglishWords === undefined || words(segment.english) <= wanted.maxEnglishWords));
     need(match, `no segment matches ${JSON.stringify(wanted)}`);
   }
@@ -968,13 +976,33 @@ function usageOf(exchange) {
  * (the owner has none). The app's modules are imported from the dev server by
  * the paths the app itself loads them from.
  */
+/**
+ * An `enrich` case's card given inline (`range` and `segments`): for a card
+ * newer than the work backup. Its segments are the case's, as the model
+ * returned them on the owner's card.
+ */
+function inlineCard(entry) {
+  if (!entry.range || !Array.isArray(entry.segments)) throw new Error('an enrich case names a card, or gives its range and segments');
+  return {
+    id: `case-${entry.id}`,
+    bookId: `shamela-${entry.book}`,
+    ...entry.range,
+    sourceText: entry.sourceText ?? '',
+    status: 'complete',
+    providerId: entry.provider ?? 'unknown',
+    model: entry.model ?? 'unknown',
+    segments: entry.segments.map((segment) => ({ type: 'hadith', english: '', ...segment })),
+  };
+}
+
 async function enrichAgain(card) {
   return page.evaluate(async ({ card }) => {
-    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }] = await Promise.all([
+    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }, steps] = await Promise.all([
       import('/src/retrieval/enrich.ts'),
       import('/src/platform/storage/IdbStorageAdapter.ts'),
       import('/src/platform/http/WebHttpClient.ts'),
       import('/src/ui/reader/hadithScope.ts'),
+      import('/src/ui/reader/translationSteps.ts'),
     ]);
     const storage = new IdbStorageAdapter();
     await storage.init();
@@ -1002,12 +1030,16 @@ async function enrichAgain(card) {
       .map(({ segment, index }) => ({ index, segment: { type: 'hadith', arabic: segment.arabic, english: '', reference: segment.reference, note: bare(segment.note) } }));
     // (`partOf` is the app's too, and is left off with the English: the
     // segment is rebuilt from the four fields above.)
+    const hadithScope = book ? hadithScopeFor(book) : null;
+    // The passage's numbered ḥadīth, as the reader hands them over (FOUND_ISSUES 136).
+    const knownHadith = steps.hadithInPassage ? steps.hadithInPassage(await storage.listBlocks(card.bookId), card, hadithScope) : [];
     const enriched = await enrich.enrichSegments(asReturned.map((item) => item.segment), {
       http: new WebHttpClient(),
       storage,
       quran: { translationId: settings?.quranTranslationId, translationName: settings?.quranTranslationName },
       sunnahApiKey: '',
-      hadithScope: book ? hadithScopeFor(book) : null,
+      hadithScope,
+      knownHadith,
     });
     const segments = card.segments.slice();
     asReturned.forEach((item, position) => { segments[item.index] = enriched[position]; });
@@ -1031,7 +1063,7 @@ async function runCase(entry) {
   if (isPaid && paid.sent >= PAID_CAP) return { ...result, outcome: 'skipped', reason: `the run's cap of ${PAID_CAP} provider requests was reached` };
 
   if (entry.kind === 'enrich') {
-    const old = findCard(entry.card);
+    const old = entry.card ? findCard(entry.card) : inlineCard(entry);
     const before = Date.now();
     result.card = await enrichAgain(old);
     result.seconds = Math.round((Date.now() - before) / 100) / 10;
