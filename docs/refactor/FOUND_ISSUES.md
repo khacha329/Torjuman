@@ -1888,7 +1888,7 @@ until then with that whole English and «Quoted in part»;
 the lookup is by the entity's whole text). Display only; nothing
 reaches the model. Left unfixed.
 
-## 92. On a Windows checkout with `core.autocrlf`, the recorded checks fail on line endings (2026-11-26, measured)
+## 92. On a Windows checkout with `core.autocrlf`, the recorded checks fail on line endings (2026-11-26, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while running lane B3's checks on a Windows PC (Git for Windows, which
 sets `core.autocrlf=true` in its system gitconfig). The checkout's text files
@@ -1911,6 +1911,19 @@ Measured against the record at 5e72107; lanes C and A2 have re-recorded U
 since, and merged main fails here the same way (143 of 294). A fix could add
 a `.gitattributes` (`* text=auto eol=lf`) or make the comparisons ignore CR;
 U's dependence on the renderer is a separate question. Left unfixed.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first on the owner's PC in a
+fresh clone of the branch, made with Git for Windows' system
+`core.autocrlf=true` (306 files written CRLF): on an unchanged tree Q failed
+with "every entry is equal; the header or the formatting differs" and P with
+"every scenario is equal; the header or the formatting differs". A
+`.gitattributes` (`* text=auto eol=lf`, binaries marked) now makes every
+checkout LF whatever the machine's git says; the one file stored CRLF in the
+index (`scripts/probe-offline.mjs`) was renormalized in the same commit. A
+fresh clone with the same system setting then wrote every text file LF, and
+Q and P both passed there, identical to their records. An existing CRLF
+checkout keeps its files until they are written again; the file's header
+says how to convert one. U's part is 98.
 
 ## 93. The overrun check strips apparatus from sharḥ prose (2026-11-26, by reading)
 

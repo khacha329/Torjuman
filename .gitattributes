@@ -1,0 +1,21 @@
+# Line endings: LF in every checkout, whatever the machine's git says.
+#
+# Git for Windows sets `core.autocrlf=true` in its system gitconfig, so a fresh
+# clone on the owner's PC wrote every text file with CRLF — the records the
+# checks compare against among them — while the checks write LF. Check Q then
+# failed on an unchanged tree ("every entry is equal; the header or the
+# formatting differs"), and P and U on the same ground (FOUND_ISSUES 92). The
+# repository had no .gitattributes; this makes LF the rule here, not each
+# clone's setting.
+#
+# An existing Windows checkout keeps the CRLF files it has until they are
+# written again. To convert one now, with nothing uncommitted in it:
+#   git rm -r --cached -q .
+#   git reset --hard
+* text=auto eol=lf
+
+# Binary, so never converted (text=auto would find most of them anyway).
+*.png binary
+*.woff2 binary
+*.bin binary
+*.gz binary
