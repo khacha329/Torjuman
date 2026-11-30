@@ -3792,6 +3792,9 @@ one segment, and a pass more for every quotation that finds nothing.
 
 ## 127. Tirmidhī's file runs seventy ahead of the printed numbers, and a short quotation is looked for only ten either side (2026-11-28, measured)
 
+**Fixed by 135** (2026-11-30): Tirmidhī's window is the one measured below,
+and Muslim's is drawn where its number lands in the file.
+
 Found with 124. **Recorded, not fixed: it needs the owner's answer.** Only
 Bukhārī has a wider window (`citedNumberWindow` in `retrieval/hadithJson.ts`,
 whose comment gives the reason: only its drift was measured; the owner's
@@ -4441,3 +4444,112 @@ Recorded, not fixed (LANES rule 1).
   English unmarked before enrichment. Both are older than 133; the owner's
   "Never present model text for scripture without that marking" reaches them,
   and neither is changed here.
+
+## 135. A cited number is compared in a numbering the file does not have (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "135." on `claude/hadith-numbering`). The
+owner's order, item 1: "For each of the ten collections, check how the file
+numbers ḥadīth against how books cite them … Where they don't line up, don't
+search by number: search the whole collection by text with the existing text
+index (#25), and treat the cited number only as a tiebreaker. Report, per
+collection, whether its numbers can be trusted." His case: «أخبرني عن
+الإسلام», cited «Ṣaḥīḥ Muslim 8», ended «no ḥadīth of the imported Ṣaḥīḥ
+Muslim near number 8 contains these words».
+
+**What the file's number is.** `readHadithJson` numbers each file 1…N in
+chapter order, each chapter in `idInBook` order (`number`). In every one of
+the owner's ten files `idInBook` is unique over the whole file and runs in
+file order (it does not restart per chapter, as the order's diagnosis
+supposed); it differs from `number` only where a file lists its chapter 0
+last (Riyāḍ, Muslim, Ibn Mājah, ad-Dārimī), which the importer puts first.
+Every row also carries `id`, sunnah.com's running id across all books. No
+file carries the number books cite. Ḥadīth Jibrīl is Muslim's chapter 1,
+`idInBook` 1, and `number` 92 (the introduction's 91 entries come first).
+
+**How books cite them, measured** (local-data/results/hadith-numbering.md
+has the rows): the book's own numbers where a book in local-data/ prints
+them, and the model's citations on the owner's 193 stored cards and the
+comparison's 181 Gemini cards, each confirmed by finding the quoted words in
+the file. Book 9260 prints its Riyāḍ numbers and no number of the nine books
+(its takhrīj is «رواه مسلم», «متفق عليه»), so the other books' numbers came
+from al-Minhāj (1711, ʿAbd al-Bāqī's numbers in brackets) and Fatḥ al-Bārī
+(1673, 45 numbered ḥadīth).
+
+| collection | file | books cite | the file against the citation | lines up | evidence |
+| --- | --- | --- | --- | --- | --- |
+| Riyāḍ | 1,896 in book order | the printed number | 0 for 1,271, −1 for 322, +1…+10 for 7 | yes | 1,600 of 9260's 1,654 numbers confirmed by their matn; 43 card citations |
+| the Forty | 42 | 1–42 | 0 | yes | 1 card citation; 42 = 42 |
+| Abū Dāwūd | 5,276 | 5,274 printed | +1 or +2 | yes | 7 card citations |
+| an-Nasāʾī | 5,768 | 5,758 | +2 | yes (inferred from one) | 1 card citation |
+| Ibn Mājah | 4,345 | 4,341 | +2 | yes (inferred from one) | 1 card citation |
+| Bukhārī | 7,277 | Fatḥ al-Bārī's 7,563 | −15 at 627 … −163 at 3786 … −287 at 7558 | no | 40 of Fatḥ al-Bārī's 45; 30 card citations |
+| Muslim | 7,459 (every chain an entry) | ʿAbd al-Bāqī's 3,033 | about 2.5 × the number, introduction first (8 → 92, 2680 → 6740) | no | 1,631 of al-Minhāj's 2,255; 38 card citations |
+| Tirmidhī | 4,053 | 3,956 | 0 at 96, +16 at 1421, +70 at 2396–2621 | no | 8 card citations |
+| Mālik | 1,985 | not measured | — | not known | none |
+| Aḥmad | 1,374 (the translated part) | the Musnad's ~27,000 | — | no (counts) | none |
+
+**The fix.** Per collection, `numbersLineUp` records the table's verdict.
+Where the numbers do not line up but the relation was measured
+(`numberBreaksTies`: Bukhārī, Muslim, Tirmidhī), the cited number is used
+only where it lands in the file, and only to break a tie:
+
+- `citedWindowFor(slug, cited)`: Bukhārī's window as before (300 behind, 10
+  ahead); Tirmidhī's 10 behind, 100 ahead (127's); Muslim's 75 either side
+  of a line through thirteen measured pairs (`citedPositions`: the median of
+  al-Minhāj's confirmed numbers in each stretch of 250; 95 % of them lie
+  within 42 of the line, and the cards' 25 within 33 but one).
+- A short quotation (`chooseShortQuote`, `tiebreak`): the whole collection
+  is read as before; where the words are in more than one family and exactly
+  one has a member in the window, that one is chosen and marked `tiebroken`,
+  with the nearest member of each other family as `rivals`.
+- The text search (`NumberHint.window`, `TextMatchResult.tiebroken`): where
+  contending families are within the ambiguity margin and exactly one has a
+  member in a cited number's window, it is chosen, `tiebroken`, never
+  `confident`, and the others are its alternatives.
+- On a card a broken tie is offered to pick from, the chosen and the nearest
+  other (`HADITH_TIE_CHOICES`, 2), part or whole: nothing is opened on the
+  strength of a number. A single family in the window is found as before.
+- Only the card path is given the tiebreak. The sheet and on-device search
+  get the new windows, not the tiebreak. For collections whose numbers line
+  up, the owner's earlier answer stands: the number never chooses between
+  two (Q3 of `docs/plans/hadith-short-quote.md`). Mālik and Aḥmad are as
+  they were. `findLocalHadith`'s ±10 number check is unchanged (it compares
+  text at the cited number, and for Muslim finds nothing there; the text
+  search before it has already searched the whole collection).
+
+**Measured, the owner's cards** (each stored card's ḥadīth segments through
+`enrichSegments` again, no provider call; local-data/results/hadith-numbering.md):
+
+| | segments | "Translation unavailable" before | newly identified | of which: the toggle / two to pick from | newly English inline |
+| --- | --- | --- | --- | --- | --- |
+| stored cards (193; 181 of book 9260) | 210 | 100 | 9 | 4 / 5 | 0 |
+| the comparison's Gemini cards (181) | 147 | 87 | 12 | 2 / 10 | 0 |
+
+All 21 were read against the entries offered: in every one the ḥadīth chosen
+first holds the quoted words and is the cited ḥadīth (Muslim 223 twice, 1637, 1742,
+1843; Tirmidhī 2621; Bukhārī 304, 1296 twice, 2810, 3043, 3150, 3477 three
+times, 3792, 6048, 2416 with Muslim 138; Tirmidhī 96 with Riyāḍ 19; Riyāḍ 21,
+1290), and the second offered is the same ḥadīth in another wording or
+collection (Riyāḍ's copy beside Bukhārī's, mostly) or another ḥadīth holding
+the same words. **Newly wrong: 0.** Book 9260's numbered matn blocks, searched
+as 125 searched them (6,247 searches): no change, as none cites a number of
+these three collections. The owner's case A: Muslim 8 now lands among the
+file's 17–167 (item 2, FOUND_ISSUES 136, has the card).
+
+**The checks.** H, 345 expectations (330 before): the verdicts and windows
+per collection; three words cited as Muslim 8 found in the file's 92, and
+cited as Tirmidhī 300 in its 370; a tie broken in the pure rule, refused
+without the tiebreak and where neither family is in the window; on the card
+the two offered, nothing opened; the sheet's search still ambiguous; Riyāḍ's
+tie still refused; ten words two Bukhārī ḥadīth share, cited 700, offered
+500 then 740, and cited 300, still ambiguous. S4's ambiguity case now puts
+both ḥadīth in the window, and its old shape (one in it) is a 135 case.
+Against the parent's four `src/retrieval` files (with a stub of
+`numberBreaksTies` appended), 11 of the new expectations fail (334/345). V
+1206/1206, P and Q identical to their records, unchanged.
+
+**Not verified.** The tablet: the picker is 125's, drawn on more segments
+now. Muslim's line between 116 and 626 rests on no pair (al-Minhāj's export
+holds three numbers there); a citation there is looked for along the line.
+Mālik: no citation of it on the owner's data, so not measured. Whether
+Tirmidhī's gap keeps under 100 past 2621 is inferred from the counts.

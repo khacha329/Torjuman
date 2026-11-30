@@ -2,7 +2,7 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithJsonEntry, QulEntry } from '../types';
 import { letterFold } from '../lib/arabic';
 import { delay } from '../lib/delay';
-import { BOOK_NUMBER, SHORT_QUOTE_MAX_RAW_WORDS, SHORT_QUOTE_WORDS, citedWindowFor } from './hadithJson';
+import { BOOK_NUMBER, SHORT_QUOTE_MAX_RAW_WORDS, SHORT_QUOTE_WORDS, citedWindowFor, numberBreaksTies } from './hadithJson';
 import { MAX_POSTINGS, MIN_RUN_WORDS, QUOTED_IN_PART_BELOW, foldForMatch, isnadEnd, sameFamily } from './hadithText';
 import { stripApparatus, stripTakhrij } from './sharh';
 
@@ -194,6 +194,15 @@ export type ShortQuoteChoice =
       family: number[];
       /** entry.number minus the cited number. */
       distance: number;
+      /**
+       * The phrase is in more than one family, and the cited number chose
+       * this one as the only family with a member in the window
+       * (FOUND_ISSUES 135, `numberBreaksTies`). `rivals` holds the member of
+       * each other family nearest the cited number. A tie broken by a number
+       * is not a proof: the card offers the two to pick from.
+       */
+      tiebroken?: true;
+      rivals?: HadithJsonEntry[];
     }
   | { status: 'ambiguous'; families: number }
   | { status: 'common'; entries: number }
@@ -210,11 +219,19 @@ export type ShortQuoteChoice =
  * member in the window is refused. Of the members in the window, the one
  * nearest the cited number is chosen, then the lowest number, as the text
  * search orders repetitions.
+ *
+ * With `tiebreak` (FOUND_ISSUES 135: a collection whose numbers do not line up
+ * with the file's, `numberBreaksTies`), two families are no longer ambiguous
+ * when exactly one of them has a member in the window: that one is chosen,
+ * marked `tiebroken`, with the others' nearest members as `rivals`. The
+ * owner's order of 2026-11-30: where the numbers do not line up, "treat the
+ * cited number only as a tiebreaker".
  */
 export function chooseShortQuote(
   hits: readonly HadithJsonEntry[],
   cited: number,
   window: { behind: number; ahead: number },
+  tiebreak = false,
 ): ShortQuoteChoice {
   if (hits.length === 0) return { status: 'none-near' };
   if (hits.length > MAX_POSTINGS) return { status: 'common', entries: hits.length };
@@ -227,11 +244,31 @@ export function chooseShortQuote(
     }
   }
   const families = new Set(hits.map((_, i) => root(i))).size;
-  if (families > 1) return { status: 'ambiguous', families };
+  const inWindow = (entry: HadithJsonEntry) => entry.number >= cited - window.behind && entry.number <= cited + window.ahead;
+  const byDistance = (a: HadithJsonEntry, b: HadithJsonEntry) =>
+    Math.abs(a.number - cited) - Math.abs(b.number - cited) || a.number - b.number;
+  if (families > 1) {
+    if (!tiebreak) return { status: 'ambiguous', families };
+    const placed = new Set(hits.map((entry, i) => (inWindow(entry) ? root(i) : -1)).filter((r) => r !== -1));
+    if (placed.size !== 1) return { status: 'ambiguous', families };
+    const [chosenRoot] = placed;
+    const members = hits.filter((_, i) => root(i) === chosenRoot);
+    const near = members.filter(inWindow).sort(byDistance);
+    const rivals = [...new Set(hits.map((_, i) => root(i)))]
+      .filter((r) => r !== chosenRoot)
+      .map((r) => hits.filter((_, i) => root(i) === r).sort(byDistance)[0])
+      .sort(byDistance);
+    return {
+      status: 'matched',
+      entry: near[0],
+      family: members.map((entry) => entry.number).sort((a, b) => a - b),
+      distance: near[0].number - cited,
+      tiebroken: true,
+      rivals,
+    };
+  }
 
-  const near = hits
-    .filter((entry) => entry.number >= cited - window.behind && entry.number <= cited + window.ahead)
-    .sort((a, b) => Math.abs(a.number - cited) - Math.abs(b.number - cited) || a.number - b.number);
+  const near = hits.filter(inWindow).sort(byDistance);
   if (near.length === 0) return { status: 'none-near' };
   return {
     status: 'matched',
@@ -287,6 +324,8 @@ export async function findShortQuote(
   collection: string,
   cited: number,
   text: string,
+  /** Let the cited number break a tie (`chooseShortQuote`); the card path only. */
+  options: { tiebreak?: boolean } = {},
 ): Promise<ShortQuoteSearch> {
   const started = performance.now();
   const resources = await storage.listQulResources();
@@ -305,7 +344,7 @@ export async function findShortQuote(
   const holds = (row: QulEntry) =>
     row.value.t === 'hadith-json' && containsShortQuote(foldEntry(row.value.arabic), phrase.words);
 
-  const window = citedWindowFor(collection);
+  const window = citedWindowFor(collection, cited);
   const near: string[] = [];
   for (let n = Math.max(1, cited - window.behind); n <= Math.min(resource.entryCount, cited + window.ahead); n++) {
     near.push(`${collection}:${n}`);
@@ -336,5 +375,5 @@ export async function findShortQuote(
       `${collection}: ${fullRows} of ${resource.entryCount} ḥadīth rows found; the short quotation was not searched. Re-import the file.`,
     );
   }
-  return done(chooseShortQuote(hits, cited, window), rowsRead);
+  return done(chooseShortQuote(hits, cited, window, options.tiebreak === true && numberBreaksTies(collection)), rowsRead);
 }

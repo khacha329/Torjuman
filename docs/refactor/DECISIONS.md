@@ -629,3 +629,34 @@ so he can object** (FOUND_ISSUES 125 has the measurements).
   not confident shows its English (46 of 1,428 such whole-block matches on the
   owner's sharḥ; none on his cards); the sheet a tap opens still shows the
   ḥadīth the search chose.
+
+## Decided for the ḥadīth numbering order, 2026-11-30
+
+The owner's order of 2026-11-30 (items 1, 2 and 4; item 3 is another
+session's). The rules below were decided by the session that implemented it,
+**on the owner's behalf, so he can object** (FOUND_ISSUES 135 onward has the
+measurements).
+
+- **Which numbers line up** (135). Measured on his books and cards: Riyāḍ,
+  the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah land within ten of their
+  ḥadīth in the file; Bukhārī, Muslim and Tirmidhī do not. Mālik and Aḥmad
+  have no evidence and are treated as not lining up, with no tiebreak: left
+  as they were. an-Nasāʾī's and Ibn Mājah's verdicts rest on one citation
+  each and the files' counts.
+- **"The cited number only as a tiebreaker"** (135) is read as: the number is
+  carried to where it lands in the file (Bukhārī's existing window, Tirmidhī
+  +100, Muslim along measured pairs ±75) and used there for two things only,
+  to refuse a family nowhere near it, as before, and to choose between
+  families the words fit equally when exactly one lies there. Not "accept any
+  family the words are unique to": measured for the short-quotation plan
+  (M2), a unique short phrase with no number is the wrong ḥadīth about as
+  often as the right one.
+- **A tie a number broke is offered, not opened** (135): the chosen and the
+  nearest other, two at most, to pick from (the owner's item 4 wording),
+  whole or part. Only on the card path; the sheet and on device keep the old
+  rule. Where numbers line up the earlier answer stands (the number never
+  chooses between two).
+- **Muslim's pairs are kept in the code** (135): thirteen pairs of numbers,
+  a printed ʿAbd al-Bāqī number and a file position, measured on the owner's
+  al-Minhāj. Numbers only, no text of either; the alternative, a scale
+  factor, misses by 104 at the median.

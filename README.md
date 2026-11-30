@@ -206,7 +206,9 @@ before):
   twice in Riyāḍ differs by a word every few words, which leaves too few
   four-word runs to agree, and a whole matn block of the sharḥ was refused
   as two ḥadīth. Contenders that are different ḥadīth sharing a sentence
-  stay ambiguous.
+  stay ambiguous. Since FOUND_ISSUES 135 a number cited in Bukhārī, Muslim or
+  Tirmidhī may break such a tie on a card, and the card then offers the
+  ḥadīth to pick from (below, "Where a cited number lands in the file").
 - **Part of a ḥadīth carries no English.** A verified English is of a whole
   ḥadīth. A card segment that holds only part of one shows the book's words,
   the reference, and a note naming the ḥadīth: «Part of Riyāḍ aṣ-Ṣāliḥīn 60.
@@ -335,6 +337,27 @@ nothing near the number, a different ḥadīth at it) instead of only asking
 for a sunnah.com key, which it mentions only where a key would make a
 request. `npm run measure:short-quote` re-measures the rule on the owner's
 PC; the plan is `docs/plans/hadith-short-quote.md`.
+
+**Where a cited number lands in the file** (FOUND_ISSUES 135, the owner's
+order of 2026-11-30). Measured per collection on the owner's books and cards:
+the numbers of Riyāḍ, the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah land
+within ten of the same ḥadīth in the file (`numbersLineUp`); Bukhārī's,
+Muslim's and Tirmidhī's do not, and none of those files carries the number
+books cite. Bukhārī's file runs behind by up to 287 (Fatḥ al-Bārī's printed
+numbers), Tirmidhī's ahead by up to 70 (the cards' citations), and Muslim's
+is sunnah.com's list of every chain as its own entry, about two and a half
+per printed number, its introduction first: Ḥadīth Jibrīl, Muslim 8, is the
+file's 92. For those three the window is drawn where the number lands:
+Bukhārī's as above, Tirmidhī's 10 below to 100 above, Muslim's 75 either side
+of a line through pairs measured on al-Minhāj, Nawawī's sharḥ, which prints
+ʿAbd al-Bāqī's numbers (`citedPositions`; numbers only). And there the
+number is only a tiebreaker: on a card, where the words are in more than one
+ḥadīth and exactly one of them lies in that window, the card offers that one
+and the nearest other to pick from (`tiebroken`), for a short quotation and
+for the text search alike, and opens neither. For the collections whose
+numbers line up the rule above stands (the number never chooses), and so
+does the sheet's and on-device search, which is not given the tiebreak.
+Mālik's and Aḥmad's numbers were never measured, and are left as they were.
 
 ### Dependencies beyond the spec's list
 

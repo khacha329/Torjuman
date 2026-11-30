@@ -101,8 +101,48 @@ export interface HadithJsonCollection {
    * window never chooses between two ḥadīth: the phrase must already lie in
    * one family of the whole collection, and the number only refuses that
    * family when it lies far from the citation.
+   *
+   * Tirmidhī's since FOUND_ISSUES 135: 10 behind, 100 ahead, the window 127
+   * measured. The file runs ahead of the printed numbers as it goes on (+0 at
+   * 96, +16 at 1421, +70 at each of 2396, 2403, 2516, 2518 and 2621, the
+   * owner's cards' citations confirmed by their words), and has 97 more
+   * entries than the 3,956 printed numbers, so the gap at the end is at most
+   * that (the end inferred from the counts, not measured).
    */
   citedNumberWindow?: { behind: number; ahead: number };
+  /**
+   * Where a cited number lands in this file, for a collection whose file
+   * follows no offset at all (FOUND_ISSUES 135): pairs of a printed number
+   * and the file's position for it, joined by straight lines, and how far
+   * either side of the line to look. Used in place of `citedNumberWindow`.
+   *
+   * Only Muslim has them. sunnah.com, which the file is scraped from, lists
+   * every chain of a ḥadīth as its own entry (8a, 8b, 8c …), so the file has
+   * 7,459 entries where ʿAbd al-Bāqī's numbering, which books cite, has 3,033,
+   * and its introduction comes first in the importer's order: Ḥadīth Jibrīl,
+   * Muslim 8, is the file's 92. The pairs are measured on the owner's copy of
+   * al-Minhāj (Nawawī's sharḥ, book 1711), which prints ʿAbd al-Bāqī's
+   * numbers in brackets: 1,631 of its 2,255 numbered ḥadīth were found in the
+   * file by the words the commentary quotes, and each pair here is the median
+   * of one stretch of 250 numbers. Against the line, 95 % of those 1,631 lie
+   * within 42 of it and 99 % within 143 (the 1 % is mostly the measurement's
+   * own misreadings, a quotation of another ḥadīth in the commentary); the
+   * owner's cards' 25 Muslim citations confirmed by their words lie within
+   * 33, one excepted (a citation 692 off, of another ḥadīth). So 75 either
+   * side. Numbers only: no text of the book or the file is here.
+   */
+  citedPositions?: { anchors: readonly (readonly [number, number])[]; band: number };
+  /**
+   * Whether a number as books cite it lands within NEIGHBOUR_WINDOW of the
+   * same ḥadīth in this file (FOUND_ISSUES 135, measured on the owner's
+   * books and cards; `citableNumbers` is the stricter question of whether the
+   * file's number may be printed as the citation). Where it does not, the
+   * cited number is never asked to find a ḥadīth by itself: the whole
+   * collection is searched by text, and the number, carried through
+   * `citedNumberWindow` or `citedPositions`, only breaks a tie between
+   * ḥadīth the words fit equally (the owner's order of 2026-11-30).
+   */
+  numbersLineUp: boolean;
 }
 
 export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
@@ -114,6 +154,9 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     fileName: 'riyad_assalihin.json',
     length: 1896,
     citableNumbers: true,
+    // Book 9260's 1,654 printed numbers: 1,600 confirmed by their matn within
+    // ten (1,271 at the number itself, 322 one below it, 7 one to ten above).
+    numbersLineUp: true,
   },
   {
     slug: 'nawawi40',
@@ -123,6 +166,8 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     fileName: 'nawawi40.json',
     length: 42,
     citableNumbers: true,
+    // 42 entries, the 42 the collection numbers; one card's citation, exact.
+    numbersLineUp: true,
   },
   {
     slug: 'bukhari',
@@ -134,6 +179,9 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     citableNumbers: false,
     sharhTitles: ['البخاري'],
     citedNumberWindow: { behind: 300, ahead: 10 },
+    // Fatḥ al-Bārī's (book 1673) numbered ḥadīth found by their text: 40 of
+    // 45, the file behind by 15 at 627, 75 at 2121, 163 at 3786, 287 at 7558.
+    numbersLineUp: false,
   },
   {
     slug: 'muslim',
@@ -145,6 +193,17 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     citableNumbers: false,
     // Not «مسلم» alone: it is in hundreds of titles that are not about this book.
     sharhTitles: ['صحيح مسلم', 'مسلم بن الحجاج'],
+    citedPositions: {
+      anchors: [
+        [8, 92], [116, 316], [626, 1421], [876, 2029], [1112, 2570], [1368, 3319], [1652, 4259],
+        // The last pair is the file's last entry for ʿAbd al-Bāqī's last
+        // number, from the counts (the introduction is first, so the book's
+        // last ḥadīth is the file's 7,459th), not measured.
+        [1875, 4812], [2119, 5506], [2378, 6096], [2613, 6583], [2873, 7133], [3033, 7459],
+      ],
+      band: 75,
+    },
+    numbersLineUp: false,
   },
   // The rest of the nine books, measured on 2026-11-22 with
   // `npm run measure:hadith-corpus`. Every file's `idInBook` is unique and
@@ -166,6 +225,9 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     length: 5276,
     citableNumbers: false,
     sharhTitles: ['أبي داود', 'أبى داود'],
+    // The owner's cards' citations confirmed by their words: 7 of 7 one or
+    // two above the cited number (3236, 3892, 4031, 4950, 4990, 5230).
+    numbersLineUp: true,
   },
   {
     slug: 'tirmidhi',
@@ -176,6 +238,8 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     length: 4053,
     citableNumbers: false,
     sharhTitles: ['الترمذي'],
+    citedNumberWindow: { behind: 10, ahead: 100 },
+    numbersLineUp: false,
   },
   {
     slug: 'nasai',
@@ -187,6 +251,9 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     citableNumbers: false,
     // «المجتبى» is the Sunan's own title (al-Mujtabā), which its commentaries name.
     sharhTitles: ['النسائي', 'المجتبى'],
+    // One card's citation, two above (157); the file has ten entries more
+    // than the 5,758 printed numbers, so the gap stays within ten (inferred).
+    numbersLineUp: true,
   },
   {
     slug: 'ibnmajah',
@@ -198,6 +265,9 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     citableNumbers: false,
     // `normalize` folds ة to ه, so «ابن ماجة» is covered too.
     sharhTitles: ['ابن ماجه'],
+    // One card's citation, two above (3803); four entries more than the
+    // 4,341 printed numbers (inferred).
+    numbersLineUp: true,
   },
   {
     slug: 'malik',
@@ -207,6 +277,9 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     fileName: 'malik.json',
     length: 1985,
     citableNumbers: false,
+    // No citation of it on the owner's books or cards, so not measured, and
+    // not treated as lining up.
+    numbersLineUp: false,
   },
   {
     // Only 1,374 ḥadīth: the part of the Musnad sunnah.com has translated, not
@@ -218,6 +291,7 @@ export const HADITH_JSON_COLLECTIONS: HadithJsonCollection[] = [
     fileName: 'ahmed.json',
     length: 1374,
     citableNumbers: false,
+    numbersLineUp: false,
   },
 ];
 
@@ -225,10 +299,52 @@ export function hadithJsonCollection(slug: string): HadithJsonCollection | undef
   return HADITH_JSON_COLLECTIONS.find((collection) => collection.slug === slug);
 }
 
-/** The window around a cited number where a short quotation's ḥadīth may lie. */
-export function citedWindowFor(slug: string): { behind: number; ahead: number } {
+/**
+ * The window around a cited number where a short quotation's ḥadīth may lie:
+ * from `behind` below the cited number to `ahead` above it. For a collection
+ * with `citedPositions` it is drawn around the file's position for that
+ * number, so either side can be negative: for Muslim 8 it is 32 to 152 above
+ * the cited 8 (`behind` −24, `ahead` 144). Without `cited` such a collection
+ * has the default ±NEIGHBOUR_WINDOW.
+ */
+export function citedWindowFor(slug: string, cited?: number): { behind: number; ahead: number } {
+  const collection = hadithJsonCollection(slug);
+  const positions = collection?.citedPositions;
+  if (positions && cited !== undefined) {
+    const at = Math.round(positionFor(positions.anchors, cited));
+    return { behind: cited - (at - positions.band), ahead: at + positions.band - cited };
+  }
+  return collection?.citedNumberWindow ?? { behind: NEIGHBOUR_WINDOW, ahead: NEIGHBOUR_WINDOW };
+}
+
+/** The file's position for a printed number, on the straight lines between the anchors. */
+function positionFor(anchors: readonly (readonly [number, number])[], cited: number): number {
+  const [first] = anchors;
+  if (cited <= first[0]) return first[1] - (first[0] - cited);
+  for (let i = 1; i < anchors.length; i++) {
+    const [x0, y0] = anchors[i - 1];
+    const [x1, y1] = anchors[i];
+    if (cited <= x1) return y0 + ((cited - x0) * (y1 - y0)) / (x1 - x0);
+  }
+  const last = anchors[anchors.length - 1];
+  return last[1] + (cited - last[0]);
+}
+
+/**
+ * Whether a cited number may break a tie between ḥadīth the words fit
+ * equally (FOUND_ISSUES 135): a collection whose numbers do not line up with
+ * the file's, but whose relation to them was measured (`citedNumberWindow`,
+ * `citedPositions`). Bukhārī, Muslim and Tirmidhī. Not Mālik or Aḥmad, whose
+ * relation nothing measured; and not a collection whose numbers line up,
+ * where the owner's earlier answer stands (Q3 of
+ * docs/plans/hadith-short-quote.md: the number never chooses between two).
+ */
+export function numberBreaksTies(slug: string): boolean {
+  const collection = hadithJsonCollection(slug);
   return (
-    hadithJsonCollection(slug)?.citedNumberWindow ?? { behind: NEIGHBOUR_WINDOW, ahead: NEIGHBOUR_WINDOW }
+    collection !== undefined &&
+    !collection.numbersLineUp &&
+    (collection.citedNumberWindow !== undefined || collection.citedPositions !== undefined)
   );
 }
 

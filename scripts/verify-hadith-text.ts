@@ -43,7 +43,7 @@ import {
   loadHadithIndexes,
   searchHadithText,
 } from '../src/retrieval/hadithTextIndex';
-import { agreement, agrees, citedWindowFor, sharhCollectionFor } from '../src/retrieval/hadithJson';
+import { agreement, agrees, citedWindowFor, numberBreaksTies, sharhCollectionFor } from '../src/retrieval/hadithJson';
 import {
   chooseShortQuote,
   containsShortQuote,
@@ -934,7 +934,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('S1: 11 ahead is not', choose(lone, 989).status === 'none-near');
   expect('S1: ±10 elsewhere: 240 behind is not near', choose(lone, 1240, citedWindowFor('muslim')).status === 'none-near');
   expect('S1: Bukhārī’s window is 300 behind and 10 ahead', bukhari.behind === 300 && bukhari.ahead === 10);
-  expect('S1: every other collection keeps ±10', citedWindowFor('muslim').behind === 10 && citedWindowFor('muslim').ahead === 10);
+  expect('S1: a collection with no window of its own keeps ±10 (Muslim, asked with no cited number)', citedWindowFor('muslim').behind === 10 && citedWindowFor('muslim').ahead === 10);
 
   const twoHadith = [withQuote(1000), withQuote(1100), ...others];
   const ambiguous = choose(twoHadith, 1240);
@@ -1209,10 +1209,26 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   put(row(1000, [...chain, ...words(20)]));
 
   const BUKHARI = 'Ṣaḥīḥ al-Bukhārī';
-  put(withQuote(100));
+  const at100 = withQuote(100);
+  put(at100);
+  // FOUND_ISSUES 135: Bukhārī's numbers do not line up with its file, so the
+  // cited number breaks the tie: 900 lies where 1000 lands (300 behind to 10
+  // ahead), 100 does not. Until 135 this card was the ambiguity note below.
+  const tiedCard = await card('bukhari:1000');
+  expect(
+    '135: in two ḥadīth, one where the cited number lands: offered to pick from, that one first, nothing opened',
+    tiedCard.english === '' && tiedCard.wholeHadith === undefined && tiedCard.partOf === HADITH_UNCERTAIN_NAME &&
+      tiedCard.hadithChoices?.map((choice) => choice.position).join() === '900,100',
+    tiedCard,
+  );
+  // The second ḥadīth moved where 1000 lands too: the tie stands. The row at
+  // 950 is put back afterwards, so no later case sees a change.
+  const was950 = store.get('qul-short|bukhari:950')!;
+  put(row(100, [...chain, ...words(20)]));
+  put({ ...at100, number: 950 });
   const ambiguousCard = await card('bukhari:1000');
   expect(
-    'S4: in two ḥadīth and not at the cited number: no English, the ambiguity note and the key sentence',
+    'S4: in two ḥadīth, both where the cited number lands, and not at it: no English, the ambiguity note and the key sentence',
     ambiguousCard.english === '' && ambiguousCard.note === joinNotesForCheck(hadithShortAmbiguousNote(BUKHARI), HADITH_KEY_WOULD_HELP),
     ambiguousCard,
   );
@@ -1222,7 +1238,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     alsoMuslim.english === '' && alsoMuslim.note === ambiguousCard.note,
     alsoMuslim,
   );
-  put(row(100, [...chain, ...words(20)]));
+  store.set('qul-short|bukhari:950', was950);
 
   // Only the short search's full read fails: the old number path reads the
   // same store, and a store that fails every read was never survivable.
@@ -2305,6 +2321,143 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const untouched = strip(`عَنْ ${noCloser}`);
   const elapsed = performance.now() - startedAt;
   expect('75: a long vowelled text with no closer is searched quickly, and left whole', elapsed < 250 && untouched === `عَنْ ${noCloser}`, { elapsed });
+}
+
+// ------------- cited numbers that do not line up with the file (FOUND_ISSUES 135)
+//
+// The owner's order of 2026-11-30, item 1: for each collection, check how the
+// file numbers its ḥadīth against how books cite them, and where they do not
+// line up, search the whole collection by text and treat the cited number only
+// as a tiebreaker. His case: «أخبرني عن الإسلام» cited as Ṣaḥīḥ Muslim 8,
+// Ḥadīth Jibrīl, which is the file's 92 (its introduction comes first), so ten
+// either side of 8 never reached it. Synthetic entries under the real slugs,
+// so the measured relations are what is tested; the words are made up, from a
+// generator of this section's own, so no other section's words change.
+{
+  forgetLoadedIndexes();
+  const own = generator(20261130);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const chain = ['حدثنا', w(), 'عن', w(), 'قال', 'رسول', 'الله'];
+  const quote = ws(3);
+  const tie = ws(3);
+  const sentence = ws(10);
+  const sizes: Record<string, number> = { muslim: 460, tirmidhi: 420, riyadussalihin: 200, bukhari: 760 };
+  // Where the words are put, by collection and number: `quote` in one entry,
+  // `tie` in two different ones, `sentence` (ten words) in two different ones.
+  const put: Record<string, Record<number, string[]>> = {
+    muslim: { 92: quote, 95: tie, 400: tie },
+    tirmidhi: { 370: quote },
+    riyadussalihin: { 60: tie, 65: tie },
+    bukhari: { 500: sentence, 740: sentence },
+  };
+  const rows = new Map<string, QulEntry>();
+  const resources: QulResource[] = Object.keys(sizes).map((collection) => ({
+    id: `qul-135-${collection}`, kind: 'hadith-json', name: collection, fileName: `${collection}.json`, byteSize: 0,
+    entryCount: sizes[collection], format: 'json', importedAt: 1, collection,
+  }));
+  for (const resource of resources) {
+    const collection = resource.collection!;
+    for (let n = 1; n <= sizes[collection]; n++) {
+      const matn = ws(24);
+      if (put[collection][n]) matn.splice(8, 0, ...put[collection][n]);
+      rows.set(`${resource.id}|${collection}:${n}`, {
+        id: `${resource.id}|${collection}:${n}`, resourceId: resource.id, key: `${collection}:${n}`,
+        value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${collection} ${n}`, arabic: text([...chain, ...matn]) },
+      });
+    }
+  }
+  const storage = {
+    async listQulResources() { return resources; },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getHadith() { return undefined; },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: null as string | null,
+  };
+  const card = async (arabic: string, reference: string) =>
+    (await enrichSegments([{ type: 'hadith', arabic, english: '', reference }], deps))[0];
+
+  // Which collections' numbers line up, as measured, and where a number may break a tie.
+  expect(
+    '135: the numbers of Riyāḍ, the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah line up with their files; Bukhārī’s, Muslim’s and Tirmidhī’s do not, and break ties; Mālik’s and Aḥmad’s were never measured and do not',
+    ['riyadussalihin', 'nawawi40', 'abudawud', 'nasai', 'ibnmajah'].every((slug) => !numberBreaksTies(slug)) &&
+      ['bukhari', 'muslim', 'tirmidhi'].every(numberBreaksTies) && !numberBreaksTies('malik') && !numberBreaksTies('ahmad'),
+  );
+  const muslim8 = citedWindowFor('muslim', 8);
+  expect('135: Muslim 8 is looked for around the file’s 92, 75 either side', 8 - muslim8.behind === 17 && 8 + muslim8.ahead === 167, muslim8);
+  const muslim2680 = citedWindowFor('muslim', 2680);
+  expect('135: Muslim 2680 around the file’s 6,700s (a citation the owner’s cards confirm at 6,740)', 2680 - muslim2680.behind < 6740 && 2680 + muslim2680.ahead > 6740 && muslim2680.ahead + muslim2680.behind === 150, muslim2680);
+  expect('135: Tirmidhī’s window is 10 behind and 100 ahead (127)', citedWindowFor('tirmidhi').behind === 10 && citedWindowFor('tirmidhi').ahead === 100);
+
+  // The owner's case: a short quotation cited by Muslim's printed number.
+  const jibril = await card(text(quote), 'Ṣaḥīḥ Muslim 8');
+  expect(
+    '135: three words cited as Muslim 8 and in the file’s 92 only: found, a part of that ḥadīth, its English behind the toggle (it was "No ḥadīth … near number 8")',
+    jibril.english === '' && jibril.partOf === 'a ḥadīth of Ṣaḥīḥ Muslim' && jibril.wholeHadith?.english === 'english muslim 92' && jibril.hadithChoices === undefined,
+    jibril,
+  );
+  const tirmidhi = await card(text(quote), 'Jāmiʿ at-Tirmidhī 300');
+  expect(
+    '135: cited as Tirmidhī 300 and in the file’s 370 only (seventy ahead, as 127 measured): found',
+    tirmidhi.partOf === 'a ḥadīth of Jāmiʿ at-Tirmidhī' && tirmidhi.wholeHadith?.english === 'english tirmidhi 370',
+    tirmidhi,
+  );
+
+  // The tiebreaker: the words in two ḥadīth, one of them where the number lands.
+  const muslimRows = [...rows.values()].filter((row) => row.resourceId === 'qul-135-muslim' && row.value.t === 'hadith-json').map((row) => row.value as HadithJsonEntry);
+  const tieHits = muslimRows.filter((entry) => containsShortQuote(foldEntry(entry.arabic), tie));
+  const broken = chooseShortQuote(tieHits, 8, muslim8, true);
+  expect(
+    '135: two families, one in the window: the cited number breaks the tie, and says so',
+    broken.status === 'matched' && broken.entry.number === 95 && broken.tiebroken === true && broken.rivals?.[0]?.number === 400,
+    broken,
+  );
+  expect('135: …without the tiebreak, as before, ambiguous', chooseShortQuote(tieHits, 8, muslim8).status === 'ambiguous');
+  expect('135: …and with it, two families both outside the window stay ambiguous', chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250), true).status === 'ambiguous');
+  const tiedCard = await card(text(tie), 'Ṣaḥīḥ Muslim 8');
+  expect(
+    '135: on the card, a tie the number broke is offered to pick from, the chosen first, and nothing opened (it was "These few words occur in more than one ḥadīth")',
+    tiedCard.english === '' && tiedCard.wholeHadith === undefined && tiedCard.partOf === HADITH_UNCERTAIN_NAME &&
+      tiedCard.hadithChoices?.map((choice) => choice.position).join() === '95,400',
+    tiedCard,
+  );
+  const tieSearch = await findShortQuote(storage, 'muslim', 8, text(tie));
+  expect('135: the sheet’s and the device’s search is not given the tiebreak: still ambiguous there', tieSearch.result.status === 'ambiguous', tieSearch.result);
+  const riyadTie = await card(text(tie), 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect(
+    '135: in Riyāḍ, whose numbers line up, the number still never chooses between two (Q3 stands)',
+    riyadTie.hadithChoices === undefined && riyadTie.partOf === undefined && (riyadTie.note ?? '').includes(hadithShortAmbiguousNote('Riyāḍ aṣ-Ṣāliḥīn')),
+    riyadTie,
+  );
+
+  // The text search: ten words two different ḥadīth of Bukhārī share.
+  const sharedCard = await card(text(sentence), 'Ṣaḥīḥ al-Bukhārī 700');
+  expect(
+    '135: ten words two Bukhārī ḥadīth share, cited 700: the one where 700 lands (500; the file runs behind) is offered first, the other beside it',
+    sharedCard.english === '' && sharedCard.partOf === HADITH_UNCERTAIN_NAME && sharedCard.wholeHadith === undefined &&
+      sharedCard.hadithChoices?.map((choice) => choice.position).join() === '500,740',
+    sharedCard,
+  );
+  const farCard = await card(text(sentence), 'Ṣaḥīḥ al-Bukhārī 300');
+  expect(
+    '135: …cited 300, where neither lands: still "matches more than one ḥadīth"',
+    farCard.hadithChoices === undefined && (farCard.note ?? '').includes('matches more than one ḥadīth'),
+    farCard,
+  );
+  forgetLoadedIndexes();
 }
 
 // ------------------------------------------------------------------- summary

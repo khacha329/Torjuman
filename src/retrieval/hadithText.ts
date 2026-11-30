@@ -451,6 +451,15 @@ export interface NumberHint {
    * 2026-11-22 (review of 78a5be2).
    */
   inDatasetNumbering: boolean;
+  /**
+   * Where the cited number lands in the file, for a collection whose numbers
+   * do not line up with it but whose relation was measured (FOUND_ISSUES 135,
+   * `numberBreaksTies` and `citedWindowFor` in hadithJson.ts): the file's
+   * positions from `from` to `to`. When the words fit more than one ḥadīth
+   * equally and exactly one of them has a member there, that one is chosen,
+   * `tiebroken` and never `confident`. Absent, the hint only orders copies.
+   */
+  window?: { from: number; to: number };
 }
 
 export interface TextMatchOptions {
@@ -553,6 +562,12 @@ export interface TextMatchResult {
    * candidate the reader may pick.
    */
   alternatives: TextCandidate[];
+  /**
+   * The words fit more than one ḥadīth equally and a cited number's `window`
+   * chose this one (FOUND_ISSUES 135). Never confident: the card offers the
+   * chosen and the others to pick from.
+   */
+  tiebroken: boolean;
 }
 
 interface Posting {
@@ -907,6 +922,7 @@ function noMatch(): TextMatchResult {
     stripped: false,
     confident: false,
     alternatives: [],
+    tiebroken: false,
   };
 }
 
@@ -1016,6 +1032,7 @@ function matchPass(
   );
 
   let chosenFamily: TextCandidate[] | null = top;
+  let tiebroken = false;
   if (contending.length > 1) {
     // The one exception (header): number plus text, as `chooseCandidate` proves
     // it — and only for a number in the dataset's own numbering.
@@ -1031,6 +1048,27 @@ function matchPass(
       }),
     );
     chosenFamily = proved.length === 1 ? proved[0] : null;
+    if (!chosenFamily) {
+      // FOUND_ISSUES 135: a number cited in a collection whose numbers do not
+      // line up with the file's breaks the tie when exactly one contending
+      // ḥadīth has a member where that number lands in the file. A tie
+      // broken so is offered with the others, not stood behind.
+      const placed = contending.filter((family) =>
+        family.some((member) =>
+          (options.hints ?? []).some(
+            (hint) =>
+              hint.collection === member.collection &&
+              hint.window !== undefined &&
+              member.number >= hint.window.from &&
+              member.number <= hint.window.to,
+          ),
+        ),
+      );
+      if (placed.length === 1) {
+        chosenFamily = placed[0];
+        tiebroken = true;
+      }
+    }
   }
 
   if (!chosenFamily) {
@@ -1053,7 +1091,11 @@ function matchPass(
 
   // FOUND_ISSUES 125: how far to trust the choice, and what else to offer.
   const close = (candidate: TextCandidate) => candidate.matchedWords >= chosen.matchedWords - CONFIDENT_MARGIN_WORDS;
-  const rivals = ordered.filter((family) => family !== chosenFamily && close(family[0])).map((family) => family[0]);
+  // The families a broken tie was broken between are rivals whatever their
+  // margin: the number chose among them, not the words.
+  const rivals = ordered
+    .filter((family) => family !== chosenFamily && (close(family[0]) || (tiebroken && contending.includes(family))))
+    .map((family) => family[0]);
   const alternatives = [...rivals];
   const offered = [chosen, ...rivals];
   for (const miss of [...nearMisses].sort(byPreference)) {
@@ -1073,7 +1115,8 @@ function matchPass(
     contenders: [],
     candidates,
     stripped: false,
-    confident: chosen.proofWords >= CONFIDENT_PROOF_WORDS && rivals.length === 0,
+    confident: !tiebroken && chosen.proofWords >= CONFIDENT_PROOF_WORDS && rivals.length === 0,
     alternatives,
+    tiebroken,
   };
 }

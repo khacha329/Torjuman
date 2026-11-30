@@ -13,6 +13,7 @@ import {
   HADITH_JSON_COLLECTIONS,
   hadithJsonCollection,
   NEIGHBOUR_WINDOW,
+  numberBreaksTies,
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
@@ -211,6 +212,13 @@ function partOfVerse(
 }
 
 /** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
+/**
+ * Most ḥadīth offered where a cited number broke a tie (FOUND_ISSUES 135):
+ * the one it chose and the nearest other. The owner's order of 2026-11-30,
+ * item 4: "offer the best one or two candidates for me to confirm".
+ */
+const HADITH_TIE_CHOICES = 2;
+
 const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
 const CHOICES_SHOWN = 'the quoted words with no English, and the candidates to pick from: not identified with confidence';
 const WHOLE_SHOWN = 'the ḥadīth’s English';
@@ -1011,11 +1019,19 @@ async function enrichHadithByText(
   const cited = new Set(references.map((ref) => ref.collection));
   const first = all.filter((slug) => slug === deps.hadithScope || cited.has(slug));
   const tiers = first.length > 0 && first.length < all.length ? [first, all] : [all];
-  const hints = references.map((ref) => ({
-    collection: ref.collection,
-    number: Number(ref.number),
-    inDatasetNumbering: hadithJsonCollection(ref.collection)?.citableNumbers ?? false,
-  }));
+  const hints = references.map((ref) => {
+    const number = Number(ref.number);
+    // Where the cited collection's numbers do not line up with the file's,
+    // the number may only break a tie, at the place it lands in the file
+    // (FOUND_ISSUES 135).
+    const window = numberBreaksTies(ref.collection) ? citedWindowFor(ref.collection, number) : undefined;
+    return {
+      collection: ref.collection,
+      number,
+      inDatasetNumbering: hadithJsonCollection(ref.collection)?.citableNumbers ?? false,
+      ...(window ? { window: { from: number - window.behind, to: number + window.ahead } } : {}),
+    };
+  });
 
   for (const tier of tiers) {
     const loaded = await loadHadithIndexes(deps.storage, tier, undefined, (collection, error) =>
@@ -1111,7 +1127,12 @@ async function enrichHadithByText(
     // only: a whole ḥadīth shows its English as before. Not confident, the
     // part offers the candidates instead of the whole ḥadīth's English.
     let choices: HadithChoice[] | null = null;
-    if (part && entry) {
+    if (result.tiebroken && entry) {
+      // FOUND_ISSUES 135: the words fit more than one ḥadīth and the cited
+      // number chose. Offered to pick from, part or whole: a number that only
+      // broke a tie does not open a ḥadīth's English by itself.
+      choices = hadithChoicesFor(result, result.entries).slice(0, HADITH_TIE_CHOICES);
+    } else if (part && entry) {
       const cited = await citedElsewhere(deps, references, segment.arabic, members, entry.arabic);
       if (!result.confident || cited) {
         choices = hadithChoicesFor(result, result.entries);
@@ -1193,7 +1214,7 @@ async function enrichHadithByShortQuote(
     const cited = Number(ref.number);
     let search: ShortQuoteSearch;
     try {
-      search = await findShortQuote(deps.storage, ref.collection, cited, segment.arabic);
+      search = await findShortQuote(deps.storage, ref.collection, cited, segment.arabic, { tiebreak: true });
     } catch (error) {
       recordRetrieval({
         kind: 'hadith',
@@ -1253,9 +1274,20 @@ async function enrichHadithByShortQuote(
     // none whose words a second family also holds, so today every match
     // passes; the test is kept so that a wider search cannot open a ḥadīth
     // found far from its citation behind "Show the full ḥadīth".
-    const window = citedWindowFor(ref.collection);
+    const window = citedWindowFor(ref.collection, cited);
     const confirmed = result.distance >= -window.behind && result.distance <= window.ahead;
-    const shortChoice = part && !confirmed ? hadithChoiceFor(ref.collection, result.entry, isnadEnd(foldForMatch(result.entry.arabic).words)) : null;
+    const choiceOf = (entry: typeof result.entry) =>
+      hadithChoiceFor(ref.collection, entry, isnadEnd(foldForMatch(entry.arabic).words));
+    // FOUND_ISSUES 135: the phrase is in more than one ḥadīth and the cited
+    // number chose (`tiebroken`): the chosen and the nearest other one are
+    // offered to pick from, part or whole.
+    const tieChoices = result.tiebroken
+      ? [result.entry, ...(result.rivals ?? [])]
+          .slice(0, HADITH_TIE_CHOICES)
+          .map(choiceOf)
+          .filter((choice): choice is HadithChoice => choice !== null)
+      : [];
+    const shortChoice = part && !confirmed ? choiceOf(result.entry) : null;
 
     recordRetrieval({
       kind: 'hadith',
@@ -1265,7 +1297,8 @@ async function enrichHadithByShortQuote(
       detail: [
         ['matched', `${ref.collection} position ${result.entry.number}`],
         ['distance from the cited number', String(result.distance)],
-        ['shown', shortChoice ? CHOICES_SHOWN : part ? PART_SHOWN : WHOLE_SHOWN],
+        ['shown', tieChoices.length > 0 || shortChoice ? CHOICES_SHOWN : part ? PART_SHOWN : WHOLE_SHOWN],
+        ['tie broken by the cited number', result.tiebroken ? (result.rivals ?? []).map((rival) => rival.number).join(', ') : 'no'],
         ['family', result.family.join(', ')],
         ['rows read', String(search.rowsRead)],
         ['ms', String(search.ms)],
@@ -1273,7 +1306,9 @@ async function enrichHadithByShortQuote(
       ],
     });
     return {
-      segment: shortChoice
+      segment: tieChoices.length > 0
+        ? uncertainPartOfHadith(segment, [segment.note], tieChoices)
+        : shortChoice
         ? uncertainPartOfHadith(segment, [segment.note], [shortChoice])
         : part
         ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number), english)
