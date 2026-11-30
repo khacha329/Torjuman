@@ -2733,7 +2733,7 @@ const { searchDorar } = await import('../src/retrieval/dorar');
   // ---- the two sides are written differently -----------------------------
   check('brackets are stripped', foldName('[عمر بن الخطاب]'), foldName('عمر بن الخطاب'));
   // FOUND_ISSUES 112: the feminine plural honorific leaves nothing behind,
-  // and «عنه» inside a longer word is not an honorific.
+  // and the other endings fold as before.
   check('«رضي الله عنهن» is removed whole', foldName('نساؤه رضي الله عنهن'), 'نساوه');
   check('the other endings fold as before', foldName('ابن عمر رضي الله عنهما'), 'بن عمر');
   expect(

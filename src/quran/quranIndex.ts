@@ -74,7 +74,7 @@ export const MIN_MATCH_WORDS = 4;
  */
 const ANCHOR_CHARS = 8;
 
-/** What follows a word's last letter in its fold (U+200F at an āyah's end). */
+/** What follows a word's last letter in its fold (U+200F, at the end of 820 āyāt). */
 const TRAILING_NON_LETTERS = /[^\u0621-\u064A]+$/;
 
 export class QuranIndex {
@@ -133,9 +133,9 @@ export class QuranIndex {
           if (bucket) bucket.push(position);
           else this.anchors.set(key, [position]);
         }
-        // A word ends after its last letter as well as after the fold: every
-        // āyah of the bundled muṣḥaf ends with an invisible U+200F, which the
-        // fold keeps, and a quotation ends on the letters, before it.
+        // A word ends after its last letter as well as after the fold: 820 āyāt
+        // of the bundled muṣḥaf end with an invisible U+200F after an open
+        // tanwīn, which the fold keeps, and a quotation ends on the letters.
         this.wordEnds[position + folded.replace(TRAILING_NON_LETTERS, '').length] = 1;
         position += folded.length;
         this.wordEnds[position] = 1;

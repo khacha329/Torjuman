@@ -125,8 +125,9 @@ const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
  * The muṣḥaf's own spelling of a seated hamza: the seat written as a letter
  * (yāʾ, wāw or alif maqṣūra) with the combining hamza after it, often a vowel
  * mark between. The bundled muṣḥaf (public/quran/uthmani.json) has no
- * precomposed ئ or ؤ at all; it writes every one of them this way, 642 times
- * in 558 āyāt. HAMZA_SEAT alone deleted the mark and kept the seat, while the
+ * precomposed ئ or ؤ at all; it writes every one of them this way: this
+ * pattern matches 1,613 times in 1,288 āyāt (642 times in 558 āyāt with the
+ * hamza directly after its seat, the count FOUND_ISSUES 129 first gave). HAMZA_SEAT alone deleted the mark and kept the seat, while the
  * sharḥ's ئ went whole, so «السرائر» folded to لسرر in the book and لسرير in
  * the muṣḥaf (86:9), and a quotation's run stopped at the word
  * (FOUND_ISSUES 129). Deleted with its seat, before HAMZA_SEAT and before ى

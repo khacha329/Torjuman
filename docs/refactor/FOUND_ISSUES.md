@@ -2391,6 +2391,12 @@ that carries «رضي الله عنهن» until the book is imported again; no s
 was looked for. `CLOSERS`' own «رضي الله عنه» is an anchor, not a fold, and
 is unchanged.
 
+Besides the name index, `foldName` builds narrator profile keys
+(`biography/itqan.ts`, `taqrib.ts`) and narrator entity references
+(`quran/detectEntities.ts`). Those are stored and keep the old fold until
+the book or the rijāl work is imported or detected again; only a name with
+«رضي الله عنهن» attached is affected. (Added after the batch's review.)
+
 ## 113. Claude's token limit leaves no room for its thinking (2026-11-27, measured)
 
 **Fixed 2026-11-28**, the limit and the retry; the effort is left as it was
@@ -4247,6 +4253,13 @@ above. Check V gains two cases beside Hūd 11:114's. **Stored entities do not
 change by themselves:** each book shows the new detection after Settings'
 Re-detect. No cache key, schema or stored text depends on the fold.
 
+The fold has other users besides detection, and they follow it for new
+cards: `mushafWords`, so 119's verse check (`retrieval/verseFit.ts`),
+`enrich.ts` and `modelWording.ts`. The decomposed seat as this fix deletes
+it, vowel marks between included, matches 1,613 times in 1,288 āyāt; the 642
+in 558 above count only a hamza directly after its seat. (Added after the
+batch's review.)
+
 ## 130. A quotation followed by its citation is detected one āyah too long (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while measuring 119–122. Recorded, not fixed; 120 keeps it off the
@@ -4278,9 +4291,10 @@ keeps, not from the whole run, so a letter its rounding drops no longer
 reaches the reference. And the run's end is first rounded down to a whole
 word of the muṣḥaf (`QuranIndex.wholeWordEnd`), as this entry proposed: «(آل
 عمران» folds to «ل», a whole word of the book, and needed it. A word ends
-both after its fold and after its last letter, because every āyah of the
-bundled muṣḥaf ends with an invisible U+200F that the fold keeps; without
-the second, every quotation ending on an āyah's last word lost that word.
+both after its fold and after its last letter, because 820 āyāt of the
+bundled muṣḥaf end with an invisible U+200F (after an open tanwīn) that the
+fold keeps; without the second, a quotation ending on one of those āyāt's
+last word lost that word.
 
 Measured with the same probe after the fix: the Ikhlāṣ example is
 112:1-112:2, «(آل عمران: ١٩٠)» after 3:190 is 3:190, ranges 53 → 31. Of the
