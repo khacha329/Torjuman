@@ -1670,12 +1670,27 @@ on as before, so the Library offers Resume import. The same probe then read
 'failed' and the error. A throw before the crawl's progress is set (an
 unknown book) is unchanged: there is no progress to correct.
 
-## 81. Adding a book while a catalog batch crawls never crawls it (2026-11-26, by reading)
+## 81. Adding a book while a catalog batch crawls never crawls it (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. While a catalog batch import is crawling,
 confirming a preview on Add book calls `crawler.start`, which returns at once
 (`if (this.running) return`). The new book is created but never crawled, and
 its panel says "Starting import…" for good. Pre-existing; left as is.
+
+**Fixed (fix batch 2, 2026-11-30).** Reproduced first with a probe on the
+dev server and an empty profile, shamela.ws answered in the browser from the
+owner's saved pages (`fixtures/`), later pages held so a crawl stays
+running, in the entry's order: the suggested library's batch started and
+left running, Add book → a preview, the batch's book then created and
+crawling, the preview's Import. The new book was created, its panel said
+"Starting import…", and none of its pages was ever asked for. Add book now
+follows the crawler: while another book is crawling, the preview's Import is
+disabled with a line saying so (which page of how many), and `confirm`
+refuses as well, so nothing is created; it comes back when that crawl
+finishes or is paused. The same probe then: Import disabled with the reason,
+no book created. Queuing the book to start after the running one instead is
+an option for the owner (DECISIONS, fix batch 2). The mirror case — a
+batch's next book started while a book added by hand is crawling — is 142.
 
 ## 82. Settings' work-backup description is still the short list (2026-11-26, by reading)
 
@@ -5132,3 +5147,17 @@ chosen: `providerFor` and `modelsFor` fall back to the default provider for
 any id that is not a cloud one. Pre-existing; with the switch off (the
 default) the profile runs on Gemini and both say so correctly. Left
 unfixed.
+
+## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading)
+
+Found while fixing 81, its mirror. `CatalogImportBatch` creates each book and
+then awaits `crawler.start(book.id)`, which returns at once if the crawler
+is busy — with a book added by hand in the gap between two of the batch's
+books, say, or one resumed from the Library. It then reads
+`crawler.current`, finds another book's progress there, and marks the row
+'done' (`finished.bookId === book.id` fails, so not 'partial'): a book
+reported imported, created, never crawled, its entities never built. The
+Library's Resume import and the crawl panel's Resume are no-ops in the same
+way while another book crawls. Not measured. Pre-existing. A fix could have
+the batch wait for the crawler to be free, or a crawl queue in `Crawler`
+(DECISIONS, fix batch 2, 81). Left unfixed.

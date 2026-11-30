@@ -793,3 +793,12 @@ says or needs the owner's decision, write it here, and carry on. Numbers are
   `chooseProvider`, as for any card). Choosing a model in the list does the
   same, on purpose. Alternatives: make a tap on the already-running card do
   nothing while parked, or ask first.
+- **81. A book added while another is importing — fixed by waiting;
+  queuing is the alternative.** Add book's Import is now disabled, with a
+  line saying which page of how many the other import is on, until that
+  crawl finishes or is paused; nothing is created meanwhile. Under a catalog
+  batch that can mean waiting the batch out (it pauses between books only for
+  a preview). The alternative is a queue in `Crawler`: Import accepted at
+  once, the book created and shown as waiting, crawled after the running
+  one — which would also cover 142 (a batch's book started while a hand-added
+  one crawls). Say if you want the queue.

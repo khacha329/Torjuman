@@ -75,7 +75,27 @@ export function ImportScreen() {
     }
   };
 
+  // Whether another book is crawling now (a catalog batch, say): the crawler
+  // runs one book at a time, and `start` returns at once while it is busy.
+  // Confirming a preview then created the book and never crawled it, and its
+  // panel said "Starting import…" for good (FOUND_ISSUES 81). So the preview's
+  // Import waits, with the reason, until that crawl stops, and nothing is
+  // created meanwhile. The same two conditions the listener above reads.
+  const [busy, setBusy] = useState<{ page: number; total: number } | null>(null);
+  useEffect(
+    () =>
+      crawler.subscribe((progress) =>
+        setBusy(
+          progress.status === 'running' && crawler.isRunning
+            ? { page: progress.currentPage, total: progress.totalPages }
+            : null,
+        ),
+      ),
+    [crawler],
+  );
+
   const confirm = async (preview: BookPreview) => {
+    if (crawler.isRunning) return;
     const book = await createBookFromPreview(storage, preview);
     setStage({ name: 'crawling', bookId: book.id });
     void crawler.start(book.id);
@@ -153,6 +173,7 @@ export function ImportScreen() {
           {stage.name === 'preview' && (
             <PreviewCard
               preview={stage.preview}
+              busy={busy}
               onCancel={() => setStage({ name: 'input' })}
               onConfirm={(confirmed) => void confirm(confirmed)}
             />
@@ -167,10 +188,13 @@ export function ImportScreen() {
 
 function PreviewCard({
   preview: initial,
+  busy,
   onConfirm,
   onCancel,
 }: {
   preview: BookPreview;
+  /** Another book's crawl under way, if one is (see `busy` in ImportScreen). */
+  busy: { page: number; total: number } | null;
   onConfirm: (preview: BookPreview) => void;
   onCancel: () => void;
 }) {
@@ -249,8 +273,15 @@ function PreviewCard({
         </p>
       </div>
 
+      {busy && (
+        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+          Another book is importing now (page {busy.page.toLocaleString()} of{' '}
+          {busy.total.toLocaleString()}). Books import one at a time, so this one can start when
+          that one finishes or is paused; this preview stays here until then.
+        </p>
+      )}
       <div className="flex gap-2">
-        <Button variant="primary" onClick={() => onConfirm(preview)}>
+        <Button variant="primary" onClick={() => onConfirm(preview)} disabled={busy !== null}>
           Import {preview.totalPages.toLocaleString()} pages
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
