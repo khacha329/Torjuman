@@ -168,6 +168,16 @@ function sharh(id: string, bookId: string): Row {
   };
 }
 
+/**
+ * A confirmed ḥadīth for a quoted passage (version 13), keyed as the caller
+ * keys it: `${bookId}|${blockId}|${quote}`.
+ */
+function confirmation(bookId: string, blockId: string, quote: string, name: string, position?: number): Row {
+  const row: Row = { key: `${bookId}|${blockId}|${quote}`, bookId, blockId, quote, name, confirmedAt: T0 };
+  if (position !== undefined) row.position = position;
+  return row;
+}
+
 function shareRecord(id: string, bookId: string, createdAt: number): Row {
   return {
     id, key: `share-key-${id}`, title: `مشاركة ${id}`, bookId, bookTitle: 'كتاب تجريبي',
@@ -183,7 +193,7 @@ const SETTINGS: Row = {
 };
 
 /**
- * One or two rows in each of the 26 stores — every store the whole-tablet
+ * One or two rows in each of the 27 stores — every store the whole-tablet
  * transfer moves, the backup reads, or an upgrade must keep. Keys are chosen
  * so key order differs from insertion order in the stores whose order a
  * method sorts.
@@ -261,6 +271,12 @@ export function syntheticRows(): Rows {
       { shamelaId: 990004, pinned: false, position: 1, folderId: 'folder-d1', updatedAt: T0 },
     ],
     libraryFolders: [{ id: 'folder-d1', name: 'مجلد تجريبي', collapsed: false, createdAt: T0 }],
+    // Version 13. One confirmation in each book; the one with a position is
+    // of a collection whose numbers are not citable.
+    hadithConfirmations: [
+      confirmation(B, `${B}:p1:0`, 'ترجمه رجل', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 412),
+      confirmation(A, `${A}:p1:1`, 'الطهاره شرط الصلاه', 'Riyāḍ aṣ-Ṣāliḥīn 580'),
+    ],
   };
 }
 
@@ -392,7 +408,7 @@ const ALL_STORES = Object.keys(syntheticRows());
 /** The stores a work backup carries (exportWork's fields, settings included). */
 const WORK_STORES = ['cards', 'explanationCards', 'sharhCards', 'marks', 'glossary', 'profiles', 'positions',
   'wordGlosses', 'quranVerses', 'hadiths', 'shareRecords', 'qulCompilations', 'bookPlacements', 'libraryFolders',
-  'settings'];
+  'hadithConfirmations', 'settings'];
 
 const phases: Record<string, Phase> = {
   // -------------------------------------------------- schema and upgrades
@@ -525,6 +541,9 @@ const phases: Record<string, Phase> = {
       ['listLibraryFolders', 'listLibraryFolders', () => s.listLibraryFolders()],
       ['putLibraryFolder', 'putLibraryFolder', () => s.putLibraryFolder(r('libraryFolders'))],
       ['deleteLibraryFolder', 'deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
+      ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
+      ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
+      ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['exportWork', 'exportWork', () => s.exportWork()],
       ['importWork', 'importWork', () => s.importWork({ cards: [] } as never)],
       ['schemaVersion', 'schemaVersion', () => s.schemaVersion],
@@ -894,6 +913,41 @@ const phases: Record<string, Phase> = {
     return record.result();
   },
 
+  /**
+   * The owner's confirmed ḥadīth per quoted passage (version 13): rows read by
+   * book through the index, a passage confirmed again (a different candidate,
+   * the same key) replacing its row, a confirmation withdrawn and a missing
+   * key's delete resolving, and the rows `deleteBook` takes with its book —
+   * the other book's kept.
+   */
+  async 'family-hadith-confirmations'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    const quote = 'انما الاعمال بالنيات';
+    await record.step('getHadithConfirmations A (empty)', () => s.getHadithConfirmations(A));
+    await record.step('putHadithConfirmation A p1:1', () =>
+      s.putHadithConfirmation(confirmation(A, `${A}:p1:1`, quote, 'Riyāḍ aṣ-Ṣāliḥīn 1') as never));
+    await record.step('putHadithConfirmation A p1:0 (a position, no citable number)', () =>
+      s.putHadithConfirmation(confirmation(A, `${A}:p1:0`, 'قل هو الله احد', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 2899) as never));
+    await record.step('putHadithConfirmation B p1:0 (the same words, another book)', () =>
+      s.putHadithConfirmation(confirmation(B, `${B}:p1:0`, quote, 'Ṣaḥīḥ al-Bukhārī 1') as never));
+    await record.step('getHadithConfirmations A (key order)', () => s.getHadithConfirmations(A));
+    await record.step('putHadithConfirmation A p1:1 again (another candidate replaces it)', () =>
+      s.putHadithConfirmation({ ...confirmation(A, `${A}:p1:1`, quote, 'Ṣaḥīḥ Muslim 1907'), confirmedAt: T0 + 5 } as never));
+    await record.step('getHadithConfirmations A', () => s.getHadithConfirmations(A));
+    await record.step('deleteHadithConfirmation A p1:0', () => s.deleteHadithConfirmation(`${A}|${A}:p1:0|قل هو الله احد`));
+    await record.step('deleteHadithConfirmation missing', () => s.deleteHadithConfirmation(`${A}|${A}:p9:9|لا شيء`));
+    await record.step('getHadithConfirmations A', () => s.getHadithConfirmations(A));
+    await record.step('getHadithConfirmations B', () => s.getHadithConfirmations(B));
+    await record.step('getHadithConfirmations missing book', () => s.getHadithConfirmations('shamela-999999'));
+    // Per book, as marks and cards are: deleting the book takes its rows.
+    await pageHelpers().put({ books: [book(A, 990001, 'كتاب المثال')] });
+    await record.step('deleteBook A', () => s.deleteBook(A));
+    await record.step('getHadithConfirmations A after deleteBook', () => s.getHadithConfirmations(A));
+    await record.step('getHadithConfirmations B after deleteBook A', () => s.getHadithConfirmations(B));
+    return record.result();
+  },
+
   /** The six raw calls the whole-tablet transfer makes, on their own. */
   async 'family-raw-store-io'() {
     const record = new Recorder();
@@ -996,6 +1050,8 @@ const phases: Record<string, Phase> = {
       delete bundle.bookPlacements;
       delete bundle.libraryFolders;
     }
+    // A backup written before version 13 has no ḥadīth confirmations.
+    if (input.dropHadithConfirmations) delete bundle.hadithConfirmations;
     if (input.extraReferencedBook) {
       (bundle.referencedBooks as unknown[]).push({ shamelaId: 990999, bookId: 'shamela-990999', title: 'كتاب غائب' });
     }
@@ -1064,6 +1120,8 @@ const phases: Record<string, Phase> = {
         positions: [{ bookId: A, blockOrder: 2, updatedAt: T0 }],
         // Its place in the library (version 12), which a replace must keep.
         bookPlacements: [{ shamelaId: 990001, pinned: true, position: 0, folderId: null, updatedAt: T0 }],
+        // A confirmed ḥadīth on its text (version 13): work, kept as cards are.
+        hadithConfirmations: [confirmation(A, `${A}:p1:0`, 'قل هو الله احد', 'Riyāḍ aṣ-Ṣāliḥīn 1')],
       });
       await record.snapshot('with the book');
       await run('importBookFile A, onConflict false', fileFrom(files[A].base64, `a.hashiya.gz`), false);
@@ -1215,6 +1273,8 @@ const phases: Record<string, Phase> = {
       ['putBookPlacements', () => s.putBookPlacements([{ shamelaId: 990005, pinned: true, position: 0, folderId: null, updatedAt: 1 }] as never)],
       ['putLibraryFolder', () => s.putLibraryFolder({ id: 'folder-share', name: 'x', collapsed: false, createdAt: 1 } as never)],
       ['deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
+      ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
+      ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['putReadingPosition', () => s.putReadingPosition({ bookId: 'shamela-990005', blockOrder: 0, updatedAt: 1 } as never)],
       ['putCrawlState', () => s.putCrawlState({ bookId: 'shamela-990005', status: 'idle', nextPage: 1, failedPages: [], updatedAt: 1 } as never)],
     ];
@@ -1253,6 +1313,8 @@ const phases: Record<string, Phase> = {
       ['bundle: getPage (no HTML travels)', () => s.getPage(A, 1)],
       ['bundle: listBookPlacements (none; the visitor has some)', () => s.listBookPlacements()],
       ['bundle: listLibraryFolders (none; the visitor has one)', () => s.listLibraryFolders()],
+      ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
+      ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
     ];
     for (const [label, call] of reads) await record.step(label, call);
     await record.step('schemaVersion (delegated)', () => s.schemaVersion);

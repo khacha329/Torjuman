@@ -1,6 +1,7 @@
-import type { HadithChoice, HadithJsonEntry } from '../types';
+import type { HadithChoice, HadithConfirmation, HadithJsonEntry, TranslatedSegment } from '../types';
 import { letterFold } from '../lib/arabic';
-import { composeEnglish, hadithJsonCollection } from './hadithJson';
+import { BOOK_NUMBER, composeEnglish, hadithJsonCollection } from './hadithJson';
+import { stripApparatus } from './sharh';
 import { foldForMatch, type TextCandidate, type TextMatchResult } from './hadithText';
 
 // ---------------------------------------------------------------------------
@@ -154,4 +155,67 @@ export function hadithChoicesFor(
     if (choice) out.push(choice);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// The owner's confirmation, kept per passage (FOUND_ISSUES 137).
+//
+// The owner's order of 2026-11-30, item 4: "When nothing is certain, offer the
+// best one or two candidates for me to confirm with a tap; store my
+// confirmation per passage." 125 kept a pick on its card only, lost when the
+// card was retranslated. A confirmation is keyed by the book, the block that
+// holds the quoted words, and those words folded (`HadithConfirmation.key`),
+// not by the card or the segment's offsets: the model writes the quotation
+// with its own brackets and spelling, and cuts its segments differently each
+// time, so offsets would differ between two cards over the same words, while
+// the folded words in the same block do not. A quotation of the same words
+// in another block is another passage and is not confirmed by this one.
+// ---------------------------------------------------------------------------
+
+/** Where a quotation is, as a confirmation is keyed; null when no one block holds all its words. */
+export function hadithPassageKey(
+  bookId: string,
+  blocks: readonly { id: string; text: string }[],
+  quotation: string,
+): { key: string; blockId: string; quote: string } | null {
+  const words = foldForMatch(stripApparatus(quotation.replace(BOOK_NUMBER, ''))).words;
+  if (words.length === 0) return null;
+  const quote = words.join(' ');
+  for (const block of blocks) {
+    if (` ${foldForMatch(block.text).words.join(' ')} `.includes(` ${quote} `)) {
+      return { key: `${bookId}|${block.id}|${quote}`, blockId: block.id, quote };
+    }
+  }
+  return null;
+}
+
+/** The index in `choices` a confirmation names (name and position alike), or -1. */
+export function confirmedChoice(choices: readonly HadithChoice[], row: Pick<HadithConfirmation, 'name' | 'position'>): number {
+  return choices.findIndex((choice) => choice.name === row.name && choice.position === row.position);
+}
+
+/**
+ * A card's segments with the owner's confirmations shown as its picks: each
+ * ḥadīth segment offering candidates, not picked on this card, whose passage
+ * has a confirmation naming one of them. Nothing is written: the card is
+ * shown so, and stored as it was. A pick made on the card itself wins.
+ */
+export function withHadithConfirmations<T extends TranslatedSegment>(
+  segments: readonly T[],
+  bookId: string,
+  blocks: readonly { id: string; text: string }[],
+  confirmations: ReadonlyMap<string, Pick<HadithConfirmation, 'name' | 'position'>>,
+): T[] {
+  if (confirmations.size === 0) return segments as T[];
+  let changed = false;
+  const out = segments.map((segment) => {
+    if (segment.type !== 'hadith' || !segment.hadithChoices?.length || segment.hadithPicked !== undefined) return segment;
+    const place = hadithPassageKey(bookId, blocks, segment.arabic);
+    const row = place ? confirmations.get(place.key) : undefined;
+    const index = row ? confirmedChoice(segment.hadithChoices, row) : -1;
+    if (index < 0) return segment;
+    changed = true;
+    return { ...segment, hadithPicked: index };
+  });
+  return changed ? out : (segments as T[]);
 }

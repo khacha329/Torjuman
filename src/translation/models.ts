@@ -65,6 +65,46 @@ export const GLOSS_MAX_TOKENS = 2000;
 export const GLOSS_OUTPUT_CONFIG: { effort: Effort } = { effort: 'low' };
 
 /**
+ * The verified excerpt of a part (FOUND_ISSUES 138): a model picks which
+ * numbered sentences of a ḥadīth's published English render the quoted
+ * Arabic, and answers with two integers. A small choice over a short
+ * request, so the cheapest Claude model, whenever a Claude key is set,
+ * whatever the card's provider (DECISIONS, "Decided for 138"). Measured on
+ * the owner's 73 live requests (FOUND_ISSUES 138): a median of 1,582 tokens
+ * in (at most 13,246) and 184 out, thinking included: 0.00034 USD each at
+ * `PRICES`, where Sonnet 5.5 would be about 0.005.
+ */
+export const ANTHROPIC_EXCERPT_MODEL = CLAUDE_HAIKU_5_5;
+
+// A choice of two numbers needs little thinking. Haiku 5.5 thinks by default
+// at `medium` (the claude-api skill, read 2026-11-30), and the skill's advice
+// for a short-output route is a lower effort rather than `disabled`, which it
+// says can make the model skip a tool call it needs.
+export const EXCERPT_OUTPUT_CONFIG: { effort: Effort } = { effort: 'low' };
+
+/** The answer itself: a tool call of three fields. */
+const EXCERPT_ANSWER_TOKENS = 256;
+
+/**
+ * max_tokens for the excerpt's request: its small answer and, on a model that
+ * thinks unasked, the room translation and Explain have (`withThinkingRoom`),
+ * since thinking counts against the limit (FOUND_ISSUES 113, 114). 16,256 on
+ * Haiku 5.5; billing is on what is generated, and a reply that ran away to
+ * the limit would cost 0.008 USD there.
+ */
+export function excerptMaxTokens(model: string): number {
+  return withThinkingRoom(EXCERPT_ANSWER_TOKENS, model);
+}
+
+/**
+ * Gemini's `maxOutputTokens` for the excerpt where no Claude key is set. The
+ * figure QUL compile sends (qul/compile.ts); not measured for this request,
+ * and not checked against Gemini's documentation of what its thinking
+ * models count in it. A reply cut off there shows no excerpt.
+ */
+export const GEMINI_EXCERPT_MAX_OUTPUT_TOKENS = 4000;
+
+/**
  * Explain runs on Claude even when the active profile is on Gemini, since it
  * relies on Anthropic's web-search tool. This is the model it uses then.
  */

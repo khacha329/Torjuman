@@ -2005,6 +2005,81 @@ values('values.fallbackChain', () => {
   };
 });
 
+// ------------------------------------------- the verified excerpt (138)
+//
+// FOUND_ISSUES 138: the request that asks which numbered sentences of a
+// part's ḥadīth's published English render the quoted Arabic. Haiku 5.5 with
+// a strict tool and tool_choice auto, effort low, one try (maxRetries 0);
+// Gemini, where no Claude key is set, with a responseSchema. Added at the end
+// of the call sites, so every earlier scenario's message ids are as recorded.
+// The ḥadīth is invented for this check, in B's shape: a narrator line, then
+// sentences, the quoted words in the long third one.
+
+const { excerptFor, EXCERPT_TOOL_NAME } = await import('../src/translation/hadithExcerpt');
+const EXCERPT_ENTRY = {
+  t: 'hadith-json' as const, number: 2, idInBook: 2, chapterId: 1, chapterEnglish: 'A test chapter',
+  narrator: 'A synthetic narrator (check Q) reported:',
+  text:
+    'We sat with a teacher in a test garden. A stranger came and asked him about the first matter. ' +
+    'He replied, "The first matter is that you say the test words, and that you keep the second rule; that you give the third gift." ' +
+    'The stranger said: "You have spoken truly." He replied, "Remember the test words always."',
+  arabic:
+    'عن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما',
+};
+const EXCERPT_QUOTE = '«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»';
+const excerpt = (providerId: 'anthropic' | 'gemini', entry = EXCERPT_ENTRY) => () =>
+  excerptFor(
+    { quotation: EXCERPT_QUOTE, collection: 'riyadussalihin', entry, name: 'Riyāḍ aṣ-Ṣāliḥīn 2' },
+    providerId === 'anthropic'
+      ? { providerId, model: models.ANTHROPIC_EXCERPT_MODEL, apiKey: ANTHROPIC_KEY }
+      : { providerId, model: GEMINI_MODEL, apiKey: GEMINI_KEY },
+  );
+const excerptTool = (input: Record<string, unknown>, stop = 'tool_use') =>
+  anthropicJson({
+    model: models.ANTHROPIC_EXCERPT_MODEL,
+    content: [
+      { type: 'thinking', thinking: '', signature: 'sig_q_excerpt' },
+      { type: 'tool_use', id: 'toolu_q_excerpt', name: EXCERPT_TOOL_NAME, input },
+    ],
+    stop,
+  });
+const excerptGemini = (text: string, finishReason = 'STOP'): Canned => ({
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason }],
+    usageMetadata: { promptTokenCount: 690, candidatesTokenCount: 18, totalTokenCount: 708 },
+  }),
+});
+
+// A good span: sentence 4 (counted from 1, as asked), the one holding the words.
+await scenario('excerpt.anthropic.chosen', [excerptTool({ found: true, first: 4, last: 4 })], excerpt('anthropic'));
+// The answer in text: only its two numbers are read.
+await scenario('excerpt.anthropic.text-fallback', [
+  anthropicJson({
+    model: models.ANTHROPIC_EXCERPT_MODEL,
+    content: [{ type: 'text', text: 'Sentence four: {"found": true, "first": 4, "last": 4}', citations: null }],
+    stop: 'end_turn',
+  }),
+], excerpt('anthropic'));
+// Sentences that are not where the quoted words are; numbers that are not
+// sentences; the whole English; found false; a refusal: nothing shown.
+await scenario('excerpt.anthropic.elsewhere', [excerptTool({ found: true, first: 2, last: 2 })], excerpt('anthropic'));
+await scenario('excerpt.anthropic.out-of-range', [excerptTool({ found: true, first: 9, last: 12 })], excerpt('anthropic'));
+await scenario('excerpt.anthropic.whole', [excerptTool({ found: true, first: 1, last: 6 })], excerpt('anthropic'));
+await scenario('excerpt.anthropic.not-found', [excerptTool({ found: false, first: 0, last: 0 })], excerpt('anthropic'));
+await scenario('excerpt.anthropic.refusal', [anthropicJson({ model: models.ANTHROPIC_EXCERPT_MODEL, content: [], stop: 'refusal' })], excerpt('anthropic'));
+// One try: a busy or failing service, or a refused key, ends it at once.
+await scenario('excerpt.anthropic.401', [anthropicError(401)], excerpt('anthropic'));
+await scenario('excerpt.anthropic.429', [anthropicError(429, RETRY_MS)], excerpt('anthropic'));
+await scenario('excerpt.anthropic.connection-failure', [CONNECTION_FAILURE], excerpt('anthropic'));
+// An English of one sentence after the narrator: nothing to choose, nothing sent.
+await scenario('excerpt.anthropic.one-sentence', [], excerpt('anthropic', { ...EXCERPT_ENTRY, text: 'One test sentence.' }));
+await scenario('excerpt.gemini.chosen', [excerptGemini('{"found": true, "first": 4, "last": 4}')], excerpt('gemini'));
+await scenario('excerpt.gemini.safety', [excerptGemini('', 'SAFETY')], excerpt('gemini'));
+await scenario('excerpt.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], excerpt('gemini'));
+await scenario('excerpt.gemini.not-json', [{ status: 200, headers: { 'content-type': 'text/html' }, body: '<html>login</html>' }], excerpt('gemini'));
+
 // --------------------------------------------------------- pure values
 
 // Every model ID models.ts names, in a fixed order, plus one it does not.

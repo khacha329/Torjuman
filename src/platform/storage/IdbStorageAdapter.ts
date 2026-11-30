@@ -12,6 +12,7 @@ import type {
   SharhCard,
   GlossaryEntry,
   Mark,
+  HadithConfirmation,
   HadithRecord,
   LibraryFolder,
   Page,
@@ -98,12 +99,14 @@ import {
   deleteCard,
   deleteExplanationCard,
   deleteGlossaryEntry,
+  deleteHadithConfirmation,
   deleteLibraryFolder,
   deleteMarks,
   deleteProfile,
   deleteShareRecord,
   deleteSharhCard,
   getCardByCacheKey,
+  getHadithConfirmations,
   getProfile,
   getReadingPosition,
   getSettings,
@@ -122,6 +125,7 @@ import {
   putCard,
   putExplanationCard,
   putGlossaryEntry,
+  putHadithConfirmation,
   putLibraryFolder,
   putMarks,
   putProfile,
@@ -552,6 +556,20 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async deleteLibraryFolder(id: string): Promise<void> {
     return deleteLibraryFolder(this.lazyHandle, id, Date.now());
+  }
+
+  // ---------------------------------------------- confirmed ḥadīth, per passage
+
+  async getHadithConfirmations(bookId: string): Promise<HadithConfirmation[]> {
+    return getHadithConfirmations(this.lazyHandle, bookId);
+  }
+
+  async putHadithConfirmation(row: HadithConfirmation): Promise<void> {
+    return putHadithConfirmation(this.lazyHandle, row);
+  }
+
+  async deleteHadithConfirmation(key: string): Promise<void> {
+    return deleteHadithConfirmation(this.lazyHandle, key);
   }
 
   // ------------------------------------------------------ device transfer

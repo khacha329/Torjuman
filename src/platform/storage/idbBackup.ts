@@ -39,6 +39,9 @@ const WORK_STORES = [
   // Absent on every earlier backup, which `write` handles.
   'bookPlacements',
   'libraryFolders',
+  // After them for the same reason: confirmed ḥadīth per passage, version 13.
+  // Absent on every earlier backup, which `write` handles.
+  'hadithConfirmations',
 ] as const;
 
 type WorkStore = (typeof WORK_STORES)[number];

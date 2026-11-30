@@ -1,4 +1,5 @@
-import type { Block, CardBase, PanelScope } from '../../types';
+import type { Block, CardBase, PanelScope, TranslatedSegment } from '../../types';
+import { excerptText } from '../../retrieval/excerptUnits';
 
 export type { PanelScope };
 
@@ -193,7 +194,9 @@ export function scopeContaining<T extends CardBase>(
 /**
  * Free-text filter over the source Arabic and the translated English.
  *
- * The English is each segment's own. The whole ḥadīth kept behind a part's
+ * The English is each segment's own, and a part's verified excerpt with its
+ * label (FOUND_ISSUES 138: shown inline, so found; the owner's decision 4).
+ * The whole ḥadīth kept behind a part's
  * "Show the full ḥadīth" toggle (`wholeHadith`), and the whole verse behind
  * "Show the full verse" (`wholeVerse`, FOUND_ISSUES 132), and the candidates'
  * English under a part whose ḥadīth is uncertain (`hadithChoices`,
@@ -211,8 +214,12 @@ export function filterCards<T extends CardBase & { sourceText?: string; segments
 
   return cards.filter((card) => {
     if (card.sourceText?.toLowerCase().includes(needle)) return true;
-    return (card.segments ?? []).some((segment) =>
-      segment.english.toLowerCase().includes(needle),
+    return (card.segments ?? []).some(
+      (segment) =>
+        segment.english.toLowerCase().includes(needle) ||
+        // A part's verified excerpt, shown inline under it (FOUND_ISSUES 138),
+        // with its label, as "Copy English" copies it.
+        excerptText(segment as TranslatedSegment).toLowerCase().includes(needle),
     );
   });
 }

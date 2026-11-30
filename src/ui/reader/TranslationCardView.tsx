@@ -10,7 +10,7 @@ import type {
   TranslationCard,
 } from '../../types';
 import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
-import { allProviders, badgeFor, providerFor, findModelOption } from '../../translation/providers/registry';
+import { allProviders, badgeFor, providerFor, findModelOption, modelLabel, providerIdForModel } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
 import { useReadOnly } from '../../app/readOnly';
@@ -19,6 +19,7 @@ import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVers
 import { isModelWritten } from '../../translation/glossaryPass';
 import { modelWordingLabel } from '../../retrieval/modelWording';
 import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from '../../retrieval/hadithChoices';
+import { excerptText, hadithExcerptChosenBy, hadithExcerptLabel, shownExcerpt } from '../../retrieval/excerptUnits';
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -86,9 +87,11 @@ export function TranslationCardView({
   // "Copy English" copies the card's own English. The whole ḥadīth behind a
   // part's toggle is not this card's rendering of the passage and is left
   // out, open or closed (FOUND_ISSUES 128), as the panel's filter leaves it
-  // out (`filterCards`).
+  // out (`filterCards`). A part's verified excerpt, which the card shows
+  // inline, is copied with its label, «Excerpt from …: …» (FOUND_ISSUES 138,
+  // the owner's decision 4), and found by the filter likewise.
   const englishText = card.segments
-    .map((segment) => segment.english)
+    .map((segment) => segment.english || excerptText(segment))
     .filter(Boolean)
     .join('\n\n');
 
@@ -1015,6 +1018,37 @@ function HadithChoices({
 }
 
 /**
+ * A part's verified excerpt (FOUND_ISSUES 138, the owner's order of
+ * 2026-11-30: "show it inline labelled "excerpt from <collection> <number>";
+ * the full ḥadīth stays behind the toggle"). Directly under the book's
+ * Arabic, where a whole ḥadīth's English stands, and in the same style: it is
+ * the published translation's own words, not the model's, so none of the
+ * italics and dashed lines that mark a model's wording of scripture (133).
+ * The label names the ḥadīth as the part note does (its number only where
+ * citable), the chip says whose English it is, and a quiet line says a model
+ * chose the sentences and wrote none of them. Nothing here is a control: the
+ * toggle under the note is unchanged.
+ */
+function HadithExcerptView({ label, english, model }: { label: string; english: string; model: string }) {
+  return (
+    <div className="mb-2" data-hadith-excerpt="">
+      <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
+        <span className="font-medium">
+          <BidiText>{label}</BidiText>
+        </span>
+        <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">{HADITH_JSON_ATTRIBUTION}</span>
+      </div>
+      <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
+        <BidiText>{english}</BidiText>
+      </p>
+      <p dir="ltr" className="ltr-isolate mt-1 text-[11px] text-muted italic">
+        {hadithExcerptChosenBy(modelLabel(providerIdForModel(model), model))}
+      </p>
+    </div>
+  );
+}
+
+/**
  * Which of a card's segments have their whole ḥadīth open ("Show the full
  * ḥadīth"), by segment index, and the tap that opens or closes one.
  */
@@ -1116,6 +1150,10 @@ function SegmentView({
   // wrote.
   const wordingLabelId = useId();
   const wording = wordingOf(segment);
+  // The verified excerpt (FOUND_ISSUES 138): the sentences of the ḥadīth's
+  // published English that render the quoted words, inline under them; for
+  // an uncertain part, the picked candidate's, once it has been fetched.
+  const excerpt = withheld ? shownExcerpt(picked === segment.hadithPicked ? segment : { ...segment, hadithPicked: picked }) : null;
 
   return (
     <div className={`rounded-md ${style.frame} ${style.frame ? 'px-3 py-2.5' : ''}`}>
@@ -1140,6 +1178,14 @@ function SegmentView({
         >
           {segment.arabic}
         </p>
+      )}
+
+      {excerpt && (
+        <HadithExcerptView
+          label={excerpt.picked && picked !== undefined ? `${hadithExcerptLabel(excerpt.name)}: ${hadithPickedLabel(pickedBy(picked))}` : hadithExcerptLabel(excerpt.name)}
+          english={excerpt.excerpt.english}
+          model={excerpt.excerpt.model}
+        />
       )}
 
       {withheld ? null : unavailable ? (

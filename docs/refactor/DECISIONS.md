@@ -629,3 +629,123 @@ so he can object** (FOUND_ISSUES 125 has the measurements).
   not confident shows its English (46 of 1,428 such whole-block matches on the
   owner's sharḥ; none on his cards); the sheet a tap opens still shows the
   ḥadīth the search chose.
+
+## Decided for the ḥadīth numbering order, 2026-11-30
+
+The owner's order of 2026-11-30 (items 1, 2 and 4; item 3 is another
+session's). The rules below were decided by the session that implemented it,
+**on the owner's behalf, so he can object** (FOUND_ISSUES 135 onward has the
+measurements).
+
+- **Which numbers line up** (135). Measured on his books and cards: Riyāḍ,
+  the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah land within ten of their
+  ḥadīth in the file; Bukhārī, Muslim and Tirmidhī do not. Mālik and Aḥmad
+  have no evidence and are treated as not lining up, with no tiebreak: left
+  as they were. an-Nasāʾī's and Ibn Mājah's verdicts rest on one citation
+  each and the files' counts.
+- **"The cited number only as a tiebreaker"** (135) is read as: the number is
+  carried to where it lands in the file (Bukhārī's existing window, Tirmidhī
+  +100, Muslim along measured pairs ±75) and used there for two things only,
+  to refuse a family nowhere near it, as before, and to choose between
+  families the words fit equally when exactly one lies there. Not "accept any
+  family the words are unique to": measured for the short-quotation plan
+  (M2), a unique short phrase with no number is the wrong ḥadīth about as
+  often as the right one.
+- **A tie a number broke is offered, not opened** (135): the chosen and the
+  nearest other, two at most, to pick from (the owner's item 4 wording),
+  whole or part. Only on the card path; the sheet and on device keep the old
+  rule. Where numbers line up the earlier answer stands (the number never
+  chooses between two).
+- **Muslim's pairs are kept in the code** (135): thirteen pairs of numbers,
+  a printed ʿAbd al-Bāqī number and a file position, measured on the owner's
+  al-Minhāj. Numbers only, no text of either; the alternative, a scale
+  factor, misses by 104 at the median.
+- **The card's and the passage's context** (136). "A neighbouring segment of
+  the same card or block" is read as: another ḥadīth segment of the same card
+  identified with confidence, and the numbered matn blocks the selection holds
+  or follows (the last before it, not stopped at «[الشرح]»). Only for books
+  whose numbers line up with their collection's file. A neighbour that is
+  only offered among candidates gives no context. Order: a ḥadīth in a
+  collection the segment cites, then the passage's, then the card's nearest.
+- **What "contains this quote" means** (136): the quotation's words, folded
+  as a short quotation is, consecutive in the ḥadīth's matn, at least three
+  words and twelve letters (the short quotation's floor), and two words not
+  the narrative formula nor «الله», «تعالى», «عن» and the like. Not "the
+  words in order with gaps": a three-word
+  phrase scattered through a long matn proves nothing. Context also settles a
+  part 125 offered among candidates (14 on the stored cards).
+- **What is offered** (137): two at most, each with an English, only where
+  the search had exactly two contenders, each matched on six words past the
+  narrative formula; a short quotation's two only where one lies where the
+  cited number lands. Never a ḥadīth's English until it is tapped, labelled
+  «your choice» as 125's picks are.
+- **The confirmation's key** (137): book id, the block that holds the quoted
+  words, and the words folded, not offsets (the model's segments and
+  brackets differ between two cards over the same words). Shown on every card
+  of the book whose segment offers the confirmed candidate; written onto no
+  card but the one tapped. Per book, in the work backup and the tablet
+  transfer; a shared chapter carries none.
+
+## Decided for 138, 2026-11-30
+
+The owner's order of 2026-11-30, item 3: "Verified excerpt for parts, as
+asked before: the model picks the sentence span of the verified English that
+matches the quoted Arabic; accept it only as a verbatim substring; show it
+inline labelled "excerpt from <collection> <number>"; the full ḥadīth stays
+behind the toggle. The model selects, never writes. Test on B." No earlier
+request for it was found (FOUND_ISSUES, DECISIONS, docs/plans, the harness's
+results), so his words here are the wording. Decided by the session that
+coordinates the work, **on the owner's behalf, so he can object**
+(FOUND_ISSUES 138 has the measurements):
+
+1. **Who chooses.** Claude Haiku 5.5 whenever a Claude key is set, whatever
+   the card's provider; otherwise the card's own Gemini model on its key;
+   nothing on device or offline.
+2. **Sentences.** The units are the English's sentences, as the owner wrote,
+   the narrator's line one of them; no cut at «;» or a comma. Measured in
+   phase 1 on the 67 confident parts of the stored cards, by where the
+   quoted words lie: a span of sentences was a median of 40 words, of
+   clauses 27; B's sentence is 54 words, the five pillars, for eleven quoted
+   words.
+3. **An uncertain part** (125, 137) asks nothing at translation; when the
+   reader picks or confirms a candidate, that candidate's excerpt is asked
+   for, checked the same way, and kept on that candidate on the card.
+4. **"Copy English" and the panel's filter** take the excerpt, with its
+   label «Excerpt from …: …». 128's rule for the whole ḥadīth behind the
+   toggle stands.
+5. **The excerpt's cost is the card's**: added to `costUsd`, priced by its own
+   model; the session counts each request under its provider.
+6. **The harness's live cases** are in `local-data/cases.json`, a new kind
+   `excerpt`.
+
+Decided by the implementing session, within those, so the owner can object:
+
+- **What "verbatim substring" means.** The model answers with two sentence
+  numbers; the excerpt is the app's slice of the stored English between
+  them, so it is a substring by construction, and is checked to be one all
+  the same. Nothing is normalised at the check: the stored English is
+  `composeEnglish`'s (white space collapsed to one space, ends trimmed, a
+  trailing « .» dropped when it was composed), and only the slice's own ends
+  are trimmed.
+- **The checks that keep a choice.** Not the whole English (the toggle shows
+  that), not the narrator's line alone, at most 2.5 English words per quoted
+  word plus its longest sentence (Riyāḍ's English has 1.49 words per Arabic
+  word at the median, 2.15 at the 95th centile), at least half a word per
+  quoted word (so a few sentences of a long quotation are not shown as all
+  of it), and within 0.15 of where the quoted words lie, by share of the
+  matn after its chain and of the English after the narrator's line, since
+  the dataset gives neither text sentence by sentence. The last two were set
+  from the live run (FOUND_ISSUES 138): a sentence beside the place, and a
+  chain of 44 words, put right sentences outside a narrower test.
+- **When nothing is asked.** An English of one sentence after the narrator,
+  quoted words the app cannot place in the Arabic, a part not identified on
+  this translation's own answer (a stored card is not reworked: cards made
+  before keep no excerpt until retranslated), and a retranslation whose
+  replaced card has the excerpt for the same ḥadīth and words.
+- **One try, twenty seconds.** No SDK retries for the excerpt; the card waits
+  at most 20 s for it, and is stored without it after.
+- **How it is shown.** Directly under the book's Arabic, in the verified
+  English's style (none of 133's marks of the model's wording), with the
+  dataset's chip and a line that the model chose the sentences and wrote none
+  of them. A non-citable collection is named without a number, as the note
+  names it.

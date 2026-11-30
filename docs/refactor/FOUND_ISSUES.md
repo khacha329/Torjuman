@@ -3792,6 +3792,9 @@ one segment, and a pass more for every quotation that finds nothing.
 
 ## 127. Tirmidhī's file runs seventy ahead of the printed numbers, and a short quotation is looked for only ten either side (2026-11-28, measured)
 
+**Fixed by 135** (2026-11-30): Tirmidhī's window is the one measured below,
+and Muslim's is drawn where its number lands in the file.
+
 Found with 124. **Recorded, not fixed: it needs the owner's answer.** Only
 Bukhārī has a wider window (`citedNumberWindow` in `retrieval/hadithJson.ts`,
 whose comment gives the reason: only its drift was measured; the owner's
@@ -4441,3 +4444,483 @@ Recorded, not fixed (LANES rule 1).
   English unmarked before enrichment. Both are older than 133; the owner's
   "Never present model text for scripture without that marking" reaches them,
   and neither is changed here.
+
+## 135. A cited number is compared in a numbering the file does not have (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "135." on `claude/hadith-numbering`). The
+owner's order, item 1: "For each of the ten collections, check how the file
+numbers ḥadīth against how books cite them … Where they don't line up, don't
+search by number: search the whole collection by text with the existing text
+index (#25), and treat the cited number only as a tiebreaker. Report, per
+collection, whether its numbers can be trusted." His case: «أخبرني عن
+الإسلام», cited «Ṣaḥīḥ Muslim 8», ended «no ḥadīth of the imported Ṣaḥīḥ
+Muslim near number 8 contains these words».
+
+**What the file's number is.** `readHadithJson` numbers each file 1…N in
+chapter order, each chapter in `idInBook` order (`number`). In every one of
+the owner's ten files `idInBook` is unique over the whole file and runs in
+file order (it does not restart per chapter, as the order's diagnosis
+supposed); it differs from `number` only where a file lists its chapter 0
+last (Riyāḍ, Muslim, Ibn Mājah, ad-Dārimī), which the importer puts first.
+Every row also carries `id`, sunnah.com's running id across all books. No
+file carries the number books cite. Ḥadīth Jibrīl is Muslim's chapter 1,
+`idInBook` 1, and `number` 92 (the introduction's 91 entries come first).
+
+**How books cite them, measured** (local-data/results/hadith-numbering.md
+has the rows): the book's own numbers where a book in local-data/ prints
+them, and the model's citations on the owner's 193 stored cards and the
+comparison's 181 Gemini cards, each confirmed by finding the quoted words in
+the file. Book 9260 prints its Riyāḍ numbers and no number of the nine books
+(its takhrīj is «رواه مسلم», «متفق عليه»), so the other books' numbers came
+from al-Minhāj (1711, ʿAbd al-Bāqī's numbers in brackets) and Fatḥ al-Bārī
+(1673, 45 numbered ḥadīth).
+
+| collection | file | books cite | the file against the citation | lines up | evidence |
+| --- | --- | --- | --- | --- | --- |
+| Riyāḍ | 1,896 in book order | the printed number | 0 for 1,271, −1 for 322, +1…+10 for 7 | yes | 1,600 of 9260's 1,654 numbers confirmed by their matn; 43 card citations |
+| the Forty | 42 | 1–42 | 0 | yes | 1 card citation; 42 = 42 |
+| Abū Dāwūd | 5,276 | 5,274 printed | +1 or +2 | yes | 7 card citations |
+| an-Nasāʾī | 5,768 | 5,758 | +2 | yes (inferred from one) | 1 card citation |
+| Ibn Mājah | 4,345 | 4,341 | +2 | yes (inferred from one) | 1 card citation |
+| Bukhārī | 7,277 | Fatḥ al-Bārī's 7,563 | −15 at 627 … −163 at 3786 … −287 at 7558 | no | 40 of Fatḥ al-Bārī's 45; 30 card citations |
+| Muslim | 7,459 (every chain an entry) | ʿAbd al-Bāqī's 3,033 | about 2.5 × the number, introduction first (8 → 92, 2680 → 6740) | no | 1,631 of al-Minhāj's 2,255; 38 card citations (25 of them found by the text search, the rest by a unique short phrase) |
+| Tirmidhī | 4,053 | 3,956 | 0 at 96, +16 at 1421, +70 at 2396–2621 | no | 8 card citations |
+| Mālik | 1,985 | not measured | — | not known | none |
+| Aḥmad | 1,374 (the translated part) | the Musnad's ~27,000 | — | no (counts) | none |
+
+**The fix.** Per collection, `numbersLineUp` records the table's verdict.
+Where the numbers do not line up but the relation was measured
+(`numberBreaksTies`: Bukhārī, Muslim, Tirmidhī), the cited number is used
+only where it lands in the file, and only to break a tie:
+
+- `citedWindowFor(slug, cited)`: Bukhārī's window as before (300 behind, 10
+  ahead); Tirmidhī's 10 behind, 100 ahead (127's); Muslim's 75 either side
+  of a line through thirteen measured pairs (`citedPositions`: the median of
+  al-Minhāj's confirmed numbers in each stretch of 250; 95 % of them lie
+  within 42 of the line, and the cards' 25 within 33 but one).
+- A short quotation (`chooseShortQuote`, `tiebreak`): the whole collection
+  is read as before; where the words are in more than one family and exactly
+  one has a member in the window, that one is chosen and marked `tiebroken`,
+  with the nearest member of each other family as `rivals`.
+- The text search (`NumberHint.window`, `TextMatchResult.tiebroken`): where
+  contending families are within the ambiguity margin and exactly one has a
+  member in a cited number's window, it is chosen, `tiebroken`, never
+  `confident`, and the others are its alternatives.
+- On a card a broken tie is offered to pick from, the chosen and the nearest
+  other (`HADITH_TIE_CHOICES`, 2), part or whole: nothing is opened on the
+  strength of a number. A single family in the window is found as before.
+- Only the card path is given the tiebreak. The sheet and on-device search
+  get the new windows, not the tiebreak. For collections whose numbers line
+  up, the owner's earlier answer stands: the number never chooses between
+  two (Q3 of `docs/plans/hadith-short-quote.md`). Mālik and Aḥmad are as
+  they were. `findLocalHadith`'s ±10 number check is unchanged (it compares
+  text at the cited number, and for Muslim finds nothing there; the text
+  search before it has already searched the whole collection).
+
+**Measured, the owner's cards** (each stored card's ḥadīth segments through
+`enrichSegments` again, no provider call; local-data/results/hadith-numbering.md):
+
+| | segments | "Translation unavailable" before | newly identified | of which: the toggle / two to pick from | newly English inline |
+| --- | --- | --- | --- | --- | --- |
+| stored cards (193; 181 of book 9260) | 210 | 100 | 9 | 4 / 5 | 0 |
+| the comparison's Gemini cards (181) | 147 | 87 | 12 | 2 / 10 | 0 |
+
+All 21 were read against the entries offered: in every one the ḥadīth chosen
+first holds the quoted words and is the cited ḥadīth (Muslim 223 twice, 1637, 1742,
+1843; Tirmidhī 2621; Bukhārī 304, 1296 twice, 2810, 3043, 3150, 3477 three
+times, 3792, 6048, 2416 with Muslim 138; Tirmidhī 96 with Riyāḍ 19; Riyāḍ 21,
+1290), and the second offered is the same ḥadīth in another wording or
+collection (Riyāḍ's copy beside Bukhārī's, mostly) or another ḥadīth holding
+the same words. **Newly wrong: 0.** No segment that was identified before
+(the toggle, English, or a picker) changed: a tie broken by a number ends the
+search before sunnah.com and the exact-number rule, and on these cards it
+never pre-empted a match they made. Book 9260's numbered matn blocks, searched
+as 125 searched them (6,247 searches): no change, as none cites a number of
+these three collections. The owner's case A: Muslim 8 now lands among the
+file's 17–167 (item 2, FOUND_ISSUES 136, has the card).
+
+**The checks.** H, 345 expectations (330 before): the verdicts and windows
+per collection; three words cited as Muslim 8 found in the file's 92, and
+cited as Tirmidhī 300 in its 370; a tie broken in the pure rule, refused
+without the tiebreak and where neither family is in the window; on the card
+the two offered, nothing opened; the sheet's search still ambiguous; Riyāḍ's
+tie still refused; ten words two Bukhārī ḥadīth share, cited 700, offered
+500 then 740, and cited 300, still ambiguous. S4's ambiguity case now puts
+both ḥadīth in the window, and its old shape (one in it) is a 135 case.
+Against the parent's four `src/retrieval` files (with a stub of
+`numberBreaksTies` appended), 11 of the new expectations fail (334/345). V
+1206/1206, P and Q identical to their records, unchanged.
+
+**Not verified.** The tablet: the picker is 125's, drawn on more segments
+now. Muslim's line between 116 and 626 rests on no pair (al-Minhāj's export
+holds three numbers there); a citation there is looked for along the line.
+Mālik: no citation of it on the owner's data, so not measured. Whether
+Tirmidhī's gap keeps under 100 past 2621 is inferred from the counts.
+
+## 136. A short quotation is looked for without the card's or the passage's own ḥadīth (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "136." on `claude/hadith-numbering`). The
+owner's order, item 2: "Short quotes: use the card's context. If a
+neighbouring segment of the same card or block resolved to a ḥadīth whose text
+contains this quote, use it. Also try every collection the citation names
+(here Muslim AND the Forty), and Riyāḍ itself." His card: «أخبرني عن
+الإسلام» (case A) beside eleven words of Ḥadīth Jibrīl found as Riyāḍ 60
+(case B).
+
+**What happened.** `enrichSegments` looked each ḥadīth segment up alone. A
+quotation of three to five words was found only by a cited number; on the
+owner's Riyāḍ sharḥ most of them cite nothing, because they are the
+commentary quoting the ḥadīth it explains. 55 of the 100 unidentified ḥadīth
+segments on his stored cards had no citation the parser could read. And the
+citation «Ṣaḥīḥ Muslim 8 (ḥadīth of Jibrīl; also Forty Hadith of an-Nawawī,
+no. 2)» named Muslim alone: the reference was split at the comma before «no.
+2», so the Forty was never searched.
+
+**The fix.**
+
+- After every ḥadīth segment of a card is looked up, one that is still
+  unidentified, or only offered among candidates (125), is looked for in the
+  ḥadīth its context names (`identifyFromContext`, retrieval/enrich.ts):
+  another segment of the same card identified with confidence (by text, a
+  short quotation, or the cited number; never one offered among candidates),
+  and the numbered ḥadīth the passage holds or comments on
+  (`EnrichDeps.knownHadith`: the numbered matn blocks in the selection and
+  the last one before it, `hadithInPassage` in ui/reader/translationSteps.ts,
+  only in a book whose collection's numbers line up with its file, each
+  confirmed by the block's matn at its printed number with `findLocalHadith`).
+  A ḥadīth in a collection the segment cites is tried first, then the
+  passage's, then the card's nearest.
+- The proof is the words: the quotation, prepared as a short quotation is,
+  lies in that ḥadīth's matn as consecutive whole words (`containsShortQuote`),
+  with at least three words, twelve letters and two words that are neither
+  the narrative formula (`isNarrativeFormula`) nor one of the commonest
+  words («الله», «تعالى», «عن», «أن» …, `CONTEXT_COMMON`). The context names
+  where to look, as a cited number does; it is not itself a proof.
+- The reference is given as the other paths give it: the number where it is
+  citable; the model's citation only where it names that collection within
+  ten of the entry; otherwise the collection's name and «The model cited …»
+  (commit "136. Review": the first version printed the model's citation
+  unchecked over a ḥadīth found in another collection).
+- What is shown is the rule of 115 and 128: a part keeps the book's words, no
+  English, «Part of Riyāḍ aṣ-Ṣāliḥīn 60» and the whole ḥadīth behind the
+  toggle; the note says why, «Identified from the passage: these words are in
+  Riyāḍ aṣ-Ṣāliḥīn 60, the ḥadīth this passage comments on.» or «Identified
+  from the card: …, which another segment of this card was found to be.» A
+  quotation that is the whole matn would show the English; none measured is.
+- A comma before «no. N» or «number N» no longer splits a reference
+  (`parseHadithReferences`), and `NAME_THEN_NUMBER` reads «Forty Hadith of
+  an-Nawawī, no. 2» as the Forty's 2.
+
+**Measured** (local-data/results/hadith-numbering.md; each count after 135):
+
+| | "Translation unavailable" newly identified | candidates become the toggle | newly English inline |
+| --- | --- | --- | --- |
+| stored cards, 210 segments | 10 (91 → 81) | 14 | 0 |
+| Gemini cards, 147 segments | 4 (75 → 71) | 5 | 0 |
+| book 9260, 4,593 excerpts with their block as the passage | 99 (1,241 → 1,142) | 673 | 0 |
+
+The 33 card changes were read against the ḥadīth named, each: the quoted
+words are in it and it is the ḥadīth quoted (Riyāḍ 6 for Saʿd's «اللهم أمض
+لأصحابي هجرتهم» and «ولا تردهم على أعقابهم», Riyāḍ 7, 19, 21, 25, 26, 31, 41,
+45, 52, 53 four times, 54, 55, 57 twice, 60, 241; Bukhārī's Ḥunayn, Usayd, an-Nuʿmān, Usāma,
+Sulaymān b. Ṣurad and Saʿd ḥadīth where a neighbour was found there). **Newly
+wrong: 0.** The book's 779 were counted, not read: each excerpt is words of
+its own block and the ḥadīth is that block's, confirmed by its matn, so they
+are right by construction (a dozen were looked at). Book 9260's searches as
+125 made them, with no context, are unchanged. The two-word floor took twelve
+excerpts that were the formula or the commonest words and a word or two
+(«قال سمعت رسول الله») back out of the book's count; no card changed with it,
+and the citation rule changed four cards' reference to the collection's name
+(three now named after the cited Muslim's copy of the same ḥadīth).
+
+The owner's case, the card rebuilt from his selection in book 9260 (the
+commentary block on Riyāḍ 60 that quotes both): A was «No ḥadīth of the
+imported Ṣaḥīḥ Muslim near number 8 …» and is, since 135, «Part of a ḥadīth
+of Ṣaḥīḥ Muslim» (Ḥadīth Jibrīl, the file's 92) with the toggle; B, eleven
+words of the shahāda that four Riyāḍ ḥadīth hold, was offered among four
+candidates in this rebuild and is now «Part of Riyāḍ aṣ-Ṣāliḥīn 60», named
+from the passage. Both are Ḥadīth Jibrīl. The owner reported B as «Part of
+Riyāḍ aṣ-Ṣāliḥīn 60» already; his card's segment is not in the backup, so the
+difference is not explained.
+
+**The checks.** H, 366 expectations (345 before): three words identified
+from the card in either order, from the passage, printed one off; out of
+order, two words, words the ḥadīth does not hold, a printed number whose matn
+disagrees, the formula alone and «قال الله تعالى» identify nothing; a
+quotation found from the card in Bukhārī and cited as Muslim is named
+«Ṣaḥīḥ al-Bukhārī» with «The model cited …»; six words offered among
+candidates become the toggle beside the eleven; a neighbour itself offered
+among candidates is no context; `hadithInPassage` past «[الشرح]», reaching
+the next matn, and none for Bukhārī or no collection. 115's two-parts case
+now expects its six words named from the card. Against the parent's
+`enrich.ts`, `sunnah.ts`, `translationSteps.ts` and `useTranslator.ts`, with
+stubs of the two new exports, 8 fail (354/362, before the formula case),
+and against 9ef2b04's `enrich.ts` and `hadithText.ts` the review's two fail
+(364/366). V,
+four parser expectations (1210): the owner's citation names Muslim 8 and the
+Forty's 2 and «, number 13» is read; a book number before «, no. N» and a
+comma before a name are as before. P and Q identical to their records.
+
+**Not verified.** The tablet. A real card made through the reader with
+`knownHadith` (H runs the cut and the helper; the harness's `enrich` cases
+pass the helper's answer, not the reader's). Books other than the Riyāḍ
+sharḥ; a sharḥ of Bukhārī or Muslim gets no passage context, as its printed
+numbers do not line up.
+
+## 137. Nothing is offered where the search cannot choose, and a pick is lost with its card (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "137." on `claude/hadith-numbering`). The
+owner's order, item 4: "When nothing is certain, offer the best one or two
+candidates for me to confirm with a tap; store my confirmation per passage."
+
+**What happened.** 125's picker was drawn only on a part the text search
+chose without confidence. A segment the search could not choose at all,
+«This text matches more than one ḥadīth …» or «These few words occur in more
+than one ḥadīth …», showed "Translation unavailable" and nothing to confirm.
+And a pick was kept on its card alone (`hadithPicked`): a retranslation set
+the segment afresh and lost it, and another card over the same words never had
+it.
+
+**The offer.** Where the text search ends ambiguous between two ḥadīth, each
+matched on at least `MIN_MATN_WORDS` words that are not the narrative formula,
+and each with an English, the two are offered to confirm (`ambiguousOffer`,
+retrieval/enrich.ts), shaped as 125's uncertain part, so the card draws the
+same picker: no English, no source, the ambiguity's note and «The 2 closest are
+offered below to confirm; none is shown until you choose one.»
+(`hadithOfferedNote`). Where a short quotation is in more than one family and
+at least one lies where the cited number lands, and nothing else answers
+(sunnah.com, the exact-number rule), and there are exactly two families, the
+two, the one in the window first (`ShortQuoteChoice.offered`), with two words
+past the formula (commit "137. Review": the first version offered the nearest
+two of any number of families, against this entry and the README). Not
+offered: an ambiguity among three or more, by text or as a short quotation (on book 9260 a sentence many ḥadīth
+share, the shahāda or the tahlīl, whose two offered were most often both
+others); one whose contenders matched on the formula («جاء رجل إلى رسول الله
+فقال», 123's «لا تغضب»); one where an offered ḥadīth has no English.
+
+**The confirmation, per passage.** A tap on a candidate is stored, as before,
+on its card, and now also as the passage's confirmation (`HadithConfirmation`,
+store `hadithConfirmations`, DB_VERSION 13, made by the storage specialist):
+keyed by the book, the block that holds the quoted words and those words
+folded (`hadithPassageKey`, retrieval/hadithChoices.ts). Not the card, nor
+offsets: the model brackets and spells the quotation its own way and cuts its
+segments differently each time, so two cards over the same words have
+different offsets, while the folded words in one block are the same. A
+quotation no one block holds keeps its pick on the card only. Every card of
+the book is shown with the confirmations applied (`withHadithConfirmations`,
+in `useTranslator`'s `cards`): a segment offering the confirmed candidate,
+and not picked on its own card, shows it picked. Shown so, never written so:
+collapsing or picking writes the card as stored. A tap that takes the pick
+back removes the confirmation. The store is per book (taken with its book,
+kept when the book is replaced), in the work backup (an older backup imports
+as before) and in the whole-tablet transfer; a shared chapter's adapter has
+none, so a visitor sees only the picks stored on the owner's cards, labelled
+«the owner's choice» as before (125).
+
+**Measured** (local-data/results/hadith-numbering.md; after 135 and 136):
+
+| | "Translation unavailable" now offering candidates | segments offering 1 / 2 / 3+ candidates in all | newly English inline |
+| --- | --- | --- | --- |
+| stored cards, 210 segments | 6 (81 → 75) | 14 / 11 / 1 | 0 |
+| Gemini cards, 147 segments | 4 (71 → 67) | 11 / 12 / 0 | 0 |
+| book 9260, 6,247 searches as 125 made them | 20 (1,313 → 1,293) | 981 / 56 / 11 | 0 |
+| book 9260, 4,593 excerpts with their block's context | 9 (1,142 → 1,133) | 306 / 31 / 10 | 0 |
+
+The ten card offers were read: in each both candidates hold the quoted words;
+in eight the first or second is the ḥadīth quoted (Saʿd's, the ʿĪd sermon,
+the dead of Badr, Ḥāṭib's twice, Mūsā's patience, the false oath's, «ألا وإن
+في الجسد مضغة»); in two (one card's segment, stored
+and Gemini) «أحيني ما علمت الحياة خير لي» offers two copies of ʿAmmār's
+duʿāʾ in an-Nasāʾī, whose words those are, and not the cited Bukhārī 5671 /
+Muslim 2680 (Anas, «ما كانت الحياة»): the book's wording is ʿAmmār's. On book
+9260, of the 20, 12 offer the block's own Riyāḍ entry, 6 the same ḥadīth in
+another collection or printed twice, and 2 two other ḥadīth that share the
+quoted sentence (printed 1377 «لا حسد إلا في اثنتين», 1588 «ثلاثة لا يكلمهم
+الله»): **2 offers hold only other ḥadīth**, labelled as candidates and
+opened only by a tap. Before the two floors above were added, 6 more card
+segments and 23 more of the book's were offered, among them «لا تغضب» (123)
+and the shahāda's excerpts, each with two wrong ḥadīth.
+
+**The checks.** H, 378 expectations: S4's and 135's ambiguities now offer
+their two, the nearer first, with the note word for word; a formula-only
+ambiguity offers nothing; the passage key (two bracketings one passage,
+another book or block another, across two blocks none) and the confirmation
+shown (a retranslated card picked, the card's own pick winning, a card
+without the confirmed candidate and another block left alone). P:
+`sharh-*-hadith-choices` asserts, beyond 125's, one confirmation row for the
+picked candidate keyed by book, block and words (block 5 given the invented
+reply's words for the scenario and put back), the card stored again with no
+pick showing it picked after a reload without the pick being written, and
+the row gone when the pick is taken back. Re-recorded (LANES rule 4), with
+the scenarios that changed listed in the commit. D: the store, an upgrade
+from 12, the three methods, the backup round trip and an old backup
+(re-baselined by the storage specialist: 47 scenarios, 44 before).
+
+**Left as it is, found by the review.** Taking a confirmation back is
+lopsided: cleared on card B, where it was only shown, it is gone from every
+card but A, where the tap was made and which keeps its own stored pick; and a
+different pick on B replaces the confirmation while A keeps its own. Two
+cards over the same words can then show different picks, each labelled «your
+choice», and nothing says a shown pick was made on another card. A card
+whose range begins at the matn and one over the commentary alone may find
+the quoted words in different blocks, and are then two passages.
+
+**Not verified.** The tablet: the picker on more segments, and a pick
+showing on another card. A shared chapter showing a confirmation (by reading:
+the adapter returns none). A card over words that span two blocks (no
+confirmation, by design and by H).
+
+## 138. A part of a ḥadīth shows none of its verified English inline (2026-11-30, the owner's order; measured)
+
+**Fixed 2026-11-30** (commit "138." on `claude/hadith-numbering`). The
+owner's order of 2026-11-30, item 3: "Verified excerpt for parts, as asked
+before: the model picks the sentence span of the verified English that
+matches the quoted Arabic; accept it only as a verbatim substring; show it
+inline labelled "excerpt from <collection> <number>"; the full ḥadīth stays
+behind the toggle. The model selects, never writes. Test on B." The earlier
+request was not found in FOUND_ISSUES, DECISIONS, docs/plans or the
+harness's results. The rules are in DECISIONS, "Decided for 138".
+
+**What happened.** Since 115 a part of a verified ḥadīth shows the book's
+Arabic and the note «Part of Riyāḍ aṣ-Ṣāliḥīn 60 …», and since 128 the whole
+ḥadīth's English behind "Show the full ḥadīth". Nothing of that English was
+inline, though the sentence that renders the quoted words is in it: B
+(«أن تشهد أن لا إله إلا الله وأن محمداً رسول الله», part of Riyāḍ 60, 361
+words of English) showed none of it until the toggle was opened.
+
+**The excerpt.** retrieval/excerptUnits.ts cuts the whole ḥadīth's English,
+exactly as `composeEnglish` composed it, into numbered sentences: the
+narrator's line, then each sentence (after . ! ? and any closing quotation
+mark, before a capital; not after «i.e.» and the like or an initial).
+translation/hadithExcerpt.ts sends the quotation, the entry's Arabic and
+those numbered sentences and asks for the first and last of the fewest that
+translate the quotation: a strict tool `choose_sentences` `{found, first,
+last}`, tool_choice auto, a text fallback that reads only the numbers. The
+excerpt is the app's slice of the stored English between them. It is kept
+only if it is not the whole English, not the narrator's line alone, at most
+2.5 English words for each quoted word plus its longest sentence, at least
+half a word for each quoted word, and within 0.15 of where the quoted words
+lie (`PLACE_SLACK`), measured as a share of the matn after its chain and of
+the English after the narrator's line (the dataset gives neither text
+sentence by sentence). Nothing is asked
+where the English is one sentence after the narrator, or the quoted words
+cannot be placed in the Arabic.
+
+**When and of whom.** Right after enrichment (whose rule that nothing there
+reaches a model stands), on its answer: the parts know their entries then
+(`verifiedEntryOf`, enrich.ts; not stored). Claude Haiku 5.5 whenever a
+Claude key is set, at effort low, max_tokens 16,256 (`excerptMaxTokens`:
+the answer's 256 and the thinking room of 113), one try, 20 s at most;
+otherwise the card's Gemini model with a responseSchema; never on device or
+offline. A retranslation keeps the replaced card's excerpt for the same
+ḥadīth and words. An uncertain part (125, 137) asks when a candidate is
+picked, and keeps the excerpt on that candidate. The cost is the card's.
+
+**Facts used** (the claude-api skill, read 2026-11-30): `claude-haiku-5-5`,
+0.10 / 0.50 USD per million tokens in / out up to 100,000 tokens of prompt,
+as `PRICES` has it; Haiku 5.5 thinks by default at effort `medium`, and
+thinking counts against `max_tokens`; the skill advises a lower effort over
+`thinking: disabled` for a short answer. It also says Haiku 5.5 accepts a
+forced `tool_choice` and `disabled` thinking at `high` or below, unlike Sonnet
+and Opus 5.5 (the order for this work said both were 400s); CLAUDE.md trap 4
+is followed all the same. Gemini's request reuses the app's own shapes
+(responseSchema from translation, `maxOutputTokens` 4000 from QUL compile);
+its documentation was not read for this.
+
+**Live, through the harness** (2026-11-30, `local-data/results/excerpt-*`;
+cases `excerpt-b-claude`, `excerpt-b-gemini`, `excerpt-card-*` for each of
+the 111 stored cards with a ḥadīth segment, and `excerpt-gemini-*`, 14 of
+them on Gemini). 95 requests in all: 77 to Haiku 5.5, 0.0268 USD, and 18 to
+Gemini Flash Lite 3.5 (B twice on each, 0.0010 USD a time on Haiku; the
+first B run was under the place rule's first form, below).
+
+- **B.** Both models chose sentence 6 of 22, «He (ﷺ) replied, "Islam is to
+  testify that none has the right to be worshipped but Allah, and that
+  Muhammad (ﷺ) is the Messenger of Allah; that you observe Salat …"», the
+  sentence that holds the quoted shahāda and the four pillars after it: shown
+  under «Excerpt from Riyāḍ aṣ-Ṣāliḥīn 60». The card's other part,
+  «أخبرني عن الإسلام» in Muslim's file, both chose sentence 16 of 33 («…
+  Muhammad, inform me about al-Islam.»), right; the place rule's first form
+  refused it, measuring the place over the whole entry, whose chain is 44 of
+  its 328 words. It now measures after the chain, with 0.15 of the text as
+  slack, and shows it.
+- **The owner's measure, on Haiku** (the final rules applied to the
+  recorded answers; no request sent again). 123 part segments on the 112
+  cards: 97 confident, 26 offered among candidates (no request at
+  translation). Of the 97, 69 show an excerpt; 18 have an English of one
+  sentence after the narrator, and 2 quotations could not be placed, so
+  nothing was asked; 8 parts (6 requests) were refused: the whole English
+  chosen (2, right but what the toggle shows), more than 2.5 words a quoted
+  word (1, the right span of a duʿāʾ the dataset gives in transliteration
+  and in English), under half a word a quoted word (1: 470 quoted words of a
+  long story given three of its sentences), not near the place (1 request,
+  three parts of one card: «واعلموا أن الجنة تحت ظلال السيوف», the right
+  sentence, refused because the English's narrator line holds a preamble the
+  Arabic has after its chain), and none found (1). 73 requests, a median of
+  1,582 tokens in (at most 13,246) and 184 out (at most 489, thinking
+  included), 0.00034 USD each.
+- **Read against the Arabic, every accepted excerpt** (67 requests, 69
+  parts): no excerpt is the wrong sentence. 68 parts hold the whole quoted
+  passage; 1 holds its first half only (card 0o1atu, segment 4: the sentence
+  on the opening in Gog and Magog's wall, without Zaynab's question and the
+  answer that follow in the quotation), shown. Of the 6 refused requests, 4
+  refused a right choice (the whole twice, the transliterated duʿāʾ, the
+  place), 1 a true but partial one (three sentences of 470 quoted words) and
+  1 had no choice: the rules caught no wrong sentence, because the models
+  gave none.
+- **Gemini** (14 cards and B): its choice was Haiku's on 15 of 16 requests.
+  On the 470-word quotation it chose the story's last sentence, a true part
+  of the quotation, refused as under half a word a quoted word; the rule was
+  added for this and Haiku's three sentences of the same quotation.
+- **Not measured live: book 9260's numbered blocks.** Offline, by where the
+  quoted words lie (phase 1, the place rule's first form): of its 137
+  confident whole-block parts, 103 would be neither the whole English nor
+  too long; 17 more offer candidates.
+
+**Cache keys and storage.** No prompt, profile, provider or model string of
+the translation changed: cache keys are unchanged (Q's pinned values are
+identical), and a card made before is still a cache hit and has no excerpt
+until it is retranslated. A new optional field `hadithExcerpt` on a segment
+and `excerpt` on a `HadithChoice`; no schema change. The popover counts a
+shown excerpt in the length that chooses popover or sheet.
+
+**The checks.** V (`npm run verify`) 1,244 (34 new): the cut (narrator,
+quotation marks, «i.e.», the trailing « .»), every rejection (a sentence far shorter than a long quotation among them), the accepted
+slice verbatim, a candidate's entry from its name, enrichment's part knowing
+its entry and a copy of it not, a retranslation keeping an excerpt without a
+request, what the card shows, copies and filters, the provider rule, and the
+request answered by canned replies (a good span, a text reply, the whole,
+out of range, found false, a refusal, an error, one sentence). Q: 15 new
+scenarios (`excerpt.*`), the request for each provider and how each answer
+ends; the other 174 identical. P: two new groups, the verified excerpt on
+Claude and on Gemini, five scenarios each, on the sharḥ book with three of
+its invented entries given an English of several sentences in B's shape: a
+good span shown inline with its label, chip and line, the toggle unchanged;
+a span not where the words are, numbers that are not sentences, and a
+refusal, each leaving the part as before; an uncertain part asking nothing
+until a candidate is picked, then its excerpt shown and stored, and nothing
+asked when it is picked again. The other 63 scenarios byte-identical.
+
+**The gates.** Typecheck and build clean; `npm run layers -- --check`: no
+cycle, the eleven rules hold. H 381/381, R 92/92, S 51/51, D identical to its
+record. U never passes on this PC (98); dumped for this commit and for its parent (312f30f, a worktree in scratch), the two are identical, 358 of 358 files, and 175 match the manifest, the same as the parent. `npm run repro:compare -- verses` passes (119–122, 132,
+133). `node scripts/repro.mjs --reuse --no-paid`: 27 passed, 14 failed, all
+14 explained; eight `explained` notes that 135–137 had made untrue were
+rewritten in `local-data/cases.json` (part-002w5q, older-0d14l2, older-0k13s5,
+older-1e1ddc, older-9m12o6, older-7a1d69 now pass; older-006yg0's and
+older-0081n2's second segments are now offered, not silent).
+
+**Re-recorded** (LANES rule 4), only by adding: Q's 15 `excerpt.*`
+scenarios (the other 174 identical) and P's 10 `excerpt-*` scenarios (the
+other 63 byte-identical, no request of theirs changed).
+
+**Not verified.** The tablet: the excerpt above the note in both layouts,
+and its length in the side panel. A shared chapter carrying it (by reading:
+`buildBundle` keeps segment fields). The Gemini request's `maxOutputTokens`
+for a thinking model. A confirmation shown on another card (137) has no
+excerpt there unless picked on that card. Known from the review, left: a
+Gemini request past the 20 s is abandoned, not aborted, and its late reply
+is neither shown nor counted; two quick picks of different candidates can
+lose one stored excerpt and its cost (asked again at the next pick), as the
+card's other writers can; and a card with a confident part is stored up to
+20 s later than before.

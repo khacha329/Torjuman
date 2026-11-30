@@ -114,6 +114,63 @@ export interface HadithChoice {
   /** The whole ḥadīth's published English (`composeEnglish`). */
   english: string;
   source: 'hadith-json' | 'sunnah.com';
+  /**
+   * The sentences of `english` that hold the quoted words, fetched when the
+   * reader picks this candidate (FOUND_ISSUES 138). Still the dataset's
+   * words: a model chose which of them, never wrote any.
+   */
+  excerpt?: HadithExcerpt;
+}
+
+/**
+ * The sentences of a ḥadīth's published English that render the words a part
+ * quotes, shown inline under the part as «Excerpt from Riyāḍ aṣ-Ṣāliḥīn 60»
+ * (FOUND_ISSUES 138, the owner's order of 2026-11-30: "the model picks the
+ * sentence span of the verified English that matches the quoted Arabic;
+ * accept it only as a verbatim substring … The model selects, never writes").
+ *
+ * The app cuts the English into numbered sentences (retrieval/excerptUnits.ts)
+ * and a model answers with two of those numbers; `english` is the app's own
+ * slice of the published English between them, kept only after the checks
+ * there (a verbatim slice, not the whole, not too long for the quotation, and
+ * where the quoted words lie in the ḥadīth's Arabic). Set by the app, never
+ * by a model: a model's segment is built field by field (`coerceSegment`) and
+ * knows no such field.
+ */
+export interface HadithExcerpt {
+  /** The published English's own words, `units[first].start` to `units[last].end`. */
+  english: string;
+  /** The first and last sentence chosen, 0-based, among `units`. */
+  first: number;
+  last: number;
+  /** How many sentences the English was cut into when they were chosen. */
+  units: number;
+  /** `${collection}:${number}|${the quotation's folded words}`: what was asked, so a retranslation reuses it. */
+  key: string;
+  /** The model that chose the sentences, for the card's attribution. */
+  model: string;
+}
+
+/**
+ * The owner's confirmation of which ḥadīth a quoted passage is, made with a tap
+ * on one of a card's `hadithChoices` (the owner's order of 2026-11-30, item 4).
+ * Kept per passage rather than on the card, so it survives a retranslation and
+ * applies to every card over the same quoted words in the same book. Its own
+ * store, `hadithConfirmations` (version 13); the owner's work, so it is in the
+ * work backup and goes with its book when the book is deleted.
+ */
+export interface HadithConfirmation {
+  /** `${bookId}|${blockId}|${quote}` */
+  key: string;
+  bookId: string;
+  blockId: string;
+  /** The quotation's folded words, joined by single spaces. */
+  quote: string;
+  /** The confirmed candidate as `HadithChoice` names it. */
+  name: string;
+  /** `HadithChoice.position`, where the collection's numbers are not citable. */
+  position?: number;
+  confirmedAt: number;
 }
 
 export type SegmentType = 'quran' | 'hadith' | 'poetry' | 'prose';
@@ -186,6 +243,13 @@ export interface TranslatedSegment {
    * card made before this (no toggle until it is retranslated).
    */
   wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
+  /**
+   * Beside `wholeHadith`, and only there: the sentences of that English that
+   * render the quoted words, shown inline under the part as «Excerpt from …»
+   * while the whole stays behind the toggle (FOUND_ISSUES 138). Absent where
+   * none was chosen or the choice failed a check; a part then shows as before.
+   */
+  hadithExcerpt?: HadithExcerpt;
   /**
    * In place of `wholeHadith`, beside `partOf`, where the search could not
    * stand behind its choice (FOUND_ISSUES 125): the chosen first, then the

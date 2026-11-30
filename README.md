@@ -206,7 +206,9 @@ before):
   twice in Riyāḍ differs by a word every few words, which leaves too few
   four-word runs to agree, and a whole matn block of the sharḥ was refused
   as two ḥadīth. Contenders that are different ḥadīth sharing a sentence
-  stay ambiguous.
+  stay ambiguous. Since FOUND_ISSUES 135 a number cited in Bukhārī, Muslim or
+  Tirmidhī may break such a tie on a card, and the card then offers the
+  ḥadīth to pick from (below, "Where a cited number lands in the file").
 - **Part of a ḥadīth carries no English.** A verified English is of a whole
   ḥadīth. A card segment that holds only part of one shows the book's words,
   the reference, and a note naming the ḥadīth: «Part of Riyāḍ aṣ-Ṣāliḥīn 60.
@@ -280,6 +282,31 @@ before):
   search's choice itself is unchanged, and its note says it could not be
   sure, which is all an older build shows. The owner's order of 2026-11-29
   (FOUND_ISSUES 125).
+- **A part shows the sentences of the verified English that hold its
+  words.** Under the book's Arabic of a confident part stands «Excerpt from
+  Riyāḍ aṣ-Ṣāliḥīn 60» (or «… a ḥadīth of Ṣaḥīḥ al-Bukhārī», as the note names
+  it) and the sentences of that ḥadīth's published English that render the
+  quoted words, in the verified English's own style, with its chip and a line
+  saying a model chose the sentences and wrote none of them; the whole stays
+  behind "Show the full ḥadīth". The app cuts the English into numbered
+  sentences (the narrator's line one of them; retrieval/excerptUnits.ts) and
+  asks a model which run of them renders the quotation
+  (translation/hadithExcerpt.ts): its answer is two numbers, and what is
+  shown is the app's own slice of the English between them, never text the
+  model wrote. The slice is kept only if it is not the whole English, not
+  longer than 2.5 words for each quoted word plus its longest sentence, not
+  shorter than half a word for each, and near where the quoted words lie in
+  the ḥadīth's matn (within 0.15 of the text, measured as a share of the matn
+  after its chain and of the English after the narrator's line, since the
+  dataset is not aligned sentence by sentence). Asked right after enrichment, whose rule that it
+  reaches no model stands, of Claude Haiku 5.5 whenever a Claude key is set
+  (about 0.0003 USD a part, added to the card's cost), otherwise of the
+  card's Gemini model; never on device or offline, and not where the English
+  is one sentence. An uncertain part asks when a candidate is picked, and
+  keeps it on that candidate. A retranslation keeps the excerpt the replaced
+  card had for the same words. "Copy English" and the panel's filter take the
+  excerpt with its label. Any failure leaves the part as it was. The owner's
+  order of 2026-11-30 (FOUND_ISSUES 138).
 - **Part of a verse carries no English either.** A verse segment whose words
   do not run from the verse's first word to its last (`isVersePart` in
   retrieval/verseFit.ts, measured on the verse's own words, its ends matched
@@ -335,6 +362,54 @@ nothing near the number, a different ḥadīth at it) instead of only asking
 for a sunnah.com key, which it mentions only where a key would make a
 request. `npm run measure:short-quote` re-measures the rule on the owner's
 PC; the plan is `docs/plans/hadith-short-quote.md`.
+
+**Where a cited number lands in the file** (FOUND_ISSUES 135, the owner's
+order of 2026-11-30). Measured per collection on the owner's books and cards:
+the numbers of Riyāḍ, the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah land
+within ten of the same ḥadīth in the file (`numbersLineUp`); Bukhārī's,
+Muslim's and Tirmidhī's do not, and none of those files carries the number
+books cite. Bukhārī's file runs behind by up to 287 (Fatḥ al-Bārī's printed
+numbers), Tirmidhī's ahead by up to 70 (the cards' citations), and Muslim's
+is sunnah.com's list of every chain as its own entry, about two and a half
+per printed number, its introduction first: Ḥadīth Jibrīl, Muslim 8, is the
+file's 92. For those three the window is drawn where the number lands:
+Bukhārī's as above, Tirmidhī's 10 below to 100 above, Muslim's 75 either side
+of a line through pairs measured on al-Minhāj, Nawawī's sharḥ, which prints
+ʿAbd al-Bāqī's numbers (`citedPositions`; numbers only). And there the
+number is only a tiebreaker: on a card, where the words are in more than one
+ḥadīth and exactly one of them lies in that window, the card offers that one
+and the nearest other to pick from (`tiebroken`), for a short quotation and
+for the text search alike, and opens neither. For the collections whose
+numbers line up the rule above stands (the number never chooses), and so
+does the sheet's and on-device search, which is not given the tiebreak.
+Mālik's and Aḥmad's numbers were never measured, and are left as they were.
+
+**The card's and the passage's own ḥadīth** (FOUND_ISSUES 136, the owner's
+order of 2026-11-30). A sharḥ quotes the ḥadīth it explains a few words at a
+time and cites nothing. So once a card's ḥadīth segments are looked up, one
+that is still unidentified, or only offered among candidates, is looked for
+in the ḥadīth its context names: another segment of the same card found with
+confidence, and the numbered ḥadīth the passage holds or comments on (the
+matn blocks in the selection and the last one before it, in a book whose
+numbers line up with its collection's file, each confirmed by its own matn).
+The words are the proof, as with a short quotation: three or more, twelve
+letters, two that are not «قال رسول الله» and the like, lying in that
+ḥadīth's matn as consecutive whole words. What shows is the part rule above,
+with a note saying where the ḥadīth was found. A citation's «…, no. 2» is
+read too («Forty Hadith of an-Nawawī, no. 2»).
+
+**Candidates where the search cannot choose, and the owner's confirmation**
+(FOUND_ISSUES 137, the owner's order of 2026-11-30). Where the text search
+ends between exactly two ḥadīth, each matched past the narrative formula and
+each with an English, or a short quotation is in exactly two families one of
+which lies where the cited number lands, the card offers the two in 125's picker
+instead of only "Translation unavailable"; neither's English shows until it
+is tapped. A tap is kept on the card and, as the owner's confirmation, per
+passage (`hadithConfirmations`, DB 13): by the book, the block holding the
+quoted words and those words folded, so a retranslation and any other card
+over the same words show it picked. It is shown on those cards, never
+written onto them, and a tap taking it back removes it. In the work backup
+and the tablet transfer; a shared chapter carries none.
 
 ### Dependencies beyond the spec's list
 

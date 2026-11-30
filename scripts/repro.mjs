@@ -95,7 +95,7 @@
 // The cases file (local-data/cases.json): { "cases": [ … ] }, each with
 //   id        a short name, used for the result files
 //   kind      translate | meaning | dictionary | biography | hadith | explain
-//             | enrich
+//             | enrich | excerpt
 //   book      the Shamela id (9260)
 //   page      the Shamela page index (the number in the page's URL), or
 //             { "volume": 1, "page": 55 } for the printed ج/ص; optional, the
@@ -115,7 +115,19 @@
 //   segments, as the model returned them then (the app's own notes and English
 //   taken off), are put through retrieval/enrich.ts again against what is
 //   imported now. It answers "would this card's ḥadīth resolve today" for
-//   free; what it cannot show is what today's model would return.
+//   free; what it cannot show is what today's model would return. A card the
+//   work backup does not hold yet (made after it) is given inline instead of
+//   `card`: `range` (as described under "and what to act on") and `segments`, the model's ḥadīth segments
+//   as the owner's card shows them (`arabic` and `reference`). Since
+//   FOUND_ISSUES 136 the lookup is also given the passage's numbered ḥadīth,
+//   as the reader gives it (`hadithInPassage`).
+//   An `excerpt` case is an `enrich` case (a card, or `range` and `segments`)
+//   that then asks for each confident part's verified excerpt (FOUND_ISSUES
+//   138), as the reader does after enrichment: paid, capped and counted like
+//   any provider request. `excerptProvider` 'anthropic' (the default: Haiku
+//   5.5) or 'gemini' (`excerptModel`, default the app's default Gemini
+//   model). Its result lists each part with the excerpt shown or none;
+//   `expected.excerpts` is how many must be shown.
 //   provider, model   for translate: which provider and model the profile is
 //             pinned to for this case (default: the profile as it is)
 //   profile   for translate: the profile's id or name (default: the card's own
@@ -169,7 +181,7 @@ if (RESUME && !OUT) {
   process.exit(2);
 }
 const VIEWPORT = { width: 960, height: 600 };
-const PAID_KINDS = new Set(['translate', 'meaning', 'explain']);
+const PAID_KINDS = new Set(['translate', 'meaning', 'explain', 'excerpt']);
 const MODEL_HOSTS = { 'generativelanguage.googleapis.com': 'gemini', 'api.anthropic.com': 'anthropic' };
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -888,6 +900,9 @@ function judge(expected, result) {
       (!wanted.reference || lower(segment.reference).includes(lower(wanted.reference))) &&
       (!wanted.english || lower(segment.english).includes(lower(wanted.english))) &&
       (!wanted.note || lower(segment.note).includes(lower(wanted.note))) &&
+      (!wanted.partOf || lower(segment.partOf).includes(lower(wanted.partOf))) &&
+      (wanted.wholeHadith === undefined || (segment.wholeHadith !== undefined) === wanted.wholeHadith) &&
+      (wanted.arabic === undefined || fold(segment.arabic).includes(fold(wanted.arabic))) &&
       (wanted.maxEnglishWords === undefined || words(segment.english) <= wanted.maxEnglishWords));
     need(match, `no segment matches ${JSON.stringify(wanted)}`);
   }
@@ -963,18 +978,38 @@ function usageOf(exchange) {
 // ------------------------------------------------- enriching again, free
 
 /**
+ * An `enrich` case's card given inline (`range` and `segments`): for a card
+ * newer than the work backup. Its segments are the case's, as the model
+ * returned them on the owner's card.
+ */
+function inlineCard(entry) {
+  if (!entry.range || !Array.isArray(entry.segments)) throw new Error('an enrich case names a card, or gives its range and segments');
+  return {
+    id: `case-${entry.id}`,
+    bookId: `shamela-${entry.book}`,
+    ...entry.range,
+    sourceText: entry.sourceText ?? '',
+    status: 'complete',
+    providerId: entry.provider ?? 'unknown',
+    model: entry.model ?? 'unknown',
+    segments: entry.segments.map((segment) => ({ type: 'hadith', english: '', ...segment })),
+  };
+}
+
+/**
  * A stored card's ḥadīth segments through retrieval/enrich.ts once more, in
  * the page, with the app's own storage and HTTP client and no sunnah.com key
  * (the owner has none). The app's modules are imported from the dev server by
  * the paths the app itself loads them from.
  */
-async function enrichAgain(card) {
-  return page.evaluate(async ({ card }) => {
-    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }] = await Promise.all([
+async function enrichAgain(card, excerpt = null) {
+  return page.evaluate(async ({ card, excerpt }) => {
+    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }, steps] = await Promise.all([
       import('/src/retrieval/enrich.ts'),
       import('/src/platform/storage/IdbStorageAdapter.ts'),
       import('/src/platform/http/WebHttpClient.ts'),
       import('/src/ui/reader/hadithScope.ts'),
+      import('/src/ui/reader/translationSteps.ts'),
     ]);
     const storage = new IdbStorageAdapter();
     await storage.init();
@@ -1002,17 +1037,42 @@ async function enrichAgain(card) {
       .map(({ segment, index }) => ({ index, segment: { type: 'hadith', arabic: segment.arabic, english: '', reference: segment.reference, note: bare(segment.note) } }));
     // (`partOf` is the app's too, and is left off with the English: the
     // segment is rebuilt from the four fields above.)
+    const hadithScope = book ? hadithScopeFor(book) : null;
+    // The passage's numbered ḥadīth, as the reader hands them over (FOUND_ISSUES 136).
+    // None for a passage translated on its own, as the reader gives none.
+    const knownHadith = steps.hadithInPassage && !card.standalone ? steps.hadithInPassage(await storage.listBlocks(card.bookId), card, hadithScope) : [];
     const enriched = await enrich.enrichSegments(asReturned.map((item) => item.segment), {
       http: new WebHttpClient(),
       storage,
       quran: { translationId: settings?.quranTranslationId, translationName: settings?.quranTranslationName },
       sunnahApiKey: '',
-      hadithScope: book ? hadithScopeFor(book) : null,
+      hadithScope,
+      knownHadith,
     });
+    // An `excerpt` case (FOUND_ISSUES 138): each confident part's verified
+    // excerpt asked for, as the reader asks right after enrichment, of the
+    // provider the case names (Haiku 5.5, or a Gemini model), with the key
+    // the harness wrote into the test browser. In this same evaluate: the
+    // parts know their entries only while enrichment's answer is in hand.
+    let done = enriched;
+    let asked = null;
+    if (excerpt) {
+      const [{ withHadithExcerpts }, { secrets }, models] = await Promise.all([
+        import('/src/translation/hadithExcerpt.ts'),
+        import('/src/services/secrets.ts'),
+        import('/src/translation/models.ts'),
+      ]);
+      const provider = excerpt.provider === 'gemini'
+        ? { providerId: 'gemini', model: excerpt.model ?? models.GEMINI_DEFAULT_MODEL, apiKey: secrets.getProviderKey('gemini') }
+        : { providerId: 'anthropic', model: models.ANTHROPIC_EXCERPT_MODEL, apiKey: secrets.getProviderKey('anthropic') };
+      const result = await withHadithExcerpts(enriched, provider);
+      done = result.segments;
+      asked = { provider: provider.providerId, model: provider.model, outcomes: result.outcomes };
+    }
     const segments = card.segments.slice();
-    asReturned.forEach((item, position) => { segments[item.index] = enriched[position]; });
-    return { ...card, segments };
-  }, { card });
+    asReturned.forEach((item, position) => { segments[item.index] = done[position]; });
+    return excerpt ? { card: { ...card, segments }, asked } : { ...card, segments };
+  }, { card, excerpt });
 }
 
 // -------------------------------------------------------------- one case
@@ -1030,8 +1090,10 @@ async function runCase(entry) {
   if (isPaid && NO_PAID) return { ...result, outcome: 'skipped', reason: '--no-paid' };
   if (isPaid && paid.sent >= PAID_CAP) return { ...result, outcome: 'skipped', reason: `the run's cap of ${PAID_CAP} provider requests was reached` };
 
+  if (entry.kind === 'excerpt') return runExcerpt(entry, result);
+
   if (entry.kind === 'enrich') {
-    const old = findCard(entry.card);
+    const old = entry.card ? findCard(entry.card) : inlineCard(entry);
     const before = Date.now();
     result.card = await enrichAgain(old);
     result.seconds = Math.round((Date.now() - before) / 100) / 10;
@@ -1127,6 +1189,54 @@ async function runCase(entry) {
   }
 
   const failures = judge(entry.expected ?? {}, result);
+  return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
+}
+
+/**
+ * An `excerpt` case (FOUND_ISSUES 138): a card's ḥadīth segments enriched
+ * again, as an `enrich` case does, and then each confident part's verified
+ * excerpt asked of a provider (`excerptProvider`: 'anthropic', the default,
+ * for Haiku 5.5, or 'gemini' with `excerptModel`), paid and capped like any
+ * provider request. The result holds each part's excerpt or why none, and
+ * the Arabic it stands under, for reading the choice against the quotation.
+ */
+async function runExcerpt(entry, result) {
+  const which = entry.excerptProvider ?? 'anthropic';
+  if (!keys.values[which]) return { ...result, outcome: 'skipped', reason: `no ${which} key in local-data/keys.json` };
+  const old = entry.card ? findCard(entry.card) : inlineCard(entry);
+  capture = [];
+  allowPaid = true;
+  const refusedBefore = paid.refusedAtCap;
+  const before = Date.now();
+  try {
+    const answer = await enrichAgain(old, { provider: which, model: entry.excerptModel ?? null });
+    result.card = answer.card;
+    result.asked = answer.asked;
+    result.excerpts = answer.card.segments.flatMap((segment, index) => (segment.type === 'hadith' && segment.partOf
+      ? [{
+          segment: index + 1,
+          quoted: segment.arabic,
+          partOf: segment.partOf,
+          confident: Boolean(segment.wholeHadith),
+          excerpt: segment.hadithExcerpt ?? null,
+          sentences: segment.hadithExcerpt?.units ?? null,
+        }]
+      : []));
+  } finally {
+    allowPaid = false;
+    result.seconds = Math.round((Date.now() - before) / 100) / 10;
+    await Promise.race([Promise.all(capture.map((exchange) => exchange.done)), sleep(15_000)]);
+    const exchanges = capture.map(({ done, ...rest }) => ({ ...rest, ...usageOf(rest) }));
+    capture = null;
+    result.requests = exchanges.map(({ provider, model, status, ms, usage, costUsd }) => ({ provider, model, status, ms, usage, costUsd }));
+    if (exchanges.some((exchange) => exchange.status === 429)) result.rateLimited = true;
+    if (paid.refusedAtCap > refusedBefore) result.refusedAtCap = paid.refusedAtCap - refusedBefore;
+    sentByCase = { seconds: result.seconds, requests: result.requests, rateLimited: result.rateLimited, refusedAtCap: result.refusedAtCap };
+    if (exchanges.length) writeJson(`${entry.id}.raw.json`, exchanges);
+  }
+  const failures = judge(entry.expected ?? {}, result);
+  const shown = (result.excerpts ?? []).filter((part) => part.excerpt).length;
+  if (entry.expected?.excerpts !== undefined && shown !== entry.expected.excerpts) failures.push(`${shown} excerpt(s) shown, expected ${entry.expected.excerpts}`);
   return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
 }
 

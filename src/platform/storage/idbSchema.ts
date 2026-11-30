@@ -12,6 +12,7 @@ import type {
   SharhCard,
   GlossaryEntry,
   Mark,
+  HadithConfirmation,
   HadithRecord,
   LibraryFolder,
   Page,
@@ -60,7 +61,12 @@ export const DB_NAME = 'shamela-reader';
 // library (pins, a manual order, folders). Keyed by Shamela ID and kept off
 // the Book record so a replaced book keeps its place — see BookPlacement. A
 // few hundred tiny rows read whole, so no index.
-export const DB_VERSION = 12;
+// 13 adds hadithConfirmations: the owner's tap confirming which ḥadīth a quoted
+// passage is, keyed by book, block and the quotation's folded words, so it
+// survives a retranslation and serves every card over the same words. The
+// owner's work on a book, like marks and cards: indexed by book, cleared with it
+// and in the work backup — see HadithConfirmation.
+export const DB_VERSION = 13;
 
 export interface Schema extends DBSchema {
   books: { key: string; value: Book };
@@ -105,6 +111,11 @@ export interface Schema extends DBSchema {
   sharhCards: {
     key: string;
     value: SharhCard;
+    indexes: { byBook: string };
+  };
+  hadithConfirmations: {
+    key: string;
+    value: HadithConfirmation;
     indexes: { byBook: string };
   };
   narratorProfiles: {
@@ -243,6 +254,15 @@ const TABLE = {
     onUpgrade: 'if-missing',
     perBook: true,
   },
+  // The owner's confirmed ḥadīth per quoted passage (version 13). Per book,
+  // as marks and cards are: work on a book's own blocks, cleared with it and
+  // kept when the book is replaced (`adoptStagedBook`'s work stores).
+  hadithConfirmations: {
+    keyPath: 'key',
+    indexes: [{ name: 'byBook', keyPath: 'bookId' }],
+    onUpgrade: 'if-missing',
+    perBook: true,
+  },
   // Imported narrator profiles. `byNaming` is multiEntry over every form a
   // man is cited under, so a short mention in a commentary reaches a
   // profile filed under a twelve-word nasab in one indexed read.
@@ -326,8 +346,9 @@ export type BookStore = {
 }[StoreNames<Schema>];
 
 // `BookStore` was written out by hand until step 4l; this keeps it the same
-// ten names, so `purgeIndex` still refuses any other store. It fails `tsc` if
-// a flag is added or dropped without this line changing with it.
+// names (eleven since version 13 added hadithConfirmations), so `purgeIndex`
+// still refuses any other store. It fails `tsc` if a flag is added or dropped
+// without this line changing with it.
 true satisfies SameUnion<
   BookStore,
   | 'tocNodes'
@@ -339,6 +360,7 @@ true satisfies SameUnion<
   | 'cards'
   | 'explanationCards'
   | 'sharhCards'
+  | 'hadithConfirmations'
   | 'biographyEntries'
 >;
 

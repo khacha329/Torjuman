@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { beginActivity } from '../../services/activity';
 import { coverageOf } from '../../translation/coverage';
 import { useApp } from '../../app/AppContext';
 import { secrets } from '../../services/secrets';
 import { newId } from '../../lib/id';
-import type { Block, Entity, ProviderId, TranslationCard } from '../../types';
+import type { Block, Entity, HadithConfirmation, ProviderId, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
 import { providerFor } from '../../translation/providers/registry';
@@ -17,6 +17,8 @@ import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retr
 import { findLocalHadith } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
+import { hadithPassageKey, withHadithConfirmations } from '../../retrieval/hadithChoices';
+import { excerptForChoice, excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { entityText } from '../../quran/entityService';
 import {
@@ -25,7 +27,7 @@ import {
   type VerifiedHadith,
 } from '../../translation/offline/segmentSelection';
 import { translateProse } from '../../translation/offline/OfflineProvider';
-import type { SelectionAnchor } from './selection';
+import { blocksInRange, type SelectionAnchor } from './selection';
 import { hadithScopeFor } from './hadithScope';
 import {
   cacheAnchorFor,
@@ -35,6 +37,7 @@ import {
   passageFor,
   remainderAnchor,
   samePassage,
+  hadithInPassage,
   standalonePassage,
   translationRequestFor,
   withGlossaryPass,
@@ -155,6 +158,42 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   useEffect(() => {
     void storage.listCards(bookId).then(setCards);
   }, [storage, bookId]);
+
+  // The owner's confirmations of which ḥadīth a quoted passage is, for this
+  // book (FOUND_ISSUES 137), by key. A failed read means none: the cards
+  // still show, each with its own picks.
+  const [confirmations, setConfirmations] = useState<ReadonlyMap<string, HadithConfirmation>>(new Map());
+  useEffect(() => {
+    let live = true;
+    void storage
+      .getHadithConfirmations(bookId)
+      .then((rows) => {
+        if (live) setConfirmations(new Map(rows.map((row) => [row.key, row])));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [storage, bookId]);
+
+  // The cards as shown: each ḥadīth segment offering candidates, and not
+  // picked on its own card, shows the pick its passage was confirmed with,
+  // on whichever card it was made. Shown so, not stored so.
+  const shownCards = useMemo(
+    () =>
+      confirmations.size === 0
+        ? cards
+        : cards.map((card) => {
+            const segments = withHadithConfirmations(
+              card.segments,
+              card.bookId,
+              blocksInRange(blocks, card.startBlockId, card.endBlockId),
+              confirmations,
+            );
+            return segments === card.segments ? card : { ...card, segments };
+          }),
+    [cards, confirmations, blocks],
+  );
 
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -531,6 +570,14 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         reportNetworkSuccess();
         const result = outcome.result;
 
+        // Read per translation, not held: a book is one IndexedDB get, and
+        // nothing about the scope is stored (hadithScope.ts).
+        // A failed read means no scope, never a failed card.
+        const hadithScope = await storage
+          .getBook(bookId)
+          .then((book) => (book ? hadithScopeFor(book) : null))
+          .catch(() => null);
+
         // The verses and ḥadīth filled in from their sources
         // (retrieval/enrich.ts), each verse segment the verse under its own
         // words.
@@ -547,13 +594,11 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           // (FOUND_ISSUES 119).
           sourceText: anchor.sourceText,
           knownVerses: known.verses,
-          // Read per translation, not held: a book is one IndexedDB get, and
-          // nothing about the scope is stored (hadithScope.ts).
-          // A failed read means no scope, never a failed card.
-          hadithScope: await storage
-            .getBook(bookId)
-            .then((book) => (book ? hadithScopeFor(book) : null))
-            .catch(() => null),
+          hadithScope,
+          // The numbered ḥadīth the passage holds or comments on, where a
+          // short quotation nothing else identified is looked for
+          // (FOUND_ISSUES 136). None for a passage translated on its own.
+          knownHadith: standalone ? [] : hadithInPassage(blocks, anchor, hadithScope),
         });
 
         // Measured after enrichment (FOUND_ISSUES 122), against the Arabic
@@ -566,6 +611,32 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         // passage has them (`arabicForCoverage`).
         const coverage = coverageOf(anchor.sourceText, arabicForCoverage(result.segments, segments));
 
+        // Each confident part's verified excerpt (FOUND_ISSUES 138): the
+        // sentences of its ḥadīth's published English that render the quoted
+        // words, chosen by a model as two numbers and checked by the app
+        // (translation/hadithExcerpt.ts). After enrichment, whose rule that
+        // nothing there reaches a model stands; on its answer, whose parts
+        // know their entries. A retranslation keeps the excerpts the card it
+        // replaces had for the same words. Anything that goes wrong leaves the
+        // parts as they were: the card is never failed for it.
+        let excerpts: Awaited<ReturnType<typeof withHadithExcerpts>> = { segments, requests: [], outcomes: [] };
+        try {
+          excerpts = await withHadithExcerpts(
+            segments,
+            excerptProviderFor(
+              { anthropic: secrets.getProviderKey('anthropic'), gemini: secrets.getProviderKey('gemini') },
+              { providerId: outcome.providerId, model: outcome.model },
+            ),
+            replaces?.segments ?? [],
+          );
+        } catch {
+          // The parts as enrichment left them.
+        }
+        // The excerpts' cost is the card's too (the owner's decision 5): a
+        // Claude excerpt under a Gemini card gives that card a cost.
+        const excerptCost = excerpts.requests.reduce((sum, request) => sum + (request.costUsd ?? 0), 0);
+        const priced = excerpts.requests.some((request) => request.costUsd !== null);
+
         // The glossary, applied by the app to the model's own segments once
         // the verses and ḥadīth are in (translation/glossaryPass.ts): the
         // last step before the card is stored, for every provider.
@@ -577,7 +648,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           status: 'complete',
           usedExternalLookup: result.searched === true,
           usage: result.usage,
-          costUsd: result.costUsd,
+          costUsd: priced ? (result.costUsd ?? 0) + excerptCost : result.costUsd,
           coverage: coverage.ratio,
           reachedEnd: coverage.reachedEnd,
           // The reply stopped part-way: what came back whole is the card's
@@ -594,7 +665,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
                 },
               }
             : {}),
-          segments,
+          segments: excerpts.segments,
         }, glossary);
 
         await storage.putCard(finished);
@@ -602,6 +673,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         await dropSuperseded(finished, replaces);
 
         setStats((previous) => withCloudRequest(previous, outcome.providerId, result));
+        // Each excerpt request is a request of its own, under its provider.
+        for (const request of excerpts.requests) {
+          setStats((previous) => withCloudRequest(previous, request.providerId, request));
+        }
 
         return finished;
       } catch (caught) {
@@ -742,7 +817,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
    */
   const setCollapsed = useCallback(
     async (card: TranslationCard, collapsed: boolean) => {
-      const next = { ...card, collapsed };
+      // The card as stored, not as shown (`shownCards`): a pick shown from
+      // the passage's confirmation is not written onto it (FOUND_ISSUES 137).
+      const stored = cardsRef.current.find((existing) => existing.id === card.id) ?? card;
+      const next = { ...stored, collapsed };
       upsert(next);
       await storage.putCard(next);
     },
@@ -758,21 +836,103 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
    */
   const setHadithPick = useCallback(
     async (card: TranslationCard, segment: number, pick: number | undefined) => {
-      const segments = card.segments.map((existing, index) => {
+      // The card as stored, not as shown: a pick shown from a confirmation
+      // made on another card is not written onto this one.
+      const stored = cardsRef.current.find((existing) => existing.id === card.id) ?? card;
+      const segments = stored.segments.map((existing, index) => {
         if (index !== segment) return existing;
         const { hadithPicked: _was, ...rest } = existing;
         return pick === undefined ? rest : { ...rest, hadithPicked: pick };
       });
-      const next = { ...card, segments };
+      const next = { ...stored, segments };
       upsert(next);
       await storage.putCard(next);
+
+      // The confirmation, per passage (FOUND_ISSUES 137): kept by the block
+      // that holds the quoted words and the words themselves, so every card
+      // over them shows it, a retranslation included. Taken back, it goes.
+      // A quotation no one block holds keeps the pick on its card only.
+      const quoted = stored.segments[segment];
+      const place = quoted ? hadithPassageKey(stored.bookId, blocksInRange(blocks, stored.startBlockId, stored.endBlockId), quoted.arabic) : null;
+      const choice = pick === undefined ? undefined : quoted?.hadithChoices?.[pick];
+      if (place) {
+        try {
+          if (choice) {
+            const row: HadithConfirmation = {
+              key: place.key,
+              bookId: stored.bookId,
+              blockId: place.blockId,
+              quote: place.quote,
+              name: choice.name,
+              ...(choice.position !== undefined ? { position: choice.position } : {}),
+              confirmedAt: Date.now(),
+            };
+            await storage.putHadithConfirmation(row);
+            setConfirmations((was) => new Map(was).set(row.key, row));
+          } else {
+            await storage.deleteHadithConfirmation(place.key);
+            setConfirmations((was) => {
+              const next = new Map(was);
+              next.delete(place.key);
+              return next;
+            });
+          }
+        } catch {
+          // The pick on the card is stored already; the passage's confirmation
+          // is the extra, and a failed write leaves it as it was.
+        }
+      }
+
+      // The picked candidate's verified excerpt (FOUND_ISSUES 138, the
+      // owner's decision 3 of "Decided for 138"): asked for now that the
+      // reader has said which ḥadīth the words are, never before. Kept on the
+      // candidate, on this card, so picking it again asks nothing; the cost
+      // is the card's, as at translation. A failure leaves the pick as it is.
+      if (!choice || pick === undefined || !quoted || choice.excerpt) return;
+      const run = await excerptForChoice(
+        storage,
+        quoted,
+        pick,
+        excerptProviderFor(
+          { anthropic: secrets.getProviderKey('anthropic'), gemini: secrets.getProviderKey('gemini') },
+          stored,
+        ),
+      ).catch(() => null);
+      if (!run) return;
+      if (run.request) {
+        const request = run.request;
+        setStats((previous) => withCloudRequest(previous, request.providerId, request));
+      }
+      // The card as it is now: the reader may have picked again, or deleted
+      // or retranslated it, while the request was out.
+      const latest = cardsRef.current.find((existing) => existing.id === stored.id);
+      const there = latest?.segments[segment];
+      if (!latest || !there || there.arabic !== quoted.arabic || there.hadithChoices?.[pick]?.name !== choice.name) return;
+      const excerpt = run.excerpt;
+      const cost = run.request?.costUsd ?? null;
+      if (!excerpt && cost === null) return;
+      const updated: TranslationCard = {
+        ...latest,
+        segments: excerpt
+          ? latest.segments.map((existing, index) =>
+              index !== segment
+                ? existing
+                : { ...existing, hadithChoices: existing.hadithChoices?.map((option, at) => (at === pick ? { ...option, excerpt } : option)) },
+            )
+          : latest.segments,
+        ...(cost !== null ? { costUsd: (latest.costUsd ?? 0) + cost } : {}),
+      };
+      upsert(updated);
+      await storage.putCard(updated).catch(() => undefined);
     },
-    [storage, upsert],
+    [storage, upsert, blocks],
   );
 
   const setAllCollapsed = useCallback(
     async (collapsed: boolean, only?: TranslationCard[]) => {
-      const targets = (only ?? cards).filter((card) => card.collapsed !== collapsed);
+      // As stored, not as shown (FOUND_ISSUES 137; `only` comes from the screen).
+      const storedOf = (card: TranslationCard) => cards.find((existing) => existing.id === card.id) ?? card;
+      const targets = (only ?? cards).map(storedOf).filter((card) => card.collapsed !== collapsed);
       if (targets.length === 0) return;
 
       const updated = targets.map((card) => ({ ...card, collapsed }));
@@ -804,7 +964,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   );
 
   return {
-    cards,
+    cards: shownCards,
     streaming,
     busy,
     notice,

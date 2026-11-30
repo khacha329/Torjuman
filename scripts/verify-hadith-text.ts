@@ -43,7 +43,7 @@ import {
   loadHadithIndexes,
   searchHadithText,
 } from '../src/retrieval/hadithTextIndex';
-import { agreement, agrees, citedWindowFor, sharhCollectionFor } from '../src/retrieval/hadithJson';
+import { agreement, agrees, citedWindowFor, numberBreaksTies, sharhCollectionFor } from '../src/retrieval/hadithJson';
 import {
   chooseShortQuote,
   containsShortQuote,
@@ -55,6 +55,8 @@ import {
   textMatchIsPart,
 } from '../src/retrieval/hadithShortQuote';
 import { hadithScopeFor } from '../src/ui/reader/hadithScope';
+import { hadithInPassage } from '../src/ui/reader/translationSteps';
+import { confirmedChoice, hadithPassageKey, withHadithConfirmations } from '../src/retrieval/hadithChoices';
 import { letterFold } from '../src/lib/arabic';
 import { entityText } from '../src/quran/entityService';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
@@ -68,7 +70,9 @@ import {
   HADITH_QUOTED_IN_PART,
   hadithImportedMissNote,
   HADITH_UNCERTAIN_NAME,
+  hadithContextNote,
   hadithNameForPart,
+  hadithOfferedNote,
   hadithPartNote,
   hadithUncertainPartNote,
   hadithShortAmbiguousNote,
@@ -90,6 +94,7 @@ import type {
   Block,
   BlockType,
   Entity,
+  HadithChoice,
   HadithIndexPart,
   HadithJsonEntry,
   HadithRecord,
@@ -934,7 +939,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('S1: 11 ahead is not', choose(lone, 989).status === 'none-near');
   expect('S1: ±10 elsewhere: 240 behind is not near', choose(lone, 1240, citedWindowFor('muslim')).status === 'none-near');
   expect('S1: Bukhārī’s window is 300 behind and 10 ahead', bukhari.behind === 300 && bukhari.ahead === 10);
-  expect('S1: every other collection keeps ±10', citedWindowFor('muslim').behind === 10 && citedWindowFor('muslim').ahead === 10);
+  expect('S1: a collection with no window of its own keeps ±10 (Muslim, asked with no cited number)', citedWindowFor('muslim').behind === 10 && citedWindowFor('muslim').ahead === 10);
 
   const twoHadith = [withQuote(1000), withQuote(1100), ...others];
   const ambiguous = choose(twoHadith, 1240);
@@ -1209,11 +1214,29 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   put(row(1000, [...chain, ...words(20)]));
 
   const BUKHARI = 'Ṣaḥīḥ al-Bukhārī';
-  put(withQuote(100));
+  const at100 = withQuote(100);
+  put(at100);
+  // FOUND_ISSUES 135: Bukhārī's numbers do not line up with its file, so the
+  // cited number breaks the tie: 900 lies where 1000 lands (300 behind to 10
+  // ahead), 100 does not. Until 135 this card was the ambiguity note below.
+  const tiedCard = await card('bukhari:1000');
+  expect(
+    '135: in two ḥadīth, one where the cited number lands: offered to pick from, that one first, nothing opened',
+    tiedCard.english === '' && tiedCard.wholeHadith === undefined && tiedCard.partOf === HADITH_UNCERTAIN_NAME &&
+      tiedCard.hadithChoices?.map((choice) => choice.position).join() === '900,100',
+    tiedCard,
+  );
+  // The second ḥadīth moved where 1000 lands too: the tie stands. The row at
+  // 950 is put back afterwards, so no later case sees a change.
+  const was950 = store.get('qul-short|bukhari:950')!;
+  put(row(100, [...chain, ...words(20)]));
+  put({ ...at100, number: 950 });
   const ambiguousCard = await card('bukhari:1000');
   expect(
-    'S4: in two ḥadīth and not at the cited number: no English, the ambiguity note and the key sentence',
-    ambiguousCard.english === '' && ambiguousCard.note === joinNotesForCheck(hadithShortAmbiguousNote(BUKHARI), HADITH_KEY_WOULD_HELP),
+    'S4: in two ḥadīth, both where the cited number lands, and not at it: no English, the ambiguity note and the key sentence (since 137, then the two offered to confirm, nearest the cited number first)',
+    ambiguousCard.english === '' && ambiguousCard.wholeHadith === undefined &&
+      ambiguousCard.note === joinNotesForCheck(hadithShortAmbiguousNote(BUKHARI), HADITH_KEY_WOULD_HELP, hadithOfferedNote(2)) &&
+      ambiguousCard.hadithChoices?.map((choice) => choice.position).join() === '950,900',
     ambiguousCard,
   );
   const alsoMuslim = await card('bukhari:1000; muslim:5');
@@ -1222,7 +1245,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     alsoMuslim.english === '' && alsoMuslim.note === ambiguousCard.note,
     alsoMuslim,
   );
-  put(row(100, [...chain, ...words(20)]));
+  store.set('qul-short|bukhari:950', was950);
 
   // Only the short search's full read fails: the old number path reads the
   // same store, and a store that fails every read was never survivable.
@@ -1631,8 +1654,9 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   );
   expect(
     '115: two parts of one ḥadīth in one card: neither carries English; the whole ḥadīth and the prose between them keep theirs',
-    // The six words are not confident since 125: the uncertain part's note; the eleven are.
-    several[0].english === '' && several[0].note === hadithUncertainPartNote(['Riyāḍ aṣ-Ṣāliḥīn 60']) &&
+    // The six words alone are not confident since 125; since 136 the eleven
+    // beside them, found as Riyāḍ 60, hold them, so the card names them so.
+    several[0].english === '' && several[0].note === `${hadithContextNote('card', 'Riyāḍ aṣ-Ṣāliḥīn 60')} ${RIYAD_PART_NOTE}` &&
       several[1].english === 'Commentary.' &&
       several[2].english === 'english riyadussalihin 61' && several[2].partOf === undefined &&
       several[3].english === '' && several[3].note === RIYAD_PART_NOTE,
@@ -2305,6 +2329,384 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const untouched = strip(`عَنْ ${noCloser}`);
   const elapsed = performance.now() - startedAt;
   expect('75: a long vowelled text with no closer is searched quickly, and left whole', elapsed < 250 && untouched === `عَنْ ${noCloser}`, { elapsed });
+}
+
+// ------------- cited numbers that do not line up with the file (FOUND_ISSUES 135)
+//
+// The owner's order of 2026-11-30, item 1: for each collection, check how the
+// file numbers its ḥadīth against how books cite them, and where they do not
+// line up, search the whole collection by text and treat the cited number only
+// as a tiebreaker. His case: «أخبرني عن الإسلام» cited as Ṣaḥīḥ Muslim 8,
+// Ḥadīth Jibrīl, which is the file's 92 (its introduction comes first), so ten
+// either side of 8 never reached it. Synthetic entries under the real slugs,
+// so the measured relations are what is tested; the words are made up, from a
+// generator of this section's own, so no other section's words change.
+{
+  forgetLoadedIndexes();
+  const own = generator(20261130);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const chain = ['حدثنا', w(), 'عن', w(), 'قال', 'رسول', 'الله'];
+  const quote = ws(3);
+  const tie = ws(3);
+  const sentence = ws(10);
+  const sizes: Record<string, number> = { muslim: 460, tirmidhi: 420, riyadussalihin: 200, bukhari: 760 };
+  // Where the words are put, by collection and number: `quote` in one entry,
+  // `tie` in two different ones, `sentence` (ten words) in two different ones.
+  const put: Record<string, Record<number, string[]>> = {
+    muslim: { 92: quote, 95: tie, 400: tie },
+    tirmidhi: { 370: quote },
+    riyadussalihin: { 60: tie, 65: tie },
+    bukhari: { 500: sentence, 740: sentence },
+  };
+  const rows = new Map<string, QulEntry>();
+  const resources: QulResource[] = Object.keys(sizes).map((collection) => ({
+    id: `qul-135-${collection}`, kind: 'hadith-json', name: collection, fileName: `${collection}.json`, byteSize: 0,
+    entryCount: sizes[collection], format: 'json', importedAt: 1, collection,
+  }));
+  for (const resource of resources) {
+    const collection = resource.collection!;
+    for (let n = 1; n <= sizes[collection]; n++) {
+      const matn = ws(24);
+      if (put[collection][n]) matn.splice(8, 0, ...put[collection][n]);
+      rows.set(`${resource.id}|${collection}:${n}`, {
+        id: `${resource.id}|${collection}:${n}`, resourceId: resource.id, key: `${collection}:${n}`,
+        value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${collection} ${n}`, arabic: text([...chain, ...matn]) },
+      });
+    }
+  }
+  const storage = {
+    async listQulResources() { return resources; },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getHadith() { return undefined; },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: null as string | null,
+  };
+  const card = async (arabic: string, reference: string) =>
+    (await enrichSegments([{ type: 'hadith', arabic, english: '', reference }], deps))[0];
+
+  // Which collections' numbers line up, as measured, and where a number may break a tie.
+  expect(
+    '135: the numbers of Riyāḍ, the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah line up with their files; Bukhārī’s, Muslim’s and Tirmidhī’s do not, and break ties; Mālik’s and Aḥmad’s were never measured and do not',
+    ['riyadussalihin', 'nawawi40', 'abudawud', 'nasai', 'ibnmajah'].every((slug) => !numberBreaksTies(slug)) &&
+      ['bukhari', 'muslim', 'tirmidhi'].every(numberBreaksTies) && !numberBreaksTies('malik') && !numberBreaksTies('ahmad'),
+  );
+  const muslim8 = citedWindowFor('muslim', 8);
+  expect('135: Muslim 8 is looked for around the file’s 92, 75 either side', 8 - muslim8.behind === 17 && 8 + muslim8.ahead === 167, muslim8);
+  const muslim2680 = citedWindowFor('muslim', 2680);
+  expect('135: Muslim 2680 around the file’s 6,700s (a citation the owner’s cards confirm at 6,740)', 2680 - muslim2680.behind < 6740 && 2680 + muslim2680.ahead > 6740 && muslim2680.ahead + muslim2680.behind === 150, muslim2680);
+  expect('135: Tirmidhī’s window is 10 behind and 100 ahead (127)', citedWindowFor('tirmidhi').behind === 10 && citedWindowFor('tirmidhi').ahead === 100);
+
+  // The owner's case: a short quotation cited by Muslim's printed number.
+  const jibril = await card(text(quote), 'Ṣaḥīḥ Muslim 8');
+  expect(
+    '135: three words cited as Muslim 8 and in the file’s 92 only: found, a part of that ḥadīth, its English behind the toggle (it was "No ḥadīth … near number 8")',
+    jibril.english === '' && jibril.partOf === 'a ḥadīth of Ṣaḥīḥ Muslim' && jibril.wholeHadith?.english === 'english muslim 92' && jibril.hadithChoices === undefined,
+    jibril,
+  );
+  const tirmidhi = await card(text(quote), 'Jāmiʿ at-Tirmidhī 300');
+  expect(
+    '135: cited as Tirmidhī 300 and in the file’s 370 only (seventy ahead, as 127 measured): found',
+    tirmidhi.partOf === 'a ḥadīth of Jāmiʿ at-Tirmidhī' && tirmidhi.wholeHadith?.english === 'english tirmidhi 370',
+    tirmidhi,
+  );
+
+  // The tiebreaker: the words in two ḥadīth, one of them where the number lands.
+  const muslimRows = [...rows.values()].filter((row) => row.resourceId === 'qul-135-muslim' && row.value.t === 'hadith-json').map((row) => row.value as HadithJsonEntry);
+  const tieHits = muslimRows.filter((entry) => containsShortQuote(foldEntry(entry.arabic), tie));
+  const broken = chooseShortQuote(tieHits, 8, muslim8, true);
+  expect(
+    '135: two families, one in the window: the cited number breaks the tie, and says so',
+    broken.status === 'matched' && broken.entry.number === 95 && broken.tiebroken === true && broken.rivals?.[0]?.number === 400,
+    broken,
+  );
+  expect('135: …without the tiebreak, as before, ambiguous', chooseShortQuote(tieHits, 8, muslim8).status === 'ambiguous');
+  expect('135: …and with it, two families both outside the window stay ambiguous', chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250), true).status === 'ambiguous');
+  // FOUND_ISSUES 137: two families are offered when nothing else answers; three are not.
+  const twoOffered = chooseShortQuote(tieHits, 8, { behind: 0, ahead: 100 });
+  expect('137: two families, one in the window: both offered, that one first', twoOffered.status === 'ambiguous' && twoOffered.offered?.map((entry) => entry.number).join() === '95,400', twoOffered);
+  const third: HadithJsonEntry = { ...tieHits[0], number: 120, arabic: text([...chain, ...ws(10), ...tie, ...ws(14)]) };
+  const threeFamilies = chooseShortQuote([...tieHits, third], 8, { behind: 0, ahead: 100 });
+  expect('137: three families: ambiguous, and nothing offered', threeFamilies.status === 'ambiguous' && threeFamilies.families === 3 && threeFamilies.offered === undefined, threeFamilies);
+  expect('137: two families, neither in the window: nothing offered', chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250)).status === 'ambiguous' && (chooseShortQuote(tieHits, 250, citedWindowFor('muslim', 250)) as { offered?: unknown }).offered === undefined);
+  const tiedCard = await card(text(tie), 'Ṣaḥīḥ Muslim 8');
+  expect(
+    '135: on the card, a tie the number broke is offered to pick from, the chosen first, and nothing opened (it was "These few words occur in more than one ḥadīth")',
+    tiedCard.english === '' && tiedCard.wholeHadith === undefined && tiedCard.partOf === HADITH_UNCERTAIN_NAME &&
+      tiedCard.hadithChoices?.map((choice) => choice.position).join() === '95,400',
+    tiedCard,
+  );
+  const tieSearch = await findShortQuote(storage, 'muslim', 8, text(tie));
+  expect('135: the sheet’s and the device’s search is not given the tiebreak: still ambiguous there', tieSearch.result.status === 'ambiguous', tieSearch.result);
+  const riyadTie = await card(text(tie), 'Riyāḍ aṣ-Ṣāliḥīn 60');
+  expect(
+    '135: in Riyāḍ, whose numbers line up, the number still never chooses between two (Q3 stands; since 137 both are offered to confirm, the nearer first, nothing opened)',
+    riyadTie.wholeHadith === undefined && riyadTie.english === '' && (riyadTie.note ?? '').includes(hadithShortAmbiguousNote('Riyāḍ aṣ-Ṣāliḥīn')) &&
+      riyadTie.hadithChoices?.map((choice) => choice.name).join() === 'Riyāḍ aṣ-Ṣāliḥīn 60,Riyāḍ aṣ-Ṣāliḥīn 65',
+    riyadTie,
+  );
+
+  // The text search: ten words two different ḥadīth of Bukhārī share.
+  const sharedCard = await card(text(sentence), 'Ṣaḥīḥ al-Bukhārī 700');
+  expect(
+    '135: ten words two Bukhārī ḥadīth share, cited 700: the one where 700 lands (500; the file runs behind) is offered first, the other beside it',
+    sharedCard.english === '' && sharedCard.partOf === HADITH_UNCERTAIN_NAME && sharedCard.wholeHadith === undefined &&
+      sharedCard.hadithChoices?.map((choice) => choice.position).join() === '500,740',
+    sharedCard,
+  );
+  const farCard = await card(text(sentence), 'Ṣaḥīḥ al-Bukhārī 300');
+  expect(
+    '135: …cited 300, where neither lands: still "matches more than one ḥadīth" (since 137 the two offered to confirm, the number breaking nothing)',
+    (farCard.note ?? '').includes('matches more than one ḥadīth') && farCard.wholeHadith === undefined &&
+      farCard.hadithChoices?.length === 2 && (farCard.note ?? '').endsWith(hadithOfferedNote(2)),
+    farCard,
+  );
+  forgetLoadedIndexes();
+}
+
+// ------------------- a quotation identified from its card or passage (FOUND_ISSUES 136)
+//
+// The owner's order of 2026-11-30, item 2: "Short quotes: use the card's
+// context. If a neighbouring segment of the same card or block resolved to a
+// ḥadīth whose text contains this quote, use it." His card: three words of
+// Ḥadīth Jibrīl unidentified beside eleven of it found as Riyāḍ 60. Made-up
+// words from this section's own generator; Riyāḍ's slug, so names carry the
+// number.
+{
+  forgetLoadedIndexes();
+  const own = generator(20261131);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const chain = ['حدثنا', w(), 'عن', w(), 'قال', 'رسول', 'الله'];
+  const matn = ws(32);
+  // The narrative formula, at the end of the matn: in the ḥadīth, and proof of nothing.
+  const formula = ['فقال', 'سمعت', 'رسول', 'الله'];
+  const rows = new Map<string, QulEntry>();
+  const resource: QulResource = {
+    id: 'qul-136', kind: 'hadith-json', name: 'riyadussalihin', fileName: 'riyad.json', byteSize: 0,
+    entryCount: 80, format: 'json', importedAt: 1, collection: 'riyadussalihin',
+  };
+  for (let n = 1; n <= 80; n++) {
+    rows.set(`qul-136|riyadussalihin:${n}`, {
+      id: `qul-136|riyadussalihin:${n}`, resourceId: 'qul-136', key: `riyadussalihin:${n}`,
+      value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english riyadussalihin ${n}`, arabic: text([...chain, ...(n === 60 ? [...matn, ...formula] : ws(24))]) },
+    });
+  }
+  const storage = {
+    async listQulResources() { return [resource]; },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getHadith() { return undefined; },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: 'riyadussalihin' as string | null,
+  };
+  const seg = (words: readonly string[], reference?: string): TranslatedSegment => ({ type: 'hadith', arabic: `((${text(words)}))`, english: '', reference });
+  const three = matn.slice(4, 7);
+  const eleven = matn.slice(12, 23);
+  const RIYAD_60 = 'Riyāḍ aṣ-Ṣāliḥīn 60';
+
+  const [alone] = await enrichSegments([seg(three)], deps);
+  expect('136: (the setup: three words citing nothing are not identified alone)', alone.partOf === undefined && alone.english === '', alone);
+  const [short, long] = await enrichSegments([seg(three), seg(eleven, 'Riyāḍ aṣ-Ṣāliḥīn 60')], deps);
+  expect('136: (the setup: the eleven words are Riyāḍ 60, with the toggle)', long.partOf === RIYAD_60 && long.wholeHadith !== undefined, long);
+  expect(
+    '136: three words beside them, in the same card and in that ḥadīth: part of Riyāḍ 60, its English behind the toggle, the card named as the reason',
+    short.partOf === RIYAD_60 && short.english === '' && short.reference === 'riyadussalihin:60' &&
+      short.wholeHadith?.english === 'english riyadussalihin 60' &&
+      (short.note ?? '').startsWith(hadithContextNote('card', RIYAD_60)) && (short.note ?? '').endsWith(hadithPartNote(RIYAD_60)),
+    short,
+  );
+  const [after] = await enrichSegments([seg(eleven, 'Riyāḍ aṣ-Ṣāliḥīn 60'), seg(three)], deps).then((out) => [out[1]]);
+  expect('136: …in either order', after.partOf === RIYAD_60, after);
+
+  const swapped = [three[1], three[0], three[2]];
+  const [notInOrder] = await enrichSegments([seg(swapped), seg(eleven, 'Riyāḍ aṣ-Ṣāliḥīn 60')], deps);
+  expect('136: the same words out of order are not in that ḥadīth: not identified', notInOrder.partOf === undefined && notInOrder.wholeHadith === undefined, notInOrder);
+  const [two] = await enrichSegments([seg(matn.slice(4, 6)), seg(eleven, 'Riyāḍ aṣ-Ṣāliḥīn 60')], deps);
+  expect('136: two words are too few, whatever the context', two.partOf === undefined, two);
+  const elsewhere = ws(3);
+  const [stranger] = await enrichSegments([seg(elsewhere), seg(eleven, 'Riyāḍ aṣ-Ṣāliḥīn 60')], deps);
+  expect('136: words the neighbour’s ḥadīth does not hold: not identified', stranger.partOf === undefined, stranger);
+
+  // The passage: the numbered ḥadīth the selection comments on.
+  const known = [{ reference: 'riyadussalihin:60', arabic: text([...chain, ...matn]) }];
+  const [fromPassage] = await enrichSegments([seg(three)], { ...deps, knownHadith: known });
+  expect(
+    '136: three words in the ḥadīth the passage comments on, confirmed at its printed number: part of it, the passage named',
+    fromPassage.partOf === RIYAD_60 && fromPassage.wholeHadith?.english === 'english riyadussalihin 60' &&
+      (fromPassage.note ?? '').startsWith(hadithContextNote('passage', RIYAD_60)),
+    fromPassage,
+  );
+  const [offByOne] = await enrichSegments([seg(three)], { ...deps, knownHadith: [{ reference: 'riyadussalihin:61', arabic: text([...chain, ...matn]) }] });
+  expect('136: …printed one off, as the owner’s sharḥ prints 322 of them: found by the matn all the same', offByOne.partOf === RIYAD_60, offByOne);
+  const [unconfirmed] = await enrichSegments([seg(three)], { ...deps, knownHadith: [{ reference: 'riyadussalihin:60', arabic: text(ws(30)) }] });
+  const [formulaOnly] = await enrichSegments([seg(formula)], { ...deps, knownHadith: known });
+  expect('136: the narrative formula alone, though the ḥadīth holds it, identifies nothing', formulaOnly.partOf === undefined && formulaOnly.wholeHadith === undefined, formulaOnly);
+  expect('136: a printed number whose matn does not agree gives no context', unconfirmed.partOf === undefined, unconfirmed);
+
+  // An uncertain part is settled by its context too: six words, too few to
+  // stand behind (125), beside the eleven.
+  const six = matn.slice(24, 30);
+  const [sixAlone] = await enrichSegments([seg(six)], deps);
+  expect('136: (the setup: six words alone are offered among candidates)', sixAlone.partOf === HADITH_UNCERTAIN_NAME, sixAlone);
+  const [sixBeside] = await enrichSegments([seg(six), seg(eleven, 'Riyāḍ aṣ-Ṣāliḥīn 60')], deps);
+  expect('136: …beside the eleven in the same card: part of Riyāḍ 60, with the toggle, no candidates', sixBeside.partOf === RIYAD_60 && sixBeside.hadithChoices === undefined && sixBeside.wholeHadith !== undefined, sixBeside);
+  // …but a neighbour offered among candidates is no context.
+  const [threeBesideSix] = await enrichSegments([seg(three), seg(matn.slice(24, 30))], deps);
+  expect('136: a neighbour that is itself only offered among candidates identifies nothing', threeBesideSix.partOf === undefined, threeBesideSix);
+
+  // The passage's numbered ḥadīth, as the reader hands them over.
+  const block = (id: string, type: BlockType, hadithNumber: string | null, words: string): Block =>
+    ({ id, type, text: words, hadithNumber } as unknown as Block);
+  const blocks = [
+    block('b1', 'hadith_matn', '59', 'x'), block('b2', 'hadith_matn', '60', 'matn sixty'), block('b3', 'chapter_title', null, '[الشرح]'),
+    block('b4', 'sharh', null, 'one'), block('b5', 'sharh', null, 'two'), block('b6', 'hadith_matn', '61', 'matn sixty-one'),
+  ];
+  const passage = hadithInPassage(blocks, { startBlockId: 'b4', endBlockId: 'b5' }, 'riyadussalihin');
+  expect('136: commentary after «[الشرح]» comments on the matn before the heading', passage.map((k) => k.reference).join() === 'riyadussalihin:60' && passage[0].arabic === 'matn sixty', passage);
+  expect('136: a selection reaching the next matn holds it too', hadithInPassage(blocks, { startBlockId: 'b5', endBlockId: 'b6' }, 'riyadussalihin').map((k) => k.reference).join() === 'riyadussalihin:60,riyadussalihin:61');
+  expect('136: none in a book whose numbers do not line up with its file (a sharḥ of Bukhārī)', hadithInPassage(blocks, { startBlockId: 'b4', endBlockId: 'b5' }, 'bukhari').length === 0);
+  expect('136: none without a collection', hadithInPassage(blocks, { startBlockId: 'b4', endBlockId: 'b5' }, null).length === 0);
+  forgetLoadedIndexes();
+}
+
+// The review of 9ef2b04: a quotation named from its context in a collection
+// whose numbers are not citable keeps the model's citation only as the other
+// paths keep one, and the commonest words prove nothing.
+{
+  forgetLoadedIndexes();
+  const own = generator(20261132);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const chain = ['حدثنا', w(), 'عن', w(), 'قال', 'رسول', 'الله'];
+  const matn = ws(32);
+  const common = ['قال', 'الله', 'تعالى'];
+  // Two different ḥadīth that open alike in words that are mostly the formula (123's «لا تغضب»).
+  const opening = ['جاء', 'رجل', 'إلى', 'رسول', 'الله', 'فقال'];
+  const rows = new Map<string, QulEntry>();
+  const resource: QulResource = {
+    id: 'qul-136b', kind: 'hadith-json', name: 'bukhari', fileName: 'bukhari.json', byteSize: 0,
+    entryCount: 80, format: 'json', importedAt: 1, collection: 'bukhari',
+  };
+  for (let n = 1; n <= 80; n++) {
+    rows.set(`qul-136b|bukhari:${n}`, {
+      id: `qul-136b|bukhari:${n}`, resourceId: 'qul-136b', key: `bukhari:${n}`,
+      value: { t: 'hadith-json', number: n, idInBook: n, chapterId: 1, chapterEnglish: '', narrator: '', text: `english bukhari ${n}`, arabic: text([...chain, ...(n === 60 ? [...matn, ...common] : n === 30 || n === 40 ? [...opening, ...ws(20)] : ws(24))]) },
+    });
+  }
+  const storage = {
+    async listQulResources() { return [resource]; },
+    async getQulEntries(resourceId: string, keys: string[]) {
+      return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+    },
+    async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getHadith() { return undefined; },
+  } as unknown as StorageAdapter;
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: 'bukhari' as string | null,
+  };
+  const seg = (words: readonly string[], reference?: string): TranslatedSegment => ({ type: 'hadith', arabic: `((${text(words)}))`, english: '', reference });
+  const eleven = seg(matn.slice(12, 23), 'Ṣaḥīḥ al-Bukhārī 62');
+  const BUKHARI_PART = 'a ḥadīth of Ṣaḥīḥ al-Bukhārī';
+  const [wrongCitation] = await enrichSegments([seg(matn.slice(4, 7), 'Ṣaḥīḥ Muslim 2310'), eleven], deps);
+  expect(
+    '136: found from the card in Bukhārī, cited as another collection: the collection’s name, not the citation, and "The model cited …"',
+    wrongCitation.partOf === BUKHARI_PART && wrongCitation.reference === 'Ṣaḥīḥ al-Bukhārī' &&
+      (wrongCitation.note ?? '').includes('The model cited Ṣaḥīḥ Muslim 2310.'),
+    wrongCitation,
+  );
+  const [noCitation] = await enrichSegments([seg(matn.slice(4, 7)), eleven], deps);
+  expect('136: …and citing nothing: the collection’s name, no "The model cited"', noCitation.reference === 'Ṣaḥīḥ al-Bukhārī' && !(noCitation.note ?? '').includes('The model cited'), noCitation);
+  const [commonWords] = await enrichSegments([seg(common), eleven], deps);
+  expect('136: «قال الله تعالى», though in that ḥadīth, identifies nothing', commonWords.partOf === undefined, commonWords);
+  // FOUND_ISSUES 137: an ambiguity whose contenders matched on little but the formula offers nothing.
+  const [formulaTie] = await enrichSegments([seg([...opening, w()])], deps);
+  expect(
+    '137: two ḥadīth matched on «جاء رجل إلى رسول الله فقال» are not offered: the ambiguity note alone',
+    formulaTie.hadithChoices === undefined && formulaTie.partOf === undefined && (formulaTie.note ?? '').includes('matches more than one ḥadīth'),
+    formulaTie,
+  );
+  forgetLoadedIndexes();
+}
+
+// ------------------- the owner's confirmation, kept per passage (FOUND_ISSUES 137)
+//
+// The owner's order of 2026-11-30, item 4: "store my confirmation per
+// passage". Keyed by book, block and the quoted words folded, so a
+// retranslation, which cuts and brackets the words its own way, finds it, and
+// so does any other card over the same words of the same block. Made-up words.
+{
+  const own = generator(20261133);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const quote = ws(4);
+  const before = ws(6);
+  const blocks = [
+    { id: 'p1:1', text: text(ws(12)) },
+    { id: 'p1:2', text: `${text(before)} قال: ((${text(quote)})) ${text(ws(5))}` },
+    { id: 'p1:3', text: `${text(ws(3))} ${text(quote)} ${text(ws(3))}` },
+  ];
+  const one = hadithPassageKey('shamela-1', blocks, `((${text(quote)}))`);
+  const two = hadithPassageKey('shamela-1', blocks, `«${text(quote)}» .`);
+  expect('137: the same words bracketed two ways are one passage, in the first block that holds them', one !== null && one.key === two?.key && one.blockId === 'p1:2' && one.quote === text(quote), [one, two]);
+  expect('137: …and the key names the book, the block and the words', one?.key === `shamela-1|p1:2|${text(quote)}`, one);
+  expect('137: the same words in another book are another passage', hadithPassageKey('shamela-2', blocks, text(quote))?.key !== one?.key);
+  expect('137: the same words read in a later block only are another passage', hadithPassageKey('shamela-1', blocks.slice(2), text(quote))?.key === `shamela-1|p1:3|${text(quote)}`);
+  expect('137: words no one block holds (across two) have no passage', hadithPassageKey('shamela-1', blocks, text([...quote.slice(2), ...ws(2)])) === null);
+
+  const choice = (name: string, position?: number): HadithChoice => ({ name, ...(position !== undefined ? { position } : {}), words: '…', english: `english ${name}`, source: 'hadith-json' });
+  const offered = [choice('a ḥadīth of Ṣaḥīḥ al-Bukhārī', 500), choice('a ḥadīth of Ṣaḥīḥ al-Bukhārī', 740)];
+  expect('137: a confirmation names a choice by its name and position', confirmedChoice(offered, { name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 740 }) === 1 && confirmedChoice(offered, { name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī' }) === -1);
+  const segment = (arabic: string, extra: Partial<TranslatedSegment> = {}): TranslatedSegment => ({ type: 'hadith', arabic, english: '', partOf: HADITH_UNCERTAIN_NAME, hadithChoices: offered, ...extra });
+  const confirmations = new Map([[one!.key, { name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 740 }]]);
+  const shown = withHadithConfirmations([segment(`«${text(quote)}»`), { type: 'prose', arabic: 'x', english: 'y' }], 'shamela-1', blocks, confirmations);
+  expect('137: a retranslated card over the same words shows the confirmed choice picked', shown[0].hadithPicked === 1 && shown[0].english === '' && shown[1].hadithPicked === undefined, shown);
+  const ownPick = withHadithConfirmations([segment(text(quote), { hadithPicked: 0 })], 'shamela-1', blocks, confirmations);
+  expect('137: a pick made on the card itself wins', ownPick[0].hadithPicked === 0);
+  const otherChoices = withHadithConfirmations([segment(text(quote), { hadithChoices: [offered[0]] })], 'shamela-1', blocks, confirmations);
+  expect('137: a card whose candidates do not include the confirmed one shows nothing picked', otherChoices[0].hadithPicked === undefined);
+  const elsewhere = withHadithConfirmations([segment(text(quote))], 'shamela-1', blocks.slice(2), confirmations);
+  expect('137: the same words in another block are not confirmed by this one', elsewhere[0].hadithPicked === undefined);
+  const untouched = [segment(text(quote))];
+  expect('137: with no confirmations the segments are returned as they are', withHadithConfirmations(untouched, 'shamela-1', blocks, new Map()) === untouched);
 }
 
 // ------------------------------------------------------------------- summary

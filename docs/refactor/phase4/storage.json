@@ -4,7 +4,7 @@
   "scenarios": {
     "bundle/fresh": {
       "schema": {
-        "version": 12,
+        "version": 13,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -16,6 +16,7 @@
           {"name":"entities","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byStartBlock","keyPath":"startBlockId","unique":false,"multiEntry":false}]},
           {"name":"explanationCards","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"glossary","keyPath":"id","autoIncrement":false,"indexes":[]},
+          {"name":"hadithConfirmations","keyPath":"key","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"hadiths","keyPath":"reference","autoIncrement":false,"indexes":[]},
           {"name":"libraryFolders","keyPath":"id","autoIncrement":false,"indexes":[]},
           {"name":"marks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byStartBlock","keyPath":"startBlockId","unique":false,"multiEntry":false}]},
@@ -37,16 +38,17 @@
       "pageErrors": [],
       "consoleErrors": []
     },
-    "bundle/upgrade-v1base": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v7": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v8": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v9": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v10": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v11": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/reopen-v12": {"schema":{"version":12,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v1base": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v7": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v8": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v9": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v10": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v11": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v12": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/reopen-v13": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
     "harness/fresh": {
       "schema": {
-        "version": 12,
+        "version": 13,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -58,6 +60,7 @@
           {"name":"entities","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byStartBlock","keyPath":"startBlockId","unique":false,"multiEntry":false}]},
           {"name":"explanationCards","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"glossary","keyPath":"id","autoIncrement":false,"indexes":[]},
+          {"name":"hadithConfirmations","keyPath":"key","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"hadiths","keyPath":"reference","autoIncrement":false,"indexes":[]},
           {"name":"libraryFolders","keyPath":"id","autoIncrement":false,"indexes":[]},
           {"name":"marks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byStartBlock","keyPath":"startBlockId","unique":false,"multiEntry":false}]},
@@ -76,7 +79,7 @@
           {"name":"wordGlosses","keyPath":"word","autoIncrement":false,"indexes":[]}
         ]
       },
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [],
@@ -88,6 +91,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -108,8 +112,8 @@
       "localStorage": []
     },
     "harness/upgrade-v1base": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -137,6 +141,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -176,8 +181,8 @@
       "localStorage": []
     },
     "harness/upgrade-v7": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -209,6 +214,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -259,8 +265,8 @@
       "localStorage": []
     },
     "harness/upgrade-v8": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -294,6 +300,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -344,8 +351,8 @@
       "localStorage": []
     },
     "harness/upgrade-v9": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -379,6 +386,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -431,8 +439,8 @@
       "localStorage": []
     },
     "harness/upgrade-v10": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -466,6 +474,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -521,8 +530,8 @@
       "localStorage": []
     },
     "harness/upgrade-v11": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -556,6 +565,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -612,9 +622,106 @@
       },
       "localStorage": []
     },
-    "harness/reopen-v12": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+    "harness/upgrade-v12": {
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "rows": {
+        "biographyEntries": [
+          {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
+        ],
+        "blocks": [
+          {"id":"shamela-990001:p1:0","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":0,"type":"body","text":"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.","normalized":"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p1:1","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":1,"type":"body","text":"الطهارة شرط الصلاة في هذا المثال.","normalized":"الطهاره شرط الصلاه في هذا المثال.","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p2:2","bookId":"shamela-990001","pageId":"shamela-990001:p2","order":2,"type":"body","text":"باب آخر من النص التجريبي.","normalized":"باب اخر من النص التجريبي.","contentHash":"hash-2","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+        ],
+        "bookPlacements": [
+          {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+          {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+          {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+        ],
+        "books": [
+          {"id":"shamela-990001","shamelaId":990001,"title":"كتاب المثال","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"},
+          {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+        ],
+        "cards": [
+          {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+          {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+        ],
+        "crawlStates": [
+          {"bookId":"shamela-990001","status":"complete","nextPage":3,"failedPages":[],"updatedAt":1772000000000}
+        ],
+        "dictionaryEntries": [
+          {"id":"dict-b1","bookId":"shamela-990002","root":"كتب","rootDisplay":"كتب","pageIndex":1,"volume":1,"printPage":11}
+        ],
+        "entities": [],
+        "explanationCards": [
+          {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+        ],
+        "glossary": [
+          {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+          {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+        ],
+        "hadithConfirmations": [],
+        "hadiths": [
+          {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+        ],
+        "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+        "marks": [
+          {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+        ],
+        "narratorProfiles": [
+          {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
+          {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
+        ],
+        "pages": [
+          {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":1,"printPage":12,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
+        ],
+        "positions": [
+          {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+          {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+        ],
+        "profiles": [
+          {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+        ],
+        "qulCompilations": [
+          {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+        ],
+        "qulEntries": [
+          {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+          {"id":"qul-d1|112:2","resourceId":"qul-d1","key":"112:2","value":{"text":"تفسير آخر"}}
+        ],
+        "qulResources": [
+          {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000}
+        ],
+        "quranVerses": [
+          {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+        ],
+        "settings": [
+          {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+        ],
+        "shareRecords": [
+          {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+        ],
+        "sharhCards": [
+          {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+        ],
+        "tocNodes": [
+          {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
+          {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الباب الثاني","pageIndex":2,"order":1,"depth":0},
+          {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0}
+        ],
+        "wordGlosses": [
+          {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+        ]
+      },
+      "localStorage": []
+    },
+    "harness/reopen-v13": {
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -653,6 +760,10 @@
         "glossary": [
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+        ],
+        "hadithConfirmations": [
+          {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+          {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
         ],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -711,8 +822,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulResources": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -746,6 +857,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -799,8 +911,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulEntries": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -834,6 +946,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -886,8 +999,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulCompilations": {
-      "schema": {"version":12,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":12}]],
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -921,6 +1034,7 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -1069,9 +1183,12 @@
         ["listLibraryFolders",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putLibraryFolder",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteLibraryFolder",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["getHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["putHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["deleteHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["exportWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["importWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
-        ["schemaVersion",{"value":12}],
+        ["schemaVersion",{"value":13}],
         ["listStoreNames",{"threw":"Error: StorageAdapter.init() has not been awaited"}],
         ["countStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["readStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1079,12 +1196,12 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 90,
+      "methodsCovered": 93,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
     "family/books": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBook A",{"value":"(undefined)"}],
@@ -1147,6 +1264,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1167,7 +1285,7 @@
       "localStorage": []
     },
     "family/toc": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putTocNodes",{"value":"(undefined)"}],
@@ -1193,6 +1311,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1217,7 +1336,7 @@
       "localStorage": []
     },
     "family/pages": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putPage shamela-990001 p3",{"value":"(undefined)"}],
@@ -1265,6 +1384,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1290,7 +1410,7 @@
       "localStorage": []
     },
     "family/blocks": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBlocks([])",{"value":"(undefined)"}],
@@ -1406,6 +1526,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1426,7 +1547,7 @@
       "localStorage": []
     },
     "family/entities-dictionary": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putEntities([])",{"value":"(undefined)"}],
@@ -1531,6 +1652,7 @@
         ],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1551,7 +1673,7 @@
       "localStorage": []
     },
     "family/marks": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putMarks([])",{"value":"(undefined)"}],
@@ -1599,6 +1721,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [
@@ -1623,7 +1746,7 @@
       "localStorage": []
     },
     "family/cards": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCard a1",{"value":"(undefined)"}],
@@ -1743,6 +1866,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1763,7 +1887,7 @@
       "localStorage": []
     },
     "family/profiles": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putProfile",{"value":"(undefined)"}],
@@ -1811,6 +1935,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1833,7 +1958,7 @@
       "localStorage": []
     },
     "family/glossary": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putGlossaryEntry gloss-b",{"value":"(undefined)"}],
@@ -1874,6 +1999,7 @@
           {"id":"gloss-b","arabic":"كلمة","english":"gloss-b","note":null,"addedAt":300},
           {"id":"gloss-c","arabic":"كلمة","english":"gloss-c","note":null,"addedAt":200}
         ],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -1894,7 +2020,7 @@
       "localStorage": []
     },
     "family/retrieval-cache": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQuranVerse",{"value":"(undefined)"}],
@@ -1940,6 +2066,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -1964,7 +2091,7 @@
       "localStorage": []
     },
     "family/qul": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQulResource zeta",{"value":"(undefined)"}],
@@ -2028,6 +2155,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2052,7 +2180,7 @@
       "localStorage": []
     },
     "family/biography": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBiographyEntries",{"value":"(undefined)"}],
@@ -2098,6 +2226,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2118,7 +2247,7 @@
       "localStorage": []
     },
     "family/crawl-position-settings": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCrawlState",{"value":"(undefined)"}],
@@ -2174,6 +2303,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2196,7 +2326,7 @@
       "localStorage": []
     },
     "family/explanation-sharh": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putExplanationCard a1",{"value":"(undefined)"}],
@@ -2237,6 +2367,7 @@
           {"id":"explain-b1","bookId":"shamela-990002","kind":"explanation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
         ],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2259,7 +2390,7 @@
       "localStorage": []
     },
     "family/narrators": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putNarratorProfiles([])",{"value":"(undefined)"}],
@@ -2311,6 +2442,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2350,7 +2482,7 @@
       "localStorage": []
     },
     "family/share-records": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putShareRecord share-1",{"value":"(undefined)"}],
@@ -2388,6 +2520,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2411,7 +2544,7 @@
       "localStorage": []
     },
     "family/word-glosses": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putWordGloss",{"value":"(undefined)"}],
@@ -2453,6 +2586,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2476,7 +2610,7 @@
       "localStorage": []
     },
     "family/library-arrangement": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listBookPlacements (empty)",{"value":[]}],
@@ -2563,6 +2697,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [
           {"id":"folder-a","name":"ثالث (معدّل)","collapsed":true,"createdAt":1772000000003},
@@ -2585,8 +2720,98 @@
       },
       "localStorage": []
     },
+    "family/hadith-confirmations": {
+      "schema": {"version":13,"stores":"as today"},
+      "steps": [
+        ["init",{"value":"(undefined)"}],
+        ["getHadithConfirmations A (empty)",{"value":[]}],
+        ["putHadithConfirmation A p1:1",{"value":"(undefined)"}],
+        ["putHadithConfirmation A p1:0 (a position, no citable number)",{"value":"(undefined)"}],
+        ["putHadithConfirmation B p1:0 (the same words, another book)",{"value":"(undefined)"}],
+        [
+          "getHadithConfirmations A (key order)",
+          {
+            "value": [
+              {"key":"shamela-990001|shamela-990001:p1:0|قل هو الله احد","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"قل هو الله احد","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":2899},
+              {"key":"shamela-990001|shamela-990001:p1:1|انما الاعمال بالنيات","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"انما الاعمال بالنيات","name":"Riyāḍ aṣ-Ṣāliḥīn 1","confirmedAt":1772000000000}
+            ]
+          }
+        ],
+        ["putHadithConfirmation A p1:1 again (another candidate replaces it)",{"value":"(undefined)"}],
+        [
+          "getHadithConfirmations A",
+          {
+            "value": [
+              {"key":"shamela-990001|shamela-990001:p1:0|قل هو الله احد","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"قل هو الله احد","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":2899},
+              {"key":"shamela-990001|shamela-990001:p1:1|انما الاعمال بالنيات","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ Muslim 1907","confirmedAt":1772000000005}
+            ]
+          }
+        ],
+        ["deleteHadithConfirmation A p1:0",{"value":"(undefined)"}],
+        ["deleteHadithConfirmation missing",{"value":"(undefined)"}],
+        [
+          "getHadithConfirmations A",
+          {
+            "value": [
+              {"key":"shamela-990001|shamela-990001:p1:1|انما الاعمال بالنيات","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ Muslim 1907","confirmedAt":1772000000005}
+            ]
+          }
+        ],
+        [
+          "getHadithConfirmations B",
+          {
+            "value": [
+              {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000}
+            ]
+          }
+        ],
+        ["getHadithConfirmations missing book",{"value":[]}],
+        ["deleteBook A",{"value":"(undefined)"}],
+        ["getHadithConfirmations A after deleteBook",{"value":[]}],
+        [
+          "getHadithConfirmations B after deleteBook A",
+          {
+            "value": [
+              {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000}
+            ]
+          }
+        ]
+      ],
+      "rows": {
+        "biographyEntries": [],
+        "blocks": [],
+        "bookPlacements": [],
+        "books": [],
+        "cards": [],
+        "crawlStates": [],
+        "dictionaryEntries": [],
+        "entities": [],
+        "explanationCards": [],
+        "glossary": [],
+        "hadithConfirmations": [
+          {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000}
+        ],
+        "hadiths": [],
+        "libraryFolders": [],
+        "marks": [],
+        "narratorProfiles": [],
+        "pages": [],
+        "positions": [],
+        "profiles": [],
+        "qulCompilations": [],
+        "qulEntries": [],
+        "qulResources": [],
+        "quranVerses": [],
+        "settings": [],
+        "shareRecords": [],
+        "sharhCards": [],
+        "tocNodes": [],
+        "wordGlosses": []
+      },
+      "localStorage": []
+    },
     "family/raw-store-io": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         [
@@ -2603,6 +2828,7 @@
               "entities",
               "explanationCards",
               "glossary",
+              "hadithConfirmations",
               "hadiths",
               "libraryFolders",
               "marks",
@@ -2727,6 +2953,10 @@
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002},
             {"id":"gloss-3","arabic":"الصدق","english":"truthfulness","note":null,"addedAt":1772000000003}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -2793,6 +3023,7 @@
         "entities": [],
         "explanationCards": [],
         "glossary": [],
+        "hadithConfirmations": [],
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
@@ -2813,7 +3044,7 @@
       "localStorage": []
     },
     "delete-book": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["countBlocks A",{"value":4097}],
@@ -2912,6 +3143,10 @@
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -3004,6 +3239,9 @@
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
         ],
+        "hadithConfirmations": [
+          {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+        ],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
         ],
@@ -3055,14 +3293,14 @@
     },
     "work-backup": {
       "export": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "exportWork",
             {
               "value": {
-                "version": 12,
+                "version": 13,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [
                   {"shamelaId":990001,"bookId":"shamela-990001","title":"كتاب المثال"},
@@ -3113,6 +3351,10 @@
                   {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
                 ],
                 "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+                "hadithConfirmations": [
+                  {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+                  {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+                ],
                 "settings": {
                   "providerId": "gemini",
                   "activeProfileId": "profile-d",
@@ -3132,7 +3374,7 @@
             }
           ]
         ],
-        "file": {"bytes":4414,"sha256":"d724fc414f5e61d0fb66aa452fdcbca4e02e3d7fc1689def29ca6de7b7674d16"},
+        "file": {"bytes":4927,"sha256":"0b1917ad0a7599ceb803dbba7aa164f2b3ca9901ff23e808d89ef77f2cb8306c"},
         "rows": {
           "biographyEntries": [
             {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -3171,6 +3413,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -3235,7 +3481,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3291,6 +3537,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -3337,7 +3587,7 @@
         ]
       },
       "import-without-shareRecords": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3393,6 +3643,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -3437,7 +3691,7 @@
         ]
       },
       "import-without-qulCompilations": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3494,6 +3748,10 @@
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -3537,7 +3795,7 @@
         ]
       },
       "import-without-library-arrangement": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3590,6 +3848,10 @@
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -3634,8 +3896,111 @@
           ["shamela-reader.catalogOffered","1"]
         ]
       },
+      "import-without-hadithConfirmations": {
+        "schema": {"version":13,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "importWork",
+            {
+              "value": {
+                "restoredCards": 4,
+                "restoredMarks": 1,
+                "missingBooks": [{"shamelaId":990001,"title":"كتاب المثال"},{"shamelaId":990002,"title":"كتاب التراجم"}]
+              }
+            }
+          ],
+          [
+            "getSettings",
+            {
+              "value": {
+                "providerId": "gemini",
+                "activeProfileId": "profile-d",
+                "fontFamily": "Amiri",
+                "fontSize": 22,
+                "lineHeight": 1.9,
+                "panelWidth": 380,
+                "panelCollapsed": false,
+                "panelPosition": "right",
+                "panelScope": "visible",
+                "quranTranslationId": 20,
+                "quranTranslationName": "Synthetic",
+                "hadithSourceId": "sunnah",
+                "compileEnabled": false
+              }
+            }
+          ]
+        ],
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [
+            {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+            {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+            {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+          ],
+          "books": [],
+          "cards": [
+            {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+            {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+          ],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [
+            {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+          ],
+          "glossary": [
+            {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+            {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [],
+          "hadiths": [
+            {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+          ],
+          "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+          "marks": [
+            {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [
+            {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+            {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+          ],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "qulCompilations": [
+            {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+          ],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [
+            {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+          ],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [
+            {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+          ],
+          "tocNodes": [],
+          "wordGlosses": [
+            {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+          ]
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      },
       "import-missing-books": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3694,6 +4059,10 @@
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -3739,7 +4108,7 @@
         ]
       },
       "import-over-existing": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3797,6 +4166,10 @@
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -3844,7 +4217,7 @@
     },
     "book-transfer": {
       "export": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["exportBook shamela-990001",{"value":{"type":""}}],
@@ -3921,6 +4294,10 @@
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
           ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
           ],
@@ -3989,7 +4366,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4093,6 +4470,7 @@
           ],
           "explanationCards": [],
           "glossary": [],
+          "hadithConfirmations": [],
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
@@ -4124,7 +4502,7 @@
         "localStorage": []
       },
       "import-conflict": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4240,6 +4618,9 @@
               {"id":"explain-kept","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
             ],
             "glossary": [],
+            "hadithConfirmations": [
+              {"key":"shamela-990001|shamela-990001:p1:0|قل هو الله احد","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"قل هو الله احد","name":"Riyāḍ aṣ-Ṣāliḥīn 1","confirmedAt":1772000000000}
+            ],
             "hadiths": [],
             "libraryFolders": [],
             "marks": [
@@ -4292,6 +4673,9 @@
               {"id":"explain-kept","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
             ],
             "glossary": [],
+            "hadithConfirmations": [
+              {"key":"shamela-990001|shamela-990001:p1:0|قل هو الله احد","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"قل هو الله احد","name":"Riyāḍ aṣ-Ṣāliḥīn 1","confirmedAt":1772000000000}
+            ],
             "hadiths": [],
             "libraryFolders": [],
             "marks": [
@@ -4344,6 +4728,9 @@
               {"id":"explain-kept","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
             ],
             "glossary": [],
+            "hadithConfirmations": [
+              {"key":"shamela-990001|shamela-990001:p1:0|قل هو الله احد","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"قل هو الله احد","name":"Riyāḍ aṣ-Ṣāliḥīn 1","confirmedAt":1772000000000}
+            ],
             "hadiths": [],
             "libraryFolders": [],
             "marks": [
@@ -4402,6 +4789,9 @@
             {"id":"explain-kept","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
           ],
           "glossary": [],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:0|قل هو الله احد","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"قل هو الله احد","name":"Riyāḍ aṣ-Ṣāliḥīn 1","confirmedAt":1772000000000}
+          ],
           "hadiths": [],
           "libraryFolders": [],
           "marks": [
@@ -4432,7 +4822,7 @@
         "localStorage": []
       },
       "import-one-block-short": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4455,6 +4845,7 @@
           "entities": [],
           "explanationCards": [],
           "glossary": [],
+          "hadithConfirmations": [],
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
@@ -4477,7 +4868,7 @@
     },
     "device-transfer": {
       "export": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4492,10 +4883,10 @@
         "files": {
           "without-keys": {
             "type": "application/gzip",
-            "bytes": 10043,
-            "sha256": "0331fbf380a171d30da0331f95f848938a03e9677023a8ca3379ad32a50865e1",
+            "bytes": 10611,
+            "sha256": "15d88d5dc6a36da9f785f61bb208b4e55389bb9d4dab8b262d285eeb570a2af6",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":12,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":13,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -4506,6 +4897,7 @@
               "{\"kind\":\"rows\",\"store\":\"entities\",\"rows\":[{\"id\":\"ent-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"quran\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"reference\":\"112:1\",\"confidence\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"explanationCards\",\"rows\":[{\"id\":\"explain-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"explanation\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"createdAt\":1772000000000,\"collapsed\":false,\"parentCardId\":null,\"query\":\"Why?\",\"explanation\":\"A synthetic explanation.\",\"localSources\":[],\"webSources\":[],\"status\":\"complete\",\"providerId\":\"anthropic\",\"model\":\"synthetic-model\"}]}",
               "{\"kind\":\"rows\",\"store\":\"glossary\",\"rows\":[{\"id\":\"gloss-1\",\"arabic\":\"الإخلاص\",\"english\":\"sincerity\",\"note\":\"synthetic\",\"addedAt\":1772000000001},{\"id\":\"gloss-2\",\"arabic\":\"النية\",\"english\":\"intention\",\"note\":null,\"addedAt\":1772000000002}]}",
+              "{\"kind\":\"rows\",\"store\":\"hadithConfirmations\",\"rows\":[{\"key\":\"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه\",\"bookId\":\"shamela-990001\",\"blockId\":\"shamela-990001:p1:1\",\"quote\":\"الطهاره شرط الصلاه\",\"name\":\"Riyāḍ aṣ-Ṣāliḥīn 580\",\"confirmedAt\":1772000000000},{\"key\":\"shamela-990002|shamela-990002:p1:0|ترجمه رجل\",\"bookId\":\"shamela-990002\",\"blockId\":\"shamela-990002:p1:0\",\"quote\":\"ترجمه رجل\",\"name\":\"a ḥadīth of Jāmiʿ at-Tirmidhī\",\"confirmedAt\":1772000000000,\"position\":412}]}",
               "{\"kind\":\"rows\",\"store\":\"hadiths\",\"rows\":[{\"reference\":\"synthetic:1\",\"collection\":\"synthetic\",\"number\":\"1\",\"arabic\":\"حديث تجريبي\",\"english\":\"A synthetic report.\",\"grade\":null,\"sourceUrl\":null,\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"libraryFolders\",\"rows\":[{\"id\":\"folder-d1\",\"name\":\"مجلد تجريبي\",\"collapsed\":false,\"createdAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"marks\",\"rows\":[{\"id\":\"mark-a1\",\"bookId\":\"shamela-990001\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"kind\":\"read\",\"scope\":\"span\",\"note\":null,\"createdAt\":1772000000000,\"collapsed\":false}]}",
@@ -4523,16 +4915,16 @@
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\"}}",
-              "{\"kind\":\"end\",\"rows\":41}",
+              "{\"kind\":\"end\",\"rows\":43}",
               ""
             ]
           },
           "with-keys": {
             "type": "application/gzip",
-            "bytes": 10235,
-            "sha256": "bf9735e0f373f933de0b5f57b12cc6e83bca94e2ec16abd40a19533800020630",
+            "bytes": 10803,
+            "sha256": "8a061e7334f863bf64aa8152c1838f736329ef1d8247a7310d3f75ee210e9453",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":12,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":13,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -4543,6 +4935,7 @@
               "{\"kind\":\"rows\",\"store\":\"entities\",\"rows\":[{\"id\":\"ent-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"quran\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"reference\":\"112:1\",\"confidence\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"explanationCards\",\"rows\":[{\"id\":\"explain-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"explanation\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"createdAt\":1772000000000,\"collapsed\":false,\"parentCardId\":null,\"query\":\"Why?\",\"explanation\":\"A synthetic explanation.\",\"localSources\":[],\"webSources\":[],\"status\":\"complete\",\"providerId\":\"anthropic\",\"model\":\"synthetic-model\"}]}",
               "{\"kind\":\"rows\",\"store\":\"glossary\",\"rows\":[{\"id\":\"gloss-1\",\"arabic\":\"الإخلاص\",\"english\":\"sincerity\",\"note\":\"synthetic\",\"addedAt\":1772000000001},{\"id\":\"gloss-2\",\"arabic\":\"النية\",\"english\":\"intention\",\"note\":null,\"addedAt\":1772000000002}]}",
+              "{\"kind\":\"rows\",\"store\":\"hadithConfirmations\",\"rows\":[{\"key\":\"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه\",\"bookId\":\"shamela-990001\",\"blockId\":\"shamela-990001:p1:1\",\"quote\":\"الطهاره شرط الصلاه\",\"name\":\"Riyāḍ aṣ-Ṣāliḥīn 580\",\"confirmedAt\":1772000000000},{\"key\":\"shamela-990002|shamela-990002:p1:0|ترجمه رجل\",\"bookId\":\"shamela-990002\",\"blockId\":\"shamela-990002:p1:0\",\"quote\":\"ترجمه رجل\",\"name\":\"a ḥadīth of Jāmiʿ at-Tirmidhī\",\"confirmedAt\":1772000000000,\"position\":412}]}",
               "{\"kind\":\"rows\",\"store\":\"hadiths\",\"rows\":[{\"reference\":\"synthetic:1\",\"collection\":\"synthetic\",\"number\":\"1\",\"arabic\":\"حديث تجريبي\",\"english\":\"A synthetic report.\",\"grade\":null,\"sourceUrl\":null,\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"libraryFolders\",\"rows\":[{\"id\":\"folder-d1\",\"name\":\"مجلد تجريبي\",\"collapsed\":false,\"createdAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"marks\",\"rows\":[{\"id\":\"mark-a1\",\"bookId\":\"shamela-990001\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"kind\":\"read\",\"scope\":\"span\",\"note\":null,\"createdAt\":1772000000000,\"collapsed\":false}]}",
@@ -4560,16 +4953,16 @@
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\",\"shamela-reader.gemini-api-key\":\"AIza-d-check-not-a-real-key\",\"shamela-reader.anthropic-api-key\":\"sk-ant-d-check-not-a-real-key\",\"shamela-reader.sunnah-api-key\":\"sunnah-d-check-not-a-real-key\"}}",
-              "{\"kind\":\"end\",\"rows\":41}",
+              "{\"kind\":\"end\",\"rows\":43}",
               ""
             ]
           }
         },
         "progress": {
-          "count": 56,
+          "count": 58,
           "first": "without-keys counting 0/1 Counting what to send…",
-          "last": "with-keys done 41/41 Ready to send.",
-          "sha256": "64810842935cee35bde04e9a5509fc983b89d0da8731fee6a304cbe35e228ff1"
+          "last": "with-keys done 43/43 Ready to send.",
+          "sha256": "224170b47ff15fc408151a622d3c45913cd4ec2b410fc03a5e80c20ef86fd318"
         },
         "rows": {
           "biographyEntries": [
@@ -4609,6 +5002,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -4673,7 +5070,7 @@
         ]
       },
       "restore-without-keys": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4692,6 +5089,7 @@
                   "entities": 1,
                   "explanationCards": 1,
                   "glossary": 2,
+                  "hadithConfirmations": 2,
                   "hadiths": 1,
                   "libraryFolders": 1,
                   "marks": 1,
@@ -4709,9 +5107,9 @@
                   "tocNodes": 3,
                   "wordGlosses": 1
                 },
-                "totalRows": 41,
+                "totalRows": 43,
                 "includesApiKeys": false,
-                "uncompressedBytes": 10043
+                "uncompressedBytes": 10611
               }
             }
           ],
@@ -4726,10 +5124,10 @@
           ]
         ],
         "progress": {
-          "count": 53,
-          "first": "checking 1/41 Checking the file — 1 records read…",
-          "last": "done 41/41 Done.",
-          "sha256": "f37e0173cb5949aa07e79eb77ed72b5be7e7b8dc820c49c034c4775296b47525"
+          "count": 55,
+          "first": "checking 1/43 Checking the file — 1 records read…",
+          "last": "done 43/43 Done.",
+          "sha256": "ed0f73b21de10eabdb1c8b908e43641d660e724f443b3ef7f491fba15c7f06bf"
         },
         "rows": {
           "biographyEntries": [
@@ -4769,6 +5167,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -4832,7 +5234,7 @@
         ]
       },
       "restore-with-keys": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4851,6 +5253,7 @@
                   "entities": 1,
                   "explanationCards": 1,
                   "glossary": 2,
+                  "hadithConfirmations": 2,
                   "hadiths": 1,
                   "libraryFolders": 1,
                   "marks": 1,
@@ -4868,9 +5271,9 @@
                   "tocNodes": 3,
                   "wordGlosses": 1
                 },
-                "totalRows": 41,
+                "totalRows": 43,
                 "includesApiKeys": true,
-                "uncompressedBytes": 10235
+                "uncompressedBytes": 10803
               }
             }
           ],
@@ -4885,10 +5288,10 @@
           ]
         ],
         "progress": {
-          "count": 53,
-          "first": "checking 1/41 Checking the file — 1 records read…",
-          "last": "done 41/41 Done.",
-          "sha256": "f37e0173cb5949aa07e79eb77ed72b5be7e7b8dc820c49c034c4775296b47525"
+          "count": 55,
+          "first": "checking 1/43 Checking the file — 1 records read…",
+          "last": "done 43/43 Done.",
+          "sha256": "ed0f73b21de10eabdb1c8b908e43641d660e724f443b3ef7f491fba15c7f06bf"
         },
         "rows": {
           "biographyEntries": [
@@ -4928,6 +5331,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -4993,13 +5400,13 @@
         ]
       },
       "refusals": {
-        "schema": {"version":12,"stores":"as today"},
+        "schema": {"version":13,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "inspectDeviceFile, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 12 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 13 here). Update both to the latest version, then send the file again."
             }
           ],
           [
@@ -5011,7 +5418,7 @@
           [
             "inspectDeviceFile, cut short",
             {
-              "rejected": "Error: The file is incomplete: 40 of 41 records arrived. It was probably cut short while being sent. Send it again from the other tablet."
+              "rejected": "Error: The file is incomplete: 42 of 43 records arrived. It was probably cut short while being sent. Send it again from the other tablet."
             }
           ],
           [
@@ -5025,7 +5432,7 @@
           [
             "restoreDevice, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 12 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 13 here). Update both to the latest version, then send the file again."
             }
           ]
         ],
@@ -5050,6 +5457,7 @@
           "entities": [],
           "explanationCards": [],
           "glossary": [{"id":"gloss-target","arabic":"كلمة","english":"word","note":null,"addedAt":1772000000000}],
+          "hadithConfirmations": [],
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
@@ -5075,7 +5483,7 @@
       }
     },
     "share-adapter": {
-      "schema": {"version":12,"stores":"as today"},
+      "schema": {"version":13,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["ignored: putBook",{"value":"(undefined)"}],
@@ -5115,6 +5523,8 @@
         ["ignored: putBookPlacements",{"value":"(undefined)"}],
         ["ignored: putLibraryFolder",{"value":"(undefined)"}],
         ["ignored: deleteLibraryFolder",{"value":"(undefined)"}],
+        ["ignored: putHadithConfirmation",{"value":"(undefined)"}],
+        ["ignored: deleteHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: putReadingPosition",{"value":"(undefined)"}],
         ["ignored: putCrawlState",{"value":"(undefined)"}],
         ["through: putSettings",{"value":"(undefined)"}],
@@ -5312,7 +5722,9 @@
         ["bundle: getPage (no HTML travels)",{"value":"(undefined)"}],
         ["bundle: listBookPlacements (none; the visitor has some)",{"value":[]}],
         ["bundle: listLibraryFolders (none; the visitor has one)",{"value":[]}],
-        ["schemaVersion (delegated)",{"value":12}],
+        ["bundle: getHadithConfirmations shared book (none)",{"value":[]}],
+        ["bundle: getHadithConfirmations A (none; the visitor has one)",{"value":[]}],
+        ["schemaVersion (delegated)",{"value":13}],
         ["exportWork",{"rejected":"Error: A shared chapter cannot be exported."}],
         ["importWork",{"rejected":"Error: Work cannot be restored into a shared chapter."}],
         ["listStoreNames",{"threw":"Error: A shared chapter cannot be transferred."}],
@@ -5360,6 +5772,10 @@
           "glossary": [
             {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
             {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
           ],
           "hadiths": [
             {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
@@ -5455,6 +5871,10 @@
         "glossary": [
           {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
           {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+        ],
+        "hadithConfirmations": [
+          {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+          {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
         ],
         "hadiths": [
           {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}

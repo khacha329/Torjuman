@@ -130,7 +130,7 @@ const NAME_THEN_NUMBER = new RegExp(
       .sort((a, b) => b.length - a.length)
       .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|') +
-    ')\\s*(?:[:#]|\\bno\\.?|\\bnumber\\b|\\bhadith\\b)?\\s*(\\d+)(?![\\da-z])' +
+    ')\\s*(?:,\\s*(?=no\\b|number\\b))?(?:[:#]|\\bno\\.?|\\bnumber\\b|\\bhadith\\b)?\\s*(\\d+)(?![\\da-z])' +
     '(?!\\s*[-/,:.]\\s*\\d)(?!\\s+(?:\\d|#|no\\b|number\\b|hadith\\b|times\\b))',
 );
 
@@ -169,7 +169,10 @@ export function parseHadithReferences(raw: string): HadithReference[] {
   // "Bukhārī 6,406" or a volume/page «1/412» split there would become ḥadīth 6
   // or 1, and sunnah.com's English is shown without any check of the text
   // (review of 87f2a5e). Such a reference parses to nothing, as it always did.
-  for (const part of raw.split(/[;؛،]|,(?!\s*\d)|\/(?!\s*\d)|\band\b/u)) {
+  // Nor is a comma before «no. 2» or «number 2» (FOUND_ISSUES 136): the
+  // owner's card cited «Forty Hadith of an-Nawawī, no. 2», which was split
+  // there and named nothing, so the Forty was never searched.
+  for (const part of raw.split(/[;؛،]|,(?!\s*(?:\d|[Nn]o\.?\s*\d|[Nn]umber\s*\d))|\/(?!\s*\d)|\band\b/u)) {
     const text = asciiFold(part);
     let match: readonly string[] | null = /^([a-z0-9' -]+?)\s*(?:[:#]|\bno\.?|\bnumber\b|\bhadith\b)?\s*(\d+)$/.exec(text);
     let slug = match ? COLLECTION_SLUGS[match[1].replace(/\s+/g, ' ').trim()] : undefined;

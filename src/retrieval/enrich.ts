@@ -1,22 +1,25 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { HadithChoice, HadithRecord, PlacedVerse, QuranVerse, TranslatedSegment } from '../types';
+import type { HadithChoice, HadithJsonEntry, HadithRecord, PlacedVerse, QuranVerse, TranslatedSegment } from '../types';
 import { renderTakhrij } from '../lib/takhrij';
 import { fetchVerse, verseKeysOf, type QuranLookupOptions } from './quran';
 import { recordRetrieval } from '../services/retrievalLog';
 import { fetchHadith, parseHadithReferences, SUNNAH_COM_SKIPPED, type HadithReference } from './sunnah';
 import {
   agreement,
+  BOOK_NUMBER,
   citedWindowFor,
   composeEnglish,
   findLocalHadith,
   HADITH_JSON_COLLECTIONS,
   hadithJsonCollection,
   NEIGHBOUR_WINDOW,
+  numberBreaksTies,
+  SHORT_QUOTE_WORDS,
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
-import { foldForMatch, isnadEnd, sameFamily, type TextCandidate } from './hadithText';
+import { foldForMatch, isNarrativeFormula, isnadEnd, MIN_MATN_WORDS, sameFamily, type TextCandidate } from './hadithText';
 import {
   HADITH_CHOICES_MAX,
   HADITH_UNCERTAIN_NAME,
@@ -25,7 +28,16 @@ import {
   hadithNameForPart,
   hadithUncertainPartNote,
 } from './hadithChoices';
-import { findShortQuote, shortQuoteIsPart, textMatchIsPart, type ShortQuoteSearch } from './hadithShortQuote';
+import {
+  containsShortQuote,
+  findShortQuote,
+  foldEntry,
+  SHORT_QUOTE_MIN_LETTERS,
+  shortQuoteIsPart,
+  textMatchIsPart,
+  type ShortQuoteSearch,
+} from './hadithShortQuote';
+import { stripApparatus } from './sharh';
 import { hadithQuotationOverrun, quotationOverrunNote } from './quotationOverrun';
 import { isVersePart, markedAsQuotation, placeSegments, verseFit, type SegmentPlace } from './verseFit';
 import { mushafWords } from '../lib/arabic';
@@ -87,6 +99,21 @@ export interface EnrichDeps {
    * Gemini: nothing here knows which provider produced the segments.
    */
   hadithScope?: string | null;
+  /**
+   * The numbered ḥadīth the passage holds or comments on, in a book whose
+   * own numbers line up with its collection's file (a sharḥ of Riyāḍ: the
+   * matn blocks in the selection, and the last one before it): each its
+   * reference («riyadussalihin:60») and the book's matn, so the number is
+   * confirmed by the words before it is used (FOUND_ISSUES 136). A short
+   * quotation that nothing else identified is looked for in these.
+   */
+  knownHadith?: readonly KnownHadith[];
+}
+
+/** A ḥadīth the passage holds or comments on (`EnrichDeps.knownHadith`). */
+export interface KnownHadith {
+  reference: string;
+  arabic: string;
 }
 
 export const QURAN_UNAVAILABLE =
@@ -210,6 +237,15 @@ function partOfVerse(
   };
 }
 
+/**
+ * Most ḥadīth offered where a cited number broke a tie (FOUND_ISSUES 135):
+ * the one it chose and the one it was chosen over (for a short quotation the
+ * other family's member nearest the cited number; for the text search the
+ * best of the families that contended). The owner's order of 2026-11-30,
+ * item 4: "offer the best one or two candidates for me to confirm".
+ */
+const HADITH_TIE_CHOICES = 2;
+
 /** The retrieval log's «shown» line for a ḥadīth found by its text or a short quotation. */
 const PART_SHOWN = 'the quoted words with no English: part of the ḥadīth';
 const CHOICES_SHOWN = 'the quoted words with no English, and the candidates to pick from: not identified with confidence';
@@ -242,6 +278,9 @@ function partOfHadith(
     reference,
     partOf: hadith,
     wholeHadith: wholeEnglish.trim() === '' ? undefined : { english: wholeEnglish, source: 'hadith-json' },
+    // Chosen after enrichment, on this very object (FOUND_ISSUES 138): none
+    // a segment arrived with survives.
+    hadithExcerpt: undefined,
     hadithChoices: undefined,
     hadithPicked: undefined,
     note: joinNotes(...notes, hadithPartNote(hadith)),
@@ -269,9 +308,46 @@ function uncertainPartOfHadith(
     reference: segment.reference,
     partOf: HADITH_UNCERTAIN_NAME,
     wholeHadith: undefined,
+    hadithExcerpt: undefined,
     hadithChoices: choices,
     hadithPicked: undefined,
     note: joinNotes(...notes, hadithUncertainPartNote(choices.map((choice) => choice.name))),
+  };
+}
+
+/**
+ * The sentence after an ambiguity's note where candidates are offered
+ * (FOUND_ISSUES 137).
+ */
+export function hadithOfferedNote(count: number): string {
+  return count === 1
+    ? 'The closest is offered below to confirm; it is not shown until you choose it.'
+    : `The ${count} closest are offered below to confirm; none is shown until you choose one.`;
+}
+
+/**
+ * A segment the search could not tell between ḥadīth, offering the closest to
+ * confirm (FOUND_ISSUES 137, the owner's order of 2026-11-30, item 4: "When
+ * nothing is certain, offer the best one or two candidates for me to confirm
+ * with a tap"). Shaped as 125's uncertain part, so the card draws the same
+ * picker and an older build shows the note: no English, no source, the
+ * model's reference, the ambiguity's own note and the offer.
+ */
+function ambiguousOffer(
+  segment: TranslatedSegment,
+  notes: readonly (string | undefined)[],
+  choices: HadithChoice[],
+): TranslatedSegment {
+  return {
+    ...segment,
+    english: '',
+    source: undefined,
+    reference: segment.reference,
+    partOf: HADITH_UNCERTAIN_NAME,
+    wholeHadith: undefined,
+    hadithChoices: choices,
+    hadithPicked: undefined,
+    note: joinNotes(...notes, hadithOfferedNote(choices.length)),
   };
 }
 
@@ -420,6 +496,8 @@ export async function enrichSegments(
   const known = deps.knownVerses ?? [];
   /** The prose segments a marked verse is woven into (121), by index in `enriched`. */
   const woven = new Map<number, { text: string; verses: WovenVerse[] }>();
+  /** Each ḥadīth segment as the model returned it, and where its result is in `enriched`. */
+  const hadithAt: { input: TranslatedSegment; at: number }[] = [];
 
   // Each segment's place in the selection: a verse segment is given the
   // detected verse under its own words (FOUND_ISSUES 119), and a detected
@@ -440,6 +518,7 @@ export async function enrichSegments(
     if (segment.type === 'quran') {
       enriched.push(...(await enrichQuran(segment, places[index], deps)));
     } else if (segment.type === 'hadith') {
+      hadithAt.push({ input: segment, at: enriched.length });
       enriched.push(await enrichHadith(segment, deps));
     } else {
       // A takhrīj formula is overwritten with the table's rendering even though
@@ -539,10 +618,173 @@ export async function enrichSegments(
     }
   }
 
+  // A quotation nothing identified, or identified without confidence, in the
+  // ḥadīth its card or its passage is about (FOUND_ISSUES 136).
+  await identifyFromContext(enriched, hadithAt, deps);
+
   // The model's own English for scripture left in its prose, marked as the
   // model's (FOUND_ISSUES 133): the verses woven above, and the ḥadīth the
   // commentary quotes between the book's quotation marks.
+  // `markModelWording` returns each ḥadīth segment as the very object
+  // enrichment made: the excerpt step finds its entry by that identity
+  // (`verifiedEntryOf`, FOUND_ISSUES 138), so a copy here would silently
+  // drop every excerpt.
   return markModelWording(enriched, woven);
+}
+
+// ------------------------------------------------- the card's context (136)
+//
+// The owner's order of 2026-11-30, item 2: "Short quotes: use the card's
+// context. If a neighbouring segment of the same card or block resolved to a
+// ḥadīth whose text contains this quote, use it." His card: «أخبرني عن
+// الإسلام», three words of Ḥadīth Jibrīl, unidentified, beside eleven words of
+// the same ḥadīth found as Riyāḍ aṣ-Ṣāliḥīn 60. And on his Riyāḍ sharḥ most
+// unidentified quotations cite nothing at all: they are the commentary
+// quoting the ḥadīth it explains, a few words at a time.
+//
+// The proof is the words: the quotation, folded as a short quotation is, must
+// lie in that ḥadīth's matn as consecutive whole words (`containsShortQuote`),
+// three words and twelve letters at least (`shortQuotePhrase`'s floor). The
+// context only names where to look, as a cited number does for a short
+// quotation; it carries the other half of the proof (a unique short phrase
+// alone is wrong half the time, plan M2). Only a ḥadīth identified with
+// confidence counts as a neighbour: one a part was offered among candidates
+// for is not.
+
+/** The ḥadīth each segment was identified as, set where the card path stands behind a match. */
+const identifiedAs = new WeakMap<TranslatedSegment, { collection: string; entry: HadithJsonEntry }>();
+
+function identified(segment: TranslatedSegment, collection: string, entry: HadithJsonEntry): TranslatedSegment {
+  identifiedAs.set(segment, { collection, entry });
+  return segment;
+}
+
+/**
+ * The imported entry a segment of `enrichSegments`' answer was identified as,
+ * while that answer is in hand: for a ḥadīth identified with confidence,
+ * whole or part. The verified excerpt is cut from a confident part's
+ * (FOUND_ISSUES 138, translation/hadithExcerpt.ts). Not stored: the part
+ * keeps only the English (128 left the Arabic out of the card), and the
+ * excerpt is chosen right after enrichment, on these very objects. Undefined
+ * otherwise, and for a copy of a segment.
+ */
+export function verifiedEntryOf(segment: TranslatedSegment): { collection: string; entry: HadithJsonEntry } | undefined {
+  return identifiedAs.get(segment);
+}
+
+/** The note on a quotation identified from its card or its passage. */
+export function hadithContextNote(from: 'card' | 'passage', name: string): string {
+  return from === 'card'
+    ? `Identified from the card: these words are in ${name}, which another segment of this card was found to be.`
+    : `Identified from the passage: these words are in ${name}, the ḥadīth this passage comments on.`;
+}
+
+/** Fewest words of a quotation, past the narrative formula, that its context may identify. */
+const CONTEXT_PROOF_WORDS = 2;
+
+/** Words in nearly every ḥadīth that are not the narrative formula, and prove nothing either. */
+const CONTEXT_COMMON = new Set(['الله', 'تعالى', 'عز', 'وجل', 'عن', 'أن', 'أنه', 'عليه', 'في', 'من', 'ما', 'لا'].map((word) => foldForMatch(word).words.join(' ')));
+
+/** A quotation's words, folded as a short quotation is, that are neither the narrative formula nor `CONTEXT_COMMON`. */
+function tellingWords(quotation: string): number {
+  const words = foldForMatch(stripApparatus(quotation.replace(BOOK_NUMBER, ''))).words;
+  return words.filter((word, i) => !isNarrativeFormula(words, i) && !CONTEXT_COMMON.has(word)).length;
+}
+
+/** Whether a quotation's words lie in an entry's matn, as consecutive whole words. */
+function contextHolds(entryArabic: string, quotation: string): boolean {
+  const unnumbered = quotation.replace(BOOK_NUMBER, '');
+  const words = foldForMatch(stripApparatus(unnumbered)).words;
+  const letters = words.reduce((sum, word) => sum + word.length, 0);
+  if (words.length < SHORT_QUOTE_WORDS || letters < SHORT_QUOTE_MIN_LETTERS) return false;
+  // Two words at least that are not «قال», «رسول الله», «سمعت» and the like
+  // (`isNarrativeFormula`): the formula is in every ḥadīth of a passage, so
+  // it proves none of them.
+  // Nor «الله», «تعالى» and the like, which the formula count keeps (review
+  // of 9ef2b04: «قال الله تعالى» would otherwise pass).
+  const telling = words.filter((word, i) => !isNarrativeFormula(words, i) && !CONTEXT_COMMON.has(word));
+  if (telling.length < CONTEXT_PROOF_WORDS) return false;
+  return containsShortQuote(foldEntry(entryArabic), words);
+}
+
+async function identifyFromContext(
+  enriched: TranslatedSegment[],
+  hadithAt: readonly { input: TranslatedSegment; at: number }[],
+  deps: EnrichDeps,
+): Promise<void> {
+  const open = (segment: TranslatedSegment) =>
+    segment.english === '' && !identifiedAs.has(segment) && (segment.partOf === undefined || segment.partOf === HADITH_UNCERTAIN_NAME);
+  if (!hadithAt.some(({ at }) => open(enriched[at]))) return;
+
+  // The passage's own ḥadīth, each confirmed by the book's matn at its number.
+  const passage: { collection: string; entry: HadithJsonEntry }[] = [];
+  for (const known of deps.knownHadith ?? []) {
+    try {
+      const local = await findLocalHadith(deps.storage, known.reference, known.arabic);
+      if (local && !local.shortQuote) passage.push({ collection: local.collection, entry: local.entry });
+    } catch {
+      // A read that fails gives no context; the segment stays as it was.
+    }
+  }
+
+  for (const [index, { input, at }] of hadithAt.entries()) {
+    if (!open(enriched[at])) continue;
+    const neighbours = hadithAt
+      .map((other, j) => ({ found: identifiedAs.get(enriched[other.at]), distance: Math.abs(j - index) }))
+      .filter((item): item is { found: { collection: string; entry: HadithJsonEntry }; distance: number } => item.found !== undefined && item.distance > 0)
+      .sort((a, b) => a.distance - b.distance)
+      .map((item) => ({ ...item.found, from: 'card' as const }));
+    // A ḥadīth in a collection the segment cites comes first, then the
+    // passage's own, then the card's nearest: the same ḥadīth is often in
+    // two collections (Riyāḍ 60 is Muslim's Ḥadīth Jibrīl), and the name the
+    // model's citation and the book point to is the one to give.
+    const cited = new Set((input.reference ? parseHadithReferences(input.reference) : []).map((ref) => ref.collection));
+    const places = [...passage.map((item) => ({ ...item, from: 'passage' as const })), ...neighbours]
+      .map((candidate, order) => ({ candidate, order }))
+      .sort((a, b) => Number(cited.has(b.candidate.collection)) - Number(cited.has(a.candidate.collection)) || a.order - b.order)
+      .map(({ candidate }) => candidate);
+    const place = places.find((candidate) => contextHolds(candidate.entry.arabic, input.arabic));
+    if (!place) continue;
+    const english = composeEnglish(place.entry);
+    if (english === '') continue;
+
+    const collection = hadithJsonCollection(place.collection);
+    const name = hadithNameForPart(place.collection, place.entry.number);
+    // Labelled as the text and short-quotation paths label a match (review of
+    // 9ef2b04): the number where it is citable; the model's citation only
+    // where it names this collection within NEIGHBOUR_WINDOW of the entry;
+    // otherwise the collection's name and "The model cited …".
+    const citedNear = (input.reference ? parseHadithReferences(input.reference) : []).some(
+      (ref) => ref.collection === place.collection && Math.abs(Number(ref.number) - place.entry.number) <= NEIGHBOUR_WINDOW,
+    );
+    const reference = collection?.citableNumbers
+      ? `${place.collection}:${place.entry.number}`
+      : citedNear
+        ? input.reference
+        : (collection?.displayName ?? place.collection);
+    const modelCited = !collection?.citableNumbers && !citedNear && input.reference ? `The model cited ${input.reference}.` : undefined;
+    const part = shortQuoteIsPart(place.entry.arabic, input.arabic);
+    recordRetrieval({
+      kind: 'hadith',
+      outcome: 'hit',
+      query: input.arabic.slice(0, 80),
+      summary: `Identified from the ${place.from === 'card' ? 'card' : 'passage'}: the words are in ${name}.`,
+      detail: [
+        ['matched', `${place.collection} position ${place.entry.number}`],
+        ['shown', part ? PART_SHOWN : WHOLE_SHOWN],
+        ['before', enriched[at].partOf === HADITH_UNCERTAIN_NAME ? 'candidates to pick from' : 'not identified'],
+        ['reference', input.reference ?? '(none)'],
+      ],
+    });
+    const notes = [input.note, hadithContextNote(place.from, name), modelCited];
+    enriched[at] = identified(
+      part
+        ? partOfHadith(input, reference, notes, name, english)
+        : { ...input, english, source: 'hadith-json', reference, note: joinNotes(...notes), partOf: undefined, wholeHadith: undefined, hadithChoices: undefined, hadithPicked: undefined },
+      place.collection,
+      place.entry,
+    );
+  }
 }
 
 /**
@@ -823,7 +1065,13 @@ async function enrichHadith(
   // exact-number rule (`shortQuoteHolds`) still get their turn, and the
   // ambiguity is only the note when they too find nothing (owner's answer,
   // 2026-11-23, review of 13604c5; Q9: the existing paths stay). Any other
-  // miss in an imported collection is kept for the note, too.
+  // miss in an imported collection is kept for the note, too. A tie the cited
+  // number broke (FOUND_ISSUES 135) is not an ambiguity: it ends here, as two
+  // ḥadīth to pick from, before sunnah.com and the exact-number rule, as a
+  // tie the text search broke ends before the reference path. Where the
+  // exact-number rule would have confirmed one of the two, that one lies in
+  // the window too and is offered first; measured on the owner's cards, no
+  // segment that was identified before became a picker.
   const short = await enrichHadithByShortQuote(segment, references, deps, noCandidateIn);
   if (short.segment) return short.segment;
 
@@ -868,20 +1116,28 @@ async function enrichHadith(
             ['reference', segment.reference ?? '(none)'],
           ],
         });
-        return partOfHadith(
-          segment,
-          reference,
-          [segment.note],
-          hadithNameForPart(local.collection, local.entry.number, local.citable),
-          local.english,
+        return identified(
+          partOfHadith(
+            segment,
+            reference,
+            [segment.note],
+            hadithNameForPart(local.collection, local.entry.number, local.citable),
+            local.english,
+          ),
+          local.collection,
+          local.entry,
         );
       }
-      return {
-        ...segment,
-        english: local.english,
-        source: 'hadith-json',
-        reference,
-      };
+      return identified(
+        {
+          ...segment,
+          english: local.english,
+          source: 'hadith-json',
+          reference,
+        },
+        local.collection,
+        local.entry,
+      );
     }
     // A cited collection is imported and still gave nothing: say why
     // (Design 7), and mention the key only where it would make a request
@@ -896,6 +1152,13 @@ async function enrichHadith(
       });
       const keyWouldHelp =
         !deps.sunnahApiKey && references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection));
+      if (short.miss.status === 'ambiguous' && short.offers?.length) {
+        return ambiguousOffer(
+          segment,
+          [segment.note, hadithImportedMissNote(short.miss), keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined, overrunNote(segment.arabic)],
+          short.offers,
+        );
+      }
       return {
         ...segment,
         english: '',
@@ -1011,11 +1274,19 @@ async function enrichHadithByText(
   const cited = new Set(references.map((ref) => ref.collection));
   const first = all.filter((slug) => slug === deps.hadithScope || cited.has(slug));
   const tiers = first.length > 0 && first.length < all.length ? [first, all] : [all];
-  const hints = references.map((ref) => ({
-    collection: ref.collection,
-    number: Number(ref.number),
-    inDatasetNumbering: hadithJsonCollection(ref.collection)?.citableNumbers ?? false,
-  }));
+  const hints = references.map((ref) => {
+    const number = Number(ref.number);
+    // Where the cited collection's numbers do not line up with the file's,
+    // the number may only break a tie, at the place it lands in the file
+    // (FOUND_ISSUES 135).
+    const window = numberBreaksTies(ref.collection) ? citedWindowFor(ref.collection, number) : undefined;
+    return {
+      collection: ref.collection,
+      number,
+      inDatasetNumbering: hadithJsonCollection(ref.collection)?.citableNumbers ?? false,
+      ...(window ? { window: { from: number - window.behind, to: number + window.ahead } } : {}),
+    };
+  });
 
   for (const tier of tiers) {
     const loaded = await loadHadithIndexes(deps.storage, tier, undefined, (collection, error) =>
@@ -1051,6 +1322,28 @@ async function enrichHadithByText(
         summary: `More than one ḥadīth matches this text: ${named.join('; ')}.`,
         detail: [['searched', searched], ['reference', segment.reference ?? '(none)']],
       });
+      // FOUND_ISSUES 137: the two closest contenders are offered to confirm,
+      // each with its own English, and neither is shown until one is picked.
+      // Not where a contender matched on little but the formula: «جاء رجل إلى
+      // رسول الله فقال» opens two different ḥadīth of Riyāḍ and is in neither
+      // a quotation of «لا تغضب» could be (123), and offering them would be
+      // offering two wrong ḥadīth. Each must have matched MIN_MATN_WORDS words
+      // past the narrative formula.
+      const offers = result.contenders
+        .map((candidate) => {
+          if (candidate.proofWords < MIN_MATN_WORDS) return null;
+          const entry = result.entries.get(`${candidate.collection}:${candidate.number}`);
+          return entry ? hadithChoiceFor(candidate.collection, entry, candidate.entryEnd) : null;
+        })
+        .slice(0, HADITH_TIE_CHOICES);
+      // Only where each of them has an English to show: offering one of two
+      // because the other has none would read as a choice between them.
+      // And only between two: where more contend, the words are a sentence
+      // many ḥadīth share (the shahāda, the tahlīl, 123's 31), and the two
+      // offered would most often both be others (measured on book 9260).
+      if (result.contenders.length <= HADITH_TIE_CHOICES && offers.length > 0 && offers.every((choice) => choice !== null)) {
+        return ambiguousOffer(segment, [segment.note, hadithAmbiguousNote(named)], offers as HadithChoice[]);
+      }
       return {
         ...segment,
         english: '',
@@ -1111,7 +1404,12 @@ async function enrichHadithByText(
     // only: a whole ḥadīth shows its English as before. Not confident, the
     // part offers the candidates instead of the whole ḥadīth's English.
     let choices: HadithChoice[] | null = null;
-    if (part && entry) {
+    if (result.tiebroken && entry) {
+      // FOUND_ISSUES 135: the words fit more than one ḥadīth and the cited
+      // number chose. Offered to pick from, part or whole: a number that only
+      // broke a tie does not open a ḥadīth's English by itself.
+      choices = hadithChoicesFor(result, result.entries).slice(0, HADITH_TIE_CHOICES);
+    } else if (part && entry) {
       const cited = await citedElsewhere(deps, references, segment.arabic, members, entry.arabic);
       if (!result.confident || cited) {
         choices = hadithChoicesFor(result, result.entries);
@@ -1145,6 +1443,7 @@ async function enrichHadithByText(
         ['coverage of the matn', chosen.coverageOfMatn.toFixed(2)],
         ['shown', choices ? CHOICES_SHOWN : part ? PART_SHOWN : WHOLE_SHOWN],
         ['confident', String(result.confident)],
+        ['tie broken by the cited number', result.tiebroken ? 'yes' : 'no'],
         ['proof words', String(chosen.proofWords)],
         ['repetitions', String(result.repetitions)],
         ['also in', result.also.map((member) => member.collection).join(', ') || '(none)'],
@@ -1152,16 +1451,21 @@ async function enrichHadithByText(
       ],
     });
     if (choices) return uncertainPartOfHadith(segment, [segment.note], choices);
-    if (part) {
-      return partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number), english);
+    if (part && entry) {
+      return identified(
+        partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number), english),
+        chosen.collection,
+        entry,
+      );
     }
-    return {
+    const whole: TranslatedSegment = {
       ...segment,
       english,
       source: 'hadith-json',
       reference,
       note: joinNotes(...notes),
     };
+    return entry ? identified(whole, chosen.collection, entry) : whole;
   }
   return null;
 }
@@ -1186,14 +1490,17 @@ async function enrichHadithByShortQuote(
   references: readonly HadithReference[],
   deps: EnrichDeps,
   noCandidateIn: ReadonlySet<string>,
-): Promise<{ segment: TranslatedSegment | null; miss: ImportedMiss | null }> {
+): Promise<{ segment: TranslatedSegment | null; miss: ImportedMiss | null; offers?: HadithChoice[] }> {
   let miss: ImportedMiss | null = null;
+  // FOUND_ISSUES 137: where the first ambiguous collection has a family where
+  // the cited number lands, its nearest two, to offer if nothing else answers.
+  let offers: HadithChoice[] | undefined;
   if (segment.arabic.trim() === '' || references.length === 0) return { segment: null, miss };
   for (const ref of references) {
     const cited = Number(ref.number);
     let search: ShortQuoteSearch;
     try {
-      search = await findShortQuote(deps.storage, ref.collection, cited, segment.arabic);
+      search = await findShortQuote(deps.storage, ref.collection, cited, segment.arabic, { tiebreak: true });
     } catch (error) {
       recordRetrieval({
         kind: 'hadith',
@@ -1213,6 +1520,13 @@ async function enrichHadithByShortQuote(
       // note may say nothing matched only where that search really ran on
       // this collection and found no candidate (review of 15bcf20).
       if (result.status === 'too-long' && !noCandidateIn.has(ref.collection)) continue;
+      if (result.status === 'ambiguous' && miss === null && result.offered?.length && tellingWords(segment.arabic) >= CONTEXT_PROOF_WORDS) {
+        const offered = result.offered
+          .slice(0, HADITH_TIE_CHOICES)
+          .map((entry) => hadithChoiceFor(ref.collection, entry, isnadEnd(foldForMatch(entry.arabic).words)));
+        // As for the text search's: each with an English, or none offered.
+        if (offered.every((choice) => choice !== null)) offers = offered as HadithChoice[];
+      }
       miss ??= {
         status: result.status,
         name,
@@ -1249,13 +1563,26 @@ async function enrichHadithByShortQuote(
     const part = shortQuoteIsPart(result.entry.arabic, segment.arabic);
     // Confident only where the citation is confirmed by the entry's own words
     // inside the collection's window (FOUND_ISSUES 125, decided for the owner
-    // 2026-11-29). `chooseShortQuote` accepts no entry outside the window and
-    // none whose words a second family also holds, so today every match
-    // passes; the test is kept so that a wider search cannot open a ḥadīth
-    // found far from its citation behind "Show the full ḥadīth".
-    const window = citedWindowFor(ref.collection);
+    // 2026-11-29). `chooseShortQuote` accepts no entry outside the window, so
+    // today every match passes; the test is kept so that a wider search
+    // cannot open a ḥadīth found far from its citation behind "Show the full
+    // ḥadīth". Since FOUND_ISSUES 135 it may accept one whose words a second
+    // family also holds (`tiebroken`), and that is never opened either: it is
+    // offered beside the other (`tieChoices`).
+    const window = citedWindowFor(ref.collection, cited);
     const confirmed = result.distance >= -window.behind && result.distance <= window.ahead;
-    const shortChoice = part && !confirmed ? hadithChoiceFor(ref.collection, result.entry, isnadEnd(foldForMatch(result.entry.arabic).words)) : null;
+    const choiceOf = (entry: typeof result.entry) =>
+      hadithChoiceFor(ref.collection, entry, isnadEnd(foldForMatch(entry.arabic).words));
+    // FOUND_ISSUES 135: the phrase is in more than one ḥadīth and the cited
+    // number chose (`tiebroken`): the chosen and the nearest other one are
+    // offered to pick from, part or whole.
+    const tieChoices = result.tiebroken
+      ? [result.entry, ...(result.rivals ?? [])]
+          .slice(0, HADITH_TIE_CHOICES)
+          .map(choiceOf)
+          .filter((choice): choice is HadithChoice => choice !== null)
+      : [];
+    const shortChoice = part && !confirmed ? choiceOf(result.entry) : null;
 
     recordRetrieval({
       kind: 'hadith',
@@ -1265,7 +1592,8 @@ async function enrichHadithByShortQuote(
       detail: [
         ['matched', `${ref.collection} position ${result.entry.number}`],
         ['distance from the cited number', String(result.distance)],
-        ['shown', shortChoice ? CHOICES_SHOWN : part ? PART_SHOWN : WHOLE_SHOWN],
+        ['shown', tieChoices.length > 0 || shortChoice ? CHOICES_SHOWN : part ? PART_SHOWN : WHOLE_SHOWN],
+        ['tie broken by the cited number', result.tiebroken ? (result.rivals ?? []).map((rival) => rival.number).join(', ') : 'no'],
         ['family', result.family.join(', ')],
         ['rows read', String(search.rowsRead)],
         ['ms', String(search.ms)],
@@ -1273,16 +1601,22 @@ async function enrichHadithByShortQuote(
       ],
     });
     return {
-      segment: shortChoice
+      segment: tieChoices.length > 0
+        ? uncertainPartOfHadith(segment, [segment.note], tieChoices)
+        : shortChoice
         ? uncertainPartOfHadith(segment, [segment.note], [shortChoice])
-        : part
-        ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number), english)
-        : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
+        : identified(
+            part
+              ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number), english)
+              : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
+            ref.collection,
+            result.entry,
+          ),
       miss: null,
     };
   }
 
-  return { segment: null, miss };
+  return { segment: null, miss, offers };
 }
 
 /**

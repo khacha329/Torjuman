@@ -11643,6 +11643,680 @@
       }
     },
     {
+      "id": "excerpt.anthropic.chosen",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": {
+            "english": "He replied, \"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\"",
+            "first": 3,
+            "last": 3,
+            "units": 6,
+            "key": "riyadussalihin:2|ان تقول الكلمات التجريبيه وان تحفظ القاعده الثانيه",
+            "model": "claude-haiku-5-5"
+          },
+          "outcome": "shown",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.text-fallback",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": {
+            "english": "He replied, \"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\"",
+            "first": 3,
+            "last": 3,
+            "units": 6,
+            "key": "riyadussalihin:2|ان تقول الكلمات التجريبيه وان تحفظ القاعده الثانيه",
+            "model": "claude-haiku-5-5"
+          },
+          "outcome": "shown",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.elsewhere",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "elsewhere",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.out-of-range",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "out-of-range",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.whole",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "whole",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.not-found",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "none",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.refusal",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "refused",
+          "request": {
+            "providerId": "anthropic",
+            "usage": {
+              "inputTokens": 120,
+              "outputTokens": 80,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 400
+            },
+            "costUsd": 0.000132
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.401",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "failed: auth",
+          "request": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.429",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "failed: rate-limit",
+          "request": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.connection-failure",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "20"
+          },
+          "body": "{\"model\":\"claude-haiku-5-5\",\"max_tokens\":16256,\"output_config\":{\"effort\":\"low\"},\"system\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\\n\\nGive your answer by calling the choose_sentences tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}],\"tools\":[{\"name\":\"choose_sentences\",\"description\":\"Give the numbers of the first and last sentences of the English that translate the quoted Arabic.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"}}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        20000,
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "failed: network",
+          "request": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.anthropic.one-sentence",
+      "requests": [],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "one sentence",
+          "request": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.gemini.chosen",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"propertyOrdering\":[\"found\",\"first\",\"last\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": {
+            "english": "He replied, \"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\"",
+            "first": 3,
+            "last": 3,
+            "units": 6,
+            "key": "riyadussalihin:2|ان تقول الكلمات التجريبيه وان تحفظ القاعده الثانيه",
+            "model": "gemini-3.5-flash-lite"
+          },
+          "outcome": "shown",
+          "request": {
+            "providerId": "gemini",
+            "usage": {
+              "inputTokens": 690,
+              "outputTokens": 18,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "costUsd": null
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.gemini.safety",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"propertyOrdering\":[\"found\",\"first\",\"last\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "refused",
+          "request": {
+            "providerId": "gemini",
+            "usage": {
+              "inputTokens": 690,
+              "outputTokens": 18,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            },
+            "costUsd": null
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.gemini.429",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"propertyOrdering\":[\"found\",\"first\",\"last\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "failed: api",
+          "request": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "excerpt.gemini.not-json",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are given a quotation in Arabic from a ḥadīth, the whole ḥadīth in Arabic, and the ḥadīth's published English translation cut into numbered sentences.\\n\\nFind the sentences of the English that translate the quoted Arabic words. Answer with the numbers of the first and the last of them: the fewest consecutive sentences that hold the translation of the quoted words. Answer with numbers only. You choose sentences; you never write, change or quote any English.\\n\\nIf no sentence translates the quotation, set found to false.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Quotation:\\n«أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية»\\n\\nThe whole ḥadīth in Arabic:\\nعن راو تجريبي قال بينما نحن جلوس في حديقة تجريبية إذ جاء رجل غريب فسأل عن الأمر الأول فقال الأمر الأول أن تقول الكلمات التجريبية وأن تحفظ القاعدة الثانية وتعطي الهدية الثالثة فقال صدقت فقال اذكر الكلمات التجريبية دائما\\n\\nThe English, sentence by sentence:\\n[1] A synthetic narrator (check Q) reported:\\n[2] We sat with a teacher in a test garden.\\n[3] A stranger came and asked him about the first matter.\\n[4] He replied, \\\"The first matter is that you say the test words, and that you keep the second rule; that you give the third gift.\\\"\\n[5] The stranger said: \\\"You have spoken truly.\\\"\\n[6] He replied, \\\"Remember the test words always.\\\"\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"object\",\"properties\":{\"found\":{\"type\":\"boolean\",\"description\":\"True if some of the numbered sentences translate the quoted Arabic.\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence that translates the quoted Arabic (0 if found is false).\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last such sentence: the same as first for one sentence (0 if found is false).\"}},\"required\":[\"found\",\"first\",\"last\"],\"propertyOrdering\":[\"found\",\"first\",\"last\"]},\"maxOutputTokens\":4000}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        20000
+      ],
+      "outcome": {
+        "result": {
+          "excerpt": null,
+          "outcome": "failed: api",
+          "request": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
       "id": "values.glossaryHashOf",
       "values": {
         "twoEntries": "4cdcdc5d58dae38b",

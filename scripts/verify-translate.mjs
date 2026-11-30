@@ -296,7 +296,7 @@ const PICKED_SENTENCE = 'Picked by hand from the candidates the search found; th
 const CHOICE_ENGLISH = (n) => `Narrated (synthetic): Synthetic English ${n}, written for check P; not a ḥadīth.`;
 // Step 4: a matn written for this check that no entry above holds.
 const UNMATCHED_MATN = 'جملة تجريبية مخترعة لا توجد في المجموعة أبدا ولا يشبهها شيء من نصوصها المصنوعة';
-function sharhRows() {
+function sharhRows(english = {}) {
   const at = FIXED_NOW - 86_400_000;
   const id = 'qul-p-bukhari';
   return {
@@ -308,13 +308,13 @@ function sharhRows() {
       id: `${id}|bukhari:${i + 1}`, resourceId: id, key: `bukhari:${i + 1}`,
       value: {
         t: 'hadith-json', number: i + 1, idInBook: i + 1, chapterId: 0, chapterEnglish: '',
-        narrator: 'Narrated (synthetic):', text: `Synthetic English ${i + 1}, written for check P; not a ḥadīth.`, arabic,
+        narrator: 'Narrated (synthetic):', text: english[i + 1] ?? `Synthetic English ${i + 1}, written for check P; not a ḥadīth.`, arabic,
       },
     })),
   };
 }
 
-function bookRows({ profiles = [], settings = {}, sharh = false } = {}) {
+function bookRows({ profiles = [], settings = {}, sharh = false, english = {} } = {}) {
   const at = FIXED_NOW - 86_400_000;
   const pages = Math.ceil(TEXTS.length / PER_PAGE);
   const hadithAt = TEXTS[4].indexOf(HADITH_QUOTE);
@@ -348,7 +348,7 @@ function bookRows({ profiles = [], settings = {}, sharh = false } = {}) {
         }),
       ],
       profiles,
-      ...(sharh ? sharhRows() : {}),
+      ...(sharh ? sharhRows(english) : {}),
     },
     // panelScope 'all' so the panel shows every card in book order, whatever
     // is scrolled into view: the record must not depend on where the page sits.
@@ -659,7 +659,7 @@ async function centre(page, target) {
  * the key written (or not), the book opened. The model host's requests are
  * held in `pending` until a scenario answers them.
  */
-async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false, quranCom = false } = {}, run) {
+async function group(browser, base, name, { keys = ['gemini'], profile = null, sharh = false, quranCom = false, english = {} } = {}, run) {
   console.log(`\n=== ${name} ===`);
   step(`${name}: opening a context`);
   const context = await within(60_000, `${name}: opening a context`, browser.newContext({
@@ -815,7 +815,7 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
     step(`${name}: seeding`);
     ({ profiles: [defaultProfile] } = await dumpDatabase(page, ['profiles']));
     const profiles = profile ? [{ ...defaultProfile, ...profile }] : [];
-    const seed = bookRows({ profiles, settings: profile ? { activeProfileId: profile.id } : {}, sharh });
+    const seed = bookRows({ profiles, settings: profile ? { activeProfileId: profile.id } : {}, sharh, english });
     await writeRows(page, seed.rows);
     await patchSettings(page, seed.settings);
     step(`${name}: opening the book`);
@@ -1574,7 +1574,7 @@ function sharhGroup(provider) {
     // card shows neither English; a tap on the second shows its English as
     // "your choice" and stores the pick on this card alone; a reload shows it
     // still; a second tap clears it and the card is the row it was. No request.
-    await scenario(`sharh-${provider}-hadith-choices`, 'block 5 → Translate: the shared wording and two words more of the third invented entry: chosen as the third, but the fifth matches within two words, so the part shows the candidates (two buttons, each "a ḥadīth of Ṣaḥīḥ al-Bukhārī", "position N in the file" and six of its own words) and no "Show the full ḥadīth"; the second tapped: its English under "…: your choice" and the picked-by-hand sentence, stored on the card; after a reload, still open; tapped again: cleared, the stored card as it was made', async (p) => {
+    await scenario(`sharh-${provider}-hadith-choices`, 'block 5 → Translate: the shared wording and two words more of the third invented entry: chosen as the third, but the fifth matches within two words, so the part shows the candidates (two buttons, each "a ḥadīth of Ṣaḥīḥ al-Bukhārī", "position N in the file" and six of its own words) and no "Show the full ḥadīth"; the second tapped: its English under "…: your choice" and the picked-by-hand sentence, stored on the card; after a reload, still open; since 137 the pick is also the passage’s confirmation (one row, the book, the block, the words), so the card stored again as made, with no pick, as a retranslation over the same words stores it, shows it picked after a reload; tapped again: cleared, the confirmation gone, the stored card as it was made', async (p) => {
       const where = `sharh-${provider}-hadith-choices`;
       const before = await cardsOf(page);
       await select(page, ...wholeBlock(4));
@@ -1616,6 +1616,17 @@ function sharhGroup(provider) {
       await closedOn('before any tap');
       await p.state('the candidates, none picked');
 
+      // FOUND_ISSUES 137: a confirmation is kept by the block that holds the
+      // quoted words, and the invented reply's words are not block 5's. So
+      // for this scenario block 5 is given them too, and put back at its end.
+      const blockRow = (await dumpDatabase(page, ['blocks'])).blocks.find((b) => b.id === made.startBlockId);
+      if (!blockRow) throw new Error('the card\'s block is not stored');
+      await writeRows(page, { blocks: [{ ...blockRow, text: `${blockRow.text} ${CHOICES_QUOTE}` }] });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await within(10_000, 'the candidates after the reload', buttons.first().waitFor());
+
       await buttons.nth(1).click();
       await within(10_000, 'the picked ḥadīth', shown.getByText(CHOICE_ENGLISH(5)).waitFor());
       const open = await shown.innerText();
@@ -1627,6 +1638,16 @@ function sharhGroup(provider) {
       await untilCards(page, 'the pick stored', (rows) => rows.find((row) => row.id === made.id)?.segments?.find((s) => s.type === 'hadith')?.hadithPicked === 1);
       const others = (rows) => JSON.stringify(rows.filter((row) => row.id !== made.id));
       if (others(await cardsOf(page)) !== others(before)) harnessFail(where, 'picking changed another stored card');
+      // FOUND_ISSUES 137: the pick is the passage's confirmation too.
+      const confirmationsOf = async () => (await dumpDatabase(page, ['hadithConfirmations'])).hadithConfirmations;
+      const until = Date.now() + 10_000;
+      let confirmed = await confirmationsOf();
+      while (confirmed.length === 0 && Date.now() < until) { await sleep(100); confirmed = await confirmationsOf(); }
+      const row = confirmed[0];
+      if (confirmed.length !== 1 || row.name !== 'a ḥadīth of Ṣaḥīḥ al-Bukhārī' || row.position !== 5 || row.bookId !== made.bookId ||
+        row.key !== `${row.bookId}|${row.blockId}|${row.quote}` || !made.startBlockId || row.blockId !== made.startBlockId) {
+        harnessFail(where, `the confirmation is not one row for the fifth entry, keyed by the book, the card's block and the words: ${JSON.stringify(confirmed.map(({ confirmedAt: _at, ...rest }) => rest))}`);
+      }
       await p.state('the fifth entry picked');
 
       await nextLoad();
@@ -1634,6 +1655,18 @@ function sharhGroup(provider) {
       await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
       await within(10_000, 'the pick after the reload', card(page, made.id).getByText(CHOICE_ENGLISH(5)).waitFor());
       await p.state('after a reload: still picked');
+
+      // The card stored as it was made, with no pick on it, as a
+      // retranslation over the same words stores its card: the passage's
+      // confirmation shows it picked all the same.
+      await writeRows(page, { cards: [made] });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+      await within(10_000, 'the confirmation on a card with no pick of its own', card(page, made.id).getByText(CHOICE_ENGLISH(5)).waitFor());
+      if ((await card(page, made.id).locator('[data-hadith-choice="1"]').getAttribute('aria-pressed')) !== 'true') harnessFail(where, 'the confirmed candidate does not say it is picked');
+      if ((await cardsOf(page)).find((r) => r.id === made.id)?.segments?.some((s) => s.hadithPicked !== undefined)) harnessFail(where, 'showing the confirmation wrote a pick onto the card');
+      await p.state('a card over the same words with no pick: the confirmation shows');
 
       const again = card(page, made.id).locator('[data-hadith-choice]');
       await again.nth(1).click();
@@ -1643,7 +1676,14 @@ function sharhGroup(provider) {
       });
       const cleared = (await cardsOf(page)).find((row) => row.id === made.id);
       if (JSON.stringify(cleared) !== JSON.stringify(made)) harnessFail(where, 'cleared, the stored card is not the row it was made as');
+      const gone = Date.now() + 10_000;
+      while ((await confirmationsOf()).length > 0 && Date.now() < gone) await sleep(100);
+      if ((await confirmationsOf()).length !== 0) harnessFail(where, 'cleared, the passage\'s confirmation is still stored');
       await closedOn('cleared');
+      await writeRows(page, { blocks: [blockRow] });
+      await nextLoad();
+      await page.reload();
+      await within(30_000, 'the book after the block is put back', page.locator('[data-entity-id="entity-hadith"]').waitFor());
 
       // P_SCREENSHOTS only (see `photograph`).
       const picked = async (target) => {
@@ -1660,6 +1700,167 @@ function sharhGroup(provider) {
         await untilCards(page, 'the pick cleared after the screenshots', (rows) =>
           rows.find((r) => r.id === made.id)?.segments.every((s) => !('hadithPicked' in s)) ?? false);
       }
+    });
+  };
+}
+
+// FOUND_ISSUES 138, the verified excerpt: after the translation, one more
+// request asks which numbered sentences of a part's ḥadīth's published
+// English render the quoted words, and the card shows the app's own slice of
+// that English inline, «Excerpt from …», with the toggle unchanged. A group
+// for each provider (Claude's excerpt goes to Haiku 5.5; with only a Gemini
+// key, to the card's Gemini model), on the sharḥ book, its invented entries
+// 2, 3 and 5 given an English of several sentences in B's shape (the
+// narrator's line, then sentences, the quoted words in one of them): that is
+// what makes a request at all, and every other group keeps the one-sentence
+// English, so nothing it records changes. Invented, like every text here.
+const EXCERPT_ENGLISH = {
+  2: 'The test man walked in the big market and met his friends. He greeted them all. Then he went back to his house a little before sunset. He ate his supper with his family. He read from a test book. He slept early that night.',
+  3: 'Synthetic English 3, written for this check. Whoever keeps these words has gained much good in this world and the next.',
+  5: 'Synthetic English 5, written for this check. Whoever keeps these words will have a light on the day he meets his Lord.',
+};
+// What the excerpt of the nine quoted words (`SYNTHETIC_PART`) is, the
+// sentence numbered 2 (the narrator's line is 1), and what stays hidden.
+const EXCERPT_SENTENCE = 'The test man walked in the big market and met his friends.';
+const EXCERPT_HIDDEN = 'He greeted them all.';
+const EXCERPT_LABEL = 'Excerpt from a ḥadīth of Ṣaḥīḥ al-Bukhārī';
+const EXCERPT_PICKED_SENTENCE = 'Whoever keeps these words will have a light on the day he meets his Lord.';
+const EXCERPT_MODEL = /export const CLAUDE_HAIKU_5_5 = '([^']+)';/.exec(readFileSync(join(ROOT, 'src/translation/models.ts'), 'utf8'))[1];
+
+/** The excerpt's answer, as each provider sends it: two numbers, counted from 1, or found false; or a refusal. */
+function excerptAnswer(provider, answer) {
+  if (provider === 'anthropic') {
+    return {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'request-id': 'req_p_excerpt' },
+      body: JSON.stringify({
+        id: messageId(), type: 'message', role: 'assistant', model: EXCERPT_MODEL,
+        content: answer === 'refusal' ? [] : [{ type: 'tool_use', id: 'toolu_p_excerpt', name: 'choose_sentences', input: answer }],
+        stop_reason: answer === 'refusal' ? 'refusal' : 'tool_use', stop_sequence: null,
+        usage: { input_tokens: 690, output_tokens: 60, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+      }),
+    };
+  }
+  return {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      candidates: [answer === 'refusal'
+        ? { content: { parts: [], role: 'model' }, finishReason: 'SAFETY' }
+        : { content: { parts: [{ text: JSON.stringify(answer) }], role: 'model' }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 690, candidatesTokenCount: 18, totalTokenCount: 708 },
+    }),
+  };
+}
+
+function excerptGroup(provider) {
+  const respond = (segments) => (provider === 'anthropic'
+    ? emitTool(segments, { input: 1100, output: 260, cacheRead: 1024, cacheWrite: 0 })
+    : answer(segments, { prompt: 620, candidates: 110 }));
+  const hadith = (arabic, reference) => ({ type: 'hadith', arabic, english: '', reference });
+  return async (scenario, { page }) => {
+    // One translation of the nine quoted words, then the excerpt request and
+    // its answer; the card as stored and shown.
+    const translateWith = async (p, blockIndex, answerWith) => {
+      const before = await cardsOf(page);
+      await select(page, ...wholeBlock(blockIndex));
+      await railTranslate(page).click();
+      const held = await p.request('the translation');
+      await held.respond(respond([prose(TEXTS[blockIndex], 'A test sentence (check P, excerpt group).'), hadith(SYNTHETIC_PART, 'Ṣaḥīḥ al-Bukhārī 5')]));
+      const asked = await p.request('the excerpt');
+      const question = provider === 'anthropic' ? asked.described.body.messages?.[0]?.content : asked.described.body.contents?.[0]?.parts?.[0]?.text;
+      if (typeof question !== 'string' || !question.includes(`[2] ${EXCERPT_SENTENCE}`) || !question.includes(SYNTHETIC_PART)) {
+        harnessFail(`excerpt-${provider}`, `the excerpt request does not number the English's sentences beside the quotation: ${String(question).slice(0, 200)}`);
+      }
+      await asked.respond(excerptAnswer(provider, answerWith));
+      await untilCards(page, 'the card', (rows) => newCards(before, rows).some((row) => row.status === 'complete'));
+      const made = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
+      return { made, segment: made?.segments?.find((s) => s.type === 'hadith') };
+    };
+    // What a part with no excerpt is, as before 138: no English, the part
+    // note, the toggle, nothing inline.
+    const asBefore = async (where, made, segment) => {
+      if (segment?.hadithExcerpt !== undefined) harnessFail(where, `an excerpt was kept: ${JSON.stringify(segment.hadithExcerpt)}`);
+      const shown = card(page, made.id);
+      await within(10_000, 'the part note', shown.getByText(PART_OF_BUKHARI, { exact: false }).first().waitFor());
+      if (await shown.locator('[data-hadith-excerpt]').count()) harnessFail(where, 'the card shows an excerpt');
+      if (!(await shown.getByRole('button', { name: 'Show the full ḥadīth', exact: true }).count())) harnessFail(where, 'the toggle is gone');
+      if ((await shown.innerText()).includes(EXCERPT_SENTENCE)) harnessFail(where, 'the card shows the whole ḥadīth’s English without the toggle');
+    };
+
+    await scenario(`excerpt-${provider}-chosen`, 'block 8 → Translate: nine of the second invented entry\'s words, a confident part; the excerpt request numbers its English\'s sentences (the narrator\'s line 1) and is answered "2 to 2": the card shows that sentence, the app\'s own slice of the published English, under «Excerpt from a ḥadīth of Ṣaḥīḥ al-Bukhārī», with the dataset\'s chip and the line saying the model chose it and wrote none of it; the rest of the English stays behind "Show the full ḥadīth", unchanged; the card\'s cost holds the excerpt\'s', async (p) => {
+      const where = `excerpt-${provider}-chosen`;
+      const { made, segment } = await translateWith(p, 7, { found: true, first: 2, last: 2 });
+      if (!segment) throw new Error('the card has no ḥadīth segment');
+      if (segment.english !== '' || !segment.partOf || !segment.wholeHadith) harnessFail(where, `not a confident part: ${JSON.stringify(segment)}`);
+      const kept = segment.hadithExcerpt;
+      if (kept?.english !== EXCERPT_SENTENCE || kept.first !== 1 || kept.last !== 1 || kept.units !== 7 || kept.model !== (provider === 'anthropic' ? EXCERPT_MODEL : made.model)) {
+        harnessFail(where, `the stored excerpt is not the second sentence: ${JSON.stringify(kept)}`);
+      }
+      if (!segment.wholeHadith.english.includes(kept?.english ?? '\u0000')) harnessFail(where, 'the excerpt is not a verbatim part of the whole ḥadīth’s English');
+      const shown = card(page, made.id);
+      const inline = shown.locator('[data-hadith-excerpt]');
+      await within(10_000, 'the excerpt on the card', inline.waitFor());
+      const text = await inline.innerText();
+      for (const expected of [EXCERPT_LABEL, EXCERPT_SENTENCE, HADITH_JSON_CHIP, 'wrote none of them']) {
+        if (!text.includes(expected)) harnessFail(where, `the excerpt does not show «${expected}»`);
+      }
+      const whole = await shown.innerText();
+      if (whole.includes(EXCERPT_HIDDEN)) harnessFail(where, 'the rest of the whole ḥadīth is shown without the toggle');
+      if (!whole.includes(PART_OF_BUKHARI)) harnessFail(where, 'the part note is gone');
+      await shown.getByRole('button', { name: 'Show the full ḥadīth', exact: true }).click();
+      await within(10_000, 'the whole ḥadīth behind its toggle', shown.getByText(EXCERPT_HIDDEN, { exact: false }).first().waitFor());
+      await shown.getByRole('button', { name: 'Hide the full ḥadīth', exact: true }).click();
+      if (provider === 'anthropic' && !(made.costUsd > 0)) harnessFail(where, `the card has no cost: ${made.costUsd}`);
+      await photograph(page, made.id, `excerpt-${provider}`);
+    });
+
+    await scenario(`excerpt-${provider}-elsewhere`, 'block 10 → Translate: the same part, the excerpt answered "6 to 6", a sentence far from where the quoted words lie in the Arabic: nothing inline, the part as before 138 (the note and the toggle)', async (p) => {
+      const { made, segment } = await translateWith(p, 9, { found: true, first: 6, last: 6 });
+      await asBefore(`excerpt-${provider}-elsewhere`, made, segment);
+    });
+    await scenario(`excerpt-${provider}-out-of-range`, 'block 11 → Translate: the same part, the excerpt answered "7 to 9", numbers that are not sentences of the English (the nearest the model can come to text that is not a verbatim part of it: it writes none): nothing inline', async (p) => {
+      const { made, segment } = await translateWith(p, 10, { found: true, first: 7, last: 9 });
+      await asBefore(`excerpt-${provider}-out-of-range`, made, segment);
+    });
+    await scenario(`excerpt-${provider}-refusal`, 'block 12 → Translate: the same part, the excerpt request refused: nothing inline, and the card is made all the same', async (p) => {
+      const { made, segment } = await translateWith(p, 11, 'refusal');
+      await asBefore(`excerpt-${provider}-refusal`, made, segment);
+    });
+
+    // An uncertain part (FOUND_ISSUES 125): no excerpt at translation, and
+    // none asked for; picking a candidate asks for that candidate's.
+    await scenario(`excerpt-${provider}-picked`, 'block 5 → Translate: the shared wording and two words more, an uncertain part offering the third and fifth entries: no excerpt request; the fifth picked: its excerpt asked for, answered "3 to 3", and shown inline under «Excerpt from a ḥadīth of Ṣaḥīḥ al-Bukhārī: your choice», stored on that candidate; picked again after clearing: nothing asked', async (p) => {
+      const where = `excerpt-${provider}-picked`;
+      const before = await cardsOf(page);
+      await select(page, ...wholeBlock(4));
+      await railTranslate(page).click();
+      const held = await p.request('the translation');
+      await held.respond(respond([prose(TEXTS[4], 'A test sentence (check P, excerpt group).'), hadith(CHOICES_QUOTE, null)]));
+      await untilCards(page, 'the card', (rows) => newCards(before, rows).some((row) => row.status === 'complete'));
+      await p.noRequest('no excerpt for an uncertain part');
+      const made = newCards(before, await cardsOf(page)).find((row) => row.status === 'complete');
+      const shown = card(page, made.id);
+      const buttons = shown.locator('[data-hadith-choice]');
+      await within(10_000, 'the candidates', buttons.first().waitFor());
+      await buttons.nth(1).click();
+      const asked = await p.request('the picked candidate\'s excerpt');
+      await asked.respond(excerptAnswer(provider, { found: true, first: 3, last: 3 }));
+      const inline = shown.locator('[data-hadith-excerpt]');
+      await within(10_000, 'the excerpt of the pick', inline.waitFor());
+      const text = await inline.innerText();
+      for (const expected of [`${EXCERPT_LABEL}: your choice`, EXCERPT_PICKED_SENTENCE]) {
+        if (!text.includes(expected)) harnessFail(where, `the excerpt does not show «${expected}»`);
+      }
+      await untilCards(page, 'the excerpt stored on the candidate', (rows) =>
+        rows.find((row) => row.id === made.id)?.segments?.find((s) => s.type === 'hadith')?.hadithChoices?.[1]?.excerpt?.english === EXCERPT_PICKED_SENTENCE);
+      await buttons.nth(1).click();
+      await untilCards(page, 'the pick cleared', (rows) => rows.find((row) => row.id === made.id)?.segments?.every((s) => s.hadithPicked === undefined) ?? false);
+      if (await inline.count()) harnessFail(where, 'cleared, the excerpt is still shown');
+      await buttons.nth(1).click();
+      await within(10_000, 'the excerpt again', inline.waitFor());
+      await p.noRequest('picked again: the stored excerpt, nothing asked');
+      await photograph(page, made.id, `excerpt-picked-${provider}`);
     });
   };
 }
@@ -1954,6 +2155,14 @@ try {
     keys: ['anthropic'],
     profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
   }, explainGroup));
+  // FOUND_ISSUES 138. Last, so every group above records what it did.
+  groups.push(await group(browser, base, 'the verified excerpt, Claude', {
+    keys: ['anthropic'],
+    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
+    sharh: true,
+    english: EXCERPT_ENGLISH,
+  }, excerptGroup('anthropic')));
+  groups.push(await group(browser, base, 'the verified excerpt, Gemini', { keys: ['gemini'], sharh: true, english: EXCERPT_ENGLISH }, excerptGroup('gemini')));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());
