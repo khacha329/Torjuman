@@ -625,6 +625,10 @@ export async function enrichSegments(
   // The model's own English for scripture left in its prose, marked as the
   // model's (FOUND_ISSUES 133): the verses woven above, and the ḥadīth the
   // commentary quotes between the book's quotation marks.
+  // `markModelWording` returns each ḥadīth segment as the very object
+  // enrichment made: the excerpt step finds its entry by that identity
+  // (`verifiedEntryOf`, FOUND_ISSUES 138), so a copy here would silently
+  // drop every excerpt.
   return markModelWording(enriched, woven);
 }
 
@@ -657,12 +661,12 @@ function identified(segment: TranslatedSegment, collection: string, entry: Hadit
 
 /**
  * The imported entry a segment of `enrichSegments`' answer was identified as,
- * while that answer is in hand: the ḥadīth a confident part is part of, whose
- * English the verified excerpt is cut from (FOUND_ISSUES 138,
- * translation/hadithExcerpt.ts). Not stored: the part keeps only the English
- * (128 left the Arabic out of the card), and the excerpt is chosen right
- * after enrichment, on these very objects. Undefined for any other segment,
- * and for a copy of one.
+ * while that answer is in hand: for a ḥadīth identified with confidence,
+ * whole or part. The verified excerpt is cut from a confident part's
+ * (FOUND_ISSUES 138, translation/hadithExcerpt.ts). Not stored: the part
+ * keeps only the English (128 left the Arabic out of the card), and the
+ * excerpt is chosen right after enrichment, on these very objects. Undefined
+ * otherwise, and for a copy of a segment.
  */
 export function verifiedEntryOf(segment: TranslatedSegment): { collection: string; entry: HadithJsonEntry } | undefined {
   return identifiedAs.get(segment);

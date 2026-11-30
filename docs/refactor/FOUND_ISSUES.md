@@ -4798,9 +4798,11 @@ translate the quotation: a strict tool `choose_sentences` `{found, first,
 last}`, tool_choice auto, a text fallback that reads only the numbers. The
 excerpt is the app's slice of the stored English between them. It is kept
 only if it is not the whole English, not the narrator's line alone, at most
-2.5 English words for each quoted word plus its longest sentence, and within
-a sentence of where the quoted words lie in the Arabic, measured by share of
-each text (the dataset gives neither sentence by sentence). Nothing is asked
+2.5 English words for each quoted word plus its longest sentence, at least
+half a word for each quoted word, and within 0.15 of where the quoted words
+lie (`PLACE_SLACK`), measured as a share of the matn after its chain and of
+the English after the narrator's line (the dataset gives neither text
+sentence by sentence). Nothing is asked
 where the English is one sentence after the narrator, or the quoted words
 cannot be placed in the Arabic.
 
@@ -4916,4 +4918,9 @@ other 63 byte-identical, no request of theirs changed).
 and its length in the side panel. A shared chapter carrying it (by reading:
 `buildBundle` keeps segment fields). The Gemini request's `maxOutputTokens`
 for a thinking model. A confirmation shown on another card (137) has no
-excerpt there unless picked on that card.
+excerpt there unless picked on that card. Known from the review, left: a
+Gemini request past the 20 s is abandoned, not aborted, and its late reply
+is neither shown nor counted; two quick picks of different candidates can
+lose one stored excerpt and its cost (asked again at the next pick), as the
+card's other writers can; and a card with a confident part is stored up to
+20 s later than before.
