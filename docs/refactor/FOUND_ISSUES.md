@@ -1695,7 +1695,7 @@ marked or tappable, and nothing says why. Since 71 the on-device cut no longer
 depends on it for
 ḥadīth; verses still do (86). Lane A2's file. Not measured. Left unfixed.
 
-## 86. On device, a verse without an entity reaches the model (2026-11-26, by reading)
+## 86. On device, a verse without an entity reaches the model (2026-11-26, by reading; parked 2026-11-30)
 
 Found by the review of lane B3's fix to 71. **Against "Scripture is never
 added to the prose list"** (README, "The invariant"; the header of
@@ -1725,7 +1725,17 @@ unresolved one is not always a verse, and cutting it would keep commentary
 from the model too. Left unfixed: the owner asked for it to be recorded only
 (2026-11-26; DECISIONS, "Answered for lane B3").
 
-## 87. On device, a ḥadīth quoted in the commentary reaches the model (2026-11-26, by reading)
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. A fix needs the owner's word on what an unresolved `quran` span is
+(above), so it waits for the translator to come back. With the switch on,
+this entry holds exactly as written.
+
+## 87. On device, a ḥadīth quoted in the commentary reaches the model (2026-11-26, by reading; parked 2026-11-30)
 
 Found by the review of lane B3's records for 71, 85 and 86. **Against the
 ḥadīth invariant** as README states it. The detector makes a ḥadīth entity
@@ -1745,6 +1755,16 @@ lemma the commentary explains, which is commentary and should be translated,
 so cutting every `quote` span would keep that from the model too. Left
 unfixed: the owner asked for it to be recorded only (2026-11-26; DECISIONS,
 "Answered for lane B3").
+
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. A fix needs the owner's word on the `quote` kind (above), so it
+waits for the translator to come back. With the switch on, this entry holds
+exactly as written.
 
 ## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured)
 
@@ -1774,7 +1794,7 @@ keep `stripApparatus` from matching it. Not measured, and not known to occur
 in an imported book. Pre-existing for the search; 75 reuses the class without
 changing it. Left unfixed.
 
-## 90. The on-device verse note credits Khattab, but Pickthall is bundled (2026-11-26, by reading)
+## 90. The on-device verse note credits Khattab, but Pickthall is bundled (2026-11-26, by reading; parked 2026-11-30)
 
 Found while fixing 69 (check H prints the note). `QURAN_OFFLINE_NOTE` in
 `translation/offline/segmentSelection.ts` reads "English: Dr. Mustafa
@@ -1786,6 +1806,18 @@ names the wrong translator, and one README says is not shipped.
 `ui/settings/OfflineCapabilities.tsx` ~21 says the same ("The muṣḥaf and
 Khattab’s translation ship with the app"; lane UI-1's area). A fix changes
 card text only, not cache keys; stored cards keep the old note. Left unfixed.
+
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. Only on-device cards carry the note, so with the switch off no new
+card names the wrong translator. `OfflineCapabilities`' line «The muṣḥaf and
+Khattab’s translation ship with the app» is still wrong with the switch off
+(Pickthall is what ships) and is left as it is with the rest of this entry.
+With the switch on, this entry holds exactly as written.
 
 ## 91. A whitespace-only ḥadīth piece becomes a segment (2026-11-26, by reading)
 
@@ -2913,7 +2945,7 @@ that holds, say, two thirds of the ḥadīth the dataset prints is the owner's
 to say. Pre-existing as routes; the disagreement is new with 115. Left
 unfixed.
 
-## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading)
+## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading; parked 2026-11-30)
 
 Found by the review of 115. `runOffline` in `ui/reader/useTranslator.ts`
 keeps the text it looks up in a map keyed by the entity's reference, so two
@@ -2923,6 +2955,16 @@ looked up once, with the words of whichever came last, and the cut gives
 both the same answer: the same English, and since 115 the same
 `entityIsPart`. A quotation can so be shown as the whole ḥadīth, or the
 whole ḥadīth as a part. Not measured. Pre-existing. Left unfixed.
+
+**Parked, not fixed (2026-11-30, fix batch 2).** The owner parked the
+on-device translator instead of fixing its gaps: it is hidden behind
+Settings → About → Experimental features, off by default
+(`AppSettings.experimentalFeatures`), and a profile set to it runs on the
+default cloud provider while the switch is off (`runnableProvider`,
+`translation/providers/registry.ts`; check P's `offline-parked`). The code
+is kept. Only the on-device path keys its lookups by reference, so with the
+switch off no card is made this way. With the switch on, this entry holds
+exactly as written.
 
 ## 118. A kept term is left without its gloss, and a glossary term rendered otherwise goes unremarked (2026-11-28, measured)
 

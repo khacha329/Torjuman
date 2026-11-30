@@ -16,7 +16,11 @@ import { CatalogImportBatch } from '../catalog/importBatch';
 import type { AppSettings, GlossaryEntry, TranslationProfile } from '../types';
 import { createDefaultProfile, DEFAULT_PROFILE_ID } from '../translation/profiles';
 import { successorModel } from '../translation/models';
-import { DEFAULT_PROVIDER_ID, providerIdForModel } from '../translation/providers/registry';
+import {
+  DEFAULT_PROVIDER_ID,
+  providerIdForModel,
+  runningProfileOf,
+} from '../translation/providers/registry';
 import { DEFAULT_TRANSLATION_ID, DEFAULT_TRANSLATION_NAME } from '../retrieval/quran';
 import { seedQulResources, type SeedOutcome, type SeedProgress } from '../qul/seed';
 
@@ -46,6 +50,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   compileEnabled: false,
   // A busy provider may hand a translation to the other one (lane B2).
   crossProviderFallback: true,
+  // Unfinished features stay hidden until the owner asks for them (2026-11-30).
+  experimentalFeatures: false,
 };
 
 interface AppServices {
@@ -58,6 +64,13 @@ interface AppServices {
   updateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   profiles: TranslationProfile[];
   activeProfile: TranslationProfile;
+  /**
+   * The active profile as a translation runs on it: itself, except that an
+   * on-device profile runs on the default cloud provider while Experimental
+   * features is off (`runningProfileOf`). Read this, not `activeProfile`, for
+   * the provider and model of a run; edit `activeProfile`.
+   */
+  runningProfile: TranslationProfile;
   saveProfile: (profile: TranslationProfile) => Promise<void>;
   deleteProfile: (id: string) => Promise<void>;
   glossary: GlossaryEntry[];
@@ -261,6 +274,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => profiles.find((p) => p.id === settings.activeProfileId) ?? profiles[0],
     [profiles, settings.activeProfileId],
   );
+  const runningProfile = useMemo(
+    () => activeProfile && runningProfileOf(activeProfile, settings.experimentalFeatures),
+    [activeProfile, settings.experimentalFeatures],
+  );
 
   if (error) {
     return (
@@ -293,6 +310,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         updateSettings,
         profiles,
         activeProfile,
+        runningProfile,
         saveProfile,
         deleteProfile,
         glossary,

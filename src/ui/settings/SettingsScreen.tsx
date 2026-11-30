@@ -29,6 +29,7 @@ import { ReadingSection } from './ReadingSection';
 import { DisplaySection } from './DisplaySection';
 import { QuranSection } from './QuranSection';
 import { BackupSection } from './BackupSection';
+import { ExperimentalOnly, ExperimentalSection } from './ExperimentalSection';
 
 // Settings, in five tabs. Twenty-two sections in one column had become a long
 // scroll on the tablet, so they are grouped by what the owner comes to do —
@@ -102,9 +103,14 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       <Collapsible defaultOpen={false}>
         <GlossaryTable />
       </Collapsible>
-      <Collapsible>
-        <OfflineTranslation />
-      </Collapsible>
+      {/* Parked behind Experimental features (About), not removed: hidden
+          while it is off, so a download left running here stops being shown
+          if the switch is turned off mid-download. */}
+      <ExperimentalOnly>
+        <Collapsible>
+          <OfflineTranslation />
+        </Collapsible>
+      </ExperimentalOnly>
     </>
   ),
   reading: (
@@ -177,6 +183,9 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       </Collapsible>
       <Collapsible>
         <RetrievalSection />
+      </Collapsible>
+      <Collapsible>
+        <ExperimentalSection />
       </Collapsible>
     </>
   ),

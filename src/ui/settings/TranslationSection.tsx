@@ -4,6 +4,7 @@ import { ANTHROPIC_CROSS_FALLBACK_MODEL } from '../../translation/models';
 import {
   allProviders,
   defaultModelFor,
+  isParked,
   modelLabel,
   modelsFor,
 } from '../../translation/providers/registry';
@@ -25,7 +26,12 @@ import { Section } from './Section';
  * including ones made on the other provider — as stale.
  */
 export function TranslationSection() {
-  const { activeProfile, saveProfile, settings, updateSettings } = useApp();
+  const { activeProfile, runningProfile, saveProfile, settings, updateSettings } = useApp();
+  // A profile set to on-device while Experimental features is off runs on the
+  // default cloud provider (`runnableProvider`). The cards and the model list
+  // show what runs, and the card that runs it says why; the profile itself
+  // keeps its on-device setting until a provider or model is chosen here.
+  const parked = isParked(activeProfile.providerId, settings.experimentalFeatures);
 
   const chooseProvider = async (providerId: CloudProviderId) => {
     const models = modelsFor(providerId);
@@ -44,7 +50,7 @@ export function TranslationSection() {
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {allProviders().map((provider) => {
-          const selected = activeProfile.providerId === provider.id;
+          const selected = runningProfile.providerId === provider.id;
           const hasKey = secrets.hasProviderKey(provider.id);
 
           return (
@@ -71,6 +77,14 @@ export function TranslationSection() {
                 {!hasKey && <span className="ml-auto text-[10px] text-muted">no key yet</span>}
               </div>
               <p className="mt-1 text-xs text-muted">{provider.fitFor}</p>
+              {selected && parked && (
+                <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                  This profile is set to on-device translation, which is an experimental
+                  feature and switched off (Settings → About → Experimental features). Until it
+                  is on, the profile runs here, on{' '}
+                  {modelLabel(runningProfile.providerId, runningProfile.model)}.
+                </p>
+              )}
             </button>
           );
         })}
@@ -80,12 +94,18 @@ export function TranslationSection() {
         <Field label="Model">
           <select
             className={inputClass}
-            value={activeProfile.model}
+            value={runningProfile.model}
+            // The provider is saved with the model, so choosing a model for a
+            // parked on-device profile moves it to the provider that runs it.
             onChange={(event) =>
-              void saveProfile({ ...activeProfile, model: event.target.value })
+              void saveProfile({
+                ...activeProfile,
+                providerId: runningProfile.providerId,
+                model: event.target.value,
+              })
             }
           >
-            {modelsFor(activeProfile.providerId).map((model) => (
+            {modelsFor(runningProfile.providerId).map((model) => (
               <option key={model.id} value={model.id}>
                 {model.label}
               </option>
@@ -93,7 +113,7 @@ export function TranslationSection() {
           </select>
         </Field>
         <p className="mt-1 text-xs text-muted">
-          {modelsFor(activeProfile.providerId).find((m) => m.id === activeProfile.model)?.note}
+          {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)?.note}
         </p>
       </div>
 

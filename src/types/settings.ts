@@ -75,4 +75,17 @@ export interface AppSettings {
    * AppContext's defaults.
    */
   crossProviderFallback: boolean;
+  /**
+   * Whether features that are not finished are offered. Off by default.
+   *
+   * The on-device translator is the first: its known gaps (FOUND_ISSUES 86,
+   * 87, 90, 117) let scripture reach the model or mislabel it, so it was
+   * parked behind this switch (2026-11-30) rather than deleted. While the
+   * switch is off, Settings and the Retranslate menu do not offer it, and a
+   * profile already set to on-device runs on the default cloud provider
+   * (`runningProfileOf` in translation/providers/registry.ts). One general
+   * switch, not one per feature: lecture mode's tashkīl is to sit behind it
+   * too. Settings saved before it existed get it from AppContext's defaults.
+   */
+  experimentalFeatures: boolean;
 }

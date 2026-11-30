@@ -14,6 +14,7 @@ import { allProviders, badgeFor, providerFor, findModelOption, modelLabel, provi
 import { Spinner } from '../kit';
 import { isIncomplete } from '../../translation/coverage';
 import { useReadOnly } from '../../app/readOnly';
+import { useApp } from '../../app/AppContext';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
@@ -596,6 +597,9 @@ function RetranslateMenu({
   onPick: (options?: { providerId?: ProviderId; model?: string }) => void;
   onClose: () => void;
 }) {
+  // The on-device models are offered only with Experimental features on: the
+  // translator is parked behind that switch (AppSettings.experimentalFeatures).
+  const { settings } = useApp();
   return (
     <>
       <button className="fixed inset-0 z-10 cursor-default" onClick={onClose} aria-hidden />
@@ -625,18 +629,20 @@ function RetranslateMenu({
             ))}
           </div>
         ))}
-        <div className="mt-1 border-t border-rule/60 pt-1">
-          <p className="px-2 py-0.5 text-[10px] text-muted">On device · no key</p>
-          {OFFLINE_MODELS.map((model) => (
-            <button
-              key={model.id}
-              onClick={() => onPick({ providerId: 'offline', model: model.id })}
-              className="block w-full rounded px-2 py-1.5 text-left text-[12px] hover:bg-parchment"
-            >
-              {model.label}
-            </button>
-          ))}
-        </div>
+        {settings.experimentalFeatures && (
+          <div className="mt-1 border-t border-rule/60 pt-1">
+            <p className="px-2 py-0.5 text-[10px] text-muted">On device · no key</p>
+            {OFFLINE_MODELS.map((model) => (
+              <button
+                key={model.id}
+                onClick={() => onPick({ providerId: 'offline', model: model.id })}
+                className="block w-full rounded px-2 py-1.5 text-left text-[12px] hover:bg-parchment"
+              >
+                {model.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

@@ -7,8 +7,15 @@ import type { TranslationProfile } from '../../types';
 import { Button, Field, inputClass, SettingsSection } from '../kit';
 
 export function ProfileEditor() {
-  const { profiles, activeProfile, saveProfile, deleteProfile, settings, updateSettings } =
-    useApp();
+  const {
+    profiles,
+    activeProfile,
+    runningProfile,
+    saveProfile,
+    deleteProfile,
+    settings,
+    updateSettings,
+  } = useApp();
 
   const [draft, setDraft] = useState<TranslationProfile>(activeProfile);
   const [saved, setSaved] = useState(false);
@@ -153,9 +160,10 @@ export function ProfileEditor() {
 
       <p className="mt-4 text-xs text-muted">
         This profile runs on{' '}
-        <strong>{providerFor(activeProfile.providerId).displayName}</strong> —{' '}
-        {modelsFor(activeProfile.providerId).find((m) => m.id === activeProfile.model)
-          ?.label ?? activeProfile.model}
+        <strong>{providerFor(runningProfile.providerId).displayName}</strong> —{' '}
+        {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)
+          ?.label ?? runningProfile.model}
+        {runningProfile !== activeProfile && ' (it is set to on-device, which is switched off)'}
         . Change that in the Translation section at the top of this page.
       </p>
     </SettingsSection>

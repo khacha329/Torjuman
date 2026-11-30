@@ -7,7 +7,7 @@ import { newId } from '../../lib/id';
 import type { Block, Entity, HadithConfirmation, ProviderId, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
-import { providerFor } from '../../translation/providers/registry';
+import { providerFor, runnableProvider } from '../../translation/providers/registry';
 import {
   translateWithFallback,
   type FallbackOutcome,
@@ -456,9 +456,16 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       standalone = false,
     }: TranslateRequest) => {
       // The profile pins provider and model; an explicit override is only for
-      // the card-level "retranslate with…" action.
-      const useProviderId = providerId ?? activeProfile.providerId;
-      const useModel = model ?? activeProfile.model;
+      // the card-level "retranslate with…" action. Either way the on-device
+      // model is parked while Experimental features is off: the run goes to
+      // the default cloud provider instead (`runnableProvider`), which covers
+      // a profile still set to on-device and the Retranslate of an on-device
+      // card alike.
+      const { providerId: useProviderId, model: useModel } = runnableProvider(
+        providerId ?? activeProfile.providerId,
+        model ?? activeProfile.model,
+        settings.experimentalFeatures,
+      );
       const offline = useProviderId === 'offline';
 
       // The on-device path cuts a passage out of the stored blocks by its
@@ -720,6 +727,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       settings.quranTranslationId,
       settings.quranTranslationName,
       settings.crossProviderFallback,
+      settings.experimentalFeatures,
       storage,
       upsert,
       dropSuperseded,

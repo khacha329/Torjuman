@@ -523,6 +523,28 @@ startup so Android does not evict an hour of crawling under storage pressure.
 register over plain HTTP, so the LAN dev-server address is a development
 convenience, not the way to run this on the tablet long-term.
 
+### The on-device translator is parked
+
+Since 2026-11-30 the on-device translator sits behind **Settings → About →
+Experimental features**, off by default. Its open gaps break the invariant
+below or mislabel scripture — a verse without an entity and a ḥadīth quoted
+in the commentary reach the model (FOUND_ISSUES 86, 87), the verse note names
+a translator that is not bundled (90), and two quotations of one ḥadīth share
+one lookup (117) — and each fix needs a decision the owner has not made. So
+it is hidden, not deleted: with the switch off, Settings does not show Offline
+translation, a card's Retranslate menu does not offer the on-device models,
+and "What works offline" says that translating needs a network. A profile
+already set to on-device keeps that setting, but runs on the default cloud
+provider's default model (`runnableProvider` in
+`translation/providers/registry.ts`), and Settings → Translation says so on
+that provider's card; Retranslate on an old on-device card goes the same way.
+Turning the switch on brings everything back as it was, downloaded weights
+included. The switch is one general setting (`experimentalFeatures`), not an
+on-device one: lecture mode's tashkīl is to sit behind it too.
+
+Without a network, then, nothing new is translated while the switch is off;
+everything else this section describes is unchanged.
+
 ### The bundled translation is Pickthall, and why
 
 The offline path bundles **Pickthall (1930)**, not Khattab.

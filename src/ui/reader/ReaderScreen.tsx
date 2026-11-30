@@ -80,7 +80,9 @@ import { ReaderCardPanel } from './ReaderCardPanel';
 // re-render anyway, and its reads are harder to check than a props list.
 
 export function ReaderScreen({ bookId }: { bookId: string }) {
-  const { storage, settings, updateSettings, activeProfile, glossary } = useApp();
+  // The profile as it runs: the batch's estimate is for the model that will
+  // answer, which for a parked on-device profile is the default cloud one.
+  const { storage, settings, updateSettings, runningProfile, glossary } = useApp();
   // True only inside a shared view. Everything it gates is a control that
   // spends money, needs a key, or writes to a library the viewer does not own.
   const readOnly = useReadOnly();
@@ -199,13 +201,13 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       setBatchProposal({
         range,
         estimate: estimateBatch(range, {
-          model: activeProfile.model,
-          systemPrompt: activeProfile.systemPrompt,
+          model: runningProfile.model,
+          systemPrompt: runningProfile.systemPrompt,
           glossary,
         }),
       });
     },
-    [blocks, activeProfile.model, activeProfile.systemPrompt, glossary],
+    [blocks, runningProfile.model, runningProfile.systemPrompt, glossary],
   );
 
   const [marginMenu, setMarginMenu] = useState<{
@@ -672,7 +674,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         sharh={sharh}
         batchProposal={batchProposal}
         batch={batch}
-        activeProfile={activeProfile}
+        activeProfile={runningProfile}
         setBatchProposal={setBatchProposal}
       />
 
