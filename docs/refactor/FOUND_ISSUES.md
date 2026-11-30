@@ -2003,7 +2003,10 @@ every model request aborted): a Claude Sonnet 5.5 card in book 9260,
 Retranslate ▾ → Same provider and model, sent its request to Gemini
 Flash-Lite 3.5, the active profile's model. The menu now passes the card's
 own provider and model (`RetranslateMenu` in
-`ui/reader/TranslationCardView.tsx`), a retired model moved to its successor
+`ui/reader/TranslationCardView.tsx`) — for a card a fallback model answered,
+the model it asked for, through the same chain, as Translate the rest does
+(DECISIONS, lane B2), so a Gemini card Haiku answered is not sent to Haiku at
+a cost — a retired model moved to its successor
 as a saved profile is (`successorModel`), and an on-device card is parked
 like any on-device run while Experimental features is off. The same probe
 then sent the request to Claude Sonnet 5.5. The card is still retranslated

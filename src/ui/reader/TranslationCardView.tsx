@@ -611,11 +611,19 @@ function RetranslateMenu({
         {/* The card's own provider and model, not the profile's: with no
             options `translate` takes the active profile's, so a card made on
             another model or profile was retranslated on that one
-            (FOUND_ISSUES 99). A retired model goes to its successor, as a
-            saved profile does; an on-device card is parked like any other
-            on-device run while Experimental features is off. */}
+            (FOUND_ISSUES 99). A card a fallback model answered asks the model
+            it asked for, through the same chain, as Translate the rest does
+            (DECISIONS, lane B2): a Gemini card Haiku answered goes back to
+            Gemini, not to a paid Haiku request. A retired model goes to its
+            successor, as a saved profile does; an on-device card is parked
+            like any other on-device run while Experimental features is off. */}
         <button
-          onClick={() => onPick({ providerId: card.providerId, model: successorModel(card.model) })}
+          onClick={() =>
+            onPick({
+              providerId: card.fallback?.fromProviderId ?? card.providerId,
+              model: successorModel(card.fallback?.fromModel ?? card.model),
+            })
+          }
           className="block w-full rounded px-2 py-1.5 text-left text-[12px] hover:bg-parchment"
         >
           Same provider and model
