@@ -162,8 +162,7 @@ export class QuranIndex {
    * «وَكَلِمَةُ ٱللَّهِ هِيَ ٱلۡعُلۡيَا» — and rounding the start up to a whole word
    * dropped such quotations under the four-word floor (measured over the
    * comparison's cards, 2026-11-30). A start that reaches back into the tail
-   * of the previous āyah is left as it was; see the FOUND_ISSUES entry that
-   * follows 130.
+   * of the previous āyah is left as it was (FOUND_ISSUES 139).
    */
   wholeWordEnd(corpusTo: number): number {
     let end = Math.min(corpusTo, this.wordEnds.length - 1);

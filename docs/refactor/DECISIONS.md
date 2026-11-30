@@ -749,3 +749,47 @@ Decided by the implementing session, within those, so the owner can object:
   dataset's chip and a line that the model chose the sentences and wrote none
   of them. A non-citable collection is named without a number, as the note
   names it.
+
+## Questions from fix batch 2, 2026-11-30
+
+The batch's order: stop on an issue that is something other than its entry
+says or needs the owner's decision, write it here, and carry on. Numbers are
+`FOUND_ISSUES.md` section numbers.
+
+- **77. Where an unfinished import's staged rows are cleared — not fixed,
+  waiting for this.** Reproduced as the entry says: on a copy of the
+  harness's profile, an import of book 9260 closed mid-way left 357 table of
+  contents rows, 3,500 pages and 2,500 blocks under `staging:shamela-9260`,
+  which no book lists. The entry leaves the choice to the owner. The
+  options:
+  1. **Library → Remove clears them too** (`deleteBook(id)` also deleting
+     `stagedId(id)`). Always safe, but reaches only a book that is listed:
+     a fresh import that died leaves nothing to tap Remove on.
+  2. **On boot**, after the database opens, every staged row is removed.
+     Reaches all of them, and no import is running in this tab at boot; a
+     second tab importing at that moment would lose its staged rows and fail
+     its count check, keeping the book as it was (the same as any failed
+     import since 24).
+  3. Both. *Recommended*: 1 costs nothing, and 2 is the only one that
+     reaches every case; a staged copy is at most one book's text.
+  The whole-tablet transfer would keep copying whatever is left until then.
+- **130. Six four-word runs no longer detected — fixed; confirm the trade.**
+  Rounding a run's end down to a whole word of the muṣḥaf, as the entry
+  proposed, drops runs whose last book word matched only the opening of a
+  muṣḥaf word. Over the comparison's 181 cards that is six: two of the dhikr
+  «الحمد لله الذي لا يحمد على مكروه سواه» («لا» against «لَمۡ»), two ḥadīth
+  wordings («وفي سبيل الله ما لقيت», «في نار جهنم خالداً مخلداً»), and two
+  loose quotations of a verse («إذا غشيهم موج كالظل» for 31:32's
+  «كَٱلظُّلَلِ», «الذين يقتلون في سبيل الله» for 61:4's «سَبِيلِهِۦ»). The
+  first four were never verses; the last two are the price. Rounding the
+  start the same way was tried and taken back: it lost quotations that
+  leave off a word's prefix («كلمة الله هي العليا», 9:40). Say if the trade
+  should go the other way.
+- **Step 1. Tapping the highlighted Gemini card while a profile is parked —
+  left as it is; confirm.** With Experimental features off, a profile set to
+  on-device shows Gemini's card selected, with the note. Tapping that card,
+  which looks like doing nothing, saves the profile as Gemini on its default
+  model and drops the on-device setting, with no prompt (it is
+  `chooseProvider`, as for any card). Choosing a model in the list does the
+  same, on purpose. Alternatives: make a tap on the already-running card do
+  nothing while parked, or ask first.

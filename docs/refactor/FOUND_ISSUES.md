@@ -4308,7 +4308,7 @@ but also «إذا غشيهم موج كالظل» (31:32's «كَٱلظُّلَل
 owner's to confirm (DECISIONS, fix batch 2). The start is not rounded the
 same way: tried, it dropped quotations that leave off a word's prefix («كلمة
 الله هي العليا» for 9:40's «وَكَلِمَةُ ٱللَّهِ»), so it was taken back; the
-start case that remains is recorded as a new entry after this one. Check V's
+start case that remains is 139. Check V's
 case, which pinned the wrong range, now pins 112:1-112:2, and gains the «(آل
 عمران» case. As with 129, stored entities change only after Settings'
 Re-detect.
@@ -5086,3 +5086,39 @@ is neither shown nor counted; two quick picks of different candidates can
 lose one stored excerpt and its cost (asked again at the next pick), as the
 card's other writers can; and a card with a confident part is stored up to
 20 s later than before.
+
+## 139. A verse quotation's start can reach back into the āyah before it (2026-11-30, measured)
+
+Found while fixing 130. `locate` extends a run letter by letter both ways
+from its anchor, and the corpus runs one āyah into the next with no space,
+so a book word before the quotation whose letters end the previous āyah is
+taken in. In book 9260 «عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ) …»: «عاد» folds to
+«عد», the last two letters of 89:6's «بِعَادٍ», so the entity is 89:6-89:10
+and its tint begins at «عاد». One of the 31 ranges left over the
+comparison's 181 cards after 130. Rounding the start up to a whole word of
+the muṣḥaf, as 130 rounds the end, fixes this one and loses quotations
+that leave off a word's prefix («كلمة الله هي العليا» for 9:40's
+«وَكَلِمَةُ ٱللَّهِ»), so it was not done (DECISIONS, fix batch 2). A fix
+could accept a start inside a muṣḥaf word only when the letters before it
+in that word are a prefix (و, ف, ب, ل). Left unfixed.
+
+## 140. A quotation that runs across the end of an āyah closed by U+200F is split (2026-11-30, by reading)
+
+Found by the review of fix batch 2. 820 āyāt of the bundled muṣḥaf end with
+an invisible U+200F after an open tanwīn, and `quranFold` keeps it; book
+text never has one. So a run from the end of one of those āyāt into the
+next stops at the mark, and the quotation is found, if at all, as two runs
+that must each reach four words. Not measured. Pre-existing. A fix would
+drop U+200F in the fold (on both sides, and the word ends 130 added after
+a word's last letter would then be the only ones needed). Left unfixed.
+
+## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured)
+
+Found while checking the fix that parked the on-device translator. With
+Experimental features on and a profile set to on-device, Translation
+profiles says "This profile runs on Gemini — opus-mt-ar-en" and the
+Translation section's model list offers Gemini's models with none of them
+chosen: `providerFor` and `modelsFor` fall back to the default provider for
+any id that is not a cloud one. Pre-existing; with the switch off (the
+default) the profile runs on Gemini and both say so correctly. Left
+unfixed.
