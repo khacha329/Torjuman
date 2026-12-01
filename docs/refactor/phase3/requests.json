@@ -3890,6 +3890,7 @@
           "explanation": "A synthetic explanation for check Q [1], with the editor’s note [2].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -3914,6 +3915,7 @@
               ]
             },
             {
+              "number": 2,
               "ref": {
                 "sourceId": "shamela-mcp",
                 "bookId": 90002,
@@ -4086,6 +4088,7 @@
           "explanation": "A synthetic explanation for check Q [1], with the editor’s note [2].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -4110,6 +4113,7 @@
               ]
             },
             {
+              "number": 2,
               "ref": {
                 "sourceId": "shamela-mcp",
                 "bookId": 90002,
@@ -4282,6 +4286,7 @@
           "explanation": "A synthetic explanation for check Q [1], with the editor’s note [2].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -4306,6 +4311,7 @@
               ]
             },
             {
+              "number": 2,
               "ref": {
                 "sourceId": "shamela-mcp",
                 "bookId": 90002,
@@ -4434,6 +4440,7 @@
           "explanation": "As «كتاب مزعوم ٣/ ٤٤» says [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -4611,6 +4618,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -4753,6 +4761,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -4938,6 +4947,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -5067,6 +5077,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -5364,6 +5375,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -7183,6 +7195,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -8825,6 +8838,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -9301,6 +9315,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -9430,6 +9445,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -12568,6 +12584,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,
@@ -12722,6 +12739,7 @@
           "explanation": "A synthetic explanation for check Q, from the own page [1].",
           "passages": [
             {
+              "number": 1,
               "ref": {
                 "sourceId": "own-books",
                 "bookId": 90001,

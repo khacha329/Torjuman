@@ -5284,3 +5284,39 @@ belongs to is never asked about. Not measured beyond this case.
 Pre-existing. A fix could try, for a run that ends before the quotation
 does, whether another occurrence of the same opening runs on further. Left
 unfixed.
+
+## 146. Explain skipped the author's other uses of the phrase as "the passage itself" (2026-12-01, measured)
+
+Found while building check P's Explain scenario for the library sources. The
+own-library search (`searchLibrary` in translation/explain.ts) left out every
+block of the selected book whose text held the selected phrase, meant to
+keep the passage from being cited as evidence about itself. That also threw
+away every other place the same book uses the phrase: in P's synthetic book
+the one other block with «بيان لما سبق» was never offered, and in a real
+sharḥ it is the author's own other explanations of a term, which "Same
+author first" exists to find. Pre-existing. Fixed in this change:
+`OwnBooksSource` skips only the blocks the selection spans (DECISIONS,
+"Explain via library sources", 8).
+
+## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading)
+
+Found while wiring Shamela's MCP server through `WebHttpClient`. The error's
+message ends "import on a desktop with "npm run dev" and move the book
+across with Library transfer", whatever the request was for. A retrieval
+lookup (dorar.net, quran.com) refused in a build without a proxy would say
+the same. Shamela's source gives its own wording for this case
+(`retrieval/library/shamelaMcp.ts`); the others still pass the message on
+where they show it. Pre-existing. Left unfixed.
+
+## 148. A passage's scripture cut misses a ḥadīth outside the book's marks for speech (2026-12-01, by reading)
+
+Found by the review of Explain via library sources. A passage Explain quotes
+from another book has no ḥadīth entities, so `withoutQuotedSpeech`
+(translation/offline/passageCut.ts) cuts out what stands between ((…)) or
+«…» and leaves the rest as prose for the model. A ḥadīth written without
+those marks (after «قال ﷺ:», say) reaches the model as prose, and so does a
+quotation holding a digit, which `quotedSpeechIn` skips as a citation: a
+footnote marker «(١)» inside a quoted ḥadīth is enough. Its English is then
+the model's, marked "(model)" on the card but not as a ḥadīth. Not measured
+on real passages. A fix could cut after the prophetic formulas too, and read
+a digit inside a quotation as a marker rather than a citation. Left unfixed.

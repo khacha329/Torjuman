@@ -93,8 +93,9 @@ export interface AppSettings {
    * Explain's research profiles (types/research.ts), and the one Explain runs
    * with. Kept in the settings record rather than a store of their own, so
    * they need no schema change and travel with the work backup as settings do.
-   * Absent on settings saved before they existed: AppContext's defaults give
-   * the four seeded profiles (retrieval/library/researchProfiles.ts).
+   * Absent until the first save in Settings: until then `activeResearchProfile`
+   * (retrieval/library/researchProfiles.ts) gives the four seeded profiles,
+   * and AppContext's defaults leave the field out.
    */
   researchProfiles?: ResearchProfile[];
   activeResearchProfileId?: string;

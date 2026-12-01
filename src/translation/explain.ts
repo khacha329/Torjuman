@@ -236,6 +236,8 @@ export interface ExplainRun {
   author: string | null;
   /** "book vol/page" citations found in the selection. */
   citations: FoundCitation[];
+  /** The selection's pages, by Shamela book/page key (research.ts `selectedPages`). */
+  selectedPages?: string[];
   /** Cut a passage for translation (offline/passageCut.ts `cutPassage`; a stub in check Q). */
   cut: (arabic: string) => Promise<PassagePieces>;
   /** For a rate limit's one retry; replaced by checks. */
@@ -298,8 +300,11 @@ function describeText(text: ExplainText): string {
  * The model's picks made into passages: each sliced from its page and
  * checked (quoteCheck.ts); its reference is the page's own, with the field
  * the text came from. A pick naming a text that was not supplied, or failing
- * the check, is dropped and counted. Exported for check V, which feeds it
- * picks that try to smuggle references.
+ * the check, is dropped and counted. Each kept passage keeps its place in
+ * the model's list as its `number`, the [n] the explanation marks it with:
+ * renumbering the kept ones would point a marker at another passage once an
+ * earlier pick was dropped (the review of ccb6f26). Exported for check V,
+ * which feeds it picks that try to smuggle references.
  */
 export function passagesFromPicks(
   texts: ExplainText[],
@@ -308,7 +313,7 @@ export function passagesFromPicks(
   const byId = new Map(texts.map((text) => [text.id, text]));
   const passages: Omit<ExplainPassage, 'segments'>[] = [];
   let dropped = 0;
-  for (const pick of picks) {
+  for (const [index, pick] of picks.entries()) {
     const fields = (pick ?? {}) as Record<string, unknown>;
     const text = typeof fields.text === 'string' ? byId.get(fields.text.trim()) : undefined;
     if (!text) {
@@ -325,6 +330,7 @@ export function passagesFromPicks(
       continue;
     }
     passages.push({
+      number: index + 1,
       // Every field from the source; `field` from which of the page's texts it is.
       ref: { ...text.page.ref, field: text.field },
       arabic: checked.arabic,
@@ -349,7 +355,7 @@ export function passagesWithoutModel(pages: OpenedPage[], terms: string[]): Omit
       return termWords.some((term) => wordsWithin(term, words));
     });
     if (!unit) continue;
-    passages.push({ ref: page.ref, arabic: page.body.slice(unit.start, unit.end), speaker: 'author' });
+    passages.push({ number: passages.length + 1, ref: page.ref, arabic: page.body.slice(unit.start, unit.end), speaker: 'author' });
   }
   return passages;
 }
@@ -408,6 +414,7 @@ export async function explainPhrase(run: ExplainRun): Promise<ExplainResult> {
     terms: searchTerms,
     author: run.author,
     citations: run.citations,
+    selectedPages: run.selectedPages,
     wait: run.wait,
   });
   const base = {
@@ -421,7 +428,7 @@ export async function explainPhrase(run: ExplainRun): Promise<ExplainResult> {
     return { ...base, explanation: '', passages: [], droppedQuotes: 0 };
   }
 
-  // 3. The explanation and its passages.
+  // 3. The explanation and its picks, then 4. the picks sliced and checked.
   run.onStage?.('Writing the explanation…');
   const explainFields = await ask({
     system: answerWithTool(EXPLAIN_SYSTEM, EXPLAIN_TOOL_NAME),
@@ -437,7 +444,7 @@ export async function explainPhrase(run: ExplainRun): Promise<ExplainResult> {
   }
   const picked = passagesFromPicks(texts, Array.isArray(explainFields.passages) ? explainFields.passages : []);
 
-  // 4. The passages' prose, translated; scripture never reaches the model.
+  // 5. The passages' prose, translated; scripture never reaches the model.
   const cuts = await Promise.all(picked.passages.map((passage) => run.cut(passage.arabic)));
   const prose = cuts.flatMap((cut) => cut.prose.map((piece) => piece.text));
   let english: string[] = [];

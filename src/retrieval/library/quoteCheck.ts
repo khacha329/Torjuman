@@ -17,12 +17,16 @@ import { letterFold } from '../../lib/arabic';
 // comparison only, as `normalize` does for block search (lib/arabic.ts).
 
 /**
- * The honorific ligatures the sources write as one character where another
+ * The honorific ligatures a source writes as one character where another
  * edition writes the words. Measured by the source spike on 9260: turath's
- * text matched Shamela's on 3,767 of 3,784 pages once 16 of these were
- * expanded, and the rest differed by two more (﵌, عليها السلام). Shamela's
- * own text writes the words; a page from another source may not, and a
- * quotation written either way must match the other.
+ * text matched Shamela's on 3,767 of 3,784 pages once its map of 16 was
+ * expanded, and the pages it sampled of the rest differed only by two it had
+ * left out (﵌, and عليها السلام). Its map is not in its results, so this list
+ * is not a copy of it: it is the honorifics of U+FD40–FD4D and U+FDFA–FDFF
+ * whose words are certain, those two included. Shamela's own text writes the
+ * words; a page from another source may not, and a quotation written either
+ * way must match the other. A ligature missing here makes a quotation fail
+ * the check and be dropped, never match wrongly.
  */
 const LIGATURES: [string, string][] = [
   ['ﷺ', 'صلى الله عليه وسلم'], // ﷺ
@@ -119,7 +123,24 @@ function cutLong(text: string, unit: PageUnit): PageUnit[] {
     }
   }
   pieces.push({ start: from, end: unit.end });
-  return pieces;
+  // A piece with no comma to cut at (unpunctuated text, which Shamela's
+  // pages can be) is cut at the last space before the limit, so no unit, and
+  // so no passage, outgrows the budgets that rest on sentences (the review
+  // of ccb6f26: one unit could carry a whole 16,000-character page).
+  return pieces.flatMap((piece) => wrapAtSpaces(text, piece));
+}
+
+function wrapAtSpaces(text: string, unit: PageUnit): PageUnit[] {
+  const out: PageUnit[] = [];
+  let from = unit.start;
+  while (unit.end - from > UNIT_MAX_CHARS) {
+    const space = text.lastIndexOf(' ', from + UNIT_MAX_CHARS);
+    const cut = space > from ? space : from + UNIT_MAX_CHARS;
+    out.push({ start: from, end: cut });
+    from = cut;
+  }
+  out.push({ start: from, end: unit.end });
+  return out;
 }
 
 function trim(text: string, unit: PageUnit): PageUnit {

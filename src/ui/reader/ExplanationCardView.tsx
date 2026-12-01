@@ -149,8 +149,10 @@ export function ExplanationCardView({
             <section className="mt-3">
               <h4 className="mb-1.5 text-[10px] font-medium tracking-wide text-muted uppercase">Passages</h4>
               <ol className="space-y-1.5">
+                {/* The model's own number for each, so the explanation's [n]
+                    always points here; a dropped pick leaves its number out. */}
                 {passages.map((passage, index) => (
-                  <PassageView key={index} number={index + 1} passage={passage} />
+                  <PassageView key={index} number={passage.number ?? index + 1} passage={passage} />
                 ))}
               </ol>
             </section>
@@ -158,9 +160,11 @@ export function ExplanationCardView({
 
           {(card.droppedQuotes ?? 0) > 0 && (
             <p className="mt-2 text-[11px] text-muted">
+              {missingNumbers(card).length > 0 &&
+                `${missingNumbers(card).map((n) => `[${n}]`).join(', ')} ${missingNumbers(card).length === 1 ? 'has' : 'have'} no passage: `}
               {card.droppedQuotes === 1
-                ? 'One passage the model chose did not match its page word for word and was left off.'
-                : `${card.droppedQuotes} passages the model chose did not match their pages word for word and were left off.`}
+                ? 'one passage the model chose did not match its page word for word and was left off, so the statement it marks is unsupported.'
+                : `${card.droppedQuotes} passages the model chose did not match their pages word for word and were left off, so the statements they mark are unsupported.`}
             </p>
           )}
 
@@ -295,6 +299,15 @@ export function ExplanationCardView({
       </footer>
     </article>
   );
+}
+
+/** The [n] markers whose passage was dropped: the numbers up to the last kept one, or past it, that no kept passage has. */
+function missingNumbers(card: ExplanationCard): number[] {
+  const kept = new Set((card.passages ?? []).map((passage) => passage.number));
+  const total = kept.size + (card.droppedQuotes ?? 0);
+  const missing: number[] = [];
+  for (let n = 1; n <= total; n++) if (!kept.has(n)) missing.push(n);
+  return missing;
 }
 
 /** «ج١ ص٣٥». */

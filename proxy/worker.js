@@ -71,7 +71,10 @@ const ROUTES = [
     send: {},
     forward: ['content-type', 'mcp-protocol-version', 'mcp-session-id'],
     methods: ['POST'],
-    expose: ['Mcp-Session-Id'],
+    // Retry-After too: it is how a limit says how long to wait, and the app
+    // waits that long (or, past its cap, does not retry at all). Rebuilt
+    // headers would drop it, and a page cannot read it unless it is exposed.
+    expose: ['Mcp-Session-Id', 'Retry-After'],
   },
   {
     prefix: '/shamela',

@@ -59,6 +59,13 @@ export interface SourceRef {
  * as a quotation (retrieval/library/quoteCheck.ts).
  */
 export interface ExplainPassage {
+  /**
+   * The number the explanation's [n] marker gives it: its place in the
+   * model's list, kept when an earlier pick was dropped by the quote check, so
+   * a marker never points at another passage. A dropped pick's number is
+   * missing from the card, which says so.
+   */
+  number: number;
   ref: SourceRef;
   /** Verbatim from the fetched page. */
   arabic: string;

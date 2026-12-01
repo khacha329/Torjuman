@@ -788,9 +788,14 @@ Decided by the implementing session, within those, so the owner can object:
    so the kept reply is never overwritten; with nothing kept, it runs again in
    place.
 4. **Budgets.** At most four pages a source; a page's text at most 6,000
-   characters to the model, cut at a sentence; a passage at most twelve
-   sentences and at least three words; a rate limit's one retry waits what
-   the source asks, at most 10 s (2 s when it does not say).
+   characters to the model, cut at a sentence (a sentence over 400
+   characters is cut at a comma, else at a space); a passage at most twelve
+   sentences and at least three words. **Rate limits**, read after the
+   review of ccb6f26: the one retry is per source per Explain, not per call;
+   it waits what the source asks (2 s when it does not say), and a source
+   asking for more than 10 s is not retried, since retrying sooner would be
+   working around the limit. The Worker exposes Shamela's `Retry-After`.
+   Say if either reading should go the other way.
 5. **"Same author first" on Shamela** sends `author_names` with the selected
    book's author as the import recorded him, the death date removed
    («محمد بن صالح بن محمد العثيمين»). The spike never exercised
@@ -808,7 +813,16 @@ Decided by the implementing session, within those, so the owner can object:
 8. **The passage's own selection is excluded by its blocks only.** Until now
    every block of the selected book that held the phrase was skipped, which
    also dropped the author's other uses of it — the point of "Same author
-   first".
+   first". The own page is built without the selected blocks, and another
+   source's copy of a selected page is not opened.
+12. **Passage numbers are the model's.** A passage keeps its place in the
+   model's list, so a dropped pick leaves a gap the card names ("[1] has no
+   passage") rather than renumbering the rest under the wrong markers.
+13. **No caller gives Shamela book ids yet.** The source sends
+   `find_scoped` with `book_ids` when asked, but the only "known book" in a
+   run today is a printed citation's, and those resolve only against your own
+   books, so a cited book you do not hold has no id to scope by. A
+   same-author profile scopes by author name instead.
 9. **Research profiles live in `AppSettings`** (`researchProfiles`,
    `activeResearchProfileId`), absent until the first save, so the work
    backup carries them as settings and no store was added.

@@ -83,10 +83,13 @@ export function useExplanations(bookId: string, blocks: Block[]) {
       // of the two in play still runs, and the card says nothing was found.
       const from = blocks.find((entry) => entry.id === card.startBlockId)?.order ?? -1;
       const to = blocks.find((entry) => entry.id === card.endBlockId)?.order ?? from;
-      const ownBooks = new OwnBooksSource(
-        storage,
-        blocks.filter((entry) => entry.order >= from && entry.order <= to).map((entry) => entry.id),
-      );
+      const selectedBlocks = blocks.filter((entry) => entry.order >= from && entry.order <= to);
+      const ownBooks = new OwnBooksSource(storage, selectedBlocks.map((entry) => entry.id));
+      // The selection's pages by Shamela book and page id: another source's
+      // copy of one is not opened (research.ts `selectedPages`).
+      const selectedPages = book
+        ? [...new Set(selectedBlocks.map((entry) => `${book.shamelaId}/${entry.pageId.split(':p')[1]}`))]
+        : [];
       const sources = new Map<LibrarySourceId, LibrarySource>([['own-books', ownBooks]]);
       if (online) sources.set('shamela-mcp', new ShamelaMcpSource(http));
 
@@ -119,7 +122,7 @@ export function useExplanations(bookId: string, blocks: Block[]) {
           stage('Searching your books…');
           const ownOnly = { ...profile, sources: ['own-books' as const] };
           const terms = wordsOf(card.query);
-          const gathered = await gatherSources({ profile: ownOnly, sources, terms, author, citations });
+          const gathered = await gatherSources({ profile: ownOnly, sources, terms, author, citations, selectedPages });
           const passages = passagesWithoutModel(gathered.pages, terms).map((passage) => ({ ...passage, segments: [] }));
           const finished: ExplanationCard = {
             ...loading,
@@ -150,6 +153,7 @@ export function useExplanations(bookId: string, blocks: Block[]) {
           sources,
           author,
           citations,
+          selectedPages,
           cut: cutPassage,
           onStage: stage,
         });

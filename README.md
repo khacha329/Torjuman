@@ -1061,7 +1061,7 @@ no source, so another library is a class and an entry in the table:
 | Source | What it is | Search | Printed page | Quote check |
 | --- | --- | --- | --- | --- |
 | Your books | the imported books in IndexedDB; works offline | block search, the terms then their longest words | from the import's own ج/ص records | — |
-| Shamela | Shamela's hosted MCP server (`mcp.shamela.ws`), through the Worker | `shamela_find_scoped` with book or author when either is known, otherwise `shamela_find` with the profile's categories as a priority | — (no tool for it) | — (none offered) |
+| Shamela | Shamela's hosted MCP server (`mcp.shamela.ws`), through the Worker | `shamela_find_scoped` on the author when the profile asks for the same author (and on book ids when a caller gives them; none does yet), otherwise `shamela_find` with the profile's categories as a priority | — (no tool for it) | — (none offered) |
 
 turath.io is not a source yet: its API sends CORS headers only to its own app
 and publishes no terms, and the owner left it out until its maker answers
@@ -1110,11 +1110,18 @@ commentator's, never the author's. Shamela's results are read only through
 their fields; the instructions its server sends an LLM client are not passed
 to the model.
 
-**Rate limits.** A source that limits requests (HTTP 429) is retried once,
-after the wait it asks for (at most 10 s), and if it limits again it is left
-for the rest of that Explain; the next source carries on, and the card says
-so. A limit is never worked around. A source out of reach is handed over at
-once, also with a note.
+**Rate limits.** A source that limits requests (HTTP 429) is retried once in
+an Explain, after the wait it asks for (the Worker passes Shamela's
+`Retry-After` on), and if it limits again it is left for the rest of that
+Explain; the next source carries on, and the card says so. A source that asks
+for more than 10 s is not retried at all. A limit is never worked around. A
+source out of reach is handed over at once, also with a note.
+
+The selected passage is never its own evidence: your books' page is built
+without the selected blocks, and another source's copy of the selected page
+is not opened. A passage keeps the number the model gave it, so the
+explanation's [n] always points at the passage it meant; when the check drops
+one, the card names the marker left without a passage.
 
 **Nothing is thrown away.** Each request's limit has room for thinking and a
 reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see

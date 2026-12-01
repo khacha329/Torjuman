@@ -4983,7 +4983,7 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     };
     return new Response('<html>مرحبا</html>', {
       status: 200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'sess=leak', 'Mcp-Session-Id': 'session-1' },
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'sess=leak', 'Mcp-Session-Id': 'session-1', 'Retry-After': '5' },
     });
   }) as typeof globalThis.fetch;
 
@@ -5072,7 +5072,9 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     check('/shamela-mcp forwards the POST and its body to mcp.shamela.ws', [sent?.method, sent?.body, sent?.target], ['POST', rpc, 'https://mcp.shamela.ws/']);
     check('  with Content-Type and the two MCP headers', [sent?.headers['content-type'], sent?.headers['mcp-protocol-version'], sent?.headers['mcp-session-id']], ['application/json', '2025-06-18', 'abc']);
     check('  and never the Origin or a Cookie', [sent?.headers.origin, sent?.headers.cookie], [undefined, undefined]);
-    check('  the session id is passed back and exposed to the page', [response.headers.get('Mcp-Session-Id'), response.headers.get('Access-Control-Expose-Headers')], ['session-1', 'Mcp-Session-Id']);
+    check('  the session id and Retry-After are passed back and exposed to the page', [response.headers.get('Mcp-Session-Id'), response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], ['session-1', '5', 'Mcp-Session-Id, Retry-After']);
+    response = await call('/shamela/book/1');
+    check('  other routes pass neither back', [response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], [null, null]);
     response = await call('/shamela-mcp/', { Origin: ALLOWED });
     check('  a GET on it is refused', response.status, 405);
     response = await call('/shamela-mcp/', { Origin: ALLOWED, 'Content-Type': 'application/json' }, 'POST', 'x'.repeat(70 * 1024));
@@ -7697,6 +7699,63 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const recovered = await gatherSources({ profile, sources: new Map<'own-books' | 'shamela-mcp', never>([['shamela-mcp', once as never], ['own-books', own as never]]), terms: ['الإحسان'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
   check('limited once: the retry answers, no note, no handover', [once.calls, recovered.notes], [2, []]);
   check('  Shamela\'s copy of 9260/30 was found first in this order, so the own-books copy is not opened again', recovered.pages.map((page) => `${page.ref.sourceId} ${page.ref.bookId}/${page.ref.pageId}`), ['shamela-mcp 9260/30']);
+
+  // After the review of ccb6f26.
+  const scripted = (plan: { search: (number | null)[]; open: (number | null)[] }) => {
+    // Each entry: null answers, a number is a 429 asking that many seconds.
+    const counts = { search: 0, open: 0 };
+    const step = (list: (number | null)[], at: number) => {
+      const seconds = list[at];
+      if (seconds !== null && seconds !== undefined) throw new LibrarySourceErrorClass('shamela-mcp', 'rate-limited', 'limited', seconds);
+    };
+    return {
+      id: 'shamela-mcp' as const,
+      label: 'Shamela',
+      counts,
+      search: async () => {
+        step(plan.search, counts.search++);
+        return { hits: [shamelaHit] };
+      },
+      openPages: async () => {
+        step(plan.open, counts.open++);
+        return [{ ref: shamelaHit.ref, body: 'صفحة مصنوعة من شاملة.', footnotes: '' }];
+      },
+    };
+  };
+  const shamelaOnly = { ...profile, sources: ['shamela-mcp'] as ('own-books' | 'shamela-mcp')[] };
+  waits.length = 0;
+  const longWait = scripted({ search: [60], open: [] });
+  const tooLong = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', longWait as never]]), terms: ['x'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
+  check('a limit asking for longer than Explain waits (60 s) is not retried', [longWait.counts.search, waits, tooLong.notes],
+    [1, [], ['Shamela limited requests while searching and asked to wait 60 s, longer than Explain waits; not retried, so no other source in this profile was left to ask.']]);
+  waits.length = 0;
+  const twiceOver = scripted({ search: [3, null], open: [3] });
+  const perSource = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', twiceOver as never]]), terms: ['x'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
+  check('one retry per source per Explain: limited on the search (retried) and again on opening (not retried)', [twiceOver.counts, waits, perSource.notes, perSource.pages.length],
+    [{ search: 2, open: 1 }, [3000], ['Shamela limited requests again while opening pages; its one retry was already used, so no other source in this profile was left to ask.'], 0]);
+
+  const selectedOut = await gatherSources({
+    profile,
+    sources: new Map<'own-books' | 'shamela-mcp', never>([['shamela-mcp', limitedSource(0) as never], ['own-books', own as never]]),
+    terms: ['الإحسان'], author: null, citations: [], selectedPages: ['9260/30'],
+  });
+  check('the selected page: Shamela\'s copy is not opened, your books\' copy (built without the selected blocks) is', selectedOut.pages.map((page) => `${page.ref.sourceId} ${page.ref.bookId}/${page.ref.pageId}`), ['own-books 9260/30']);
+
+  const noResolver = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', scripted({ search: [], open: [] }) as never]]), terms: ['x'], author: null, citations: [{ text: 'فتح الباري (١/ ٩)', bookTitle: 'فتح الباري', bookId: 1673, volume: 1, printPage: 9 }] });
+  check('a citation where no source in the profile can resolve a printed page says so', noResolver.citations[0].note, 'No source in this research profile can look up a printed page.');
+
+  const ambiguous = new OwnBooksSource({ ...fakeStorage, listPageMeta: async () => [{ pageIndex: 5, volume: 1, printPage: 9 }, { pageIndex: 400, volume: 2, printPage: 9 }] } as never);
+  check('a citation with no volume, whose page is in two volumes, resolves to nothing rather than a guess', [await ambiguous.resolvePrintedPage(1673, null, 9), (await ambiguous.resolvePrintedPage(1673, 2, 9))?.pageId], [null, 400]);
+
+  const unpunctuated = 'كلمة '.repeat(2_000).trim();
+  const longUnits = pageUnits(unpunctuated);
+  check('a page with no punctuation is still cut into sentences of at most 400 characters, covering it all', [longUnits.every((unit) => unit.end - unit.start <= 400), longUnits.map((unit) => unpunctuated.slice(unit.start, unit.end)).join(' ') === unpunctuated], [true, true]);
+
+  const numbered = passagesFromPicks(texts, [
+    { text: 'T1', first: 1, last: 1, words: 'كلام لا يوجد في الصفحة أصلا' },
+    { text: 'T1', first: 2, last: 2, words: 'جملة ثانية للمؤلف' },
+  ]);
+  check('a dropped first pick: the kept passage keeps its number [2], so the explanation\'s markers still point right', [numbered.passages.map((p) => p.number), numbered.dropped], [[2], 1]);
 }
 
 // ------------------------------------------------------------------ done

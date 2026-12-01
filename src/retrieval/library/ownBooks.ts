@@ -138,7 +138,13 @@ export class OwnBooksSource implements LibrarySource {
     for (const location of pages) {
       const book = books.get(location.bookId);
       if (!book) continue;
-      const blocks = await this.storage.listBlocksForPage(`${book.id}:p${location.pageId}`);
+      // The selected blocks are left out of the page the model sees: the
+      // passage is not evidence about itself. The page is built from its
+      // blocks here, so leaving some out alters no text; each block that is
+      // kept is joined as stored.
+      const blocks = (await this.storage.listBlocksForPage(`${book.id}:p${location.pageId}`)).filter(
+        (block) => !this.selectedBlockIds.has(block.id),
+      );
       if (blocks.length === 0) continue;
       const meta = await this.pageMeta(book);
       opened.push({
@@ -154,15 +160,19 @@ export class OwnBooksSource implements LibrarySource {
   /**
    * The page a printed ج/ص lands on, from the imported book's page records.
    * A one-volume book's pages carry no volume, so a citation with none
-   * matches them; a citation with one matches only that volume.
+   * matches them; a citation with one matches only that volume. A citation
+   * with no volume that fits pages in more than one volume resolves to
+   * nothing rather than to a guess.
    */
   async resolvePrintedPage(bookId: number, volume: number | null, printPage: number): Promise<SourceRef | null> {
     const book = (await this.listBooks()).find((entry) => entry.shamelaId === bookId);
     if (!book) return null;
     const meta = await this.pageMeta(book);
-    const found = [...meta.values()]
+    const fits = [...meta.values()]
       .filter((page) => page.printPage === printPage && (volume === null || page.volume === null || page.volume === volume))
-      .sort((a, b) => a.pageIndex - b.pageIndex)[0];
+      .sort((a, b) => a.pageIndex - b.pageIndex);
+    if (volume === null && new Set(fits.map((page) => page.volume)).size > 1) return null;
+    const found = fits[0];
     return found ? this.refFor(book, found.pageIndex, found) : null;
   }
 

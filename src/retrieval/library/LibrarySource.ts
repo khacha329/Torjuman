@@ -5,10 +5,12 @@ import type { LibrarySourceId, SourceRef } from '../../types';
 // Explain walks a research profile's list of source ids, looks each up in the
 // table it is handed, and talks only to this interface: it searches, opens the
 // pages it might quote from, and resolves a printed page where a source can.
-// Nothing in translation/explain.ts or ui/reader/useExplanations.ts names a
+// Nothing in translation/explain.ts or retrieval/library/research.ts names a
 // source. So a new source (turath.io, once its maker answers: DECISIONS,
-// "Explain via library sources") is a class here and an entry in the table,
-// and Explain does not change.
+// "Explain via library sources") is a class here, its id in
+// `LibrarySourceId`, a label in researchProfiles.ts and on the card
+// (ExplanationCardView's SOURCE_NAMES), and an entry in the table
+// ui/reader/useExplanations.ts builds; Explain itself does not change.
 //
 // Shape taken from the source spike's sketch (local-data/results/sources.md,
 // "Sketch: LibrarySource"), with two changes: pages are opened in batches,
