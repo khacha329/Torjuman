@@ -10,7 +10,9 @@ import {
   type SearchHit,
   type SearchQuery,
   type SearchResult,
+  type TermCount,
 } from './LibrarySource';
+import { pageKey } from './merge';
 import { quoteWords, wordsWithin } from './quoteCheck';
 
 // turath.io's search API (api.turath.io, `ver=3`) as a LibrarySource: Explain's
@@ -26,9 +28,10 @@ import { quoteWords, wordsWithin } from './quoteCheck';
 // - at most two requests a second, across every Explain in the tab
 //   (`pace`), and only when an Explain asks: nothing is prefetched and
 //   nothing runs in the background;
-// - each page opened and each book's printed-page index kept in memory for
-//   the rest of the session, so nothing is asked for twice (no store, no
-//   database change);
+// - each page opened and each book's record and printed-page index kept in
+//   memory for the rest of the session, so none is asked for twice (no
+//   store, no database change). Searches are not kept: a search retried
+//   after a limit asks its terms again;
 // - a 429 or 5xx is thrown with its Retry-After, and research.ts retries it
 //   once and then hands over to Shamela with a note on the card.
 //
@@ -294,18 +297,23 @@ export class TurathSource implements LibrarySource {
     if (query.categoryIds?.length) filters.set('cat', query.categoryIds.join(','));
 
     const hits: SearchHit[] = [];
-    const empty: string[] = [];
+    const counts: TermCount[] = [];
     for (const term of terms) {
       const params = new URLSearchParams({ q: term, ver: VERSION });
       for (const [key, value] of filters) params.set(key, value);
       const result = parseSearch(await this.getJson(`/search?${params}`), term);
-      if (result.count === 0) empty.push(term);
+      // The count and every page of the first results, before the cut below:
+      // research.ts decides from these whether turath found a quoted phrase
+      // beyond the selection, which one kept hit could not show.
+      counts.push({ term, count: result.count, pages: result.hits.map((hit) => pageKey(hit.ref)) });
       const room = Math.max(1, query.limit - hits.length);
       hits.push(...result.hits.slice(0, Math.min(room, HITS_PER_REQUEST)));
     }
+    const empty = counts.filter((entry) => entry.count === 0).map((entry) => `«${entry.term}»`);
     return {
       hits,
-      ...(hits.length === 0 ? { emptyNote: `turath.io counted no page for ${empty.map((term) => `«${term}»`).join(', ')}.` } : {}),
+      counts,
+      ...(hits.length === 0 ? { emptyNote: `turath.io counted no page for ${empty.join(', ')}.` } : {}),
     };
   }
 
@@ -397,12 +405,25 @@ export class TurathSource implements LibrarySource {
       throw new LibrarySourceError('turath', 'unreachable', `turath.io could not be reached: ${reason}`);
     }
 
+    // An answer the Worker wrote itself, not turath: a Worker deployed before
+    // the /turath-api route (404 "No route for …"), this site's origin not in
+    // its ALLOWED_ORIGINS (403), or turath out of its reach (502). Named as
+    // such, and never kept as "turath does not have this book".
+    const fromProxy = proxyError(response.body);
+    if (fromProxy !== null && (response.status === 404 || response.status === 403 || response.status === 502)) {
+      throw new LibrarySourceError(
+        'turath',
+        response.status === 403 ? 'refused' : 'unreachable',
+        response.status === 404 ? 'the deployed proxy has no /turath-api route yet (redeploy proxy/worker.js)' : `the proxy: ${fromProxy}`,
+      );
+    }
+
     const retryAfter = retryAfterSeconds(response.headers?.['retry-after']);
     if (response.status === 429) {
       throw new LibrarySourceError('turath', 'rate-limited', 'turath.io is limiting requests (HTTP 429).', retryAfter);
     }
     if (response.status >= 500) {
-      throw new LibrarySourceError('turath', 'temporary', `turath.io answered HTTP ${response.status}.`, retryAfter);
+      throw new LibrarySourceError('turath', 'temporary', `HTTP ${response.status} from turath.io`, retryAfter);
     }
     if (response.status === 401 || response.status === 403) {
       // Possibly turath refusing this app's proxy: the owner's rule is then to
@@ -419,6 +440,21 @@ export class TurathSource implements LibrarySource {
     } catch {
       throw new LibrarySourceError('turath', 'malformed', 'turath.io sent a reply that is not JSON.');
     }
+  }
+}
+
+/**
+ * The message of an error the Worker wrote itself (proxy/worker.js `fail`:
+ * `{ "error": "…" }`, naming its routes, its ALLOWED_ORIGINS or the host it
+ * could not reach), or null for anything else.
+ */
+function proxyError(body: string): string | null {
+  if (!body.trimStart().startsWith('{')) return null;
+  try {
+    const error = (JSON.parse(body) as { error?: unknown }).error;
+    return typeof error === 'string' && /^(No route for|Origin .* ALLOWED_ORIGINS|Could not reach)/s.test(error) ? error : null;
+  } catch {
+    return null;
   }
 }
 

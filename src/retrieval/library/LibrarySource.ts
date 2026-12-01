@@ -57,8 +57,22 @@ export interface SearchHit {
   term?: string;
 }
 
+/** A source's own count for one search term, and the pages of its first results, by `pageKey`. */
+export interface TermCount {
+  term: string;
+  count: number;
+  pages: string[];
+}
+
 export interface SearchResult {
   hits: SearchHit[];
+  /**
+   * Per term, from a source that counts (turath.io): how many pages matched
+   * and which pages its first results were, before they were cut to the
+   * limit. research.ts reads a phrase the selection quotes as found beyond
+   * the selection from this, so cut-down hits never pass for nothing.
+   */
+  counts?: TermCount[];
   /**
    * What the source said when it found nothing, verbatim, when it said
    * anything (Shamela: "No matches in the selected scope; this does not

@@ -4,6 +4,7 @@ import {
   type LibrarySource,
   type OpenedPage,
   type SearchHit,
+  type TermCount,
 } from './LibrarySource';
 import { mergeHits, pageKey } from './merge';
 import type { FoundCitation } from './printedCitation';
@@ -115,14 +116,26 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
   const dropped = new Set<LibrarySourceId>();
   /** Sources whose one retry is spent. */
   const retried = new Set<LibrarySourceId>();
+  /** Each searched source's hits, by id (filled in step 2, and by a handover in step 3). */
+  const found = new Map<LibrarySourceId, SearchHit[]>();
 
   /**
-   * Who carries on after `id` drops out, for the handover note: the next
-   * source still in play, or else the ones before it that were already
-   * consulted, or no one.
+   * The online source that takes over from online source `id`: the next one
+   * in order not yet searched and still in play. Undefined when there is none.
+   */
+  const takeoverAfter = (id: LibrarySourceId): LibrarySourceId | undefined =>
+    order.slice(order.indexOf(id) + 1).find((later) => !sources.get(later)!.local && !found.has(later) && !dropped.has(later));
+
+  /**
+   * Who carries on after `id` drops out, for the handover note: for an online
+   * source, the online source that takes over from it; else the next source
+   * still in play, or the ones before it that were already consulted, or no
+   * one.
    */
   const nextAfter = (id: LibrarySourceId): { source: LibrarySource; already: boolean } | null => {
     const at = order.indexOf(id);
+    const takeover = sources.get(id)!.local ? undefined : takeoverAfter(id);
+    if (takeover) return { source: sources.get(takeover)!, already: false };
     for (const later of order.slice(at + 1)) if (!dropped.has(later)) return { source: sources.get(later)!, already: false };
     for (const earlier of order.slice(0, at)) if (!dropped.has(earlier)) return { source: sources.get(earlier)!, already: true };
     return null;
@@ -231,18 +244,20 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
     return words.length >= QUOTED_PHRASE_MIN_WORDS && wordsWithin(words, selectionWords);
   });
 
-  const found: SearchHit[][] = [];
-  /** The sources actually searched, for the note when nothing was found. */
+  /** The sources actually searched, in the order they were, for the note when nothing was found. */
   const searched: LibrarySourceId[] = [];
-  let askNext = true;
-  for (const id of order) {
+
+  /**
+   * Search one source under every scope. For an online source, whether the
+   * next online source must take over: this one dropped out, or found no
+   * page beyond the selection for a phrase the selection quotes (with a note
+   * naming the phrases).
+   */
+  async function searchSource(id: LibrarySourceId): Promise<boolean> {
     const source = sources.get(id)!;
-    const hits: SearchHit[] = [];
-    if (!source.local && !askNext) {
-      found.push(hits);
-      continue;
-    }
     searched.push(id);
+    const hits: SearchHit[] = [];
+    const counts: TermCount[] = [];
     for (const scope of scopes) {
       if (hits.length >= PAGES_PER_SOURCE) break;
       const result = await call(source, 'searching', () =>
@@ -255,40 +270,65 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
       );
       if (!result) break;
       hits.push(...result.hits);
+      counts.push(...(result.counts ?? []));
     }
-    found.push(hits);
+    found.set(id, hits);
+    if (source.local) return false;
+    if (dropped.has(id)) return true;
 
-    if (!source.local) {
-      // The next online source takes over when this one dropped out, or
-      // found nothing beyond the selection itself for a phrase it quotes.
-      const next = order.slice(order.indexOf(id) + 1).find((later) => !sources.get(later)!.local);
-      const missed = dropped.has(id)
-        ? []
-        : quotedPhrases.filter(
-            (phrase) => !hits.some((hit) => (hit.term === undefined || hit.term === phrase) && !selected.has(pageKey(hit.ref))),
-          );
-      askNext = dropped.has(id) || missed.length > 0;
-      if (missed.length > 0 && next) {
-        notes.push(
-          `${capital(source.label)} found nothing for ${missed.map((phrase) => `«${phrase}»`).join(', ')}, which the selection quotes, so ${sources.get(next)!.label} was asked too.`,
-        );
+    // Found beyond the selection: by the source's own count where it gives
+    // one (turath.io: a count per term, and every page of its first results,
+    // so hits cut to the limit cannot pass for "nothing"); else by its hits.
+    const foundBeyond = (phrase: string): boolean => {
+      const counted = counts.filter((entry) => entry.term === phrase);
+      if (counted.length > 0) {
+        return counted.some((entry) => entry.count > entry.pages.length || entry.pages.some((key) => !selected.has(key)));
       }
+      return hits.some((hit) => (hit.term === undefined || hit.term === phrase) && !selected.has(pageKey(hit.ref)));
+    };
+    const missed = quotedPhrases.filter((phrase) => !foundBeyond(phrase));
+    const next = takeoverAfter(id);
+    if (missed.length > 0 && next) {
+      notes.push(
+        `${capital(source.label)} found no page beyond the selection for ${missed.map((phrase) => `«${phrase}»`).join(', ')}, which the selection quotes, so ${sources.get(next)!.label} was asked too.`,
+      );
     }
+    return missed.length > 0;
   }
 
-  // 3. One list, a page once, the earlier source's copy kept; then each
-  // source opens its own share, at most PAGES_PER_SOURCE.
-  const merged = mergeHits(
-    found.map((hits) => hits.filter((hit) => hit.ref.localBookId !== undefined || !selected.has(pageKey(hit.ref)))),
-    citedPages.map((page) => pageKey(page.ref)),
-  );
+  let askNext = true;
+  for (const id of order) {
+    const source = sources.get(id)!;
+    if (!source.local && !askNext) continue;
+    const takeOver = await searchSource(id);
+    if (!source.local) askNext = takeOver;
+  }
+
+  // 3. Each source in order opens its share, at most PAGES_PER_SOURCE: one
+  // list, a page once, the earlier source's copy kept. The shares are worked
+  // out again before each source opens, since a source that drops out while
+  // opening gives its pages up, and an online source that drops out then
+  // hands over to the next online source, which is searched there and then
+  // (the owner's order: retry once, then hand over).
+  const usable = (hits: SearchHit[]) => hits.filter((hit) => hit.ref.localBookId !== undefined || !selected.has(pageKey(hit.ref)));
+  const cited = citedPages.map((page) => pageKey(page.ref));
+  const opened = new Set<LibrarySourceId>();
   const pages: OpenedPage[] = [...citedPages];
   for (const id of order) {
     const source = sources.get(id)!;
+    if (!found.has(id) || dropped.has(id)) continue;
+    const holders = order.filter((other) => found.has(other) && (opened.has(other) || !dropped.has(other)));
+    const merged = mergeHits(holders.map((other) => usable(found.get(other)!)), cited);
     const mine = merged.filter((hit) => hit.ref.sourceId === id).slice(0, PAGES_PER_SOURCE);
     if (mine.length === 0) continue;
-    const opened = await call(source, 'opening pages', () => source.openPages(mine.map((hit) => hit.ref)));
-    if (opened) pages.push(...opened.filter((page) => page.body.trim() !== '' || (page.footnotes ?? '').trim() !== ''));
+    const got = await call(source, 'opening pages', () => source.openPages(mine.map((hit) => hit.ref)));
+    if (got) {
+      opened.add(id);
+      pages.push(...got.filter((page) => page.body.trim() !== '' || (page.footnotes ?? '').trim() !== ''));
+      continue;
+    }
+    const next = source.local ? undefined : takeoverAfter(id);
+    if (next) await searchSource(next);
   }
 
   if (pages.length === 0 && notes.length === 0) {

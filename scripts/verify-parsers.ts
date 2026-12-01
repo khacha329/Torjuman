@@ -7972,6 +7972,39 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
         return error instanceof LibrarySourceError ? [error.kind, error.retryAfterSeconds] : String(error);
       }
     };
+    // After the review of ef859fb: a second term after the first filled the
+    // limit keeps one hit, but its count and all its first pages come back.
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'h2h-2-hadith.json'), 'utf8') }, { status: 200, body: readFileSync(join(TURATH, 'search-quote-a-exact.json'), 'utf8') });
+    const twoTerms = await source.search({ terms: ['إنما الأعمال بالنيات', 'فيجب على طلبة العلم'], limit: 8 });
+    check('counts per term, taken before the hits are cut to the limit', [twoTerms.hits.length, twoTerms.counts?.map((entry) => [entry.count > 1000, entry.pages.length])], [9, [[true, 20], [false, 1]]]);
+    check('  the second term\'s page is 9260/30', twoTerms.counts?.[1].pages, ['9260/30']);
+
+    // The Worker's own answers: no route yet, this origin refused, or a plain turath 404.
+    const noRoute = JSON.stringify({ error: 'No route for /turath-api/book. This proxy serves only: /shamela-mcp, /shamela, /dorar, /quran-api.' }, null, 2);
+    const refusedOrigin = JSON.stringify({ error: "Origin https://x.example is not in this proxy's ALLOWED_ORIGINS. Set that variable to the origin the app is served from." });
+    const withAnswer = async (status: number, body: string, run: () => Promise<unknown>) => {
+      const realGet = client.get;
+      client.get = async (address: string, options: { headers?: Record<string, string> } = {}) => {
+        sent.push({ url: new URL(address), headers: options.headers ?? {} });
+        return { status, ok: false, body, headers: {} };
+      };
+      try {
+        return { value: await run() };
+      } catch (error) {
+        return error instanceof LibrarySourceError ? [error.kind, error.message] : String(error);
+      } finally {
+        client.get = realGet;
+      }
+    };
+    sent.length = 0;
+    check('a Worker without the route: named as such, not as "turath lacks this book"', await withAnswer(404, noRoute, () => source.resolvePrintedPage(4321, 1, 1)),
+      ['unreachable', 'the deployed proxy has no /turath-api route yet (redeploy proxy/worker.js)']);
+    await withAnswer(404, noRoute, () => source.resolvePrintedPage(4321, 1, 1));
+    check('  and not kept: the next Explain asks again', sent.filter((request) => request.url.pathname === '/book').length, 2);
+    check('  the Worker refusing this site\'s origin is a refusal, said to be the proxy\'s', await withAnswer(403, refusedOrigin, () => source.search({ terms: ['كلمة'], limit: 1 })),
+      ['refused', `the proxy: ${JSON.parse(refusedOrigin).error}`]);
+    check('  a 404 from turath itself is still "it does not have that book"', await withAnswer(404, '', () => source.resolvePrintedPage(4322, 1, 1)), { value: null });
+
     check('HTTP 429 and 5xx carry their Retry-After for the one retry; 403 is a refusal', [await failing(429, { 'retry-after': '3' }), await failing(503), await failing(503, { 'retry-after': '2' }), await failing(403)],
       [['rate-limited', 3], ['temporary', null], ['temporary', 2], ['refused', null]]);
     forgetTurathSession();
@@ -7989,8 +8022,8 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   console.log('\n=== Explain: the order — your books, turath, Shamela — and the handover ===');
   type Id = 'own-books' | 'turath' | 'shamela-mcp';
   const refFor = (sourceId: Id, pageId: number) => ({ sourceId, bookId: 9260, pageId, bookTitle: 'ك', author: 'م', volume: 1, printPage: pageId, url: `https://shamela.ws/book/9260/${pageId}`, field: 'body' as const });
-  const fake = (id: Id, options: { local?: boolean; suitedTo?: 'exact' | 'descriptive'; pageId: number; fails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; hits?: (terms: string[]) => { pageId: number; term?: string }[] }) => {
-    const state = { searches: 0 };
+  const fake = (id: Id, options: { local?: boolean; suitedTo?: 'exact' | 'descriptive'; pageId: number; fails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; openFails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; hits?: (terms: string[]) => { pageId: number; term?: string }[]; counts?: { term: string; count: number; pages: string[] }[] }) => {
+    const state = { searches: 0, opens: 0 };
     return {
       id,
       label: { 'own-books': 'your books', turath: 'turath.io', 'shamela-mcp': 'Shamela' }[id],
@@ -8001,9 +8034,16 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
         const failure = (options.fails ?? [])[state.searches++];
         if (failure) throw new LibrarySourceError(id, failure[0], failure[0] === 'temporary' ? 'HTTP 503' : 'no', failure[1]);
         const hits = options.hits ? options.hits(query.terms) : [{ pageId: options.pageId }];
-        return { hits: hits.map((hit) => ({ ref: refFor(id, hit.pageId), snippet: '', ...(hit.term ? { term: hit.term } : {}) })) };
+        return {
+          hits: hits.map((hit) => ({ ref: refFor(id, hit.pageId), snippet: '', ...(hit.term ? { term: hit.term } : {}) })),
+          ...(options.counts ? { counts: options.counts } : {}),
+        };
       },
-      openPages: async (pages: { pageId: number }[]) => pages.map((page) => ({ ref: refFor(id, page.pageId), body: 'صفحة مصنوعة للفحص.', footnotes: '' })),
+      openPages: async (pages: { pageId: number }[]) => {
+        const failure = (options.openFails ?? [])[state.opens++];
+        if (failure) throw new LibrarySourceError(id, failure[0], failure[0] === 'temporary' ? 'HTTP 503' : 'no', failure[1]);
+        return pages.map((page) => ({ ref: refFor(id, page.pageId), body: 'صفحة مصنوعة للفحص.', footnotes: '' }));
+      },
     };
   };
   const seeded = { id: 'p', name: 'p', sources: ['own-books', 'turath', 'shamela-mcp'] as Id[], categoryIds: [], sameAuthor: false, includeDictionaries: false, focus: '', output: '' };
@@ -8040,7 +8080,22 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   [mine, precise, ranked] = trio({ hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }] });
   outcome = await run(seeded, [mine, precise, ranked], { terms: ['إنما الأعمال بالنيات', 'النية'], selection: quoting, selectedPages: ['9260/40'] });
   check('a phrase the selection quotes, found by turath only on the selected page: Shamela is asked too, and the card says why', [ranked.state.searches, outcome.notes],
-    [1, ['Turath.io found nothing for «إنما الأعمال بالنيات», which the selection quotes, so Shamela was asked too.']]);
+    [1, ['Turath.io found no page beyond the selection for «إنما الأعمال بالنيات», which the selection quotes, so Shamela was asked too.']]);
+  // After the review of ef859fb: an earlier term filled the limit, so turath
+  // kept one hit for the quoted phrase, the selected page; its count says it
+  // has the phrase on four more pages, so Shamela is not asked.
+  [mine, precise, ranked] = trio({
+    hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }],
+    counts: [{ term: 'النية', count: 300, pages: ['9260/20'] }, { term: 'إنما الأعمال بالنيات', count: 5, pages: ['9260/40', '9260/41', '9260/42', '9260/43', '9260/44'] }],
+  });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['النية', 'إنما الأعمال بالنيات'], selection: quoting, selectedPages: ['9260/40'] });
+  check('  the phrase\'s one kept hit is the selected page, but turath counted it on four more: Shamela not asked', [ranked.state.searches, outcome.notes], [0, []]);
+  [mine, precise, ranked] = trio({
+    hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }],
+    counts: [{ term: 'النية', count: 300, pages: ['9260/20'] }, { term: 'إنما الأعمال بالنيات', count: 1, pages: ['9260/40'] }],
+  });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['النية', 'إنما الأعمال بالنيات'], selection: quoting, selectedPages: ['9260/40'] });
+  check('  counted only on the selected page: Shamela is asked', [ranked.state.searches, outcome.notes.length], [1, 1]);
   [mine, precise, ranked] = trio({ hits: () => [{ pageId: 20, term: 'إنما الأعمال بالنيات' }] });
   outcome = await run(seeded, [mine, precise, ranked], { terms: ['إنما الأعمال بالنيات', 'النية'], selection: quoting });
   check('  found elsewhere: Shamela not asked; a term the selection does not quote (النية) expects nothing', [ranked.state.searches, outcome.notes], [0, []]);
@@ -8055,6 +8110,21 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   [mine, precise, ranked] = trio({}, { fails: [['refused', null]] });
   outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
   check('  Shamela failing there: turath takes over', [precise.state.searches, outcome.opened, outcome.notes], [1, ['own-books 10', 'turath 20'], ['Shamela failed while searching (no); continued with turath.io.']]);
+
+  // After the review of ef859fb: a source that drops out while opening its
+  // pages hands over too: the next online source is searched then, and opens.
+  [mine, precise, ranked] = trio({ openFails: [['rate-limited', 1], ['rate-limited', 1]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath limited twice while opening pages: Shamela searched then and its page opened, and the card says so', [outcome.waited, ranked.state.searches, outcome.opened, outcome.notes],
+    [[1000], 1, ['own-books 10', 'shamela-mcp 30'], ['Turath.io limited requests while opening pages; retried once, then continued with Shamela.']]);
+  [mine, precise, ranked] = trio({}, { openFails: [['refused', null]] });
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('  and a descriptive profile\'s Shamela failing to open: turath searched and opened', [precise.state.searches, outcome.opened, outcome.notes],
+    [1, ['own-books 10', 'turath 20'], ['Shamela failed while opening pages (no); continued with turath.io.']]);
+  [mine, precise, ranked] = trio({ openFails: [['refused', null]] }, { openFails: [['refused', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('  both failing to open: your books\' page stands, and each failure is on the card', [outcome.opened, outcome.notes],
+    [['own-books 10'], ['Turath.io failed while opening pages (no); continued with Shamela.', 'Shamela failed while opening pages (no); the card rests on what your books had found.']]);
 
   [mine, precise, ranked] = trio();
   outcome = await run({ ...seeded, sources: ['turath', 'shamela-mcp', 'own-books'] }, [mine, precise, ranked]);

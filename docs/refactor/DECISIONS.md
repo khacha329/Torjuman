@@ -872,10 +872,15 @@ Decided by the implementing session, within that, so the owner can object:
 
 1. **"An exact match was expected"** is read as: a search term of three words
    or more that stands word for word in the selected phrase or the text
-   around it. That phrase exists somewhere, so turath counting nothing for it
-   (beyond the selected pages themselves) means turath lacks it, and Shamela
-   is asked too, with a note. A term the selection does not quote expects
-   nothing: if turath finds nothing for it, Shamela is not asked.
+   around it. turath counting no page for it beyond the selected pages
+   themselves means it has nothing more to show, and Shamela is asked too,
+   with a note ("found no page beyond the selection for «…»"). This is read
+   from turath's own count per term and the pages of its first results, taken
+   before its hits are cut to the limit (the review of ef859fb: a later term
+   kept one hit, which could be the selected page). A phrase unique to the
+   selected page, as a sharḥ's own wording often is, therefore asks Shamela.
+   A term the selection does not quote expects nothing: if turath finds
+   nothing for it, Shamela is not asked.
 2. **Which profile is descriptive.** Only *Ḥanafī fiqh* is marked: a ruling,
    its evidence and the madhhab's terms are asked from several angles in
    words the books need not share. A descriptive profile asks Shamela first,
@@ -885,7 +890,9 @@ Decided by the implementing session, within that, so the owner can object:
    the spike). Settings has a "Descriptive or conceptual questions" box per
    profile.
 3. **Your own books are always searched,** wherever a profile lists them; the
-   takeover rule applies to the online sources only. A source says it is
+   takeover rule applies to the online sources only. An online source that
+   drops out while opening its pages hands over too: the next online source
+   is searched then and opens its share (the review of ef859fb). A source says it is
    local (`local`) and what it suits (`suitedTo`), so `research.ts` still
    names no source.
 4. **A 5xx is a new error kind, `temporary`**, given the same one retry as a
@@ -906,7 +913,12 @@ Decided by the implementing session, within that, so the owner can object:
    list Explain had (﵎ تبارك وتعالى, ﵏ رحمهم الله). With it, every page of that
    file the import has text for matches the import (check V). Three pages the
    import left empty are FOUND_ISSUES 149.
-9. **The printed-citation notes** now name the sources asked ("No page with
+9. **The Worker's own answers are named as the Worker's.** A deployed Worker
+   without the route answers 404 "No route for …": read as "the deployed
+   proxy has no /turath-api route yet", not as "turath does not have this
+   book", and not kept for the session. Its origin refusal (403) and its
+   "could not reach" (502) are said to be the proxy's.
+10. **The printed-citation notes** now name the sources asked ("No page with
    that volume and page number in your books or turath.io"), and "nothing was
    found" names only the sources searched, since Shamela is often not asked.
 
