@@ -22,8 +22,8 @@ import { letterFold } from '../../lib/arabic';
  * text matched Shamela's on 3,767 of 3,784 pages once its map of 16 was
  * expanded, and the pages it sampled of the rest differed only by two it had
  * left out (﵌, and عليها السلام). Its map is not in its results, so this list
- * is not a copy of it: it is the honorifics of U+FD40–FD4D and U+FDFA–FDFF
- * whose words are certain, those two included. Shamela's own text writes the
+ * is not a copy of it: it is the commoner honorifics of U+FD40–FD4D and
+ * U+FDFA–FDFF, those two included, and not all of that range. Shamela's own text writes the
  * words; a page from another source may not, and a quotation written either
  * way must match the other. A ligature missing here makes a quotation fail
  * the check and be dropped, never match wrongly.

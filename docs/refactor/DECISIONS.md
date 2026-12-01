@@ -815,14 +815,6 @@ Decided by the implementing session, within those, so the owner can object:
    also dropped the author's other uses of it — the point of "Same author
    first". The own page is built without the selected blocks, and another
    source's copy of a selected page is not opened.
-12. **Passage numbers are the model's.** A passage keeps its place in the
-   model's list, so a dropped pick leaves a gap the card names ("[1] has no
-   passage") rather than renumbering the rest under the wrong markers.
-13. **No caller gives Shamela book ids yet.** The source sends
-   `find_scoped` with `book_ids` when asked, but the only "known book" in a
-   run today is a printed citation's, and those resolve only against your own
-   books, so a cited book you do not hold has no id to scope by. A
-   same-author profile scopes by author name instead.
 9. **Research profiles live in `AppSettings`** (`researchProfiles`,
    `activeResearchProfileId`), absent until the first save, so the work
    backup carries them as settings and no store was added.
@@ -833,6 +825,14 @@ Decided by the implementing session, within those, so the owner can object:
 11. **Footnote attribution covers Shamela's pages.** Your imported books keep
     no footnotes (the crawl drops them; spike: none in the five exports), so
     their pages have none to attribute.
+12. **Passage numbers are the model's.** A passage keeps its place in the
+    model's list, so a dropped pick leaves a gap the card names ("[1] has no
+    passage") rather than renumbering the rest under the wrong markers.
+13. **No caller gives Shamela book ids yet.** The source sends
+    `find_scoped` with `book_ids` when asked, but the only "known book" in a
+    run today is a printed citation's, and those resolve only against your
+    own books, so a cited book you do not hold has no id to scope by. A
+    same-author profile scopes by author name instead.
 
 Open for the owner:
 
