@@ -24,6 +24,15 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
   // dorar.net answers with JSONP rather than CORS headers, and 403s anything
   // that does not look like a browser. Proxy-only.
   ['https://dorar.net', '/dorar', true],
+  // Shamela's hosted MCP server, for Explain (retrieval/library/shamelaMcp.ts).
+  // Proxy-only, and not for CORS alone: it answers any request that carries an
+  // Origin header with 403 "Invalid Origin header" (MCP's DNS-rebinding guard,
+  // measured by the source spike on the preflight and the POST alike), and a
+  // browser always sends one. The dev proxy and the Worker both drop it. A
+  // distinct origin from https://shamela.ws, so the '/shamela' entry above
+  // never claims it here; vite.config.ts lists '/shamela-mcp' before
+  // '/shamela' for the same reason, since its proxy matches by prefix.
+  ['https://mcp.shamela.ws', '/shamela-mcp', true],
 ];
 
 /**
@@ -94,27 +103,7 @@ export const PROXY_AVAILABLE = import.meta.env.DEV || PROXY_BASE !== '';
  */
 export class WebHttpClient implements HttpClient {
   async get(url: string, options: HttpRequestOptions = {}): Promise<HttpResponse> {
-    let target = url;
-    for (const [origin, prefix, needsProxy] of PROXIED_ORIGINS) {
-      if (!url.startsWith(origin)) continue;
-
-      if (import.meta.env.DEV) {
-        // Same-origin path; the Vite dev server forwards it.
-        target = prefix + url.slice(origin.length);
-      } else if (PROXY_BASE) {
-        // Same prefix, absolute this time. quran.com goes through it too even
-        // though it does not need to, so that one code path is exercised in
-        // production rather than two.
-        target = PROXY_BASE + prefix + url.slice(origin.length);
-      } else if (needsProxy) {
-        // Refuse rather than fetch a path that is not there and get index.html
-        // back with a 200.
-        throw new ProxyUnavailableError(origin);
-      }
-      break;
-    }
-
-    const response = await fetch(target, {
+    const response = await fetch(proxiedTarget(url), {
       method: 'GET',
       signal: options.signal,
       headers: options.headers,
@@ -127,4 +116,58 @@ export class WebHttpClient implements HttpClient {
       body: await response.text(),
     };
   }
+
+  async post(
+    url: string,
+    body: string,
+    options: HttpRequestOptions = {},
+  ): Promise<HttpResponse & { headers: Record<string, string> }> {
+    const response = await fetch(proxiedTarget(url), {
+      method: 'POST',
+      signal: options.signal,
+      headers: options.headers,
+      body,
+      redirect: 'follow',
+    });
+
+    const headers: Record<string, string> = {};
+    response.headers.forEach((value, name) => {
+      headers[name] = value;
+    });
+    return {
+      status: response.status,
+      ok: response.ok,
+      body: await response.text(),
+      headers,
+    };
+  }
+}
+
+/**
+ * The URL a request for `url` is actually sent to: the same-origin dev-proxy
+ * path, the deployed Worker's, or `url` itself for a host that needs neither.
+ * Shared by GET and POST, so the two can never route one host differently.
+ */
+function proxiedTarget(url: string): string {
+  for (const [origin, prefix, needsProxy] of PROXIED_ORIGINS) {
+    if (!url.startsWith(origin)) continue;
+
+    if (import.meta.env.DEV) {
+      // Same-origin path; the Vite dev server forwards it.
+      return prefix + url.slice(origin.length);
+    }
+    if (PROXY_BASE) {
+      // Same prefix, absolute this time. quran.com goes through it too even
+      // though it does not need to, so that one code path is exercised in
+      // production rather than two.
+      return PROXY_BASE + prefix + url.slice(origin.length);
+    }
+    if (needsProxy) {
+      // Refuse rather than fetch a path that is not there and get index.html
+      // back with a 200.
+      throw new ProxyUnavailableError(origin);
+    }
+    return url;
+  }
+  return url;
 }

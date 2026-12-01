@@ -29,7 +29,8 @@
 //     per call, so the stub reaches all four Anthropic sites and both Gemini
 //     ones without touching src/. A request with no canned answer left, a
 //     request outside a scenario, or one to a host other than the two model
-//     hosts fails the run loudly; it is never answered from the network.
+//     hosts and Shamela's MCP server (Explain's library source, since
+//     2026-12-01) fails the run loudly; it is never answered from the network.
 //   * Recorded per request: method, URL, every header (through `new Headers`,
 //     so names are lower-cased and sorted — order is not part of HTTP's
 //     meaning, and the SDK builds them through its own merge), the body text
@@ -105,9 +106,11 @@
 // captured from the services. The UI paths that choose the inputs (which key,
 // which model, which profile) — they are checked by U and by reading. The
 // offline model's translation (only its model list and ids are recorded, in
-// values.offlineModels). Explain's library search (searchLibrary), which sends no
-// request. AppContext's legacy-profile inference, which is inside a React
-// callback until step 3m.
+// values.offlineModels). Explain's search of the user's own books, which sends
+// no request (a stub source here; check V runs the real one), and its
+// scripture cut, which needs the bundled muṣḥaf (a stub here; check V runs
+// it). The Worker in front of Shamela (check V exercises it). AppContext's
+// legacy-profile inference, which is inside a React callback until step 3m.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -313,7 +316,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       .sort(),
   };
   scenario.requests.push(recorded);
-  if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN)) {
+  // Shamela's MCP server is Explain's one library source with requests
+  // (retrieval/library/shamelaMcp.ts); in the app they go through the Worker.
+  if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN) && !url.startsWith('https://mcp.shamela.ws/')) {
     harnessFail(scenario.id, `a request to an unexpected host: ${url}`);
   }
   const queued = scenario.queue.shift();
@@ -468,6 +473,12 @@ async function scenario(
   // Key containment: the CLAUDE.md "Never" for keys, checked on every path.
   scenarioState.requests.forEach((request, index) => {
     const where = `request ${index + 1}`;
+    // A library source's request carries no key at all, in any place.
+    if (request.url.startsWith('https://mcp.shamela.ws/')) {
+      if (containsFakeKey(JSON.stringify(request))) harnessFail(id, `${where}: a key in a request to Shamela`);
+      if ('authorization' in request.headers || 'origin' in request.headers) harnessFail(id, `${where}: an Authorization or Origin header to Shamela`);
+      return;
+    }
     const ownHeader = request.url.startsWith(ANTHROPIC_ORIGIN) ? 'x-api-key' : 'x-goog-api-key';
     const ownKey = request.url.startsWith(ANTHROPIC_ORIGIN) ? ANTHROPIC_KEY : GEMINI_KEY;
     if (containsFakeKey(request.url)) harnessFail(id, `${where}: a key in the URL`);
@@ -1100,49 +1111,253 @@ await scenario('gemini.validateKey.500', [geminiError(500, 'Internal error.', 'I
 await scenario('gemini.validateKey.fetch-throws', [CONNECTION_FAILURE], validateGemini(GEMINI_KEY));
 
 // ------------------------------------------------------------- Explain
+//
+// Explain from library sources (2026-12-01; translation/explain.ts): three
+// Claude requests — search terms, the explanation with its picked passages,
+// the passages' prose translated — and between them the requests Shamela's
+// MCP server is sent (retrieval/library/shamelaMcp.ts), recorded here like the
+// model's. Everything a source returns is synthetic: invented Arabic, invented
+// book ids (9000x), no book text. The user's own books are a stub source with
+// one page, since they send no request. Scripture is cut by a stub too
+// (`cutWhole`): the real cut needs the bundled muṣḥaf, and check V runs it.
+//
+// The first three scenarios are the owner's Q for this change: one Explain per
+// seeded research profile except Language, every request recorded.
 
-const EXPLAIN_SOURCES = [
-  { bookId: 'q-book-1', blockId: 'q-book-1:p3:b2', bookTitle: 'كتاب تجريبي', volume: 1, printPage: 12, excerpt: 'نص مكتبي قصير للتجربة.' },
-  { bookId: 'q-book-2', blockId: 'q-book-2:p9:b1', bookTitle: 'كتاب آخر', volume: null, printPage: null, excerpt: 'نص ثان للتجربة.' },
-];
-const explain = (model = SONNET, localSources = EXPLAIN_SOURCES) => (context: Context) =>
-  explainPhrase({
-    apiKey: ANTHROPIC_KEY,
-    model,
-    phrase: 'مثال قصير',
-    context: TARGET,
-    localSources,
-    onProgress: context.progress,
-  });
-const explainResearch = (model = SONNET, stop = 'end_turn') =>
-  anthropicStream({ model, blocks: [{ type: 'text', deltas: ['The phrase ', 'is a synthetic example.'] }], stop });
-const EXPLANATION_JSON = JSON.stringify({
-  explanation: 'A synthetic explanation for check Q.',
-  localSourceIds: ['L1'],
-  webSources: [{ url: 'https://example.org/q', title: 'Example', siteName: 'Example', excerpt: 'One sentence.' }],
+const SHAMELA_MCP = 'https://mcp.shamela.ws/';
+const { ShamelaMcpSource } = await import('../src/retrieval/library/shamelaMcp');
+const { SEEDED_RESEARCH_PROFILES } = await import('../src/retrieval/library/researchProfiles');
+type ResearchProfile = import('../src/types').ResearchProfile;
+type LibrarySource = import('../src/retrieval/library/LibrarySource').LibrarySource;
+type PassagePieces = import('../src/translation/explain').PassagePieces;
+const profileNamed = (name: string): ResearchProfile => SEEDED_RESEARCH_PROFILES.find((profile) => profile.name === name)!;
+const OWN_ONLY: ResearchProfile = { ...profileNamed('Ḥadīth commentary'), id: 'q-own-only', name: 'Own books only', sources: ['own-books'] };
+
+/** The HttpClient the app hands Shamela's source, minus the proxy: Q records what reaches the wire. */
+const directHttp = {
+  get: async () => {
+    throw new Error('Check Q: GET is not used by Explain');
+  },
+  post: async (url: string, body: string, options: { headers?: Record<string, string> } = {}) => {
+    const response = await fetch(url, { method: 'POST', headers: options.headers, body });
+    const headers: Record<string, string> = {};
+    response.headers.forEach((value, name) => {
+      headers[name] = value;
+    });
+    return { status: response.status, ok: response.ok, body: await response.text(), headers };
+  },
+};
+
+const OWN_REF = {
+  sourceId: 'own-books' as const,
+  bookId: 90001,
+  pageId: 12,
+  bookTitle: 'كتاب تجريبي',
+  author: 'مؤلف تجريبي',
+  volume: 1,
+  printPage: 12,
+  url: 'https://shamela.ws/book/90001/12',
+  field: 'body' as const,
+  localBookId: 'shamela-90001',
+};
+const OWN_PAGE = 'هذه صفحة مصنوعة للفحص. وفيها معنى المثال القصير مشروحا بكلام مصنوع. وجملة ثالثة لا شأن لها.';
+const ownBooksStub = (found = true): LibrarySource => ({
+  id: 'own-books',
+  label: 'your books',
+  search: async () => ({ hits: found ? [{ ref: OWN_REF, snippet: '' }] : [] }),
+  openPages: async () => (found ? [{ ref: OWN_REF, body: OWN_PAGE, footnotes: null }] : []),
 });
-const explainTool = (model = SONNET) =>
-  anthropicStream({
-    model,
-    blocks: [{ type: 'tool_use', id: 'toolu_q_explain', name: 'emit_explanation', deltas: pieces(EXPLANATION_JSON, 50) }],
-    stop: 'tool_use',
-  });
+const cutWhole = async (arabic: string): Promise<PassagePieces> => ({
+  segments: [{ type: 'prose', arabic, english: '' }],
+  prose: [{ slot: 0, text: arabic }],
+});
 
-await scenario('explain.tool-call', [explainResearch(), explainTool()], explain());
-await scenario('explain.opus', [explainResearch(OPUS), explainTool(OPUS)], explain(OPUS, []));
+/** A JSON-RPC answer to whichever request it meets, its id echoed. */
+const mcpResult = (result: unknown): Queued => ({
+  answer: (request) => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: (JSON.parse(request.body ?? '{}') as { id?: number }).id ?? null, result }),
+  }),
+});
+const mcpTool = (structured: unknown): Queued =>
+  mcpResult({ content: [{ type: 'text', text: JSON.stringify(structured) }], structuredContent: structured, isError: false });
+const MCP_INIT = mcpResult({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'q-shamela', version: '0' } });
+const MCP_ACCEPTED: Canned = { status: 202, body: null };
+const SHAMELA_HIT = {
+  book_id: 90002,
+  page_id: 7,
+  title: 'شرح تجريبي',
+  author: 'شارح تجريبي',
+  citation: { markdown: '[شرح تجريبي (٢/ ٧٠)](https://shamela.ws/book/90002/7)' },
+  preview: 'معاينة مصنوعة لا تقتبس.',
+};
+const MCP_SCOPED = mcpTool({ notice: 'synthetic', results: [SHAMELA_HIT] });
+const MCP_FIND = mcpTool({ notice: 'synthetic', layers: [{ key: 'main', results: [SHAMELA_HIT] }, { key: 'secondary', results: [] }] });
+const SHAMELA_BODY = 'متن شرح مصنوع للفحص. ومعنى المثال القصير عند الشارح كذا وكذا. وتمام الكلام هنا.';
+const SHAMELA_NOTE = '(١) حاشية مصنوعة للمحقق على المثال القصير. ولا تنسب إلى الشارح.';
+const MCP_OPEN = mcpTool({
+  sources: [
+    { book_id: 90002, page_id: 7, text: SHAMELA_BODY, citation: SHAMELA_HIT.citation, navigation: { previous_page_id: 6, next_page_id: 8 } },
+    { book_id: 90002, page_id: 7, text: SHAMELA_NOTE, field: 'footnotes', citation: SHAMELA_HIT.citation, navigation: { previous_page_id: 6, next_page_id: 8 } },
+  ],
+});
+const MCP_LIMITED: Canned = { status: 429, headers: { 'retry-after': '2' }, body: '' };
+
+const TERMS_JSON = JSON.stringify({ terms: ['مثال قصير', 'معنى المثال'] });
+/** T1 is the own page, T2 Shamela's body, T3 its footnotes. */
+const EXPLANATION_JSON = JSON.stringify({
+  explanation: 'A synthetic explanation for check Q [1], with the editor’s note [2].',
+  passages: [
+    { text: 'T1', first: 2, last: 2, words: 'معنى المثال القصير' },
+    { text: 'T3', first: 1, last: 1, words: 'حاشية مصنوعة للمحقق' },
+  ],
+});
+const OWN_EXPLANATION_JSON = JSON.stringify({
+  explanation: 'A synthetic explanation for check Q, from the own page [1].',
+  passages: [{ text: 'T1', first: 2, last: 2, words: 'معنى المثال القصير' }],
+});
+const tool = (model: string, name: string, json: string, usage?: CannedUsage) =>
+  anthropicStream({ model, blocks: [{ type: 'tool_use', id: `toolu_q_${name}`, name, deltas: pieces(json, 50) }], stop: 'tool_use', usage });
+const explainTerms = (model = SONNET, usage?: CannedUsage) => tool(model, 'emit_search_terms', TERMS_JSON, usage);
+const explainTool = (model = SONNET, json = EXPLANATION_JSON, usage?: CannedUsage) => tool(model, 'emit_explanation', json, usage);
+const explainTranslate = (count: number, model = SONNET, usage?: CannedUsage) =>
+  tool(model, 'emit_translations', JSON.stringify({ translations: Array.from({ length: count }, (_, i) => `Synthetic English ${i + 1}.`) }), usage);
+
+const explain =
+  (options: { model?: string; profile?: ResearchProfile; shamela?: boolean; ownFound?: boolean } = {}) =>
+  (context: Context) => {
+    const sources = new Map<'own-books' | 'shamela-mcp', LibrarySource>([['own-books', ownBooksStub(options.ownFound ?? true)]]);
+    if (options.shamela) sources.set('shamela-mcp', new ShamelaMcpSource(directHttp));
+    return explainPhrase({
+      apiKey: ANTHROPIC_KEY,
+      model: options.model ?? SONNET,
+      phrase: 'مثال قصير',
+      context: TARGET,
+      profile: options.profile ?? OWN_ONLY,
+      sources,
+      author: 'مؤلف تجريبي',
+      citations: [],
+      cut: cutWhole,
+      onStage: context.progress,
+    });
+  };
+
+// The owner's three: Same author first (find_scoped on the author, then the
+// library-wide find), Ḥadīth commentary (find, category 7), Ḥanafī fiqh
+// (find, category 14). Each: terms, Shamela's handshake and searches, one
+// open_many for the page's body and footnotes, the explanation, the
+// translation of the two passages' prose.
 await scenario(
-  'explain.research-pause-turn',
-  [explainResearch(SONNET, 'pause_turn'), explainResearch(), explainTool()],
-  explain(),
+  'explain.profile.same-author',
+  [explainTerms(), MCP_INIT, MCP_ACCEPTED, MCP_SCOPED, MCP_FIND, MCP_OPEN, explainTool(), explainTranslate(2)],
+  explain({ profile: profileNamed('Same author first'), shamela: true }),
 );
 await scenario(
-  'explain.structure-in-text',
-  [explainResearch(), anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['```json\n', EXPLANATION_JSON, '\n```'] }], stop: 'end_turn' })],
+  'explain.profile.hadith-commentary',
+  [explainTerms(), MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN, explainTool(), explainTranslate(2)],
+  explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
+);
+await scenario(
+  'explain.profile.hanafi-fiqh',
+  [explainTerms(OPUS), MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN, explainTool(OPUS), explainTranslate(2, OPUS)],
+  explain({ model: OPUS, profile: profileNamed('Ḥanafī fiqh'), shamela: true }),
+);
+/** Asserted, not only recorded: the passages, their references the sources', the footnote the editor's. */
+function expectPassages(id: string): void {
+  const entry = record.find((candidate) => candidate.id === id);
+  const result = (entry?.outcome as { result?: { passages?: { ref: Record<string, unknown>; speaker: string; segments: { english: string }[] }[] } } | undefined)?.result;
+  const passages = result?.passages ?? [];
+  if (passages.length !== 2) return harnessFail(id, `${passages.length} passages, 2 expected`);
+  if (JSON.stringify(passages[0].ref) !== JSON.stringify(OWN_REF)) harnessFail(id, 'the own passage\'s reference is not the source\'s');
+  if (passages[1].ref.url !== 'https://shamela.ws/book/90002/7' || passages[1].ref.field !== 'footnotes' || passages[1].speaker !== 'editor') {
+    harnessFail(id, 'the footnote passage is not the editor\'s, or its reference is not Shamela\'s');
+  }
+  if (passages.some((passage) => passage.segments[0]?.english === '')) harnessFail(id, 'a passage without its English');
+}
+for (const id of ['explain.profile.same-author', 'explain.profile.hadith-commentary', 'explain.profile.hanafi-fiqh']) expectPassages(id);
+
+// A model that writes references: the explanation answered as JSON text, its
+// passages carrying a book, an author, a volume, a page and a link of its own,
+// and one pointing at a text it was never given. The card's references are
+// the source's, and the stray pick is dropped and counted.
+await scenario(
+  'explain.model-writes-references',
+  [
+    explainTerms(),
+    anthropicStream({
+      model: SONNET,
+      blocks: [
+        {
+          type: 'text',
+          deltas: [
+            '```json\n',
+            JSON.stringify({
+              explanation: 'As «كتاب مزعوم ٣/ ٤٤» says [1].',
+              passages: [
+                { text: 'T1', first: 2, last: 2, words: 'معنى المثال القصير', book: 'كتاب مزعوم', author: 'مؤلف مزعوم', volume: 3, page: 44, url: 'https://example.com/fake' },
+                { text: 'T7', first: 1, last: 1, words: 'هذه صفحة مصنوعة' },
+              ],
+            }),
+            '\n```',
+          ],
+        },
+      ],
+      stop: 'end_turn',
+    }),
+    explainTranslate(1),
+  ],
+  explain(),
+);
+{
+  const entry = record.find((candidate) => candidate.id === 'explain.model-writes-references');
+  const result = (entry?.outcome as { result?: { passages?: { ref: unknown }[]; droppedQuotes?: number } } | undefined)?.result;
+  if (JSON.stringify(result?.passages?.map((passage) => passage.ref)) !== JSON.stringify([OWN_REF]) || result?.droppedQuotes !== 1) {
+    harnessFail('explain.model-writes-references', 'a reference came from the model, or the stray pick was kept');
+  }
+}
+
+// Shamela limiting: the one retry after the wait it asks for, then the card
+// says so and Explain goes on with the own page alone.
+await scenario(
+  'explain.shamela-rate-limited',
+  [explainTerms(), MCP_INIT, MCP_ACCEPTED, MCP_LIMITED, MCP_LIMITED, explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)],
+  explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
+);
+// Shamela out of reach: no retry, a note, the own page alone.
+await scenario(
+  'explain.shamela-unreachable',
+  [explainTerms(), CONNECTION_FAILURE, explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)],
+  explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
+);
+// Nothing found anywhere: the terms are paid for and kept; no explanation is asked for.
+await scenario('explain.nothing-found', [explainTerms()], explain({ ownFound: false }));
+
+await scenario('explain.tool-call', [explainTerms(), explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)], explain());
+await scenario(
+  'explain.terms-in-text',
+  [
+    anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['```json\n', TERMS_JSON, '\n```'] }], stop: 'end_turn' }),
+    explainTool(SONNET, OWN_EXPLANATION_JSON),
+    explainTranslate(1),
+  ],
   explain(),
 );
 await scenario(
   'explain.neither',
-  [explainResearch(), anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['No structure here.'] }], stop: 'end_turn' })],
+  [anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['No structure here.'] }], stop: 'end_turn' })],
+  explain(),
+);
+await scenario(
+  'explain.explanation-unreadable',
+  [explainTerms(), anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['An explanation ', 'in prose only.'] }], stop: 'end_turn' })],
+  explain(),
+);
+// The passages' translation fails after the explanation was paid for: the
+// card still completes, its passages in Arabic with a note saying why.
+await scenario(
+  'explain.translation-fails',
+  [explainTerms(), explainTool(SONNET, OWN_EXPLANATION_JSON), ...times(3, () => anthropicError(500, RETRY_MS))],
   explain(),
 );
 await scenario('explain.401', [anthropicError(401)], explain());
@@ -1330,15 +1545,6 @@ function emitToolWithUsage(model: string, usage: CannedUsage, stop = 'tool_use')
   });
 }
 
-function explainToolWithUsage(model: string, usage: CannedUsage): Canned {
-  return anthropicStream({
-    model,
-    blocks: [{ type: 'tool_use', id: 'toolu_q_explain', name: 'emit_explanation', deltas: pieces(EXPLANATION_JSON, 50) }],
-    stop: 'tool_use',
-    usage,
-  });
-}
-
 // (a) for 3g's shared addUsage: summed usage across turns, cache counts included.
 await scenario(
   'anthropic.translate.dig-deeper-cache-usage',
@@ -1352,9 +1558,9 @@ await scenario(
 );
 await scenario(
   'explain.cache-usage',
-  // The second turn's usage, so the research pass has a non-zero cache read
-  // of its own: keeping only the last pass's counts would then show.
-  [researchTurn(SONNET, 0, 'end_turn', TURN_USAGE[1]), explainToolWithUsage(SONNET, STRUCTURE_USAGE)],
+  // Each of the three requests with cache counts of its own, so keeping only
+  // the last request's counts would show.
+  [explainTerms(SONNET, TURN_USAGE[1]), explainTool(SONNET, OWN_EXPLANATION_JSON, STRUCTURE_USAGE), explainTranslate(1, SONNET, TURN_USAGE[0])],
   explain(),
 );
 
@@ -1364,11 +1570,6 @@ await scenario(
   'anthropic.translate.research-out-of-turns',
   [...[0, 1, 2, 3].map((turn) => researchTurn(SONNET, turn, 'pause_turn')), emitToolWithUsage(SONNET, STRUCTURE_USAGE)],
   translateAnthropic(translationRequest({ allowExternalLookup: true })),
-);
-await scenario(
-  'explain.research-out-of-turns',
-  [...[0, 1, 2, 3].map((turn) => researchTurn(SONNET, turn, 'pause_turn')), explainToolWithUsage(SONNET, STRUCTURE_USAGE)],
-  explain(),
 );
 
 // (b) for 3e: the error mappings' last branch. A connection that drops after
@@ -1400,7 +1601,7 @@ await scenario(
   translateAnthropic(translationRequest()),
 );
 await scenario('anthropic.validateKey.body-drop', [dropped(keyCheckOk, 40)], validateAnthropic(ANTHROPIC_KEY));
-await scenario('explain.body-drop', [dropped(explainResearch(), 700)], explain());
+await scenario('explain.body-drop', [dropped(explainTerms(), 700)], explain());
 await glossScenario('gloss.body-drop', [dropped(glossTool, 40)]);
 await scenario('compile.anthropic.body-drop', [dropped(compiledAnthropic, 40)], compile('anthropic', SONNET));
 await scenario('compile.gemini.body-drop', [dropped(compiledGemini(' A compiled account.'), 40)], compile('gemini', GEMINI_MODEL));
@@ -1582,14 +1783,25 @@ await scenario(
   translateAnthropic(translationRequest()),
 );
 await scenario(
-  'explain.research-multi-text-blocks',
-  [searchedTurn(SONNET, 'srvtoolu_q_multi2', ['Looking in the library first.'], ['Passage L0 ', 'settles the meaning.'], 'end_turn'), explainTool()],
+  'explain.terms-multi-text-blocks',
+  [
+    anthropicStream({
+      model: SONNET,
+      blocks: [
+        { type: 'text', deltas: ['The search phrases ', 'are these.'] },
+        { type: 'text', deltas: ['```json\n', TERMS_JSON, '\n```'] },
+      ],
+      stop: 'end_turn',
+    }),
+    explainTool(SONNET, OWN_EXPLANATION_JSON),
+    explainTranslate(1),
+  ],
   explain(),
 );
 await scenario(
-  'explain.structure-multi-text-blocks-neither',
+  'explain.multi-text-blocks-neither',
   [
-    explainResearch(),
+    explainTerms(),
     anthropicStream({
       model: SONNET,
       blocks: [
@@ -1627,12 +1839,12 @@ await scenario(
 );
 await scenario(
   'explain.cache-usage-null-then-numbers',
-  [researchTurn(SONNET, 0, 'end_turn', NULL_CACHE), explainToolWithUsage(SONNET, STRUCTURE_USAGE)],
+  [explainTerms(SONNET, NULL_CACHE), explainTool(SONNET, OWN_EXPLANATION_JSON, STRUCTURE_USAGE), explainTranslate(1, SONNET, STRUCTURE_USAGE)],
   explain(),
 );
 await scenario(
   'explain.cache-usage-numbers-then-absent',
-  [researchTurn(SONNET, 0, 'end_turn', TURN_USAGE[1]), explainToolWithUsage(SONNET, ABSENT_CACHE)],
+  [explainTerms(SONNET, TURN_USAGE[1]), explainTool(SONNET, OWN_EXPLANATION_JSON, ABSENT_CACHE), explainTranslate(1, SONNET, ABSENT_CACHE)],
   explain(),
 );
 
@@ -1943,9 +2155,9 @@ expectCard('anthropic.translate.long-selection-thinks-before-answering', 1);
 // the larger measured figure and answers in 2,000 tokens, more than the 1,659
 // the first failure had already written when it was cut off. A reply cut off
 // inside the answer sends none of it, as the measured ones did.
-const EXPLAIN_EMIT = { id: 'toolu_q_explain', name: 'emit_explanation', json: EXPLANATION_JSON, buffered: true };
+const EXPLAIN_EMIT = { id: 'toolu_q_emit_explanation', name: 'emit_explanation', json: OWN_EXPLANATION_JSON, buffered: true };
 
-/** Asserted, not only recorded: an explanation, in this many requests (research included). */
+/** Asserted, not only recorded: an explanation, in this many requests (the terms and the translation included). */
 function expectExplanation(id: string, requests: number): void {
   const entry = record.find((candidate) => candidate.id === id);
   const outcome = (entry?.outcome ?? {}) as { result?: { explanation?: string }; error?: { kind?: string; message?: string } };
@@ -1958,25 +2170,25 @@ function expectExplanation(id: string, requests: number): void {
 
 await scenario(
   'explain.thinks-before-answering',
-  [explainResearch(), thinkingModel(SONNET, 711, 2_000, EXPLAIN_EMIT)],
+  [explainTerms(), thinkingModel(SONNET, 711, 2_000, EXPLAIN_EMIT), explainTranslate(1)],
   explain(),
 );
-expectExplanation('explain.thinks-before-answering', 2);
+expectExplanation('explain.thinks-before-answering', 3);
 
 // A model that thinks past the first limit: that reply is cut off, and the one
 // retry, at the model's ceiling, must complete the explanation.
 await scenario(
   'explain.thinks-past-the-first-limit',
-  [explainResearch(), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT)],
+  [explainTerms(), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), explainTranslate(1)],
   explain(),
 );
-expectExplanation('explain.thinks-past-the-first-limit', 3);
+expectExplanation('explain.thinks-past-the-first-limit', 4);
 
-// And past the ceiling too: no third request, and the card says it was cut
+// And past the ceiling too: no further request, and the card says it was cut
 // off, never that the reply could not be parsed.
 await scenario(
   'explain.cut-off-twice',
-  [explainResearch(), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT)],
+  [explainTerms(), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT)],
   explain(),
 );
 {

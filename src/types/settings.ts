@@ -3,6 +3,7 @@
 
 import type { PanelPosition, PanelScope } from './reader';
 import type { HadithSourceId } from './retrieval';
+import type { ResearchProfile } from './research';
 import type { ProviderId } from './translation';
 
 /**
@@ -88,4 +89,13 @@ export interface AppSettings {
    * too. Settings saved before it existed get it from AppContext's defaults.
    */
   experimentalFeatures: boolean;
+  /**
+   * Explain's research profiles (types/research.ts), and the one Explain runs
+   * with. Kept in the settings record rather than a store of their own, so
+   * they need no schema change and travel with the work backup as settings do.
+   * Absent on settings saved before they existed: AppContext's defaults give
+   * the four seeded profiles (retrieval/library/researchProfiles.ts).
+   */
+  researchProfiles?: ResearchProfile[];
+  activeResearchProfileId?: string;
 }

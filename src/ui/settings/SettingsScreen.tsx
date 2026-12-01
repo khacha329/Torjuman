@@ -16,6 +16,7 @@ import { GlossaryTable } from './GlossaryTable';
 import { HadithJsonResources } from './HadithJsonResources';
 import { HadithSourceSection } from './HadithSourceSection';
 import { ProfileEditor } from './ProfileEditor';
+import { ResearchProfilesSection } from './ResearchProfilesSection';
 import { QulResources } from './QulResources';
 import { ReferenceWorks } from './ReferenceWorks';
 import { BuildSection } from './BuildSection';
@@ -92,6 +93,11 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       </Collapsible>
       <Collapsible>
         <ProfileEditor />
+      </Collapsible>
+      {/* Folded by default: Explain's profiles are set once and then chosen
+          between, and the section is long. */}
+      <Collapsible defaultOpen={false}>
+        <ResearchProfilesSection />
       </Collapsible>
       <Collapsible>
         <KeysSection />

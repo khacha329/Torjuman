@@ -20,3 +20,4 @@ export * from './persistence';
 export * from './share';
 export * from './biography';
 export * from './settings';
+export * from './research';

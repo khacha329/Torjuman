@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Block, Card, ProviderId, TranslationCard } from '../../types';
+import type { Block, Card, ExplanationCard, ProviderId, TranslationCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import { useReadOnly } from '../../app/readOnly';
 import { toArabicNumerals } from '../../lib/arabic';
@@ -54,6 +54,8 @@ export function CardPanel({
   onEditNote,
   onAddGlossaryTerm,
   onPickHadith,
+  onRetryExplanation,
+  explanationStages,
 }: {
   /**
    * Translation cards and note cards together. The panel sorts, scopes and
@@ -89,6 +91,10 @@ export function CardPanel({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
+  /** Run a failed explanation again (useExplanations `retry`). */
+  onRetryExplanation?: (card: ExplanationCard) => void;
+  /** What an explanation in progress is doing, by card id. */
+  explanationStages?: Record<string, string>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
@@ -187,8 +193,10 @@ export function CardPanel({
                 <ExplanationCardView
                   card={card}
                   isActive={card.id === activeCardId}
+                  stage={explanationStages?.[card.id]}
                   onFocus={() => onFocusCard(card)}
                   onToggleCollapse={() => onToggleCollapse(card)}
+                  onRetry={onRetryExplanation ? () => onRetryExplanation(card) : undefined}
                   onDelete={() => onDelete(card)}
                 />
               ) : card.kind === 'sharh' ? (
