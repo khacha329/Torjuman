@@ -32,6 +32,18 @@ function parseCategories(text: string): number[] {
   ];
 }
 
+/**
+ * The draft with the descriptive mark set, or removed rather than set false,
+ * so unticking it on a profile saved before the mark existed leaves the draft
+ * equal to that profile again (and Save, Revert see no change).
+ */
+function withDescriptive(draft: ResearchProfile, descriptive: boolean): ResearchProfile {
+  const next = { ...draft };
+  if (descriptive) next.descriptive = true;
+  else delete next.descriptive;
+  return next;
+}
+
 export function ResearchProfilesSection() {
   const { settings, updateSettings } = useApp();
   const profiles = settings.researchProfiles && settings.researchProfiles.length > 0
@@ -100,9 +112,10 @@ export function ResearchProfilesSection() {
     <SettingsSection>
       <h2 className="text-base font-semibold">Research profiles</h2>
       <p className="mt-0.5 mb-4 text-sm text-muted">
-        What Explain consults and how it answers. It searches the sources below in their order — your
-        own books first — opens every page it quotes, and checks each quotation word for word against
-        that page. It does not search the web.
+        What Explain consults and how it answers. It always searches your own books. Of the online
+        sources it asks the first, and the next only when that one fails, is busy, or finds nothing
+        for a phrase the selection quotes. It opens every page it quotes and checks each quotation word
+        for word against that page. It does not search the web.
       </p>
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2">
@@ -156,7 +169,7 @@ export function ResearchProfilesSection() {
             unknown
               ? 'None of those is a Shamela category id.'
               : parseCategories(categoryText).map((id) => `${id} ${SHAMELA_CATEGORIES[id]}`).join(' · ') ||
-                'None: the whole library. Ids as Shamela numbers them, e.g. 7 (شروح الحديث), 14 (الفقه الحنفي). On your own books they are a strict filter; on Shamela, a priority.'
+                'None: the whole library. Ids as Shamela numbers them, e.g. 7 (شروح الحديث), 14 (الفقه الحنفي). On your own books and turath.io they are a strict filter; on Shamela, a priority.'
           }
         >
           <input className={inputClass} value={categoryText} onChange={(event) => setCategoryText(event.target.value)} />
@@ -174,7 +187,22 @@ export function ResearchProfilesSection() {
           <span>
             Same author first
             <span className="block text-xs text-muted">
-              Search the selected book’s author’s works before anything else, in your books and on Shamela.
+              Search the selected book’s author’s works before anything else, in your books and online.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={draft.descriptive === true}
+            onChange={(event) => setDraft(withDescriptive(draft, event.target.checked))}
+          />
+          <span>
+            Descriptive or conceptual questions
+            <span className="block text-xs text-muted">
+              Ask Shamela first, ahead of turath.io: its search ranks books on a concept from several angles, where turath
+              finds a phrase as written.
             </span>
           </span>
         </label>

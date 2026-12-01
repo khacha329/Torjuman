@@ -234,6 +234,8 @@ export interface ExplainRun {
   sources: ReadonlyMap<LibrarySourceId, LibrarySource>;
   /** The selected book's author, for a same-author profile. */
   author: string | null;
+  /** The selected book's Shamela id: turath.io scopes an author by a book of his. */
+  bookId?: number | null;
   /** "book vol/page" citations found in the selection. */
   citations: FoundCitation[];
   /** The selection's pages, by Shamela book/page key (research.ts `selectedPages`). */
@@ -413,6 +415,10 @@ export async function explainPhrase(run: ExplainRun): Promise<ExplainResult> {
     sources: run.sources,
     terms: searchTerms,
     author: run.author,
+    bookId: run.bookId ?? null,
+    // A search term found word for word here is a phrase the selection
+    // quotes; an online source that finds nothing for one hands over.
+    selection: `${run.phrase}\n${run.context}`,
     citations: run.citations,
     selectedPages: run.selectedPages,
     wait: run.wait,

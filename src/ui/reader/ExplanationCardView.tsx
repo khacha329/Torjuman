@@ -319,6 +319,9 @@ function place(volume: number | null, printPage: number | null): string {
 
 const SOURCE_NAMES: Record<ExplainPassage['ref']['sourceId'], string> = {
   'own-books': 'your library',
+  // Credited as where the passage came from; its link is still shamela.ws,
+  // since turath numbers books and pages as Shamela does.
+  turath: 'turath.io',
   'shamela-mcp': 'Shamela',
 };
 

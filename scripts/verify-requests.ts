@@ -118,6 +118,8 @@ import { dirname, join, relative } from 'node:path';
 const started = performance.now();
 const ROOT = process.cwd();
 const RECORD_PATH = join(ROOT, 'docs/refactor/phase3/requests.json');
+/** Explain's library sources: they send no key, and Q records their requests like the providers'. */
+const LIBRARY_ORIGINS = ['https://mcp.shamela.ws/', 'https://api.turath.io/'];
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
 const outFlag = args.indexOf('--out');
@@ -316,9 +318,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       .sort(),
   };
   scenario.requests.push(recorded);
-  // Shamela's MCP server is Explain's one library source with requests
-  // (retrieval/library/shamelaMcp.ts); in the app they go through the Worker.
-  if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN) && !url.startsWith('https://mcp.shamela.ws/')) {
+  // Explain's library sources with requests, turath.io and Shamela's MCP
+  // server (retrieval/library/turath.ts, shamelaMcp.ts); in the app they go
+  // through the Worker.
+  if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN) && !LIBRARY_ORIGINS.some((origin) => url.startsWith(origin))) {
     harnessFail(scenario.id, `a request to an unexpected host: ${url}`);
   }
   const queued = scenario.queue.shift();
@@ -473,10 +476,11 @@ async function scenario(
   // Key containment: the CLAUDE.md "Never" for keys, checked on every path.
   scenarioState.requests.forEach((request, index) => {
     const where = `request ${index + 1}`;
-    // A library source's request carries no key at all, in any place.
-    if (request.url.startsWith('https://mcp.shamela.ws/')) {
-      if (containsFakeKey(JSON.stringify(request))) harnessFail(id, `${where}: a key in a request to Shamela`);
-      if ('authorization' in request.headers || 'origin' in request.headers) harnessFail(id, `${where}: an Authorization or Origin header to Shamela`);
+    // A library source's request carries no key at all, in any place, and no
+    // Authorization, Origin or Cookie header.
+    if (LIBRARY_ORIGINS.some((origin) => request.url.startsWith(origin))) {
+      if (containsFakeKey(JSON.stringify(request))) harnessFail(id, `${where}: a key in a request to a library source`);
+      if (['authorization', 'origin', 'cookie'].some((name) => name in request.headers)) harnessFail(id, `${where}: an Authorization, Origin or Cookie header to a library source`);
       return;
     }
     const ownHeader = request.url.startsWith(ANTHROPIC_ORIGIN) ? 'x-api-key' : 'x-goog-api-key';
@@ -1133,10 +1137,16 @@ type PassagePieces = import('../src/translation/explain').PassagePieces;
 const profileNamed = (name: string): ResearchProfile => SEEDED_RESEARCH_PROFILES.find((profile) => profile.name === name)!;
 const OWN_ONLY: ResearchProfile = { ...profileNamed('Ḥadīth commentary'), id: 'q-own-only', name: 'Own books only', sources: ['own-books'] };
 
-/** The HttpClient the app hands Shamela's source, minus the proxy: Q records what reaches the wire. */
+/** The HttpClient the app hands its online sources, minus the proxy: Q records what reaches the wire. */
 const directHttp = {
-  get: async () => {
-    throw new Error('Check Q: GET is not used by Explain');
+  // turath.io's source reads with GET; Shamela's MCP server only POSTs.
+  get: async (url: string, options: { headers?: Record<string, string> } = {}) => {
+    const response = await fetch(url, { method: 'GET', headers: options.headers });
+    const headers: Record<string, string> = {};
+    response.headers.forEach((value, name) => {
+      headers[name] = value;
+    });
+    return { status: response.status, ok: response.ok, body: await response.text(), headers };
   },
   post: async (url: string, body: string, options: { headers?: Record<string, string> } = {}) => {
     const response = await fetch(url, { method: 'POST', headers: options.headers, body });
@@ -1164,6 +1174,9 @@ const OWN_PAGE = 'هذه صفحة مصنوعة للفحص. وفيها معنى �
 const ownBooksStub = (found = true): LibrarySource => ({
   id: 'own-books',
   label: 'your books',
+  // As OwnBooksSource: on this device, so always searched and never the
+  // online source the others take over from (research.ts).
+  local: true,
   search: async () => ({ hits: found ? [{ ref: OWN_REF, snippet: '' }] : [] }),
   openPages: async () => (found ? [{ ref: OWN_REF, body: OWN_PAGE, footnotes: null }] : []),
 });
@@ -1330,6 +1343,83 @@ await scenario(
   [explainTerms(), CONNECTION_FAILURE, explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)],
   explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
 );
+// turath.io (the owner's order "Add turath to Explain", 2026-12-01): the
+// seeded order asks it before Shamela. Its answers are synthetic like
+// Shamela's: invented Arabic, an invented book id (90003). Its source keeps
+// to two requests a second; here its clock never sleeps (check V runs the
+// pace), and its session memory is cleared before each scenario.
+const { TurathSource, forgetTurathSession } = await import('../src/retrieval/library/turath');
+const noWait = { now: () => 0, sleep: async () => undefined };
+const TURATH_META = JSON.stringify({ page_id: 5, page: 50, vol: '1', book_name: 'شرح تركي مصنوع', author_name: 'شارح مصنوع', headings: [] });
+const TURATH_SEARCH: Canned = {
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ count: 1, data: [{ book_id: 90003, cat_id: 7, author_id: 1, meta: TURATH_META, snip: '<em>معنى</em> <em>المثال</em> عند الشارح', text: '' }] }),
+};
+const TURATH_PAGE: Canned = {
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    meta: TURATH_META,
+    text: 'متن مصنوع للفحص من تراث. ومعنى المثال القصير عند الشارح ﵀ كذا وكذا.\n_________\n(^١) حاشية مصنوعة للمحقق على المثال القصير. ولا تنسب إلى الشارح.',
+  }),
+};
+const TURATH_LIMITED: Canned = { status: 429, headers: { 'retry-after': '1' }, body: '' };
+const TURATH_REF_URL = 'https://shamela.ws/book/90003/5';
+const explainWithTurath =
+  (options: { profile?: ResearchProfile } = {}) =>
+  (context: Context) => {
+    forgetTurathSession();
+    const sources = new Map<'own-books' | 'turath' | 'shamela-mcp', LibrarySource>([
+      ['own-books', ownBooksStub()],
+      ['turath', new TurathSource(directHttp, noWait)],
+      ['shamela-mcp', new ShamelaMcpSource(directHttp)],
+    ]);
+    return explainPhrase({
+      apiKey: ANTHROPIC_KEY,
+      model: SONNET,
+      phrase: 'مثال قصير',
+      context: TARGET,
+      profile: options.profile ?? profileNamed('Ḥadīth commentary'),
+      sources,
+      author: 'مؤلف تجريبي',
+      citations: [],
+      cut: cutWhole,
+      onStage: context.progress,
+    });
+  };
+// Ḥadīth commentary with all three: one search per term on turath (category
+// 7), its page opened with its footnotes, and Shamela never asked.
+await scenario(
+  'explain.turath',
+  [explainTerms(), TURATH_SEARCH, TURATH_SEARCH, TURATH_PAGE, explainTool(), explainTranslate(2)],
+  explainWithTurath(),
+);
+// turath limiting twice: its one retry after the second it asks, then Shamela
+// takes over and the card says so.
+await scenario(
+  'explain.turath-limited-handover',
+  [explainTerms(), TURATH_LIMITED, TURATH_LIMITED, MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN, explainTool(), explainTranslate(2)],
+  explainWithTurath(),
+);
+{
+  const resultOf = (id: string) =>
+    (record.find((candidate) => candidate.id === id)?.outcome as {
+      result?: { passages?: { ref: Record<string, unknown>; speaker: string }[]; sourceNotes?: string[] };
+    } | undefined)?.result;
+  const turathRun = resultOf('explain.turath');
+  const turathNote = turathRun?.passages?.[1];
+  if (turathRun?.passages?.length !== 2 || turathNote?.ref.sourceId !== 'turath' || turathNote.ref.url !== TURATH_REF_URL || turathNote.ref.field !== 'footnotes' || turathNote.speaker !== 'editor') {
+    harnessFail('explain.turath', 'the turath footnote passage is not the editor\'s, credited to turath and linked to shamela.ws');
+  }
+  if ((turathRun?.sourceNotes ?? []).length !== 0) harnessFail('explain.turath', `notes where none were due: ${turathRun?.sourceNotes?.join(' | ')}`);
+  const handed = resultOf('explain.turath-limited-handover');
+  if (JSON.stringify(handed?.sourceNotes) !== JSON.stringify(['Turath.io limited requests while searching; retried once, then continued with Shamela.'])) {
+    harnessFail('explain.turath-limited-handover', `the card does not say turath was limited and Shamela took over: ${handed?.sourceNotes?.join(' | ')}`);
+  }
+  if (handed?.passages?.[1]?.ref.sourceId !== 'shamela-mcp') harnessFail('explain.turath-limited-handover', 'the second passage is not Shamela\'s');
+}
+
 // Nothing found anywhere: the terms are paid for and kept; no explanation is asked for.
 await scenario('explain.nothing-found', [explainTerms()], explain({ ownFound: false }));
 

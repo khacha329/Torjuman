@@ -5380,3 +5380,18 @@ fetches a stale bundled record again on every tap, each counted; and records
 cached before the fixes had `fetchedAt` reset by the dorar merge, so their
 first refresh may come up to a month late (once). Left unfixed: the order
 asked for the cache.
+
+## 152. The import of 9260 kept no blocks on pages 2442–2444 (2026-12-01, measured)
+
+Found by check V's comparison of turath.io's book file of 9260 with the
+owner's export of the same book (`local-data/9260 - شرح رياض الصالحين.hashiya
+(1).gz`, exported 2026-11-27). All 3,784 pages match once turath's honorific
+ligatures are written out, except three that turath has and the import left
+empty: 2442, 2443 and 2444 (ج٤ ص٥٨٤–٥٨٦), the opening of «باب استحباب طلب
+الرفقة وتأميرهم على أنفسهم واحدا يطيعونه», ḥadīth 958 to the start of its
+sharḥ. Their page records are there, with the right ج/ص, and the table of
+contents has the bāb at 2442; there are no blocks. The bāb's title, in the
+import's table of contents and in turath's text alike, ends «يطيعونه/٠»,
+which no other heading in the book does: a possible lead, not checked. The
+cause was not looked for: whether the crawl, the parser or that export lost
+them is open. Check V pins the three pages, so a fix shows there. Left unfixed.

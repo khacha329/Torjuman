@@ -11,6 +11,7 @@
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -5082,6 +5083,22 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     response = await call('/shamela-mcp/', { Origin: ALLOWED }, 'OPTIONS');
     check('  its preflight allows POST and the MCP headers', [response.headers.get('Access-Control-Allow-Methods')?.includes('POST'), /MCP-Protocol-Version/.test(response.headers.get('Access-Control-Allow-Headers') ?? '')], [true, true]);
 
+    // turath.io (Explain), reached without its maker's say-so: GET only,
+    // nothing of the caller's but Accept, a User-Agent naming the app, and
+    // its Retry-After readable for the one retry (DECISIONS, "Explain with turath").
+    response = await call('/turath-api/search?q=%D8%A7%D9%84%D8%A5%D8%AE%D9%84%D8%A7%D8%B5&ver=3', {
+      Origin: ALLOWED,
+      Accept: 'application/json',
+      Cookie: 'session=secret',
+      Referer: `${ALLOWED}/Torjuman/`,
+    });
+    check('/turath-api forwards the GET, its Arabic query verbatim, to api.turath.io', [sent?.method, sent?.target], ['GET', 'https://api.turath.io/search?q=%D8%A7%D9%84%D8%A5%D8%AE%D9%84%D8%A7%D8%B5&ver=3']);
+    check('  naming the app and its repository in the User-Agent, never as a browser', sent?.headers['user-agent'], 'Hashiya/1.0 (Arabic study app; +https://github.com/khacha329/Torjuman)');
+    check('  and never the Origin, a Cookie or the Referer', [sent?.headers.origin, sent?.headers.cookie, sent?.headers.referer, sent?.headers.accept], [undefined, undefined, undefined, 'application/json']);
+    check('  Retry-After is passed back and exposed; no Set-Cookie', [response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers'), response.headers.get('Set-Cookie')], ['5', 'Retry-After', null]);
+    response = await call('/turath-api/search', { Origin: ALLOWED, 'Content-Type': 'application/json' }, 'POST', '{}');
+    check('  a POST on it is refused', response.status, 405);
+
     globalThis.fetch = (async () => {
       throw new Error('connect ETIMEDOUT');
     }) as typeof globalThis.fetch;
@@ -7628,8 +7645,8 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
 // source spike's recorded responses in fixtures/sources/shamela-mcp/ (gitignored,
 // like every fixture: book text stays out of the repository, so no sentence of
 // a book is written in this file; the quotations below are read from the
-// recordings' own requests or are invented). turath.io is left out of Explain
-// for now (the owner, 2026-12-01), so its recordings have no parser to run.
+// recordings' own requests or are invented). turath.io's parsers run over its
+// recordings further down ("Explain: turath.io").
 {
   console.log('\n=== Explain: Shamela MCP parsers over the recorded responses ===');
   const { parseRpcBody, toolPayload, parseSearch, parseOpened, parseShamelaCitation, ShamelaMcpSource } = await import(
@@ -7946,6 +7963,367 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     { text: 'T1', first: 2, last: 2, words: 'جملة ثانية للمؤلف' },
   ]);
   check('a dropped first pick: the kept passage keeps its number [2], so the explanation\'s markers still point right', [numbered.passages.map((p) => p.number), numbered.dropped], [[2], 1]);
+}
+
+// ------------------------------------------------------ Explain: turath.io
+
+// turath.io as Explain's precise online source (the owner's order "Add turath
+// to Explain", 2026-12-01). Its parsers run over the source spike's recorded
+// responses in fixtures/sources/turath/ (gitignored, like every fixture: no
+// sentence of a book is written in this file; quotations are read from the
+// recordings' own requests or are invented). The honorific ligature list is
+// held against turath's book file of 9260 in the same folder, and, where the
+// owner's export of that book is in local-data/, every page of the file
+// against what the import made of it.
+{
+  console.log('\n=== Explain: turath.io parsers over the recorded responses ===');
+  const turath = await import('../src/retrieval/library/turath');
+  const { TurathSource, forgetTurathSession, splitFootnotes, printedPageId } = turath;
+  const { HONORIFIC_LIGATURES, expandHonorifics } = await import('../src/lib/arabic');
+  const { quoteWords, wordsWithin } = await import('../src/retrieval/library/quoteCheck');
+  const { LibrarySourceError } = await import('../src/retrieval/library/LibrarySource');
+  const { gatherSources } = await import('../src/retrieval/library/research');
+  const { explainTexts, passagesFromPicks } = await import('../src/translation/explain');
+
+  // The pure splits and the ligatures, which need no recording.
+  check('the footnote line splits a page: the text before, the notes after', splitFootnotes('متن الصفحة.\n_________\n(^١) تعليق.'), { body: 'متن الصفحة.', footnotes: '(^١) تعليق.' });
+  check('  a page with no line has no footnotes (turath carries them in the page)', splitFootnotes('متن بلا حواش.'), { body: 'متن بلا حواش.', footnotes: '' });
+  check('ligatures written out, spaced from the letters around them', expandHonorifics('قال النبيﷺ: إنما. وعن عمر﵁قال'), 'قال النبي صلى الله عليه وسلم: إنما. وعن عمر رضي الله عنه قال');
+  check('  and nothing else touched', expandHonorifics('نص بلا رموز ﴿آية﴾ «قول»'), 'نص بلا رموز ﴿آية﴾ «قول»');
+
+  const TURATH = join(FIXTURES, 'sources', 'turath');
+  if (!existsSync(TURATH)) {
+    console.log('  (no fixtures/sources/turath — skipping the recorded-response checks; see local-data/results/sources.md)');
+  } else {
+    const json = (name: string) => JSON.parse(readFileSync(join(TURATH, name), 'utf8')) as unknown;
+    const metaOf = (name: string) => JSON.parse(readFileSync(join(TURATH, name.replace(/\.json$/, '.meta.json')), 'utf8')) as { url: string };
+
+    // Pages. The spike's copy of 9260/30 came back from its OPTIONS probe, which turath answered as a GET.
+    const page30 = turath.parsePage(9260, json('cors-preflight-localhost.json'))!;
+    check('/page 9260/30: Shamela\'s ids, ج١ ص٣٥, a shamela.ws link, credited to turath', [page30.ref.bookId, page30.ref.pageId, page30.ref.volume, page30.ref.printPage, page30.ref.url, page30.ref.sourceId],
+      [9260, 30, 1, 35, 'https://shamela.ws/book/9260/30', 'turath']);
+    check('  its book and author from the page\'s own meta, no footnotes', [page30.ref.bookTitle !== '', page30.ref.author !== '', page30.footnotes], [true, true, '']);
+    const pageFiles = readdirSync(TURATH).filter((name) => /^page-\d+-\d+\.json$/.test(name));
+    const pageFailures: string[] = [];
+    for (const name of pageFiles) {
+      const [, book, page] = /^page-(\d+)-(\d+)\.json$/.exec(name)!;
+      const parsed = turath.parsePage(Number(book), json(name));
+      if (!parsed) pageFailures.push(`${name}: no page`);
+      else if (parsed.ref.bookId !== Number(book) || parsed.ref.pageId !== Number(page)) pageFailures.push(`${name}: ids ${parsed.ref.bookId}/${parsed.ref.pageId}`);
+      else if (/[<>]/.test(parsed.body + parsed.footnotes) || /[﵀-﵏ﷺ-﷿]/.test(parsed.body + parsed.footnotes)) pageFailures.push(`${name}: markup or a ligature left`);
+    }
+    expect('every recorded /page parses: its own ids, no markup, no ligature left', pageFiles.length >= 6 && pageFailures.length === 0, pageFailures.join('; ') || `(${pageFiles.length} pages)`);
+
+    // Body and footnotes: Ibn Bāz's note on فتح الباري ٢/١٠٠, the spike's quotation (c).
+    const footnoted = turath.parsePage(1673, json('page-1673-1179.json'))!;
+    const quoteC = new URL(metaOf('search-quote-c-footnote.json').url).searchParams.get('q')!;
+    check('1673/1179: the footnotes split off, starting at their marker (^١)', [footnoted.footnotes!.startsWith('(^١)'), footnoted.ref.volume, footnoted.ref.printPage], [true, 2, 100]);
+    check('  quotation (c) is in the footnotes and not in the body', [wordsWithin(quoteWords(quoteC), quoteWords(footnoted.footnotes!)), wordsWithin(quoteWords(quoteC), quoteWords(footnoted.body))], [true, false]);
+    const fnText = explainTexts([footnoted]);
+    const fnUnits = fnText.find((text) => text.id === 'T2')!;
+    const fnUnit = fnUnits.units.findIndex((unit) => wordsWithin(quoteWords(quoteC), quoteWords(fnUnits.text.slice(unit.start, unit.end)))) + 1;
+    const fnPick = passagesFromPicks(fnText, [{ text: 'T2', first: fnUnit, last: fnUnit, words: quoteC }]);
+    check('  a passage from those footnotes is the editor\'s, never the author\'s', [fnPick.passages[0]?.speaker, fnPick.passages[0]?.ref.field, fnPick.passages[0]?.ref.sourceId], ['editor', 'footnotes', 'turath']);
+
+    // Searches.
+    const searchFiles = readdirSync(TURATH).filter((name) => /^(search-quote-|h2h-).*\.json$/.test(name) && !name.endsWith('.meta.json'));
+    const searchFailures: string[] = [];
+    for (const name of searchFiles) {
+      try {
+        const raw = json(name) as { data: unknown[] };
+        const result = turath.parseSearch(raw, 'x');
+        if (result.hits.length !== raw.data.length) throw new Error(`${result.hits.length} of ${raw.data.length} hits read`);
+        if (result.hits.some((hit) => !(hit.ref.bookId > 0 && hit.ref.pageId > 0) || hit.term !== 'x' || /<\/?em>/.test(hit.snippet))) throw new Error('a hit without ids, term, or with markup');
+      } catch (error) {
+        searchFailures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    expect('every recorded /search parses: every hit with ids, the term, a plain snippet', searchFiles.length >= 10 && searchFailures.length === 0, searchFailures.join('; ') || `(${searchFiles.length} searches)`);
+    const exact = turath.parseSearch(json('search-quote-a-exact.json'));
+    const absent = turath.parseSearch(json('search-quote-d-absent.json'));
+    check('quotation (a), exact: counted once, on 9260/30', [exact.count, exact.hits.map((hit) => `${hit.ref.bookId}/${hit.ref.pageId}`)], [1, ['9260/30']]);
+    check('  (d), invented: counted zero — turath can say a phrase is absent', [absent.count, absent.hits.length], [0, 0]);
+    const hanafi = json('h2h-6-hanafi.json') as { data: { cat_id: number }[] };
+    expect('cat=14 (الفقه الحنفي) is a strict filter: every hit is category 14', hanafi.data.length > 0 && hanafi.data.every((hit) => hit.cat_id === 14), `(${hanafi.data.length} hits)`);
+
+    // The printed-page index.
+    const index1673 = turath.parseBook(json('book-1673-indexes.json'))!;
+    const index1711 = turath.parseBook(json('book-1711-indexes.json'))!;
+    const index9260 = turath.parseBook(json('book-9260-indexes.json'))!;
+    check('printed page: فتح الباري ١/٩ → 495, شرح النووي ١٣/٥٣ → 2863, 9260 ١/٣٥ → 30', [printedPageId(index1673, 1, 9), printedPageId(index1711, 13, 53), printedPageId(index9260, 1, 35)], [495, 2863, 30]);
+    check('  a ج/ص the book does not have, and a page with no volume in a book of six, resolve to nothing', [printedPageId(index9260, 1, 9999), printedPageId(index9260, null, 35)], [null, null]);
+    check('  the book\'s author id, for an author scope (9260: 57)', [index9260.authorId, turath.parseBook(json('book-9260.json'))?.authorId], [57, 57]);
+
+    // The ligature list against the book file, then the file against the import.
+    const bookFile = json('file-books-v3-9260.json') as { pages: { text: string }[] };
+    const used = new Set<string>();
+    for (const page of bookFile.pages) for (const char of page.text.match(/[﵀-﵏ﷰ-﷿]/g) ?? []) used.add(char);
+    const listed = HONORIFIC_LIGATURES.map(([ligature]) => ligature);
+    check('HONORIFIC_LIGATURES is exactly the honorific ligatures turath\'s 9260 file uses', [...listed].sort(), [...used].sort());
+
+    const LOCAL = join(process.cwd(), 'local-data');
+    const exportName = existsSync(LOCAL) ? readdirSync(LOCAL).find((name) => name.startsWith('9260 - ') && name.endsWith('.gz')) : undefined;
+    if (!exportName) {
+      console.log('  (no export of 9260 in local-data — skipping the page-by-page comparison with the import)');
+    } else {
+      const records = gunzipSync(readFileSync(join(LOCAL, exportName))).toString('utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { kind: string; g?: string; x?: string });
+      const byPage = new Map<number, string[]>();
+      for (const record of records) {
+        if (record.kind !== 'block' || !record.g || record.x === undefined) continue;
+        const page = Number(record.g.split(':p')[1]);
+        byPage.set(page, [...(byPage.get(page) ?? []), record.x]);
+      }
+      const differing: string[] = [];
+      const emptyInImport: number[] = [];
+      for (const [index, page] of bookFile.pages.entries()) {
+        const pageId = index + 1;
+        const theirs = quoteWords(turath.turathPlainText(page.text));
+        const ours = quoteWords((byPage.get(pageId) ?? []).join('\n'));
+        if (theirs.join(' ') === ours.join(' ')) continue;
+        if (ours.length === 0) {
+          emptyInImport.push(pageId);
+          continue;
+        }
+        let at = 0;
+        while (at < theirs.length && theirs[at] === ours[at]) at++;
+        differing.push(`${pageId} (turath «${theirs.slice(at, at + 4).join(' ')}» / import «${ours.slice(at, at + 4).join(' ')}»)`);
+      }
+      expect(`every page of turath's 9260 file that the import has text for matches it, once its ligatures are written out (${bookFile.pages.length} pages)`, differing.length === 0,
+        differing.length ? `(${differing.length} differ: ${differing.slice(0, 8).join('; ')})` : '');
+      check('  the pages turath has and the import left empty: 2442–2444 (FOUND_ISSUES 152, the import\'s gap)', emptyInImport, [2442, 2443, 2444]);
+    }
+
+    // The wire: a scripted client answers from the recordings, so the
+    // source's own requests, pace, memory and errors run as in the app.
+    console.log('\n=== Explain: turath.io requests, pace, session memory, errors ===');
+    const sent: { url: URL; headers: Record<string, string> }[] = [];
+    const answers: { status: number; body: string; headers?: Record<string, string> }[] = [];
+    const fromRecording = (url: URL): string | null => {
+      const params = url.searchParams;
+      if (url.pathname === '/book') return `book-${params.get('id')}${params.get('include') === 'indexes' ? '-indexes' : ''}.json`;
+      if (url.pathname === '/page') {
+        const name = `page-${params.get('book_id')}-${params.get('pg')}.json`;
+        return name === 'page-9260-30.json' ? 'cors-preflight-localhost.json' : name;
+      }
+      return null;
+    };
+    const client = {
+      get: async (address: string, options: { headers?: Record<string, string> } = {}) => {
+        const url = new URL(address);
+        sent.push({ url, headers: options.headers ?? {} });
+        // Scripted answers are for searches; books and pages come from the recordings.
+        const next = url.pathname === '/search' ? answers.shift() : undefined;
+        if (next) return { status: next.status, ok: next.status >= 200 && next.status < 300, body: next.body, headers: next.headers ?? {} };
+        const name = fromRecording(url);
+        if (name && existsSync(join(TURATH, name))) return { status: 200, ok: true, body: readFileSync(join(TURATH, name), 'utf8'), headers: {} };
+        return { status: 404, ok: false, body: '', headers: {} };
+      },
+      post: async () => { throw new Error('POST is not used'); },
+    };
+    let clock = 0;
+    const sleeps: number[] = [];
+    const fakeClock = { now: () => clock, sleep: async (ms: number) => { sleeps.push(ms); clock += ms; } };
+    const sentAt: number[] = [];
+    const timed = { ...client, get: async (address: string, options?: { headers?: Record<string, string> }) => { sentAt.push(clock); return client.get(address, options); } };
+
+    forgetTurathSession();
+    const source = new TurathSource(timed as never, fakeClock);
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'search-quote-a-exact.json'), 'utf8') });
+    const scoped = await source.search({ terms: ['إنما الأعمال'], authorNames: ['محمد بن صالح بن محمد العثيمين'], authorOfBookId: 9260, categoryIds: [7], limit: 4 });
+    check('an author scope: the book\'s record first (its author id), then /search with author, cat, ver=3', sent.map((request) => `${request.url.pathname}?${[...request.url.searchParams.keys()].sort().join(',')}`),
+      ['/book?id,ver', '/search?author,cat,q,ver']);
+    check('  author=57, cat=7, sent to api.turath.io with Accept only: no Origin, no Cookie', [sent[1].url.origin, sent[1].url.searchParams.get('author'), sent[1].url.searchParams.get('cat'), Object.keys(sent[1].headers)],
+      ['https://api.turath.io', '57', '7', ['Accept']]);
+    check('  the hit carries the term that found it', scoped.hits[0]?.term, 'إنما الأعمال');
+    check('two requests a second at most: the second waited 500 ms after the first', [sentAt, sleeps], [[0, 500], [500]]);
+
+    sent.length = 0;
+    const opened = await source.openPages([{ bookId: 9260, pageId: 30 }, { bookId: 9260, pageId: 30 }]);
+    const cited = await source.resolvePrintedPage(1673, 1, 9);
+    const citedAgain = await source.resolvePrintedPage(1673, 1, 9);
+    await source.openPages([{ bookId: 1673, pageId: 495 }]);
+    check('session memory: a page opened twice, a printed page resolved twice and then opened — one request each', sent.map((request) => request.url.pathname), ['/page', '/book', '/page']);
+    check('  the cited page is فتح الباري ١/٩ = 495, its reference from the page turath sent', [opened.length, cited?.pageId, cited?.volume, cited?.printPage, cited?.sourceId, citedAgain?.pageId], [2, 495, 1, 9, 'turath', 495]);
+
+    sent.length = 0;
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'search-quote-d-absent.json'), 'utf8') });
+    const notFound = await source.checkQuote({ bookId: 9260, pageId: 30 }, 'وهذا القول لا يعرف له أصل');
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'search-quote-c-footnote.json'), 'utf8') });
+    const foundInNote = await source.checkQuote({ bookId: 1673, pageId: 1179 }, quoteC);
+    check('checkQuote: count 0 is not found; a hit is confirmed on the page itself, footnotes included', [notFound, foundInNote], ['not-found', 'found']);
+    check('  and asks with the book as its filter', sent[0].url.searchParams.get('book'), '9260');
+
+    const failing = async (status: number, headers: Record<string, string> = {}) => {
+      answers.push({ status, body: '', headers });
+      try {
+        await source.search({ terms: ['كلمة'], limit: 1 });
+        return null;
+      } catch (error) {
+        return error instanceof LibrarySourceError ? [error.kind, error.retryAfterSeconds] : String(error);
+      }
+    };
+    // After the review of ef859fb: a second term after the first filled the
+    // limit keeps one hit, but its count and all its first pages come back.
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'h2h-2-hadith.json'), 'utf8') }, { status: 200, body: readFileSync(join(TURATH, 'search-quote-a-exact.json'), 'utf8') });
+    const twoTerms = await source.search({ terms: ['إنما الأعمال بالنيات', 'فيجب على طلبة العلم'], limit: 8 });
+    check('counts per term, taken before the hits are cut to the limit', [twoTerms.hits.length, twoTerms.counts?.map((entry) => [entry.count > 1000, entry.pages.length])], [9, [[true, 20], [false, 1]]]);
+    check('  the second term\'s page is 9260/30', twoTerms.counts?.[1].pages, ['9260/30']);
+
+    // The Worker's own answers: no route yet, this origin refused, or a plain turath 404.
+    const noRoute = JSON.stringify({ error: 'No route for /turath-api/book. This proxy serves only: /shamela-mcp, /shamela, /dorar, /quran-api.' }, null, 2);
+    const refusedOrigin = JSON.stringify({ error: "Origin https://x.example is not in this proxy's ALLOWED_ORIGINS. Set that variable to the origin the app is served from." });
+    const withAnswer = async (status: number, body: string, run: () => Promise<unknown>) => {
+      const realGet = client.get;
+      client.get = async (address: string, options: { headers?: Record<string, string> } = {}) => {
+        sent.push({ url: new URL(address), headers: options.headers ?? {} });
+        return { status, ok: false, body, headers: {} };
+      };
+      try {
+        return { value: await run() };
+      } catch (error) {
+        return error instanceof LibrarySourceError ? [error.kind, error.message] : String(error);
+      } finally {
+        client.get = realGet;
+      }
+    };
+    sent.length = 0;
+    check('a Worker without the route: named as such, not as "turath lacks this book"', await withAnswer(404, noRoute, () => source.resolvePrintedPage(4321, 1, 1)),
+      ['unreachable', 'the deployed proxy has no /turath-api route yet (redeploy proxy/worker.js)']);
+    await withAnswer(404, noRoute, () => source.resolvePrintedPage(4321, 1, 1));
+    check('  and not kept: the next Explain asks again', sent.filter((request) => request.url.pathname === '/book').length, 2);
+    check('  the Worker refusing this site\'s origin is a refusal, said to be the proxy\'s', await withAnswer(403, refusedOrigin, () => source.search({ terms: ['كلمة'], limit: 1 })),
+      ['refused', `the proxy: ${JSON.parse(refusedOrigin).error}`]);
+    check('  a 404 from turath itself is still "it does not have that book"', await withAnswer(404, '', () => source.resolvePrintedPage(4322, 1, 1)), { value: null });
+
+    check('HTTP 429 and 5xx carry their Retry-After for the one retry; 403 is a refusal', [await failing(429, { 'retry-after': '3' }), await failing(503), await failing(503, { 'retry-after': '2' }), await failing(403)],
+      [['rate-limited', 3], ['temporary', null], ['temporary', 2], ['refused', null]]);
+    forgetTurathSession();
+
+    // References from the source only: a turath page through the model's picks.
+    const turathTexts = explainTexts([page30]);
+    const quoteA = new URL(metaOf('search-quote-a-exact.json').url).searchParams.get('q')!;
+    const unitOf = turathTexts[0].units.findIndex((unit) => wordsWithin(quoteWords(quoteA), quoteWords(turathTexts[0].text.slice(unit.start, unit.end)))) + 1;
+    const smuggled = passagesFromPicks(turathTexts, [
+      { text: 'T1', first: unitOf, last: unitOf, words: quoteA, book_id: 1, page_id: 2, url: 'https://example.com/x', source: 'shamela-mcp', author: 'مؤلف آخر' },
+    ]);
+    check('no reference from model output: a turath passage\'s reference is the page\'s, whatever the pick adds', [smuggled.passages.length, smuggled.passages[0]?.ref], [1, page30.ref]);
+  }
+
+  console.log('\n=== Explain: the order — your books, turath, Shamela — and the handover ===');
+  type Id = 'own-books' | 'turath' | 'shamela-mcp';
+  const refFor = (sourceId: Id, pageId: number) => ({ sourceId, bookId: 9260, pageId, bookTitle: 'ك', author: 'م', volume: 1, printPage: pageId, url: `https://shamela.ws/book/9260/${pageId}`, field: 'body' as const });
+  const fake = (id: Id, options: { local?: boolean; suitedTo?: 'exact' | 'descriptive'; pageId: number; fails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; openFails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; hits?: (terms: string[]) => { pageId: number; term?: string }[]; counts?: { term: string; count: number; pages: string[] }[] }) => {
+    const state = { searches: 0, opens: 0 };
+    return {
+      id,
+      label: { 'own-books': 'your books', turath: 'turath.io', 'shamela-mcp': 'Shamela' }[id],
+      ...(options.local ? { local: true } : {}),
+      ...(options.suitedTo ? { suitedTo: options.suitedTo } : {}),
+      state,
+      search: async (query: { terms: string[] }) => {
+        const failure = (options.fails ?? [])[state.searches++];
+        if (failure) throw new LibrarySourceError(id, failure[0], failure[0] === 'temporary' ? 'HTTP 503' : 'no', failure[1]);
+        const hits = options.hits ? options.hits(query.terms) : [{ pageId: options.pageId }];
+        return {
+          hits: hits.map((hit) => ({ ref: refFor(id, hit.pageId), snippet: '', ...(hit.term ? { term: hit.term } : {}) })),
+          ...(options.counts ? { counts: options.counts } : {}),
+        };
+      },
+      openPages: async (pages: { pageId: number }[]) => {
+        const failure = (options.openFails ?? [])[state.opens++];
+        if (failure) throw new LibrarySourceError(id, failure[0], failure[0] === 'temporary' ? 'HTTP 503' : 'no', failure[1]);
+        return pages.map((page) => ({ ref: refFor(id, page.pageId), body: 'صفحة مصنوعة للفحص.', footnotes: '' }));
+      },
+    };
+  };
+  const seeded = { id: 'p', name: 'p', sources: ['own-books', 'turath', 'shamela-mcp'] as Id[], categoryIds: [], sameAuthor: false, includeDictionaries: false, focus: '', output: '' };
+  const run = async (profile: typeof seeded & { descriptive?: boolean }, sources: ReturnType<typeof fake>[], extra: Record<string, unknown> = {}) => {
+    const waited: number[] = [];
+    const outcome = await gatherSources({ profile, sources: new Map(sources.map((source) => [source.id, source])) as never, terms: ['الإخلاص'], author: null, citations: [], wait: async (ms) => void waited.push(ms), ...extra });
+    return { ...outcome, waited, opened: outcome.pages.map((page) => `${page.ref.sourceId} ${page.ref.pageId}`) };
+  };
+  const trio = (turathOptions: Partial<Parameters<typeof fake>[1]> = {}, shamelaOptions: Partial<Parameters<typeof fake>[1]> = {}) =>
+    [fake('own-books', { local: true, pageId: 10 }), fake('turath', { suitedTo: 'exact', pageId: 20, ...turathOptions }), fake('shamela-mcp', { suitedTo: 'descriptive', pageId: 30, ...shamelaOptions })];
+
+  let [mine, precise, ranked] = trio();
+  let outcome = await run(seeded, [mine, precise, ranked]);
+  check('the seeded order: your books and turath searched; Shamela not asked while turath answers', [mine.state.searches, precise.state.searches, ranked.state.searches, outcome.opened, outcome.notes], [1, 1, 0, ['own-books 10', 'turath 20'], []]);
+
+  [mine, precise, ranked] = trio({ fails: [['rate-limited', 1], ['rate-limited', 1]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath limited twice: one retry after its Retry-After (1 s), then Shamela takes over, and the card says so', [outcome.waited, ranked.state.searches, outcome.opened, outcome.notes],
+    [[1000], 1, ['own-books 10', 'shamela-mcp 30'], ['Turath.io limited requests while searching; retried once, then continued with Shamela.']]);
+
+  [mine, precise, ranked] = trio({ fails: [['temporary', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath 5xx once: retried after the default 2 s, answered; Shamela not asked, no note', [outcome.waited, ranked.state.searches, outcome.notes], [[2000], 0, []]);
+
+  [mine, precise, ranked] = trio({ fails: [['temporary', null], ['temporary', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath 5xx twice: Shamela takes over, and the card says turath failed', [ranked.state.searches, outcome.notes], [1, ['Turath.io failed (HTTP 503) while searching; retried once, then continued with Shamela.']]);
+
+  [mine, precise, ranked] = trio({ fails: [['refused', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath refusing (a 403, as a block would be): no retry, Shamela at once', [outcome.waited, ranked.state.searches, outcome.notes], [[], 1, ['Turath.io failed while searching (no); continued with Shamela.']]);
+
+  const quoting = 'قال المؤلف: إنما الأعمال بالنيات وإنما لكل امرئ ما نوى';
+  [mine, precise, ranked] = trio({ hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }] });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['إنما الأعمال بالنيات', 'النية'], selection: quoting, selectedPages: ['9260/40'] });
+  check('a phrase the selection quotes, found by turath only on the selected page: Shamela is asked too, and the card says why', [ranked.state.searches, outcome.notes],
+    [1, ['Turath.io found no page beyond the selection for «إنما الأعمال بالنيات», which the selection quotes, so Shamela was asked too.']]);
+  // After the review of ef859fb: an earlier term filled the limit, so turath
+  // kept one hit for the quoted phrase, the selected page; its count says it
+  // has the phrase on four more pages, so Shamela is not asked.
+  [mine, precise, ranked] = trio({
+    hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }],
+    counts: [{ term: 'النية', count: 300, pages: ['9260/20'] }, { term: 'إنما الأعمال بالنيات', count: 5, pages: ['9260/40', '9260/41', '9260/42', '9260/43', '9260/44'] }],
+  });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['النية', 'إنما الأعمال بالنيات'], selection: quoting, selectedPages: ['9260/40'] });
+  check('  the phrase\'s one kept hit is the selected page, but turath counted it on four more: Shamela not asked', [ranked.state.searches, outcome.notes], [0, []]);
+  [mine, precise, ranked] = trio({
+    hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }],
+    counts: [{ term: 'النية', count: 300, pages: ['9260/20'] }, { term: 'إنما الأعمال بالنيات', count: 1, pages: ['9260/40'] }],
+  });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['النية', 'إنما الأعمال بالنيات'], selection: quoting, selectedPages: ['9260/40'] });
+  check('  counted only on the selected page: Shamela is asked', [ranked.state.searches, outcome.notes.length], [1, 1]);
+  [mine, precise, ranked] = trio({ hits: () => [{ pageId: 20, term: 'إنما الأعمال بالنيات' }] });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['إنما الأعمال بالنيات', 'النية'], selection: quoting });
+  check('  found elsewhere: Shamela not asked; a term the selection does not quote (النية) expects nothing', [ranked.state.searches, outcome.notes], [0, []]);
+  [mine, precise, ranked] = trio({ hits: () => [] });
+  const empty = [fake('own-books', { local: true, pageId: 10, hits: () => [] }), precise, ranked];
+  outcome = await run(seeded, empty, { terms: ['كلمة لا توجد'] });
+  check('  nothing anywhere for an unquoted term: Shamela not asked, and the note names only what was searched', [ranked.state.searches, outcome.notes], [0, ['Nothing was found in your books or turath.io for these search terms.']]);
+
+  [mine, precise, ranked] = trio();
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('a descriptive profile: Shamela asked first, turath not while Shamela answers', [precise.state.searches, ranked.state.searches, outcome.opened], [0, 1, ['own-books 10', 'shamela-mcp 30']]);
+  [mine, precise, ranked] = trio({}, { fails: [['refused', null]] });
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('  Shamela failing there: turath takes over', [precise.state.searches, outcome.opened, outcome.notes], [1, ['own-books 10', 'turath 20'], ['Shamela failed while searching (no); continued with turath.io.']]);
+
+  // After the review of ef859fb: a source that drops out while opening its
+  // pages hands over too: the next online source is searched then, and opens.
+  [mine, precise, ranked] = trio({ openFails: [['rate-limited', 1], ['rate-limited', 1]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath limited twice while opening pages: Shamela searched then and its page opened, and the card says so', [outcome.waited, ranked.state.searches, outcome.opened, outcome.notes],
+    [[1000], 1, ['own-books 10', 'shamela-mcp 30'], ['Turath.io limited requests while opening pages; retried once, then continued with Shamela.']]);
+  [mine, precise, ranked] = trio({}, { openFails: [['refused', null]] });
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('  and a descriptive profile\'s Shamela failing to open: turath searched and opened', [precise.state.searches, outcome.opened, outcome.notes],
+    [1, ['own-books 10', 'turath 20'], ['Shamela failed while opening pages (no); continued with turath.io.']]);
+  [mine, precise, ranked] = trio({ openFails: [['refused', null]] }, { openFails: [['refused', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('  both failing to open: your books\' page stands, and each failure is on the card', [outcome.opened, outcome.notes],
+    [['own-books 10'], ['Turath.io failed while opening pages (no); continued with Shamela.', 'Shamela failed while opening pages (no); the card rests on what your books had found.']]);
+
+  [mine, precise, ranked] = trio();
+  outcome = await run({ ...seeded, sources: ['turath', 'shamela-mcp', 'own-books'] }, [mine, precise, ranked]);
+  check('your books are searched wherever the profile lists them', [mine.state.searches, outcome.opened], [1, ['turath 20', 'own-books 10']]);
+
+  const { SEEDED_RESEARCH_PROFILES, LIBRARY_SOURCE_IDS } = await import('../src/retrieval/library/researchProfiles');
+  check('the seeded profiles all list your books, turath, Shamela; only Ḥanafī fiqh is descriptive', SEEDED_RESEARCH_PROFILES.map((profile) => [profile.name, profile.sources, profile.descriptive === true]),
+    [['Same author first', ['own-books', 'turath', 'shamela-mcp'], false], ['Ḥadīth commentary', ['own-books', 'turath', 'shamela-mcp'], false], ['Language', ['own-books', 'turath', 'shamela-mcp'], false], ['Ḥanafī fiqh', ['own-books', 'turath', 'shamela-mcp'], true]]);
+  check('  and turath is offered to profiles already saved', LIBRARY_SOURCE_IDS, ['own-books', 'turath', 'shamela-mcp']);
 }
 
 // ------------------------------------------------------------------ done

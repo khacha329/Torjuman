@@ -22745,7 +22745,7 @@
               "panel": [
                 {
                   "id": "explain_mwkgq3mo001c7d",
-                  "text": "▾\nExplanation\nSame author first\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry [1].\n\nPASSAGES\n[1]\nكتاب فحص الترجمة\nج١ ص٢\nمؤلف تجريبي\nyour library · page 2\n\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nSynthetic English of piece 1.(model)\n\nShamela failed while searching (this build has no proxy, and Shamela can only be reached through one (proxy/worker.js, its /shamela-mcp route)); the card rests on what your books had found.\n\nSearched for بيان لما سبق\n\nclaude-sonnet-5-5 · $0.3825\nDelete"
+                  "text": "▾\nExplanation\nSame author first\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry [1].\n\nPASSAGES\n[1]\nكتاب فحص الترجمة\nج١ ص٢\nمؤلف تجريبي\nyour library · page 2\n\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nSynthetic English of piece 1.(model)\n\nTurath.io failed while searching (this build has no proxy, and turath.io can only be reached through one (proxy/worker.js, its /turath-api route)); continued with Shamela.\nShamela failed while searching (this build has no proxy, and Shamela can only be reached through one (proxy/worker.js, its /shamela-mcp route)); the card rests on what your books had found.\n\nSearched for بيان لما سبق\n\nclaude-sonnet-5-5 · $0.3825\nDelete"
                 }
               ],
               "rail": null
@@ -22758,7 +22758,7 @@
             "panel": [
               {
                 "id": "explain_mwkgq3mo001c7d",
-                "text": "▾\nExplanation\nSame author first\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry [1].\n\nPASSAGES\n[1]\nكتاب فحص الترجمة\nج١ ص٢\nمؤلف تجريبي\nyour library · page 2\n\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nSynthetic English of piece 1.(model)\n\nShamela failed while searching (this build has no proxy, and Shamela can only be reached through one (proxy/worker.js, its /shamela-mcp route)); the card rests on what your books had found.\n\nSearched for بيان لما سبق\n\nclaude-sonnet-5-5 · $0.3825\nDelete"
+                "text": "▾\nExplanation\nSame author first\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry [1].\n\nPASSAGES\n[1]\nكتاب فحص الترجمة\nج١ ص٢\nمؤلف تجريبي\nyour library · page 2\n\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nSynthetic English of piece 1.(model)\n\nTurath.io failed while searching (this build has no proxy, and turath.io can only be reached through one (proxy/worker.js, its /turath-api route)); continued with Shamela.\nShamela failed while searching (this build has no proxy, and Shamela can only be reached through one (proxy/worker.js, its /shamela-mcp route)); the card rests on what your books had found.\n\nSearched for بيان لما سبق\n\nclaude-sonnet-5-5 · $0.3825\nDelete"
               }
             ],
             "rail": null

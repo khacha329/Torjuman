@@ -1,4 +1,4 @@
-import { letterFold } from '../../lib/arabic';
+import { expandHonorifics, letterFold } from '../../lib/arabic';
 
 // What the app does around the passages a model picks, none of which lets a
 // model's words onto a card as a quotation.
@@ -17,47 +17,16 @@ import { letterFold } from '../../lib/arabic';
 // comparison only, as `normalize` does for block search (lib/arabic.ts).
 
 /**
- * The honorific ligatures a source writes as one character where another
- * edition writes the words. Measured by the source spike on 9260: turath's
- * text matched Shamela's on 3,767 of 3,784 pages once its map of 16 was
- * expanded, and the pages it sampled of the rest differed only by two it had
- * left out (﵌, and عليها السلام). Its map is not in its results, so this list
- * is not a copy of it: it is the commoner honorifics of U+FD40–FD4D and
- * U+FDFA–FDFF, those two included, and not all of that range. Shamela's own text writes the
- * words; a page from another source may not, and a quotation written either
- * way must match the other. A ligature missing here makes a quotation fail
- * the check and be dropped, never match wrongly.
- */
-const LIGATURES: [string, string][] = [
-  ['ﷺ', 'صلى الله عليه وسلم'], // ﷺ
-  ['﵌', 'صلى الله عليه وآله وسلم'], // ﵌
-  ['ﷻ', 'جل جلاله'], // ﷻ
-  ['﷿', 'عز وجل'], // ﷿
-  ['﷾', 'سبحانه وتعالى'], // ﷾
-  ['﵀', 'رحمه الله'], // ﵀
-  ['﵁', 'رضي الله عنه'], // ﵁
-  ['﵂', 'رضي الله عنها'], // ﵂
-  ['﵃', 'رضي الله عنهم'], // ﵃
-  ['﵄', 'رضي الله عنهما'], // ﵄
-  ['﵅', 'رضي الله عنهن'], // ﵅
-  ['﵇', 'عليه السلام'], // ﵇
-  ['﵈', 'عليهم السلام'], // ﵈
-  ['﵉', 'عليهما السلام'], // ﵉
-  ['﵊', 'عليه الصلاة والسلام'], // ﵊
-  ['﵍', 'عليها السلام'], // ﵍
-];
-
-/**
- * The fold a quotation is compared by: the ligatures expanded, then
+ * The fold a quotation is compared by: the honorific ligatures expanded
+ * (`expandHonorifics`, lib/arabic.ts: turath.io writes ﷺ where Shamela writes
+ * the words, and a quotation written either way must match the other), then
  * `letterFold` (normalize, then letters and single spaces only), so the
  * harakāt, the alif and yāʾ forms, tanwīn written before or after its alif,
  * «…» against ((…)), and punctuation all stop mattering. Returns the folded
  * words.
  */
 export function quoteWords(text: string): string[] {
-  let expanded = text;
-  for (const [ligature, words] of LIGATURES) expanded = expanded.split(ligature).join(` ${words} `);
-  const folded = letterFold(expanded);
+  const folded = letterFold(expandHonorifics(text));
   return folded === '' ? [] : folded.split(' ');
 }
 
