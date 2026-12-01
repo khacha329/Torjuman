@@ -95,6 +95,10 @@
 //   - reader-page-cards: the same body with seedCards' five cards instead —
 //     the margin markers (CardMarkerDot) and translated-range strips, and at
 //     960 the panel holding the cards;
+//   - reader-lecture: the book in Lecture mode with a fake Gemini key, block 0
+//     tapped and Gemini's host answered with one canned translation — the
+//     header's switch on Lecture and the quick translation under the
+//     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
 //     the edge tab and its count;
 //   - reader-sheet-open (600): the sheet handle tapped, with the five cards —
@@ -607,6 +611,14 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
       });
     }
+    // Lecture mode's quick translation (reader-lecture): Gemini's host answered
+    // with one canned translation of the tapped paragraph, block 0, so the
+    // capture shows a finished translation under it. Synthetic English.
+    if (network.quickGemini && url.hostname === 'generativelanguage.googleapis.com') {
+      const text = JSON.stringify([{ type: 'prose', arabic: READER_BLOCK0, english: 'Paragraph 1: a quick translation written for check U, not from a real book.' }]);
+      const payload = { candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 60, totalTokenCount: 660 } };
+      return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(payload)}\r\n\r\n` });
+    }
     if (MODEL_HOST.test(url.hostname)) {
       if (network.modelDownload) {
         // Answering config.json alone is not enough to reach the progress bar
@@ -650,6 +662,13 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   // that shows a key field opens on such a page.
   if (network.glossAuthError) {
     await page.evaluate(() => localStorage.setItem('shamela-reader.anthropic-api-key', 'sk-ant-u-check-not-a-real-key'));
+  }
+  // A fake Gemini key and the book in Lecture mode, for reader-lecture only.
+  if (network.quickGemini) {
+    await page.evaluate((book) => {
+      localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-u-check-not-a-real-key');
+      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'lecture');
+    }, BOOK);
   }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
   const readerSeed = seed && reader ? seedReader(reader === true ? {} : reader) : null;
@@ -1060,6 +1079,9 @@ const ONLY_THE_DIALOG =
   'body *:not([role="dialog"]):not([role="dialog"] *) { visibility: hidden !important; } ' +
   '[role="dialog"] { visibility: visible !important; }';
 
+/** The reader book's first paragraph (seedRows), which reader-lecture taps. */
+const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
+
 async function readerCaptures(fresh, profile, dir) {
   const beside = profile.name === '960x600';
   const hash = `#/read/${encodeURIComponent(BOOK)}`;
@@ -1158,7 +1180,7 @@ async function readerCaptures(fresh, profile, dir) {
       },
       { id: `${BOOK}:p${Math.floor(index / 4) + 1}:${index}`, start, end },
     );
-  const block0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
+  const block0 = READER_BLOCK0;
   const word = (text) => [block0.indexOf(text), block0.indexOf(text) + text.length];
   const rail = (page) => page.getByRole('toolbar', { name: 'Actions for the selected text' });
   const untilRail = (page) =>
@@ -1171,6 +1193,29 @@ async function readerCaptures(fresh, profile, dir) {
   page = await open();
   await page.getByTitle('Passages marked to read').waitFor();
   await capture(page, dir, 'reader-page');
+  await page.context().close();
+
+  // Lecture mode (docs/plans/lecture-mode.md): the header's switch on
+  // Lecture, the margin no longer a control, and block 0 tapped — its quick
+  // translation under it, from a canned Gemini answer. The tap is a finger's,
+  // on the paragraph's fourth character, then the tap's 300 ms wait.
+  page = await open({ reader: true, network: { quickGemini: true } });
+  await page.getByTitle('Passages marked to read').waitFor();
+  {
+    const point = await page.evaluate((id) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      walker.nextNode();
+      const range = document.createRange();
+      range.setStart(walker.currentNode, 3);
+      range.setEnd(walker.currentNode, 4);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, `${BOOK}:p1:0`);
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator('[data-quick-translation]').getByText('a quick translation written for check U').waitFor();
+  }
+  await capture(page, dir, 'reader-lecture');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

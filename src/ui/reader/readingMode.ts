@@ -59,24 +59,31 @@ export function useReadingMode(
   bookId: string,
   readOnly: boolean,
 ): [ReadingMode, (mode: ReadingMode) => void] {
-  // Keyed by book in state, so opening another book reads that book's mode
-  // in the same render rather than showing the last book's for one frame.
-  const [state, setState] = useState(() => ({
-    bookId,
-    mode: readReadingMode(window.localStorage, bookId),
-  }));
-  const current =
-    state.bookId === bookId ? state.mode : readReadingMode(window.localStorage, bookId);
-  if (state.bookId !== bookId) setState({ bookId, mode: current });
+  // Both mount sites key the reader by book (App.tsx, ShareScreen.tsx), so the
+  // book does not change under a mounted hook; the mode is read once.
+  const [mode, setState] = useState<ReadingMode>(() => readReadingMode(localStore(), bookId));
 
   const setMode = useCallback(
-    (mode: ReadingMode) => {
+    (next: ReadingMode) => {
       if (readOnly) return;
-      writeReadingMode(window.localStorage, bookId, mode);
-      setState({ bookId, mode });
+      writeReadingMode(localStore(), bookId, next);
+      setState(next);
     },
     [bookId, readOnly],
   );
 
-  return [readOnly ? 'study' : current, setMode];
+  return [readOnly ? 'study' : mode, setMode];
+}
+
+/**
+ * `window.localStorage`, or a store that remembers nothing where reading the
+ * property itself throws (site data blocked): the reader then opens in
+ * Study rather than not opening.
+ */
+function localStore(): ModeStore {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+  }
 }

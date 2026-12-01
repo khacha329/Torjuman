@@ -26338,6 +26338,2017 @@
           }
         }
       ]
+    },
+    {
+      "id": "Lecture mode, quick translations",
+      "scenarios": [
+        {
+          "id": "lecture-tap",
+          "through": "Lecture mode: block 1 tapped → one Flash-Lite request held, the paragraph showing \"Translating…\"; answered: the quick translation under the paragraph, a quickTranslations row, no card",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الأولى:\n[2] هذا نص تجريبي لفحص الترجمة،\n[3] وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [
+            {
+              "at": "while the request is held",
+              "bars": [],
+              "session": null,
+              "panel": [],
+              "rail": null
+            }
+          ],
+          "inlineStates": [
+            {
+              "at": "while the request is held",
+              "shown": [
+                {
+                  "block": "shamela-616161:p1:0",
+                  "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\nTranslating…"
+                }
+              ]
+            }
+          ],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            }
+          ]
+        },
+        {
+          "id": "lecture-collapse",
+          "through": "block 1 tapped again: its quick translation closes, no request",
+          "requests": [],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": []
+        },
+        {
+          "id": "lecture-reopen",
+          "through": "block 1 tapped a third time: open again from the stored row, no request",
+          "requests": [],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            }
+          ]
+        },
+        {
+          "id": "lecture-scripture",
+          "through": "block 5 (a matn quoting a ḥadīth) tapped, the reply giving the ḥadīth model English: the ḥadīth segment shows no model English — enrichment's verified text or \"translation unavailable\", as on a card",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: hadith text (matn).\nThe source numbers this hadith 1 in Riyāḍ aṣ-Ṣāliḥīn; use that in the reference field.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] عن أبي هريرة رضي الله عنه قال:\n[2] «هذا متن حديث تجريبي لفحص الترجمة،\n[3] وليس من كتاب حقيقي».\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n\nشرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo0021cc8",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p2:4",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p2:4",
+              "endOffset": 86,
+              "sourceText": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "عن أبي هريرة رضي الله عنه قال: ",
+                  "english": "From Abū Hurayra, who said:",
+                  "source": "model"
+                },
+                {
+                  "type": "hadith",
+                  "arabic": "«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»",
+                  "english": "",
+                  "reference": "riyadussalihin:1",
+                  "note": "No verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "9f4340274af9fac731fc1c4cd8316147a86d162fe07b1ff70e29acaba99c4909",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 700,
+                "outputTokens": 90,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            },
+            {
+              "block": "shamela-616161:p2:4",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nFrom Abū Hurayra, who said:\n\nḤadīth\nriyadussalihin:1\n\n«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»\n\nTranslation unavailable\n\nNo verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+            }
+          ]
+        },
+        {
+          "id": "lecture-error-400",
+          "through": "block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الرابعة:\n[2] نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo0021cc8",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p2:4",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p2:4",
+              "endOffset": 86,
+              "sourceText": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "عن أبي هريرة رضي الله عنه قال: ",
+                  "english": "From Abū Hurayra, who said:",
+                  "source": "model"
+                },
+                {
+                  "type": "hadith",
+                  "arabic": "«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»",
+                  "english": "",
+                  "reference": "riyadussalihin:1",
+                  "note": "No verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "9f4340274af9fac731fc1c4cd8316147a86d162fe07b1ff70e29acaba99c4909",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 700,
+                "outputTokens": 90,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo00313b9",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:3",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:3",
+              "endOffset": 60,
+              "sourceText": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
+              "segments": [],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "29a9295b1001951e7db6882b337bfb2829e23a7457ee289ce59bd96f026b3be3",
+              "status": "error",
+              "usedExternalLookup": false,
+              "error": "Gemini API error: Request contains an invalid argument.",
+              "errorKind": "api"
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            },
+            {
+              "block": "shamela-616161:p1:3",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nTranslation failed\n\nGemini API error: Request contains an invalid argument.\n\nRetry"
+            },
+            {
+              "block": "shamela-616161:p2:4",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nFrom Abū Hurayra, who said:\n\nḤadīth\nriyadussalihin:1\n\n«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»\n\nTranslation unavailable\n\nNo verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+            }
+          ]
+        },
+        {
+          "id": "lecture-truncated",
+          "through": "block 10 tapped, answered MAX_TOKENS twice: what came back shown, the reason, Retry; the raw reply stored (a paid response is never discarded)",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nالفقرة التاسعة: نص للتجربة يرفضه الخادم لأن المفتاح لا يصلح.\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة العاشرة:\n[2] نص للتجربة يقطع جوابه قبل تمامه.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الحادية عشرة: نص للتجربة لا يصل طلبه إلى الخادم.\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nالفقرة التاسعة: نص للتجربة يرفضه الخادم لأن المفتاح لا يصلح.\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة العاشرة:\n[2] نص للتجربة يقطع جوابه قبل تمامه.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الحادية عشرة: نص للتجربة لا يصل طلبه إلى الخادم.\n\nالفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 4096
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo0021cc8",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p2:4",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p2:4",
+              "endOffset": 86,
+              "sourceText": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "عن أبي هريرة رضي الله عنه قال: ",
+                  "english": "From Abū Hurayra, who said:",
+                  "source": "model"
+                },
+                {
+                  "type": "hadith",
+                  "arabic": "«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»",
+                  "english": "",
+                  "reference": "riyadussalihin:1",
+                  "note": "No verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "9f4340274af9fac731fc1c4cd8316147a86d162fe07b1ff70e29acaba99c4909",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 700,
+                "outputTokens": 90,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo00313b9",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:3",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:3",
+              "endOffset": 60,
+              "sourceText": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
+              "segments": [],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "29a9295b1001951e7db6882b337bfb2829e23a7457ee289ce59bd96f026b3be3",
+              "status": "error",
+              "usedExternalLookup": false,
+              "error": "Gemini API error: Request contains an invalid argument.",
+              "errorKind": "api"
+            },
+            {
+              "id": "card_mwkgq3mo00496c",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p3:9",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p3:9",
+              "endOffset": 48,
+              "sourceText": "الفقرة العاشرة: نص للتجربة يقطع جوابه قبل تمامه.",
+              "segments": [],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "953cc016a1281b77f70c737fe065a6aaa6ab9ae2a84fdb6866eae421d08c881b",
+              "status": "error",
+              "usedExternalLookup": false,
+              "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
+              "errorKind": "truncated",
+              "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
+              "stopReason": "MAX_TOKENS"
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            },
+            {
+              "block": "shamela-616161:p1:3",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nTranslation failed\n\nGemini API error: Request contains an invalid argument.\n\nRetry"
+            },
+            {
+              "block": "shamela-616161:p2:4",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nFrom Abū Hurayra, who said:\n\nḤadīth\nriyadussalihin:1\n\n«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»\n\nTranslation unavailable\n\nNo verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+            },
+            {
+              "block": "shamela-616161:p3:9",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nThe answer was cut off\n\nThe answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.\n\nFinish reason: MAX_TOKENS\n\nRetry\nWhat the model did return — kept so this response is not wasted\n[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر"
+            }
+          ]
+        },
+        {
+          "id": "lecture-retry",
+          "through": "block 4's Retry: asked again, answered; the complete row replaces the failed one, which held nothing paid for",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الرابعة:\n[2] نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n\nشرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo0021cc8",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p2:4",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p2:4",
+              "endOffset": 86,
+              "sourceText": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "عن أبي هريرة رضي الله عنه قال: ",
+                  "english": "From Abū Hurayra, who said:",
+                  "source": "model"
+                },
+                {
+                  "type": "hadith",
+                  "arabic": "«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»",
+                  "english": "",
+                  "reference": "riyadussalihin:1",
+                  "note": "No verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "9f4340274af9fac731fc1c4cd8316147a86d162fe07b1ff70e29acaba99c4909",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 700,
+                "outputTokens": 90,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo00496c",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p3:9",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p3:9",
+              "endOffset": 48,
+              "sourceText": "الفقرة العاشرة: نص للتجربة يقطع جوابه قبل تمامه.",
+              "segments": [],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "953cc016a1281b77f70c737fe065a6aaa6ab9ae2a84fdb6866eae421d08c881b",
+              "status": "error",
+              "usedExternalLookup": false,
+              "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
+              "errorKind": "truncated",
+              "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
+              "stopReason": "MAX_TOKENS"
+            },
+            {
+              "id": "card_mwkgq3mo005ihv",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:3",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:3",
+              "endOffset": 60,
+              "sourceText": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
+                  "english": "Lecture: the fourth paragraph, on a retry",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "29a9295b1001951e7db6882b337bfb2829e23a7457ee289ce59bd96f026b3be3",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            },
+            {
+              "block": "shamela-616161:p1:3",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the fourth paragraph, on a retry"
+            },
+            {
+              "block": "shamela-616161:p2:4",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nFrom Abū Hurayra, who said:\n\nḤadīth\nriyadussalihin:1\n\n«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»\n\nTranslation unavailable\n\nNo verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+            },
+            {
+              "block": "shamela-616161:p3:9",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nThe answer was cut off\n\nThe answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.\n\nFinish reason: MAX_TOKENS\n\nRetry\nWhat the model did return — kept so this response is not wasted\n[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر"
+            }
+          ]
+        },
+        {
+          "id": "lecture-busy",
+          "through": "block 3 tapped, Flash Lite 3.5 answering 503 three times (its two retries): Flash 3.8 answers, and the paragraph says so",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الثالثة:\n[2] وفيه بيان لما سبق من القول،\n[3] وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الثالثة:\n[2] وفيه بيان لما سبق من القول،\n[3] وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الثالثة:\n[2] وفيه بيان لما سبق من القول،\n[3] وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<context_before>\nThe passage that comes immediately before the target. Provided only so\nyou can resolve pronouns and follow the argument. DO NOT TRANSLATE IT.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n</context_before>\n\n<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الفقرة الثالثة:\n[2] وفيه بيان لما سبق من القول،\n[3] وليس من كتاب حقيقي.\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [],
+          "quick": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:0",
+              "endOffset": 62,
+              "sourceText": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the first paragraph, quickly",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "875efd5118782df0bbea970407ccd0ff42dcb50cd5f59852e168f50f4dd054e4",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo0021cc8",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p2:4",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p2:4",
+              "endOffset": 86,
+              "sourceText": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "عن أبي هريرة رضي الله عنه قال: ",
+                  "english": "From Abū Hurayra, who said:",
+                  "source": "model"
+                },
+                {
+                  "type": "hadith",
+                  "arabic": "«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»",
+                  "english": "",
+                  "reference": "riyadussalihin:1",
+                  "note": "No verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "9f4340274af9fac731fc1c4cd8316147a86d162fe07b1ff70e29acaba99c4909",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 700,
+                "outputTokens": 90,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo00496c",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p3:9",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p3:9",
+              "endOffset": 48,
+              "sourceText": "الفقرة العاشرة: نص للتجربة يقطع جوابه قبل تمامه.",
+              "segments": [],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "953cc016a1281b77f70c737fe065a6aaa6ab9ae2a84fdb6866eae421d08c881b",
+              "status": "error",
+              "usedExternalLookup": false,
+              "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
+              "errorKind": "truncated",
+              "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
+              "stopReason": "MAX_TOKENS"
+            },
+            {
+              "id": "card_mwkgq3mo005ihv",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:3",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:3",
+              "endOffset": 60,
+              "sourceText": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
+                  "english": "Lecture: the fourth paragraph, on a retry",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "29a9295b1001951e7db6882b337bfb2829e23a7457ee289ce59bd96f026b3be3",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            },
+            {
+              "id": "card_mwkgq3mo006jmg",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:2",
+              "startOffset": 0,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 63,
+              "sourceText": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
+                  "english": "Lecture: the third paragraph, from the next model",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.8-flash",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "85d02e66e997b0e63fca88c1b460e0ab560d29edd7f04c4904859f024d9f6323",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "fallback": {
+                "fromProviderId": "gemini",
+                "fromModel": "gemini-3.5-flash-lite",
+                "note": "Flash Lite 3.5 was busy, so Flash 3.8 answered."
+              },
+              "usage": {
+                "inputTokens": 610,
+                "outputTokens": 80,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "panel": [],
+            "rail": null
+          },
+          "inline": [
+            {
+              "block": "shamela-616161:p1:0",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+            },
+            {
+              "block": "shamela-616161:p1:2",
+              "text": "Quick translation\nGemini · Flash 3.8\nfree tier\nFlash Lite 3.5 was busy, so Flash 3.8 answered.\n\nLecture: the third paragraph, from the next model"
+            },
+            {
+              "block": "shamela-616161:p1:3",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the fourth paragraph, on a retry"
+            },
+            {
+              "block": "shamela-616161:p2:4",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nFrom Abū Hurayra, who said:\n\nḤadīth\nriyadussalihin:1\n\n«هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي»\n\nTranslation unavailable\n\nNo verified English translation was retrieved from sunnah.com, so none is shown. A model-generated translation is deliberately not substituted."
+            },
+            {
+              "block": "shamela-616161:p3:9",
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nThe answer was cut off\n\nThe answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.\n\nFinish reason: MAX_TOKENS\n\nRetry\nWhat the model did return — kept so this response is not wasted\n[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Lecture mode, no Gemini key",
+      "scenarios": [
+        {
+          "id": "lecture-no-key",
+          "through": "Lecture mode, no Gemini key: block 1 tapped → the notice says Lecture mode translates on Gemini; no request",
+          "requests": [],
+          "states": [],
+          "cards": [],
+          "quick": [],
+          "screen": {
+            "bars": [
+              "No translation key yet. Gemini's is free, needs no payment method, and takes about two minutes.\nAdd a key",
+              "Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.\nDismiss"
+            ],
+            "session": null,
+            "panel": [],
+            "rail": null
+          },
+          "inline": []
+        }
+      ]
     }
   ]
 }

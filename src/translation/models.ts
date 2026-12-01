@@ -237,6 +237,17 @@ export const GEMINI_MODELS: ModelOption[] = [
 /** The owner's choice: the one that works on the owner's key (2026-11-26). */
 export const GEMINI_DEFAULT_MODEL = GEMINI_3_5_FLASH_LITE;
 
+/**
+ * Lecture mode's quick translation of a tapped paragraph: always Gemini, on
+ * its default model, whatever the active profile's provider (the owner's
+ * spec, 2026-12-01: "Gemini Flash-Lite (the default from models.ts)"). A
+ * quick translation is the card pipeline on a cheaper model, not a weaker
+ * rule: the profile's prompt and glossary, the fallback chain and the
+ * cross-provider switch all apply (ui/reader/useQuickTranslations.ts).
+ */
+export const QUICK_TRANSLATION_PROVIDER = 'gemini' as const;
+export const QUICK_TRANSLATION_MODEL = GEMINI_DEFAULT_MODEL;
+
 /** Labels for Gemini models no longer offered, so their cards still name them. */
 export const SUPERSEDED_GEMINI_MODELS: ModelOption[] = [
   { id: GEMINI_3_7_FLASH, label: 'Flash 3.7', note: 'No longer offered' },

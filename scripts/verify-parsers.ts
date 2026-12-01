@@ -7442,6 +7442,25 @@ console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode
   check('  outside the text, no word', [wordAt(text, -1), wordAt(text, text.length)], [null, null]);
 }
 
+// ------------------------------------------------------- lecture mode: the quick key
+
+console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini Flash-Lite (D2, D8)');
+{
+  const { quickCacheKeyFor, paragraphAnchor } = await import('../src/ui/reader/translationSteps');
+  const { cacheKeyFor } = await import('../src/translation/prompt');
+  const { QUICK_TRANSLATION_PROVIDER, QUICK_TRANSLATION_MODEL, GEMINI_DEFAULT_MODEL, CLAUDE_HAIKU_5_5 } = await import('../src/translation/models');
+  const block = { id: 'shamela-1:p3:12', text: 'هذا نص تجريبي لفحص المفتاح، وليس من كتاب حقيقي.' };
+  const profile = { id: 'profile-study-circle', version: 4 };
+  check('the quick model is Gemini on its default model (the owner\'s spec)', [QUICK_TRANSLATION_PROVIDER, QUICK_TRANSLATION_MODEL], ['gemini', GEMINI_DEFAULT_MODEL]);
+  check('  the anchor is the whole paragraph', paragraphAnchor(block), { startBlockId: block.id, startOffset: 0, endBlockId: block.id, endOffset: block.text.length, sourceText: block.text });
+  const card = (providerId: 'gemini' | 'anthropic', model: string, glossaryHash = 'g1') =>
+    cacheKeyFor({ startBlockId: block.id, startOffset: 0, endBlockId: block.id, endOffset: block.text.length, profileId: profile.id, profileVersion: profile.version, glossaryHash, providerId, model });
+  check('  its key is the key a card of the paragraph has on that model (served for nothing, kept as a card)', quickCacheKeyFor(block, profile, 'g1'), card('gemini', GEMINI_DEFAULT_MODEL));
+  check('  and not a Claude card\'s, nor one made under another glossary or profile version',
+    [quickCacheKeyFor(block, profile, 'g1') === card('anthropic', CLAUDE_HAIKU_5_5), quickCacheKeyFor(block, profile, 'g2') === card('gemini', GEMINI_DEFAULT_MODEL), quickCacheKeyFor(block, { ...profile, version: 5 }, 'g1') === card('gemini', GEMINI_DEFAULT_MODEL)],
+    [false, false, false]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

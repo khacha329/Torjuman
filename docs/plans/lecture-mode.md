@@ -170,14 +170,19 @@ touched and no new directory appears (trap 1's workflow list unchanged).
    `user-select` off for blocks and their entities (`index.css`, after
    :171), so no selection and no handles can start; `onMarginTap/Hold` are
    passed undefined (marks still render), and the rail is not rendered. A
-   paragraph tap (not on an entity, not on a card marker) toggles its inline
-   translation after `LECTURE_TAP_DELAY_MS = 300`; a second click on the same
-   block within it cancels the toggle, so a double-tap never toggles. Entity
-   taps still open their sheets. Double-tap in Lecture finds the word under
-   the point with `wordAtPoint(blocks, x, y)` in `selection.ts` (beside
-   `offsetWithin`, :37): `document.caretRangeFromPoint`, and where that gives
-   no text node inside the block, a walk of the block's text nodes testing
-   character ranges' rects; then `lookUpWord` as today.
+   paragraph tap (`onParagraphTap`: not on an entity, not on a card marker)
+   toggles its inline translation after `LECTURE_TAP_DELAY_MS = 300`; a second
+   click on the same block within it cancels the toggle, so a double-tap never
+   toggles. Entity taps still open their sheets, through the same wait in
+   Lecture (as built: without it a double-tap on a verse opened its sheet
+   twice under the dictionary, the step 4 review). Double-tap in Lecture finds
+   the word under the point with `wordAtPoint(blocks, x, y)` in `selection.ts`:
+   as built, a walk of the block's text nodes measuring character ranges'
+   rects only — no `caretRangeFromPoint`, whose answer under `user-select:
+   none` was not measured — taking the character within the point's width and
+   half a line of it whose box is vertically nearest (the gap between lines,
+   overlapping tall-font boxes; the step 4 review); then `lookUpWord` as
+   today.
 6. **Inline view under the paragraph.** `QuickTranslationView.tsx` renders
    inside `BlockRow`'s row div, after the `<p>` and outside it (so its text is
    never part of a block offset), without `content-visibility`. It uses

@@ -926,8 +926,14 @@ async function readMarkUnderSheet(page) {
   );
 }
 
-/** Double-tap a word: the dictionary sheet opens and the selection is gone. */
-async function doubleTap(page) {
+/**
+ * Double-tap a word: the dictionary sheet opens and the selection is gone.
+ * With `exact`, also that it opened on the tapped word: its root ع م ل, the
+ * dictionary's one entry, matched directly, not by the full-text fallback.
+ * Lecture mode asks this, since there the word comes from the tap's position
+ * (`wordAtPoint`), not from a native selection (the step 4 review).
+ */
+async function doubleTap(page, { exact = false } = {}) {
   const point = await page.evaluate(({ id, word }) => {
     const element = document.querySelector(`[data-block-id="${id}"]`);
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -948,6 +954,10 @@ async function doubleTap(page) {
   const opened = await sheet.waitFor({ timeout: 5000 }).then(() => true, () => false);
   const heading = opened ? (await sheet.locator('[lang="ar"]').first().innerText()).trim() : null;
   check('double-tap on a word opens the dictionary sheet', opened, `heading ${JSON.stringify(heading)}`);
+  if (exact) {
+    const viaFullText = opened && (await sheet.getByText('No root matched directly').count()) > 0;
+    check('  on the tapped word: its root, matched directly', heading === 'ع م ل' && !viaFullText, `heading ${JSON.stringify(heading)}, full-text ${viaFullText}`);
+  }
   await settle(page, 300);
   const selection = await page.evaluate(() => ({
     collapsed: window.getSelection()?.isCollapsed ?? true,
@@ -1014,8 +1024,23 @@ async function lectureGestures(page) {
     `${JSON.stringify(left)}, user-select ${studySelect} → ${lectureSelect}`,
   );
 
-  await doubleTap(page);
+  // The triple-click above is a double-tap and then a tap, and that tap has
+  // opened block 0, which with no key here put up the notice. Dismissed, so
+  // what follows sees only the double-tap.
+  await settle(page, 500);
+  const dismiss = page.getByRole('button', { name: 'Dismiss' });
+  if (await dismiss.count()) await dismiss.first().click();
+  await doubleTap(page, { exact: true });
   await page.keyboard.press('Escape');
+  // The double-tap's two clicks must not also open (and close) the
+  // paragraph's quick translation: with no key here, opening it would put up
+  // the "translates on Gemini" notice (lectureTap.ts).
+  await settle(page, 500);
+  const opened = await page.evaluate(() => ({
+    inline: document.querySelectorAll('[data-quick-translation]').length,
+    notice: document.body.innerText.includes('Lecture mode translates on Gemini'),
+  }));
+  check('  and the double-tap neither opened the paragraph nor asked for a translation', opened.inline === 0 && !opened.notice, JSON.stringify(opened));
 
   await page.reload();
   await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
@@ -1033,6 +1058,82 @@ async function lectureGestures(page) {
     // number of rows is mounted (205 and 206 in portrait).
     (await studyButton.getAttribute('aria-pressed')) === 'true' && after === null && (await marginTargets()) > 0,
     `stored ${JSON.stringify(after)}, margin targets ${await marginTargets()}`,
+  );
+}
+
+/** The paragraph Lecture mode's inline scenario opens. */
+const QUICK_BLOCK = 2;
+/** Long, so the open translation makes its row much taller (synthetic). */
+const QUICK_ENGLISH = `Paragraph ${QUICK_BLOCK} in quick translation: ${'a synthetic sentence written for check R, not from a real book. '.repeat(8)}`;
+
+/**
+ * Lecture mode's inline quick translation and the virtualizer (trap 7; the
+ * plan's step 5). A Gemini key and Lecture are set, and Gemini's host is
+ * answered with one canned translation. A tap on a paragraph opens it under
+ * the paragraph after the tap's wait; its row is measured again (taller by
+ * the translation, the rows below moved, still edge to edge); a jump to a
+ * page far below lands on its block, and back at the top the paragraph is
+ * still open, its row still edge to edge with the next.
+ */
+async function lectureInline(page) {
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    const text = JSON.stringify([{ type: 'prose', arabic: textOf(QUICK_BLOCK), english: QUICK_ENGLISH }]);
+    const payload = { candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 200, totalTokenCount: 800 } };
+    return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(payload)}\r\n\r\n` });
+  });
+  await page.evaluate((book) => {
+    localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-r-check-not-a-real-key');
+    localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'lecture');
+  }, BOOK);
+  await page.reload();
+  await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+  await settle(page);
+
+  const rowHeight = () => page.locator(`[data-index="${QUICK_BLOCK}"]`).evaluate((element) => element.getBoundingClientRect().height);
+  const before = await rowHeight();
+  const point = await page.evaluate((id) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    walker.nextNode();
+    const range = document.createRange();
+    range.setStart(walker.currentNode, 3);
+    range.setEnd(walker.currentNode, 4);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }, blockId(QUICK_BLOCK));
+  await page.touchscreen.tap(point.x, point.y);
+  const under = page.locator(`[data-quick-translation="${blockId(QUICK_BLOCK)}"]`);
+  const shown = await under.getByText('a synthetic sentence written for check R').first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  await settle(page, 600);
+  const after = await rowHeight();
+  const inline = shown ? await under.evaluate((element) => element.getBoundingClientRect().height) : 0;
+  check(
+    'Lecture mode: a tapped paragraph shows its quick translation under it, and its row is measured again',
+    shown && after - before > 100 && Math.abs(after - before - inline) < 40,
+    `row ${Math.round(before)} → ${Math.round(after)} px, the translation ${Math.round(inline)} px`,
+  );
+  const joined = await contiguity(page);
+  check('  the rows on screen still sit edge to edge', joined.worst <= 1.5, JSON.stringify(joined));
+
+  await jumpToPrinted(page, 20);
+  // Measured as the app counts the block at the top (BlockList: a block
+  // showing less than 2 px below the header is not on screen), not with
+  // topBlock's exact edge: the open translation's row is 694.375 px high, and
+  // the landing came out 0.16 px below the header in landscape and 0.38 px
+  // above it in portrait, so topBlock named the block before in one of them.
+  const edge = await page.evaluate((id) => {
+    const row = document.querySelector(`[data-block-id="${id}"]`)?.parentElement?.parentElement;
+    return row ? row.getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom : null;
+  }, blockId(firstBlockOfPage(20)));
+  check('  a jump to a page far below lands on its block, at the header', edge !== null && Math.abs(edge) < 2, `block ${firstBlockOfPage(20)}'s row ${edge === null ? 'not mounted' : `${edge.toFixed(2)} px from the header`}`);
+
+  await jumpToPrinted(page, 1);
+  const still = await under.count();
+  const joinedAgain = await contiguity(page);
+  check(
+    '  and back at the top the paragraph is still open, the rows edge to edge',
+    still === 1 && joinedAgain.worst <= 1.5,
+    `open ${still}, ${JSON.stringify(joinedAgain)}`,
   );
 }
 
@@ -1169,6 +1270,7 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_LANDSCAPE));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Lecture mode: no selection, no marking, double-tap still looks up', lectureGestures);
+  await scenario(browser, base, profile, 'Lecture mode: an open quick translation is measured, and jumps still land', lectureInline);
 
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
@@ -2035,6 +2137,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_PORTRAIT));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Lecture mode: no selection, no marking, double-tap still looks up', lectureGestures);
+  await scenario(browser, base, profile, 'Lecture mode: an open quick translation is measured, and jumps still land', lectureInline);
 }
 
 const ONLY = process.env.VERIFY_ONLY ?? '';

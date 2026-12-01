@@ -11,7 +11,8 @@ import { sha256 } from '../../lib/hash';
 import { knownReferencesIn, versesInSelection } from '../../quran/entityService';
 import { TranslationError, type TranslationRequest } from '../../translation/TranslationProvider';
 import type { FallbackOutcome } from '../../translation/providers/fallback';
-import { TRANSLITERATION_INSTRUCTION } from '../../translation/prompt';
+import { TRANSLITERATION_INSTRUCTION, cacheKeyFor } from '../../translation/prompt';
+import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
 import { applyGlossary } from '../../translation/glossaryPass';
 import { blocksInRange, contextAround, type SelectionAnchor } from './selection';
 import { hadithJsonCollection } from '../../retrieval/hadithJson';
@@ -31,6 +32,44 @@ import type { KnownHadith } from '../../retrieval/enrich';
 // restructure Phase 5 steps 5i1, 5i2 and 5i3
 // (docs/refactor/plans/phase5-big-ui-files.md, Design §7 and the amendment
 // to Q12).
+
+/**
+ * The anchor of a whole paragraph, as Translate all anchors each block:
+ * Lecture mode's quick translation of a tapped paragraph.
+ */
+export function paragraphAnchor(block: Pick<Block, 'id' | 'text'>) {
+  return {
+    startBlockId: block.id,
+    startOffset: 0,
+    endBlockId: block.id,
+    endOffset: block.text.length,
+    sourceText: block.text,
+  };
+}
+
+/**
+ * A quick translation's cache key: `cacheKeyFor` unchanged, over the whole
+ * paragraph, the active profile and the glossary, with the quick provider and
+ * model in place of the profile's — the way "Retranslate with…" keys a card on
+ * another model (docs/plans/lecture-mode.md, D2). So a card of the same
+ * paragraph made on the same model has the same key (D8), and a kept quick
+ * row is a card `isStale` does not call stale.
+ */
+export function quickCacheKeyFor(
+  block: Pick<Block, 'id' | 'text'>,
+  profile: Pick<TranslationProfile, 'id' | 'version'>,
+  glossaryHash: string,
+): string {
+  const { sourceText: _text, ...anchor } = paragraphAnchor(block);
+  return cacheKeyFor({
+    ...anchor,
+    profileId: profile.id,
+    profileVersion: profile.version,
+    glossaryHash,
+    providerId: QUICK_TRANSLATION_PROVIDER,
+    model: QUICK_TRANSLATION_MODEL,
+  });
+}
 
 /**
  * The block ids a translation's cache key is built from.

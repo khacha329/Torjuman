@@ -857,6 +857,17 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     [cards, storage],
   );
 
+  /**
+   * A request made outside `translate` counted in the session totals: Lecture
+   * mode's quick translations (useQuickTranslations), which share this line
+   * so the session shows one cost, not two (docs/plans/lecture-mode.md, D11).
+   */
+  const countRequest = useCallback(
+    (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) =>
+      setStats((previous) => withCloudRequest(previous, providerId, result)),
+    [],
+  );
+
   const addGlossaryTerm = useCallback(
     async (arabic: string) => {
       const english = window.prompt(`English rendering for "${arabic}":`, '');
@@ -890,5 +901,6 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     setAllCollapsed,
     addGlossaryTerm,
     isStale,
+    countRequest,
   };
 }

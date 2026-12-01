@@ -64,6 +64,18 @@
 // card has the two glosses added and one flag, the screen says so under the
 // segment, and the added glosses are asserted to be the marked ones.
 //
+// Two groups for Lecture mode (docs/plans/lecture-mode.md, step 5) come last:
+// the book opened in Lecture (its localStorage entry), translate ahead 0, and
+// a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
+// tap's quick translation, closed and reopened with no request, a matn whose
+// reply gives the ḥadīth model English (shown as "Translation unavailable",
+// as on a card), an HTTP 400 and a truncated reply under the paragraph with
+// Retry, the Retry, a busy Flash Lite answered by Flash 3.8, and no Gemini
+// key. Their scenarios alone also record the quickTranslations rows
+// (`quick`) and what each open paragraph says (`inline`), so every other
+// group's record is unchanged. VERIFY_ONLY=<text> runs the groups whose name
+// holds it and compares nothing.
+//
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
 // gives back the same text, otherwise the text itself); the `cards` store's
@@ -137,6 +149,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RECORD_PATH = join(ROOT, 'docs/refactor/phase5/translate.json');
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
+const ONLY = process.env.VERIFY_ONLY ?? '';
 const outFlag = args.indexOf('--out');
 const OUT = outFlag >= 0 ? resolve(args[outFlag + 1] ?? '') : null;
 if (outFlag >= 0 && !args[outFlag + 1]) {
@@ -575,6 +588,61 @@ async function untilCards(page, label, predicate) {
   }
 }
 
+/**
+ * A measured height at Chromium's layout precision, 1/64 px. A box's height
+ * is read from its top and bottom, each a float, and a 44 px toggle came out
+ * 43.99993896484375 px when the header's Study / Lecture switch moved the card
+ * panel to another fractional place (lecture mode, step 5): below the layout
+ * unit, so not a toggle shorter than 44 px. One really 0.02 px short still
+ * reads under 44 here.
+ */
+const layoutPx = (px) => Math.round(px * 64) / 64;
+/** Lecture mode's quick rows, in id order, as IndexedDB holds them. */
+const quickRowsOf = async (page) => {
+  const { quickTranslations } = await dumpDatabase(page, ['quickTranslations']);
+  return quickTranslations.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+};
+/** Each open quick translation under its paragraph: the block and what it says. */
+async function inlineOf(page) {
+  return within(15_000, 'reading the quick translations', page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-quick-translation]')).map((element) => ({
+      block: element.getAttribute('data-quick-translation'),
+      text: element.innerText.trim(),
+    }))));
+}
+async function untilQuick(page, label, predicate) {
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    const rows = await quickRowsOf(page);
+    if (predicate(rows)) return rows;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for the quick rows: ${label}`);
+    await sleep(100);
+  }
+}
+/**
+ * A tap on a paragraph, as a finger would make it, at a point of the
+ * paragraph's own box that is not on a verse or ḥadīth (a tap there opens its
+ * sheet instead). Then the tap's wait (LECTURE_TAP_DELAY_MS, 300 ms) and a
+ * little more, so a request it starts has arrived and a toggle has rendered.
+ */
+async function tapParagraph(page, index) {
+  const element = page.locator(`[data-block-id="${blockId(index)}"]`);
+  await centre(page, element);
+  const point = await within(15_000, 'finding a point off the entities', element.evaluate((paragraph) => {
+    const box = paragraph.getBoundingClientRect();
+    for (let y = box.top + 4; y < box.bottom - 2; y += 6) {
+      for (let x = box.left + 4; x < box.right - 2; x += 10) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit === paragraph || (paragraph.contains(hit) && !hit.closest('[data-entity-id]'))) return { x, y };
+      }
+    }
+    return null;
+  }));
+  if (!point) throw new Error(`no point of block ${index} is off its entities`);
+  await page.touchscreen.tap(point.x, point.y);
+  await sleep(600);
+}
+
 /** What the screen says: the bars above the text, the panel, the session line, the rail. */
 async function screen(page) {
   return within(15_000, 'reading the screen', page.evaluate(() => {
@@ -659,7 +727,11 @@ async function centre(page, target) {
  * the key written (or not), the book opened. The model host's requests are
  * held in `pending` until a scenario answers them.
  */
-async function group(browser, base, name, { keys = ['gemini'], profile = null, settings = {}, sharh = false, quranCom = false, english = {} } = {}, run) {
+async function group(browser, base, name, { keys = ['gemini'], profile = null, settings = {}, sharh = false, quranCom = false, english = {}, local = [], quick = false } = {}, run) {
+  // VERIFY_ONLY=<text> runs just the groups whose name contains it, for
+  // trying one group while working on it. Such a run compares nothing and
+  // writes nothing (see the end of this file), so it cannot pass the gate.
+  if (ONLY && !name.includes(ONLY)) return null;
   console.log(`\n=== ${name} ===`);
   step(`${name}: opening a context`);
   const context = await within(60_000, `${name}: opening a context`, browser.newContext({
@@ -754,13 +826,17 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
         return held;
       },
       state: async (at) => { entry.states.push({ at, ...(await settledScreen(page)) }); },
+      inline: (at, shown) => { (entry.inlineStates ??= []).push({ at, shown }); },
       noRequest: (label) => noRequest(`${id}: ${label}`),
     };
     try {
       await body(ctx);
       await noRequest(`${id}: at its end`);
       entry.cards = await cardsOf(page);
+      // Lecture mode's groups only, so every other group's record is as it was.
+      if (quick) entry.quick = await quickRowsOf(page);
       entry.screen = await settledScreen(page);
+      if (quick) entry.inline = await inlineOf(page);
     } catch (error) {
       harnessFail(`${name}: ${id}`, `did not run to its end: ${String(error?.message ?? error).split('\n')[0]}`);
       entry.error = 'did not run to its end';
@@ -777,7 +853,7 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
       localStorage.setItem('shamela-reader.onboarded', '1');
       localStorage.setItem('shamela-reader.catalogOffered', '1');
       for (const [entry, value] of entries) localStorage.setItem(entry, value);
-    }, keys.map((id) => [KEYS[id].entry, KEYS[id].value])));
+    }, [...keys.map((id) => [KEYS[id].entry, KEYS[id].value]), ...local]));
     // The first boot creates the database and seeds the bundled QUL
     // resources; both are waited for (as in U), so the reload below never cuts
     // a first-boot write short.
@@ -952,6 +1028,95 @@ const threeBlockAnswer = (english) => answer([
   prose(TEXTS[2].slice(0, TEXTS[2].indexOf('،')), 'The third: an explanation of what came before'),
 ], { cached: 0 });
 const blockAnswer = (index, english, usage) => answer([prose(TEXTS[index], english)], usage);
+
+// ------------------------------------------------------------------ Lecture mode
+
+/**
+ * Lecture mode's quick translation (docs/plans/lecture-mode.md, step 5): the
+ * reader opened in Lecture (its localStorage entry), translate ahead 0 so
+ * each tap is one request. Recorded beside the usual fields: the
+ * quickTranslations rows and what each open paragraph shows under it.
+ */
+async function lectureGroup(scenario, { page }) {
+  const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+
+  await scenario('lecture-tap', 'Lecture mode: block 1 tapped → one Flash-Lite request held, the paragraph showing "Translating…"; answered: the quick translation under the paragraph, a quickTranslations row, no card', async (p) => {
+    await tapParagraph(page, 0);
+    const held = await p.request('the quick translation');
+    await p.state('while the request is held');
+    p.inline('while the request is held', await inlineOf(page));
+    await held.respond(quickReply(0, 'Lecture: the first paragraph, quickly'));
+    await untilQuick(page, 'the complete row', (rows) => rows.some((row) => row.status === 'complete'));
+  });
+
+  await scenario('lecture-collapse', 'block 1 tapped again: its quick translation closes, no request', async (p) => {
+    await tapParagraph(page, 0);
+    await p.noRequest('a tap that closes');
+  });
+
+  await scenario('lecture-reopen', 'block 1 tapped a third time: open again from the stored row, no request', async (p) => {
+    await tapParagraph(page, 0);
+    await p.noRequest('a stored row');
+  });
+
+  await scenario('lecture-scripture', 'block 5 (a matn quoting a ḥadīth) tapped, the reply giving the ḥadīth model English: the ḥadīth segment shows no model English — enrichment\'s verified text or "translation unavailable", as on a card', async (p) => {
+    await tapParagraph(page, 4);
+    const held = await p.request('the matn');
+    const at = TEXTS[4].indexOf(HADITH_QUOTE);
+    await held.respond(answer([
+      prose(TEXTS[4].slice(0, at), 'From Abū Hurayra, who said:'),
+      { type: 'hadith', arabic: HADITH_QUOTE, english: 'MODEL WORDING OF THE HADITH, never shown', reference: 'riyadussalihin:1' },
+    ], { prompt: 700, candidates: 90 }));
+    await untilQuick(page, 'the matn row', (rows) => rows.some((row) => row.startBlockId === blockId(4) && row.status === 'complete'));
+    const shown = (await inlineOf(page)).find((entry) => entry.block === blockId(4))?.text ?? '';
+    if (shown.includes('MODEL WORDING')) throw new Error('the model\'s English of the ḥadīth is shown');
+  });
+
+  await scenario('lecture-error-400', 'block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored', async (p) => {
+    await tapParagraph(page, 3);
+    const held = await p.request('the quick translation');
+    await held.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
+    await untilQuick(page, 'the failed row', (rows) => rows.some((row) => row.startBlockId === blockId(3) && row.status === 'error'));
+  });
+
+  const partial = JSON.stringify([prose(TEXTS[9], 'The tenth: a sentence whose answer is cut')]).slice(0, 40);
+  await scenario('lecture-truncated', 'block 10 tapped, answered MAX_TOKENS twice: what came back shown, the reason, Retry; the raw reply stored (a paid response is never discarded)', async (p) => {
+    await tapParagraph(page, 9);
+    for (const [i, candidates] of [2048, 4096].entries()) {
+      const held = await p.request(`request ${i + 1}`);
+      await held.respond(geminiStream([{ text: partial, finishReason: 'MAX_TOKENS', usage: { prompt: 600, candidates } }]));
+    }
+    await untilQuick(page, 'the truncated row', (rows) => rows.some((row) => row.startBlockId === blockId(9) && row.status === 'error'));
+  });
+
+  await scenario('lecture-retry', 'block 4\'s Retry: asked again, answered; the complete row replaces the failed one, which held nothing paid for', async (p) => {
+    const under = page.locator(`[data-quick-translation="${blockId(3)}"]`);
+    await centre(page, under);
+    await under.getByRole('button', { name: 'Retry' }).click();
+    const held = await p.request('the retry');
+    await held.respond(quickReply(3, 'Lecture: the fourth paragraph, on a retry'));
+    await untilQuick(page, 'the retried row', (rows) => rows.filter((row) => row.startBlockId === blockId(3)).every((row) => row.status === 'complete'));
+  });
+
+  await scenario('lecture-busy', 'block 3 tapped, Flash Lite 3.5 answering 503 three times (its two retries): Flash 3.8 answers, and the paragraph says so', async (p) => {
+    await tapParagraph(page, 2);
+    for (let i = 1; i <= 3; i++) {
+      const held = await p.request(`Flash Lite 3.5, try ${i}`);
+      await held.respond(geminiError(503, 'The model is overloaded. Please try again later.', 'UNAVAILABLE'));
+    }
+    const held = await p.request('Flash 3.8');
+    await held.respond(quickReply(2, 'Lecture: the third paragraph, from the next model'));
+    await untilQuick(page, 'the fallback row', (rows) => rows.some((row) => row.startBlockId === blockId(2) && row.status === 'complete'));
+  });
+}
+
+/** Lecture mode with no Gemini key: a notice, and nothing asked (D15). */
+async function lectureNoKeyGroup(scenario, { page }) {
+  await scenario('lecture-no-key', 'Lecture mode, no Gemini key: block 1 tapped → the notice says Lecture mode translates on Gemini; no request', async (p) => {
+    await tapParagraph(page, 0);
+    await p.noRequest('no key');
+  });
+}
 
 async function mainGroup(scenario, { page, nextLoad }) {
   let first = null;
@@ -1217,7 +1382,7 @@ async function versesGroup(scenario, { page, nextLoad }) {
     };
     await within(10_000, 'the toggle on the card', show.waitFor());
     const box = await show.boundingBox();
-    if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+    if (!box || layoutPx(box.height) < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
     await closedOn('before any tap');
     const before = await cardsOf(page);
     await p.state('closed, as the card is made');
@@ -1527,7 +1692,7 @@ function sharhGroup(provider) {
       };
       await within(10_000, 'the toggle on the card', show.waitFor());
       const box = await show.boundingBox();
-      if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+      if (!box || layoutPx(box.height) < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
       await closedOn('before any tap');
       await p.state('closed, as the card is made');
 
@@ -2191,11 +2356,30 @@ try {
     english: EXCERPT_ENGLISH,
   }, excerptGroup('anthropic')));
   groups.push(await group(browser, base, 'the verified excerpt, Gemini', { keys: ['gemini'], sharh: true, english: EXCERPT_ENGLISH }, excerptGroup('gemini')));
+  // Lecture mode (docs/plans/lecture-mode.md): last, so every group above
+  // records what it did before.
+  const LECTURE = [[`shamela-reader.reading-mode.${BOOK}`, 'lecture']];
+  groups.push(await group(browser, base, 'Lecture mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureGroup));
+  groups.push(await group(browser, base, 'Lecture mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureNoKeyGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());
   step('closing the preview server');
   await within(60_000, 'closing the preview server', own ? own.close() : Promise.resolve());
+}
+
+if (ONLY) {
+  // A filtered run: the groups that ran, their harness failures, and no
+  // record compared or written (the groups that ran go to --out, if given).
+  const ran = groups.filter(Boolean);
+  if (OUT) {
+    mkdirSync(dirname(OUT), { recursive: true });
+    writeFileSync(OUT, `${JSON.stringify(ran, null, 2)}
+`);
+  }
+  console.log(`\nVERIFY_ONLY=${JSON.stringify(ONLY)}: ${ran.length} group(s) ran; nothing compared or written.`);
+  for (const failure of harnessFailures) console.log(`  FAIL ${failure}`);
+  process.exit(harnessFailures.length > 0 || ran.length === 0 ? 1 : 0);
 }
 
 const scenarios = groups.flatMap((entry) => entry.scenarios);

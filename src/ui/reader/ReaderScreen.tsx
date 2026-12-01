@@ -41,6 +41,8 @@ import {
   type SelectionPeek,
 } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
+import { useQuickTranslations } from './useQuickTranslations';
+import { useSingleTap } from './lectureTap';
 import { useDebounced } from './useAnimatedList';
 import { useTranslator } from './useTranslator';
 import {
@@ -186,6 +188,15 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const explanations = useExplanations(bookId, blocks);
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
+  // Lecture mode's quick translations, counted in the translator's session
+  // totals (docs/plans/lecture-mode.md).
+  const quick = useQuickTranslations({
+    bookId,
+    blocks,
+    entities,
+    countRequest: translator.countRequest,
+  });
+  const singleTap = useSingleTap();
 
   /**
    * A batch that has been costed but not started.
@@ -456,6 +467,8 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const setReadingMode = useCallback(
     (mode: ReadingMode) => {
       if (mode === 'lecture') {
+        // The margin menu too: marking is off in Lecture.
+        setMarginMenu(null);
         window.getSelection()?.removeAllRanges();
         setSelection({
           active: false,
@@ -696,6 +709,18 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         </p>
       )}
 
+      {lecture && quick.notice && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          {quick.notice}
+          <button
+            onClick={() => quick.setNotice(null)}
+            className="ml-auto rounded px-1.5 hover:bg-rule"
+          >
+            Dismiss
+          </button>
+        </p>
+      )}
+
       {translator.notice && (
         <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
           {translator.notice}
@@ -743,23 +768,36 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               markers={markers}
               entitiesByBlock={entitiesByBlock}
               onEntityTap={(entity, anchorElement) => {
-                // A name opens the biographical lookup rather than the
-                // verse/ḥadīth sheet — both kinds of it. `label` is the name as
-                // the book printed it; `reference` is its folded form.
-                //
-                // The selection passed is the printed form deliberately: the
-                // lookup re-folds it, and the sheet's header shows the reader
-                // the words they actually tapped rather than a normalised
-                // string they never wrote.
-                if (entity.type === 'narrator' || entity.type === 'person') {
-                  setBiography({
-                    selection: entity.label ?? entity.reference,
-                    anchor: anchorElement,
-                  });
-                  return;
-                }
-                setEntitySheet({ entity, anchor: anchorElement });
+                // In Lecture a tap waits to be sure it is not half of a
+                // double-tap, which opens the dictionary instead (lectureTap.ts).
+                const openEntity = () => {
+                  // A name opens the biographical lookup rather than the
+                  // verse/ḥadīth sheet — both kinds of it. `label` is the name as
+                  // the book printed it; `reference` is its folded form.
+                  //
+                  // The selection passed is the printed form deliberately: the
+                  // lookup re-folds it, and the sheet's header shows the reader
+                  // the words they actually tapped rather than a normalised
+                  // string they never wrote.
+                  if (entity.type === 'narrator' || entity.type === 'person') {
+                    setBiography({
+                      selection: entity.label ?? entity.reference,
+                      anchor: anchorElement,
+                    });
+                    return;
+                  }
+                  setEntitySheet({ entity, anchor: anchorElement });
+                };
+                if (lecture) singleTap(`entity:${entity.id}`, openEntity);
+                else openEntity();
               }}
+              // Lecture mode: a tap on a paragraph opens or closes its quick
+              // translation, once it is sure not to be half of a double-tap.
+              onParagraphTap={
+                lecture ? (block) => singleTap(`block:${block.id}`, () => quick.toggle(block)) : undefined
+              }
+              quickByBlock={lecture ? quick.inline : undefined}
+              onQuickRetry={(row) => void quick.retry(row)}
               marksByBlock={marks.byBlock}
               // The author's marks still render in the margin; the margin just
               // stops being a control. Undefined rather than a no-op so the
