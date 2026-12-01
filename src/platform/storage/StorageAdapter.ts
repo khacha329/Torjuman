@@ -156,6 +156,11 @@ export interface StorageAdapter {
   listBooks(): Promise<Book[]>;
   deleteBook(id: string): Promise<void>;
   /**
+   * Remove every staged row an unfinished import left (FOUND_ISSUES 77): run
+   * at boot. `deleteBook` also removes the book's own staged copy.
+   */
+  deleteStagedImports(): Promise<void>;
+  /**
    * Make a staged import (`stagedId(book.id)`) the book, in one transaction:
    * the book's old text and everything derived from it go — table of
    * contents, pages, blocks, entities, dictionary and biography entries, its
@@ -165,7 +170,17 @@ export interface StorageAdapter {
    * touched. All of it happens, or none: a failure leaves the book as it was
    * and the staged rows where they were.
    */
-  adoptStagedBook(book: Book, crawlState: CrawlState): Promise<void>;
+  adoptStagedBook(
+    book: Book,
+    crawlState: CrawlState,
+    /**
+     * The contents entries, pages and blocks the import read. When given,
+     * the staged rows moved must number exactly these, or nothing is
+     * committed and it throws: staged rows can be removed while an import
+     * runs (FOUND_ISSUES 77).
+     */
+    expected?: { toc: number; pages: number; blocks: number },
+  ): Promise<void>;
 
   // Table of contents
   putTocNodes(nodes: TocNode[]): Promise<void>;

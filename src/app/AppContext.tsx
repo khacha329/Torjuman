@@ -185,6 +185,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         } catch {
           // Not supported, or refused. Nothing to do but carry on.
         }
+        // What an import left unfinished (FOUND_ISSUES 77), before anything
+        // can start a new one. Usually nothing, at the cost of three empty
+        // index reads; a failure here must not keep the app closed.
+        try {
+          await services.storage.deleteStagedImports();
+        } catch {
+          // Left for the next boot, or for that book's next import.
+        }
         await loadAll();
         if (!cancelled) setReady(true);
 

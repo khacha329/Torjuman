@@ -51,6 +51,7 @@ import {
   countPages,
   deleteBlocksForPage,
   deleteBook,
+  deleteStagedImports,
   getBlock,
   getBook,
   getCrawlState,
@@ -198,8 +199,16 @@ export class IdbStorageAdapter implements StorageAdapter {
     return deleteBook(this.lazyHandle, this.searchIndex, id);
   }
 
-  async adoptStagedBook(book: Book, crawlState: CrawlState): Promise<void> {
-    return adoptStagedBook(this.lazyHandle, this.searchIndex, book, crawlState);
+  async deleteStagedImports(): Promise<void> {
+    await deleteStagedImports(this.lazyHandle);
+  }
+
+  async adoptStagedBook(
+    book: Book,
+    crawlState: CrawlState,
+    expected?: { toc: number; pages: number; blocks: number },
+  ): Promise<void> {
+    return adoptStagedBook(this.lazyHandle, this.searchIndex, book, crawlState, expected);
   }
 
   // ------------------------------------------------------------------ toc

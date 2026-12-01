@@ -283,7 +283,8 @@ export async function importBookFile(
           bookId = header.book.id;
           staging = stagedId(bookId);
           // An import that never finished (the tab closed, the tablet slept)
-          // leaves its staged rows behind; they go before this one starts.
+          // leaves its staged rows behind; they go before this one starts, as
+          // they do at boot and with Library → Remove (FOUND_ISSUES 77).
           await storage.deleteBook(staging);
           await storage.putTocNodes(
             header.toc.map((node) => ({ ...node, id: stagedId(node.id), bookId: staging })),
@@ -360,13 +361,18 @@ export async function importBookFile(
       fetchedPages: pageCount,
       importStatus: 'complete',
     };
-    await storage.adoptStagedBook(book, {
-      bookId,
-      status: 'complete',
-      nextPage: book.totalPages,
-      failedPages: [],
-      updatedAt: Date.now(),
-    });
+    await storage.adoptStagedBook(
+      book,
+      {
+        bookId,
+        status: 'complete',
+        nextPage: book.totalPages,
+        failedPages: [],
+        updatedAt: Date.now(),
+      },
+      // What was read, checked against what is stored as it is adopted.
+      { toc: header.toc.length, pages: pageCount, blocks: blockCount },
+    );
     adopted = true;
 
     onProgress({

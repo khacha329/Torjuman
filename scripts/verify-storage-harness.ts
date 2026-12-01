@@ -115,6 +115,23 @@ function page(bookId: string, pageIndex: number, extra: Row = {}): Row {
   };
 }
 
+/**
+ * What an import that never finished leaves (FOUND_ISSUES 77): a book's
+ * table of contents, a page and two blocks under staged ids, as
+ * `importBookFile` writes them before `adoptStagedBook`.
+ */
+function stagedCopy(bookId: string): Rows {
+  const staging = `staging:${bookId}`;
+  return {
+    tocNodes: [{ ...toc(bookId, 1, 'باب مرحلي', 9), id: `staging:${bookId}:toc1`, bookId: staging }],
+    pages: [{ ...page(bookId, 9), id: `staging:${bookId}:p9`, bookId: staging }],
+    blocks: [0, 1].map((order) => ({
+      ...block(bookId, 9, order, `نص مرحلي ${order}`),
+      id: `staging:${bookId}:p9:${order}`, bookId: staging, pageId: `staging:${bookId}:p9`,
+    })),
+  };
+}
+
 function toc(bookId: string, index: number, title: string, pageIndex: number): Row {
   return { id: `${bookId}:toc${index}`, bookId, parentId: null, title, pageIndex, order: index, depth: 0 };
 }
@@ -452,6 +469,7 @@ const phases: Record<string, Phase> = {
       ['getBook', 'getBook', () => s.getBook(A)],
       ['listBooks', 'listBooks', () => s.listBooks()],
       ['deleteBook', 'deleteBook', () => s.deleteBook(A)],
+      ['deleteStagedImports', 'deleteStagedImports', () => s.deleteStagedImports()],
       ['adoptStagedBook', 'adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', 'putTocNodes', () => s.putTocNodes(rows.tocNodes as never)],
       ['listTocNodes', 'listTocNodes', () => s.listTocNodes(A)],
@@ -1000,6 +1018,10 @@ const phases: Record<string, Phase> = {
       biographyEntries: [{ id: `${A}:bio1`, bookId: A, name: 'اسم', nameNormalized: 'اسم', aliases: [], pageIndex: 1 }],
       crawlStates: [{ bookId: B, status: 'paused', nextPage: 2, failedPages: [], updatedAt: T0 }],
     });
+    // Unfinished imports of A and of B (FOUND_ISSUES 77): Remove takes A's
+    // staged copy with A and leaves B's; the boot sweep then takes B's and
+    // nothing of B itself.
+    for (const rows of [stagedCopy(A), stagedCopy(B)]) await pageHelpers().put(rows);
     await record.step('countBlocks A', () => s.countBlocks(A));
     await record.step('searchBlocks A (builds the search cache)', () => s.searchBlocks(A, normalize('الطهارة'), 3));
     await record.snapshot('before deleteBook');
@@ -1010,6 +1032,31 @@ const phases: Record<string, Phase> = {
     await record.step('listNarratorShards', () => s.listNarratorShards());
     await record.step('listShareRecords (outlives its book)', () => s.listShareRecords());
     await record.step('deleteBook missing', () => s.deleteBook('shamela-999999'));
+    await record.step('staged blocks of A after deleteBook A', () => s.listBlocks(`staging:${A}`));
+    await record.step('staged blocks of B after deleteBook A', () => s.listBlocks(`staging:${B}`));
+    await record.snapshot('before deleteStagedImports');
+    await record.step('deleteStagedImports', () => s.deleteStagedImports());
+    await record.step('staged blocks of B after deleteStagedImports', () => s.listBlocks(`staging:${B}`));
+    await record.step('staged toc of B after deleteStagedImports', () => s.listTocNodes(`staging:${B}`));
+    await record.step('countBlocks B after deleteStagedImports', () => s.countBlocks(B));
+    // A staged copy short of what its import read (rows removed mid-import):
+    // adopting it is refused, and neither B nor the staged rows change. Then
+    // the same copy adopted with the counts it has.
+    await pageHelpers().put(stagedCopy(B));
+    const bookB = await s.getBook(B);
+    const crawlB = { bookId: B, status: 'complete', nextPage: 2, failedPages: [], updatedAt: T0 } as never;
+    await record.step('adoptStagedBook B, expecting 3 blocks of 2', () =>
+      s.adoptStagedBook(bookB!, crawlB, { toc: 1, pages: 1, blocks: 3 }));
+    await record.step('countBlocks B after the refused adopt', () => s.countBlocks(B));
+    await record.step('staged blocks of B after the refused adopt', () => s.listBlocks(`staging:${B}`));
+    // Short of its table of contents only, as a small book's import is
+    // before its first flush of pages and blocks.
+    await record.step('adoptStagedBook B, expecting 2 contents entries of 1', () =>
+      s.adoptStagedBook(bookB!, crawlB, { toc: 2, pages: 1, blocks: 2 }));
+    await record.step('toc of B after the refused adopt', () => s.listTocNodes(B));
+    await record.step('adoptStagedBook B, expecting what is there', () =>
+      s.adoptStagedBook(bookB!, crawlB, { toc: 1, pages: 1, blocks: 2 }));
+    await record.step('blocks of B after the adopt', () => s.listBlocks(B));
     return record.result();
   },
 
@@ -1244,6 +1291,7 @@ const phases: Record<string, Phase> = {
     const r = (name: keyof typeof rows, i = 0) => rows[name][i] as never;
     const ignored: [string, () => unknown][] = [
       ['putBook', () => s.putBook(r('books'))], ['deleteBook', () => s.deleteBook(A)],
+      ['deleteStagedImports', () => s.deleteStagedImports()],
       ['adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', () => s.putTocNodes(rows.tocNodes as never)], ['putPage', () => s.putPage(r('pages'))],
       ['putBlocks', () => s.putBlocks(rows.blocks as never)], ['deleteBlocksForPage', () => s.deleteBlocksForPage(`${A}:p1`)],

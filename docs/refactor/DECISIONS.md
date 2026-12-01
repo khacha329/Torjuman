@@ -756,8 +756,8 @@ The batch's order: stop on an issue that is something other than its entry
 says or needs the owner's decision, write it here, and carry on. Numbers are
 `FOUND_ISSUES.md` section numbers.
 
-- **77. Where an unfinished import's staged rows are cleared — not fixed,
-  waiting for this.** Reproduced as the entry says: on a copy of the
+- **77. Where an unfinished import's staged rows are cleared — answered
+  2026-12-01: both (Remove and boot); fixed.** Reproduced as the entry says: on a copy of the
   harness's profile, an import of book 9260 closed mid-way left 357 table of
   contents rows, 3,500 pages and 2,500 blocks under `staging:shamela-9260`,
   which no book lists. The entry leaves the choice to the owner. The
@@ -773,6 +773,12 @@ says or needs the owner's decision, write it here, and carry on. Numbers are
   3. Both. *Recommended*: 1 costs nothing, and 2 is the only one that
      reaches every case; a staged copy is at most one book's text.
   The whole-tablet transfer would keep copying whatever is left until then.
+  *Correction, 2026-12-01:* option 1's "always safe" and option 2's "fail
+  its count check, keeping the book as it was" were not true as written: the
+  count check counted the file's lines, not the stored rows, so a sweep or a
+  Remove mid-import would have left a partial book marked complete (measured:
+  423 of 7,423 blocks). The fix makes them true: `adoptStagedBook` now checks
+  the rows it moves and refuses a short copy (FOUND_ISSUES 77).
 - **130. Six four-word runs no longer detected — fixed; confirm the trade.**
   Rounding a run's end down to a whole word of the muṣḥaf, as the entry
   proposed, drops runs whose last book word matched only the opening of a

@@ -62,6 +62,15 @@ export async function deleteBook(
   // the loop above. A Taqrīb import's profiles belong to this book and must
   // go with it; an installed Itqan shard belongs to no book and must not.
   await deleteNarratorShard(handle, `taqrib:${id}`);
+  // And a staged copy of it that an import left unfinished — the tab closed
+  // or the tablet slept before it was adopted (FOUND_ISSUES 77). Only the
+  // text is ever staged. Not for a staged id itself, which is how an import
+  // clears its own leftovers before it starts.
+  if (!id.startsWith(STAGING_PREFIX)) {
+    for (const store of BOOK_TEXT_STORES) {
+      await purgeIndex(handle(), store, 'byBook', stagedId(id));
+    }
+  }
 
   // Share records stay, though each names its book (FOUND_ISSUES 19, the
   // owner's word, 2026-11-26). A published chapter is its own encrypted copy,
@@ -105,6 +114,30 @@ true satisfies SameUnion<
   | (typeof BOOK_WORK_STORES)[number]
 >;
 
+/**
+ * Remove every staged row, whatever book it was staging (FOUND_ISSUES 77).
+ *
+ * An import that never finished — the tab closed, the tablet slept — leaves
+ * its copy under staged ids, which no screen lists and no book row reaches;
+ * until this, only the next import of the same book removed them. The app
+ * calls this at boot, before anything can import (app/AppContext.tsx), and
+ * `deleteBook` clears one book's. The owner's choice, both (DECISIONS, fix
+ * batch 2). A second tab importing at that very moment loses its staged rows,
+ * and its import then fails where it is adopted (`adoptStagedBook` checks the
+ * rows it moves against the counts the import read), keeping its book as it
+ * was. Returns how many rows went.
+ */
+export async function deleteStagedImports(handle: () => IDBPDatabase<Schema>): Promise<number> {
+  // Every staged book id, and nothing else: '\uffff' sorts after any
+  // character a book id holds.
+  const staged = IDBKeyRange.bound(STAGING_PREFIX, `${STAGING_PREFIX}\uffff`);
+  let removed = 0;
+  for (const store of BOOK_TEXT_STORES) {
+    removed += await purgeIndex(handle(), store, 'byBook', staged);
+  }
+  return removed;
+}
+
 /** Staged rows moved per round trip: values, not keys, so fewer than a purge's. */
 const ADOPT_BATCH = 1000;
 
@@ -126,6 +159,7 @@ export async function adoptStagedBook(
   searchIndex: Map<string, SearchEntry[]>,
   book: Book,
   crawlState: CrawlState,
+  expected?: { toc: number; pages: number; blocks: number },
 ): Promise<void> {
   // Untyped for the reason purgeIndex gives: idb's generics cannot tie an
   // index to its store across a union of store names.
@@ -151,11 +185,14 @@ export async function adoptStagedBook(
     // As deleteBook does: a Taqrīb's profiles are built from its text.
     await purge('narratorProfiles', 'byShard', `taqrib:${book.id}`);
 
+    const moved: Record<string, number> = {};
     for (const store of BOOK_TEXT_STORES) {
+      moved[store] = 0;
       for (;;) {
         const rows = (await tx.objectStore(store).index('byBook').getAll(staging, ADOPT_BATCH)) as {
           id: string;
         }[];
+        moved[store] += rows.length;
         await Promise.all(
           rows.flatMap((row) => [
             tx.objectStore(store).delete(row.id),
@@ -164,6 +201,30 @@ export async function adoptStagedBook(
         );
         if (rows.length < ADOPT_BATCH) break;
       }
+    }
+    // The import's own count check counts the lines it read from the file,
+    // not the rows in the store. Staged rows removed while it ran — by
+    // another tab's boot sweep or its import of the same book, or by
+    // Library → Remove of the book mid-import (FOUND_ISSUES 77) — would
+    // otherwise be adopted as a whole book marked complete, with text
+    // missing. Checked here, inside the transaction, so a mismatch commits
+    // nothing: the old copy stays as it was.
+    // The table of contents too: it is staged first, at the header, and a
+    // small book's pages and blocks only at the end, so for most of such an
+    // import the toc is all there is to lose.
+    if (
+      expected &&
+      (moved.tocNodes !== expected.toc ||
+        moved.pages !== expected.pages ||
+        moved.blocks !== expected.blocks)
+    ) {
+      throw new Error(
+        `The imported copy changed while it was being stored: ${moved.blocks.toLocaleString()} of ` +
+          `${expected.blocks.toLocaleString()} paragraphs, ${moved.pages.toLocaleString()} of ` +
+          `${expected.pages.toLocaleString()} pages and ${moved.tocNodes.toLocaleString()} of ` +
+          `${expected.toc.toLocaleString()} contents entries were there. Nothing was changed; ` +
+          'import the file again.',
+      );
     }
 
     await Promise.all([tx.objectStore('books').put(book), tx.objectStore('crawlStates').put(crawlState)]);

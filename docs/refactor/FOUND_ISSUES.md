@@ -1597,7 +1597,7 @@ not 24 as written. The fix to 24 covers it: every import is staged, and the
 rollback removes only staged rows. Check D has no scenario with work waiting
 for a book; `import-one-block-short` (no work) is unchanged.
 
-## 77. An import that never finishes leaves its staged rows (2026-11-26, by reading; caused by the fix to 24)
+## 77. An import that never finishes leaves its staged rows (2026-11-26, by reading; caused by the fix to 24; fixed 2026-12-01)
 
 Found by the review of lane C's fix to 24. A per-book import writes its copy
 under staged ids (`stagedId`) until it is adopted. If the tab is closed or the
@@ -1617,6 +1617,41 @@ left 357 table of contents rows, 3,500 pages and 2,500 blocks under
 `staging:shamela-9260` after the app was opened again, and no book row lists
 them, as above. The choice this entry leaves to the owner (on Remove, on
 boot, or both) is set out in DECISIONS, "Questions from fix batch 2".
+
+**Fixed (2026-12-01), as the owner chose: both** (DECISIONS, fix batch 2).
+`deleteBook(id)` also removes the book's staged copy (only its text is ever
+staged; not for a staged id itself, which is how an import clears its own
+leftovers), and a new storage method, `deleteStagedImports`, removes every
+staged row by a key range over `byBook`; the app runs it at boot, after the
+database opens and before the library loads, so nothing can be importing in
+this tab yet (a failure there is ignored and left for the next boot). The
+same probe as above then found no staged rows after the app was opened again
+(before: 357, 3,500 and 2,500), and the real 9260 beside them kept its
+14,583 blocks. Check D's delete-book scenario now seeds unfinished imports
+of A and B: Remove of A takes A's staged copy and leaves B's, and the sweep
+then takes B's and nothing of B; the method is in D's before-init and
+share-adapter lists (the share adapter ignores it). D re-recorded: those
+three scenarios, nothing else.
+
+**And the import checks what it adopts (2026-12-01, found by the review of
+the fix).** The import's count check counts the lines it read from the file,
+not the rows in the store, so staged rows removed while it ran were adopted
+as a whole book marked complete. Measured with a probe on a copy of the
+harness profile, the owner's export of book 12145 (already on the device)
+being imported while a second tab opened the app: at 5d5a39f the second
+tab's boot sweep left the book with 423 of its 7,423 blocks, marked complete
+with 3,532 pages. The same hole was there before this fix, for a second tab
+importing the same book (its start clears the staged rows), and would have
+been for Library → Remove mid-import. `adoptStagedBook` now takes the counts
+the import read — contents entries, pages and blocks; the contents are
+staged first, so for a small book they are all there is until the end — and
+checks the staged rows it moves against them inside its transaction; a
+mismatch commits nothing and the import fails ("The imported copy changed
+while it was being stored…"). The same probe then: the import failed (423 of
+7,423 paragraphs, 32 of 3,532 pages and 0 of 3,528 contents entries were
+left), and the book kept its 7,423 blocks. Check D's delete-book scenario
+adds two refused adopts, one short of blocks and one short of its contents
+only (B and the staged rows unchanged), and one with the right counts.
 
 ## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
