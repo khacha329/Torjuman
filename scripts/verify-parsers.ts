@@ -6402,10 +6402,12 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     asked.length = 0;
     const sheetCached = await lookupHadith(http as never, aged(10) as never, { reference: 'bukhari:2', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: true });
     check('refresh:   and a fresh one from the cache with no request', [sheetCached.record?.english, asked.length], ['Old English', 0]);
-    // Nothing in the background: only a card or a tap calls fetchHadith.
-    expect('refresh: fetchHadith is called only by the card, the sheet (and nothing on a timer)',
-      ['enrich.ts', 'HadithSource.ts'].every((file) => readFileSync(`src/retrieval/${file}`, 'utf8').includes('fetchHadith(')) &&
-        !/setInterval|setTimeout/.test(readFileSync('src/retrieval/sunnah.ts', 'utf8')));
+    // Nothing in the background. What this can check: neither sunnah.ts nor
+    // the limiter sets a timer of its own (the limiter's pause goes through
+    // lib/delay, inside a lookup). That fetchHadith's only callers are the
+    // card and the sheet was checked by reading, not here.
+    expect('refresh: no timer in sunnah.ts or sunnahLimits.ts that could fetch in the background',
+      !/setInterval|setTimeout/.test(readFileSync('src/retrieval/sunnah.ts', 'utf8') + readFileSync('src/retrieval/sunnahLimits.ts', 'utf8')));
   }
 
   // End to end through lookupHadith, offline: the imported English comes back

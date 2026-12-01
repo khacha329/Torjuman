@@ -238,12 +238,14 @@ export async function lookupHadith(
         detail: [['reference', query.reference || '(none)']],
       });
       // Nor its Arabic: the sheet would show another ḥadīth's text over the
-      // book's. dorar's gradings stay; they were matched on the book's text.
+      // book's. dorar's gradings stay, and its one grade where it had one
+      // hit, as the merge below keeps it; they were matched on the book's
+      // text. sunnah.com's own grade goes with its English.
       checked = {
         ...record,
         arabic: query.arabicText,
         english: '',
-        grade: null,
+        grade: record.gradings?.length === 1 ? (record.gradings[0].grade ?? null) : null,
         sourceUrl: record.gradings ? 'https://dorar.net/hadith' : null,
         sourceId: record.gradings ? 'dorar' : record.sourceId,
       };

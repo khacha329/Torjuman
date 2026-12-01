@@ -10,8 +10,9 @@
 //
 //   - a second: at most 5. A sixth request in the same second waits for the
 //     oldest of the five to be a second old. That is a pause of under a
-//     second inside the same lookup, not a queue: nothing is kept for later,
-//     and a lookup that is abandoned takes its place with it.
+//     second inside the same lookup, not a queue: nothing is kept for later.
+//     A request is counted when its place is taken, so one whose sheet is
+//     closed during the pause is still sent and still counted.
 //   - a day: at most 4,500, counted in localStorage per UTC day, so a reload
 //     does not reset it. 500 under sunnah.com's 5,000 because the count is
 //     per device and the key is not: a second tablet, or the harness, spends

@@ -1115,20 +1115,27 @@ async function enrichHadith(
   // Why sunnah.com gave nothing, where the card ends without English: a
   // refused record, or the app's daily count used up (sunnahLimits.ts). The
   // second only where a key is set and a citation is one sunnah.com is asked.
+  // The cap is logged only where the card then ends without English
+  // (`noEnglish`), so the log never blames it for a card that had its
+  // English from elsewhere.
   const capped =
+    !record &&
     deps.sunnahApiKey !== '' &&
     references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection)) &&
     sunnahLimiter.capReached();
-  if (capped) {
-    recordRetrieval({
-      kind: 'hadith',
-      outcome: 'data-absent',
-      query: segment.reference ?? segment.arabic.slice(0, 80),
-      summary: 'sunnah.com was not asked: the app\'s daily count of requests is used up.',
-      detail: [['reference', segment.reference ?? '(none)']],
-    });
-  }
   const sunnahNotes = [...refused.map(sunnahRefusedNote), capped ? SUNNAH_CAP_NOTE : undefined];
+  const noEnglish = <T,>(result: T): T => {
+    if (capped) {
+      recordRetrieval({
+        kind: 'hadith',
+        outcome: 'data-absent',
+        query: segment.reference ?? segment.arabic.slice(0, 80),
+        summary: 'sunnah.com was not asked: the app\'s daily count of requests is used up.',
+        detail: [['reference', segment.reference ?? '(none)']],
+      });
+    }
+    return result;
+  };
 
   if (!record) {
     // The imported hadith-json collections, when there are any. The reference
@@ -1202,13 +1209,13 @@ async function enrichHadith(
       const keyWouldHelp =
         !deps.sunnahApiKey && references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection));
       if (short.miss.status === 'ambiguous' && short.offers?.length) {
-        return ambiguousOffer(
+        return noEnglish(ambiguousOffer(
           segment,
           [segment.note, hadithImportedMissNote(short.miss), ...sunnahNotes, keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined, overrunNote(segment.arabic)],
           short.offers,
-        );
+        ));
       }
-      return {
+      return noEnglish({
         ...segment,
         english: '',
         source: undefined,
@@ -1219,9 +1226,9 @@ async function enrichHadith(
           keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined,
           overrunNote(segment.arabic),
         ),
-      };
+      });
     }
-    return {
+    return noEnglish({
       ...segment,
       english: '',
       source: undefined,
@@ -1243,7 +1250,7 @@ async function enrichHadith(
         ...sunnahNotes,
         overrunNote(segment.arabic),
       ),
-    };
+    });
   }
 
   return {

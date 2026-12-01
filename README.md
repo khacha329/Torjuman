@@ -174,8 +174,8 @@ hold wherever its English is shown (card, sheet, on-device cut):
   the cache, is shown only if its Arabic agrees with the book's matn by the
   shingle test a hadith-json entry at a cited number passes (60% of the
   book's four-word shingles, at least two). One that does not is dropped,
-  logged in Settings → Retrieval, and the card or sheet says so; the next
-  citation is tried. A quotation under four words never agrees here: the
+  logged in Settings → Retrieval, and the next citation is tried; the card
+  (on device too) and the sheet say so where they end without English. A quotation under four words never agrees here: the
   short-quotation rule needs twenty neighbours fetched to rule out a formula.
 - **Counted.** The app sends at most 5 requests a second (a sixth waits for
   the second to pass, inside the same lookup) and 4,500 a day, counted per
