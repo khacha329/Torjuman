@@ -84,8 +84,29 @@ export interface AppSettings {
    * switch is off, Settings and the Retranslate menu do not offer it, and a
    * profile already set to on-device runs on the default cloud provider
    * (`runningProfileOf` in translation/providers/registry.ts). One general
-   * switch, not one per feature: lecture mode's tashkīl is to sit behind it
-   * too. Settings saved before it existed get it from AppContext's defaults.
+   * switch, not one per feature: Lecture mode's machine vowelling (tashkīl)
+   * sits behind it too (`machineVowelling`). Settings saved before it existed
+   * get it from AppContext's defaults.
    */
   experimentalFeatures: boolean;
+  /**
+   * How many paragraphs after the one tapped Lecture mode translates in the
+   * background, so the next ones are ready by the time the lesson reaches
+   * them (docs/plans/lecture-mode.md, Design 7). 0–5, default 2, the owner's
+   * numbers: each is a request on the free tier, and more than a few ahead
+   * spends requests on paragraphs the lesson may skip. Clamped where it is
+   * read (`aheadCount` in ui/reader/translateAhead.ts), so a stored value out
+   * of range cannot run away. Only within the chapter, never offline, never
+   * while a request is failing.
+   */
+  translateAhead: number;
+  /**
+   * Lecture mode's machine vowelling: the tapped paragraph shown again with
+   * harakāt a model added, accepted only when its letters are the
+   * paragraph's own (translation/tashkil.ts). Display only; Block.text is
+   * never changed. Off by default, and offered only while
+   * `experimentalFeatures` is on: a model's vowelling of a classical text is
+   * a guess the reader must be able to tell from the printed text.
+   */
+  machineVowelling: boolean;
 }

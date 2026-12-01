@@ -52,6 +52,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   crossProviderFallback: true,
   // Unfinished features stay hidden until the owner asks for them (2026-11-30).
   experimentalFeatures: false,
+  // Lecture mode (2026-12-01): two paragraphs ahead, the owner's default.
+  translateAhead: 2,
+  machineVowelling: false,
 };
 
 interface AppServices {
