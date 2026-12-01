@@ -174,11 +174,12 @@ export interface StorageAdapter {
     book: Book,
     crawlState: CrawlState,
     /**
-     * The pages and blocks the import read. When given, the staged rows moved
-     * must number exactly these, or nothing is committed and it throws: staged
-     * rows can be removed while an import runs (FOUND_ISSUES 77).
+     * The contents entries, pages and blocks the import read. When given,
+     * the staged rows moved must number exactly these, or nothing is
+     * committed and it throws: staged rows can be removed while an import
+     * runs (FOUND_ISSUES 77).
      */
-    expected?: { pages: number; blocks: number },
+    expected?: { toc: number; pages: number; blocks: number },
   ): Promise<void>;
 
   // Table of contents

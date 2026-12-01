@@ -1643,12 +1643,15 @@ tab's boot sweep left the book with 423 of its 7,423 blocks, marked complete
 with 3,532 pages. The same hole was there before this fix, for a second tab
 importing the same book (its start clears the staged rows), and would have
 been for Library → Remove mid-import. `adoptStagedBook` now takes the counts
-the import read and checks the staged rows it moves against them inside its
-transaction; a mismatch commits nothing and the import fails ("The imported
-copy changed while it was being stored…"). The same probe then: the import
-failed, the book kept its 7,423 blocks. Check D's delete-book scenario adds
-a refused adopt (B and the staged rows unchanged) and one with the right
-counts.
+the import read — contents entries, pages and blocks; the contents are
+staged first, so for a small book they are all there is until the end — and
+checks the staged rows it moves against them inside its transaction; a
+mismatch commits nothing and the import fails ("The imported copy changed
+while it was being stored…"). The same probe then: the import failed (423 of
+7,423 paragraphs, 32 of 3,532 pages and 0 of 3,528 contents entries were
+left), and the book kept its 7,423 blocks. Check D's delete-book scenario
+adds two refused adopts, one short of blocks and one short of its contents
+only (B and the staged rows unchanged), and one with the right counts.
 
 ## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 

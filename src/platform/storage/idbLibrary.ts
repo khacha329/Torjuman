@@ -159,7 +159,7 @@ export async function adoptStagedBook(
   searchIndex: Map<string, SearchEntry[]>,
   book: Book,
   crawlState: CrawlState,
-  expected?: { pages: number; blocks: number },
+  expected?: { toc: number; pages: number; blocks: number },
 ): Promise<void> {
   // Untyped for the reason purgeIndex gives: idb's generics cannot tie an
   // index to its store across a union of store names.
@@ -209,11 +209,21 @@ export async function adoptStagedBook(
     // otherwise be adopted as a whole book marked complete, with text
     // missing. Checked here, inside the transaction, so a mismatch commits
     // nothing: the old copy stays as it was.
-    if (expected && (moved.pages !== expected.pages || moved.blocks !== expected.blocks)) {
+    // The table of contents too: it is staged first, at the header, and a
+    // small book's pages and blocks only at the end, so for most of such an
+    // import the toc is all there is to lose.
+    if (
+      expected &&
+      (moved.tocNodes !== expected.toc ||
+        moved.pages !== expected.pages ||
+        moved.blocks !== expected.blocks)
+    ) {
       throw new Error(
         `The imported copy changed while it was being stored: ${moved.blocks.toLocaleString()} of ` +
-          `${expected.blocks.toLocaleString()} paragraphs and ${moved.pages.toLocaleString()} of ` +
-          `${expected.pages.toLocaleString()} pages were there. Nothing was changed; import the file again.`,
+          `${expected.blocks.toLocaleString()} paragraphs, ${moved.pages.toLocaleString()} of ` +
+          `${expected.pages.toLocaleString()} pages and ${moved.tocNodes.toLocaleString()} of ` +
+          `${expected.toc.toLocaleString()} contents entries were there. Nothing was changed; ` +
+          'import the file again.',
       );
     }
 

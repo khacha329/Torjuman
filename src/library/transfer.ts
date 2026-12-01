@@ -371,7 +371,7 @@ export async function importBookFile(
         updatedAt: Date.now(),
       },
       // What was read, checked against what is stored as it is adopted.
-      { pages: pageCount, blocks: blockCount },
+      { toc: header.toc.length, pages: pageCount, blocks: blockCount },
     );
     adopted = true;
 

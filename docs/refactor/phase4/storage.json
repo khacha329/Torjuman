@@ -3089,7 +3089,7 @@
         [
           "adoptStagedBook B, expecting 3 blocks of 2",
           {
-            "rejected": "Error: The imported copy changed while it was being stored: 2 of 3 paragraphs and 1 of 1 pages were there. Nothing was changed; import the file again."
+            "rejected": "Error: The imported copy changed while it was being stored: 2 of 3 paragraphs, 1 of 1 pages and 1 of 1 contents entries were there. Nothing was changed; import the file again."
           }
         ],
         ["countBlocks B after the refused adopt",{"value":1}],
@@ -3099,6 +3099,21 @@
             "value": [
               {"id":"staging:shamela-990002:p9:0","bookId":"staging:shamela-990002","pageId":"staging:shamela-990002:p9","order":0,"type":"body","text":"نص مرحلي 0","normalized":"نص مرحلي 0","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
               {"id":"staging:shamela-990002:p9:1","bookId":"staging:shamela-990002","pageId":"staging:shamela-990002:p9","order":1,"type":"body","text":"نص مرحلي 1","normalized":"نص مرحلي 1","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+            ]
+          }
+        ],
+        [
+          "adoptStagedBook B, expecting 2 contents entries of 1",
+          {
+            "rejected": "Error: The imported copy changed while it was being stored: 2 of 2 paragraphs, 1 of 1 pages and 1 of 2 contents entries were there. Nothing was changed; import the file again."
+          }
+        ],
+        [
+          "toc of B after the refused adopt",
+          {
+            "value": [
+              {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0},
+              {"id":"shamela-990002:toc1","bookId":"shamela-990002","parentId":null,"title":"باب آخر","pageIndex":1,"order":1,"depth":0}
             ]
           }
         ],

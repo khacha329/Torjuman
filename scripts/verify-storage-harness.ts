@@ -1046,11 +1046,16 @@ const phases: Record<string, Phase> = {
     const bookB = await s.getBook(B);
     const crawlB = { bookId: B, status: 'complete', nextPage: 2, failedPages: [], updatedAt: T0 } as never;
     await record.step('adoptStagedBook B, expecting 3 blocks of 2', () =>
-      s.adoptStagedBook(bookB!, crawlB, { pages: 1, blocks: 3 }));
+      s.adoptStagedBook(bookB!, crawlB, { toc: 1, pages: 1, blocks: 3 }));
     await record.step('countBlocks B after the refused adopt', () => s.countBlocks(B));
     await record.step('staged blocks of B after the refused adopt', () => s.listBlocks(`staging:${B}`));
+    // Short of its table of contents only, as a small book's import is
+    // before its first flush of pages and blocks.
+    await record.step('adoptStagedBook B, expecting 2 contents entries of 1', () =>
+      s.adoptStagedBook(bookB!, crawlB, { toc: 2, pages: 1, blocks: 2 }));
+    await record.step('toc of B after the refused adopt', () => s.listTocNodes(B));
     await record.step('adoptStagedBook B, expecting what is there', () =>
-      s.adoptStagedBook(bookB!, crawlB, { pages: 1, blocks: 2 }));
+      s.adoptStagedBook(bookB!, crawlB, { toc: 1, pages: 1, blocks: 2 }));
     await record.step('blocks of B after the adopt', () => s.listBlocks(B));
     return record.result();
   },
