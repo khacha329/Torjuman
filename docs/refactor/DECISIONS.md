@@ -917,7 +917,9 @@ Decided by the implementing session, within that, so the owner can object:
    without the route answers 404 "No route for …": read as "the deployed
    proxy has no /turath-api route yet", not as "turath does not have this
    book", and not kept for the session. Its origin refusal (403) and its
-   "could not reach" (502) are said to be the proxy's.
+   "could not reach" (502, its own 25 s upstream timeout included) are said
+   to be the proxy's; that 502 hands over to the next source at once rather
+   than taking a 5xx's one retry, since turath never answered it.
 10. **The printed-citation notes** now name the sources asked ("No page with
    that volume and page number in your books or turath.io"), and "nothing was
    found" names only the sources searched, since Shamela is often not asked.
