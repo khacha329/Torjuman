@@ -3,6 +3,7 @@ import { beginActivity } from '../../services/activity';
 import { coverageOf } from '../../translation/coverage';
 import { useApp } from '../../app/AppContext';
 import { secrets } from '../../services/secrets';
+import { recordRetrieval } from '../../services/retrievalLog';
 import { newId } from '../../lib/id';
 import type { Block, Entity, HadithConfirmation, ProviderId, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
@@ -17,6 +18,7 @@ import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retr
 import { findLocalHadith } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
+import { sunnahRecordAgrees, sunnahRefusedNote } from '../../retrieval/sunnah';
 import { hadithPassageKey, withHadithConfirmations } from '../../retrieval/hadithChoices';
 import { excerptForChoice, excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
@@ -278,12 +280,31 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         // A text match the search could not stand behind (FOUND_ISSUES 125).
         ...(text.status === 'matched' && text.choices ? { choices: text.choices } : {}),
       });
+      // Cached sunnah.com records refused on device, by reference, so their
+      // segment can say why after the cut (the card and the sheet say so too).
+      const refusedOnDevice = new Map<string, string>();
       const records = await Promise.all(
         [...references].map(async ([reference, matn]) => {
-          const record = await storage.getHadith(reference);
-          // A cached English (sunnah.com's own) wins; otherwise the imported
-          // hadith-json collection, if the match against the matn holds — by
-          // number first, then by text in the book's collection.
+          const cached = await storage.getHadith(reference);
+          // A cached English (sunnah.com's own) wins where its Arabic agrees
+          // with the book's matn (FOUND_ISSUES 116); one that does not is
+          // logged and left out, as the card and the sheet leave it out.
+          // Otherwise the imported hadith-json collection, if the match
+          // against the matn holds — by number first, then by text in the
+          // book's collection. Nothing is fetched here: on device is offline,
+          // so a stale record is refreshed by the next card or tap online.
+          let record = cached;
+          if (cached?.english && !sunnahRecordAgrees(cached, matn)) {
+            recordRetrieval({
+              kind: 'hadith',
+              outcome: 'no-match',
+              query: matn.slice(0, 80),
+              summary: `sunnah.com's ${cached.collection}:${cached.number}, cached by its cited number, does not agree with the text, so its English is not used on device.`,
+              detail: [['reference', reference]],
+            });
+            refusedOnDevice.set(reference, `${cached.collection}:${cached.number}`);
+            record = undefined;
+          }
           if (record?.english) return [reference, record, null] as const;
           const byNumber = await findLocalHadith(storage, reference, matn);
           if (byNumber) {
@@ -338,6 +359,19 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         quran,
         english,
         hadithLookup: (reference) => cache.get(reference) ?? null,
+      });
+      // A ḥadīth left without English because its cached sunnah.com record
+      // did not agree with the text says so, beside the offline note.
+      segmented.segments.forEach((segment, index) => {
+        const refused = segment.type === 'hadith' && segment.reference && !segment.english
+          ? refusedOnDevice.get(segment.reference)
+          : undefined;
+        if (refused) {
+          segmented.segments[index] = {
+            ...segment,
+            note: [segment.note, sunnahRefusedNote(refused)].filter(Boolean).join(' '),
+          };
+        }
       });
 
       setStreaming((previous) => ({

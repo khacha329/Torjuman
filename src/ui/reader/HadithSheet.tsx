@@ -80,6 +80,9 @@ export function HadithSheet({
   // The text search in the book's own collection (step T1 of the plan), and a
   // first-use index build while it runs.
   const [text, setText] = useState<TextLookup | undefined>(undefined);
+  // Why sunnah.com's English is not shown although it was in reach (a record
+  // that does not agree with the book's text, or the day's requests used up).
+  const [sunnahNote, setSunnahNote] = useState<string | undefined>(undefined);
   const [indexing, setIndexing] = useState<IndexProgress | null>(null);
 
   // Whichever commentaries happen to be imported. Not a fixed list, and no work
@@ -134,6 +137,7 @@ export function HadithSheet({
       setRecord(found.record);
       setDiagnostics(found.diagnostics);
       setText(found.text);
+      setSunnahNote(found.sunnahNote);
       setIndexing(null);
       setLoading(false);
     })();
@@ -322,6 +326,10 @@ export function HadithSheet({
             </p>
           )}
         </>
+      )}
+
+      {!loading && !record?.english && sunnahNote && (
+        <p className="mt-2 text-[11px] text-muted">{sunnahNote}</p>
       )}
 
       {!loading && !record?.english && scopedMiss && (

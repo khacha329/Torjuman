@@ -1,6 +1,8 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithRecord } from '../types';
+import { agreement, agrees } from './hadithJson';
+import { SUNNAH_PER_DAY, sunnahLimiter, type SunnahLimiter } from './sunnahLimits';
 
 // Ḥadīth retrieval from sunnah.com.
 //
@@ -204,16 +206,49 @@ function asciiFold(text: string): string {
     .trim();
 }
 
+/**
+ * Days a cached sunnah.com record is shown before it is fetched again.
+ * sunnah.com's terms (their email to the owner) ask that an offline copy be
+ * refreshed at least monthly; 30 days is that, read strictly.
+ */
+export const SUNNAH_REFRESH_DAYS = 30;
+
+const REFRESH_MS = SUNNAH_REFRESH_DAYS * 24 * 60 * 60 * 1000;
+
+/** Whether a cached record's sunnah.com English is older than the refresh period. */
+export function sunnahRecordIsStale(record: Pick<HadithRecord, 'fetchedAt'>, now: number = Date.now()): boolean {
+  return now - record.fetchedAt > REFRESH_MS;
+}
+
+export interface FetchHadithOptions {
+  /**
+   * Whether a stale cached record may be fetched again. Absent counts as
+   * online: the card path only runs after a model answered. Offline, a stale
+   * record is shown as it is, and refreshed on the next use online.
+   */
+  online?: boolean;
+  /** The request counter; the app's one `sunnahLimiter` unless a check passes its own. */
+  limiter?: SunnahLimiter;
+}
+
 export async function fetchHadith(
   http: HttpClient,
   storage: StorageAdapter,
   reference: HadithReference,
   apiKey: string,
+  options: FetchHadithOptions = {},
 ): Promise<HadithRecord | null> {
   const key = `${reference.collection}:${reference.number}`;
+  const limiter = options.limiter ?? sunnahLimiter;
 
+  // A cached record is shown until it is a month old. Then, and only when the
+  // ḥadīth is in use (this is called by a card or a tap, never in the
+  // background), it is fetched again where that is possible: online, with a
+  // key, under the daily cap. Where it is not, or the fetch fails, the cached
+  // copy is still shown — the refresh happens on the next use that can make
+  // it, and an old English is still the verified one.
   const cached = await storage.getHadith(key);
-  if (cached) return cached;
+  if (cached && (!cached.english || !sunnahRecordIsStale(cached))) return cached;
 
   // Never asked of sunnah.com: its English is shown with no check against
   // the matn, and these two are cited by edition numbers that differ most
@@ -221,11 +256,63 @@ export async function fetchHadith(
   // number the model gives could open a different ḥadīth. The imported
   // hadith-json files serve them instead, confirmed by text. The owner's
   // decision, 2026-11-22.
-  if (SUNNAH_COM_SKIPPED.has(reference.collection)) return null;
+  if (SUNNAH_COM_SKIPPED.has(reference.collection)) return cached ?? null;
 
   // Cached lookups still work offline; a live lookup needs the key.
-  if (!apiKey) return null;
+  if (!apiKey) return cached ?? null;
+  if (cached && options.online === false) return cached;
 
+  // The app's own limits (sunnahLimits.ts): at the daily cap nothing is sent
+  // and nothing is queued; the caller asks the limiter why, for its note.
+  if (!(await limiter.take())) return cached ?? null;
+
+  const fetched = await requestHadith(http, reference, apiKey);
+  if (!fetched) return cached ?? null;
+  // A refresh keeps what the tap sheet added to the record (dorar's gradings
+  // and the narrator they were matched on): sunnah.com supplies neither.
+  const record: HadithRecord = cached
+    ? { ...cached, arabic: fetched.arabic, english: fetched.english, grade: fetched.grade, sourceUrl: fetched.sourceUrl, fetchedAt: fetched.fetchedAt }
+    : fetched;
+  await storage.putHadith(record);
+  return record;
+}
+
+/**
+ * Whether a sunnah.com record's Arabic agrees with the book's matn
+ * (FOUND_ISSUES 116): the shingle test a hadith-json entry at a cited number
+ * must pass (`agreement` and `agrees` in hadithJson.ts) — at least 60% of the
+ * book's four-word shingles, and at least two, in the record's Arabic.
+ *
+ * Until this, a record fetched by the model's number alone was shown whatever
+ * it said, and its Arabic replaced the book's: a wrong number opened a
+ * different ḥadīth, in both languages, with no note.
+ *
+ * What it does not take from the hadith-json route. The short-quotation rule
+ * (`shortQuoteHolds`) needs the cited number's neighbours to show a phrase is
+ * not a formula, and twenty sunnah.com requests for one quotation is not a
+ * price worth paying, so a quotation under four words never agrees here. Nor
+ * the neighbour window: a record is fetched at the cited number only. A
+ * record with no Arabic cannot agree.
+ */
+export function sunnahRecordAgrees(record: Pick<HadithRecord, 'arabic'>, bookMatn: string): boolean {
+  return record.arabic.trim() !== '' && agrees(agreement(bookMatn, record.arabic));
+}
+
+/** The card's note for a sunnah.com record refused by `sunnahRecordAgrees`. */
+export function sunnahRefusedNote(reference: string): string {
+  return `sunnah.com's ${reference} was fetched by its cited number, but its Arabic does not agree with the text here, so its English is not shown.`;
+}
+
+/** The card's note when the app's daily count of sunnah.com requests is used up. */
+export const SUNNAH_CAP_NOTE = `sunnah.com was not asked: this app's ${SUNNAH_PER_DAY.toLocaleString('en')} requests for today (UTC) are used up, under sunnah.com's 5,000. It is asked again tomorrow.`;
+
+/** One request to sunnah.com, already counted; null for any failure. */
+async function requestHadith(
+  http: HttpClient,
+  reference: HadithReference,
+  apiKey: string,
+): Promise<HadithRecord | null> {
+  const key = `${reference.collection}:${reference.number}`;
   let response;
   try {
     response = await http.get(
@@ -260,8 +347,6 @@ export async function fetchHadith(
   };
 
   if (record.english === '' && record.arabic === '') return null;
-
-  await storage.putHadith(record);
   return record;
 }
 

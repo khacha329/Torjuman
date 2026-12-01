@@ -998,18 +998,22 @@ function inlineCard(entry) {
 
 /**
  * A stored card's ḥadīth segments through retrieval/enrich.ts once more, in
- * the page, with the app's own storage and HTTP client and no sunnah.com key
- * (the owner has none). The app's modules are imported from the dev server by
- * the paths the app itself loads them from.
+ * the page, with the app's own storage and HTTP client, and the sunnah.com
+ * key where keys.json has one (read in the page from the localStorage entry
+ * the harness wrote, as the reader reads it; requests go through the dev
+ * server's /sunnah proxy to api.sunnah.com and nowhere else). The app's
+ * modules are imported from the dev server by the paths the app itself loads
+ * them from.
  */
 async function enrichAgain(card, excerpt = null) {
   return page.evaluate(async ({ card, excerpt }) => {
-    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }, steps] = await Promise.all([
+    const [enrich, { IdbStorageAdapter }, { WebHttpClient }, { hadithScopeFor }, steps, { secrets: keyStore }] = await Promise.all([
       import('/src/retrieval/enrich.ts'),
       import('/src/platform/storage/IdbStorageAdapter.ts'),
       import('/src/platform/http/WebHttpClient.ts'),
       import('/src/ui/reader/hadithScope.ts'),
       import('/src/ui/reader/translationSteps.ts'),
+      import('/src/services/secrets.ts'),
     ]);
     const storage = new IdbStorageAdapter();
     await storage.init();
@@ -1045,7 +1049,7 @@ async function enrichAgain(card, excerpt = null) {
       http: new WebHttpClient(),
       storage,
       quran: { translationId: settings?.quranTranslationId, translationName: settings?.quranTranslationName },
-      sunnahApiKey: '',
+      sunnahApiKey: keyStore.getSunnahKey(),
       hadithScope,
       knownHadith,
     });

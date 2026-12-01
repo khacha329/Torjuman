@@ -4,7 +4,16 @@ import type { HadithChoice, HadithJsonEntry, HadithRecord, PlacedVerse, QuranVer
 import { renderTakhrij } from '../lib/takhrij';
 import { fetchVerse, verseKeysOf, type QuranLookupOptions } from './quran';
 import { recordRetrieval } from '../services/retrievalLog';
-import { fetchHadith, parseHadithReferences, SUNNAH_COM_SKIPPED, type HadithReference } from './sunnah';
+import {
+  fetchHadith,
+  parseHadithReferences,
+  SUNNAH_CAP_NOTE,
+  SUNNAH_COM_SKIPPED,
+  sunnahRecordAgrees,
+  sunnahRefusedNote,
+  type HadithReference,
+} from './sunnah';
+import { sunnahLimiter } from './sunnahLimits';
 import {
   agreement,
   BOOK_NUMBER,
@@ -1075,13 +1084,60 @@ async function enrichHadith(
   const short = await enrichHadithByShortQuote(segment, references, deps, noCandidateIn);
   if (short.segment) return short.segment;
 
+  // sunnah.com, by the cited number. A record is shown only if its Arabic
+  // agrees with the segment's (FOUND_ISSUES 116, `sunnahRecordAgrees`): one
+  // that does not is dropped, logged, and the next citation tried; the card
+  // names it when nothing else gives English. Cached records are checked the
+  // same way, so one saved before this check cannot slip past it.
   let record: HadithRecord | null = null;
+  const refused: string[] = [];
   for (const reference of references) {
-    record = await fetchHadith(deps.http, deps.storage, reference, deps.sunnahApiKey);
-    if (record && record.english !== '') break;
+    const fetched = await fetchHadith(deps.http, deps.storage, reference, deps.sunnahApiKey);
+    if (!fetched || fetched.english === '') continue;
+    if (!sunnahRecordAgrees(fetched, segment.arabic)) {
+      const name = `${fetched.collection}:${fetched.number}`;
+      refused.push(name);
+      recordRetrieval({
+        kind: 'hadith',
+        outcome: 'no-match',
+        query: segment.arabic.slice(0, 80),
+        summary: `sunnah.com's ${name}, fetched by its cited number, does not agree with the text, so its English is not shown.`,
+        detail: [
+          ['agreement', shingleCount(agreement(segment.arabic, fetched.arabic))],
+          ['reference', segment.reference ?? '(none)'],
+        ],
+      });
+      continue;
+    }
+    record = fetched;
+    break;
   }
+  // Why sunnah.com gave nothing, where the card ends without English: a
+  // refused record, or the app's daily count used up (sunnahLimits.ts). The
+  // second only where a key is set and a citation is one sunnah.com is asked.
+  // The cap is logged only where the card then ends without English
+  // (`noEnglish`), so the log never blames it for a card that had its
+  // English from elsewhere.
+  const capped =
+    !record &&
+    deps.sunnahApiKey !== '' &&
+    references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection)) &&
+    sunnahLimiter.capReached();
+  const sunnahNotes = [...refused.map(sunnahRefusedNote), capped ? SUNNAH_CAP_NOTE : undefined];
+  const noEnglish = <T,>(result: T): T => {
+    if (capped) {
+      recordRetrieval({
+        kind: 'hadith',
+        outcome: 'data-absent',
+        query: segment.reference ?? segment.arabic.slice(0, 80),
+        summary: 'sunnah.com was not asked: the app\'s daily count of requests is used up.',
+        detail: [['reference', segment.reference ?? '(none)']],
+      });
+    }
+    return result;
+  };
 
-  if (!record || record.english === '') {
+  if (!record) {
     // The imported hadith-json collections, when there are any. The reference
     // is the model's and so is only a candidate; `findLocalHadith` confirms it
     // against the Arabic the segment carries before any English is returned.
@@ -1153,25 +1209,26 @@ async function enrichHadith(
       const keyWouldHelp =
         !deps.sunnahApiKey && references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection));
       if (short.miss.status === 'ambiguous' && short.offers?.length) {
-        return ambiguousOffer(
+        return noEnglish(ambiguousOffer(
           segment,
-          [segment.note, hadithImportedMissNote(short.miss), keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined, overrunNote(segment.arabic)],
+          [segment.note, hadithImportedMissNote(short.miss), ...sunnahNotes, keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined, overrunNote(segment.arabic)],
           short.offers,
-        );
+        ));
       }
-      return {
+      return noEnglish({
         ...segment,
         english: '',
         source: undefined,
         note: joinNotes(
           segment.note,
           hadithImportedMissNote(short.miss),
+          ...sunnahNotes,
           keyWouldHelp ? HADITH_KEY_WOULD_HELP : undefined,
           overrunNote(segment.arabic),
         ),
-      };
+      });
     }
-    return {
+    return noEnglish({
       ...segment,
       english: '',
       source: undefined,
@@ -1185,11 +1242,15 @@ async function enrichHadith(
           (references.length === 0 && isNonCitable(deps.hadithScope))
           ? HADITH_IMPORT_ONLY
           : deps.sunnahApiKey
-            ? HADITH_UNAVAILABLE
+            ? // The specific reason sunnah.com gave nothing, where there is one.
+              sunnahNotes.some(Boolean)
+              ? undefined
+              : HADITH_UNAVAILABLE
             : HADITH_NEEDS_KEY,
+        ...sunnahNotes,
         overrunNote(segment.arabic),
       ),
-    };
+    });
   }
 
   return {
@@ -1201,6 +1262,13 @@ async function enrichHadith(
     reference: `${record.collection}:${record.number}`,
     note: joinNotes(segment.note, record.grade ? `Grading: ${record.grade}.` : undefined),
   };
+}
+
+/** «3 of 12 shingles», or why there were none to try. */
+function shingleCount(result: { hits: number; tried: number }): string {
+  return result.tried === 0
+    ? 'too short to check (under four words)'
+    : `${result.hits} of ${result.tried} four-word shingles`;
 }
 
 function isNonCitable(slug: string | null | undefined): boolean {
