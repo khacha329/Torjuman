@@ -85,8 +85,13 @@ is the indicator, so if it is still there, `PROXY_URL` did not arrive.
 ## What it will and will not do
 
 It forwards **GET only** (the tablet-transfer relay below is the one route
-that stores anything), to **five hosts only** (shamela.ws, dorar.net,
-api.quran.com, mcp.shamela.ws, and api.sunnah.com if you enable it). The one
+that stores anything), to **six hosts only** (shamela.ws, dorar.net,
+api.quran.com, mcp.shamela.ws, api.turath.io, and api.sunnah.com if you
+enable it). `/turath-api` is turath.io's search API for Explain, used
+without its maker's say-so (its CORS answers only its own app): it forwards
+GET, sends a User-Agent naming this app and its repository, and exposes
+`Retry-After`; if turath objects or blocks the Worker, Explain stops using
+it (DECISIONS, "Explain with turath"). The one
 exception to GET is `/shamela-mcp`, Shamela's MCP server for Explain, which
 speaks JSON-RPC over POST: that route takes POST only, a body of at most
 64 KB, forwards `Content-Type`, `MCP-Protocol-Version` and `Mcp-Session-Id`,

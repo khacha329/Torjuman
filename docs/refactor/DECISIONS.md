@@ -845,6 +845,85 @@ Open for the owner:
   over the recordings; with turath out there is one. turath's recordings stay
   in `fixtures/sources/turath/` for when it is added.
 
+## Explain with turath, 2026-12-01
+
+The owner's order "Add turath to Explain" (branch `claude/explain-turath`).
+
+**The owner's decision:** use api.turath.io through our Worker **without
+asking Nuqayah first**. Its CORS allows only app.turath.io and it publishes no
+terms, so this goes against its stated choice, and it may block us at any
+time. If turath objects or blocks the Worker, stop using it. Keep use small
+and polite. (This replaces "turath.io is left out for now" above. A request to
+Nuqayah was drafted and not sent: `local-data/results/turath-permission-request.md`.)
+
+As ordered: the `/turath-api` route in the Worker, the dev proxy and
+`WebHttpClient`, GET only, no Cookie, Origin or Referer, a User-Agent naming
+the app and the repository; at most two requests a second, no prefetching or
+background fetching, pages and book indexes in memory for the session only, no
+store and no `DB_VERSION` change; a 429 or 5xx retried once after its
+`Retry-After`, then handed to Shamela with a note on the card. `TurathSource`
+(`retrieval/library/turath.ts`): search with book, author and category filters
+and stemming left on; pages split at the footnote line, the footnotes the
+editor's; the honorific ligatures written out before folding and display; the
+printed-page index; the quote check; references to shamela.ws, credited to
+turath. Order: your books, turath, Shamela. Book files are not used.
+
+Decided by the implementing session, within that, so the owner can object:
+
+1. **"An exact match was expected"** is read as: a search term of three words
+   or more that stands word for word in the selected phrase or the text
+   around it. That phrase exists somewhere, so turath counting nothing for it
+   (beyond the selected pages themselves) means turath lacks it, and Shamela
+   is asked too, with a note. A term the selection does not quote expects
+   nothing: if turath finds nothing for it, Shamela is not asked.
+2. **Which profile is descriptive.** Only *Ḥanafī fiqh* is marked: a ruling,
+   its evidence and the madhhab's terms are asked from several angles in
+   words the books need not share. A descriptive profile asks Shamela first,
+   and turath takes over if Shamela fails. *Same author first*, *Ḥadīth
+   commentary* and *Language* look for wording as written, where turath is
+   strongest (stemming finds a root's forms, which Shamela's search did not in
+   the spike). Settings has a "Descriptive or conceptual questions" box per
+   profile.
+3. **Your own books are always searched,** wherever a profile lists them; the
+   takeover rule applies to the online sources only. A source says it is
+   local (`local`) and what it suits (`suitedTo`), so `research.ts` still
+   names no source.
+4. **A 5xx is a new error kind, `temporary`**, given the same one retry as a
+   429. Only turath raises it; Shamela's 5xx stays "unreachable", handed over
+   at once, as before.
+5. **Profiles already saved are not changed.** The seeds list turath; a
+   profile you saved keeps its own list, with turath offered as "(not used)"
+   to tick. Your settings were not migrated, since they are your choices.
+6. **An author scope on turath** needs turath's author id, which only its
+   record of the selected book gives (`/book?id=`, a few hundred bytes, kept
+   for the session). A selected book turath does not hold has no author scope
+   there; the category scope follows.
+7. **`checkQuote` is built and checked but not called.** Every passage is
+   already sliced from the page turath sent and checked word for word; asking
+   turath again would be a request a passage for no new signal.
+8. **The ligature list** (`HONORIFIC_LIGATURES`, `lib/arabic.ts`) is exactly
+   the eighteen honorific ligatures turath's 9260 file uses, two more than the
+   list Explain had (﵎ تبارك وتعالى, ﵏ رحمهم الله). With it, every page of that
+   file the import has text for matches the import (check V). Three pages the
+   import left empty are FOUND_ISSUES 149.
+9. **The printed-citation notes** now name the sources asked ("No page with
+   that volume and page number in your books or turath.io"), and "nothing was
+   found" names only the sources searched, since Shamela is often not asked.
+
+Open for the owner:
+
+- **The staging Worker** (again). The order says to deploy the Worker to
+  staging only, but there is still no staging proxy: `scripts/stage.mjs`
+  points staging builds at the production Worker (`hashiya-proxy`), and the
+  deployed Worker predates both `/shamela-mcp` and `/turath-api` (it answers
+  "This proxy forwards GET requests only."). Nothing was deployed. A staging
+  Worker would be a second Worker (`[env.staging]` in `wrangler.toml`, its own
+  name and KV binding) and `stage.mjs` pointed at it.
+- **turath's own books.** turath also holds books of its own, with ids
+  outside Shamela's (2000011 on its home page). A hit from one would link to a
+  shamela.ws page that does not exist. None was met in the spike; nothing
+  filters them.
+
 ## Questions from fix batch 2, 2026-11-30
 
 The batch's order: stop on an issue that is something other than its entry

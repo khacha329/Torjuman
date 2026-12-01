@@ -1061,13 +1061,35 @@ no source, so another library is a class and an entry in the table:
 | Source | What it is | Search | Printed page | Quote check |
 | --- | --- | --- | --- | --- |
 | Your books | the imported books in IndexedDB; works offline | block search, the terms then their longest words | from the import's own ج/ص records | — |
+| turath.io | turath's search API (`api.turath.io`, `ver=3`), through the Worker's `/turath-api` route | `/search`, one request per term, with the profile's categories (`cat`, strict) and, for the same author, the author id from turath's record of the selected book; stemming left on; a hit count | `print_pg_to_pg` from `/book?include=indexes`, kept for the session | `/search` in the book: count 0 is not found, a hit confirmed on the page (not called by Explain) |
 | Shamela | Shamela's hosted MCP server (`mcp.shamela.ws`), through the Worker | `shamela_find_scoped` on the author when the profile asks for the same author (and on book ids when a caller gives them; none does yet), otherwise `shamela_find` with the profile's categories as a priority | — (no tool for it) | — (none offered) |
 
-turath.io is not a source yet: its API sends CORS headers only to its own app
-and publishes no terms, and the owner left it out until its maker answers
-(DECISIONS, "Explain via library sources"). The source spike that measured
-both services is in `local-data/results/sources.md` (gitignored), its
-recorded responses in `fixtures/sources/`.
+**turath.io is used without its maker's say-so.** Its API sends CORS headers
+only to its own app and publishes no terms; the owner decided to use it through
+the Worker anyway, small and politely, and to stop if turath objects or blocks
+the Worker (DECISIONS, "Explain with turath"). So the Worker forwards GET only,
+none of the page's Origin, Referer or Cookie, with a User-Agent naming this app
+and its repository; the app sends at most two requests a second, only when an
+Explain asks, and keeps each page and book index it fetched in memory for the
+session (no store). Its text writes honorifics as ligatures (ﷺ, ﵀, ﵁ …),
+written out (`expandHonorifics`, `lib/arabic.ts`) before anything is shown or
+folded; footnotes follow a line of underscores and are split off as the
+editor's. A turath passage is credited "turath.io" and links to shamela.ws.
+turath's book files (`files.turath.io`) are not used; import stays on the
+Shamela crawl. The source spike that measured both services is in
+`local-data/results/sources.md` (gitignored), its recorded responses in
+`fixtures/sources/`.
+
+**Which sources are asked.** Your books always. Of the online sources, the
+first in the profile's order is asked, and each later one takes over only when
+the one before it fails, is rate-limited past its one retry, or finds nothing
+(beyond the selection itself) for a phrase of three words or more that the
+selection quotes. The seeded profiles list your books, turath, then Shamela:
+turath answers precise questions; Shamela steps in where turath cannot. A
+profile marked **descriptive or conceptual** (seeded: *Ḥanafī fiqh*) asks
+Shamela first, whose ranked, multi-phrase search suits a concept asked from
+several angles, and turath takes over if Shamela fails. Profiles saved before
+turath existed keep their own lists; turath is offered there to tick.
 
 All three libraries number books and pages the same way — the spike compared
 all 3,784 page ids of 9260 — so a reference is Shamela's book and page id
@@ -1080,10 +1102,11 @@ wins and Shamela is not asked to open it).
 
 1. **Search terms.** The model writes one to four Arabic phrases for the
    selection (`emit_search_terms`). The app runs the searches.
-2. **Pages.** Each source in the profile's order is searched — a same-author
-   scope first when the profile asks for one — and at most four pages a
-   source are opened, body and footnotes. A "book vol/page" in the selection
-   is resolved to its page (own books only: Shamela cannot) and opened first.
+2. **Pages.** Your books and the lead online source are searched (the others
+   only on a handover, above) — a same-author scope first when the profile
+   asks for one — and at most four pages a source are opened, body and
+   footnotes. A "book vol/page" in the selection is resolved to its page (by
+   your books, then turath; Shamela cannot) and opened first.
    A search snippet is never quoted; only opened pages are.
 3. **Explanation and passages.** The model gets the opened pages cut into
    numbered sentences (`pageUnits`, offsets into the text as fetched) and
@@ -1110,9 +1133,9 @@ commentator's, never the author's. Shamela's results are read only through
 their fields; the instructions its server sends an LLM client are not passed
 to the model.
 
-**Rate limits.** A source that limits requests (HTTP 429) is retried once in
-an Explain, after the wait it asks for (the Worker passes Shamela's
-`Retry-After` on), and if it limits again it is left for the rest of that
+**Rate limits.** A source that limits requests (HTTP 429), or turath answering
+a 5xx, is retried once in an Explain, after the wait it asks for (the Worker
+passes `Retry-After` on for Shamela and turath), and if it limits again it is left for the rest of that
 Explain; the next source carries on, and the card says so. A source that asks
 for more than 10 s is not retried at all. A limit is never worked around. A
 source out of reach is handed over at once, also with a note.

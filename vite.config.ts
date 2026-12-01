@@ -298,6 +298,23 @@ export default defineConfig({
           });
         },
       },
+      // turath.io's search API, for Explain. Used without its maker's say-so
+      // (its CORS answers only app.turath.io; DECISIONS, "Explain with
+      // turath"), so, as the Worker's route does: the app named in the
+      // User-Agent, and the browser's Origin, Referer and Cookie removed.
+      '/turath-api': {
+        target: 'https://api.turath.io',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/turath-api/, ''),
+        headers: { 'User-Agent': 'Hashiya/1.0 (Arabic study app; +https://github.com/khacha329/Torjuman)' },
+        configure: (proxy) => {
+          proxy.on('proxyReq', (outgoing) => {
+            outgoing.removeHeader('origin');
+            outgoing.removeHeader('referer');
+            outgoing.removeHeader('cookie');
+          });
+        },
+      },
       '/shamela': {
         target: 'https://shamela.ws',
         changeOrigin: true,

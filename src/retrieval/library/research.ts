@@ -7,6 +7,7 @@ import {
 } from './LibrarySource';
 import { mergeHits, pageKey } from './merge';
 import type { FoundCitation } from './printedCitation';
+import { quoteWords, wordsWithin } from './quoteCheck';
 
 // Gathering the pages an Explain may quote from: the sources a research
 // profile names, in its order, searched, merged and opened.
@@ -16,6 +17,16 @@ import type { FoundCitation } from './printedCitation';
 // text exactly as each source sent it, the citations in the selection with
 // the page each resolves to, and the notes the card shows about what happened
 // at the sources.
+//
+// Which sources are asked (the owner's order "Add turath to Explain",
+// 2026-12-01): the user's own books always. Of the online sources, only the
+// first in the profile's order is asked to begin with; each later one takes
+// over when the one before it fails, is rate-limited past its one retry, or
+// finds nothing for a phrase the selection itself quotes (one that must exist
+// somewhere, so finding nothing means that source lacks it). A profile marked
+// descriptive asks a source suited to descriptive questions first. So with
+// the seeded order (own books, turath, Shamela), turath answers precise
+// questions, and Shamela steps in where turath cannot and leads on concepts.
 //
 // Rate limits (the owner's order, 2026-12-01): a source that says it is
 // limiting requests is retried once, after the wait it asks for, and if it
@@ -35,6 +46,12 @@ export const PAGES_PER_SOURCE = 4;
 const MAX_RETRY_WAIT_MS = 10_000;
 /** The wait when a limited source does not say how long. */
 const DEFAULT_RETRY_WAIT_MS = 2_000;
+/**
+ * A search term of at least this many words that stands word for word in the
+ * selection is a phrase the selection quotes: one an online source is expected
+ * to find. A shorter term is too common to expect anything of.
+ */
+const QUOTED_PHRASE_MIN_WORDS = 3;
 
 export interface GatherOptions {
   profile: ResearchProfile;
@@ -43,6 +60,17 @@ export interface GatherOptions {
   terms: string[];
   /** The selected book's author, for a same-author profile; null when unknown. */
   author: string | null;
+  /**
+   * The selected book's Shamela id, for a source that scopes an author by a
+   * book of his (turath.io). Null or absent when unknown.
+   */
+  bookId?: number | null;
+  /**
+   * The selected phrase and the text around it. A search term that stands in
+   * it word for word is a phrase the selection quotes, and an online source
+   * that finds nothing for one hands over to the next.
+   */
+  selection?: string;
   /** "book vol/page" citations found in the selection. */
   citations: FoundCitation[];
   /**
@@ -70,7 +98,19 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
   const { profile, sources } = options;
   const wait = options.wait ?? defaultWait;
   const notes: string[] = [];
-  const order = profile.sources.filter((id) => sources.has(id));
+  // Your own books where the profile lists them, and the online sources in
+  // the remaining places in the profile's order, except that a descriptive
+  // profile puts a source suited to descriptive questions first.
+  const listed = profile.sources.filter((id) => sources.has(id));
+  const online = listed.filter((id) => !sources.get(id)!.local);
+  const onlineOrder = profile.descriptive
+    ? [
+        ...online.filter((id) => sources.get(id)!.suitedTo === 'descriptive'),
+        ...online.filter((id) => sources.get(id)!.suitedTo !== 'descriptive'),
+      ]
+    : online;
+  let nextOnline = 0;
+  const order = listed.map((id) => (sources.get(id)!.local ? id : onlineOrder[nextOnline++]));
   /** Sources that limited twice or failed: not asked again in this Explain. */
   const dropped = new Set<LibrarySourceId>();
   /** Sources whose one retry is spent. */
@@ -98,15 +138,19 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
       return await run();
     } catch (first) {
       const error = asSourceError(source, first);
-      if (error.kind === 'rate-limited') {
+      if (error.kind === 'rate-limited' || error.kind === 'temporary') {
+        // A 5xx from a source that asks for its retry (turath.io) takes the
+        // same one retry as a limit; the note says which of the two it was.
+        const trouble = error.kind === 'rate-limited' ? 'limited requests' : `failed (${error.message})`;
+        const again = error.kind === 'rate-limited' ? 'limited requests again' : `failed again (${error.message})`;
         const seconds = error.retryAfterSeconds;
         const waitMs = seconds === null ? DEFAULT_RETRY_WAIT_MS : seconds * 1000;
         if (retried.has(source.id) || waitMs > MAX_RETRY_WAIT_MS) {
           dropped.add(source.id);
           notes.push(
             retried.has(source.id)
-              ? `${capital(source.label)} limited requests again while ${what}; its one retry was already used, so ${handover(nextAfter(source.id))}.`
-              : `${capital(source.label)} limited requests while ${what} and asked to wait ${seconds} s, longer than Explain waits; not retried, so ${handover(nextAfter(source.id))}.`,
+              ? `${capital(source.label)} ${again} while ${what}; its one retry was already used, so ${handover(nextAfter(source.id))}.`
+              : `${capital(source.label)} ${trouble} while ${what} and asked to wait ${seconds} s, longer than Explain waits; not retried, so ${handover(nextAfter(source.id))}.`,
           );
           return null;
         }
@@ -115,13 +159,13 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
         try {
           return await run();
         } catch (second) {
-          const again = asSourceError(source, second);
+          const retryError = asSourceError(source, second);
           dropped.add(source.id);
           const next = nextAfter(source.id);
           notes.push(
-            again.kind === 'rate-limited'
-              ? `${capital(source.label)} limited requests while ${what}; retried once, then ${handover(next)}.`
-              : `${capital(source.label)} limited requests while ${what}; the one retry failed (${again.message}), so ${handover(next)}.`,
+            retryError.kind === 'rate-limited' || retryError.kind === 'temporary'
+              ? `${capital(source.label)} ${trouble} while ${what}; retried once, then ${handover(next)}.`
+              : `${capital(source.label)} ${trouble} while ${what}; the one retry failed (${retryError.message}), so ${handover(next)}.`,
           );
           return null;
         }
@@ -138,15 +182,17 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
   for (const found of options.citations) {
     const base = { text: found.text, bookTitle: found.bookTitle, volume: found.volume, printPage: found.printPage };
     if (found.bookId === null) {
-      citations.push({ ...base, ref: null, note: 'This book is not in your library, and Shamela cannot look up a printed page.' });
+      // turath.io resolves any book's printed page, but by the book's id, and
+      // a title the app cannot match to a book of yours gives it none.
+      citations.push({ ...base, ref: null, note: 'This book is not in your library, so there is no book id to look its printed page up by.' });
       continue;
     }
     let resolved: PrintedCitation | null = null;
-    let asked = false;
+    const asked: string[] = [];
     for (const id of order) {
       const source = sources.get(id)!;
       if (!source.resolvePrintedPage || dropped.has(id)) continue;
-      asked = true;
+      asked.push(source.label);
       const ref = await call(source, 'looking up a printed page', () =>
         source.resolvePrintedPage!(found.bookId!, found.volume, found.printPage),
       );
@@ -160,23 +206,43 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
       resolved ?? {
         ...base,
         ref: null,
-        note: asked
-          ? 'Your copy of this book has no page with that volume and page number.'
-          : 'No source in this research profile can look up a printed page.',
+        note:
+          asked.length > 0
+            ? `No page with that volume and page number in ${asked.join(' or ')}.`
+            : 'No source in this research profile can look up a printed page.',
       },
     );
   }
 
   // 2. Search each source in order: a same-author scope first where the
   // profile asks for one, then the profile's categories.
-  const scopes: { authorNames?: string[]; categoryIds?: number[] }[] = [];
-  if (profile.sameAuthor && options.author) scopes.push({ authorNames: [options.author] });
+  // Online, only the lead source is asked at first; `askNext` says whether
+  // the next online source takes over.
+  const scopes: { authorNames?: string[]; authorOfBookId?: number; categoryIds?: number[] }[] = [];
+  if (profile.sameAuthor && options.author) {
+    scopes.push({ authorNames: [options.author], ...(options.bookId ? { authorOfBookId: options.bookId } : {}) });
+  }
   scopes.push({ categoryIds: profile.categoryIds });
 
+  const selected = new Set(options.selectedPages ?? []);
+  const selectionWords = quoteWords(options.selection ?? '');
+  const quotedPhrases = options.terms.filter((term) => {
+    const words = quoteWords(term);
+    return words.length >= QUOTED_PHRASE_MIN_WORDS && wordsWithin(words, selectionWords);
+  });
+
   const found: SearchHit[][] = [];
+  /** The sources actually searched, for the note when nothing was found. */
+  const searched: LibrarySourceId[] = [];
+  let askNext = true;
   for (const id of order) {
     const source = sources.get(id)!;
     const hits: SearchHit[] = [];
+    if (!source.local && !askNext) {
+      found.push(hits);
+      continue;
+    }
+    searched.push(id);
     for (const scope of scopes) {
       if (hits.length >= PAGES_PER_SOURCE) break;
       const result = await call(source, 'searching', () =>
@@ -191,11 +257,27 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
       hits.push(...result.hits);
     }
     found.push(hits);
+
+    if (!source.local) {
+      // The next online source takes over when this one dropped out, or
+      // found nothing beyond the selection itself for a phrase it quotes.
+      const next = order.slice(order.indexOf(id) + 1).find((later) => !sources.get(later)!.local);
+      const missed = dropped.has(id)
+        ? []
+        : quotedPhrases.filter(
+            (phrase) => !hits.some((hit) => (hit.term === undefined || hit.term === phrase) && !selected.has(pageKey(hit.ref))),
+          );
+      askNext = dropped.has(id) || missed.length > 0;
+      if (missed.length > 0 && next) {
+        notes.push(
+          `${capital(source.label)} found nothing for ${missed.map((phrase) => `«${phrase}»`).join(', ')}, which the selection quotes, so ${sources.get(next)!.label} was asked too.`,
+        );
+      }
+    }
   }
 
   // 3. One list, a page once, the earlier source's copy kept; then each
   // source opens its own share, at most PAGES_PER_SOURCE.
-  const selected = new Set(options.selectedPages ?? []);
   const merged = mergeHits(
     found.map((hits) => hits.filter((hit) => hit.ref.localBookId !== undefined || !selected.has(pageKey(hit.ref)))),
     citedPages.map((page) => pageKey(page.ref)),
@@ -210,7 +292,7 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
   }
 
   if (pages.length === 0 && notes.length === 0) {
-    notes.push(`Nothing was found in ${order.map((id) => sources.get(id)!.label).join(' or ')} for these search terms.`);
+    notes.push(`Nothing was found in ${searched.map((id) => sources.get(id)!.label).join(' or ')} for these search terms.`);
   }
   return { pages, citations, notes };
 }

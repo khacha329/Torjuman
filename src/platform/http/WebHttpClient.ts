@@ -33,6 +33,12 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
   // never claims it here; vite.config.ts lists '/shamela-mcp' before
   // '/shamela' for the same reason, since its proxy matches by prefix.
   ['https://mcp.shamela.ws', '/shamela-mcp', true],
+  // turath.io's search API, for Explain (retrieval/library/turath.ts).
+  // Proxy-only: it sends CORS headers to https://app.turath.io alone
+  // (measured by the source spike), so a browser elsewhere cannot read it.
+  // Its book files on files.turath.io are open to any origin, but Explain
+  // does not use them.
+  ['https://api.turath.io', '/turath-api', true],
 ];
 
 /**
@@ -114,6 +120,7 @@ export class WebHttpClient implements HttpClient {
       status: response.status,
       ok: response.ok,
       body: await response.text(),
+      headers: headersOf(response),
     };
   }
 
@@ -130,17 +137,22 @@ export class WebHttpClient implements HttpClient {
       redirect: 'follow',
     });
 
-    const headers: Record<string, string> = {};
-    response.headers.forEach((value, name) => {
-      headers[name] = value;
-    });
     return {
       status: response.status,
       ok: response.ok,
       body: await response.text(),
-      headers,
+      headers: headersOf(response),
     };
   }
+}
+
+/** A response's headers as a plain object; `Headers` already lowercases the names. */
+function headersOf(response: Response): Record<string, string> {
+  const headers: Record<string, string> = {};
+  response.headers.forEach((value, name) => {
+    headers[name] = value;
+  });
+  return headers;
 }
 
 /**

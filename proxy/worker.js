@@ -28,6 +28,8 @@
  *   /transfer/, which stores encrypted pieces for an hour (see
  *   handleTransfer), and Shamela's MCP server at /shamela-mcp, which speaks
  *   JSON-RPC over POST and takes nothing else (see its ROUTES entry).
+ * - It does not pass itself off as a browser where it has not been invited:
+ *   the turath.io route names the app in its User-Agent (see HASHIYA_UA).
  * - It answers only for the hosts named in ROUTES. An open forwarder with
  *   your Cloudflare quota behind it and your Worker URL published in a public
  *   repository is a bad combination; the allowlist is what keeps this a
@@ -42,6 +44,14 @@
  */
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+
+/**
+ * The opposite of BROWSER_UA, on purpose: turath.io is reached without its
+ * maker's say-so (its route below), so every request says plainly which app
+ * sends it and where its code is, and turath can see it and refuse it. The
+ * same string as vite.config.ts sends for the dev server.
+ */
+const HASHIYA_UA = 'Hashiya/1.0 (Arabic study app; +https://github.com/khacha329/Torjuman)';
 
 /**
  * `send`    headers this Worker adds on the way out.
@@ -75,6 +85,24 @@ const ROUTES = [
     // waits that long (or, past its cap, does not retry at all). Rebuilt
     // headers would drop it, and a page cannot read it unless it is exposed.
     expose: ['Mcp-Session-Id', 'Retry-After'],
+  },
+  {
+    // turath.io's search API, for Explain (src/retrieval/library/turath.ts):
+    // search, open a page, a book's printed-page index. Its CORS answers only
+    // https://app.turath.io and it publishes no terms (source spike,
+    // 2026-11-30), so this route goes against a choice its maker made. The
+    // owner decided to use it anyway, small and politely, and to stop if
+    // turath objects or blocks this Worker (DECISIONS, "Explain with
+    // turath"). Hence GET only, nothing of the caller's but Accept and
+    // Accept-Language (no Cookie, no Origin: the outbound headers are built
+    // from scratch, as everywhere here), and a User-Agent naming the app.
+    // The app keeps to two requests a second and retries a 429 or 5xx once.
+    prefix: '/turath-api',
+    origin: 'https://api.turath.io',
+    send: { 'User-Agent': HASHIYA_UA },
+    forward: [],
+    // How long a limit asks the app to wait; unreadable from the page unless exposed.
+    expose: ['Retry-After'],
   },
   {
     prefix: '/shamela',

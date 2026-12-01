@@ -12,14 +12,14 @@ import type { TranslatedSegment } from './entities';
 /**
  * A library Explain can search and open pages in.
  *
- * `own-books` is the user's imported books, read from IndexedDB. `shamela-mcp`
- * is Shamela's hosted MCP server (mcp.shamela.ws, through the Worker). turath.io
- * is not here yet: the owner left it out until its maker answers (DECISIONS,
- * "Explain via library sources"). Adding it is a new id here, a new
- * LibrarySource, and an entry in the sources table; Explain itself only walks
- * the profile's list.
+ * `own-books` is the user's imported books, read from IndexedDB. `turath` is
+ * turath.io's search API (api.turath.io, through the Worker), used without its
+ * maker's say-so by the owner's decision and dropped if turath objects
+ * (DECISIONS, "Explain with turath"). `shamela-mcp` is Shamela's hosted MCP
+ * server (mcp.shamela.ws, through the Worker). Explain itself only walks the
+ * profile's list.
  */
-export type LibrarySourceId = 'own-books' | 'shamela-mcp';
+export type LibrarySourceId = 'own-books' | 'turath' | 'shamela-mcp';
 
 /**
  * Where a quoted passage stands, as the sources give it.
@@ -86,15 +86,18 @@ export interface ExplainPassage {
    * A source's own check of the quotation, shown as a second signal. Never the
    * authority: the app's own word-for-word check against the fetched page is,
    * and a passage that fails it is not on the card at all. Shamela's MCP server
-   * offers no quote check (v8.1.0), so nothing sets this today.
+   * offers no quote check (v8.1.0); turath's (`TurathSource.checkQuote`) costs
+   * a request a passage and adds nothing to a passage already sliced from the
+   * page turath sent, so Explain does not call it and nothing sets this today.
    */
   sourceCheck?: { sourceId: LibrarySourceId; verdict: 'found' | 'not-found' | 'unknown' };
 }
 
 /**
  * A "book vol/page" the selection itself cites, with the page it resolves to
- * when the app could resolve it. Shamela's MCP server cannot resolve a printed
- * page; the user's own imported books can, from their page records.
+ * when the app could resolve it. The user's own imported books resolve one from
+ * their page records, turath.io from its printed-page index; Shamela's MCP
+ * server cannot.
  */
 export interface PrintedCitation {
   /** The citation as the selection writes it. */
@@ -116,8 +119,20 @@ export interface PrintedCitation {
 export interface ResearchProfile {
   id: string;
   name: string;
-  /** In the order they are consulted. Own books always come first when listed. */
+  /**
+   * In the order they are consulted. Your own books are always searched. Of
+   * the online sources, the first is asked and each later one only takes over
+   * when the one before it fails, is rate-limited, or finds nothing for a
+   * phrase the selection quotes (retrieval/library/research.ts).
+   */
   sources: LibrarySourceId[];
+  /**
+   * Marked for descriptive or conceptual questions: the online source suited
+   * to them (Shamela's ranked, multi-phrase search) is asked first, ahead of
+   * the precise one (turath). Absent on profiles saved before the flag
+   * existed, which reads as false.
+   */
+  descriptive?: boolean;
   /**
    * Shamela category ids (14 = الفقه الحنفي). On Shamela, a priority for a
    * library-wide search; on the user's own books, a strict filter by the

@@ -6,11 +6,12 @@ import type { LibrarySourceId, SourceRef } from '../../types';
 // table it is handed, and talks only to this interface: it searches, opens the
 // pages it might quote from, and resolves a printed page where a source can.
 // Nothing in translation/explain.ts or retrieval/library/research.ts names a
-// source. So a new source (turath.io, once its maker answers: DECISIONS,
-// "Explain via library sources") is a class here, its id in
-// `LibrarySourceId`, a label in researchProfiles.ts and on the card
+// source. A source is a class (ownBooks.ts, turath.ts, shamelaMcp.ts), its id
+// in `LibrarySourceId`, a label in researchProfiles.ts and on the card
 // (ExplanationCardView's SOURCE_NAMES), and an entry in the table
-// ui/reader/useExplanations.ts builds; Explain itself does not change.
+// ui/reader/useExplanations.ts builds; Explain itself does not change. What
+// research.ts needs to know about a source to order it, it reads from
+// `local` and `suitedTo` below.
 //
 // Shape taken from the source spike's sketch (local-data/results/sources.md,
 // "Sketch: LibrarySource"), with two changes: pages are opened in batches,
@@ -27,6 +28,12 @@ export interface SearchQuery {
   /** Strict: only books by these authors, by name as a book record gives it. */
   authorNames?: string[];
   /**
+   * With `authorNames`: the Shamela id of a book by that author (the selected
+   * book), for a source that filters by author id rather than name. turath.io
+   * reads the author's id from its record of that book.
+   */
+  authorOfBookId?: number;
+  /**
    * Shamela category ids. Shamela treats them as a priority on a
    * library-wide search; own books as a strict filter.
    */
@@ -42,6 +49,12 @@ export interface SearchHit {
   ref: SourceRef;
   /** For ranking and the model's orientation only. */
   snippet: string;
+  /**
+   * The search term that found it, from a source that searches one term per
+   * request (turath.io). Absent from a source that searches all terms at once,
+   * whose hits count for every term.
+   */
+  term?: string;
 }
 
 export interface SearchResult {
@@ -78,6 +91,19 @@ export interface LibrarySource {
   readonly id: LibrarySourceId;
   /** As the card names it: "your books", "Shamela". */
   readonly label: string;
+  /**
+   * On this device (the user's own books): always searched, wherever a
+   * profile lists it, and never handed anything over to.
+   */
+  readonly local?: boolean;
+  /**
+   * The questions an online source answers best: 'exact', a phrase as
+   * written, counted (turath.io: AND-of-words with stemming, a hit count);
+   * 'descriptive', several angles of a concept (Shamela: ranked books, pages
+   * opened as evidence). A profile marked descriptive asks a 'descriptive'
+   * source first.
+   */
+  readonly suitedTo?: 'exact' | 'descriptive';
   search(query: SearchQuery): Promise<SearchResult>;
   /** Pages in the order asked; a page the source does not have is left out. */
   openPages(pages: PageLocation[]): Promise<OpenedPage[]>;
@@ -97,11 +123,13 @@ export interface LibrarySource {
 }
 
 /**
- * Why a source failed. `rate-limited` is retried once and then handed over to
- * the next source (retrieval/library/research.ts); the others are handed over
- * at once. A limit is never worked around: no second retry, no other route.
+ * Why a source failed. `rate-limited` (a 429) and `temporary` (a 5xx, from a
+ * source that says to retry one: turath.io) are retried once and then handed
+ * over to the next source (retrieval/library/research.ts); the others are
+ * handed over at once. A limit is never worked around: no second retry, no
+ * other route.
  */
-export type LibrarySourceErrorKind = 'rate-limited' | 'unreachable' | 'refused' | 'malformed';
+export type LibrarySourceErrorKind = 'rate-limited' | 'temporary' | 'unreachable' | 'refused' | 'malformed';
 
 export class LibrarySourceError extends Error {
   readonly kind: LibrarySourceErrorKind;

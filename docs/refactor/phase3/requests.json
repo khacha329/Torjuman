@@ -4795,6 +4795,407 @@
       }
     },
     {
+      "id": "explain.turath",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "600"
+          },
+          "body": "{\"model\":\"claude-sonnet-5-5\",\"max_tokens\":18048,\"system\":\"You prepare searches of classical Arabic books for someone studying\\na phrase he already reads fluently. His question is what the phrase means as a\\nCONCEPT. Do not answer it.\\n\\nWrite one to four short Arabic search phrases that are likely to occur, as\\nwritten, in the books that discuss this concept: the key term itself, a phrase\\nit commonly stands in, a defining formula such as «معنى …» or «… هو». Each\\nphrase two to five words. No diacritics, no quotation marks, no Boolean syntax,\\nno English.\\n\\nGive your answer by calling the emit_search_terms tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"<phrase>\\nمثال قصير\\n</phrase>\\n\\n<surrounding_text>\\nوهذا مثال قصير كتب للتجربة فقط.\\n</surrounding_text>\\n\\n<what_to_look_for>\\nHow the commentators on the ḥadīth explain this phrase: its meaning, what they draw from it, and where they differ.\\n</what_to_look_for>\\n\\nWrite the search phrases.\"}],\"tools\":[{\"name\":\"emit_search_terms\",\"description\":\"Return the Arabic search phrases.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"terms\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"One to four short Arabic phrases, as they would be written in the books.\"}},\"required\":[\"terms\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"},\"stream\":true}",
+          "otherInit": [
+            "signal"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.turath.io/search?q=%D9%85%D8%AB%D8%A7%D9%84+%D9%82%D8%B5%D9%8A%D8%B1&ver=3&cat=7",
+          "headers": {
+            "accept": "application/json"
+          },
+          "body": null,
+          "otherInit": []
+        },
+        {
+          "method": "GET",
+          "url": "https://api.turath.io/search?q=%D9%85%D8%B9%D9%86%D9%89+%D8%A7%D9%84%D9%85%D8%AB%D8%A7%D9%84&ver=3&cat=7",
+          "headers": {
+            "accept": "application/json"
+          },
+          "body": null,
+          "otherInit": []
+        },
+        {
+          "method": "GET",
+          "url": "https://api.turath.io/page?book_id=90003&pg=5&ver=3",
+          "headers": {
+            "accept": "application/json"
+          },
+          "body": null,
+          "otherInit": []
+        },
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "600"
+          },
+          "body": "{\"model\":\"claude-sonnet-5-5\",\"max_tokens\":18048,\"system\":\"You are helping someone prepare a study circle on classical Islamic\\nArabic scholarship. He reads Arabic fluently and already understands the words\\nof the phrase he is asking about. His question is what the phrase means as a\\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\\n\\nNumbered texts from books are supplied below, each cut into numbered sentences.\\n\\nRULES\\n\\n1. Use only the supplied texts. Add no fact, quotation, opinion or reference\\n   from memory.\\n2. Support each statement with a passage: the text's id, the numbers of its\\n   first and last sentence, and the Arabic words you rely on copied exactly\\n   from those sentences. The app quotes the sentences itself from the book;\\n   your copy of the words is only checked against them. Keep a passage short:\\n   the sentences that make the point.\\n3. Mark each supported statement with [1], [2] … in the order you list the\\n   passages.\\n4. Never write a book title, an author's name as a citation, a volume, a page\\n   or a link. The app attaches each passage's reference from the source.\\n5. A text marked \\\"footnotes\\\" is the editor's or a commentator's note, not the\\n   book's author: attribute what it says to the editor, never to the author.\\n6. Do not translate a Qurʾānic verse or a ḥadīth in the explanation; refer to\\n   it (\\\"the verse in [2]\\\"). The card shows its verified translation.\\n7. Plain, clear English suited to a non-native speaker. Keep Arabic technical\\n   terms in Arabic script with a brief gloss.\\n8. If the texts do not settle the question, say so rather than filling the gap.\\n\\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"<phrase>\\nمثال قصير\\n</phrase>\\n\\n<surrounding_text>\\nوهذا مثال قصير كتب للتجربة فقط.\\n</surrounding_text>\\n\\n<what_to_look_for>\\nHow the commentators on the ḥadīth explain this phrase: its meaning, what they draw from it, and where they differ.\\n</what_to_look_for>\\n\\n<answer_shape>\\nThe meaning as the commentators give it, then the points they draw from it, then any difference between them, each attributed to the commentator who holds it.\\n</answer_shape>\\n\\n<texts>\\n<text id=\\\"T1\\\" book=\\\"كتاب تجريبي\\\" author=\\\"مؤلف تجريبي\\\" kind=\\\"body\\\">\\n[1] هذه صفحة مصنوعة للفحص.\\n[2] وفيها معنى المثال القصير مشروحا بكلام مصنوع.\\n[3] وجملة ثالثة لا شأن لها.\\n</text>\\n\\n<text id=\\\"T2\\\" book=\\\"شرح تركي مصنوع\\\" author=\\\"شارح مصنوع\\\" kind=\\\"body\\\">\\n[1] متن مصنوع للفحص من تراث.\\n[2] ومعنى المثال القصير عند الشارح رحمه الله كذا وكذا.\\n</text>\\n\\n<text id=\\\"T3\\\" book=\\\"شرح تركي مصنوع\\\" author=\\\"شارح مصنوع\\\" kind=\\\"footnotes (the editor’s or a commentator’s notes, not the author’s)\\\">\\n[1] (^١) حاشية مصنوعة للمحقق على المثال القصير.\\n[2] ولا تنسب إلى الشارح.\\n</text>\\n</texts>\\n\\nExplain what this phrase means as a concept, from these texts only.\"}],\"tools\":[{\"name\":\"emit_explanation\",\"description\":\"Return the explanation and the passages it rests on.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"explanation\":{\"type\":\"string\",\"description\":\"What the phrase means as a concept, in plain English for a non-native speaker, with [1], [2] … where a passage supports a statement.\"},\"passages\":{\"type\":\"array\",\"description\":\"The passages, in the order the explanation numbers them.\",\"items\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"description\":\"The id of the supplied text, e.g. \\\"T2\\\".\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence quoted.\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last sentence quoted.\"},\"words\":{\"type\":\"string\",\"description\":\"The Arabic words relied on, copied exactly from those sentences. Checked, never shown.\"}},\"required\":[\"text\",\"first\",\"last\",\"words\"],\"additionalProperties\":false}}},\"required\":[\"explanation\",\"passages\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"},\"stream\":true}",
+          "otherInit": [
+            "signal"
+          ]
+        },
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "600"
+          },
+          "body": "{\"model\":\"claude-sonnet-5-5\",\"max_tokens\":18048,\"system\":\"Translate each numbered piece of classical Arabic prose into plain,\\nfaithful English for a non-native speaker. Translate only what is written: no\\nadditions, no commentary, no transliteration of whole sentences. Keep Arabic\\ntechnical terms in Arabic script with a brief gloss in brackets. Return one\\ntranslation per piece, in the order given.\\n\\nGive your answer by calling the emit_translations tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"<piece n=\\\"1\\\">\\nوفيها معنى المثال القصير مشروحا بكلام مصنوع.\\n</piece>\\n\\n<piece n=\\\"2\\\">\\n(^١) حاشية مصنوعة للمحقق على المثال القصير.\\n</piece>\"}],\"tools\":[{\"name\":\"emit_translations\",\"description\":\"Return one English translation per numbered piece, in order.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"translations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"translations\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"},\"stream\":true}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "searchTerms": [
+            "مثال قصير",
+            "معنى المثال"
+          ],
+          "sourceNotes": [],
+          "printedCitations": [],
+          "usage": {
+            "inputTokens": 360,
+            "outputTokens": 240,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 1200
+          },
+          "explanation": "A synthetic explanation for check Q [1], with the editor’s note [2].",
+          "passages": [
+            {
+              "number": 1,
+              "ref": {
+                "sourceId": "own-books",
+                "bookId": 90001,
+                "pageId": 12,
+                "bookTitle": "كتاب تجريبي",
+                "author": "مؤلف تجريبي",
+                "volume": 1,
+                "printPage": 12,
+                "url": "https://shamela.ws/book/90001/12",
+                "field": "body",
+                "localBookId": "shamela-90001"
+              },
+              "arabic": "وفيها معنى المثال القصير مشروحا بكلام مصنوع.",
+              "speaker": "author",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "وفيها معنى المثال القصير مشروحا بكلام مصنوع.",
+                  "english": "Synthetic English 1.",
+                  "source": "model"
+                }
+              ]
+            },
+            {
+              "number": 2,
+              "ref": {
+                "sourceId": "turath",
+                "bookId": 90003,
+                "pageId": 5,
+                "bookTitle": "شرح تركي مصنوع",
+                "author": "شارح مصنوع",
+                "volume": 1,
+                "printPage": 50,
+                "url": "https://shamela.ws/book/90003/5",
+                "field": "footnotes"
+              },
+              "arabic": "(^١) حاشية مصنوعة للمحقق على المثال القصير.",
+              "speaker": "editor",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "(^١) حاشية مصنوعة للمحقق على المثال القصير.",
+                  "english": "Synthetic English 2.",
+                  "source": "model"
+                }
+              ]
+            }
+          ],
+          "droppedQuotes": 0
+        }
+      },
+      "progress": {
+        "count": 4,
+        "last": "Translating the passages…"
+      }
+    },
+    {
+      "id": "explain.turath-limited-handover",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "600"
+          },
+          "body": "{\"model\":\"claude-sonnet-5-5\",\"max_tokens\":18048,\"system\":\"You prepare searches of classical Arabic books for someone studying\\na phrase he already reads fluently. His question is what the phrase means as a\\nCONCEPT. Do not answer it.\\n\\nWrite one to four short Arabic search phrases that are likely to occur, as\\nwritten, in the books that discuss this concept: the key term itself, a phrase\\nit commonly stands in, a defining formula such as «معنى …» or «… هو». Each\\nphrase two to five words. No diacritics, no quotation marks, no Boolean syntax,\\nno English.\\n\\nGive your answer by calling the emit_search_terms tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"<phrase>\\nمثال قصير\\n</phrase>\\n\\n<surrounding_text>\\nوهذا مثال قصير كتب للتجربة فقط.\\n</surrounding_text>\\n\\n<what_to_look_for>\\nHow the commentators on the ḥadīth explain this phrase: its meaning, what they draw from it, and where they differ.\\n</what_to_look_for>\\n\\nWrite the search phrases.\"}],\"tools\":[{\"name\":\"emit_search_terms\",\"description\":\"Return the Arabic search phrases.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"terms\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"One to four short Arabic phrases, as they would be written in the books.\"}},\"required\":[\"terms\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"},\"stream\":true}",
+          "otherInit": [
+            "signal"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://api.turath.io/search?q=%D9%85%D8%AB%D8%A7%D9%84+%D9%82%D8%B5%D9%8A%D8%B1&ver=3&cat=7",
+          "headers": {
+            "accept": "application/json"
+          },
+          "body": null,
+          "otherInit": []
+        },
+        {
+          "method": "GET",
+          "url": "https://api.turath.io/search?q=%D9%85%D8%AB%D8%A7%D9%84+%D9%82%D8%B5%D9%8A%D8%B1&ver=3&cat=7",
+          "headers": {
+            "accept": "application/json"
+          },
+          "body": null,
+          "otherInit": []
+        },
+        {
+          "method": "POST",
+          "url": "https://mcp.shamela.ws/",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-06-18"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"hashiya\",\"version\":\"1\"}}}",
+          "otherInit": []
+        },
+        {
+          "method": "POST",
+          "url": "https://mcp.shamela.ws/",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-06-18"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+          "otherInit": []
+        },
+        {
+          "method": "POST",
+          "url": "https://mcp.shamela.ws/",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-06-18"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"shamela_find\",\"arguments\":{\"keywords\":[\"مثال قصير\",\"معنى المثال\"],\"category_ids\":[7],\"difficulty\":\"easy\"}}}",
+          "otherInit": []
+        },
+        {
+          "method": "POST",
+          "url": "https://mcp.shamela.ws/",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-06-18"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"shamela_open_many\",\"arguments\":{\"pages\":[{\"book_id\":90002,\"page_id\":7,\"field\":\"body\",\"max_chars\":16000},{\"book_id\":90002,\"page_id\":7,\"field\":\"footnotes\",\"max_chars\":16000}],\"context\":0,\"max_total_chars\":64000}}}",
+          "otherInit": []
+        },
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "600"
+          },
+          "body": "{\"model\":\"claude-sonnet-5-5\",\"max_tokens\":18048,\"system\":\"You are helping someone prepare a study circle on classical Islamic\\nArabic scholarship. He reads Arabic fluently and already understands the words\\nof the phrase he is asking about. His question is what the phrase means as a\\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\\n\\nNumbered texts from books are supplied below, each cut into numbered sentences.\\n\\nRULES\\n\\n1. Use only the supplied texts. Add no fact, quotation, opinion or reference\\n   from memory.\\n2. Support each statement with a passage: the text's id, the numbers of its\\n   first and last sentence, and the Arabic words you rely on copied exactly\\n   from those sentences. The app quotes the sentences itself from the book;\\n   your copy of the words is only checked against them. Keep a passage short:\\n   the sentences that make the point.\\n3. Mark each supported statement with [1], [2] … in the order you list the\\n   passages.\\n4. Never write a book title, an author's name as a citation, a volume, a page\\n   or a link. The app attaches each passage's reference from the source.\\n5. A text marked \\\"footnotes\\\" is the editor's or a commentator's note, not the\\n   book's author: attribute what it says to the editor, never to the author.\\n6. Do not translate a Qurʾānic verse or a ḥadīth in the explanation; refer to\\n   it (\\\"the verse in [2]\\\"). The card shows its verified translation.\\n7. Plain, clear English suited to a non-native speaker. Keep Arabic technical\\n   terms in Arabic script with a brief gloss.\\n8. If the texts do not settle the question, say so rather than filling the gap.\\n\\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"<phrase>\\nمثال قصير\\n</phrase>\\n\\n<surrounding_text>\\nوهذا مثال قصير كتب للتجربة فقط.\\n</surrounding_text>\\n\\n<what_to_look_for>\\nHow the commentators on the ḥadīth explain this phrase: its meaning, what they draw from it, and where they differ.\\n</what_to_look_for>\\n\\n<answer_shape>\\nThe meaning as the commentators give it, then the points they draw from it, then any difference between them, each attributed to the commentator who holds it.\\n</answer_shape>\\n\\n<texts>\\n<text id=\\\"T1\\\" book=\\\"كتاب تجريبي\\\" author=\\\"مؤلف تجريبي\\\" kind=\\\"body\\\">\\n[1] هذه صفحة مصنوعة للفحص.\\n[2] وفيها معنى المثال القصير مشروحا بكلام مصنوع.\\n[3] وجملة ثالثة لا شأن لها.\\n</text>\\n\\n<text id=\\\"T2\\\" book=\\\"شرح تجريبي\\\" author=\\\"شارح تجريبي\\\" kind=\\\"body\\\">\\n[1] متن شرح مصنوع للفحص.\\n[2] ومعنى المثال القصير عند الشارح كذا وكذا.\\n[3] وتمام الكلام هنا.\\n</text>\\n\\n<text id=\\\"T3\\\" book=\\\"شرح تجريبي\\\" author=\\\"شارح تجريبي\\\" kind=\\\"footnotes (the editor’s or a commentator’s notes, not the author’s)\\\">\\n[1] (١) حاشية مصنوعة للمحقق على المثال القصير.\\n[2] ولا تنسب إلى الشارح.\\n</text>\\n</texts>\\n\\nExplain what this phrase means as a concept, from these texts only.\"}],\"tools\":[{\"name\":\"emit_explanation\",\"description\":\"Return the explanation and the passages it rests on.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"explanation\":{\"type\":\"string\",\"description\":\"What the phrase means as a concept, in plain English for a non-native speaker, with [1], [2] … where a passage supports a statement.\"},\"passages\":{\"type\":\"array\",\"description\":\"The passages, in the order the explanation numbers them.\",\"items\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"description\":\"The id of the supplied text, e.g. \\\"T2\\\".\"},\"first\":{\"type\":\"integer\",\"description\":\"The number of the first sentence quoted.\"},\"last\":{\"type\":\"integer\",\"description\":\"The number of the last sentence quoted.\"},\"words\":{\"type\":\"string\",\"description\":\"The Arabic words relied on, copied exactly from those sentences. Checked, never shown.\"}},\"required\":[\"text\",\"first\",\"last\",\"words\"],\"additionalProperties\":false}}},\"required\":[\"explanation\",\"passages\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"},\"stream\":true}",
+          "otherInit": [
+            "signal"
+          ]
+        },
+        {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "headers": {
+            "accept": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "user-agent": "Anthropic/JS 0.120.0",
+            "x-api-key": "sk-ant-q-check-not-a-real-key",
+            "x-stainless-arch": "(platform, masked)",
+            "x-stainless-helper-method": "stream",
+            "x-stainless-lang": "js",
+            "x-stainless-os": "(platform, masked)",
+            "x-stainless-package-version": "0.120.0",
+            "x-stainless-retry-count": "0",
+            "x-stainless-runtime": "(platform, masked)",
+            "x-stainless-runtime-version": "(platform, masked)",
+            "x-stainless-timeout": "600"
+          },
+          "body": "{\"model\":\"claude-sonnet-5-5\",\"max_tokens\":18048,\"system\":\"Translate each numbered piece of classical Arabic prose into plain,\\nfaithful English for a non-native speaker. Translate only what is written: no\\nadditions, no commentary, no transliteration of whole sentences. Keep Arabic\\ntechnical terms in Arabic script with a brief gloss in brackets. Return one\\ntranslation per piece, in the order given.\\n\\nGive your answer by calling the emit_translations tool, exactly once. Do not write the answer as text.\",\"messages\":[{\"role\":\"user\",\"content\":\"<piece n=\\\"1\\\">\\nوفيها معنى المثال القصير مشروحا بكلام مصنوع.\\n</piece>\\n\\n<piece n=\\\"2\\\">\\n(١) حاشية مصنوعة للمحقق على المثال القصير.\\n</piece>\"}],\"tools\":[{\"name\":\"emit_translations\",\"description\":\"Return one English translation per numbered piece, in order.\",\"strict\":true,\"input_schema\":{\"type\":\"object\",\"properties\":{\"translations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"translations\"],\"additionalProperties\":false}}],\"tool_choice\":{\"type\":\"auto\"},\"stream\":true}",
+          "otherInit": [
+            "signal"
+          ]
+        }
+      ],
+      "waits": [
+        1000
+      ],
+      "outcome": {
+        "result": {
+          "searchTerms": [
+            "مثال قصير",
+            "معنى المثال"
+          ],
+          "sourceNotes": [
+            "Turath.io limited requests while searching; retried once, then continued with Shamela."
+          ],
+          "printedCitations": [],
+          "usage": {
+            "inputTokens": 360,
+            "outputTokens": 240,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 1200
+          },
+          "explanation": "A synthetic explanation for check Q [1], with the editor’s note [2].",
+          "passages": [
+            {
+              "number": 1,
+              "ref": {
+                "sourceId": "own-books",
+                "bookId": 90001,
+                "pageId": 12,
+                "bookTitle": "كتاب تجريبي",
+                "author": "مؤلف تجريبي",
+                "volume": 1,
+                "printPage": 12,
+                "url": "https://shamela.ws/book/90001/12",
+                "field": "body",
+                "localBookId": "shamela-90001"
+              },
+              "arabic": "وفيها معنى المثال القصير مشروحا بكلام مصنوع.",
+              "speaker": "author",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "وفيها معنى المثال القصير مشروحا بكلام مصنوع.",
+                  "english": "Synthetic English 1.",
+                  "source": "model"
+                }
+              ]
+            },
+            {
+              "number": 2,
+              "ref": {
+                "sourceId": "shamela-mcp",
+                "bookId": 90002,
+                "pageId": 7,
+                "bookTitle": "شرح تجريبي",
+                "author": "شارح تجريبي",
+                "volume": 2,
+                "printPage": 70,
+                "url": "https://shamela.ws/book/90002/7",
+                "field": "footnotes"
+              },
+              "arabic": "(١) حاشية مصنوعة للمحقق على المثال القصير.",
+              "speaker": "editor",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "(١) حاشية مصنوعة للمحقق على المثال القصير.",
+                  "english": "Synthetic English 2.",
+                  "source": "model"
+                }
+              ]
+            }
+          ],
+          "droppedQuotes": 0
+        }
+      },
+      "progress": {
+        "count": 4,
+        "last": "Translating the passages…"
+      }
+    },
+    {
       "id": "explain.nothing-found",
       "requests": [
         {

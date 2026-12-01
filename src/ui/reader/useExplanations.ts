@@ -16,6 +16,7 @@ import { costOf } from '../../translation/models';
 import type { LibrarySource } from '../../retrieval/library/LibrarySource';
 import { OwnBooksSource, authorName } from '../../retrieval/library/ownBooks';
 import { ShamelaMcpSource } from '../../retrieval/library/shamelaMcp';
+import { TurathSource } from '../../retrieval/library/turath';
 import { findPrintedCitations } from '../../retrieval/library/printedCitation';
 import { gatherSources } from '../../retrieval/library/research';
 import { activeResearchProfile } from '../../retrieval/library/researchProfiles';
@@ -33,7 +34,7 @@ import type { SelectionAnchor } from './selection';
  * A specific empty state, not a generic failure: it names what could be added.
  */
 const NO_REFERENCE_WORKS =
-  'Nothing in your library matches this phrase, and Shamela is unavailable offline. ' +
+  'Nothing in your library matches this phrase, and turath.io and Shamela are unavailable offline. ' +
   'Importing a commentary — Fatḥ al-Bārī, or an-Nawawī’s Sharḥ Ṣaḥīḥ Muslim — as a reference work ' +
   'would give this something to search. Settings → Library → Reference works.';
 
@@ -79,8 +80,8 @@ export function useExplanations(bookId: string, blocks: Block[]) {
       const book = await storage.getBook(bookId).catch(() => undefined);
       const block = blocks.find((entry) => entry.id === card.startBlockId);
 
-      // Own books always; Shamela only online. A profile that lists neither
-      // of the two in play still runs, and the card says nothing was found.
+      // Own books always; turath.io and Shamela only online. A profile that
+      // lists none of those in play still runs, and the card says nothing was found.
       const from = blocks.find((entry) => entry.id === card.startBlockId)?.order ?? -1;
       const to = blocks.find((entry) => entry.id === card.endBlockId)?.order ?? from;
       const selectedBlocks = blocks.filter((entry) => entry.order >= from && entry.order <= to);
@@ -91,7 +92,10 @@ export function useExplanations(bookId: string, blocks: Block[]) {
         ? [...new Set(selectedBlocks.map((entry) => `${book.shamelaId}/${entry.pageId.split(':p')[1]}`))]
         : [];
       const sources = new Map<LibrarySourceId, LibrarySource>([['own-books', ownBooks]]);
-      if (online) sources.set('shamela-mcp', new ShamelaMcpSource(http));
+      if (online) {
+        sources.set('turath', new TurathSource(http));
+        sources.set('shamela-mcp', new ShamelaMcpSource(http));
+      }
 
       const loading: ExplanationCard = {
         ...card,
@@ -129,7 +133,7 @@ export function useExplanations(bookId: string, blocks: Block[]) {
             status: 'complete',
             explanation:
               passages.length > 0
-                ? `${online ? 'No Anthropic key' : 'Offline'}: the passages below are from your own books. Shamela was not consulted, and no explanation was generated — the citations are the result.`
+                ? `${online ? 'No Anthropic key' : 'Offline'}: the passages below are from your own books. turath.io and Shamela were not consulted, and no explanation was generated — the citations are the result.`
                 : '',
             searchTerms: terms,
             passages,
@@ -152,6 +156,7 @@ export function useExplanations(bookId: string, blocks: Block[]) {
           profile,
           sources,
           author,
+          bookId: book?.shamelaId ?? null,
           citations,
           selectedPages,
           cut: cutPassage,

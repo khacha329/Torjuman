@@ -283,6 +283,8 @@ export function parseOpened(
 export class ShamelaMcpSource implements LibrarySource {
   readonly id = 'shamela-mcp' as const;
   readonly label = 'Shamela';
+  /** Ranked books in two layers with pages opened as evidence: built for several angles of a concept. */
+  readonly suitedTo = 'descriptive' as const;
 
   private readonly http: HttpClient;
   private session: Promise<void> | null = null;

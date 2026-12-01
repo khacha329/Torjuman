@@ -40,6 +40,7 @@ function sameAuthor(book: Book, names: string[]): boolean {
 export class OwnBooksSource implements LibrarySource {
   readonly id = 'own-books' as const;
   readonly label = 'your books';
+  readonly local = true;
 
   private readonly storage: StorageAdapter;
   /**

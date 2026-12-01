@@ -11,6 +11,12 @@ export interface HttpResponse {
   status: number;
   ok: boolean;
   body: string;
+  /**
+   * The response's headers, lowercase. Read by turath.io's source for a
+   * limit's Retry-After (retrieval/library/turath.ts); optional so a
+   * scripted client in the checks may leave it out.
+   */
+  headers?: Record<string, string>;
 }
 
 export interface HttpRequestOptions {
