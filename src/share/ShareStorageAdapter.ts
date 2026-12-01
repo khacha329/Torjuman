@@ -130,6 +130,7 @@ export class ShareStorageAdapter implements StorageAdapter {
 
   putBook = ignored;
   deleteBook = ignored;
+  deleteStagedImports = ignored;
   adoptStagedBook = ignored;
 
   // ------------------------------------------------------------------ toc

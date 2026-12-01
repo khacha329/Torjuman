@@ -828,8 +828,9 @@ the book — marks, translation, explanation and sharḥ cards, the reading
 position — which anchors to block ids that are the same in both copies. Until
 it is adopted the staged copy takes room beside the old one, and while the
 swap commits briefly more. An import that never finishes (the tab closed)
-leaves its staged rows until the same book is imported again (FOUND_ISSUES
-77). It once deleted the old
+leaves its staged rows behind; they go at the next boot, before anything can
+import, with Library → Remove of that book, or when it is imported again
+(FOUND_ISSUES 77). It once deleted the old
 copy first, work and all, and a replacement cut short left no copy
 (FOUND_ISSUES 24).
 

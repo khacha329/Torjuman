@@ -756,8 +756,8 @@ The batch's order: stop on an issue that is something other than its entry
 says or needs the owner's decision, write it here, and carry on. Numbers are
 `FOUND_ISSUES.md` section numbers.
 
-- **77. Where an unfinished import's staged rows are cleared — not fixed,
-  waiting for this.** Reproduced as the entry says: on a copy of the
+- **77. Where an unfinished import's staged rows are cleared — answered
+  2026-12-01: both (Remove and boot); fixed.** Reproduced as the entry says: on a copy of the
   harness's profile, an import of book 9260 closed mid-way left 357 table of
   contents rows, 3,500 pages and 2,500 blocks under `staging:shamela-9260`,
   which no book lists. The entry leaves the choice to the owner. The

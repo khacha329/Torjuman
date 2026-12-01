@@ -1597,7 +1597,7 @@ not 24 as written. The fix to 24 covers it: every import is staged, and the
 rollback removes only staged rows. Check D has no scenario with work waiting
 for a book; `import-one-block-short` (no work) is unchanged.
 
-## 77. An import that never finishes leaves its staged rows (2026-11-26, by reading; caused by the fix to 24)
+## 77. An import that never finishes leaves its staged rows (2026-11-26, by reading; caused by the fix to 24; fixed 2026-12-01)
 
 Found by the review of lane C's fix to 24. A per-book import writes its copy
 under staged ids (`stagedId`) until it is adopted. If the tab is closed or the
@@ -1617,6 +1617,21 @@ left 357 table of contents rows, 3,500 pages and 2,500 blocks under
 `staging:shamela-9260` after the app was opened again, and no book row lists
 them, as above. The choice this entry leaves to the owner (on Remove, on
 boot, or both) is set out in DECISIONS, "Questions from fix batch 2".
+
+**Fixed (2026-12-01), as the owner chose: both** (DECISIONS, fix batch 2).
+`deleteBook(id)` also removes the book's staged copy (only its text is ever
+staged; not for a staged id itself, which is how an import clears its own
+leftovers), and a new storage method, `deleteStagedImports`, removes every
+staged row by a key range over `byBook`; the app runs it at boot, after the
+database opens and before the library loads, so nothing can be importing in
+this tab yet (a failure there is ignored and left for the next boot). The
+same probe as above then found no staged rows after the app was opened again
+(before: 357, 3,500 and 2,500), and the real 9260 beside them kept its
+14,583 blocks. Check D's delete-book scenario now seeds unfinished imports
+of A and B: Remove of A takes A's staged copy and leaves B's, and the sweep
+then takes B's and nothing of B; the method is in D's before-init and
+share-adapter lists (the share adapter ignores it). D re-recorded: those
+three scenarios, nothing else.
 
 ## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 

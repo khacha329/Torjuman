@@ -38,7 +38,8 @@ export async function purgeIndex(
   handle: IDBPDatabase<Schema>,
   store: BookStore | 'narratorProfiles' | 'qulEntries',
   index: 'byBook' | 'byShard' | 'byResource',
-  key: string,
+  // A range for `deleteStagedImports`: every staged book id at once.
+  key: string | IDBKeyRange,
 ): Promise<number> {
   // idb's generics cannot express "this index belongs to this store" across a
   // union of store names, and every caller (idbLibrary.ts, idbReference.ts)

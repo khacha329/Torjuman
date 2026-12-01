@@ -62,6 +62,15 @@ export async function deleteBook(
   // the loop above. A Taqrīb import's profiles belong to this book and must
   // go with it; an installed Itqan shard belongs to no book and must not.
   await deleteNarratorShard(handle, `taqrib:${id}`);
+  // And a staged copy of it that an import left unfinished — the tab closed
+  // or the tablet slept before it was adopted (FOUND_ISSUES 77). Only the
+  // text is ever staged. Not for a staged id itself, which is how an import
+  // clears its own leftovers before it starts.
+  if (!id.startsWith(STAGING_PREFIX)) {
+    for (const store of BOOK_TEXT_STORES) {
+      await purgeIndex(handle(), store, 'byBook', stagedId(id));
+    }
+  }
 
   // Share records stay, though each names its book (FOUND_ISSUES 19, the
   // owner's word, 2026-11-26). A published chapter is its own encrypted copy,
@@ -104,6 +113,29 @@ true satisfies SameUnion<
   | (typeof BOOK_DERIVED_STORES)[number]
   | (typeof BOOK_WORK_STORES)[number]
 >;
+
+/**
+ * Remove every staged row, whatever book it was staging (FOUND_ISSUES 77).
+ *
+ * An import that never finished — the tab closed, the tablet slept — leaves
+ * its copy under staged ids, which no screen lists and no book row reaches;
+ * until this, only the next import of the same book removed them. The app
+ * calls this at boot, before anything can import (app/AppContext.tsx), and
+ * `deleteBook` clears one book's. The owner's choice, both (DECISIONS, fix
+ * batch 2): a second tab importing at that very moment would lose its staged
+ * rows and fail its count check, keeping its book as it was. Returns how many
+ * rows went.
+ */
+export async function deleteStagedImports(handle: () => IDBPDatabase<Schema>): Promise<number> {
+  // Every staged book id, and nothing else: '\uffff' sorts after any
+  // character a book id holds.
+  const staged = IDBKeyRange.bound(STAGING_PREFIX, `${STAGING_PREFIX}\uffff`);
+  let removed = 0;
+  for (const store of BOOK_TEXT_STORES) {
+    removed += await purgeIndex(handle(), store, 'byBook', staged);
+  }
+  return removed;
+}
 
 /** Staged rows moved per round trip: values, not keys, so fewer than a purge's. */
 const ADOPT_BATCH = 1000;

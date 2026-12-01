@@ -156,6 +156,11 @@ export interface StorageAdapter {
   listBooks(): Promise<Book[]>;
   deleteBook(id: string): Promise<void>;
   /**
+   * Remove every staged row an unfinished import left (FOUND_ISSUES 77): run
+   * at boot. `deleteBook` also removes the book's own staged copy.
+   */
+  deleteStagedImports(): Promise<void>;
+  /**
    * Make a staged import (`stagedId(book.id)`) the book, in one transaction:
    * the book's old text and everything derived from it go — table of
    * contents, pages, blocks, entities, dictionary and biography entries, its

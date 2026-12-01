@@ -1094,6 +1094,7 @@
         ["getBook",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listBooks",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteBook",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["deleteStagedImports",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["adoptStagedBook",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putTocNodes",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listTocNodes",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1196,7 +1197,7 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 93,
+      "methodsCovered": 94,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
@@ -3070,7 +3071,21 @@
             ]
           }
         ],
-        ["deleteBook missing",{"value":"(undefined)"}]
+        ["deleteBook missing",{"value":"(undefined)"}],
+        ["staged blocks of A after deleteBook A",{"value":[]}],
+        [
+          "staged blocks of B after deleteBook A",
+          {
+            "value": [
+              {"id":"staging:shamela-990002:p9:0","bookId":"staging:shamela-990002","pageId":"staging:shamela-990002:p9","order":0,"type":"body","text":"نص مرحلي 0","normalized":"نص مرحلي 0","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+              {"id":"staging:shamela-990002:p9:1","bookId":"staging:shamela-990002","pageId":"staging:shamela-990002:p9","order":1,"type":"body","text":"نص مرحلي 1","normalized":"نص مرحلي 1","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+            ]
+          }
+        ],
+        ["deleteStagedImports",{"value":"(undefined)"}],
+        ["staged blocks of B after deleteStagedImports",{"value":[]}],
+        ["staged toc of B after deleteStagedImports",{"value":[]}],
+        ["countBlocks B after deleteStagedImports",{"value":1}]
       ],
       "snapshots": {
         "before deleteBook": {
@@ -3079,7 +3094,7 @@
             {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
           ],
           "blocks": {
-            "count": 4098,
+            "count": 4102,
             "first": {
               "id": "shamela-990001:p10:703",
               "bookId": "shamela-990001",
@@ -3095,20 +3110,20 @@
               "anchor": null
             },
             "last": {
-              "id": "shamela-990002:p1:0",
-              "bookId": "shamela-990002",
-              "pageId": "shamela-990002:p1",
-              "order": 0,
+              "id": "staging:shamela-990002:p9:1",
+              "bookId": "staging:shamela-990002",
+              "pageId": "staging:shamela-990002:p9",
+              "order": 1,
               "type": "body",
-              "text": "ترجمة رجل من الرواة، نص تجريبي.",
-              "normalized": "ترجمه رجل من الرواه، نص تجريبي.",
-              "contentHash": "hash-0",
+              "text": "نص مرحلي 1",
+              "normalized": "نص مرحلي 1",
+              "contentHash": "hash-1",
               "hadithNumber": null,
               "tocNodeId": null,
               "spans": [],
               "anchor": null
             },
-            "sha256": "7902303920518b588158c0c6df0bd830b4ee34ceeeb30c7fc4f552dd2176a0f1"
+            "sha256": "e662f4345014809552f8f8f6eba303f960b0c913e2f5381aa8a55559993d706b"
           },
           "bookPlacements": [
             {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
@@ -3162,7 +3177,9 @@
           "pages": [
             {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
             {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":1,"printPage":12,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
-            {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
+            {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+            {"id":"staging:shamela-990001:p9","bookId":"staging:shamela-990001","pageIndex":9,"volume":1,"printPage":19,"rawHtml":"<p>صفحة 9</p>","fetchedAt":1772000000000},
+            {"id":"staging:shamela-990002:p9","bookId":"staging:shamela-990002","pageIndex":9,"volume":1,"printPage":19,"rawHtml":"<p>صفحة 9</p>","fetchedAt":1772000000000}
           ],
           "positions": [
             {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
@@ -3198,7 +3215,97 @@
             {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
             {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الباب الثاني","pageIndex":2,"order":1,"depth":0},
             {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0},
-            {"id":"shamela-990002:toc1","bookId":"shamela-990002","parentId":null,"title":"باب آخر","pageIndex":1,"order":1,"depth":0}
+            {"id":"shamela-990002:toc1","bookId":"shamela-990002","parentId":null,"title":"باب آخر","pageIndex":1,"order":1,"depth":0},
+            {"id":"staging:shamela-990001:toc1","bookId":"staging:shamela-990001","parentId":null,"title":"باب مرحلي","pageIndex":9,"order":1,"depth":0},
+            {"id":"staging:shamela-990002:toc1","bookId":"staging:shamela-990002","parentId":null,"title":"باب مرحلي","pageIndex":9,"order":1,"depth":0}
+          ],
+          "wordGlosses": [
+            {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+          ]
+        },
+        "before deleteStagedImports": {
+          "biographyEntries": [
+            {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
+          ],
+          "blocks": [
+            {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"staging:shamela-990002:p9:0","bookId":"staging:shamela-990002","pageId":"staging:shamela-990002:p9","order":0,"type":"body","text":"نص مرحلي 0","normalized":"نص مرحلي 0","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"staging:shamela-990002:p9:1","bookId":"staging:shamela-990002","pageId":"staging:shamela-990002:p9","order":1,"type":"body","text":"نص مرحلي 1","normalized":"نص مرحلي 1","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+          ],
+          "bookPlacements": [
+            {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+            {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+            {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+          ],
+          "books": [
+            {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+          ],
+          "cards": [
+            {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+          ],
+          "crawlStates": [
+            {"bookId":"shamela-990002","status":"paused","nextPage":2,"failedPages":[],"updatedAt":1772000000000}
+          ],
+          "dictionaryEntries": [
+            {"id":"dict-b1","bookId":"shamela-990002","root":"كتب","rootDisplay":"كتب","pageIndex":1,"volume":1,"printPage":11}
+          ],
+          "entities": [
+            {"id":"ent-b1","bookId":"shamela-990002","kind":"quran","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"reference":"112:1","confidence":1}
+          ],
+          "explanationCards": [
+            {"id":"explain-b1","bookId":"shamela-990002","kind":"explanation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+          ],
+          "glossary": [
+            {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+            {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
+          "hadiths": [
+            {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+          ],
+          "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+          "marks": [
+            {"id":"mark-b1","bookId":"shamela-990002","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "narratorProfiles": [
+            {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"}
+          ],
+          "pages": [
+            {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+            {"id":"staging:shamela-990002:p9","bookId":"staging:shamela-990002","pageIndex":9,"volume":1,"printPage":19,"rawHtml":"<p>صفحة 9</p>","fetchedAt":1772000000000}
+          ],
+          "positions": [{"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "qulCompilations": [
+            {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+          ],
+          "qulEntries": [
+            {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+            {"id":"qul-d1|112:2","resourceId":"qul-d1","key":"112:2","value":{"text":"تفسير آخر"}}
+          ],
+          "qulResources": [
+            {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000}
+          ],
+          "quranVerses": [
+            {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+          ],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [
+            {"id":"sharh-b1","bookId":"shamela-990002","kind":"sharh","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+          ],
+          "tocNodes": [
+            {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0},
+            {"id":"shamela-990002:toc1","bookId":"shamela-990002","parentId":null,"title":"باب آخر","pageIndex":1,"order":1,"depth":0},
+            {"id":"staging:shamela-990002:toc1","bookId":"staging:shamela-990002","parentId":null,"title":"باب مرحلي","pageIndex":9,"order":1,"depth":0}
           ],
           "wordGlosses": [
             {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
@@ -5488,6 +5595,7 @@
         ["init",{"value":"(undefined)"}],
         ["ignored: putBook",{"value":"(undefined)"}],
         ["ignored: deleteBook",{"value":"(undefined)"}],
+        ["ignored: deleteStagedImports",{"value":"(undefined)"}],
         ["ignored: adoptStagedBook",{"value":"(undefined)"}],
         ["ignored: putTocNodes",{"value":"(undefined)"}],
         ["ignored: putPage",{"value":"(undefined)"}],
