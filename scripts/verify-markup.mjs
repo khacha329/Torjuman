@@ -247,6 +247,10 @@ for (const name of CLEARED) delete process.env[name];
 // resolveVersion() reads npm_package_version, which `npm run` sets and plain
 // `node` does not; pinned so both ways of running produce the same "Version".
 const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+/** Copied from src/platform/storage/idbSchema.ts (an .mjs cannot import TypeScript), as check P does. */
+const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
+  readFileSync(join(ROOT, 'src/platform/storage/idbSchema.ts'), 'utf8'),
+)[1]);
 
 /**
  * The QUL files committed to the repository. public/qul/ is gitignored except
@@ -650,7 +654,9 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
   const readerSeed = seed && reader ? seedReader(reader === true ? {} : reader) : null;
   if (seed) {
-    // The app creates its database on boot (DB_VERSION 13 since FOUND_ISSUES 137) and then seeds the
+    // The app creates its database on boot (at DB_VERSION, read from idbSchema.ts at the top of this file, so a
+    // schema bump no longer leaves this wait polling for the old version for 30 s: it did after
+    // v13, fixed by 312f30f, and again after v14) and then seeds the
     // bundled QUL resource, whose resource row is written last. Both are waited
     // for, so the reload below never interrupts a first-boot write — which the
     // app survives by design (qul/seed.ts redoes a half-written seed), but
@@ -659,9 +665,9 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     // an async predicate (a returned Promise is truthy), which is how the
     // first version of this wait silently waited for nothing.
     const seeded = () =>
-      page.evaluate(async () => {
+      page.evaluate(async (version) => {
         const known = await indexedDB.databases();
-        if (!known.some((db) => db.name === 'shamela-reader' && db.version === 13)) return false;
+        if (!known.some((db) => db.name === 'shamela-reader' && db.version === version)) return false;
         const db = await new Promise((resolve, reject) => {
           const request = indexedDB.open('shamela-reader');
           request.onsuccess = () => resolve(request.result);
@@ -677,7 +683,7 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         } finally {
           db.close();
         }
-      });
+      }, DB_VERSION);
     const deadline = Date.now() + 30_000;
     while (!(await seeded())) {
       if (Date.now() > deadline) throw new Error('the first boot did not finish seeding matching-ayah within 30 s');

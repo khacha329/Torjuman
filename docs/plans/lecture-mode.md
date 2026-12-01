@@ -1,5 +1,8 @@
 # Lecture mode: tap a paragraph, read its quick translation under it
-Status: draft — awaiting the owner's approval (the feature itself is approved; this is the map onto the code)
+Status: in progress. The feature and its checks are the owner's own request of 2026-12-01 (the spec quoted in
+the Goal), which also asked for the work to go ahead and merge to main when green, untagged. Q1–Q4 below were
+not put to the owner before starting: each is taken as recommended, recorded in DECISIONS.md as awaiting the
+owner's word, and can be reversed in its own change.
 Base commit: 238c7cf (main merged)   Branch: claude/lecture-mode
 
 All `file:line` references are at 238c7cf.
@@ -414,4 +417,6 @@ sheet's Quick tab, translate ahead on a free key, vowelling on a real sharḥ.
   existing mark to be kept; one more V case.
 
 ## Owner's answers
+
+None yet. Until the owner answers, Q1–Q4 run as recommended (see the Status line).
 
