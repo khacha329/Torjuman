@@ -1633,6 +1633,23 @@ then takes B's and nothing of B; the method is in D's before-init and
 share-adapter lists (the share adapter ignores it). D re-recorded: those
 three scenarios, nothing else.
 
+**And the import checks what it adopts (2026-12-01, found by the review of
+the fix).** The import's count check counts the lines it read from the file,
+not the rows in the store, so staged rows removed while it ran were adopted
+as a whole book marked complete. Measured with a probe on a copy of the
+harness profile, the owner's export of book 12145 (already on the device)
+being imported while a second tab opened the app: at 5d5a39f the second
+tab's boot sweep left the book with 423 of its 7,423 blocks, marked complete
+with 3,532 pages. The same hole was there before this fix, for a second tab
+importing the same book (its start clears the staged rows), and would have
+been for Library → Remove mid-import. `adoptStagedBook` now takes the counts
+the import read and checks the staged rows it moves against them inside its
+transaction; a mismatch commits nothing and the import fails ("The imported
+copy changed while it was being stored…"). The same probe then: the import
+failed, the book kept its 7,423 blocks. Check D's delete-book scenario adds
+a refused adopt (B and the staged rows unchanged) and one with the right
+counts.
+
 ## 78. A per-book file saved uncompressed cannot be imported (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane C. Where the browser cannot gzip, `exportBook`

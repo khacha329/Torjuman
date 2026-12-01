@@ -1039,6 +1039,19 @@ const phases: Record<string, Phase> = {
     await record.step('staged blocks of B after deleteStagedImports', () => s.listBlocks(`staging:${B}`));
     await record.step('staged toc of B after deleteStagedImports', () => s.listTocNodes(`staging:${B}`));
     await record.step('countBlocks B after deleteStagedImports', () => s.countBlocks(B));
+    // A staged copy short of what its import read (rows removed mid-import):
+    // adopting it is refused, and neither B nor the staged rows change. Then
+    // the same copy adopted with the counts it has.
+    await pageHelpers().put(stagedCopy(B));
+    const bookB = await s.getBook(B);
+    const crawlB = { bookId: B, status: 'complete', nextPage: 2, failedPages: [], updatedAt: T0 } as never;
+    await record.step('adoptStagedBook B, expecting 3 blocks of 2', () =>
+      s.adoptStagedBook(bookB!, crawlB, { pages: 1, blocks: 3 }));
+    await record.step('countBlocks B after the refused adopt', () => s.countBlocks(B));
+    await record.step('staged blocks of B after the refused adopt', () => s.listBlocks(`staging:${B}`));
+    await record.step('adoptStagedBook B, expecting what is there', () =>
+      s.adoptStagedBook(bookB!, crawlB, { pages: 1, blocks: 2 }));
+    await record.step('blocks of B after the adopt', () => s.listBlocks(B));
     return record.result();
   },
 

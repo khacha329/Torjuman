@@ -361,13 +361,18 @@ export async function importBookFile(
       fetchedPages: pageCount,
       importStatus: 'complete',
     };
-    await storage.adoptStagedBook(book, {
-      bookId,
-      status: 'complete',
-      nextPage: book.totalPages,
-      failedPages: [],
-      updatedAt: Date.now(),
-    });
+    await storage.adoptStagedBook(
+      book,
+      {
+        bookId,
+        status: 'complete',
+        nextPage: book.totalPages,
+        failedPages: [],
+        updatedAt: Date.now(),
+      },
+      // What was read, checked against what is stored as it is adopted.
+      { pages: pageCount, blocks: blockCount },
+    );
     adopted = true;
 
     onProgress({

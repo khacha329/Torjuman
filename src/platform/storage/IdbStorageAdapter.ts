@@ -203,8 +203,12 @@ export class IdbStorageAdapter implements StorageAdapter {
     await deleteStagedImports(this.lazyHandle);
   }
 
-  async adoptStagedBook(book: Book, crawlState: CrawlState): Promise<void> {
-    return adoptStagedBook(this.lazyHandle, this.searchIndex, book, crawlState);
+  async adoptStagedBook(
+    book: Book,
+    crawlState: CrawlState,
+    expected?: { pages: number; blocks: number },
+  ): Promise<void> {
+    return adoptStagedBook(this.lazyHandle, this.searchIndex, book, crawlState, expected);
   }
 
   // ------------------------------------------------------------------ toc

@@ -170,7 +170,16 @@ export interface StorageAdapter {
    * touched. All of it happens, or none: a failure leaves the book as it was
    * and the staged rows where they were.
    */
-  adoptStagedBook(book: Book, crawlState: CrawlState): Promise<void>;
+  adoptStagedBook(
+    book: Book,
+    crawlState: CrawlState,
+    /**
+     * The pages and blocks the import read. When given, the staged rows moved
+     * must number exactly these, or nothing is committed and it throws: staged
+     * rows can be removed while an import runs (FOUND_ISSUES 77).
+     */
+    expected?: { pages: number; blocks: number },
+  ): Promise<void>;
 
   // Table of contents
   putTocNodes(nodes: TocNode[]): Promise<void>;
