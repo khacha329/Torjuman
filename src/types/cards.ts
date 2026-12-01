@@ -2,6 +2,7 @@
 // Re-exported by index.ts: outside types/, import them from `types`.
 
 import type { TranslatedSegment } from './entities';
+import type { ExplainPassage, PrintedCitation } from './research';
 import type {
   CloudProviderId,
   ProviderId,
@@ -223,7 +224,13 @@ export interface LocalSourceRef {
   excerpt: string;
 }
 
-/** A web source. Weaker than a local one, and marked as such. */
+/**
+ * A web source. Weaker than a local one, and marked as such.
+ *
+ * Only on Explain cards made before Explain moved to library sources: Explain
+ * no longer searches the web, but a card the user already has keeps what it
+ * was given and still shows it.
+ */
 export interface WebSourceRef {
   url: string;
   title: string;
@@ -246,17 +253,39 @@ export interface ExplanationCard extends CardBase {
   /** The phrase that was asked about. */
   query: string;
   explanation: string;
+  /**
+   * The cards made before Explain moved to library sources: own-library
+   * excerpts and web sources. A new card leaves both empty and carries
+   * `passages` instead; an old card keeps and shows what it has.
+   */
   localSources: LocalSourceRef[];
   webSources: WebSourceRef[];
+  /** The research profile the card was made with, by id and by its name then. */
+  profileId?: string;
+  profileName?: string;
+  /** The Arabic search terms the model wrote; the app ran the searches. */
+  searchTerms?: string[];
+  /**
+   * The passages the explanation rests on, in the order its [1], [2] markers
+   * number them. Each is sliced from a fetched page and checked word for word
+   * against it; their references come from the sources' fields only.
+   */
+  passages?: ExplainPassage[];
+  /** How many of the model's chosen quotations failed the check and were left off. */
+  droppedQuotes?: number;
+  /** What happened at the sources, said on the card: a rate limit and the handover, a source out of reach. */
+  sourceNotes?: string[];
+  /** "book vol/page" citations in the selection, with the page each resolves to. */
+  printedCitations?: PrintedCitation[];
   status: CardStatus;
   providerId: ProviderId;
   model: string;
   usage?: TranslationUsage;
   costUsd?: number | null;
   /**
-   * On a failed card, what the model wrote before the failure — the research
-   * notes so far, a reply that could not be read — kept as a translation
-   * card keeps it (FOUND_ISSUES 54). Absent on older cards.
+   * On a failed card, what the model wrote before the failure — the search
+   * terms, an explanation that could not be read — kept as a translation card
+   * keeps it (FOUND_ISSUES 54). Absent on older cards.
    */
   rawResponse?: string;
   error?: string;

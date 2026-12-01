@@ -54,6 +54,8 @@ src/
   quran/             verse and ḥadīth detection, the bundled muṣḥaf index
   biography/         narrator names and rijāl profiles
   retrieval/         quran.com, sunnah.com, dorar.net, sharḥ, enrichment
+    library/         Explain's sources (own books, Shamela's MCP server),
+                     the research run, the quote check, research profiles
   qul/               Qurʾān Universal Library resources
   translation/       provider contract, models, profiles, prompt, schema,
                      parsing, Explain, word gloss
@@ -73,7 +75,7 @@ fixtures/            unmodified HTML fetched from shamela.ws (not committed)
 that uses the IndexedDB API, and `platform/http/` is the only place that
 calls `fetch` through the proxy.
 A few modules fetch directly, on purpose, because they need what
-`HttpClient` — text `GET`s only — does not do or because their host allows
+`HttpClient` — text `GET`s, and one text `POST` for Shamela's MCP server — does not do or because their host allows
 browser requests: the Gemini API (`GeminiProvider.ts`, `qul/compile.ts`;
 their model calls go through `translation/gemini.ts`, the key check's `GET`
 does not), the
@@ -878,7 +880,7 @@ cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
 translation's first limit is the answer's allowance plus room for thinking —
 16,000 tokens, or twice the answer's allowance where that is more
 (`translateMaxTokens` in `translation/models.ts`, with the measurements).
-Explain's structuring pass has the same room and the same one retry at the
+Explain's requests have the same room and the same one retry at the
 ceiling (`explainStructureMaxTokens`, FOUND_ISSUES 114): sized from a short
 phrase, its 2,048 was cut off on Sonnet 5.5 and the card failed as a parse
 error.
@@ -1036,14 +1038,106 @@ a different question: not what the words say but what the phrase means as a
 concept.
 
 It produces its own `ExplanationCard` attached beneath the translation it hangs
-from, and never modifies it. **The user's own library is searched first** —
-better material, offline, and citable to a ج/ص he can turn to — with web results
-below, marked unverified, every claim carrying its link and excerpts kept to a
-sentence or two. Two passes, per the structured-output rule: research with
-search on, then structure with the tool. The structuring pass's limit has room
-for the model's thinking, and a reply cut off at it is retried once at the
-model's ceiling and then reported as cut off, not as a reply that could not be
-read (FOUND_ISSUES 114; see "Claude's limit also holds its thinking").
+from, and never modifies it.
+
+### Books, not the web
+
+Since 2026-12-01 Explain answers from books only. It used to research with
+Anthropic's server-side web search and offer the user's library alongside as
+excerpts; the owner replaced that, and Explain no longer searches the web at
+all (translation's own "external lookup" is a separate switch and unchanged).
+What it consults is set by the active **research profile** (Settings →
+Translation → Research profiles): which sources, in what order, what to look
+for, and the shape of the answer. Four are seeded — *Same author first*,
+*Ḥadīth commentary*, *Language*, *Ḥanafī fiqh* — and each is editable. They
+live in `AppSettings`, so the feature added no IndexedDB store and did not
+change the database version.
+
+The sources (`src/retrieval/library/`) share one interface, `LibrarySource`:
+search, open pages, and, where a source can, resolve a printed page or check a
+quotation. Explain walks the profile's list through that interface and names
+no source, so another library is a class and an entry in the table:
+
+| Source | What it is | Search | Printed page | Quote check |
+| --- | --- | --- | --- | --- |
+| Your books | the imported books in IndexedDB; works offline | block search, the terms then their longest words | from the import's own ج/ص records | — |
+| Shamela | Shamela's hosted MCP server (`mcp.shamela.ws`), through the Worker | `shamela_find_scoped` on the author when the profile asks for the same author (and on book ids when a caller gives them; none does yet), otherwise `shamela_find` with the profile's categories as a priority | — (no tool for it) | — (none offered) |
+
+turath.io is not a source yet: its API sends CORS headers only to its own app
+and publishes no terms, and the owner left it out until its maker answers
+(DECISIONS, "Explain via library sources"). The source spike that measured
+both services is in `local-data/results/sources.md` (gitignored), its
+recorded responses in `fixtures/sources/`.
+
+All three libraries number books and pages the same way — the spike compared
+all 3,784 page ids of 9260 — so a reference is Shamela's book and page id
+everywhere, `shamela.ws/book/<book>/<page>` is the link on every card, and no
+mapping table is kept. A page two sources both find is kept once, as the
+earlier source's in the profile's order (own books first, so the reader's copy
+wins and Shamela is not asked to open it).
+
+### How one Explain runs
+
+1. **Search terms.** The model writes one to four Arabic phrases for the
+   selection (`emit_search_terms`). The app runs the searches.
+2. **Pages.** Each source in the profile's order is searched — a same-author
+   scope first when the profile asks for one — and at most four pages a
+   source are opened, body and footnotes. A "book vol/page" in the selection
+   is resolved to its page (own books only: Shamela cannot) and opened first.
+   A search snippet is never quoted; only opened pages are.
+3. **Explanation and passages.** The model gets the opened pages cut into
+   numbered sentences (`pageUnits`, offsets into the text as fetched) and
+   answers with the explanation and, for each passage it relies on, a text,
+   its first and last sentence, and the Arabic words it means
+   (`emit_explanation`). It is told never to write a title, page or link.
+4. **The quote check.** The app slices each passage from the fetched page
+   between those sentences and checks that the model's words stand in the
+   slice word for word, after `normalize`, the letter fold and the honorific
+   ligatures (ﷺ, ﵀, …) are folded — the same pattern as the verified ḥadīth
+   excerpt. A passage that fails, or names a text it was not given, is left
+   off and counted on the card. Fetched text and `Block.text` are never
+   altered. A passage's reference is the page's own fields — book, author,
+   ج/ص, page id, link — never anything the model wrote.
+5. **Translation.** Each passage goes through `segmentSelection` first
+   (`translation/offline/passageCut.ts`): a verse carries the bundled muṣḥaf's
+   English, a ḥadīth the "no verified translation" note, and speech quoted
+   between ((…)) or «…» is cut out the same way, since a ḥadīth quoted by
+   another book has no reference to look up. Only the prose between them is
+   translated (`emit_translations`), and the card marks it as the model's.
+
+A passage from a page's footnotes is labelled as the editor's or a
+commentator's, never the author's. Shamela's results are read only through
+their fields; the instructions its server sends an LLM client are not passed
+to the model.
+
+**Rate limits.** A source that limits requests (HTTP 429) is retried once in
+an Explain, after the wait it asks for (the Worker passes Shamela's
+`Retry-After` on), and if it limits again it is left for the rest of that
+Explain; the next source carries on, and the card says so. A source that asks
+for more than 10 s is not retried at all. A limit is never worked around. A
+source out of reach is handed over at once, also with a note.
+
+The selected passage is never its own evidence: your books' page is built
+without the selected blocks, and another source's copy of the selected page
+is not opened. A passage keeps the number the model gave it, so the
+explanation's [n] always points at the passage it meant; when the check drops
+one, the card names the marker left without a passage.
+
+**Nothing is thrown away.** Each request's limit has room for thinking and a
+reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see
+"Claude's limit also holds its thinking"). A failure keeps every reply so far
+on the card with the reason and a **Retry**; a retry of a card that kept a
+reply is a new card beside it, so the kept reply is never overwritten. A
+translation that fails after the explanation was paid for leaves the card
+complete, its passages in Arabic with a note.
+
+**Offline, or no Anthropic key**, there is no model to write terms or an
+explanation: your books are searched with the phrase's own longest words and
+the sentence holding each is shown, cited to its ج/ص. A shared chapter never
+offers Explain (read-only).
+
+Cards made before 2026-12-01 keep their own-library excerpts and web sources
+and still show them.
 
 ## Selection actions
 
@@ -1703,7 +1797,12 @@ Hence two supported deployments, and `WebHttpClient` picks between them:
 Vite's proxy does, with the same path prefixes so one client table serves both.
 Deploy it and set the `PROXY_URL` repository variable and importing works on the
 tablet; see [proxy/README.md](proxy/README.md). It forwards GET only, to an
-allowlist of hosts, and never logs.
+allowlist of hosts, and never logs — with one exception: `/shamela-mcp`, for
+Explain (see "Explain"), forwards POST and nothing else to
+`mcp.shamela.ws`, a JSON-RPC body of at most 64 KB, three MCP headers, and
+never the page's `Origin`, which that server refuses outright. In development
+the Vite proxy does the same, and lists `/shamela-mcp` before `/shamela`
+because it matches by prefix.
 
 The `/sunnah` route is **commented out on purpose**: `api.sunnah.com`
 authenticates with a header, and the standing rule is that a key goes nowhere

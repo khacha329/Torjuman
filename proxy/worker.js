@@ -24,9 +24,11 @@
  * - It forwards no credentials of its own and copies no Cookie or Authorization
  *   header from the caller. The outbound header set is built from scratch below
  *   rather than cloned, so nothing can leak through by omission.
- * - It proxies GET only. The one exception is the tablet-transfer relay at
- *   /transfer/, which stores encrypted pieces for an hour; see handleTransfer.
- * - It answers only for the four hosts named in ROUTES. An open forwarder with
+ * - It proxies GET only, with two exceptions: the tablet-transfer relay at
+ *   /transfer/, which stores encrypted pieces for an hour (see
+ *   handleTransfer), and Shamela's MCP server at /shamela-mcp, which speaks
+ *   JSON-RPC over POST and takes nothing else (see its ROUTES entry).
+ * - It answers only for the hosts named in ROUTES. An open forwarder with
  *   your Cloudflare quota behind it and your Worker URL published in a public
  *   repository is a bad combination; the allowlist is what keeps this a
  *   Ḥāshiya proxy rather than a proxy.
@@ -45,8 +47,35 @@ const BROWSER_UA =
  * `send`    headers this Worker adds on the way out.
  * `forward` headers copied from the caller, lowercase. Keep this list as short
  *           as it can possibly be — anything on it travels through Cloudflare.
+ * `methods` what the route forwards; GET when absent.
+ * `expose`  upstream response headers passed back to the page, besides
+ *           Content-Type (and listed in Access-Control-Expose-Headers, or the
+ *           page could not read them).
  */
 const ROUTES = [
+  {
+    // Shamela's hosted MCP server, for Explain (src/retrieval/library/
+    // shamelaMcp.ts). The one forwarding route that takes POST: MCP is
+    // JSON-RPC in a POST body. Measured by the source spike (2026-11-30):
+    // the server refuses any request carrying an Origin header with 403
+    // "Invalid Origin header", which is MCP's DNS-rebinding guard, so a
+    // browser cannot call it directly at all. The outbound headers below are
+    // built from scratch, as everywhere in this file, so the browser's Origin
+    // never reaches it. It answered statelessly (no Mcp-Session-Id was ever
+    // issued), but the header is forwarded and exposed so that a server that
+    // starts issuing one keeps working. Its terms (shamela.ws/page/terms,
+    // 2026-09-19) allow research use and forbid bypassing rate limits; the
+    // app retries a limited request once and then stops.
+    prefix: '/shamela-mcp',
+    origin: 'https://mcp.shamela.ws',
+    send: {},
+    forward: ['content-type', 'mcp-protocol-version', 'mcp-session-id'],
+    methods: ['POST'],
+    // Retry-After too: it is how a limit says how long to wait, and the app
+    // waits that long (or, past its cap, does not retry at all). Rebuilt
+    // headers would drop it, and a page cannot read it unless it is exposed.
+    expose: ['Mcp-Session-Id', 'Retry-After'],
+  },
   {
     prefix: '/shamela',
     origin: 'https://shamela.ws',
@@ -98,6 +127,13 @@ const ALWAYS_FORWARD = ['accept', 'accept-language'];
 /** Upstreams occasionally hang. Fail with a readable message instead. */
 const UPSTREAM_TIMEOUT_MS = 25_000;
 
+/**
+ * The largest POST body forwarded. An MCP tool call from the app is a few
+ * hundred bytes (the spike's largest request was under 1 KB); the cap keeps
+ * this route from carrying anything else.
+ */
+const MAX_POST_BYTES = 64 * 1024;
+
 export default {
   async fetch(request, env) {
     const requestOrigin = request.headers.get('Origin');
@@ -121,8 +157,8 @@ export default {
       return allow ? preflight(allow) : fail(403, originRejected(requestOrigin), echo);
     }
 
-    if (request.method !== 'GET') {
-      return fail(405, 'This proxy forwards GET requests only.', echo);
+    if (request.method !== 'GET' && request.method !== 'POST') {
+      return fail(405, 'This proxy forwards GET requests, and POST on /shamela-mcp only.', echo);
     }
 
     if (!allow) {
@@ -144,6 +180,24 @@ export default {
       );
     }
 
+    const methods = route.methods ?? ['GET'];
+    if (!methods.includes(request.method)) {
+      return fail(405, `${route.prefix} forwards ${methods.join(' and ')} only.`, echo);
+    }
+
+    // A POST body is read whole, after its declared length is checked, and
+    // re-checked once read: a body with no Content-Length (chunked) is
+    // measured rather than trusted.
+    let body;
+    if (request.method === 'POST') {
+      const declared = Number(request.headers.get('Content-Length') ?? 0);
+      if (declared > MAX_POST_BYTES) return fail(413, 'That request body is too large.', echo);
+      body = await request.text();
+      if (new TextEncoder().encode(body).length > MAX_POST_BYTES) {
+        return fail(413, 'That request body is too large.', echo);
+      }
+    }
+
     // pathname is already percent-encoded, and search is taken verbatim, so an
     // Arabic search term survives the hop unchanged. Do not re-encode either.
     const target = route.origin + url.pathname.slice(route.prefix.length) + url.search;
@@ -159,8 +213,9 @@ export default {
     let upstream;
     try {
       upstream = await fetch(target, {
-        method: 'GET',
+        method: request.method,
         headers: outbound,
+        body,
         redirect: 'follow',
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
@@ -174,6 +229,11 @@ export default {
     const headers = new Headers();
     const contentType = upstream.headers.get('Content-Type');
     if (contentType) headers.set('Content-Type', contentType);
+    for (const name of route.expose ?? []) {
+      const value = upstream.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    if (route.expose?.length) headers.set('Access-Control-Expose-Headers', route.expose.join(', '));
     headers.set('Access-Control-Allow-Origin', allow);
     headers.set('Vary', 'Origin');
 
@@ -332,9 +392,12 @@ function preflight(allow) {
     status: 204,
     headers: {
       'Access-Control-Allow-Origin': allow,
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      // POST for /shamela-mcp alone; the route check above refuses it
+      // everywhere else.
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       // Only what a route actually forwards, plus the two standard ones.
-      'Access-Control-Allow-Headers': 'Accept, Accept-Language, X-API-Key',
+      'Access-Control-Allow-Headers':
+        'Accept, Accept-Language, X-API-Key, Content-Type, MCP-Protocol-Version, Mcp-Session-Id',
       'Access-Control-Max-Age': '86400',
       Vary: 'Origin',
     },

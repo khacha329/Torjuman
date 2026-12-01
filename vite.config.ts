@@ -280,6 +280,24 @@ export default defineConfig({
       deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/local-data/**'],
     },
     proxy: {
+      // Shamela's hosted MCP server, for Explain. Listed BEFORE '/shamela':
+      // Vite takes the first key the path starts with, and '/shamela' would
+      // otherwise swallow '/shamela-mcp/' and send it to shamela.ws. The
+      // server refuses any request carrying an Origin header with 403 (MCP's
+      // DNS-rebinding guard; measured by the source spike), so the browser's
+      // Origin and Referer are removed on the way out, as the Worker never
+      // forwards them in the first place.
+      '/shamela-mcp': {
+        target: 'https://mcp.shamela.ws',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/shamela-mcp/, ''),
+        configure: (proxy) => {
+          proxy.on('proxyReq', (outgoing) => {
+            outgoing.removeHeader('origin');
+            outgoing.removeHeader('referer');
+          });
+        },
+      },
       '/shamela': {
         target: 'https://shamela.ws',
         changeOrigin: true,

@@ -85,8 +85,13 @@ is the indicator, so if it is still there, `PROXY_URL` did not arrive.
 ## What it will and will not do
 
 It forwards **GET only** (the tablet-transfer relay below is the one route
-that stores anything), to **four hosts only** (shamela.ws, dorar.net,
-api.quran.com, and api.sunnah.com if you enable it). The allowlist is the point:
+that stores anything), to **five hosts only** (shamela.ws, dorar.net,
+api.quran.com, mcp.shamela.ws, and api.sunnah.com if you enable it). The one
+exception to GET is `/shamela-mcp`, Shamela's MCP server for Explain, which
+speaks JSON-RPC over POST: that route takes POST only, a body of at most
+64 KB, forwards `Content-Type`, `MCP-Protocol-Version` and `Mcp-Session-Id`,
+and never the page's `Origin` (the server refuses any request that carries
+one). Redeploy the Worker for Explain to reach Shamela from the tablet. The allowlist is the point:
 the Worker URL is inside a public build, so anyone can read it, and an open
 forwarder backed by your quota is not a thing to publish.
 

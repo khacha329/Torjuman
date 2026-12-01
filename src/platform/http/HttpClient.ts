@@ -20,6 +20,14 @@ export interface HttpRequestOptions {
 
 export interface HttpClient {
   get(url: string, options?: HttpRequestOptions): Promise<HttpResponse>;
+  /**
+   * A POST with a string body. Added for Shamela's MCP server
+   * (retrieval/library/shamelaMcp.ts), which speaks JSON-RPC over POST and is
+   * the one upstream that needs it; every other caller only reads. The
+   * response's headers are returned too, since an MCP server may hand back a
+   * session id in one.
+   */
+  post(url: string, body: string, options?: HttpRequestOptions): Promise<HttpResponse & { headers: Record<string, string> }>;
 }
 
 export class HttpError extends Error {

@@ -750,6 +750,101 @@ Decided by the implementing session, within those, so the owner can object:
   of them. A non-citable collection is named without a number, as the note
   names it.
 
+## Explain via library sources, 2026-12-01
+
+The owner's order "Explain via library sources — Shamela MCP + turath behind
+one interface" (branch `claude/turath-explain`), read against the source
+spike's findings (`local-data/results/sources.md`, 2026-11-30). Where the two
+differed, the owner answered before anything was built:
+
+- **turath.io is left out for now.** Its API sends CORS headers only to its
+  own app and has no terms, so reaching it would mean routing around that
+  choice through our Worker. `LibrarySource` keeps the shape a `TurathSource`
+  needs (search, open pages, printed page, quote check), so adding it later is
+  a class and a table entry, and Explain does not change; turath then becomes
+  the first source, once Nuqayah answers.
+- **Shamela's MCP server through the Worker**, the `/shamela-mcp` route
+  (POST only; `Origin` never forwarded, since the server refuses any request
+  that has one).
+- **No database change.** The spike found the same book and page ids on all
+  three libraries, so no id mapping is kept; turath's printed-page index,
+  the one thing worth caching, is moot without turath.
+- **With Shamela the only outside source:** own books first; `find_scoped`
+  with `book_ids` whenever the book or author is known; every page opened and
+  every quotation checked locally, since Shamela has no quote check.
+
+Decided by the implementing session, within those, so the owner can object:
+
+1. **Shamela's instructions to an LLM are not passed on.** Its `initialize`
+   returns about 4 KB of Arabic answer-writing guidance and every search a
+   `notice`; Explain's model sees only page text, under its own rules (only
+   the supplied texts, footnotes are the editor's, no references).
+2. **Quoted speech in a passage is treated as a possible ḥadīth.** A passage
+   from another book has no ḥadīth entities, so every ((…)) or «…» quotation
+   of three words or more in its prose is cut out and shown in Arabic with a
+   note, never translated. Some of these will be a scholar's words, not a
+   ḥadīth; the rule errs toward the scripture rule.
+3. **Retry of a failed card that kept a reply makes a new card beside it**,
+   so the kept reply is never overwritten; with nothing kept, it runs again in
+   place.
+4. **Budgets.** At most four pages a source; a page's text at most 6,000
+   characters to the model, cut at a sentence (a sentence over 400
+   characters is cut at a comma, else at a space); a passage at most twelve
+   sentences and at least three words. **Rate limits**, read after the
+   review of ccb6f26: the one retry is per source per Explain, not per call;
+   it waits what the source asks (2 s when it does not say), and a source
+   asking for more than 10 s is not retried, since retrying sooner would be
+   working around the limit. The Worker exposes Shamela's `Retry-After`.
+   Say if either reading should go the other way.
+5. **"Same author first" on Shamela** sends `author_names` with the selected
+   book's author as the import recorded him, the death date removed
+   («محمد بن صالح بن محمد العثيمين»). The spike never exercised
+   `author_names`; Shamela's results name the same author «ابن عثيمين», so
+   whether the server resolves the full name is not measured. If it finds
+   nothing, the profile's library-wide search follows.
+6. **Printed citations resolve against your own books only** (Shamela has no
+   tool for it). A citation to a book you do not hold is shown with "not in
+   your library"; a bare «(n/ n)» after words is shown with those words as
+   its title. A verse range and a bare ḥadīth number are not citations.
+7. **References link to shamela.ws.** The reader has no route to a page of
+   another book, so a passage from your own books says "your library" and
+   links to the same page on shamela.ws; jumping there in the app would be a
+   router change of its own.
+8. **The passage's own selection is excluded by its blocks only.** Until now
+   every block of the selected book that held the phrase was skipped, which
+   also dropped the author's other uses of it — the point of "Same author
+   first". The own page is built without the selected blocks, and another
+   source's copy of a selected page is not opened.
+9. **Research profiles live in `AppSettings`** (`researchProfiles`,
+   `activeResearchProfileId`), absent until the first save, so the work
+   backup carries them as settings and no store was added.
+10. **Explain stays on Claude**: three tool requests (search terms, the
+    explanation with its picks, the passages' prose). `WEB_SEARCH_TOOL`
+    stays: translation's "external lookup" uses it. Old cards keep and show
+    their web sources.
+11. **Footnote attribution covers Shamela's pages.** Your imported books keep
+    no footnotes (the crawl drops them; spike: none in the five exports), so
+    their pages have none to attribute.
+12. **Passage numbers are the model's.** A passage keeps its place in the
+    model's list, so a dropped pick leaves a gap the card names ("[1] has no
+    passage") rather than renumbering the rest under the wrong markers.
+13. **No caller gives Shamela book ids yet.** The source sends
+    `find_scoped` with `book_ids` when asked, but the only "known book" in a
+    run today is a printed citation's, and those resolve only against your
+    own books, so a cited book you do not hold has no id to scope by. A
+    same-author profile scopes by author name instead.
+
+Open for the owner:
+
+- **The staging Worker.** The order says to deploy the route to staging
+  only, but there is no staging proxy: `scripts/stage.mjs` points staging
+  builds at the production Worker (`hashiya-proxy`). Nothing was deployed.
+  Either deploy `proxy/worker.js` from this branch yourself, or say whether a
+  separate staging proxy should be made.
+- **A turath parser in check V.** The order asked V to run "both parsers"
+  over the recordings; with turath out there is one. turath's recordings stay
+  in `fixtures/sources/turath/` for when it is added.
+
 ## Questions from fix batch 2, 2026-11-30
 
 The batch's order: stop on an issue that is something other than its entry

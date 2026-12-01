@@ -56,7 +56,7 @@ const CAPABILITIES: Capability[] = [
     label: 'Explain a phrase',
     offline: 'conditional',
     detail:
-      'Your own library is searched offline and cited to ج/ص. Web sources are skipped.',
+      'Your own books are searched offline and the sentences found are cited to ج/ص. Shamela and the explanation need a connection.',
   },
   { label: 'Downloading books from Shamela', offline: 'no' },
   { label: 'Cloud translation and word meanings', offline: 'no' },
