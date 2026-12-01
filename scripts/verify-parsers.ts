@@ -7404,6 +7404,44 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  an English of one sentence after the narrator: nothing to choose, so nothing is asked', [oneSentence.outcome, oneSentence.request], ['one sentence', null]);
 }
 
+// ------------------------------------------------------- lecture mode: reading mode
+
+console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode.md, D3)');
+{
+  const { readReadingMode, writeReadingMode, READING_MODE_PREFIX } = await import('../src/ui/reader/readingMode');
+  const rows = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => rows.get(key) ?? null,
+    setItem: (key: string, value: string) => void rows.set(key, value),
+    removeItem: (key: string) => void rows.delete(key),
+  };
+  check('a book never switched reads as Study', readReadingMode(store, 'shamela-1'), 'study');
+  writeReadingMode(store, 'shamela-1', 'lecture');
+  check('  set to Lecture, it reads as Lecture, under its own key', [readReadingMode(store, 'shamela-1'), rows.get(`${READING_MODE_PREFIX}shamela-1`)], ['lecture', 'lecture']);
+  check('  and another book is still Study', readReadingMode(store, 'shamela-2'), 'study');
+  writeReadingMode(store, 'shamela-2', 'lecture');
+  writeReadingMode(store, 'shamela-1', 'study');
+  check('  two books are independent; Study leaves no entry behind', [readReadingMode(store, 'shamela-1'), readReadingMode(store, 'shamela-2'), rows.has(`${READING_MODE_PREFIX}shamela-1`)], ['study', 'lecture', false]);
+  rows.set(`${READING_MODE_PREFIX}shamela-3`, 'Lecture ');
+  check('  a value that is not exactly "lecture" reads as Study', readReadingMode(store, 'shamela-3'), 'study');
+  const refusing = {
+    getItem: (): string | null => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+    removeItem: () => { throw new Error('denied'); },
+  };
+  let threw = false;
+  try { writeReadingMode(refusing, 'shamela-1', 'lecture'); } catch { threw = true; }
+  check('  storage that refuses reads as Study and a write does not throw', [readReadingMode(refusing, 'shamela-1'), threw], ['study', false]);
+
+  const { wordAt } = await import('../src/ui/reader/selection');
+  const text = 'قالَ الشيخُ: «العلمُ نورٌ»، والجهلُ ظلامٌ.';
+  check('double-tap in Lecture mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');
+  check('  its first and last letters give the same word', [wordAt(text, 5)?.word, wordAt(text, 10)?.word], ['الشيخُ', 'الشيخُ']);
+  check('  quotation marks and the comma after are not part of it', [wordAt(text, 14)?.word, wordAt(text, 24)?.word], ['العلمُ', 'نورٌ']);
+  check('  on a space or punctuation, no word', [wordAt(text, 4), wordAt(text, 11), wordAt(text, 13)], [null, null, null]);
+  check('  outside the text, no word', [wordAt(text, -1), wordAt(text, text.length)], [null, null]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

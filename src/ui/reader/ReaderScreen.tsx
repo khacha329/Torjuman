@@ -36,9 +36,11 @@ import { SearchPanel, type SearchResult } from './SearchPanel';
 import {
   peekSelection,
   readSelection,
+  wordAtPoint,
   type SelectionAnchor,
   type SelectionPeek,
 } from './selection';
+import { useReadingMode, type ReadingMode } from './readingMode';
 import { useDebounced } from './useAnimatedList';
 import { useTranslator } from './useTranslator';
 import {
@@ -86,6 +88,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   // True only inside a shared view. Everything it gates is a control that
   // spends money, needs a key, or writes to a library the viewer does not own.
   const readOnly = useReadOnly();
+  // Study or Lecture, per book; always Study in a shared view (readingMode.ts).
+  const [readingMode, storeReadingMode] = useReadingMode(bookId, readOnly);
+  const lecture = readingMode === 'lecture';
   // Beside the text or a bottom sheet — decided by whether both fit, not by
   // device class, and switched live on rotation. See src/ui/useLayoutMode.ts.
   const sideBySide = useLayoutMode() === 'beside';
@@ -403,12 +408,22 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
    * No new gesture is introduced: selecting a word on double-click is already
    * native browser behaviour, so this hooks the resulting selection rather than
    * reimplementing word detection.
+   *
+   * Except in Lecture mode, where nothing can be selected (index.css,
+   * `.reader-lecture`) and the word is found from where the finger landed
+   * instead (`wordAtPoint`, docs/plans/lecture-mode.md D6).
    */
   useEffect(() => {
     const onDoubleClick = (event: MouseEvent) => {
       if (!dictionary) return;
       const target = event.target as HTMLElement | null;
       if (!target?.closest?.('[data-block-id]')) return;
+
+      if (lecture) {
+        const found = wordAtPoint(blocks, event.clientX, event.clientY);
+        if (found && isSingleWord(found.word)) lookUpWord(found.word, found.element);
+        return;
+      }
 
       const found = readSelection(blocks);
       if (!found || !isSingleWord(found.sourceText)) return;
@@ -432,7 +447,28 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
     document.addEventListener('dblclick', onDoubleClick);
     return () => document.removeEventListener('dblclick', onDoubleClick);
-  }, [blocks, dictionary, lookUpWord]);
+  }, [blocks, dictionary, lecture, lookUpWord]);
+
+  /**
+   * Switching to Lecture drops any selection, so its rail and handles do not
+   * outlive the mode that allowed them.
+   */
+  const setReadingMode = useCallback(
+    (mode: ReadingMode) => {
+      if (mode === 'lecture') {
+        window.getSelection()?.removeAllRanges();
+        setSelection({
+          active: false,
+          singleWord: false,
+          shortSelection: false,
+          text: '',
+          centerY: null,
+        });
+      }
+      storeReadingMode(mode);
+    },
+    [storeReadingMode],
+  );
 
   const runTranslate = useCallback(
     async (anchor: SelectionAnchor) => {
@@ -649,6 +685,8 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         sideBySide={sideBySide}
         updateSettings={updateSettings}
         settings={settings}
+        readingMode={readingMode}
+        setReadingMode={setReadingMode}
       />
 
       {book.importStatus !== 'complete' && (
@@ -689,7 +727,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           aria-hidden
         />
 
-        <div className="min-w-0 flex-1">
+        <div className={lecture ? 'min-w-0 flex-1 reader-lecture' : 'min-w-0 flex-1'}>
           {blocks.length === 0 ? (
             <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted">
               No text has been imported for this book yet.
@@ -725,10 +763,12 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               marksByBlock={marks.byBlock}
               // The author's marks still render in the margin; the margin just
               // stops being a control. Undefined rather than a no-op so the
-              // band also leaves the tab order — see MarginTarget.
-              onMarginTap={readOnly ? undefined : (block) => void marks.toggleBlockSkip(block)}
+              // band also leaves the tab order — see MarginTarget. Likewise in
+              // Lecture mode, where marking is off: a tap near the margin
+              // while following a lesson must not mark a passage skip.
+              onMarginTap={readOnly || lecture ? undefined : (block) => void marks.toggleBlockSkip(block)}
               onMarginHold={
-                readOnly
+                readOnly || lecture
                   ? undefined
                   : (block, anchorElement) => setMarginMenu({ block, anchor: anchorElement })
               }
@@ -835,7 +875,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       )}
 
       <ReaderSheets
-        selection={selection}
+        // No rail in Lecture mode: nothing there can be selected, and a
+        // selection left from Study is dropped on the switch.
+        selection={lecture ? { ...selection, active: false } : selection}
         translator={translator}
         dictionary={dictionary}
         biographyAvailable={biographyAvailable}

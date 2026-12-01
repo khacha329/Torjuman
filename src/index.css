@@ -170,6 +170,23 @@ pre {
   user-select: text;
 }
 
+/* Lecture mode: nothing on the reading surface can be selected.
+   A tap on a paragraph shows its quick translation, and on Android a long
+   press that starts a selection summons the native handles and the system
+   bar over the text the class is reading — which is exactly what Lecture mode
+   is for avoiding (docs/plans/lecture-mode.md, D6). Turned off here rather
+   than cleared on selectionchange, which would let the handles flash. Later
+   than the two opt-ins above and more specific, so it wins over both. The
+   callout is the long-press menu of iOS-derived WebViews. Double-tap still
+   opens the dictionary: it finds the word from the tap's position
+   (`wordAtPoint` in ui/reader/selection.ts), not from a selection. */
+.reader-lecture [data-block-id],
+.reader-lecture [data-block-id] [data-entity-id] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* Bidi discipline -------------------------------------------------------- */
 
 /* Backstop for English containers. This does not replace <bdi> — inline runs

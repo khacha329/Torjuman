@@ -956,6 +956,86 @@ async function doubleTap(page) {
   check('  and leaves no selection behind (no rail)', selection.collapsed && !selection.rail, JSON.stringify(selection));
 }
 
+/**
+ * Lecture mode's gestures (docs/plans/lecture-mode.md, step 4): the header's
+ * switch is remembered for this book across a reload; the margin is not a
+ * control; a drag over the text and a triple-click leave nothing selected and
+ * no rail; double-tap still opens the dictionary, found from the tap's
+ * position; and Study brings the margin back and forgets the entry.
+ */
+async function lectureGestures(page) {
+  const key = `shamela-reader.reading-mode.${BOOK}`;
+  const lectureButton = page.getByRole('button', { name: 'Lecture', exact: true });
+  const studyButton = page.getByRole('button', { name: 'Study', exact: true });
+  const marginTargets = () => page.locator('[aria-label="Tap to mark this passage skip"]').count();
+  const studyMargins = await marginTargets();
+  // Aimed at the paragraph's own fourth character, measured, so the clicks
+  // below land on text at either size.
+  const onText = await page.evaluate((id) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    walker.nextNode();
+    const range = document.createRange();
+    range.setStart(walker.currentNode, 3);
+    range.setEnd(walker.currentNode, 4);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }, blockId(0));
+  // The control is the mechanism itself, the paragraph's computed
+  // user-select, text in Study and none in Lecture: an emulated triple-click
+  // selected the paragraph in Study at 960×600 and selected nothing at
+  // 600×960, so it cannot show that Lecture is what stops it.
+  const userSelect = () =>
+    page.evaluate((id) => getComputedStyle(document.querySelector(`[data-block-id="${id}"]`)).userSelect, blockId(0));
+  const studySelect = await userSelect();
+  await lectureButton.tap();
+  const lectureSelect = await userSelect();
+  const stored = await page.evaluate((name) => localStorage.getItem(name), key);
+  check(
+    'Lecture mode: the switch is on and remembered for this book, and the margin is no longer a control',
+    (await lectureButton.getAttribute('aria-pressed')) === 'true' && stored === 'lecture' && studyMargins > 0 && (await marginTargets()) === 0,
+    `stored ${JSON.stringify(stored)}, margin targets ${studyMargins} → ${await marginTargets()}`,
+  );
+
+  const box = await page.locator(`[data-block-id="${blockId(0)}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width - 10, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + box.height - 12, { steps: 8 });
+  await page.mouse.up();
+  await page.mouse.click(onText.x, onText.y, { clickCount: 3 });
+  await settle(page, 400);
+  const left = await page.evaluate(() => ({
+    collapsed: window.getSelection()?.isCollapsed ?? true,
+    rail: document.querySelector('[role="toolbar"]') !== null,
+  }));
+  check(
+    '  the text cannot be selected (user-select text → none); a drag and a triple-click select nothing, and no rail appears',
+    studySelect === 'text' && lectureSelect === 'none' && left.collapsed && !left.rail,
+    `${JSON.stringify(left)}, user-select ${studySelect} → ${lectureSelect}`,
+  );
+
+  await doubleTap(page);
+  await page.keyboard.press('Escape');
+
+  await page.reload();
+  await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+  await settle(page);
+  check(
+    '  after a reload the book is still in Lecture mode',
+    (await page.getByRole('button', { name: 'Lecture', exact: true }).getAttribute('aria-pressed')) === 'true' && (await marginTargets()) === 0,
+  );
+
+  await page.getByRole('button', { name: 'Study', exact: true }).tap();
+  const after = await page.evaluate((name) => localStorage.getItem(name), key);
+  check(
+    '  Study again: the margin is a control again and the entry is gone',
+    // Counted as present, not equal to before: after the reload a different
+    // number of rows is mounted (205 and 206 in portrait).
+    (await studyButton.getAttribute('aria-pressed')) === 'true' && after === null && (await marginTargets()) > 0,
+    `stored ${JSON.stringify(after)}, margin targets ${await marginTargets()}`,
+  );
+}
+
 /** The block whose margin is long-pressed to open the margin menu. */
 const MARGIN_MENU_BLOCK = 1;
 
@@ -1088,6 +1168,7 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'read marks near the ends of the book count as reached', readMarkEdges);
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_LANDSCAPE));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
+  await scenario(browser, base, profile, 'Lecture mode: no selection, no marking, double-tap still looks up', lectureGestures);
 
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
@@ -1953,6 +2034,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'a read mark under the open cards sheet is not on screen', readMarkUnderSheet);
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_PORTRAIT));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
+  await scenario(browser, base, profile, 'Lecture mode: no selection, no marking, double-tap still looks up', lectureGestures);
 }
 
 const ONLY = process.env.VERIFY_ONLY ?? '';
