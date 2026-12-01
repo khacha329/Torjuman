@@ -3117,6 +3117,18 @@ that holds, say, two thirds of the ḥadīth the dataset prints is the owner's
 to say. Pre-existing as routes; the disagreement is new with 115. Left
 unfixed.
 
+**Fixed 2026-12-01 for the sunnah.com route** (on `claude/sunnah`; the
+owner now has a key). A sunnah.com record — fetched by number or read from
+the cache — is shown only if its Arabic agrees with the book's matn by
+`agreement`/`agrees`, the test `findLocalHadith` applies at a cited number
+(`sunnahRecordAgrees` in retrieval/sunnah.ts), on the card, the sheet and
+the on-device cut alike. One that does not is dropped, logged, and the card
+or sheet names it; the card tries the next citation. Still open: an agreeing
+record's Arabic still replaces the segment's on a card, so a quotation of
+four words and more that agrees is shown as the whole ḥadīth in both
+languages, as the hadith-json shingle route shows its whole English; the
+other routes in the list above are unchanged.
+
 ## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading; parked 2026-11-30)
 
 Found by the review of 115. `runOffline` in `ui/reader/useTranslator.ts`
@@ -5321,7 +5333,55 @@ the model's, marked "(model)" on the card but not as a ḥadīth. Not measured
 on real passages. A fix could cut after the prophetic formulas too, and read
 a digit inside a quotation as a marker rather than a citation. Left unfixed.
 
-## 149. The import of 9260 kept no blocks on pages 2442–2444 (2026-12-01, measured)
+## 149. sunnah.com is asked for Muslim's numbers without their letter, and for a Forty it does not serve (2026-12-01, measured)
+
+Measured with the owner's key on the day it arrived. `fetchHadith` asks
+`/v1/collections/{slug}/hadiths/{n}` with the cited number as the model
+wrote it. sunnah.com numbers each narration of a Ṣaḥīḥ Muslim ḥadīth with
+a letter after a space: the Ḥadīth Jibrīl is `"8 a"` to `"8 e"`
+(`/collections/muslim/books/1/hadiths` lists them so), and
+`/hadiths/8` and `/hadiths/8a` are both 404 while `/hadiths/8%20a` answers.
+`muslim:2144` is a 404 too; `muslim:140`, which has no variants, answers.
+So with a key, every Muslim number that has narrations a, b, … gets nothing
+from sunnah.com, and the card falls through to the imported dataset or
+the "not retrieved" note. Bukhārī, Tirmidhī, Abū Dāwūd and Riyāḍ answered
+by plain number.
+
+`nawawi40` is listed by `/v1/collections` (42 ḥadīth) but `/hadiths/2` is a
+404 and `/collections/nawawi40/books` lists none, so the Forty is never
+answered by number either.
+
+A fix would ask `"<n> a"` after a Muslim 404 (the first narration, whose
+text the confirmation of 116 then checks), or list the book's numbers
+once. Each costs requests under the daily cap. Left unfixed: not in the
+order that found it.
+
+## 150. A ḥadīth tapped before the key was set never gets sunnah.com's English (2026-12-01, by reading)
+
+Found by the review of the sunnah.com safety fixes. The sheet caches
+dorar's answer (gradings, no English) under the entity's reference, e.g.
+`riyadussalihin:412`, which is the key `fetchHadith` reads. `fetchHadith`
+returns a cached record that has no English at once (before the fixes: any
+cached record), so it never asks sunnah.com for it. Every Riyāḍ ḥadīth the
+owner tapped while he had no key, about which dorar answered, keeps
+sunnah.com unasked on the card and the sheet now that he has one.
+Pre-existing; it only matters with a key. A fix could treat a record with no
+English as a miss for sunnah.com (with a key, online, under the cap) and
+keep its gradings, as the refresh does. Left unfixed: not in the order.
+
+## 151. sunnah.com English outside the ḥadīth cache is never refreshed (2026-12-01, by reading)
+
+Found by the same review. The monthly refresh covers the `hadiths` store
+only. A card segment keeps the English it was given (stored in `cards`), and
+work backups and shared chapters carry copies; none is refreshed, while
+sunnah.com's terms ask that any offline copy be refreshed at least monthly.
+Also: `ShareStorageAdapter.putHadith` is ignored, so a visitor with a key
+fetches a stale bundled record again on every tap, each counted; and records
+cached before the fixes had `fetchedAt` reset by the dorar merge, so their
+first refresh may come up to a month late (once). Left unfixed: the order
+asked for the cache.
+
+## 152. The import of 9260 kept no blocks on pages 2442–2444 (2026-12-01, measured)
 
 Found by check V's comparison of turath.io's book file of 9260 with the
 owner's export of the same book (`local-data/9260 - شرح رياض الصالحين.hashiya

@@ -118,6 +118,10 @@ export function secretStorageNames() {
     if (!found) throw new Error(`services/secrets.ts no longer names a localStorage entry for ${id}`);
     names[id] = found[1];
   }
+  // sunnah.com's key is not a provider's, so secrets.ts names it on its own.
+  const sunnah = /const SUNNAH_KEY = '([^']+)'/.exec(source);
+  if (!sunnah) throw new Error('services/secrets.ts no longer names a localStorage entry for the sunnah.com key');
+  names.sunnah = sunnah[1];
   return names;
 }
 
@@ -146,6 +150,13 @@ export function loadKeys(path) {
     if (shape.test(value)) values[id] = value;
     else missing.push(id);
   }
+  // sunnah.com's key is optional: without it the harness runs as it always
+  // did, sunnah.com unasked. Its shape is not published; an AWS API Gateway
+  // key is 20 to 128 letters and digits, which is all that is tested. It is
+  // in `values`, so the redactor and assertNoKeyIn cover it like the others,
+  // and it is never in `missing`, so no case is skipped for want of it.
+  const sunnah = typeof parsed?.sunnah === 'string' ? parsed.sunnah.trim() : '';
+  if (/^[A-Za-z0-9]{20,128}$/.test(sunnah)) values.sunnah = sunnah;
   return {
     values,
     missing,

@@ -797,16 +797,34 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     }
 
     // A cached sunnah.com English wins over the text match (withLocalEnglish),
-    // so nothing may say the text identified it (review of 78a5be2).
+    // so nothing may say the text identified it (review of 78a5be2). Its
+    // Arabic agrees with the book's: since FOUND_ISSUES 116 a sunnah.com
+    // record is shown only then (the refused case follows). `fetchedAt` is
+    // today's, so the monthly refresh does not send for it.
     cachedHadiths.set('book-x#11', {
-      reference: 'book-x#11', collection: 'alpha', number: '11', arabic: '', english: 'cached sunnah.com English',
-      grade: null, sourceUrl: null, fetchedAt: 1, sourceId: 'sunnah', gradings: [],
+      reference: 'book-x#11', collection: 'alpha', number: '11', arabic: text(matnA), english: 'cached sunnah.com English',
+      grade: null, sourceUrl: null, fetchedAt: Date.now(), sourceId: 'sunnah', gradings: [],
     });
     const cachedWins = await lookupHadith(http, storage, { reference: 'book-x#11', arabicText: text(matnA), scope: { collection: 'alpha', numberHint: 11 } }, options);
     expect(
       'T1: a cached English that wins leaves no "identified by its text"',
       cachedWins.record?.english === 'cached sunnah.com English' && cachedWins.text === undefined,
       cachedWins,
+    );
+    // 116: a cached record whose Arabic is another ḥadīth's is refused, and
+    // the text match's English takes its place, as with no record at all.
+    cachedHadiths.set('book-x#11', {
+      reference: 'book-x#11', collection: 'alpha', number: '11', arabic: text(words(20)), english: 'cached sunnah.com English',
+      grade: null, sourceUrl: null, fetchedAt: Date.now(), sourceId: 'sunnah', gradings: [],
+    });
+    const cachedRefused = await lookupHadith(http, storage, { reference: 'book-x#11', arabicText: text(matnA), scope: { collection: 'alpha', numberHint: 11 } }, options);
+    expect(
+      'T1 (116): a cached sunnah.com English that does not agree is refused; the text match is shown, and the sheet is told why',
+      cachedRefused.record?.english === matched.record?.english &&
+        cachedRefused.record?.sourceId === 'hadith-json' &&
+        cachedRefused.text?.status === 'matched' &&
+        cachedRefused.sunnahNote === "sunnah.com's alpha:11 was fetched by its cited number, but its Arabic does not agree with the text here, so its English is not shown.",
+      cachedRefused,
     );
     cachedHadiths.clear();
   }

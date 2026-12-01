@@ -1,7 +1,16 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithChoice, HadithRecord, HadithSourceId } from '../types';
-import { fetchHadith, parseHadithReference } from './sunnah';
+import {
+  fetchHadith,
+  parseHadithReference,
+  SUNNAH_CAP_NOTE,
+  SUNNAH_COM_SKIPPED,
+  sunnahRecordAgrees,
+  sunnahRecordIsStale,
+  sunnahRefusedNote,
+} from './sunnah';
+import { sunnahLimiter } from './sunnahLimits';
 import { hadithChoicesFor } from './hadithChoices';
 import { searchDorar, type DorarDiagnostics } from './dorar';
 import { narratorIn } from './narrator';
@@ -100,6 +109,13 @@ export interface HadithLookupResult {
    * 78a5be2).
    */
   text?: TextLookup;
+  /**
+   * Why no sunnah.com English is shown although one was in reach: a record
+   * whose Arabic does not agree with the book's (FOUND_ISSUES 116), or the
+   * app's daily count of requests used up (sunnahLimits.ts). The sheet shows
+   * it under the missing English.
+   */
+  sunnahNote?: string;
 }
 
 export interface HadithSourceOptions {
@@ -201,37 +217,85 @@ export async function lookupHadith(
   }
   const finish = (record: HadithRecord | null): HadithRecord | null =>
     withLocalEnglish(record, local, query);
+  const parsed = query.reference ? parseHadithReference(query.reference) : null;
   // The answer, with `text` dropped when a matched text's English is not the
   // English returned (an English already on the record wins in withLocalEnglish).
+  // A sunnah.com English is checked against the book's matn first and dropped
+  // when it does not agree, so the imported English, if any, can take its
+  // place (FOUND_ISSUES 116). The cache keeps the record: it is sunnah.com's
+  // ḥadīth at that number, only not the one quoted here.
   const done = (record: HadithRecord | null, diagnostics: DorarDiagnostics | null): HadithLookupResult => {
-    const finished = finish(record);
+    let sunnahNote: string | undefined;
+    let checked = record;
+    if (record?.english && !sunnahRecordAgrees(record, query.arabicText)) {
+      const name = `${record.collection}:${record.number}`;
+      sunnahNote = sunnahRefusedNote(name);
+      recordRetrieval({
+        kind: 'hadith',
+        outcome: 'no-match',
+        query: query.arabicText.slice(0, 80),
+        summary: `sunnah.com's ${name}, fetched by its cited number, does not agree with the text, so its English is not shown.`,
+        detail: [['reference', query.reference || '(none)']],
+      });
+      // Nor its Arabic: the sheet would show another ḥadīth's text over the
+      // book's. dorar's gradings stay, and its one grade where it had one
+      // hit, as the merge below keeps it; they were matched on the book's
+      // text. sunnah.com's own grade goes with its English.
+      checked = {
+        ...record,
+        arabic: query.arabicText,
+        english: '',
+        grade: record.gradings?.length === 1 ? (record.gradings[0].grade ?? null) : null,
+        sourceUrl: record.gradings ? 'https://dorar.net/hadith' : null,
+        sourceId: record.gradings ? 'dorar' : record.sourceId,
+      };
+    } else if (
+      !record?.english &&
+      options.online &&
+      options.sunnahApiKey &&
+      parsed &&
+      !SUNNAH_COM_SKIPPED.has(parsed.collection) &&
+      sunnahLimiter.capReached()
+    ) {
+      sunnahNote = SUNNAH_CAP_NOTE;
+    }
+    const finished = finish(checked);
     const shown = text?.status === 'matched' && finished?.sourceId !== 'hadith-json' ? undefined : text;
-    return { record: finished, diagnostics, text: shown };
+    return { record: finished, diagnostics, text: shown, ...(sunnahNote ? { sunnahNote } : {}) };
   };
+
+  // A cached sunnah.com English older than a month is fetched again while in
+  // use online (sunnah.com's terms; `fetchHadith` does the refresh).
+  const refresh = Boolean(
+    cached?.english && options.online && options.sunnahApiKey && parsed && sunnahRecordIsStale(cached),
+  );
 
   // A cached record that already carries its gradings is finished. One without
   // them is worth topping up once there is a network again.
-  if (cached?.gradings || (cached && !options.online)) {
+  if (!refresh && (cached?.gradings || (cached && !options.online))) {
     return done(cached, null);
   }
   if (!options.online) return done(cached ?? null, null);
 
-  const parsed = query.reference ? parseHadithReference(query.reference) : null;
-
   let record: HadithRecord | null = cached ?? null;
 
   // A key is not spent on a ḥadīth the imported dataset already answers, unless
-  // sunnah.com was chosen as the preferred source.
+  // sunnah.com was chosen as the preferred source. A refresh is the exception:
+  // the record is already cached, and terms ask that it be kept current.
   const wantSunnah = options.preferred === 'sunnah' || Boolean(options.sunnahApiKey);
   if (
-    !record?.english &&
-    wantSunnah &&
+    (refresh ||
+      (!record?.english &&
+        wantSunnah &&
+        (!local || options.preferred === 'sunnah'))) &&
     parsed &&
-    options.sunnahApiKey &&
-    (!local || options.preferred === 'sunnah')
+    options.sunnahApiKey
   ) {
-    record = (await fetchHadith(http, storage, parsed, options.sunnahApiKey)) ?? record;
+    record = (await fetchHadith(http, storage, parsed, options.sunnahApiKey, { online: options.online })) ?? record;
   }
+  // A refreshed record that already had dorar's gradings is finished: dorar
+  // is not asked again for what it already answered.
+  if (refresh && record?.gradings) return done(record, null);
 
   // dorar is consulted for what it is for: grading and takhrīj. It is never
   // consulted for English, and cannot supply any — see the header.
@@ -268,7 +332,9 @@ export async function lookupHadith(
     // thing, and with none there is nothing to report.
     grade: hits.length === 1 ? (hits[0].attribution.grade ?? null) : (record?.grade ?? null),
     sourceUrl: record?.sourceUrl ?? 'https://dorar.net/hadith',
-    fetchedAt: Date.now(),
+    // A sunnah.com English keeps the time it was fetched, which is what the
+    // monthly refresh reads; adding dorar's gradings does not make it newer.
+    fetchedAt: record?.english ? record.fetchedAt : Date.now(),
     sourceId: record?.english ? 'sunnah' : 'dorar',
     gradings: hits.map((hit) => hit.attribution),
     narrator,
