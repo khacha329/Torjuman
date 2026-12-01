@@ -3117,6 +3117,18 @@ that holds, say, two thirds of the ḥadīth the dataset prints is the owner's
 to say. Pre-existing as routes; the disagreement is new with 115. Left
 unfixed.
 
+**Fixed 2026-12-01 for the sunnah.com route** (on `claude/sunnah`; the
+owner now has a key). A sunnah.com record — fetched by number or read from
+the cache — is shown only if its Arabic agrees with the book's matn by
+`agreement`/`agrees`, the test `findLocalHadith` applies at a cited number
+(`sunnahRecordAgrees` in retrieval/sunnah.ts), on the card, the sheet and
+the on-device cut alike. One that does not is dropped, logged, and the card
+or sheet names it; the card tries the next citation. Still open: an agreeing
+record's Arabic still replaces the segment's on a card, so a quotation of
+four words and more that agrees is shown as the whole ḥadīth in both
+languages, as the hadith-json shingle route shows its whole English; the
+other routes in the list above are unchanged.
+
 ## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading; parked 2026-11-30)
 
 Found by the review of 115. `runOffline` in `ui/reader/useTranslator.ts`

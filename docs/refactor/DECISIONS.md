@@ -934,3 +934,31 @@ says or needs the owner's decision, write it here, and carry on. Numbers are
   onboarding--claude, reader-retranslate, and since 89a124b the two Offline
   translation captures) and the missing ones need a container
   `--write-manifest`, which this PC cannot make.
+
+## sunnah.com safety fixes, 2026-12-01
+
+The owner's order (key obtained; sunnah.com's terms by email): 116 for the
+sunnah.com route, the rate limits, the monthly refresh. Readings taken where
+the order left a choice, for the owner to confirm or change:
+
+- **Five a second is a wait, not a skip.** The order says that at the cap
+  sunnah.com is skipped for the day and never queued; that is read as the
+  daily cap. A sixth request in one second waits for the oldest of five to
+  be a second old (under a second, inside the same lookup); nothing is kept
+  for later. Skipping it would lose English on any card citing three ḥadīth
+  with two collections each.
+- **The day is UTC.** sunnah.com does not say whose day; not measured.
+- **The count is per device**, in localStorage, carried by the whole-tablet
+  transfer like every `shamela-reader.` entry. 4,500 leaves 500 for other
+  devices and the harness, which spend from the same key unseen.
+- **A refused record's note is on the card only when the card ends without
+  English.** Where a later citation or the imported dataset gives English,
+  the refusal is only in the retrieval log. A refused record stays in the
+  cache: it is sunnah.com's ḥadīth at that number, only not the one quoted.
+- **An agreeing record's Arabic still replaces the book's on a card**, as
+  before; whether a record fetched by number should replace the book's
+  Arabic at all is the open half of 116.
+- **A stale record that cannot be refreshed is still shown** (offline, no
+  key, at the cap, or the fetch failed): the refresh happens on the next use
+  that can make it. Without a key, a record past 30 days is never refreshed;
+  whether it should then be hidden is the owner's call.

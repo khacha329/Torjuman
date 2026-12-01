@@ -6220,6 +6220,194 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('  a Bukhārī miss still asks for the key', await cardNote('Ṣaḥīḥ al-Bukhārī 1'), HADITH_NEEDS_KEY);
   }
 
+  // sunnah.com: the confirmation (FOUND_ISSUES 116), the app's request
+  // counters and the monthly refresh. Synthetic Arabic and a fake key; the
+  // HTTP client is a fake that counts what it is asked, so nothing leaves.
+  {
+    const {
+      fetchHadith,
+      sunnahRecordAgrees,
+      sunnahRefusedNote,
+      sunnahRecordIsStale,
+      SUNNAH_CAP_NOTE,
+    } = await import('../src/retrieval/sunnah');
+    const { SunnahLimiter, SUNNAH_COUNT_ENTRY, SUNNAH_PER_DAY, utcDay } = await import('../src/retrieval/sunnahLimits');
+    const { enrichSegments, HADITH_UNAVAILABLE } = await import('../src/retrieval/enrich');
+    const { lookupHadith } = await import('../src/retrieval/HadithSource');
+    const { retrievalRecords, clearRetrievalLog } = await import('../src/services/retrievalLog');
+
+    const matnA = 'كتب الطالب درسه في الصباح ثم ذهب إلى المسجد مع أخيه الكبير وصلى هناك';
+    const matnB = 'زرع الفلاح القمح في الحقل الواسع وسقاه من ماء النهر حتى نضج';
+    const payload = (arabic: string, english: string) =>
+      JSON.stringify({ hadith: [{ lang: 'ar', body: arabic }, { lang: 'en', body: english, grades: [] }] });
+
+    // The test itself.
+    check('116: a record whose Arabic holds the book\'s matn agrees', sunnahRecordAgrees({ arabic: `حدثنا فلان قال ${matnA} والله أعلم` }, matnA), true);
+    check('116: another ḥadīth\'s Arabic does not', sunnahRecordAgrees({ arabic: matnB }, matnA), false);
+    check('116: a quotation under four words never agrees here (no neighbours to rule out a formula)', sunnahRecordAgrees({ arabic: matnA }, 'كتب الطالب درسه'), false);
+    check('116: a record with no Arabic cannot agree', sunnahRecordAgrees({ arabic: '' }, matnA), false);
+
+    // Through the card. The fake answers by number: 1 is matnB (the wrong
+    // ḥadīth for the segment), 2 is matnA.
+    const memory = () => {
+      const rows = new Map<string, unknown>();
+      return {
+        rows,
+        async getHadith(reference: string) { return rows.get(reference); },
+        async putHadith(record: { reference: string }) { rows.set(record.reference, record); },
+        async listQulResources() { return []; },
+      };
+    };
+    const asked: string[] = [];
+    const http = {
+      async get(url: string, options?: { headers?: Record<string, string> }) {
+        asked.push(`${url} ${options?.headers?.['X-API-Key'] === 'fake-key' ? 'key' : 'no key'}`);
+        const n = /\/hadiths\/(\d+)$/.exec(url)?.[1];
+        if (n === '1') return { ok: true, status: 200, body: payload(matnB, 'English of the other ḥadīth') };
+        if (n === '2') return { ok: true, status: 200, body: payload(`حدثنا فلان ${matnA}`, 'English of this ḥadīth') };
+        return { ok: false, status: 404, body: '' };
+      },
+    };
+    const card = async (reference: string, storage = memory(), sunnahApiKey = 'fake-key') =>
+      (await enrichSegments(
+        [{ type: 'hadith', arabic: matnA, english: '', reference }] as never,
+        { http: http as never, storage: storage as never, quran: {} as never, sunnahApiKey },
+      ))[0];
+
+    clearRetrievalLog();
+    const refusedCard = await card('Ṣaḥīḥ al-Bukhārī 1');
+    check('116: a record that does not agree is dropped: no English, no source, the book\'s Arabic kept',
+      [refusedCard.english, refusedCard.source, refusedCard.arabic], ['', undefined, matnA]);
+    check('116:   the card says why, in place of the general "not retrieved" note', refusedCard.note, sunnahRefusedNote('bukhari:1'));
+    check('116:   and the retrieval log has it, with the shingle count',
+      retrievalRecords().map((r) => [r.outcome, r.summary, r.detail[0]]).filter(([, summary]) => String(summary).startsWith('sunnah.com')),
+      [['no-match', "sunnah.com's bukhari:1, fetched by its cited number, does not agree with the text, so its English is not shown.", ['agreement', '0 of 10 four-word shingles']]]);
+    const keptCard = await card('Ṣaḥīḥ al-Bukhārī 2');
+    check('116: a record that agrees is shown as before', [keptCard.english, keptCard.source, keptCard.reference], ['English of this ḥadīth', 'sunnah.com', 'bukhari:2']);
+    const secondCard = await card('Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ al-Bukhārī 2');
+    check('116: a refused first citation lets the second be tried, and the agreeing one is shown with no refusal note',
+      [secondCard.english, secondCard.reference, secondCard.note], ['English of this ḥadīth', 'bukhari:2', undefined]);
+    const missCard = await card('Ṣaḥīḥ al-Bukhārī 3');
+    check('116: a number sunnah.com has nothing for still gets the general note', missCard.note, HADITH_UNAVAILABLE);
+    // A record cached before this check existed is held to it too, with no request.
+    const old = memory();
+    old.rows.set('bukhari:1', { reference: 'bukhari:1', collection: 'bukhari', number: '1', arabic: matnB, english: 'English of the other ḥadīth', grade: null, sourceUrl: null, fetchedAt: Date.now() });
+    asked.length = 0;
+    const cachedCard = await card('Ṣaḥīḥ al-Bukhārī 1', old);
+    check('116: a cached record that does not agree is refused the same way, without a request', [cachedCard.english, cachedCard.note, asked.length], ['', sunnahRefusedNote('bukhari:1'), 0]);
+    // The tap sheet, offline, from that cache.
+    const sheet = await lookupHadith({} as never, old as never, { reference: 'bukhari:1', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: false });
+    check('116: the sheet drops it too: no English, the book\'s Arabic, and the reason',
+      [sheet.record?.english, sheet.record?.arabic, sheet.sunnahNote], ['', matnA, sunnahRefusedNote('bukhari:1')]);
+    const sheetKept = await lookupHadith({} as never, old as never, { reference: 'bukhari:1', arabicText: matnB }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: false });
+    check('116:   and shows it where the book quotes that ḥadīth', [sheetKept.record?.english, sheetKept.sunnahNote], ['English of the other ḥadīth', undefined]);
+    check('116:   the cache keeps the record either way (it is sunnah.com\'s ḥadīth at that number)', old.rows.has('bukhari:1'), true);
+
+    // The counters, on a store and clock of their own.
+    const store = () => {
+      const values = new Map<string, string>();
+      return { values, get: (key: string) => values.get(key) ?? null, set: (key: string, value: string) => void values.set(key, value) };
+    };
+    let clock = Date.UTC(2026, 11, 1, 12, 0, 0);
+    const waits: number[] = [];
+    const daily = store();
+    daily.set(SUNNAH_COUNT_ENTRY, JSON.stringify({ day: utcDay(clock), count: SUNNAH_PER_DAY - 1 }));
+    const limiter = new SunnahLimiter(daily, () => clock, async (ms) => void waits.push(ms));
+    check('counters: the daily cap is 4,500 (sunnah.com allows 5,000)', SUNNAH_PER_DAY, 4_500);
+    check('counters: the last request of the day is let through and counted before it is sent',
+      [await limiter.take(), JSON.parse(daily.get(SUNNAH_COUNT_ENTRY)!)], [true, { day: '2026-12-01', count: 4_500 }]);
+    check('counters: at the cap nothing is let through, and the count does not grow', [await limiter.take(), limiter.capReached(), JSON.parse(daily.get(SUNNAH_COUNT_ENTRY)!).count], [false, true, 4_500]);
+    clock = Date.UTC(2026, 11, 2, 0, 0, 1);
+    check('counters: the next UTC day starts again from nothing', [limiter.capReached(), await limiter.take(), JSON.parse(daily.get(SUNNAH_COUNT_ENTRY)!)], [false, true, { day: '2026-12-02', count: 1 }]);
+    const unreadable = store();
+    unreadable.set(SUNNAH_COUNT_ENTRY, 'not json');
+    check('counters: an unreadable entry counts as none', new SunnahLimiter(unreadable, () => clock).countToday(), 0);
+
+    // Five a second: seven at once, the sixth and seventh wait for a second.
+    const burstWaits: number[] = [];
+    const burst = new SunnahLimiter(store(), () => clock, async (ms) => void burstWaits.push(ms));
+    const sent = await Promise.all(Array.from({ length: 7 }, () => burst.take()));
+    check('counters: seven requests in the same instant: all sent (none queued for later), two after a one-second pause',
+      [sent.every(Boolean), burstWaits], [true, [1_000, 1_000]]);
+    clock += 500;
+    burstWaits.length = 0;
+    await burst.take();
+    check('counters:   and one half a second later waits until the first five are a second old', burstWaits, [500]);
+
+    // At the cap, the card is not sent to sunnah.com and says why. The app's
+    // own limiter reads localStorage, so a stand-in holds today's count.
+    const today = utcDay(Date.now());
+    const stand = new Map<string, string>([[SUNNAH_COUNT_ENTRY, JSON.stringify({ day: today, count: SUNNAH_PER_DAY })]]);
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (key: string) => stand.get(key) ?? null,
+      setItem: (key: string, value: string) => void stand.set(key, value),
+    };
+    asked.length = 0;
+    const cappedCard = await card('Ṣaḥīḥ al-Bukhārī 2');
+    check('counters: at the cap the card sends nothing and says sunnah.com will be asked tomorrow',
+      [asked.length, cappedCard.english, cappedCard.note], [0, '', SUNNAH_CAP_NOTE]);
+    const cappedMalik = await card('Muwaṭṭaʾ Mālik 5');
+    check('counters:   a Mālik citation, never asked of sunnah.com, does not blame the cap', cappedMalik.note?.includes(SUNNAH_CAP_NOTE) ?? false, false);
+    const cappedNoKey = await card('Ṣaḥīḥ al-Bukhārī 2', memory(), '');
+    check('counters:   nor a card with no key', cappedNoKey.note?.includes(SUNNAH_CAP_NOTE) ?? false, false);
+    stand.set(SUNNAH_COUNT_ENTRY, JSON.stringify({ day: today, count: 10 }));
+    asked.length = 0;
+    await card('Ṣaḥīḥ al-Bukhārī 2');
+    check('counters: under the cap the request goes, with the key in its header, and is counted', [asked, JSON.parse(stand.get(SUNNAH_COUNT_ENTRY)!).count],
+      [['https://api.sunnah.com/v1/collections/bukhari/hadiths/2 key'], 11]);
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+
+    // The refresh: 30 days.
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    check('refresh: 29 days is fresh, 31 is stale', [sunnahRecordIsStale({ fetchedAt: now - 29 * day }, now), sunnahRecordIsStale({ fetchedAt: now - 31 * day }, now)], [false, true]);
+    const aged = (days: number) => {
+      const s = memory();
+      s.rows.set('bukhari:2', {
+        reference: 'bukhari:2', collection: 'bukhari', number: '2', arabic: matnA, english: 'Old English', grade: null,
+        sourceUrl: 'https://sunnah.com/bukhari:2', fetchedAt: now - days * day, sourceId: 'sunnah',
+        gradings: [{ grade: 'صحيح' }], narrator: 'فلان',
+      });
+      return s;
+    };
+    const free = () => new SunnahLimiter(store(), () => now, async () => {});
+    asked.length = 0;
+    const fresh = await fetchHadith(http as never, aged(29) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: free() });
+    check('refresh: a record under 30 days old is shown from the cache, no request', [fresh?.english, asked.length], ['Old English', 0]);
+    const staleStore = aged(31);
+    const refreshed = await fetchHadith(http as never, staleStore as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: free() });
+    const kept = staleStore.rows.get('bukhari:2') as { english: string; fetchedAt: number; gradings?: unknown; narrator?: string };
+    check('refresh: one over 30 days, in use online, is fetched again and saved, keeping dorar\'s gradings and narrator',
+      [refreshed?.english, asked.length, kept.english, kept.fetchedAt >= now, kept.gradings, kept.narrator],
+      ['English of this ḥadīth', 1, 'English of this ḥadīth', true, [{ grade: 'صحيح' }], 'فلان']);
+    asked.length = 0;
+    const offline = await fetchHadith(http as never, aged(31) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { online: false, limiter: free() });
+    check('refresh: offline, the stale record is shown as it is, nothing sent', [offline?.english, asked.length], ['Old English', 0]);
+    const noKey = await fetchHadith(http as never, aged(31) as never, { collection: 'bukhari', number: '2' }, '', { limiter: free() });
+    check('refresh: with no key, likewise', [noKey?.english, asked.length], ['Old English', 0]);
+    const full = store();
+    full.set(SUNNAH_COUNT_ENTRY, JSON.stringify({ day: utcDay(now), count: SUNNAH_PER_DAY }));
+    const atCap = await fetchHadith(http as never, aged(31) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: new SunnahLimiter(full, () => now) });
+    check('refresh: at the daily cap, likewise', [atCap?.english, asked.length], ['Old English', 0]);
+    const failing = { async get() { asked.push('failed'); return { ok: false, status: 503, body: '' }; } };
+    const failed = await fetchHadith(failing as never, aged(31) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: free() });
+    check('refresh: a refresh that fails keeps the cached record', [failed?.english, asked], ['Old English', ['failed']]);
+    // Through the sheet: a stale record that has its gradings is refreshed
+    // from sunnah.com and dorar is not asked again.
+    asked.length = 0;
+    const sheetStore = aged(31);
+    const sheetFresh = await lookupHadith(http as never, sheetStore as never, { reference: 'bukhari:2', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: true });
+    check('refresh: the sheet refreshes a stale record in use, asking sunnah.com only',
+      [sheetFresh.record?.english, asked.map((line) => line.split(' ')[0])], ['English of this ḥadīth', ['https://api.sunnah.com/v1/collections/bukhari/hadiths/2']]);
+    asked.length = 0;
+    const sheetCached = await lookupHadith(http as never, aged(10) as never, { reference: 'bukhari:2', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: true });
+    check('refresh:   and a fresh one from the cache with no request', [sheetCached.record?.english, asked.length], ['Old English', 0]);
+    // Nothing in the background: only a card or a tap calls fetchHadith.
+    expect('refresh: fetchHadith is called only by the card, the sheet (and nothing on a timer)',
+      ['enrich.ts', 'HadithSource.ts'].every((file) => readFileSync(`src/retrieval/${file}`, 'utf8').includes('fetchHadith(')) &&
+        !/setInterval|setTimeout/.test(readFileSync('src/retrieval/sunnah.ts', 'utf8')));
+  }
+
   // End to end through lookupHadith, offline: the imported English comes back
   // under the book's own Arabic, attributed, and is NOT written to the cache.
   {

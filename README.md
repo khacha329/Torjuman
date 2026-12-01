@@ -167,6 +167,26 @@ The sharḥ's hadith numbering maps directly: `١/٤١٢ ـ` means hadith 1 of t
 412 of the book, and the parser captures **412**, which is what sunnah.com
 indexes by.
 
+With a key, three rules from sunnah.com's terms and from FOUND_ISSUES 116
+hold wherever its English is shown (card, sheet, on-device cut):
+
+- **Confirmed by text.** A record fetched by the cited number, or read from
+  the cache, is shown only if its Arabic agrees with the book's matn by the
+  shingle test a hadith-json entry at a cited number passes (60% of the
+  book's four-word shingles, at least two). One that does not is dropped,
+  logged in Settings → Retrieval, and the card or sheet says so; the next
+  citation is tried. A quotation under four words never agrees here: the
+  short-quotation rule needs twenty neighbours fetched to rule out a formula.
+- **Counted.** The app sends at most 5 requests a second (a sixth waits for
+  the second to pass, inside the same lookup) and 4,500 a day, counted per
+  UTC day in localStorage (`retrieval/sunnahLimits.ts`); sunnah.com allows
+  5,000, and the key is shared by every device. At the cap sunnah.com is not
+  asked until the next day and the card says why. Nothing is queued.
+- **Refreshed.** A cached record older than 30 days is fetched again when it
+  is in use (a card or a tap) online, with a key, under the cap; otherwise,
+  or if the fetch fails, the cached copy is shown. Nothing is fetched in the
+  background.
+
 ### Ḥadīth English from hadith-json, found by text
 
 sunnah.com's English is also available as the hadith-json dataset, which the
