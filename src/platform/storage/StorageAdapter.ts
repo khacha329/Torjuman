@@ -19,6 +19,7 @@ import type {
   QulCompilation,
   QulEntry,
   QulResource,
+  QuickTranslation,
   QuranVerse,
   ReadingPosition,
   ShareRecord,
@@ -109,6 +110,14 @@ export interface WorkBundle {
    * tablet. Absent on a bundle written before version 13, hence optional.
    */
   hadithConfirmations?: HadithConfirmation[];
+  /**
+   * Lecture mode's quick translations (version 14). Paid for like cards, and
+   * the paragraph's machine vowelling exists nowhere else, so they travel as
+   * the owner's work; keyed by block id like cards, so they bind to a book
+   * imported afresh on the new tablet. Absent on a bundle written before
+   * version 14, hence optional. Not counted among the restored cards.
+   */
+  quickTranslations?: QuickTranslation[];
   settings: AppSettings | null;
 }
 
@@ -332,6 +341,14 @@ export interface StorageAdapter {
   getHadithConfirmations(bookId: string): Promise<HadithConfirmation[]>;
   putHadithConfirmation(row: HadithConfirmation): Promise<void>;
   deleteHadithConfirmation(key: string): Promise<void>;
+
+  // Lecture mode's quick translations — card-shaped rows in their own store,
+  // never among the cards (see QuickTranslation).
+  putQuickTranslation(row: QuickTranslation): Promise<void>;
+  listQuickTranslations(bookId: string): Promise<QuickTranslation[]>;
+  /** As `getCardByCacheKey`: the newest finished, not partial, row under this key. */
+  getQuickTranslationByCacheKey(cacheKey: string): Promise<QuickTranslation | undefined>;
+  deleteQuickTranslation(id: string): Promise<void>;
 
   // Work backup — user work only, never book content and never API keys
   exportWork(): Promise<WorkBundle>;

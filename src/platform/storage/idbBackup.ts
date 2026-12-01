@@ -42,6 +42,10 @@ const WORK_STORES = [
   // After them for the same reason: confirmed ḥadīth per passage, version 13.
   // Absent on every earlier backup, which `write` handles.
   'hadithConfirmations',
+  // After it for the same reason: Lecture mode's quick translations, version
+  // 14. Absent on every earlier backup, which `write` handles. Not counted in
+  // the restore's "Restored N card(s)": they are not cards until kept as one.
+  'quickTranslations',
 ] as const;
 
 type WorkStore = (typeof WORK_STORES)[number];

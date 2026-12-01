@@ -29,7 +29,7 @@
 //      stub page served by page.route at /__dcheck/ builds the old database
 //      with raw IndexedDB if the scenario has one, then the page goes to the
 //      app, which opens it with the real minified `init`; the script polls
-//      (from Node) until the database reports version 13 and the first boot
+//      (from Node) until the database reports version 14 and the first boot
 //      has seeded the bundled matching-ayah resource, then dumps the schema.
 //      Rows are not recorded here: the app seeds profiles, settings and QUL
 //      rows itself. Its uncaught page errors and console errors are, sorted
@@ -67,6 +67,9 @@
 //     per-book file and no whole-tablet file written without keys, and all
 //     three are in the one written with them;
 //   - after a whole-tablet restore every row equals the sending tablet's;
+//   - a work backup restored on a fresh tablet brings back its quick
+//     translations (version 14) equal to the rows it was made from, and one
+//     without the field restores none;
 //   - every refused whole-tablet file left rows and localStorage untouched;
 //   - the share adapter's ignored writes left the visitor's database untouched;
 //   - the code's BOOK_STORES is EXPECTED_BOOK_STORES below, name for name and
@@ -88,11 +91,14 @@
 //   - v9 is v8 plus sharhCards (the history comment; 9 and 10 landed in one
 //     commit, so no v9 build ever existed);
 //   - v11 is today's schema without the two stores version 12 added
-//     (bookPlacements and libraryFolders, lane UI-2) and the one version 13
-//     added: every tablet before that lane;
+//     (bookPlacements and libraryFolders, lane UI-2) and the ones versions 13
+//     and 14 added: every tablet before that lane;
 //   - v12 is today's schema without hadithConfirmations, the store version 13
-//     added (the owner's per-passage ḥadīth confirmation, 2026-11-30): every
-//     tablet before it. v13 is today's schema, for the reopen;
+//     added (the owner's per-passage ḥadīth confirmation, 2026-11-30), and
+//     without the one version 14 added: every tablet before it;
+//   - v13 is today's schema without quickTranslations, the store version 14
+//     added (Lecture mode's quick translations, 2026-12-01): every tablet
+//     before it. v14 is today's schema, for the reopen;
 //   - v1base is not a historical schema: the twelve stores the existing-DB
 //     branch never creates, with today's indexes, at version 1 — the one
 //     database that exercises every guard;
@@ -167,6 +173,7 @@ const TODAY = [
   ['explanationCards', 'id', [['byBook', 'bookId']]],
   ['sharhCards', 'id', [['byBook', 'bookId']]],
   ['hadithConfirmations', 'key', [['byBook', 'bookId']]],
+  ['quickTranslations', 'id', [['byBook', 'bookId'], ['byCacheKey', 'cacheKey']]],
   ['narratorProfiles', 'id', [['byNaming', 'namings', { multiEntry: true }], ['byShard', 'shard']]],
   ['shareRecords', 'id'],
   ['bookPlacements', 'shamelaId'],
@@ -196,19 +203,22 @@ const without = (...names) => TODAY.filter(([name]) => !names.includes(name));
 const V12 = ['bookPlacements', 'libraryFolders'];
 /** The store version 13 added, absent from every older database. */
 const V13 = ['hadithConfirmations'];
+/** The store version 14 added (Lecture mode), absent from every older database. */
+const V14 = ['quickTranslations'];
 
 const OLD_DATABASES = {
   v1base: { version: 1, stores: TODAY.filter(([name]) => BASE_TWELVE.includes(name)) },
-  v7: { version: 7, stores: without('biographyEntries', 'sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13) },
-  v8: { version: 8, stores: without('sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13) },
-  v9: { version: 9, stores: without('narratorProfiles', 'shareRecords', ...V12, ...V13) },
-  v10: { version: 10, stores: without('shareRecords', ...V12, ...V13) },
-  v11: { version: 11, stores: without(...V12, ...V13) },
-  v12: { version: 12, stores: without(...V13) },
-  v13: { version: 13, stores: TODAY },
-  'v10-without-qulResources': { version: 10, stores: without('shareRecords', 'qulResources', ...V12, ...V13) },
-  'v10-without-qulEntries': { version: 10, stores: without('shareRecords', 'qulEntries', ...V12, ...V13) },
-  'v10-without-qulCompilations': { version: 10, stores: without('shareRecords', 'qulCompilations', ...V12, ...V13) },
+  v7: { version: 7, stores: without('biographyEntries', 'sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14) },
+  v8: { version: 8, stores: without('sharhCards', 'narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14) },
+  v9: { version: 9, stores: without('narratorProfiles', 'shareRecords', ...V12, ...V13, ...V14) },
+  v10: { version: 10, stores: without('shareRecords', ...V12, ...V13, ...V14) },
+  v11: { version: 11, stores: without(...V12, ...V13, ...V14) },
+  v12: { version: 12, stores: without(...V13, ...V14) },
+  v13: { version: 13, stores: without(...V14) },
+  v14: { version: 14, stores: TODAY },
+  'v10-without-qulResources': { version: 10, stores: without('shareRecords', 'qulResources', ...V12, ...V13, ...V14) },
+  'v10-without-qulEntries': { version: 10, stores: without('shareRecords', 'qulEntries', ...V12, ...V13, ...V14) },
+  'v10-without-qulCompilations': { version: 10, stores: without('shareRecords', 'qulCompilations', ...V12, ...V13, ...V14) },
 };
 
 // ------------------------------------------------------------------ in-page helpers
@@ -308,7 +318,7 @@ function installPageHelpers(dbName) {
     },
     async ready(seedId) {
       const known = await indexedDB.databases();
-      if (!known.some((db) => db.name === dbName && db.version === 13)) return false;
+      if (!known.some((db) => db.name === dbName && db.version === 14)) return false;
       const db = await open();
       try {
         if (!db.objectStoreNames.contains('qulResources')) return false;
@@ -339,7 +349,8 @@ const BUNDLE_SCENARIOS = [
   ['upgrade-v10', 'v10'],
   ['upgrade-v11', 'v11'],
   ['upgrade-v12', 'v12'],
-  ['reopen-v13', 'v13'],
+  ['upgrade-v13', 'v13'],
+  ['reopen-v14', 'v14'],
 ];
 
 const storesOf = (old) => OLD_DATABASES[old].stores.map(([name]) => name);
@@ -351,11 +362,11 @@ const storesOf = (old) => OLD_DATABASES[old].stores.map(([name]) => name);
  */
 const HARNESS_SCENARIOS = [
   { id: 'harness/fresh', phases: [{ run: 'open' }] },
-  ...['v1base', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12'].map((old) => ({
+  ...['v1base', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v13'].map((old) => ({
     id: `harness/upgrade-${old}`,
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
   })),
-  { id: 'harness/reopen-v13', phases: [{ run: 'seed-then-open', old: 'v13', input: { stores: storesOf('v13') } }] },
+  { id: 'harness/reopen-v14', phases: [{ run: 'seed-then-open', old: 'v14', input: { stores: storesOf('v14') } }] },
   ...['v10-without-qulResources', 'v10-without-qulEntries', 'v10-without-qulCompilations'].map((old) => ({
     id: `harness/odd-${old}`,
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
@@ -363,7 +374,7 @@ const HARNESS_SCENARIOS = [
   { id: 'family/before-init', phases: [{ run: 'before-init' }] },
   ...['books', 'toc', 'pages', 'blocks', 'entities-dictionary', 'marks', 'cards', 'profiles', 'glossary',
     'retrieval-cache', 'qul', 'biography', 'crawl-position-settings', 'explanation-sharh', 'narrators',
-    'share-records', 'word-glosses', 'library-arrangement', 'hadith-confirmations', 'raw-store-io'].map((family) => ({
+    'share-records', 'word-glosses', 'library-arrangement', 'hadith-confirmations', 'quick-translations', 'raw-store-io'].map((family) => ({
     id: `family/${family}`,
     phases: [{ run: `family-${family}` }],
   })),
@@ -377,6 +388,7 @@ const HARNESS_SCENARIOS = [
       { name: 'import-without-qulCompilations', run: 'work-import', input: (out) => ({ file: out.export.result.file, dropQulCompilations: true }) },
       { name: 'import-without-library-arrangement', run: 'work-import', input: (out) => ({ file: out.export.result.file, dropLibraryArrangement: true }) },
       { name: 'import-without-hadithConfirmations', run: 'work-import', input: (out) => ({ file: out.export.result.file, dropHadithConfirmations: true }) },
+      { name: 'import-without-quickTranslations', run: 'work-import', input: (out) => ({ file: out.export.result.file, dropQuickTranslations: true }) },
       { name: 'import-missing-books', run: 'work-import', input: (out) => ({ file: out.export.result.file, withBook: true, extraReferencedBook: true }) },
       { name: 'import-over-existing', run: 'work-import', input: (out) => ({ file: out.export.result.file, overwrite: true }) },
     ],
@@ -509,7 +521,7 @@ async function buildOld(page, old) {
 async function todaySchema(browser, origin) {
   const { context, page } = await newPage(browser, origin);
   try {
-    await buildOld(page, 'v13');
+    await buildOld(page, 'v14');
     return schemaRecord(await page.evaluate(() => window.__dcheckPage.schema()));
   } finally {
     await context.close();
@@ -529,7 +541,7 @@ async function bundleScenario(browser, origin, base, name, old) {
     await page.goto(base);
     const deadline = Date.now() + BOOT_LIMIT_MS;
     while (!(await page.evaluate(() => window.__dcheckPage.ready('qul-seed-matching-ayah')))) {
-      if (Date.now() > deadline) throw new Error(`bundle/${name}: the app did not open version 13 and seed within ${BOOT_LIMIT_MS / 1000} s (${errors.join('; ')})`);
+      if (Date.now() > deadline) throw new Error(`bundle/${name}: the app did not open version 14 and seed within ${BOOT_LIMIT_MS / 1000} s (${errors.join('; ')})`);
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
     const schema = schemaRecord(await page.evaluate(() => window.__dcheckPage.schema()));
@@ -575,7 +587,8 @@ const failures = [];
  */
 const EXPECTED_BOOK_STORES = [
   'tocNodes', 'pages', 'blocks', 'entities', 'dictionaryEntries',
-  'marks', 'cards', 'explanationCards', 'sharhCards', 'hadithConfirmations', 'biographyEntries',
+  'marks', 'cards', 'explanationCards', 'sharhCards', 'hadithConfirmations', 'quickTranslations',
+  'biographyEntries',
 ];
 let bookStoresChecked = false;
 
@@ -682,6 +695,15 @@ try {
     if (KEYED_ASSERTIONS.includes(scenario.id)) keyedRan.add(scenario.id);
     if (scenario.id === 'work-backup') {
       checkKeys('work backup', outputs.export.result.file, keys, false);
+      const sent = outputs.export.rows.quickTranslations ?? [];
+      assert(
+        'work backup: the quick translations restored on a fresh tablet equal the rows they were made from',
+        sent.length > 0 && JSON.stringify(outputs['import-fresh'].rows.quickTranslations) === JSON.stringify(sent),
+      );
+      assert(
+        'work backup: a backup without quickTranslations restores none',
+        (outputs['import-without-quickTranslations'].rows.quickTranslations ?? []).length === 0,
+      );
     }
     if (scenario.id === 'book-transfer') {
       for (const [id, file] of Object.entries(outputs.export.result.files)) checkKeys(`per-book file ${id}`, file.text, keys, false);
