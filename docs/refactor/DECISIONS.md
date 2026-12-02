@@ -1404,9 +1404,10 @@ database has the text: the same responses' `<meta name="description">`
 holds each page's opening words (for 2442, the bāb heading and «٩٥٨ - عن
 ابن …»). So it is the site's rendering of the page body that fails, not
 missing content. turath.io's `/page?book_id=9260&pg=2442` and the desktop
-Shamela library's copy also have it. The heading's «/٠» is the one thing the
-three pages share that no other page does; it is a likely cause on the
-site's side, not tested.
+Shamela library's copy also have it. The three empty pages are exactly the
+bāb whose title ends «/٠» (2442 opens it, 2445 opens the next), the only
+heading in the book that ends that way: a likely cause on the site's side,
+not tested.
 
 **Do books already on the tablet need these pages re-imported?** Today no
 re-import helps: shamela.ws would send the same empty pages. And Resume
@@ -1414,15 +1415,21 @@ import and Retry failed never touch them even after the site is fixed: the
 crawler treats the set of stored pages as its progress and never fetches a
 stored page again (`ingest/crawler.ts`), and these were stored, not failed.
 Once shamela.ws serves them, only **deleting the book and importing it
-again** (or option 2's action below) brings them in. Deleting the book
-deletes its cards and marks with it, so for 9260 that is not a cheap step.
+again** (or option 1's "Fetch this page again", if built) brings them in.
+Deleting a book deletes everything kept per book (cards, marks, Explain and
+sharḥ cards, ḥadīth confirmations, quick translations, the reading
+position: `deleteBook` in `platform/storage/idbLibrary.ts`). They can be
+kept: make a work backup first and restore it after the import. Block ids
+are made from the page and the block's place on it, so the restored work
+binds to the re-imported book (`importWork`).
 
 **Options.**
 
 1. **Report it to Shamela, and wait** (recommended). The text is in their
    database, so the fix is theirs and the text then comes from the same
-   source as the rest of the book. Meanwhile check V keeps pinning the
-   three pages, so the day the import's copy changes it shows there. To
+   source as the rest of the book. Check V keeps pinning the three pages
+   against the owner's export in local-data/, so a fixed import shows there
+   once the book is imported again and a new export replaces that file. To
    take the text in without deleting the book, a small "Fetch this page
    again" action on a page with no blocks would fetch it from shamela.ws
    once and store what comes back (one request per tap, no new source).
@@ -1438,7 +1445,11 @@ deletes its cards and marks with it, so for 9260 that is not a cheap step.
    parses to nothing, whether or not that page is meant to be blank, and
    only 9260's page numbering is shown to be Shamela's on turath (check V
    compares turath's book file for 9260, page by page: 3,781 match, these
-   three are the import's gap).
+   three are the import's gap). As a crawl-time fallback it does nothing
+   for the 9260 already on the tablet, whose empty pages are stored and
+   never fetched again: that needs delete-and-import, or a "Fill empty
+   pages" action on the book that runs the fallback over its pages with no
+   blocks (three requests for 9260).
 3. **Leave it.** Three pages out of 3,784; check V already pins them.
 
 Nothing was built. Check V's line «the pages turath has and the import left
