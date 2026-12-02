@@ -80,7 +80,13 @@ export const MIN_MATCH_WORDS = 4;
  */
 const ANCHOR_CHARS = 8;
 
-/** What follows a word's last letter in its fold (U+200F, at the end of 820 āyāt). */
+/**
+ * What follows a word's last letter in its fold. It was U+200F, at the end of
+ * 820 āyāt, until the fold dropped that mark (FOUND_ISSUES 140); measured
+ * then, nothing else in the bundled muṣḥaf leaves a non-letter in a fold, so
+ * the word end this finds is now the fold's own. Kept as a guard for another
+ * edition.
+ */
 const TRAILING_NON_LETTERS = /[^\u0621-\u064A]+$/;
 
 /** Before a quoted verse's first letter: brackets, quotation marks, spaces (kept as the card has them). */
@@ -256,13 +262,6 @@ export class QuranIndex {
     return this.offsets[this.ayahAtCharOffset(next)] === next ? next : null;
   }
 
-  /** The first start of a muṣḥaf word at or after `corpusFrom`. */
-  wholeWordStart(corpusFrom: number): number {
-    let start = Math.max(0, corpusFrom);
-    while (start < this.corpus.length && this.wordStarts[start] === 0) start++;
-    return start;
-  }
-
   get ayahCount(): number {
     return this.ayat.length;
   }
@@ -410,12 +409,16 @@ export class QuranIndex {
         best = { ...run, ambiguous: false, ties: [run] };
       } else if (length === bestLength) {
         tiedAtBest++;
+        bestRaw = Math.max(bestRaw, forwardQuery - backQuery);
         best?.ties.push({ queryFrom: backQuery, queryTo: forwardQuery, corpusFrom: backCorpus, corpusTo: forwardCorpus });
       }
     }
 
-    // The floor is on the run as found, letters inside a word included: what
-    // the caller then keeps is rounded and counted in words (MIN_MATCH_WORDS).
+    // The floor is on the longest run as found among those that tie, letters
+    // inside a word included, as it was on the longest run before ties were
+    // counted by whole words (FOUND_ISSUES 140): so it does not depend on
+    // which tied āyah comes first in the muṣḥaf. What the caller then keeps
+    // is rounded and counted in words (MIN_MATCH_WORDS).
     if (!best || bestRaw < MIN_MATCH_LENGTH) return null;
     // The same wording occurring in more than one place is real but ambiguous:
     // a formula repeated across sūrahs. Report the first and say so.
@@ -438,14 +441,15 @@ export class QuranIndex {
    * rounded to whole words, `wholeWordEnd`, FOUND_ISSUES 130, then to the
    * book's words), and such letters must not make one of several equal
    * quotations the longest. «وما للظالمين من أنصار» ends 2:270, 3:192 and
-   * 5:72 alike; once the fold stopped keeping U+200F at their ends
-   * (FOUND_ISSUES 140) the book's «ل» after it ran into 5:73's «لقد», and a
-   * book's «قال» before «الحمد لله رب العالمين» agrees with the «ل» of 39:75's
-   * «وَقِيلَ», so 5:72 and 39:75 were each reported alone, as exact, where
-   * several āyāt tie. The book's side matters as well as the muṣḥaf's: 27:31
-   * opens with «أَلَّا», which folds to the one letter «ل», so the «ا» of any
-   * book word after a basmala completes a whole muṣḥaf word, and 27:30 beat
-   * 1:1 on a word the book does not have.
+   * 5:72 alike; once the fold stopped keeping U+200F at the end of 3:192 and
+   * 5:72 (FOUND_ISSUES 140), a book's «ل» after it ran into 5:73's «لقد», and
+   * 5:72 was reported alone, as exact. Both ends are counted, and the book's
+   * words as well as the muṣḥaf's, because rounding the end to a muṣḥaf word
+   * alone (tried while fixing 140) did worse: a book's «قال» before «الحمد
+   * لله رب العالمين» agrees with the «ل» of 39:75's «وَقِيلَ», and 27:31 opens
+   * with «أَلَّا», which folds to the one letter «ل», so the «ل» of a book word
+   * after a basmala («المقدمة») completes a whole muṣḥaf word; 39:75 and 27:30
+   * then each came out alone, as exact, where the code before had a tie.
    *
    * The start is rounded here and nowhere else: the run itself keeps a start
    * inside a word, which is how a quotation that leaves off «و» is found.

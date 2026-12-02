@@ -5277,13 +5277,20 @@ change fixes: `locate` (`quran/quranIndex.ts`) now compares candidates by
 the letters that stand in whole words on both sides (`keptLength`; the book's
 word edges come from `scanWindow`), not by every letter that agrees. A
 letter of the book's next or previous word that agrees with part of a
-muṣḥaf word had made one of several equal quotations the only one, and
-the mark had been hiding some of those: «وما للظالمين من أنصار» (2:270,
-3:192, 5:72) became 5:72 exact by the «ل» of 5:73, the basmala before
-«المقدمة» became 27:30 exact (27:31's «ألا» folds to «ل»), «الحمد لله رب
-العالمين» after «قال» became 39:75 exact by the «ل» of «وقيل». The run
-itself still keeps a start inside a word (139), and the four-word and
-eleven-letter floors are unchanged.
+muṣḥaf word makes one of several equal quotations the only one, and the
+mark had been hiding one such case: «وما للظالمين من أنصار» ends 2:270,
+3:192 and 5:72, the last two with the mark, and without it a book's «ل»
+after the phrase ran into 5:73's «لقد», so 5:72 came out alone, as exact.
+Rounding only the end to a muṣḥaf word, tried first, did worse (the
+basmala before «المقدمة» became 27:30 exact, as 27:31's «ألا» folds to «ل»;
+«الحمد لله رب العالمين» after «قال» became 39:75 exact by the «ل» of
+«وقيل»; both were ties before), so both ends and both sides' words are
+counted. The run itself still keeps a start inside a word (139). The
+four-word floor is unchanged; the eleven-letter floor is on the longest
+raw run among those that tie, as it was on the longest run before (the
+review of this fix found it on the first tie's run, which made «يا أيها
+الذين آمنوا», ten letters, depend on which tied āyah comes first; check V
+pins the order-free floor).
 
 Measured on book 9260 (every block, the bundled muṣḥaf): 6,740 verse and
 ḥadīth entities before, 6,626 after. 41 groups of adjacent āyāt split at
@@ -5291,17 +5298,30 @@ the mark are now one entity (83:7–83:11, 62:2–62:3, 81:19–81:20 where 69:4
 was a tie, 79:13–79:14 for a quotation 37:19 had been named for); 123 stock
 phrases called exact because the mark hid their other occurrences are now
 ties (partial), e.g. «إن الله على كل شيء قدير», «كونوا قردة خاسئين» (2:65,
-7:166); 47 entities are gone, read one by one: phrases that were never a
-quotation («رضي الله عنها: ما» as 58:22, «في سبيل الله إلا» as 9:19,
-«قال الحمد لله الذي» as 17:111, «لأن كثيرا من الناس» as 14:36), and a few
-real but unplaceable ones that only reached the eleven-letter floor with a
-neighbour's letter («{يا أيها الذين آمنوا}», 10 letters folded); the rest
-move between partials. Over the comparison's 181 cards and the backup's 180
+7:166); 47 entities were gone before the floor was made order-free, and
+15 of them are back since, as ties («رضي الله عنها: ما» was 58:22 exact
+and is now a partial; «{يا أيها الذين آمنوا}» likewise); the 32 still gone
+were read one by one and are phrases that were never a quotation of the
+āyah named («قال الحمد لله الذي» as 17:111, «لأن كثيرا من الناس» as
+14:36, «ما عند الله خير» inside a ḥadīth as 3:198); the rest move between
+partials. Over the comparison's 181 cards and the backup's 180
 (enrichment replayed, the ten hadith-json files in memory) two cards show
 something different, both better: 83:7–83:9 now shown verified where only
 83:10–83:11 were, and «سحر مستمر» shown as part of 54:2 instead of under
 54:3. `npm run repro:compare -- verses` passes, with those two rows changed.
-Check V pins it (five checks; three fail on the code before).
+Check V pins it (six checks; three fail on the code before; the others
+guard the ties and the floor).
+
+Stored entities change only when detection runs again: Settings' Re-detect,
+a re-import, or `ensureEntities` after the biography index changes, as for
+129 and 130. No translation cache key, no schema and no stored text depends
+on the fold (`cacheKeyFor` hashes the selection, profile, glossary,
+provider and model). One visible side effect, harmless by reading: the
+muṣḥaf vowelling of a quotation (`vowelledQuote`, the Vowels control)
+now carries the invisible U+200F of the muṣḥaf's word where it ends at one
+of those 820 āyāt (before, `cutWordEnd` cut it off) or runs across one
+(before, not found at all), as the muṣḥaf text the sheet shows already
+does.
 
 ## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured)
 

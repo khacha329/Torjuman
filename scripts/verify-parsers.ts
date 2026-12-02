@@ -7324,10 +7324,16 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // not make one of several equal quotations the only one.
   check('140: «وما للظالمين من أنصار» (2:270, 3:192, 5:72) with a «ل» after it is still a tie',
     versesIn('وقال تعالى (وَمَا لِلظَّالِمِينَ مِنْ أَنْصَارٍ) لكن هذا'), ['2:270 partial']);
-  check('  so is the basmala before a word whose «ا» completes 27:31’s «ألا» (1:1 or 27:30)',
+  check('  so is the basmala before a word whose «ل» completes 27:31’s «ألا» (1:1 or 27:30)',
     versesIn('بسم الله الرحمن الرحيم المقدمة'), ['1:1 partial']);
   check('  and «الحمد لله رب العالمين» after «قال», whose «ل» agrees with 39:75’s «وقيل»',
     versesIn('قال: الحمد لله رب العالمين وهذا'), ['1:2 partial']);
+  // The eleven-letter floor is on the longest of the tied runs, so it does
+  // not depend on which tied āyah comes first: «يا أيها الذين آمنوا» folds to
+  // ten letters, and is found as a tie whatever word follows it (review of
+  // 140: with the floor on the first tie's run, only before a word in «ل»).
+  check('  the floor does not depend on the order of the tied āyāt',
+    [versesIn('قال {يا أيها الذين آمنوا} وهذا'), versesIn('قال {يا أيها الذين آمنوا} فأرعها سمعك')], [['2:104 partial'], ['2:104 partial']]);
   // FOUND_ISSUES 145: the book's «اللَّيْلِ» has two lāms, the muṣḥaf's one,
   // so the run stopped there, and the opening before it, which 2:164 shares,
   // was named after 2:164. Two runs one book word apart, one quotation in
