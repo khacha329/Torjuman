@@ -221,7 +221,7 @@ and 960×600 and 600×960 touch; identical in all three profiles).
   - **FOUND_ISSUES 187.** The fix is the same for both:
     `readSelection` takes one paragraph's text from `Block.text`, as it
     already does for several paragraphs. `cacheKeyFor` hashes offsets, not
-    `sourceText` (`translation/prompt.ts:172-196`), so no cache key changes.
+    `sourceText` (`translation/prompt.ts:173-197`), so no cache key changes.
 - **Any *programmatic* selection** must land on word or cluster edges.
   P6 restores selections and P7 grows them, and both would otherwise hit
   187.
@@ -685,8 +685,13 @@ advises.
 `expandHonorifics` and `tidyWhitespace` on both sides. Otherwise a
 crawled «رضي الله عنه» and a turath ﵁ of the same passage would never
 match. These are existing helpers in `lib/arabic.ts`; `normalize` is not
-used, because it folds letters the quote should keep. N covers a quote
-captured on one source and found on the other.
+used, because it folds letters the quote should keep. A match found in the
+tidied text has to be mapped back to offsets in the raw `Block.text`:
+`lib/anchor.ts` builds, for each block it searches, a table from tidied
+index to raw index while it tidies, and converts both ends of the match
+through it. N covers a quote captured on one source and found on the
+other, and asserts the raw offsets it maps to, not only that a match was
+found.
 
 **Capture** happens when a card or mark is made, from `Block.text`.
 
@@ -696,6 +701,9 @@ captured on one source and found on the other.
   overlapping marks of the same kind and replaces the other kind
   (`markLogic.ts:69-135`, called from `useMarks`). Every mark it puts gets
   its quote from its new range, never one copied from a mark it absorbed.
+  `applyMark` is pure and takes no block text, so the capture is done in
+  `useMarks` on the marks `applyMark` returns, before they are put. It does
+  not pass the texts into `applyMark`.
 
 **Verify and re-anchor** are pure, in `lib/anchor.ts`:
 
