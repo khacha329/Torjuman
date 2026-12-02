@@ -1055,3 +1055,44 @@ the order left a choice, for the owner to confirm or change:
   key, at the cap, or the fetch failed): the refresh happens on the next use
   that can make it. Without a key, a record past 30 days is never refreshed;
   whether it should then be hidden is the owner's call.
+
+## The proxy in code, with a staging copy, 2026-12-02
+
+The owner's order "PROXY WORKER: put it in code, with a staging copy" (branch
+`claude/proxy-config`). No route in `proxy/worker.js` changed.
+
+As ordered: `proxy/wrangler.toml` holds production (`hashiya-proxy`) and
+`[env.staging]` (`hashiya-proxy-staging`), `ALLOWED_ORIGINS` in `[vars]`,
+`keep_vars = true`, a fixed `compatibility_date`; `npm run proxy:stage` and
+`npm run proxy:deploy` (which names its target and asks); every proxy command
+passes `--config proxy/wrangler.toml`; `npm run stage` builds against the
+staging proxy unless given `--production-proxy`. The staging proxy was
+deployed and smoke-tested; production was not touched.
+
+Found and decided by the implementing session, so the owner can object:
+
+1. **Production's origins were five, not four.** Its live version
+   (2026-11-18, read with `wrangler versions view`) allowed
+   `https://hashiya-staging.khacha329.workers.dev` besides the four this file
+   listed; all five are kept.
+2. **The staging site lives at `khacha329.workers.dev`.** This account's
+   subdomain is khacha329 (wrangler prints it); the staging site answers only
+   there, and `hashiya-staging.khacha.workers.dev`, the origin the order
+   named, answers Cloudflare error 1042. The staging proxy allows both
+   spellings; `stage.mjs` now names khacha329 for the site and both proxies
+   (production's still answers on both).
+3. **Staging has its own transfer storage**, a new KV namespace
+   `TRANSFERS_STAGING` (`80df435ad5444b01b57efd5978d917c3`), bound as
+   `TRANSFERS`: environments do not inherit bindings, and sharing
+   production's would put staging's pieces in production's storage.
+4. **`keep_vars` is top-level only.** wrangler refuses it inside an
+   environment ("Unexpected fields"), so the one top-level line covers both.
+5. **`proxy:deploy` has no flag to skip its question** and refuses without a
+   terminal; production deploys are a person's act. Its refusal path was not
+   run here (the session's permissions do not run a production deploy
+   command at all), only read.
+6. **The staging site's deploy names its config too.** `stage.mjs` now
+   passes `--config staging/wrangler.toml`, so neither Worker's deploy
+   depends on the folder it runs in.
+7. **`check.ps1` fails two checks on production and staging alike**
+   (FOUND_ISSUES 153); the routes themselves answered in the smoke test.

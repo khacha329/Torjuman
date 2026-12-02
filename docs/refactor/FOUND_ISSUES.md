@@ -5395,3 +5395,17 @@ import's table of contents and in turath's text alike, ends «يطيعونه/٠�
 which no other heading in the book does: a possible lead, not checked. The
 cause was not looked for: whether the crawl, the parser or that export lost
 them is open. Check V pins the three pages, so a fix shows there. Left unfixed.
+
+## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured)
+
+Found while smoke-testing the new staging proxy. `check.ps1` reports dorar
+`403` and Shamela's book page "not a full page" (24,886 characters against its
+40,000 threshold, "a real one is ~76,000") on **production and staging
+alike**, so neither is the staging copy's doing. The same dorar request,
+`check.ps1`'s own query, through the same Worker from curl answers `200` with
+records, and a curl of `/shamela/book/9260/30` returns a real page. So the
+script's dorar request is refused for something PowerShell sends (the Worker
+forwards the caller's Accept and Accept-Language) or dorar is refusing it
+unevenly, and its Shamela threshold no longer matches what shamela.ws serves
+for `/book/9260`. Not looked into further: whether the app's own browser
+requests to dorar are affected is untested. Left unfixed.

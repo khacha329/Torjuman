@@ -1,6 +1,25 @@
+# The proxy Worker's whole configuration: production at the top level, a
+# staging copy under [env.staging]. Every proxy command names this file
+# (`--config proxy/wrangler.toml`, see the proxy:* scripts in package.json):
+# staging/wrangler.toml is the staging SITE, a different Worker, and running
+# wrangler from the wrong folder deploys the wrong thing.
+#
+#   npm run proxy:stage    hashiya-proxy-staging (what `npm run stage` builds against)
+#   npm run proxy:deploy   hashiya-proxy, production; prints the target and asks first
+#
+# Rolling back: `wrangler rollback --name hashiya-proxy` (or
+# hashiya-proxy-staging) restores the previous version. See proxy/README.md.
+
 name = "hashiya-proxy"
 main = "worker.js"
+# Fixed on purpose: a later date changes runtime behaviour, and that should be
+# a deliberate change with its own staging round, not a side effect of a deploy.
 compatibility_date = "2025-09-01"
+
+# A deploy replaces the [vars] below but keeps any variable set in the
+# dashboard and not listed here, rather than silently deleting it. Applies to
+# both environments.
+keep_vars = true
 
 # Who is allowed to use this Worker.
 #
@@ -15,15 +34,18 @@ compatibility_date = "2025-09-01"
 # https://khacha329.github.io. Getting that wrong is the single most likely
 # cause of a 403 from this Worker.
 #
-# The staging Worker (staging/wrangler.toml) is here for the same reason the
-# Pages origin is: it serves a real build over HTTPS, so importing there goes
-# through this proxy rather than Vite's. Omit it and staging looks like a
-# deployment with importing switched off.
+# Production's list is the one it was running when this file took over the
+# deploys (read from its live version, 2026-12-02), every origin kept. The
+# staging site is in it under both spellings of this account's workers.dev
+# subdomain: the site serves at hashiya-staging.khacha329.workers.dev
+# (hashiya-staging.khacha.workers.dev answers Cloudflare error 1042), and the
+# second spelling was added by hand in the dashboard. Staging builds now use
+# the staging proxy below, so these two can go once that has been lived with.
 #
 # localhost is here so `npm run preview` can be tested against the real proxy.
 # The dev server does not need it — Vite proxies locally.
 [vars]
-ALLOWED_ORIGINS = "https://khacha329.github.io,https://hashiya-staging.khacha.workers.dev,http://localhost:4173,http://localhost:5173"
+ALLOWED_ORIGINS = "https://khacha329.github.io,https://hashiya-staging.khacha.workers.dev,https://hashiya-staging.khacha329.workers.dev,http://localhost:4173,http://localhost:5173"
 
 # Not observability = true: this Worker handles an API key on the sunnah route
 # if that route is ever enabled, and request logging is not something to leave
@@ -44,3 +66,33 @@ enabled = false
 [[kv_namespaces]]
 binding = "TRANSFERS"
 id = "ff58e9da0e27463eb273aad76635514a"
+
+# ---------------------------------------------------------------------------
+# Staging: the same worker.js under its own name, for trying a Worker change
+# before production. `npm run stage` builds the staging site against it, so a
+# route can be tried end to end on staging first.
+#
+# Wrangler environments inherit `main` and `compatibility_date` but not
+# variables or bindings, so those are repeated here. `keep_vars` is a
+# top-level-only setting (wrangler refuses it inside an environment) and
+# covers this one too.
+[env.staging]
+name = "hashiya-proxy-staging"
+
+# Only the staging site (both spellings of the subdomain, as above). Not the
+# Pages origin: the released app must never lean on the staging proxy.
+[env.staging.vars]
+ALLOWED_ORIGINS = "https://hashiya-staging.khacha.workers.dev,https://hashiya-staging.khacha329.workers.dev"
+
+[env.staging.observability]
+enabled = false
+
+# Its own transfer storage, so staging never reads or writes production's
+# pieces. Created with
+#
+#   npx wrangler kv namespace create TRANSFERS_STAGING --config proxy/wrangler.toml
+#
+# and bound under the name worker.js reads.
+[[env.staging.kv_namespaces]]
+binding = "TRANSFERS"
+id = "80df435ad5444b01b57efd5978d917c3"
