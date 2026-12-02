@@ -328,7 +328,7 @@ Design §6 A.
 sharḥ cards, the verse and ḥadīth caches, share records with their keys,
 settings, and the compiled QUL views 18 added — and points at `WORK_STORES`.
 
-## 17. RESTRUCTURE §4 T-e says `ShareStorageAdapter` throws on write (2026-11-16, measured)
+## 17. RESTRUCTURE §4 T-e says `ShareStorageAdapter` throws on write (2026-11-16, measured; fixed in fix batch 4, 2026-12-02)
 
 T-e asks a reshuffle to keep the share adapter's "throw-on-write behaviour".
 It has none: writes are ignored silently (`ShareStorageAdapter.ts:64-70`,
@@ -336,6 +336,11 @@ It has none: writes are ignored silently (`ShareStorageAdapter.ts:64-70`,
 to the visitor's own database (`:330`, `:356`, `:397`); only the work backup and
 the five whole-tablet calls throw (`:474-507`). Check D's `share-adapter`
 scenario records all three kinds. Docs only. Design §6 B.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked again by reading
+`ShareStorageAdapter.ts` at the batch's base: still the three kinds (the
+line numbers above have moved). T-e now names them and the scenario that
+records them.
 
 ## 18. Compiled QUL views are in no work backup (2026-11-16, measured, fixed in lane C)
 

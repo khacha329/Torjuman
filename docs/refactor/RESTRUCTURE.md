@@ -181,8 +181,12 @@ walks into:
   1i–1m), so no importer changed; group files import each other, never the
   barrel.
 - **T-e. `ShareStorageAdapter` implements the whole `StorageAdapter`.** Any
-  interface reshuffle has to keep it compiling *and* keep its throw-on-write
-  behaviour.
+  interface reshuffle has to keep it compiling *and* keep its three kinds of
+  write: most writes are ignored silently; `putSettings`, `putQuranVerse` and
+  `putQulCompilation` write through to the visitor's own database; only the
+  work backup and the whole-tablet calls throw. Check D's `share-adapter`
+  scenario records all three. (This said "throw-on-write" until fix batch 4:
+  FOUND_ISSUES 17.)
 - **T-f. The IndexedDB upgrade path runs once per tablet.** A storage step
   that gets it wrong is not caught until the owner opens the app, and then
   it is their data. Check D (§5) exists for this and is built before Phase 4.
