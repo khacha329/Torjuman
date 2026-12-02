@@ -1954,7 +1954,7 @@ text, ḥadīth number, contents node, spans and anchor compared) and the same
 - **One crawl at a time**, claimed before the first await (FOUND_ISSUES 143);
   `start` returns `'busy'` when another book is crawling, and a catalog batch
   waits for the crawler instead of reporting the book done (142).
-- **The screen is kept on** during a crawl (`platform/wakeLock.ts`): the lock
+- **The screen is kept on** during a crawl (`platform/device/wakeLock.ts`): the lock
   is asked for when a crawl starts, given back at a pause, the end or a
   failure, and asked for again whenever the page becomes visible, since the
   browser drops it whenever the app is hidden. The import screen says the app

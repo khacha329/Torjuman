@@ -1,6 +1,6 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import { NO_KEEP_AWAKE, type KeepAwake } from '../platform/wakeLock';
+import { NO_KEEP_AWAKE, type KeepAwake } from '../platform/device/wakeLock';
 import { pageUrl } from '../shamela/urls';
 import { regenerateEntities } from '../quran/entityService';
 import { buildRootIndex } from '../dictionary/dictionaryService';

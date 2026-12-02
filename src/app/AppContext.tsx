@@ -12,7 +12,7 @@ import { IdbStorageAdapter } from '../platform/storage/IdbStorageAdapter';
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { Crawler } from '../ingest/crawler';
-import { ScreenWakeLock } from '../platform/wakeLock';
+import { ScreenWakeLock } from '../platform/device/wakeLock';
 import { CatalogImportBatch } from '../catalog/importBatch';
 import type { AppSettings, GlossaryEntry, TranslationProfile } from '../types';
 import { createDefaultProfile, DEFAULT_PROFILE_ID } from '../translation/profiles';
@@ -133,7 +133,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const services = useMemo(() => {
     const http = new WebHttpClient();
     const storage = new IdbStorageAdapter();
-    // The screen is kept on while a book imports (platform/wakeLock.ts).
+    // The screen is kept on while a book imports (platform/device/wakeLock.ts).
     const crawler = new Crawler(http, storage, { keepAwake: new ScreenWakeLock() });
     // Built here, beside the crawler, and for the same reason: a catalog import
     // outlives the screen that started it, so its state cannot belong to that

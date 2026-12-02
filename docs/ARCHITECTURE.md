@@ -273,15 +273,12 @@ flowchart TB
   L2["2 · domain"]
   L1["1 · platform, services, components (UI only)"]
   L0["0 · types, lib"]
-  LX["not placed (add to LAYERS in scripts/docs-map.mjs)"]
   L1 --> L0
   L2 --> L0
   L2 --> L1
-  L2 --> LX
   L3 -.-> L0
   L3 --> L1
   L3 --> L2
-  L3 --> LX
   L4 --> L0
   L4 --> L1
   L4 --> L2
@@ -322,6 +319,7 @@ flowchart TB
   end
   subgraph L1["1 · platform, services, components (UI only)"]
     components["components"]
+    platform_device["platform/device"]
     platform_http["platform/http"]
     platform_storage["platform/storage"]
     services["services"]
@@ -329,9 +327,6 @@ flowchart TB
   subgraph L0["0 · types, lib"]
     lib["lib"]
     types["types"]
-  end
-  subgraph LX["not placed (add to LAYERS in scripts/docs-map.mjs)"]
-    platform["platform"]
   end
   root --> app
   root --> services
@@ -341,7 +336,7 @@ flowchart TB
   root --> ui_share
   app --> catalog
   app --> ingest
-  app --> platform
+  app --> platform_device
   app --> platform_http
   app --> platform_storage
   app --> qul
@@ -358,7 +353,7 @@ flowchart TB
   catalog --> services
   dictionary -.-> platform_storage
   ingest --> dictionary
-  ingest --> platform
+  ingest --> platform_device
   ingest --> platform_http
   ingest -.-> platform_storage
   ingest --> quran
@@ -446,15 +441,15 @@ flowchart TB
 | Directory | Layer | Imports (_t_: types only) |
 | --- | --- | --- |
 | `(root)` | 4 | app, services, ui, ui/reader, ui/settings, ui/share |
-| `app` | 3 | catalog, ingest, platform, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
+| `app` | 3 | catalog, ingest, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
 | `biography` | 2 | platform/storage _t_, retrieval, services, types _t_ |
 | `catalog` | 2 | ingest, platform/http _t_, platform/storage _t_, services, types _t_ |
 | `components` | 1 | nothing |
 | `dictionary` | 2 | lib, platform/storage _t_, types _t_ |
-| `ingest` | 2 | dictionary, lib, platform, platform/http, platform/storage _t_, quran, retrieval, shamela, types _t_ |
+| `ingest` | 2 | dictionary, lib, platform/device, platform/http, platform/storage _t_, quran, retrieval, shamela, types _t_ |
 | `lib` | 0 | types _t_ |
 | `library` | 2 | dictionary, lib, platform/http, platform/storage, quran, services, share, types _t_ |
-| `platform` | not placed (add to LAYERS in scripts/docs-map.mjs) | nothing |
+| `platform/device` | 1 | nothing |
 | `platform/http` | 1 | nothing |
 | `platform/storage` | 1 | lib, types _t_ |
 | `qul` | 2 | lib, platform/storage _t_, quran _t_, services, shamela, translation, types _t_ |

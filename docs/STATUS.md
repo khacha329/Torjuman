@@ -104,7 +104,7 @@ library sources", "Explain with turath") were settled by
 | Lesson composer (ṣalāh lessons) | Lessons & study | — | |
 | Khutbah composer | Lessons & study | — | Deferred |
 | Collections | Lessons & study | — | |
-| Collapsible footnotes | Lessons & study | — | The crawl drops footnotes today |
+| Collapsible footnotes | Lessons & study | — | The turath import marks footnotes as `footnote` blocks ([#48](https://github.com/khacha329/Torjuman/pull/48)); the crawl keeps them as ordinary paragraphs |
 | Jump from a mukhtaṣar to the full book | Lessons & study | — | |
 | Feature profiles per book type | Lessons & study | — | |
 | Madhhab colour code | Lessons & study | — | Mālikī yellow, Ḥanafī green, Ḥanbalī red, Shāfiʿī blue |

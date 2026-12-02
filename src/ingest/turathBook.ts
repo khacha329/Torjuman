@@ -36,7 +36,8 @@ import { blockIdFor, TocIndex } from './importer';
 //   keys, from the same book crawled from Shamela — which is why the fast
 //   import is offered only for a book not already in the library.
 // - Footnotes are kept, as `footnote` blocks after the page's text. The
-//   Shamela crawl drops them.
+//   Shamela crawl keeps whatever notes a page's text container holds as
+//   ordinary paragraphs (measured on 11244), so only turath marks them.
 // - The book records where its text came from (`Book.source`).
 
 /** Where a book's file is. Fetched directly: files.turath.io sends `Access-Control-Allow-Origin: *`. */
