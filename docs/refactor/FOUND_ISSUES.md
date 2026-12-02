@@ -2016,9 +2016,12 @@ to the vowelled forms of the same phrases. Not measured. Left unfixed.
 entry's two examples: «… ». وفي الباب عن النبي قال: الحديث» was not reported
 (null), and «متفق عليه من حديث أبي هريرة …، وقال النووي: …» was reported as
 commentary. `hadithQuotationOverrun` now folds the tail as printed, without
-`stripApparatus`; `isQuotedTail` already accepts a tail that opens with a
-takhrīj or a closing formula, so every tail V's list accepted before is
-still accepted. A takhrīj followed by commentary is still accepted whole (a
+`stripApparatus`; `isQuotedTail` accepts a tail that opens with a takhrīj
+or a closing formula, so every tail V's list accepted before is still
+accepted. The review of the fix found takhrīj forms the strip used to clear
+and `isQuotedTail` did not know («فرواه», «رواهما», «أخرجاه», «أخرجهما»);
+it now accepts «ف» as well as «و» before a tail, and «رواه» and «أخرجه» with
+any pronoun (`TAKHRIJ_VERB`), and V pins the four. A takhrīj followed by commentary is still accepted whole (a
 miss, never a false alarm, as before). V 1615/1615 (the two new checks fail
 before), H 387/387.
 
