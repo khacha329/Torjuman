@@ -496,6 +496,7 @@ const phases: Record<string, Phase> = {
       ['putTocNodes', 'putTocNodes', () => s.putTocNodes(rows.tocNodes as never)],
       ['listTocNodes', 'listTocNodes', () => s.listTocNodes(A)],
       ['putPage', 'putPage', () => s.putPage(r('pages'))],
+      ['putPages', 'putPages', () => s.putPages([r('pages')])],
       ['getPage', 'getPage', () => s.getPage(A, 1)],
       ['listFetchedPageIndices', 'listFetchedPageIndices', () => s.listFetchedPageIndices(A)],
       ['listPageMeta', 'listPageMeta', () => s.listPageMeta(A)],
@@ -649,6 +650,14 @@ const phases: Record<string, Phase> = {
     for (const [bookId, index, volume, printPage] of [[A, 3, 2, 5], [A, 1, 1, 9], [A, 2, null, null], [B, 1, 1, 1]] as const) {
       await record.step(`putPage ${bookId} p${index}`, () => s.putPage(page(bookId, index, { volume, printPage }) as never));
     }
+    // The crawl's batch write (ingest/crawler.ts): two new pages and one
+    // already stored, rewritten, in one call; and an empty batch.
+    await record.step('putPages([])', () => s.putPages([]));
+    await record.step('putPages A p4, p5 and p1 again', () => s.putPages([
+      page(A, 4, { volume: 2, printPage: 6 }),
+      page(A, 5, { volume: 2, printPage: 7 }),
+      page(A, 1, { volume: 1, printPage: 10 }),
+    ] as never));
     await record.step('getPage A 2', () => s.getPage(A, 2));
     await record.step('getPage A 9 (missing)', () => s.getPage(A, 9));
     await record.step('listFetchedPageIndices A', () => s.listFetchedPageIndices(A));
@@ -1387,6 +1396,7 @@ const phases: Record<string, Phase> = {
       ['deleteStagedImports', () => s.deleteStagedImports()],
       ['adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', () => s.putTocNodes(rows.tocNodes as never)], ['putPage', () => s.putPage(r('pages'))],
+      ['putPages', () => s.putPages([r('pages')])],
       ['putBlocks', () => s.putBlocks(rows.blocks as never)], ['deleteBlocksForPage', () => s.deleteBlocksForPage(`${A}:p1`)],
       ['putEntities', () => s.putEntities(rows.entities as never)], ['clearEntities', () => s.clearEntities(A)],
       ['putMarks', () => s.putMarks([mark('mark-share', A)] as never)], ['deleteMarks', () => s.deleteMarks(['mark-a1'])],

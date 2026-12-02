@@ -166,17 +166,33 @@ export async function createBookFromPreview(
   return book;
 }
 
-/** Turn one fetched page into blocks and persist both. */
-export async function storePage(
-  storage: StorageAdapter,
+/**
+ * Stage 2 of a crawl: one downloaded Shamela page, parsed into its page row
+ * and its blocks, touching neither the network nor storage. Null when the
+ * markup holds no text container (a page that must be fetched again).
+ *
+ * Kept apart from the download (crawler.ts) so that what fetches a page can
+ * change — a native background service on Android is planned, which will
+ * download while the app is closed and hand the raw HTML over — without
+ * touching how a page becomes blocks.
+ */
+export function parseDownloadedPage(
+  book: Book,
+  html: string,
+  tocIndex: TocIndex,
+): { page: Page; blocks: Block[] } | null {
+  const parsed = parsePage(html, book.shamelaId);
+  if (!parsed) return null;
+  return pageAndBlocks(book, parsed, tocIndex);
+}
+
+function pageAndBlocks(
   book: Book,
   parsed: ParsedPage,
   tocIndex: TocIndex,
-): Promise<void> {
-  const pageId = `${book.id}:p${parsed.pageIndex}`;
-
+): { page: Page; blocks: Block[] } {
   const page: Page = {
-    id: pageId,
+    id: `${book.id}:p${parsed.pageIndex}`,
     bookId: book.id,
     pageIndex: parsed.pageIndex,
     volume: parsed.volume ?? volumeFor(book, parsed.pageIndex),
@@ -184,10 +200,19 @@ export async function storePage(
     rawHtml: parsed.contentHtml,
     fetchedAt: Date.now(),
   };
-  await storage.putPage(page);
+  return { page, blocks: buildBlocks(book, page, parsed.blocks, tocIndex, parsed) };
+}
 
-  const blocks = await buildBlocks(storage, book, page, parsed.blocks, tocIndex, parsed);
-  await storage.deleteBlocksForPage(pageId);
+/** Turn one fetched page into blocks and persist both. */
+export async function storePage(
+  storage: StorageAdapter,
+  book: Book,
+  parsed: ParsedPage,
+  tocIndex: TocIndex,
+): Promise<void> {
+  const { page, blocks } = pageAndBlocks(book, parsed, tocIndex);
+  await storage.putPage(page);
+  await storage.deleteBlocksForPage(page.id);
   await storage.putBlocks(blocks);
 }
 
@@ -202,7 +227,7 @@ export async function reparsePage(
   if (!page) return 0;
 
   const parsedBlocks = parseBlocks(page.rawHtml);
-  const blocks = await buildBlocks(storage, book, page, parsedBlocks, tocIndex, null);
+  const blocks = buildBlocks(book, page, parsedBlocks, tocIndex, null);
   await storage.deleteBlocksForPage(page.id);
   await storage.putBlocks(blocks);
   return blocks.length;
@@ -222,14 +247,13 @@ export async function reparsePage(
  * the index of everything after the change shifts. `contentHash` exists to make
  * that visible rather than silent.
  */
-async function buildBlocks(
-  _storage: StorageAdapter,
+function buildBlocks(
   book: Book,
   page: Page,
   parsedBlocks: ParsedPage['blocks'],
   tocIndex: TocIndex,
   parsed: ParsedPage | null,
-): Promise<Block[]> {
+): Block[] {
   if (parsedBlocks.length === 0) return [];
 
   const tocNodeId = tocIndex.resolve(parsed?.activeTocPageIndex ?? page.pageIndex);

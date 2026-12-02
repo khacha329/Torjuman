@@ -197,6 +197,12 @@ export interface StorageAdapter {
 
   // Pages
   putPage(page: Page): Promise<void>;
+  /**
+   * Several pages in one transaction: a crawl writes in batches of about
+   * twenty (ingest/crawler.ts), and one transaction a page was most of what a
+   * page cost once the pause between requests went.
+   */
+  putPages(pages: Page[]): Promise<void>;
   getPage(bookId: string, pageIndex: number): Promise<Page | undefined>;
   /** Page indices already stored, ascending. Used to find crawl gaps. */
   listFetchedPageIndices(bookId: string): Promise<number[]>;

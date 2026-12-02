@@ -5245,7 +5245,7 @@ any id that is not a cloud one. Pre-existing; with the switch off (the
 default) the profile runs on Gemini and both say so correctly. Left
 unfixed.
 
-## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading)
+## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading; fixed in faster import, 2026-12-02)
 
 Found while fixing 81, its mirror. `CatalogImportBatch` creates each book and
 then awaits `crawler.start(book.id)`, which returns at once if the crawler
@@ -5259,7 +5259,14 @@ way while another book crawls. Not measured. Pre-existing. A fix could have
 the batch wait for the crawler to be free, or a crawl queue in `Crawler`
 (DECISIONS, fix batch 2, 81). Left unfixed.
 
-## 143. Two crawls can start together in the gap before `Crawler.start` says it is running (2026-11-30, by reading)
+**Fixed (faster import, 2026-12-02).** `start` now resolves with how it
+ended, `'busy'` when another crawl was running, and `whenIdle()` resolves
+when none is. The batch waits for the crawler and starts again, saying so on
+its row, and reads its outcome from `start` instead of `crawler.current`;
+"Stop now" pauses only the batch's own book. The Library's Resume import says
+another book is importing instead of opening a screen for it. Check V, "142".
+
+## 143. Two crawls can start together in the gap before `Crawler.start` says it is running (2026-11-30, by reading; fixed in faster import, 2026-12-02)
 
 Found by the review of fix batch 2. `Crawler.start` returns at once when
 `running` is set, but sets it only after four IndexedDB reads (`getBook`,
@@ -5271,6 +5278,9 @@ while a batch's next book is in those reads, Add book sees nothing running
 and its Import can start a second crawl. A few milliseconds; not measured.
 Pre-existing. A fix would set `running` before the first await and clear it
 if the reads fail. Left unfixed.
+
+**Fixed (faster import, 2026-12-02)** as suggested: `running` is set before
+the first await and cleared in `finally`. Check V, "143".
 
 ## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading)
 

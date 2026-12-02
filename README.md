@@ -1912,6 +1912,44 @@ screenshots into `.verify/library/`)
 and by check D (the two stores through both upgrade branches, every backup and
 transfer path, and the share adapter).
 
+## Importing a book
+
+### The crawl: download and parse apart, four pages a second at most
+
+A Shamela book is crawled page by page (`ingest/crawler.ts`). Until December
+2026 that was one request at a time with a fixed 300–500 ms pause after each,
+and four IndexedDB transactions a page: about one page a second, so an hour for
+the 3,784 pages of 9260. Measured on the owner's PC through the dev proxy, the
+129 pages of 11244 took **207 s** that way and take **38 s** now, with the same
+pages, the same 594 blocks byte for byte and the same 156 entities.
+
+- **Two stages, run together.** Stage 1 downloads through the `HttpClient`
+  and hands each page's raw HTML on; stage 2 parses it into the page row and
+  its blocks (`parseDownloadedPage`, no network, no storage) while the next
+  pages are on the wire. They are apart because the Android build will move
+  the download into a native background service that runs with the app
+  closed; only stage 1 changes then.
+- **The pace** (`ingest/rateLimiter.ts`, the owner's numbers): at most three
+  requests in flight and four a second. A 429, a 5xx or a timeout (30 s)
+  halves the rate at once, once per episode; a Retry-After holds every new
+  request until it has passed (five minutes at most); the rate climbs back
+  half a page a second per fifty clean pages. Shamela is a free scholarly
+  library: the crawl must not hammer it, and it listens when it is told.
+- **Writes in batches**: blocks, then pages, then the crawl state and the book
+  row, every twenty pages or five seconds, and always at a pause, at the end,
+  and when something fails. The stored pages are still the progress record, so
+  a reload loses at most one batch, fetched again on resume. A pause lets the
+  requests already out finish and writes them, so resuming fetches no page
+  twice (check V, "Crawl: two stages…").
+- **One crawl at a time**, claimed before the first await (FOUND_ISSUES 143);
+  `start` returns `'busy'` when another book is crawling, and a catalog batch
+  waits for the crawler instead of reporting the book done (142).
+- **The screen is kept on** during a crawl (`platform/wakeLock.ts`): the lock
+  is asked for when a crawl starts, given back at a pause, the end or a
+  failure, and asked for again whenever the page becomes visible, since the
+  browser drops it whenever the app is hidden. The import screen says the app
+  must stay open: a crawl runs only in the page.
+
 ## The book catalog
 
 First run offers a **Suggested library**: a short list of recommended works with

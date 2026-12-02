@@ -126,7 +126,10 @@ export class CatalogImportBatch {
     if (!this.state.running) return;
     this.cancelled = true;
     this.set({ stopping: true });
-    this.crawler.pause();
+    // Only the batch's own book: while it waits for another book's crawl
+    // (FOUND_ISSUES 142), that crawl is not the batch's to stop.
+    if (this.crawling !== null && this.crawler.current?.bookId === this.crawling) this.crawler.pause();
+    this.wakeWaiting();
   }
 
   /**
@@ -140,7 +143,13 @@ export class CatalogImportBatch {
     if (!this.state.running) return;
     this.cancelled = true;
     this.set({ stopping: true });
+    this.wakeWaiting();
   }
+
+  /** The batch's book while its crawl is (or may be) running; null otherwise. */
+  private crawling: string | null = null;
+  /** Ends a wait for another book's crawl early, when the batch is stopped. */
+  private wakeWaiting: () => void = () => undefined;
 
   /** Clear a finished batch so the catalog offers its selection list again. */
   reset(): void {
@@ -241,17 +250,27 @@ export class CatalogImportBatch {
         }
       });
 
-      await this.crawler.start(book.id);
-
-      // `start` resolves the same way whether the crawl finished or was paused,
-      // so the outcome has to be read off the crawler rather than assumed from
-      // a clean return. Reporting a paused book as done was the bug this
-      // replaces.
-      const finished = this.crawler.current;
-      const status: EntryStatus =
-        finished && finished.bookId === book.id && finished.status !== 'complete'
-          ? 'partial'
-          : 'done';
+      // Books crawl one at a time, and `start` returns 'busy' at once while
+      // another is crawling — a book added by hand between two of the
+      // batch's, or one resumed from the Library. This used to read
+      // `crawler.current`, find the other book's progress there and mark the
+      // row 'done': a book reported imported and never crawled (FOUND_ISSUES
+      // 142). So it waits for the crawler to be free and asks again, and the
+      // outcome is the one `start` returns for this book.
+      this.crawling = book.id;
+      let outcome = await this.crawler.start(book.id);
+      while (outcome === 'busy' && !this.cancelled) {
+        this.patchRow(entry.shamelaId, { error: 'Waiting for another book’s import to finish or pause…' });
+        await Promise.race([
+          this.crawler.whenIdle(),
+          new Promise<void>((resolve) => {
+            this.wakeWaiting = resolve;
+          }),
+        ]);
+        this.wakeWaiting = () => undefined;
+        if (!this.cancelled) outcome = await this.crawler.start(book.id);
+      }
+      const status: EntryStatus = outcome === 'complete' ? 'done' : 'partial';
 
       this.patchRow(entry.shamelaId, {
         status,
@@ -266,6 +285,7 @@ export class CatalogImportBatch {
         error: error instanceof Error ? error.message : String(error),
       });
     } finally {
+      this.crawling = null;
       unsubscribe?.();
     }
   }

@@ -7,6 +7,7 @@ import { PROXY_AVAILABLE } from '../platform/http/WebHttpClient';
 import { Button, Field, inputClass, LinkButton, ProgressBar, Spinner, TopBar } from './kit';
 import { useCrawlProgress } from './useCrawlProgress';
 import { percentOf } from '../lib/format';
+import { SHAMELA_PACE } from '../ingest/rateLimiter';
 
 /** The three roles a book can be imported into, and how they are described. */
 const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
@@ -199,7 +200,9 @@ function PreviewCard({
   onCancel: () => void;
 }) {
   const [preview, setPreview] = useState(initial);
-  const minutes = Math.round((preview.totalPages * 0.9) / 60);
+  // At the ceiling of four pages a second (ingest/rateLimiter.ts); a slow
+  // network or a back-off makes it longer, and the crawl panel then says so.
+  const minutes = Math.max(1, Math.round(preview.totalPages / SHAMELA_PACE.maxPerSecond / 60));
 
   return (
     <div className="rounded-lg border border-rule bg-white p-6">
@@ -265,11 +268,15 @@ function PreviewCard({
       <div className="mb-5 rounded-md border border-rule bg-parchment p-3 text-sm">
         <p className="mb-1 font-medium">About the import</p>
         <p className="text-muted">
-          Pages are fetched one at a time with a short pause between each, so about{' '}
-          <strong>{minutes} minutes</strong> for this book. Shamela is a free scholarly
-          library and this deliberately does not hammer it. The import is resumable —
-          closing this tab, losing the network, or the tablet sleeping will not lose
-          progress.
+          Pages are fetched at up to four a second, three at a time, so about{' '}
+          <strong>{minutes} {minutes === 1 ? 'minute' : 'minutes'}</strong> for this book.
+          Shamela is a free scholarly library, and the import slows down by itself when it
+          is asked to.
+        </p>
+        <p className="mt-2 text-muted">
+          <strong>Keep the app open while it imports.</strong> The import runs only while this
+          app is open; the screen is kept on meanwhile. If you close it, or the tablet sleeps,
+          nothing fetched is lost and it resumes from where it stopped.
         </p>
       </div>
 
@@ -288,6 +295,16 @@ function PreviewCard({
       </div>
     </div>
   );
+}
+
+/** "about 12 minutes", "under a minute", "about 1 hour 5 minutes". */
+function formatTimeLeft(seconds: number): string {
+  if (seconds < 60) return 'under a minute';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `about ${hours} ${hours === 1 ? 'hour' : 'hours'}${rest > 0 ? ` ${rest} min` : ''}`;
 }
 
 function Row({ label, value, arabic }: { label: string; value: string; arabic?: boolean }) {
@@ -323,8 +340,6 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   }
 
   const percent = percentOf(progress.fetchedPages, progress.totalPages);
-  const remaining = Math.max(0, progress.totalPages - progress.fetchedPages);
-  const minutesLeft = Math.round((remaining * 0.9) / 60);
   const done = progress.status === 'complete';
 
   return (
@@ -335,14 +350,32 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       <p className="mb-4 text-sm text-muted">
         {done
           ? `${progress.fetchedPages.toLocaleString()} pages and ${blockCount.toLocaleString()} paragraphs stored.`
-          : `Fetching page ${progress.currentPage.toLocaleString()} of ${progress.totalPages.toLocaleString()} — about ${minutesLeft} minutes left.`}
+          : `Fetching page ${progress.currentPage.toLocaleString()} of ${progress.totalPages.toLocaleString()}${
+              progress.status === 'running' && progress.secondsLeft !== null
+                ? ` — ${formatTimeLeft(progress.secondsLeft)} left`
+                : ''
+            }.`}
       </p>
 
       <ProgressBar percent={percent} className="mb-2" />
       <p className="mb-4 text-xs text-muted">
         {percent}% — {progress.fetchedPages.toLocaleString()} pages,{' '}
         {blockCount.toLocaleString()} paragraphs parsed
+        {!done && progress.status === 'running' && progress.pagesPerSecond !== null && (
+          <> · {progress.pagesPerSecond.toFixed(1)} pages a second</>
+        )}
       </p>
+
+      {!done && progress.status === 'running' && progress.allowedRate < SHAMELA_PACE.maxPerSecond && (
+        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+          Shamela asked the import to slow down, so it now fetches at most{' '}
+          {progress.allowedRate.toFixed(progress.allowedRate < 1 ? 2 : 1)} pages a second
+          {progress.waitingUntil !== null
+            ? `, and asks for no page before ${new Date(progress.waitingUntil).toLocaleTimeString()}`
+            : ''}. It
+          speeds up again gradually.
+        </p>
+      )}
 
       {progress.lastError && (
         <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
@@ -379,8 +412,9 @@ function CrawlPanel({ bookId }: { bookId: string }) {
 
       {!done && (
         <p className="mt-4 text-xs text-muted">
-          You can leave this screen — the import keeps running while the tab is open, and
-          resumes from where it stopped if you close it.
+          <strong>The app must stay open for the import to run.</strong> You can leave this
+          screen for another one in the app, and the screen is kept on meanwhile. If you close
+          the app, it resumes from where it stopped.
         </p>
       )}
     </div>
