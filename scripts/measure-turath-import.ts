@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { Block, BlockType, Entity } from '../src/types';
 
-const { decodeTurathBook, turathPage, turathToc, turathVolumeStarts } = await import('../src/ingest/turathBook');
+const { decodeTurathBook, turathPage, turathToc } = await import('../src/ingest/turathBook');
 const { TocIndex } = await import('../src/ingest/importer');
 const { normalize, expandHonorifics } = await import('../src/lib/arabic');
 const { buildQuranIndex } = await import('../src/quran/quranIndex');
@@ -51,7 +51,7 @@ const tocNodes = turathToc(file).map((node) => ({
   id: `${BOOK_ID}:toc${node.order}`, bookId: BOOK_ID, parentId: null, title: node.title, pageIndex: node.pageIndex, order: node.order, depth: node.depth,
 }));
 const tocIndex = new TocIndex(tocNodes);
-const book = { id: BOOK_ID, structureProfile: header.book.structureProfile, volumeStarts: turathVolumeStarts(file) };
+const book = { id: BOOK_ID, structureProfile: header.book.structureProfile };
 const turath: Block[] = [];
 const turathPages = new Map<number, { v: number | null; s: number | null }>();
 file.pages.forEach((page, index) => {

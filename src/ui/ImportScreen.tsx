@@ -425,13 +425,19 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   const { crawler, storage } = useApp();
   const progress = useCrawlProgress();
   const [blockCount, setBlockCount] = useState(0);
+  // Whether the book is in the library yet: a turath import stopped while its
+  // file was downloading left none, and there is nothing to resume or read.
+  const [stored, setStored] = useState(true);
 
   useEffect(() => {
-    const timer = setInterval(() => {
+    const check = () => {
       void storage.countBlocks(bookId).then(setBlockCount);
-    }, 2000);
+      void storage.getBook(bookId).then((book) => setStored(book !== undefined));
+    };
+    check();
+    const timer = setInterval(check, 2000);
     return () => clearInterval(timer);
-  }, [storage, bookId]);
+  }, [storage, bookId, progress?.status]);
 
   // totalPages is 0 only in the moment before a crawl's first reads land.
   if (!progress || progress.bookId !== bookId || (progress.totalPages === 0 && progress.status === 'running')) {
@@ -505,14 +511,14 @@ function CrawlPanel({ bookId }: { bookId: string }) {
         {!done && progress.status === 'running' && (
           <Button onClick={() => crawler.pause()}>Pause</Button>
         )}
-        {!done && progress.status !== 'running' && (
+        {!done && progress.status !== 'running' && stored && (
           <Button variant="primary" onClick={() => void crawler.start(bookId)}>
             Resume
           </Button>
         )}
         {/* A turath import writes its book row only once the whole file is
             converted, so there is nothing to read before it stores. */}
-        {!(progress.step === 'downloading' || progress.step === 'converting') && (
+        {stored && !(progress.step === 'downloading' || progress.step === 'converting') && (
           <Button variant="primary" onClick={() => navigate({ name: 'reader', bookId })}>
             {done ? 'Open book' : 'Read what has arrived'}
           </Button>
