@@ -1191,7 +1191,7 @@ snapping at action time).
 - Capture in:
   - `useMarks` (`markSelection`, block marks), with **re-capture for every
     mark `applyMark` puts** after a merge or replacement. The capture runs
-    in `useMarks` on `applyMark`'s returned `put` list; `markLogic.ts`
+    in `useMarks` on `applyMark`'s returned `put` list; `applyMark`
     itself does not change;
   - `useTranslator`/`translationSteps` (`loadingCard`);
   - `useSources`;
