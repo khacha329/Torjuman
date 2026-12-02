@@ -107,7 +107,13 @@ export async function commitHadithJsonImport(
     importedAt: Date.now(),
     collection: inspection.collection.slug,
     ...(inspection.sunnah
-      ? { numbering: 'sunnah' as const, sourceUpdatedAt: inspection.sunnah.sourceUpdatedAt, honorifics: inspection.sunnah.honorifics }
+      ? {
+          numbering: 'sunnah' as const,
+          sourceUpdatedAt: inspection.sunnah.sourceUpdatedAt,
+          // Absent, not '', when the file does not state it: an unknown age (step 6).
+          ...(inspection.sunnah.sourceConvertedAt ? { sourceConvertedAt: inspection.sunnah.sourceConvertedAt } : {}),
+          honorifics: inspection.sunnah.honorifics,
+        }
       : {}),
   };
   await storage.putQulResource(resource);

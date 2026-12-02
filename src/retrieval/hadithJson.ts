@@ -469,6 +469,44 @@ export function importedAttribution(fromDump: boolean | undefined): string {
   return fromDump ? SUNNAH_DUMP_ATTRIBUTION : HADITH_JSON_ATTRIBUTION;
 }
 
+/** sunnah.com's terms ask that an offline copy be refreshed at least monthly (plan Design 7). */
+export const SUNNAH_REFRESH_DAYS = 30;
+
+const DAY_MS = 86_400_000;
+
+/** Where an import's English came from, and how old the copy is: what Settings lists per collection (plan step 6). */
+export interface HadithImportSource {
+  kind: 'sunnah' | 'hadith-json';
+  /** The dump's newest change to this collection (YYYY-MM-DD), as the file states it; null where it does not. */
+  updated: string | null;
+  /** The day the converter wrote the file (YYYY-MM-DD, UTC): the copy's date. Null where the file does not state it. */
+  converted: string | null;
+  /** Whole days from `converted` to now, never below 0; null when `converted` is. */
+  ageDays: number | null;
+  /** Past SUNNAH_REFRESH_DAYS. An unknown age is never stale (step 2's decision: unknown, not old). */
+  stale: boolean;
+}
+
+/**
+ * The source and age of an import. The age is the copy's, counted from
+ * `sourceConvertedAt`, not from `sourceUpdatedAt`: the dump's dates are
+ * sunnah.com's last edits to each collection, which can be years before the
+ * download (the 2026-06 dump: the Forty 2020-12-10, Riyāḍ 2025-04-27), so
+ * counting from them would call a copy made today old. A hadith-json import
+ * has neither date and no age.
+ */
+export function hadithImportSource(
+  resource: Pick<QulResource, 'numbering' | 'sourceUpdatedAt' | 'sourceConvertedAt'>,
+  now: number,
+): HadithImportSource {
+  if (resource.numbering !== 'sunnah') return { kind: 'hadith-json', updated: null, converted: null, ageDays: null, stale: false };
+  const updated = /^\d{4}-\d{2}-\d{2}/.exec(resource.sourceUpdatedAt ?? '')?.[0] ?? null;
+  const at = resource.sourceConvertedAt ? Date.parse(resource.sourceConvertedAt) : Number.NaN;
+  if (Number.isNaN(at)) return { kind: 'sunnah', updated, converted: null, ageDays: null, stale: false };
+  const ageDays = Math.max(0, Math.floor((now - at) / DAY_MS));
+  return { kind: 'sunnah', updated, converted: new Date(at).toISOString().slice(0, 10), ageDays, stale: ageDays > SUNNAH_REFRESH_DAYS };
+}
+
 /**
  * sunnah.com's grade of an entry of its dump, as the card's note and the
  * sheet give it: attributed, beside dorar's gradings, never judged by the
@@ -503,6 +541,8 @@ export interface HadithJsonReading {
    */
   sunnah?: {
     sourceUpdatedAt: string;
+    /** `metadata.convertedAt` where it is a date, else '' (an unknown age; step 6). */
+    sourceConvertedAt: string;
     honorifics: 'normalize' | 'keep';
     numbers: HadithNumbers;
   };
@@ -761,8 +801,10 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
   // The `num:` map, from the positions just given (never from the file).
   const { numbers, unnumbered, unread } = buildHadithNumbers(collection.slug, entries.map((entry) => entry.value));
   const map = numbers.map;
-  const metadata = book.metadata as { dumpUpdated?: unknown; honorifics?: unknown };
+  const metadata = book.metadata as { dumpUpdated?: unknown; convertedAt?: unknown; honorifics?: unknown };
   const sourceUpdatedAt = typeof metadata.dumpUpdated === 'string' ? metadata.dumpUpdated : '';
+  const sourceConvertedAt =
+    typeof metadata.convertedAt === 'string' && !Number.isNaN(Date.parse(metadata.convertedAt)) ? metadata.convertedAt : '';
   const honorifics = metadata.honorifics === 'keep' ? 'keep' : 'normalize';
   const day = sourceUpdatedAt.slice(0, 10);
   return {
@@ -778,10 +820,14 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
       honorifics === 'normalize'
         ? 'The honorific after a title of the Prophet is written «(ﷺ)», as the converter normalised it.'
         : 'The honorific is written as the dump has it.',
+      sourceConvertedAt
+        ? `Converted on the PC on ${new Date(Date.parse(sourceConvertedAt)).toISOString().slice(0, 10)}; Settings counts the copy's age from that day.`
+        : 'The file does not say when it was converted, so Settings cannot tell how old the copy is.',
     ],
     sample: `${first.sunnahNumber ?? first.number}. ${composeEnglish(first)}`.slice(0, 240),
     sunnah: {
       sourceUpdatedAt,
+      sourceConvertedAt,
       honorifics,
       numbers,
     },

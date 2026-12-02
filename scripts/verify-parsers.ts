@@ -6520,6 +6520,18 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('step 2: a hadith-json import replacing it has no numbering, and the old num: row goes with the old resource',
       [again.numbering, again.sourceUpdatedAt, resources.length, rows.has(`${committed.id}|num:nawawi40`)], [undefined, undefined, 1, false]);
 
+    // Step 6: the copy's date. The fixture above states none: an unknown age, the field absent.
+    check('step 6: a file that does not say when it was converted: no date read, none stored, and the inspection says so',
+      [reading.sunnah?.sourceConvertedAt, 'sourceConvertedAt' in committed, reading.details[3]],
+      ['', false, 'The file does not say when it was converted, so Settings cannot tell how old the copy is.']);
+    const stated = readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }), { convertedAt: '2026-12-02T09:00:38.284Z' }), 'nawawi40.json');
+    const statedCommitted = await commitHadithJsonImport(memory as never, { ...stated, fileName: 'nawawi40.json', byteSize: 1 });
+    check('step 6: the converter\'s convertedAt is read, stored on the resource, and named in the inspection',
+      [stated.sunnah?.sourceConvertedAt, statedCommitted.sourceConvertedAt, stated.details[3]],
+      ['2026-12-02T09:00:38.284Z', '2026-12-02T09:00:38.284Z', 'Converted on the PC on 2026-12-02; Settings counts the copy\'s age from that day.']);
+    check('step 6: a convertedAt that is not a date is not read (an unknown age, not a wrong one)',
+      readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }), { convertedAt: 'yesterday' }), 'nawawi40.json').sunnah?.sourceConvertedAt, '');
+
     const pick = hadithResourceFor([
       { id: 'old', kind: 'hadith-json', collection: 'bukhari', name: 'Ṣaḥīḥ al-Bukhārī — hadith-json', importedAt: 1 },
       { id: 'new', kind: 'hadith-json', collection: 'bukhari', name: 'Ṣaḥīḥ al-Bukhārī — sunnah.com', importedAt: 2 },
@@ -6610,7 +6622,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       return commitHadithJsonImport(memory as never, {
         collection, name: `${collection.displayName} — test`, fileName: `${slug}.json`, byteSize: 1, details: [], sample: '',
         entries: values.map((value) => ({ key: `${slug}:${value.number}`, value })),
-        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', honorifics: 'normalize' as const, numbers: { t: 'hadith-numbers' as const, v: 2, collection: slug, map: {} } } } : {}),
+        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', sourceConvertedAt: '', honorifics: 'normalize' as const, numbers: { t: 'hadith-numbers' as const, v: 2, collection: slug, map: {} } } } : {}),
       });
     };
     const confirm = (key: string, name: string, extra: Partial<Row> = {}) =>
@@ -6693,6 +6705,28 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [shortPairs.get(shortOld)?.number, shortPairs.get(swappedOld[0])?.number, shortPairs.get(swappedOld[1])?.number], [4, 2, 1]);
     check('step 5: an excerpt of a dump entry is keyed by its urn, not its position',
       [excerptKey('muslim', 29, 'كلمة', 5029), excerptKey('muslim', 29, 'كلمة')], ['muslim:u5029|كلمه', 'muslim:29|كلمه']);
+  }
+
+  // Step 6: each import's source and the copy's age (plan Design 7). The age
+  // is counted from the conversion, not from the dump's last edit.
+  {
+    const { hadithImportSource, SUNNAH_REFRESH_DAYS } = await import('../src/retrieval/hadithJson');
+    const now = Date.parse('2026-12-03T12:00:00Z');
+    const dump = (sourceConvertedAt?: string, sourceUpdatedAt = '2020-12-10 05:47:50') =>
+      hadithImportSource({ numbering: 'sunnah', sourceUpdatedAt, ...(sourceConvertedAt !== undefined ? { sourceConvertedAt } : {}) }, now);
+    check('step 6: a hadith-json import has a source and no age', hadithImportSource({}, now),
+      { kind: 'hadith-json', updated: null, converted: null, ageDays: null, stale: false });
+    check('step 6: a copy converted yesterday of a collection last edited in 2020 is not old (the age is the copy\'s)', dump('2026-12-02T09:00:38.284Z'),
+      { kind: 'sunnah', updated: '2020-12-10', converted: '2026-12-02', ageDays: 1, stale: false });
+    check('step 6: 30 whole days is not yet past the line; 31 is',
+      [SUNNAH_REFRESH_DAYS, dump('2026-11-03T11:00:00Z').ageDays, dump('2026-11-03T11:00:00Z').stale, dump('2026-11-02T11:00:00Z').ageDays, dump('2026-11-02T11:00:00Z').stale],
+      [30, 30, false, 31, true]);
+    check('step 6: an unknown conversion date is an unknown age, never old; an empty dump date is no date',
+      [dump(undefined, ''), dump('')], [
+        { kind: 'sunnah', updated: null, converted: null, ageDays: null, stale: false },
+        { kind: 'sunnah', updated: '2020-12-10', converted: null, ageDays: null, stale: false },
+      ]);
+    check('step 6: a conversion date after now (another clock) counts as today', [dump('2026-12-05T00:00:00Z').ageDays, dump('2026-12-05T00:00:00Z').stale], [0, false]);
   }
 
   // Step 4: names, links and attribution (plan Design 4; forms checked on sunnah.com 2026-12-02).

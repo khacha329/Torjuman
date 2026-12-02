@@ -22,6 +22,7 @@ import {
   hadithCitation,
   hadithJsonCollection,
   hadithNumberingOf,
+  SUNNAH_DUMP_ATTRIBUTION,
   type HadithCitation,
 } from './hadithJson';
 import type { HadithJsonEntry } from '../types';
@@ -159,10 +160,10 @@ export const HADITH_SOURCES: HadithSourceDescriptor[] = [
   },
   {
     id: 'hadith-json',
-    displayName: 'hadith-json (local)',
+    displayName: 'Imported files (local)',
     providesEnglish: true,
     needsKey: false,
-    note: `English from files you import in Settings — Riyāḍ aṣ-Ṣāliḥīn, Nawawī’s Forty and the nine books but ad-Dārimī, attributed “${HADITH_JSON_ATTRIBUTION}”. Works offline, needs no key, and is always tried first once imported; choosing it here only stops the sunnah.com key being spent on a ḥadīth it already covers.`,
+    note: `English from files you import in Settings (Ḥadīth English) — Riyāḍ aṣ-Ṣāliḥīn, Nawawī’s Forty and the nine books but ad-Dārimī: hadith-json’s, attributed “${HADITH_JSON_ATTRIBUTION}”, or sunnah.com’s own data dump converted on the PC, attributed “${SUNNAH_DUMP_ATTRIBUTION}”. Works offline, needs no key, and is always tried first once imported; choosing it here only stops the sunnah.com key being spent on a ḥadīth it already covers.`,
   },
 ];
 

@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–5 done; step 6 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–6 done; step 7 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -409,6 +409,35 @@ Built as the revised design says. Where the code settled a detail:
 - **Builds of steps 2 to 4:** a confirmation made on one with a dump Riyāḍ or Forty imported has no `urn` and names the dump's number. For Riyāḍ 123 and 132 that is the other ḥadīth's hadith-json position, so it can be read at the wrong position on a later carry, or match the wrong old card. Only if such a build was used with a dump imported (the owner to say), and only for those 2 of 1,896.
 - **Not measured:** the carry's memory and time on the tablet (Bukhārī: about 7,500 entries' four-word runs, built after the index build with no progress shown), and that `urn` is stable between dumps (sunnah.com's id; assumed).
 
+#### Step 6's decisions (2026-12-03)
+
+- **The age is the copy's, counted from the conversion** (`sourceConvertedAt`), not from `sourceUpdatedAt`. **This departs from Design 7 and the Goal**, which say "the dump's age". The dump's dates are sunnah.com's last edits to each collection, measured in the 2026-06 dump: the Forty 2020-12-10, Riyāḍ 2025-04-27, Ibn Mājah 2025-11-28, Tirmidhī 2026-02-07, Muslim 2026-05-21, Abū Dāwūd 2026-05-27, Nasāʾī 2026-06-01, Bukhārī 2026-06-17. Counted from them, every collection would be "over 30 days old" on the day of download, and the Forty for good. sunnah.com's terms ask that the offline copy be refreshed, so the copy's date is the one to count from.
+  - The file states when the converter ran (`metadata.convertedAt`, written since step 1), which is the nearest date to the download that a file carries. It is not the download itself: converting an old download gives a fresh date.
+  - The gzip header of the owner's `HadithTable.sql.gz` says sunnah.com built the dump on 2026-06-19; the owner downloaded it on 2026-12-01. So a fresh download can be the same dump; the copy is refreshed all the same. The converter does not record the gzip date (that would change step 1's file); the source line shows the newest change instead.
+- **Stored:** `QulResource.sourceConvertedAt`, optional, absent where the file does not state a date (or states one that does not parse). No index, so no DB_VERSION change (trap 6); D is identical to its record.
+  - An import made with an earlier build of this branch has no `sourceConvertedAt`: its age shows as unknown until it is imported again. Nothing of this branch was deployed.
+- **The rule** (`hadithImportSource`, hadithJson.ts):
+  - whole days from the conversion to now, never below 0;
+  - over `SUNNAH_REFRESH_DAYS` (30) is old, so day 30 is not and day 31 is;
+  - an unknown date is an unknown age, never old (step 2's note on `sourceUpdatedAt` '' applied to the date now counted from);
+  - a hadith-json import has a source and no age.
+- **Settings → Ḥadīth English** (the heading drops «(hadith-json)», the button reads «Import ḥadīth file»):
+  - the intro names both kinds of file, each with its attribution, says the dump has no Mālik and that Aḥmad stays on hadith-json (Q10), and that importing a collection again replaces it whichever kind each file is;
+  - each import gets a source line: «Source: hadith-json.», or «Source: sunnah.com data dump, newest change 2026-06-17. Converted 2026-12-02 (1 day ago).», with «: over 30 days old.» in amber past the line;
+  - when any import is past the line, one note says what sunnah.com's terms ask and how to refresh: download in the browser, `node scripts/sunnah-dump-convert.mjs <dump.sql.gz> <folder>` on the PC, import each file here; confirmations are carried; nothing is fetched;
+  - the inspection names the conversion date, or says the file states none.
+- **The ḥadīth source picker** (`HADITH_SOURCES`): «hadith-json (local)» is now «Imported files (local)», and its note names both kinds and both attributions. The id is unchanged, so a saved choice holds.
+- **Left as they are:** the sheet's two prompts that say «import … the hadith-json file» (HadithSheet.tsx). They are still true, and a dump file is one more way; the sheet is not in this step's files.
+- **scripts/repro.mjs** finds the section and the button by their new names (three strings). Step 7 runs it.
+- **B:** the main chunk grows 2.7 KB (1,029,502 → 1,032,310 bytes), over the ±2 KB line. It is the section's text and the age rule; there is no new chunk.
+- **Checks:**
+  - V 1491/1491 (8 new): the rule's cases, including the Forty's 2020 date with yesterday's conversion, and the reader and import keeping or refusing the date.
+  - H 418/418; D and P identical to their records; L holds; T ok.
+  - **U:** the seed now holds a fresh dump Forty (converted 2 days before the pinned clock) and a dump Bukhārī converted 40 days before, so the amber line and the note are captured. The capture waits for the note.
+    - 14 `.html` lines of the manifest were rewritten by hand from this run: the section's capture, the source picker's, and the four whole-tab captures that hold them, at both sizes. The heading's new name renames `settings--hadith-english-hadith-json` to `settings--hadith-english`.
+    - Every `.html` matches on a second run. The PNGs fail as always on this PC. The PNG lines of `settings--hadith-source` and of the four tab captures still hold the old pictures, and the renamed capture has none. **Owed:** a container `--write-manifest` to record them.
+- **For the PR:** the age departs from Design 7's wording (above); the U PNG lines are owed.
+
 ### 7. Settings
 
 Ḥadīth English lists each collection with its source and date: «sunnah.com dump, 2026-06-17» or «hadith-json». Past 30 days it says that sunnah.com's terms ask for a fresh copy monthly, and how to make one: download in the browser, run the converter on the PC, import here. Nothing is fetched. The tablet gets the files as it does today: file import, or the whole-tablet transfer.
@@ -426,7 +455,7 @@ None new. The converter is a script. The `num:` rows and `numbersCitable` stay i
 | 3 | Cited numbers through `num:`; `numbersCitable(resource)` and, where the entry is in hand, `entryCitable` at 24 of the 28 sites (the rest stay on the registry, two of them until steps 4 and 5: step 3's decisions); 135's mapping kept for position imports (Design 3). | hadithJson.ts, enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, hadithText.ts |
 | 4 | Names, links, grades (Design 4). | hadithJson.ts, hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, TranslationCardView.tsx, modelWording.ts, excerptUnits.ts (`choiceEntry`, `shownExcerpt`), useTranslator.ts, segmentSelection.ts, types (entities, retrieval) |
 | 5 | Confirmations across a re-import; `urn`; `excerptKey` (Design 5); `hadithInPassage` and hadithJsonReport.ts through the numbering (step 3's decisions); the refusal lifted. | hadithCarry.ts (new), hadithJsonImport.ts, hadithChoices.ts, hadithJson.ts, excerptUnits.ts, hadithExcerpt.ts, translationSteps.ts, useTranslator.ts, hadithJsonReport.ts, idbWork.ts, StorageAdapter.ts, IdbStorageAdapter.ts, ShareStorageAdapter.ts, types/entities.ts, ui/settings/HadithJsonResources.tsx; D harness and record |
-| 6 | Settings: source and age (Design 7). | `ui/settings/HadithJsonResources.tsx` |
+| 6 | Settings: source and age (Design 7; the age counted from the conversion, step 6's decisions). | `ui/settings/HadithJsonResources.tsx`; `sourceConvertedAt` in hadithJson.ts, hadithJsonImport.ts, types/qul.ts; `HADITH_SOURCES` in HadithSource.ts; repro.mjs's two selectors; U's seed and manifest |
 | 7 | The harness on converted files; before/after; README, DECISIONS, FOUND_ISSUES. | `scripts/repro.mjs`, docs |
 
 One commit per step, `torjuman-reviewer` on each before the next. `torjuman-storage` reviews steps 2 and 5's plan before they are written.

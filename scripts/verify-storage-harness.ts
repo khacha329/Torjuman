@@ -1322,7 +1322,7 @@ const phases: Record<string, Phase> = {
       const done = await commitHadithJsonImport(s, {
         collection, name: `${collection.displayName} — ${sunnah ? 'dump' : 'hadith-json'}`, fileName: `${slug}.json`, byteSize: 1, details: [], sample: '',
         entries: values.map((value) => ({ key: `${slug}:${value.number}`, value })),
-        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', honorifics: 'normalize', numbers: { t: 'hadith-numbers', v: 2, collection: slug, map: {} } } } : {}),
+        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', sourceConvertedAt: '', honorifics: 'normalize', numbers: { t: 'hadith-numbers', v: 2, collection: slug, map: {} } } } : {}),
       } as never);
       return { name: done.name, entryCount: done.entryCount, numbering: done.numbering ?? null, confirmations: done.confirmations };
     };

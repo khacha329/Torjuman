@@ -54,6 +54,14 @@ export interface QulResource {
   numbering?: 'sunnah';
   /** `numbering: 'sunnah'` only: the dump's newest `last_updated` for this collection, as the file states it. */
   sourceUpdatedAt?: string;
+  /**
+   * `numbering: 'sunnah'` only: when the converter wrote the file
+   * (`metadata.convertedAt`, ISO), absent where the file does not state it.
+   * The copy's age, which sunnah.com's monthly refresh is counted from, is
+   * counted from this (plan step 6): `sourceUpdatedAt` is sunnah.com's last
+   * edit, years old for some collections on the day of download.
+   */
+  sourceConvertedAt?: string;
   /** `numbering: 'sunnah'` only: how the converter wrote the honorific (owner's answer to Q7: 'normalize'). */
   honorifics?: 'normalize' | 'keep';
 }

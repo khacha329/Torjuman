@@ -335,22 +335,30 @@ function seedRows() {
 }
 
 /**
- * Two imported hadith-json collections for the Ḥadīth English capture (step 3
- * of docs/plans/hadith-text-matching.md): one whose text index is built, one
+ * Imported collections for the Ḥadīth English capture (step 3 of
+ * docs/plans/hadith-text-matching.md): one whose text index is built, one
  * imported before the index existed. Synthetic: no ḥadīth row at all, only the
  * resource rows and the index's part 0 with made-up counts — the section reads
  * nothing else. The index arrays are empty strings; nothing here decodes them.
+ *
+ * Since step 6 of docs/plans/sunnah-dump-import.md, two of the three are
+ * sunnah.com dump imports, so each source line shows: the Forty converted 2
+ * days before the pinned clock, its last edit years before (the real dump's
+ * date for it), and Bukhārī converted 40 days before, which brings the
+ * monthly-refresh note. The clock is FIXED_NOW (page.clock).
  */
 function seedHadithJson() {
   const at = FIXED_NOW - 86_400_000;
-  const resource = (id, collection, name, entryCount, byteSize) => ({
+  const resource = (id, collection, name, entryCount, byteSize, dump = null) => ({
     id, kind: 'hadith-json', name, fileName: `${collection}.json`, byteSize, entryCount, format: 'json',
     importedAt: at, collection,
+    ...(dump ? { numbering: 'sunnah', sourceUpdatedAt: dump.updated, sourceConvertedAt: new Date(FIXED_NOW - dump.days * 86_400_000).toISOString(), honorifics: 'normalize' } : {}),
   });
   return {
     qulResources: [
       resource('qul-u-built', 'riyadussalihin', 'Synthetic collection with an index', 1896, 3 * 1048576),
-      resource('qul-u-old', 'nawawi40', 'Synthetic collection without one', 42, 65536),
+      resource('qul-u-old', 'nawawi40', 'Synthetic dump collection without one', 42, 65536, { updated: '2020-12-10 05:47:50', days: 2 }),
+      resource('qul-u-stale', 'bukhari', 'Synthetic dump collection converted long ago', 7277, 9 * 1048576, { updated: '2026-01-15 16:22:35', days: 40 }),
     ],
     qulEntries: [
       {
@@ -1014,7 +1022,8 @@ async function plainCaptures(browser, base, profile, dir) {
   page = await fresh({ hadithJson: true });
   await go(page, '#/settings/library');
   const hadithEnglish = section(page, /^Ḥadīth English/);
-  await hadithEnglish.getByText('Text index: not built yet').waitFor();
+  await hadithEnglish.getByText('Text index: not built yet').first().waitFor();
+  await hadithEnglish.getByText(/refreshed at least monthly/).waitFor();
   await hadithEnglish.getByText('Text index: 80,222 positions').waitFor();
   await capture(page, dir, 'settings--hadith-english--imported', hadithEnglish);
   await page.context().close();

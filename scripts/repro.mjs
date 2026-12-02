@@ -473,10 +473,10 @@ if (!reused) {
   for (const path of hadithFiles) {
     const before = Date.now();
     const have = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').length;
-    await fileInputAfter('Import hadith-json file').setInputFiles(path);
+    await fileInputAfter('Import ḥadīth file').setInputFiles(path);
     const confirm = page.getByRole('button', { name: 'Import this', exact: true });
     const outcome = await waitFor(`reading ${basename(path)}`, async () =>
-      (await confirm.isVisible()) ? 'ready' : await sectionStatus('Ḥadīth English (hadith-json)', '^Not imported'), 5 * 60_000);
+      (await confirm.isVisible()) ? 'ready' : await sectionStatus('Ḥadīth English', '^Not imported'), 5 * 60_000);
     if (outcome !== 'ready') {
       imports.push({ file: basename(path), status: outcome });
       say(`  hadith  ${basename(path)}  ${outcome}`);
@@ -485,7 +485,7 @@ if (!reused) {
     await confirm.click();
     const status = await waitFor(`importing ${basename(path)}`, async () => {
       const now = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').length;
-      const text = await sectionStatus('Ḥadīth English (hadith-json)', '^(Imported |Not imported)');
+      const text = await sectionStatus('Ḥadīth English', '^(Imported |Not imported)');
       return text && (now > have || /^Not imported/.test(text)) ? text : null;
     }, 30 * 60_000, 1000);
     imports.push({ file: basename(path), status, seconds: Math.round((Date.now() - before) / 1000) });
