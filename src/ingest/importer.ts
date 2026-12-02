@@ -115,6 +115,13 @@ export async function createBookFromPreview(
   source: 'shamela' | 'turath' = 'shamela',
 ): Promise<Book> {
   const existing = await storage.getBook(preview.bookId);
+  // A book already imported from turath.io keeps everything as it is: its
+  // contents, page total and volume starts are turath's, and a Shamela
+  // preview written over them (Add book's crawl button, a catalog batch)
+  // would mix the two and leave its blocks pointing at the wrong contents
+  // entries (review of faster import step 2). The crawl that follows
+  // continues it from turath (Crawler.crawl).
+  if (existing?.source === 'turath' && source !== 'turath') return existing;
 
   const book: Book = {
     id: preview.bookId,

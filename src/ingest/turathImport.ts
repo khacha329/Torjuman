@@ -49,11 +49,20 @@ export async function turathHasBook(http: HttpClient, shamelaId: number): Promis
 export type TurathDownload = { file: TurathBookFile } | { problem: string };
 
 /** The book's file, decoded; or why not, in words for the import screen. */
-export async function downloadTurathBook(http: HttpClient, shamelaId: number): Promise<TurathDownload> {
+export async function downloadTurathBook(
+  http: HttpClient,
+  shamelaId: number,
+  /** A pause: the download is given up at once rather than waited out. */
+  pause?: AbortSignal,
+): Promise<TurathDownload | { paused: true }> {
   let response;
   try {
-    response = await http.get(turathBookFileUrl(shamelaId), { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+    response = await http.get(turathBookFileUrl(shamelaId), {
+      signal: pause ? AbortSignal.any([timeout, pause]) : timeout,
+    });
   } catch (error) {
+    if (pause?.aborted) return { paused: true };
     return { problem: `turath.io could not be reached (${error instanceof Error ? error.message : String(error)})` };
   }
   if (response.status === 404 || response.status === 403) return { problem: 'turath.io has no file for this book' };
@@ -103,7 +112,7 @@ export async function convertTurathBook(
   );
   const pages: ConvertedBook['pages'] = [];
   for (const [index, source] of file.pages.entries()) {
-    pages.push(turathPage({ id: book.id, structureProfile: book.structureProfile, volumeStarts }, index + 1, source, tocIndex));
+    pages.push(turathPage({ id: book.id, structureProfile: book.structureProfile }, index + 1, source, tocIndex));
     if ((index + 1) % 100 === 0) {
       onProgress(index + 1, file.pages.length);
       await new Promise((resolve) => setTimeout(resolve, 0));

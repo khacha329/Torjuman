@@ -37,7 +37,8 @@ export interface HttpClient {
   /**
    * A HEAD: whether something is there, without its body. Added for the fast
    * import, which asks whether turath.io has a book's file (6.8 MB for 9260)
-   * before offering it (ingest/crawler.ts). `body` is ''.
+   * before offering it (ingest/turathImport.ts `turathHasBook`, asked by
+   * the Add book screen). `body` is ''.
    */
   head(url: string, options?: HttpRequestOptions): Promise<HttpResponse>;
 }

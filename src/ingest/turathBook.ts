@@ -28,9 +28,10 @@ import { blockIdFor, TocIndex } from './importer';
 //
 // - Block.text is turath's text exactly: its honorific ligatures (﵀ ﷺ …),
 //   its «» where Shamela prints ((…)), its tanwīn order. Only the markup is
-//   taken off (a title's <span>, five HTML entities). The ligatures are
-//   written out only where text is shown (ui/reader/BlockText.tsx) and in
-//   the search index (`normalize` expands them). So a book imported from
+//   taken off (every tag, and the six HTML entities it was seen to use).
+//   The ligatures are written out only where text is shown
+//   (ui/reader/BlockText.tsx) and in the search index (`blockSearchText`
+//   in lib/arabic.ts). So a book imported from
 //   turath has different selection text, and different translation cache
 //   keys, from the same book crawled from Shamela — which is why the fast
 //   import is offered only for a book not already in the library.
@@ -319,7 +320,7 @@ function lines(text: string): string[] {
  * Shamela import forms them.
  */
 export function turathPage(
-  book: Pick<Book, 'id' | 'structureProfile' | 'volumeStarts'>,
+  book: Pick<Book, 'id' | 'structureProfile'>,
   pageIndex: number,
   source: TurathPage,
   tocIndex: TocIndex,

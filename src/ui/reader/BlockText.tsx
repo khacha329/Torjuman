@@ -42,9 +42,11 @@ export function BlockText({
     const slice = block.text.slice(segment.start, segment.end);
     const classes = classesFor(segment);
 
-    let content: ReactNode = withHonorifics(slice);
+    // The neighbours outside the segment space a ligature at its edge.
+    const around = { before: block.text[segment.start - 1], after: block.text[segment.end] };
+    let content: ReactNode = withHonorifics(slice, around);
     if (segment.highlighted) {
-      content = <mark className="rounded-sm bg-amber-200/70 text-ink">{withHonorifics(slice)}</mark>;
+      content = <mark className="rounded-sm bg-amber-200/70 text-ink">{withHonorifics(slice, around)}</mark>;
     }
 
     if (classes === '' && !segment.entity) {
@@ -91,8 +93,8 @@ export function BlockText({
  * CSS generated content (`.honorific` in index.css). A Shamela book has none,
  * and renders exactly as before.
  */
-function withHonorifics(text: string): ReactNode {
-  const pieces = honorificPieces(text);
+function withHonorifics(text: string, around: { before?: string; after?: string }): ReactNode {
+  const pieces = honorificPieces(text, around);
   if (pieces.length === 1 && pieces[0].words === undefined) return text;
   return pieces.map((piece, index) =>
     piece.words === undefined ? (

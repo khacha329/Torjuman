@@ -9451,7 +9451,7 @@ console.log('\n=== turath converter over the recorded 9260 file ===');
     const hadith4 = page30.blocks.find((b) => b.text.startsWith('٤-وعن'))!;
     check('  ḥadīth 4 is a matn with its number, its companion formula a ligature (﵄)', [hadith4.type, hadith4.hadithNumber, hadith4.text.includes('﵄')], ['hadith_matn', '4', true]);
     check('  Block.text is turath\'s exactly: the ligature kept, no markup', [hadith4.text.includes('رضي الله عنهما'), /<|&amp;/.test(page30.blocks.map((b) => b.text).join(''))], [false, false]);
-    check('  the search index has the words (normalize expands the ligatures)', hadith4.normalized.includes(normalize('رضي الله عنهما')), true);
+    check('  the search index has the words (blockSearchText expands the ligatures)', hadith4.normalized.includes(normalize('رضي الله عنهما')), true);
     const quoted = page30.blocks.find((b) => b.text.includes('«إن بالمدينة'))!;
     check('  «» is quoted speech', quoted.spans.filter((s) => s.kind === 'quote').map((s) => quoted.text.slice(s.start, s.start + 6)), ['«إن با', '«إلا ش']);
     // Page 30 ends inside «رجعنا …: a quotation the page does not close is not marked.
@@ -9508,7 +9508,7 @@ console.log('\n=== turath converter over the recorded 9260 file ===');
     const p = turathParagraph('قال <span data-type="title">تنبيه:</span> هذا كلام');
     return [p.text, p.wholeBlockIsHeading, p.spans];
   })(), ['قال تنبيه: هذا كلام', false, [{ start: 4, end: 10, kind: 'emphasis' }]]);
-  check('entities decoded, the five turath uses', turathParagraph('أ &amp; ب &quot;ج&quot;').text, 'أ & ب "ج"');
+  check('entities decoded, as turath uses them', turathParagraph('أ &amp; ب &quot;ج&quot;').text, 'أ & ب "ج"');
   check('an unvowelled parenthesis is not a verse; a vowelled one is', [
     turathParagraph('وهذا (قول الجمهور) عندهم').spans.length,
     turathParagraph('قال تعالى: (إِنَّ اللَّهَ مَعَ الصَّابِرِينَ) والصبر').spans.map((s) => s.kind),
@@ -9521,6 +9521,7 @@ console.log('\n=== turath converter over the recorded 9260 file ===');
   check('  and gives each ligature the words expandHonorifics would write', pieces.filter((p) => p.words).map((p) => p.words), ['صلى الله عليه وسلم', ' رضي الله عنه']);
   check('  a text with none is one piece, untouched', honorificPieces('بسم الله'), [{ text: 'بسم الله' }]);
   check('  expandHonorifics agrees', expandHonorifics('هريرة﵁'), 'هريرة رضي الله عنه');
+  check('  a ligature opening a segment is spaced by the letter before the segment', honorificPieces('﵁ قال', { before: 'ة' })[0].words, ' رضي الله عنه');
 }
 
 console.log('\n=== Fast import from turath: refused for a book already here, falls back, resumes ===');
@@ -9642,6 +9643,20 @@ console.log('\n=== Fast import from turath: refused for a book already here, fal
     const texts = [...storage.blocks.values()].map((b) => b.text);
     check(`turath ${answer === 404 ? 'has no file (404)' : 'unreachable'}: the book is crawled from Shamela instead`, [outcome, book.source, book.importStatus, storage.pages.size, texts.every((t) => String(t).startsWith('صفحة شاملة'))], ['complete', 'shamela', 'complete', 3, true]);
     check('  and the reason stays on the progress', String(crawler.current?.lastError).endsWith('so the book is being crawled from Shamela instead.'), true);
+  }
+
+  // --- a turath book imported again from a Shamela preview stays turath's ----
+  {
+    const storage = makeStorage();
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    await crawler.startTurath(preview);
+    const before = JSON.stringify([[...storage.books.values()], [...storage.toc.values()]]);
+    // Add book's crawl button and the catalog batch both do this.
+    const returned = await createBookFromPreview(storage as never, { ...preview, totalPages: 5, toc: [{ key: 'k', parentKey: null, title: 'عنوان شاملة', pageIndex: 1, order: 0, depth: 0 }] });
+    check('review of step 2: a Shamela preview of a turath book changes nothing — contents, page total, status', [returned.source, JSON.stringify([[...storage.books.values()], [...storage.toc.values()]]) === before], ['turath', true]);
+    const outcome = await crawler.start(BOOK);
+    check('  and the crawl that follows continues it from turath', [outcome, http.asked.filter((u) => u.includes('shamela.ws')).length, storage.books.get(BOOK)!.totalPages], ['complete', 0, 3]);
   }
 
   // --- a turath book paused part-way resumes from turath, not Shamela ---------

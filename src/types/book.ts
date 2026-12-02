@@ -71,7 +71,6 @@ export interface Book {
   source?: 'shamela' | 'turath';
 }
 
-
 /**
  * One root's entry in a dictionary, located by the root index.
  *

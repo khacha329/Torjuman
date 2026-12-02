@@ -588,7 +588,19 @@ export class Crawler {
     };
     for (const listener of this.listeners) listener(this.progress);
 
-    const download = await downloadTurathBook(this.http, shamelaId);
+    const download = await downloadTurathBook(this.http, shamelaId, this.pauseSignal?.signal);
+    if ('paused' in download) {
+      // Paused while the file was on the wire: nothing was written. A book
+      // already here resumes from turath later; a new one is not in the
+      // library at all, so there is nothing to resume, and the panel says so.
+      if (existing) {
+        await this.saveState(bookId, 'paused', 1, []);
+        this.emit({ status: 'paused', step: null });
+      } else {
+        this.emit({ status: 'failed', step: null, lastError: 'Stopped before anything was stored. Look the book up again to import it.' });
+      }
+      return 'paused';
+    }
     let converted: ConvertedBook | null = null;
     let problem = 'problem' in download ? download.problem : '';
     if ('file' in download) {
@@ -611,6 +623,13 @@ export class Crawler {
       return this.crawl(bookId, { note: `${problem}, so the book is being crawled from Shamela instead.` });
     }
 
+    // Looked for again: a catalog batch or Add book could have created it
+    // from Shamela while the file was downloading, and turath's pages must
+    // not go into a Shamela book (review of faster import step 2).
+    if (!existing) {
+      const refusal = turathRefusal(await this.storage.getBook(bookId));
+      if (refusal) throw new TurathRefusedError(refusal);
+    }
     const book =
       existing ??
       (await createBookFromPreview(

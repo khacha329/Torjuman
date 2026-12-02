@@ -510,9 +510,13 @@ function CrawlPanel({ bookId }: { bookId: string }) {
             Resume
           </Button>
         )}
-        <Button variant="primary" onClick={() => navigate({ name: 'reader', bookId })}>
-          {done ? 'Open book' : 'Read what has arrived'}
-        </Button>
+        {/* A turath import writes its book row only once the whole file is
+            converted, so there is nothing to read before it stores. */}
+        {!(progress.step === 'downloading' || progress.step === 'converting') && (
+          <Button variant="primary" onClick={() => navigate({ name: 'reader', bookId })}>
+            {done ? 'Open book' : 'Read what has arrived'}
+          </Button>
+        )}
         <LinkButton to={{ name: 'library' }}>Library</LinkButton>
       </div>
 

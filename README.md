@@ -1983,7 +1983,8 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
 - **Conversion** (`ingest/turathBook.ts`): keys decoded (single diacritics
   U+064B–U+065F standing for turath's field names), headings → contents, each
   line → a paragraph, a title `<span>` covering a line → a heading, verses in
-  ﴿﴾ or in parentheses followed by a sūra citation → verse runs, «…» → quoted
+  ﴿﴾, or in parentheses followed by a sūra citation or densely vowelled (the
+  Shamela parser's test, applied here to every parenthesis) → verse runs, «…» → quoted
   speech, and the lines after the `_________` rule → `footnote` blocks (a new
   block type, small and ruled off under the text). Structure detection reads
   the ligature forms of «رضي الله عنه» and the ṣalāh, as does the narrator
@@ -1997,6 +1998,11 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   Shamela's bold lead-ins and paragraph anchors, and about 1% of block types
   (98.8% agree); the same pages, contents and text otherwise, and nearly the
   same verses and ḥadīth found.
+- **Both tablets on this version before moving a turath book.** No index
+  reads `Book.source` and `footnote` is a value, so neither needed a schema
+  change — and so the whole-tablet transfer's same-schema guard does not stop
+  an older app from taking a turath book, whose footnote blocks it cannot lay
+  out.
 
 ## The book catalog
 

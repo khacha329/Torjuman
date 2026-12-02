@@ -2092,7 +2092,9 @@ also need a container `--write-manifest`.
 **Faster import (2026-12-02).** The crawl panel's text changed, so
 `import-crawling.html` was re-hashed at both sizes (the DOM reproduces on
 this PC), and `import-crawling.png` at both sizes joins the screenshots owed
-to a `--write-manifest` run in the container. On this PC, clean `main`
+to a `--write-manifest` run in the container. So, for the Library card's new
+Source row, do `library.html` (re-hashed; with the two Source rows taken out
+it hashes to main's record) and `library.png`. On this PC, clean `main`
 (`9980fd5`) matched 194 of 386 files and the branch matched the same files
 but those two DOM captures.
 
@@ -5529,7 +5531,9 @@ row it writes is the copy read at the start when the stored one is gone
 (`putBookRow` in ingest/crawler.ts), so the deleted book comes back with
 whatever pages arrive. Not new: the old crawler wrote `{...book}` every page.
 Not measured. A fix would have the Library pause (or refuse to delete) a book
-that is crawling, or the crawler stop when its book row is gone.
+that is crawling, or the crawler stop when its book row is gone. The fast
+import from turath has the same gap (its `putBookRow` too), noted by the
+review of step 2.
 
 ## NEW-B. Add book's Import and the crawl panel's Resume and Retry ignore a busy crawler (2026-12-02, found by the review of faster import step 1)
 
@@ -5571,3 +5575,43 @@ imported from turath.io; a Shamela book has none. Left as it is: a fix
 passes each of those through `expandHonorifics` for display (none of them
 is offset-mapped), and changes check U's captures only where a turath book
 is shown, which none is today.
+
+Search has the same gap the other way (found by the review of step 2): a
+search for «رضي الله عنه» finds a turath block through its index, but
+`findInDisplayText(block.text, …)` looks for the words in text that holds
+the sign, so neither the result nor the reader highlights anything.
+
+## NEW-F. Resuming a turath book rewrites every page from whatever turath serves then (2026-12-02, found by the review of faster import step 2)
+
+A turath import paused or stopped part-way is resumed by downloading the
+whole file again and writing all of its pages over the stored ones
+(`Crawler.turathInto`). Nothing compares turath's build date or version with
+the first download, and nothing deletes a page's old blocks first. If turath
+rebuilt the book in between, pages already read and annotated get new text
+under their cards, and a page that now has fewer paragraphs keeps the extra
+old ones. Unlikely (9260's file was built in February), and a whole import
+takes seconds, so a pause part-way is rare. A fix would keep the file's
+`date_built` on the book and refuse a resume against a different build.
+
+## NEW-G. The turath converter calls any well-vowelled parenthesis a verse (2026-12-02, found by the review of faster import step 2)
+
+`scriptureSpans` (ingest/turathBook.ts) marks a parenthesis as Qurʾān when a
+sūra citation follows it or its harakāt density is above 0.12 — the Shamela
+parser's test, but there applied only to runs Shamela had styled, and
+written for 9260, where the Qurʾān is fully vowelled and the ḥadīth is not.
+In a fully vowelled ḥadīth or matn book, a vowelled lemma («قوله:
+(فَلْيَصْبِرْ)») would be styled as a verse. Entity detection does not read
+spans, so verses and ḥadīth found are not affected; the styling and
+`isEntirelyQuran` are. Measured on 9260 only (verse spans 2,527 crawled,
+3,750 turath, which also marks its ﴿﴾ quotations). Also from that review:
+a «…» around a ﴿…﴾ keeps only the quotation when spans are flattened, and
+`isEntirelyQuran` (shamela/structure.ts) adds up overlapping spans' lengths.
+Rare: 94 title runs inside a line in 9260.
+
+## NEW-H. The import reaches into Sources for one helper (2026-12-02, found by the review of faster import step 2)
+
+`ingest/turathBook.ts` imports `splitFootnotes` from
+`retrieval/library/turath.ts`, the Sources module, which adds an
+ingest → retrieval edge to the layer graph for a four-line function. No rule
+forbids it and there is no cycle. A later change could move the function
+lower (lib/ or a turath parsing module) so both import it from there.

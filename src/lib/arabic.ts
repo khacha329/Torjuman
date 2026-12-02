@@ -540,14 +540,24 @@ export function blockSearchText(text: string): string {
  * whose selection offsets count characters (ui/reader/BlockText.tsx) — while
  * showing the words.
  */
-export function honorificPieces(text: string): { text: string; words?: string }[] {
+export function honorificPieces(
+  text: string,
+  /**
+   * The characters either side of `text` in the whole, when `text` is one
+   * piece of a longer run (BlockText draws a block in segments): a ligature
+   * at a piece's edge is spaced by its real neighbour, so «هريرة» ending one
+   * segment and «﵁» opening the next still read «هريرة رضي الله عنه».
+   */
+  around: { before?: string; after?: string } = {},
+): { text: string; words?: string }[] {
   const pieces: { text: string; words?: string }[] = [];
   let last = 0;
   for (const match of text.matchAll(HONORIFIC_CHARS)) {
     const offset = match.index;
     if (offset > last) pieces.push({ text: text.slice(last, offset) });
-    const before = offset > 0 && !/\s/.test(text[offset - 1]) ? ' ' : '';
-    const next = text[offset + match[0].length];
+    const previous = offset > 0 ? text[offset - 1] : around.before;
+    const before = previous !== undefined && !/\s/.test(previous) ? ' ' : '';
+    const next = text[offset + match[0].length] ?? around.after;
     const after = next !== undefined && /[\p{L}\p{N}]/u.test(next) ? ' ' : '';
     pieces.push({ text: match[0], words: before + (HONORIFIC_WORDS.get(match[0]) ?? match[0]) + after });
     last = offset + match[0].length;
