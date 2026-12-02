@@ -160,9 +160,20 @@ const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
 const DECOMPOSED_SEAT =
   /[\u064A\u0648\u0649][\u064B-\u0653\u0656-\u065F\u0670\u06D6-\u06ED]*\u0654/g;
 
+/**
+ * The right-to-left mark, deleted on both sides. 820 āyāt of the bundled
+ * muṣḥaf end with an invisible U+200F after an open tanwīn; book text never
+ * has one. Kept by the fold, it stood in the corpus between those āyāt and
+ * the next, so a quotation running across such an āyah's end stopped at it
+ * and was found, if at all, as two runs that must each reach four words
+ * (FOUND_ISSUES 140): «ولهم عذاب عظيم ومن الناس …» across 2:7–2:8 lost its
+ * first three words.
+ */
+const RTL_MARK = /\u200F/g;
+
 export function quranFold(input: string): string {
   let folded = normalize(
-    input.replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
+    input.replace(RTL_MARK, '').replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
   )
     // Alef and the standalone hamza carry no information that survives the
     // difference between the two orthographies, so both go. ءَامَنُوا in the
@@ -424,8 +435,17 @@ const VARIANTS: Record<string, string> = {
  * character outside the class followed by any marks in it, which can be read
  * only one way, so a failing match does not backtrack over the ways of
  * dividing a run of marks.
+ *
+ * Every mark `normalize` removes, and tatweel. Until FOUND_ISSUES 89 this left
+ * out U+0610–U+061A (the small high signs, the honorific signs among them)
+ * and U+08D3–U+08FF (Arabic Extended-A, where Ḥafṣ Uthmānī writes its open
+ * tanwīn), so a search hit whose text carried one was found in
+ * `Block.normalized` and not located in the display text, and such a mark
+ * inside a takhrīj or isnād formula kept `stripApparatus` from matching it.
+ * None of the owner's seven imported books holds one (measured 2026-12-02);
+ * a muṣḥaf text or another edition may.
  */
-export const DISPLAY_MARK_CLASS = '\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640';
+export const DISPLAY_MARK_CLASS = '\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u08D3-\\u08FF\\u0640';
 const MARKS = `[${DISPLAY_MARK_CLASS}]*`;
 
 /**

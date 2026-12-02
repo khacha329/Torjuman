@@ -1,6 +1,7 @@
 import type { Block, Entity, HadithChoice, TranslatedSegment } from '../../types';
 import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
 import { renderTakhrij } from '../../lib/takhrij';
+import { letterFold } from '../../lib/arabic';
 import { HADITH_UNCERTAIN_NAME, hadithPartNote, hadithUncertainPartNote, versePartNote } from '../../retrieval/enrich';
 import { isVersePart, verseFit } from '../../retrieval/verseFit';
 import { markModelWording } from '../../retrieval/modelWording';
@@ -184,7 +185,19 @@ export function segmentSelection(options: {
     // matn block now cover its share end to end, and the walk below emits
     // prose only where no piece covers the text, so a matn block yields no
     // prose at all, whatever the entities are.
-    if (block.type === 'hadith_matn') covering.push(...uncoveredMatn(covering, from, to));
+    //
+    // A ḥadīth entity whose piece is in the block's share takes in the rest
+    // of that share (`spanMatn`): the block is one ḥadīth, as the detector's
+    // entity says.
+    // A stored entity that stops short of its block (from before a re-parse
+    // moved the text) left the rest as a piece of its own, so a whole-block
+    // selection showed the whole verified ḥadīth and then that tail again
+    // (FOUND_ISSUES 94), and a verse starting with the short entity and
+    // running past it sorted first and hid the ḥadīth (FOUND_ISSUES 95).
+    if (block.type === 'hadith_matn') {
+      spanMatn(covering, from, to);
+      covering.push(...uncoveredMatn(covering, from, to));
+    }
 
     // At one start, the longer piece first, so a verse quoted inside a ḥadīth
     // that begins at the same offset is inside the ḥadīth, not before it. On
@@ -336,6 +349,14 @@ export function segmentSelection(options: {
     // it carries; it never decides whether a model gets to see it. A piece
     // with no entity (the uncovered part of a matn block, FOUND_ISSUES 71)
     // has no reference, so it is never looked up.
+    // A piece with no Arabic letter in it — the closing «.» or «»» after an
+    // entity that stops before it, or a space — is not a ḥadīth of its own:
+    // it was shown as a segment of one mark with the no-offline-source note,
+    // or with the part note under a cached ḥadīth (FOUND_ISSUES 91). Nothing
+    // of it would reach the model either way; it is left out, as `pushProse`
+    // leaves out a span of whitespace.
+    if (letterFold(sourceText) === '') return;
+
     const reference = piece.entity?.reference ?? '';
     const verified = reference ? options.hadithLookup(reference) : null;
 
@@ -564,20 +585,36 @@ function blockJoin(previous: Block, next: Block): string {
 }
 
 /**
+ * A matn block's ḥadīth entity pieces stretched over the block's whole share
+ * [from, to): the first from `from`, each to where the next starts, the last
+ * to `to` (FOUND_ISSUES 94, 95). With the detector's entity, which spans the
+ * block, nothing moves. Only a stored entity short of its block changes, and
+ * its piece then holds the whole share: a verse quoted in the share lies
+ * inside it, as under the detector's entity, so the ḥadīth is never hidden by a
+ * verse that outruns it, and no tail is left to be shown a second time. The
+ * entity's own offsets are untouched: whether the selection holds it whole
+ * (`selectsWhole`) is asked of the entity, as before.
+ */
+function spanMatn(pieces: Piece[], from: number, to: number): void {
+  const hadith = pieces
+    .filter((piece) => piece.type === 'hadith' && piece.entity !== undefined)
+    .sort((a, b) => a.start - b.start);
+  if (hadith.length === 0) return;
+  hadith[0].start = Math.min(hadith[0].start, from);
+  for (let i = 0; i < hadith.length - 1; i++) hadith[i].end = Math.max(hadith[i].end, hadith[i + 1].start);
+  hadith[hadith.length - 1].end = Math.max(hadith[hadith.length - 1].end, to);
+}
+
+/**
  * The parts of a matn block's share [from, to) that no ḥadīth piece covers,
- * as ḥadīth pieces with no entity (FOUND_ISSUES 71). Verses are not counted
- * as cover: a verse quoted in a matn is inside the ḥadīth (FOUND_ISSUES 61),
- * so a piece added here that encloses it reads it in the ḥadīth's Arabic, as
- * the detector's whole-block entity does. (A verse that straddles the edge
- * between such a piece and a ḥadīth entity's piece, in either direction,
- * overlaps both: the piece it starts in is shown whole, so the verse's opening
- * reads twice, there and in its muṣḥaf text; the verse is emitted with that
- * whole text; and the piece it runs into is shown from where the verse ends.
- * A verse that starts where either piece starts and runs longer is emitted
- * first, and that piece is not shown at all: for a ḥadīth entity's piece that
- * drops its segment, with its English or its note (FOUND_ISSUES 95; only a
- * stored entity short of its block allows it). This is 61's verse across a
- * ḥadīth's edge. None of it is prose.)
+ * as ḥadīth pieces with no entity (FOUND_ISSUES 71): since 94 only a share
+ * that no ḥadīth entity reaches has any, and then it is the whole share (a
+ * block with no entity, or a selection of a stale entity's block that misses
+ * the entity, which so gets the no-offline-source note). Verses are
+ * not counted as cover: a verse quoted in a matn is inside the ḥadīth
+ * (FOUND_ISSUES 61), so a piece added here that encloses it reads it in the
+ * ḥadīth's Arabic, as the detector's whole-block entity does. None of it is
+ * prose.
  */
 function uncoveredMatn(pieces: readonly Piece[], from: number, to: number): Piece[] {
   const hadith = pieces.filter((piece) => piece.type === 'hadith').sort((a, b) => a.start - b.start);
