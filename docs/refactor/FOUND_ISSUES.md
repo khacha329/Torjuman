@@ -45,7 +45,7 @@ deliberate (public repository), but it means every restructure step that moves
 a module `scripts/verify-parsers.ts` imports is verified by reading until the
 owner runs it. Not a bug; recorded so the gap stays visible.
 
-## 4. Provider and model knowledge outside its home (2026-11-15, measured)
+## 4. Provider and model knowledge outside its home (2026-11-15, measured; fixed in fix batch 4, 2026-12-02)
 
 Found by the Phase 0 review.
 
@@ -75,6 +75,29 @@ table or module constants (3l, 3m, 3q); the registry's and
 `TranslationProvider.ts`'s comments were corrected in 3r. What still names a
 provider, and why, is the plan's Design §5. The call parameters still inline
 are in entry 11's last paragraph.
+
+**Fixed (fix batch 4, 2026-12-02)**, the call parameters' part (the names of
+providers outside the registry stay as Design §5 lists them, on purpose).
+Reproduced by searching the call sites (`translation/`, `qul/`) for literal
+`max_tokens`, `maxOutputTokens`, `max_uses` and retry counts: the five that
+entry 11 lists were still there, and research's 8000 at one site only, since
+Explain's research pass went with the Sources split. They are now named
+constants in `models.ts`, a section "Call parameters": `COMPILE_MAX_TOKENS`
+(4000, both of compile's branches), `RESEARCH_MAX_TOKENS` (8000),
+`MAX_RESEARCH_TURNS` (4, moved from AnthropicProvider), `WEB_SEARCH_MAX_USES`
+(5, read by `WEB_SEARCH_TOOL`) and `GEMINI_MAX_RETRIES` (3, GeminiProvider's
+`MAX_RETRIES`). None had a comment where it was, so none was moved; each
+has a line saying what it is. Values unchanged: check Q passed against its
+record without re-recording, so every request is byte for byte the same,
+and no call costs more or less. Found by the same search and still inline,
+none of them on either entry's list: GeminiProvider's `SERVER_RETRIES` (2),
+`MAX_RETRY_AFTER_SECONDS` (60) and `MAX_LIST_PAGES` (5), the Claude key
+check's `max_tokens: 1`, Sources' `SUGGEST_MAX_OUTPUT_TOKENS` (2,000,
+`translation/sources.ts`) and the verified excerpt's `maxRetries: 0` and
+`EXCERPT_TIMEOUT_MS` (`translation/hadithExcerpt.ts`); each is a named
+constant or a commented literal at its call site, except the key check's
+`max_tokens: 1`, a bare literal (one token, the least a request may ask
+for; the check reads only whether the key is accepted).
 
 ## 5. A detached and miscounted comment about the API keys (2026-11-15, measured)
 
@@ -207,9 +230,9 @@ Found while planning Phase 2, real duplicates but deferred:
 
 Not duplicates: the nine red error boxes, which all differ.
 
-## 11. Error handling differs between the Claude call sites (2026-11-16, measured)
+## 11. Error handling differs between the Claude call sites (2026-11-16, measured; its last paragraph fixed in fix batch 4, 2026-12-02)
 
-**Fixed in lane B** (commits starting "11." on `claude/lane-b-translation`; DECISIONS, "Delegated to lane B"), except the closing paragraph on inline call parameters, which is still open.
+**Fixed in lane B** (commits starting "11." on `claude/lane-b-translation`; DECISIONS, "Delegated to lane B"), except the closing paragraph on inline call parameters, fixed in fix batch 4 (2026-12-02).
 
 Found by the Phase 3 plan survey. Left as is (owner's answer to Phase 3 Q4:
 unifying them is a behaviour change for its own PR):
@@ -229,6 +252,11 @@ unifying them is a behaviour change for its own PR):
 More inline call parameters for FOUND_ISSUES 4's list, left where they are:
 compile's `max_tokens` 4000 (both branches), research 8000 (both sites), the
 research turn limit, the web-search `max_uses`, Gemini's `MAX_RETRIES`.
+**Moved in fix batch 4 (2026-12-02)** to `translation/models.ts`, values
+unchanged: `COMPILE_MAX_TOKENS`, `RESEARCH_MAX_TOKENS` (one site by then:
+Explain's research pass went with the Sources split), `MAX_RESEARCH_TURNS`,
+`WEB_SEARCH_MAX_USES` and `GEMINI_MAX_RETRIES`; check Q unchanged. What is
+still inline is listed in entry 4's fix.
 
 ## 12. A network failure passes the Claude key check (2026-11-16, measured)
 
@@ -2212,7 +2240,7 @@ names a provider and model, not a profile. Retry on a failed card
 (`ErrorPanel`) still takes the profile's, as it did. Check P's Retranslate
 scenarios are unchanged (each card there was made on the profile's model).
 
-## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading)
+## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B2. `withCloudRequest` (`ui/reader/useTranslator.ts`)
 counts one request per translation, under the provider that answered. A
@@ -2221,7 +2249,43 @@ retries (lane B2), a RECITATION split's halves, and each model the fallback
 asked. On the free tier, where requests are the budget, the session line
 undercounts. Left unfixed.
 
-## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first from check Q's record,
+which holds every request each translation sent: `fallback.gemini.busy-then-flash-3.8`
+sends four Gemini requests, `fallback.gemini.all-busy-then-haiku` twelve to
+Gemini and one to Claude, `fallback.anthropic.529-then-haiku` four to Claude
+(the SDK's two retries of each 529 among them), `gemini.translate.second-half-429`
+six, `gemini.translate.recitation-then-halves` three, and the session line
+counted one for each; `gemini.translate.max-tokens-twice`, two requests, it
+counted as none (155). A translation now counts its requests as they are
+answered: `TranslationProvider.translate` takes an `onRequest`, which
+GeminiProvider calls after every POST that got a response (each 429 and
+503/500 retry, the MAX_TOKENS retry, each part of a split) and which
+AnthropicProvider hands to `anthropicClient`, whose client then wraps the
+SDK's `fetch` option, called once per attempt, so the SDK's own retries
+(FOUND_ISSUES 11) are counted too. `translateWithFallback` passes it on for
+each model it asks, under that model's provider, and `translateOnCloud`
+(cards and Reading mode's quick translations alike) counts each one in the
+session line as it comes; the finished or failed translation then adds only
+its usage and cost (`withCloudRequest`'s new `requests` argument, 0 there). A
+request that never reached the service (no network) is not counted. Since one
+translation can now be several requests, the line says "N requests" where it
+said "N translations" (DECISIONS, "Questions from fix batch 4"). Confirmed by
+check Q, which now passes every provider and chain scenario an `onRequest`
+and fails the run unless its count, by provider, is the number of responses
+the stub gave each host (asserted, not recorded: the record is unchanged,
+the client with the wrapped fetch sending the same requests byte for byte);
+with Gemini's call taken out, 62 scenarios fail. Check P re-recorded: its
+session lines, and nothing else, changed in 98 scenarios, all saying
+"requests"; in 27 the count is higher (and every later line of its group by
+as much): a failed translation's requests (an HTTP 400 or 401 is one, a
+reply cut off twice two), a RECITATION split's three, the fallback's busy
+503s, Reading mode's failures and retries, and the Claude research pass's
+two (`claude-external-lookup`: "2 requests, Claude: 2"). Still counted one each, as before, because
+each is one request: a verified excerpt (`maxRetries: 0`), a vowelling, a
+quick row's vowelling. Explain's and Sources' requests come in with 159. Word
+gloss and QUL compile are not in the session line at all.
+
+## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B2. In `GeminiProvider.translate`, when a part
 after a RECITATION split fails before any whole segment has come back, the
@@ -2230,6 +2294,41 @@ error is thrown without the raw text of the parts before it
 Free tier, so nothing is billed; but the text is lost, and since lane B2 an
 overload there lets another model answer instead. Older than lane B2. Left
 unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with two new check Q
+scenarios on the code before the fix: a RECITATION reply with no whole
+segment (`[ {`), then the first half rate-limited four times
+(`gemini.translate.recitation-then-first-half-429`): the error's raw was
+null. And the same split with the first half busy (three 503s) through the
+fallback chain (`fallback.gemini.recitation-then-first-half-busy`): the
+chain went on to Flash 3.8, which answered. The catch now throws the error
+with every earlier part's text joined as its raw, the connection-drop branch
+as well (it kept only its own part's). The same scenarios then gave raw
+`[ {` on the rate-limit error, and on the overload, which with raw text on
+it no longer starts the fallback: the card fails with that text and Retry,
+four requests instead of eight. Whether a Gemini reply's text should stop
+the fallback, as Claude's paid text does, is the owner's to say (DECISIONS,
+"Questions from fix batch 4"). Q re-recorded for the two new scenarios
+only; every other entry is unchanged.
+
+**Narrowed in the review of 101 (fix batch 4).** As first fixed, a busy
+first half after the split ended in a failed card where, before, another
+model translated the passage: a worse outcome for the reader, for a
+fragment like `[ {`. And a model further down the chain that hit the same
+case was no longer stepped over when busy, rate-limited, not offered or
+refused the key. The earlier parts' text now goes on the error only when
+the error is not one the chain acts on (`actsOnChain` in
+`GeminiProvider.ts`, the same four conditions as `whyPassed` and the
+chain's start in `providers/fallback.ts`). So the rate limit and the
+overload above behave exactly as before 101 (no raw; the overload falls
+back, and Flash 3.8 answers), and a failure the chain does not act on keeps
+the text: a new scenario, `gemini.translate.recitation-then-first-half-400`
+(a request refused as invalid after the split), gives raw `[ {` with its
+usage (155). The connection-drop branch is unchanged from the fix: its
+error already carried raw text, so the chain already stopped there. Q
+re-recorded for these three entries only. The text of a busy or
+rate-limited half is therefore still lost; keeping it without stopping the
+chain is option 2 of the owner's question.
 
 ## 102. A profile moved off a retired model misses the cache for passages already translated (2026-11-26, by reading)
 
@@ -5519,7 +5618,7 @@ author first" exists to find. Pre-existing. Fixed in this change:
 `OwnBooksSource` skips only the blocks the selection spans (DECISIONS,
 "Explain via library sources", 8).
 
-## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading)
+## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found while wiring Shamela's MCP server through `WebHttpClient`. The error's
 message ends "import on a desktop with "npm run dev" and move the book
@@ -5528,6 +5627,34 @@ lookup (dorar.net, quran.com) refused in a build without a proxy would say
 the same. Shamela's source gives its own wording for this case
 (`retrieval/library/shamelaMcp.ts`); the others still pass the message on
 where they show it. Pre-existing. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02)**, as the owner asked: "each caller gets a
+message about its own request, not about importing books." Every place the
+error can be thrown or shown was found first: `WebHttpClient` throws it for
+the five proxy-only hosts (shamela.ws, api.sunnah.com, dorar.net,
+mcp.shamela.ws, api.turath.io; quran.com works without the proxy and is
+never refused). Shamela's import (`ingest/importer.ts`, the crawler and the
+catalog's batch import through them) showed it as is, and so did dorar.net's
+grading lookup (the ḥadīth sheet's "No grading found. …") and its Settings
+test; sunnah.com's fetch swallows every failure, so nothing of it is shown;
+Shamela's MCP source and turath.io's already had their own wording; the
+relay (`library/relayTransfer.ts`) and the share links never reach it, the
+relay having its own "This build has no proxy" message. Reproduced with a
+probe (not committed) built as check Q is, a production build with no
+`PROXY_URL`: the import, the dorar lookup and the dorar test all ended with
+the import's advice ("The request did not complete: https://dorar.net
+cannot be reached from this deployment. … move the book across with Library
+transfer."). Now the error's own message names the host and the reason only;
+the import wraps it with its advice (`withImportAdvice`, `getForImport`, used
+by `fetchBookPreview` and the crawler), dorar.net's lookup and its Settings
+test say "dorar.net can only be reached through the proxy (proxy/worker.js,
+its /dorar route), and this build was made without one." (`DORAR_NEEDS_PROXY`),
+and the MCP and turath sources keep their wording, telling the error by
+`isProxyUnavailable` (`platform/http/HttpClient.ts`) instead of the name
+inline. The same probe then gave the import its advice and the dorar lookup
+its own sentence. Not seen on a deployed build: every deployed build has had
+the proxy since it was set up, so only a build without `PROXY_URL` shows any
+of this.
 
 ## 148. A passage's scripture cut misses a ḥadīth outside the book's marks for speech (2026-12-01, by reading)
 
@@ -5672,7 +5799,7 @@ record of where they were when the check was written (Phase 5 step 5c) is
 kept. `cacheWriteTokens` is still read nowhere in `src/ui` (grep). Comment
 only; nothing the check runs changed.
 
-## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading)
+## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lecture mode's step 5. A Gemini translation that stops
 with MAX_TOKENS twice (the first limit and the doubled retry) becomes a failed
@@ -5683,6 +5810,46 @@ session line that does not count them. Gemini's free tier counts requests,
 not money, so nothing is mis-priced; the request count is low by two. Lecture
 mode's machine vowelling, written after this was seen, counts the usage of a
 stopped reply. Left unfixed: the card path's change.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first in check Q's record:
+`gemini.translate.max-tokens-twice` sent two requests and its error carried
+no usage, and `gemini.translate.max-tokens-then-success` reported only the
+second reply's tokens (300 in, 75 out), the first reply's 2,048 overwritten
+when the retry's chunks came in. The requests are counted since 100 (check
+P's `error-truncated` and `reading-truncated` lines went up by two then).
+Now GeminiProvider's `stream` adds a reply cut off at MAX_TOKENS to the
+retry's tokens instead of overwriting them, and every error `translate`
+throws after a reply came back carries the tokens the replies used, as a
+Claude failure carries what it billed (64): a reply cut off twice, a named
+finish reason, a blocked prompt, a reply that could not be read, and a split
+part that fails (101). Free tier, so no cost, only usage; the failed card
+and quick row store it and the session totals add it (its cache-read tokens;
+Gemini's costUsd stays null). Confirmed by the same scenarios: the cut-off
+reply's error now carries 600 tokens in and 4,096 out, and the success after
+one 600 and 2,123. Check Q re-recorded for 20 Gemini scenarios, each
+differing in its `usage` alone (18 errors gaining one, two results whose
+retry is now added); check P re-recorded, the failed cards' and quick rows'
+stored `usage` only (listed in the batch's report).
+
+*Review of 155 (same day):* as first committed, every error after a reply
+gained usage, and usage means "paid" to the fallback, which then neither
+starts on the error nor steps over it, and to `dropSuperseded`, which keeps
+a failed card that has it when the passage is translated again. The review
+found the case where that changed behaviour: a RECITATION reply with no
+text, then a busy first half (101's branch) — no raw text, but usage, so the
+fallback no longer asked another model; and a blocked prompt's failed card,
+which a later success used to remove, would have stayed. Reproduced with a
+new check Q scenario, `fallback.gemini.empty-recitation-then-first-half-busy`:
+the next model's canned answer was never asked for. Now only an error that
+keeps text of the replies carries their usage, which the fallback and
+`dropSuperseded` already treated as kept; with that, the scenario falls back
+to Flash 3.8 again (five requests, a card), and `gemini.translate.prompt-blocked`
+lost the usage it had gained (Q re-recorded for those two). Not carried
+still, besides those: a reply cut off at MAX_TOKENS whose retry then fails
+(a 429, an HTTP error, a dropped connection) loses the first attempt's
+tokens, which live in `stream`; and a part's own tokens when its connection
+drops mid-reply. Their requests are counted (100); only their tokens are
+not.
 
 ## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading; restore half fixed in fix batch 4, 2026-12-02, delete half for the owner)
 
@@ -5750,7 +5917,7 @@ dev server and would also move page counts). README's *The book catalog*
 and `groupEntries`'s comment name the new group. Check V's catalog checks
 pass.
 
-## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading)
+## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 From the review of the Sources split. Lecture mode's quick translations and
 vowelling count their requests in the translator's session line
@@ -5760,6 +5927,22 @@ Sources card's Suggest terms and Translate (Gemini) and its paid Explain
 D11 in place the line is now inconsistent: it undercounts a session that used
 Sources. Left unfixed: a fix passes `countRequest` into `useSources` and counts
 each of the three where it sends.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first in check P's record:
+`claude-explain-cut-off` sends Explain's two Claude requests (the reply cut
+off at its limit and the retry at the ceiling) and its session line is
+absent, nothing counted. As the entry proposed, `useSources` now takes the
+translator's `countRequest` from ReaderScreen and counts each of the three
+where it sends, the way a translation is counted since 100: every request
+as it is answered (`suggestTerms`, `translateQuote` and `explainQuotes` take
+an `onRequest`; the two Gemini ones call it after their POST, Explain hands
+it to `anthropicClient`, so the SDK's retries are counted), then what it
+billed, a failed one's included (Explain's cost from `costOf`; Gemini's
+none). Confirmed by the same scenario, re-recorded: its line now reads "2
+requests, Claude: 2" with the two replies' cost. Check Q passes the
+counter to its Suggest terms, Translate and Explain scenarios and asserts
+the count is each host's responses (the three Explain retries of a 429 or
+500 among them); its record is unchanged.
 
 ## 160. A ḥadīth identified by its text far from its cited number is never vowelled on its card (2026-12-02, by reading)
 

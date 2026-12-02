@@ -1392,6 +1392,9 @@ can be reversed in its own change. D-numbers are the plan's.
 
 ## Questions from fix batch 4, 2026-12-02
 
+Four choices this batch made or left that you may want otherwise. Numbers
+are `FOUND_ISSUES.md` section numbers.
+
 - **156, second half: a deleted book's reading mode.** The restore half of
   156 is fixed (a whole-tablet restore replaces this tablet's reading modes
   with the sender's). The other half, that deleting a book leaves its
@@ -1439,3 +1442,36 @@ can be reversed in its own change. D-numbers are the plan's.
   and with Linux's font metrics a section within a few pixels of it (600x960
   settings--translation-profiles: 853 CSS px against about 856) may land on
   the other side.
+- **100. The session line says "requests", not "translations".** Since the
+  fix, the line counts every HTTP request a translation sent (each retry, each
+  model the fallback asked), so one translation can be four or thirteen
+  requests, and "4 translations" for one would be wrong. The options:
+  1. **"N requests"** for the total, as now. *Recommended*: it is what the
+     number is, and D11 already counted a vowelling as one. An on-device
+     translation, which sends no request, still adds one to the total.
+  2. Keep "N translations" as a count of translations (one per card, quick
+     row or vowelling, as before), and count requests only in the
+     per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
+     instead of one, and a failed translation would have to decide which it
+     adds to.
+- **101. Should a busy or rate-limited half keep the earlier text?** Since
+  the fix, a part after a RECITATION split that fails before any whole
+  segment came back keeps the earlier replies' text on its error, but only
+  when the error is not one the fallback chain acts on (busy, not offered
+  to the key, rate-limited, refused key). The chain reads any text on an
+  error as output it must not throw away (`providers/fallback.ts`), so with
+  the text there a busy first half ended in a failed card showing `[ {`,
+  where before another model translated the passage; the review of 101
+  narrowed the fix so that never happens. The text of a busy or
+  rate-limited half is therefore still dropped, as before. One effect that
+  stays: a failed Gemini card that now keeps such text (after a 400, say) is
+  kept when the passage is later translated again other than by Retry, as
+  any failed card with raw text is (`dropSuperseded`); Retry still replaces
+  it. The options:
+  1. **As now** (recommended for now): nothing the chain does changes; a
+     failed half keeps its text only where the card fails anyway.
+  2. **Only paid text stops the chain**: a free provider's (Gemini's) text
+     and usage ride on every such error and are dropped when another model
+     answers, so the card keeps the text when no model answers. A rule in
+     `fallback.ts` by `isFree`: a change to the chain you set, for a
+     fragment rarely worth reading, so it is yours to ask for.

@@ -209,7 +209,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   const translator = useTranslator(bookId, blocks, entities, entitiesLoaded);
   const marks = useMarks(bookId, blocks);
-  const sources = useSources(bookId, blocks);
+  // Its Suggest terms, Translate and Explain requests are counted in the
+  // translator's session line too (FOUND_ISSUES 159).
+  const sources = useSources(bookId, blocks, translator.countRequest);
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
   // Reading mode's quick translations, counted in the translator's session

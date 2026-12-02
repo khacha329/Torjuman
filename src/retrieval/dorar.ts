@@ -1,5 +1,5 @@
 import { normalize } from '../lib/arabic';
-import type { HttpClient } from '../platform/http/HttpClient';
+import { isProxyUnavailable, type HttpClient } from '../platform/http/HttpClient';
 import type { HadithAttribution } from '../types';
 import { narratorMatches } from './narrator';
 import { recordRetrieval, type RetrievalOutcome } from '../services/retrievalLog';
@@ -207,9 +207,12 @@ async function runDorarSearch(
       return { hits: [], diagnostics };
     }
   } catch (error) {
-    diagnostics.problem = `The request did not complete: ${
-      error instanceof Error ? error.message : String(error)
-    }`;
+    // A build without the proxy says so about this lookup: the HTTP client's
+    // own message stops at the host, and its import advice was never this
+    // request's (FOUND_ISSUES 147).
+    diagnostics.problem = isProxyUnavailable(error)
+      ? DORAR_NEEDS_PROXY
+      : `The request did not complete: ${error instanceof Error ? error.message : String(error)}`;
     return { hits: [], diagnostics };
   }
 
@@ -422,6 +425,14 @@ function labelBoundary(): RegExp {
     .join('|');
   return new RegExp(`(${alternatives})\\s*:`, 'g');
 }
+
+/**
+ * Why dorar.net was not asked in a build made without the proxy, for the
+ * ḥadīth sheet's "No grading found." and the Settings test (FOUND_ISSUES 147).
+ */
+export const DORAR_NEEDS_PROXY =
+  'dorar.net can only be reached through the proxy (proxy/worker.js, its /dorar route), ' +
+  'and this build was made without one.';
 
 /**
  * A raw response, for the connection test in Settings.

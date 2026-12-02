@@ -12,9 +12,11 @@ import {
   ANTHROPIC_DEFAULT_MODEL,
   ANTHROPIC_KEY_CHECK_MODEL,
   ANTHROPIC_MODELS,
+  MAX_RESEARCH_TURNS,
   outputCeilingFor,
   outputConfigFor,
   costOf,
+  RESEARCH_MAX_TOKENS,
   SUPERSEDED_ANTHROPIC_MODELS,
   translateMaxTokens,
 } from '../models';
@@ -41,8 +43,6 @@ import {
 // Output shape is enforced by a strict tool rather than requested in prose —
 // see schema.ts for why, and for why the tool is not forced.
 
-const MAX_RESEARCH_TURNS = 4;
-
 export class AnthropicProvider implements TranslationProvider {
   readonly id = 'anthropic' as const;
   readonly displayName = 'Claude';
@@ -56,8 +56,8 @@ export class AnthropicProvider implements TranslationProvider {
   /** The research pass offers the web-search tool (`research`). */
   readonly canSearch = true;
 
-  private client(key: string): Anthropic {
-    return anthropicClient(key);
+  private client(key: string, onRequest?: () => void): Anthropic {
+    return anthropicClient(key, onRequest);
   }
 
   // No model list is read here (lane B2's model marking is Gemini's), so
@@ -99,8 +99,11 @@ export class AnthropicProvider implements TranslationProvider {
     request: TranslationRequest,
     key: string,
     onChunk?: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<TranslationResult> {
-    const client = this.client(key);
+    // Every request the client sends, the SDK's own retries included, is
+    // counted through it (FOUND_ISSUES 100).
+    const client = this.client(key, onRequest);
     const usage = emptyUsage();
 
     // Translation with external lookup (a profile with it on; once the
@@ -155,7 +158,7 @@ export class AnthropicProvider implements TranslationProvider {
     for (let turn = 0; turn < MAX_RESEARCH_TURNS; turn++) {
       const stream = client.messages.stream({
         model: request.model,
-        max_tokens: 8000,
+        max_tokens: RESEARCH_MAX_TOKENS,
         system: [
           {
             type: 'text',

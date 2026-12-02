@@ -119,12 +119,19 @@ export async function translateWithFallback({
   keyFor,
   crossProvider,
   onChunk,
+  onRequest,
 }: {
   request: TranslationRequest;
   providerId: CloudProviderId;
   keyFor: (id: CloudProviderId) => string;
   crossProvider: boolean;
   onChunk?: (partial: string) => void;
+  /**
+   * Every HTTP request each model asked sent, under the provider it went to
+   * (FOUND_ISSUES 100): a model passed over was asked too, and its requests
+   * count as the answering model's do.
+   */
+  onRequest?: (providerId: CloudProviderId) => void;
 }): Promise<FallbackOutcome> {
   const chain = fallbackChain(providerId, request.model, {
     crossProvider,
@@ -151,6 +158,7 @@ export async function translateWithFallback({
           : { ...request, model: step.model },
         keyFor(step.providerId),
         onChunk,
+        onRequest && (() => onRequest(step.providerId)),
       );
       return { result, providerId: step.providerId, model: step.model, fallback };
     } catch (caught) {
