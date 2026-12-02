@@ -1,5 +1,6 @@
 # Lecture mode: tap a paragraph, read its quick translation under it
-Status: in progress. The feature and its checks are the owner's own request of 2026-12-01 (the spec quoted in
+Status: built, steps 1–9, each reviewed (docs/refactor/DECISIONS.md, "Decided for Lecture mode", has every
+choice made for the owner). The feature and its checks are the owner's own request of 2026-12-01 (the spec quoted in
 the Goal), which also asked for the work to go ahead and merge to main when green, untagged. Q1–Q4 below were
 not put to the owner before starting: each is taken as recommended, recorded in DECISIONS.md as awaiting the
 owner's word, and can be reversed in its own change.

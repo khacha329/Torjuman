@@ -128,7 +128,12 @@ export function checkTashkil(original: string, vowelled: string): TashkilCheck {
         return { ok: false, reason: 'it removes or changes harakāt the paragraph already has' };
       }
     }
-    if (vowelsIn(after[index]!.marks) > 1) return { ok: false, reason: 'it gives a letter two vowels' };
+    // Judged only where the model wrote: a letter the book itself prints with
+    // two vowels (a typo) is the book's, and would otherwise refuse every
+    // vowelling of its paragraph (the step 8 review).
+    if (after[index]!.marks !== before[index]!.marks && vowelsIn(after[index]!.marks) > 1) {
+      return { ok: false, reason: 'it gives a letter two vowels' };
+    }
   }
   return { ok: true };
 }

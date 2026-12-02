@@ -7781,6 +7781,7 @@ console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lec
   check('  reject: a combining hamza on alif maqṣūra, which NFC does not compose', ok('على', 'عَلَىٔ'), false);
   check('  reject: a Qurʾānic pause mark added (U+06D6)', ok('قال', 'قَالَۖ'), false);
   check('  reject: a letter given two vowels', ok('قال', 'قَِالَ'), false);
+  check('  accept: two vowels the book itself prints on a letter, left as they are', ok('قَِال', 'قَِالَ'), true);
   check('  accept: the dagger alif, as vowelled print writes هٰذا', ok('هذا الكتاب', 'هٰذَا الكِتَابُ'), true);
   check('  a haraka with no letter before it: no exception, the letters compared', ok('قال', 'َقَالَ'), true);
 
