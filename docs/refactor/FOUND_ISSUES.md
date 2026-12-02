@@ -1797,7 +1797,7 @@ translation cards and quick translations, Sources and Explain cards,
 commentary cards, marks and notes, the ḥadīth you confirmed, the glossary,
 profiles, reading positions, your published chapters and their keys, how
 the library is arranged, and your settings." The caches (word glosses,
-verses, ḥadīth) are left to README, which lists every store; README's list
+verses, ḥadīth, compiled verse views) are left to README, which lists every store; README's list
 itself lacked the confirmed ḥadīth and the quick translations, added now.
 Check U's `settings--work-backup` capture and the Data tab's capture change.
 

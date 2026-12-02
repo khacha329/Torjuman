@@ -150,7 +150,8 @@ export function BackupSection() {
     <Section
       title="Work backup"
       // Everything the user made or set, in the user's words; the caches
-      // (word glosses, verses, ḥadīth) are left to README's *Work backup*,
+      // (word glosses, verses, ḥadīth, compiled verse views) are left to
+      // README's *Work backup*,
       // which lists every store (WORK_STORES). This was the short list until
       // fix batch 4 (FOUND_ISSUES 82).
       description="Your translation cards and quick translations, Sources and Explain cards, commentary cards, marks and notes, the ḥadīth you confirmed, the glossary, profiles, reading positions, your published chapters and their keys, how the library is arranged, and your settings. Small and irreplaceable — export it regularly."

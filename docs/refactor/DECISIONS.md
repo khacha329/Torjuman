@@ -1465,9 +1465,9 @@ are `FOUND_ISSUES.md` section numbers.
   narrowed the fix so that never happens. The text of a busy or
   rate-limited half is therefore still dropped, as before. One effect that
   stays: a failed Gemini card that now keeps such text (after a 400, say) is
-  kept when the passage is later translated again other than by Retry, as
-  any failed card with raw text is (`dropSuperseded`); Retry still replaces
-  it. The options:
+  kept when the passage is translated again by a new selection or Translate
+  all, as any failed card with raw text is (`dropSuperseded`); Retry or
+  Retranslate on the card itself still replaces it. The options:
   1. **As now** (recommended for now): nothing the chain does changes; a
      failed half keeps its text only where the card fails anyway.
   2. **Only paid text stops the chain**: a free provider's (Gemini's) text
