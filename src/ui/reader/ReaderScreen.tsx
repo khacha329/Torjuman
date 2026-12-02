@@ -160,6 +160,10 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   // Whether `entities` is the book's, not the empty list it starts as: machine
   // vowelling waits for it (useQuickTranslations).
   const [entitiesLoaded, setEntitiesLoaded] = useState(false);
+  // A failed entity load, said in a bar with Try again (FOUND_ISSUES 85).
+  // `entityAttempt` is bumped by Try again to run the load once more.
+  const [entityLoadError, setEntityLoadError] = useState<string | null>(null);
+  const [entityAttempt, setEntityAttempt] = useState(0);
   const [entitySheet, setEntitySheet] = useState<{
     entity: Entity;
     anchor: HTMLElement;
@@ -350,15 +354,29 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     if (!book || blocks.length === 0) return;
     let cancelled = false;
     const load = readOnly ? storage.listEntities(book.id) : ensureEntities(storage, book);
-    void load.then((found) => {
-      if (cancelled) return;
-      setEntities(found);
-      setEntitiesLoaded(true);
-    });
+    // A rejected load used to go unhandled: the reader kept `entities` as
+    // they were, on first open `[]`, so no verse, ḥadīth or name was marked
+    // or tappable, nothing said why, and only reopening the book tried again
+    // (FOUND_ISSUES 85). It is now said in a bar with Try again.
+    // `entitiesLoaded` stays false, so machine vowelling, which must know
+    // where the scripture is, still waits.
+    load.then(
+      (found) => {
+        if (cancelled) return;
+        setEntities(found);
+        setEntitiesLoaded(true);
+        setEntityLoadError(null);
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        console.warn("Loading the book's verses, ḥadīth and names failed", error);
+        setEntityLoadError(error instanceof Error ? error.message : String(error));
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [storage, book, blocks.length, readOnly]);
+  }, [storage, book, blocks.length, readOnly, entityAttempt]);
 
   const entitiesByBlock = useMemo(
     () => markableByBlock(entities, blocks),
@@ -757,6 +775,24 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
           This book is still importing — {book.fetchedPages.toLocaleString()} of{' '}
           {book.totalPages.toLocaleString()} pages are available so far.
+        </p>
+      )}
+
+      {entityLoadError && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          Verses, ḥadīth and names could not be marked in this book ({entityLoadError}).
+          <button
+            onClick={() => {
+              setEntityLoadError(null);
+              setEntityAttempt((attempt) => attempt + 1);
+            }}
+            className="ml-auto rounded px-1.5 hover:bg-amber-100"
+          >
+            Try again
+          </button>
+          <button onClick={() => setEntityLoadError(null)} className="rounded px-1.5 hover:bg-amber-100">
+            Dismiss
+          </button>
         </p>
       )}
 

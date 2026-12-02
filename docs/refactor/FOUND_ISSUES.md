@@ -1794,7 +1794,7 @@ merged first, took 76–82, so they were renumbered 83 and 84 when main was
 merged into lane A2. Commit subjects keep the old numbers: "Record
 FOUND_ISSUES 76" is 83, and "record FOUND_ISSUES 77" in a 47 commit is 84.
 
-## 85. The reader's entity load has no rejection handler (2026-11-26, by reading)
+## 85. The reader's entity load has no rejection handler (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B3's fix to 71. `ui/reader/ReaderScreen.tsx`
 (~312–315 since lane A2) runs `void load.then(...)` over `ensureEntities` (or
@@ -1805,6 +1805,17 @@ notice and an unhandled rejection in the console: no verse or ḥadīth is
 marked or tappable, and nothing says why. Since 71 the on-device cut no longer
 depends on it for
 ḥadīth; verses still do (86). Lane A2's file. Not measured. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe: a
+synthetic book opened with the `entities` index's `getAll` made to throw.
+The reader showed the text with nothing marked, no notice, and the console
+an uncaught page error. The load now has a rejection handler: it logs a
+warning and shows a bar above the reader's other notices, "Verses, ḥadīth
+and names could not be marked in this book (…)", with Try again, which runs
+the load once more, and Dismiss. `entitiesLoaded` stays false on a failure,
+so machine vowelling still waits for the scripture to be known. The same
+probe then showed the bar at 960×600 and 600×960 and no uncaught error, and
+Try again with the read working cleared it.
 
 ## 86. On device, a verse without an entity reaches the model (2026-11-26, by reading; parked 2026-11-30)
 
