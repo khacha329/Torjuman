@@ -31,7 +31,9 @@ its progress log.
 | `npm run verify:storage` | Playwright: the IndexedDB schema after a fresh install and every upgrade, and the rows after every storage method, backup and transfer path, against `docs/refactor/phase4/storage.json` (~20 s) | anywhere |
 | `npm run verify:translate` | Playwright: the translate pipeline through the real reader (selection → Translate, cache hit, retranslate, stale card, errors, batch, no key, Claude with cost and web search, on device) with canned Gemini and Anthropic responses and fake keys, against `docs/refactor/phase5/translate.json` (~70 s) | anywhere |
 | `npm run verify:library` | Playwright: the Library's pins, Move up / Move down (buttons and long press), folders, and a book deleted and imported again keeping its place, on both tablet sizes and a desktop; screenshots into `.verify/library/` (~40 s) | anywhere |
-| `npm run stage` | a build on Cloudflare staging, to try on the tablet before tagging | owner's PC |
+| `npm run stage` | a build on Cloudflare staging, against the staging proxy, to try on the tablet before tagging (`-- --production-proxy` for production's) | owner's PC |
+| `npm run proxy:stage` | deploy `proxy/worker.js` to the staging proxy, `hashiya-proxy-staging` | owner's PC (or a session the owner tells to) |
+| `npm run proxy:deploy` | deploy it to production, `hashiya-proxy`; asks first. At release: this, check, then tag | the owner only |
 
 In the cloud container `npm run verify` fails at once on the missing
 `fixtures/`; that is expected. Say so, and ask the owner to run it when the
@@ -247,8 +249,10 @@ Things that have already gone wrong once. Most have a README section; 5, 6,
     from `GITHUB_REPOSITORY` in `vite.config.ts`.
 11. **Proxy routes are listed in three places** that must agree:
     `PROXIED_ORIGINS` in `platform/http/WebHttpClient.ts`, the dev proxy in
-    `vite.config.ts`, and `ROUTES` in `proxy/worker.js`. The Worker is
-    deployed by the owner with `wrangler` from the branch that has the change.
+    `vite.config.ts`, and `ROUTES` in `proxy/worker.js`. A Worker change goes to
+    staging with `npm run proxy:stage` (`npm run stage` builds against it);
+    production gets it from the owner with `npm run proxy:deploy`, before the
+    tag. Config: `proxy/wrangler.toml` (proxy/README.md).
 12. **GitHub Pages deploys sometimes sit "queued"** on GitHub's side. Not a
     code problem; the owner force-cancels and re-runs.
 

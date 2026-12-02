@@ -1839,8 +1839,9 @@ Hence two supported deployments, and `WebHttpClient` picks between them:
 
 `proxy/worker.js` is the deployed half — a Cloudflare Worker doing exactly what
 Vite's proxy does, with the same path prefixes so one client table serves both.
-Deploy it and set the `PROXY_URL` repository variable and importing works on the
-tablet; see [proxy/README.md](proxy/README.md). It forwards GET only, to an
+Deploy it (`npm run proxy:deploy`; a staging copy with `npm run proxy:stage`,
+which `npm run stage` builds against) and set the `PROXY_URL` repository
+variable, and importing works on the tablet; see [proxy/README.md](proxy/README.md). It forwards GET only, to an
 allowlist of hosts, and never logs — with one exception: `/shamela-mcp`, for
 Explain (see "Explain"), forwards POST and nothing else to
 `mcp.shamela.ws`, a JSON-RPC body of at most 64 KB, three MCP headers, and
