@@ -50,7 +50,7 @@
 //      under local-data/results/<time>/ (or the folder --out names), and
 //      prints pass or fail per case.
 //
-// Paid calls. Translate, Meaning and Explain call a provider. Every request to
+// Paid calls. Translate, Meaning and Explain (on a Sources card) call a provider. Every request to
 // a provider's host is counted as it leaves the browser, and the one past the
 // cap (PAID_CAP: 30, or --cap) is refused there, whatever the case that sent
 // it: one Translate can be several requests (a retry, a research turn, a
@@ -862,7 +862,7 @@ function judge(expected, result) {
       `the root shown is not ${expected.root}`);
   }
   if (expected.cites) {
-    const cited = (result.explanation?.localSources ?? []).map((source) => fold(source.bookTitle));
+    const cited = (result.explanation?.quotes ?? result.explanation?.localSources ?? []).map((source) => fold(source.ref?.bookTitle ?? source.bookTitle));
     for (const title of [expected.cites].flat()) need(cited.some((name) => name.includes(fold(title))), `it does not cite ${title}`);
   }
   if (expected.wholeSelection && result.selectedText !== undefined) {
@@ -1152,10 +1152,25 @@ async function runCase(entry) {
         result.notice = made.notice ?? null;
         if (range.card && result.card) result.comparison = compareCards(range.card, result.card);
       } else if (entry.kind === 'explain') {
+        // Since 2026-12-02: the rail's Sources makes a card, its Search runs
+        // the free search, and the card's Explain is the one paid request.
         const had = new Set((await rowsOf('explanationCards')).map((row) => row.id));
-        await railButton('Explain').click();
-        result.explanation = await waitFor('the explanation', async () =>
-          (await rowsOf('explanationCards')).find((row) => !had.has(row.id) && row.status !== 'loading') ?? null, 10 * 60_000, 1500);
+        await railButton('Sources').click();
+        const box = page.getByLabel(/Search for \(one phrase per line/);
+        await box.waitFor({ timeout: 20_000 });
+        await page.locator('[data-card-id]').filter({ has: box }).getByRole('button', { name: 'Search', exact: true }).click();
+        const searched = await waitFor('the search', async () =>
+          (await rowsOf('explanationCards')).find((row) => !had.has(row.id) && row.kind === 'sources' && row.status !== 'loading' && row.status !== 'draft') ?? null, 5 * 60_000, 1500);
+        if (searched.quotes?.length > 0) {
+          await page.locator(`[data-card-id="${searched.id}"]`).getByRole('button', { name: /^Explain/ }).click();
+          result.explanation = await waitFor('the explanation', async () => {
+            const row = (await rowsOf('explanationCards')).find((candidate) => candidate.id === searched.id);
+            const latest = row?.explanations?.at(-1);
+            return latest && latest.status !== 'loading' ? row : null;
+          }, 10 * 60_000, 1500);
+        } else {
+          result.explanation = searched;
+        }
       } else if (entry.kind === 'meaning') {
         await railButton('Meaning').click();
         result.sheet = await settledSheet(120_000);

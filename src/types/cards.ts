@@ -1,8 +1,8 @@
-// Cards (translation, note, explanation, sharḥ) and reading marks.
+// Cards (translation, note, sources, explanation, sharḥ) and reading marks.
 // Re-exported by index.ts: outside types/, import them from `types`.
 
 import type { TranslatedSegment } from './entities';
-import type { ExplainPassage, PrintedCitation } from './research';
+import type { ExplainPassage, PrintedCitation, SourceQuote, SourcesExplanation, SourceTotal } from './research';
 import type {
   CloudProviderId,
   ProviderId,
@@ -271,8 +271,74 @@ export interface WebSourceRef {
 }
 
 /**
+ * What the books say about a selection: quotes from the user's own books and
+ * the research profile's library sources, found by search phrases the user
+ * confirms, each sliced from its page and checked (the owner's order "Split
+ * Explain into a free Sources and a paid Explain", 2026-12-02).
+ *
+ * Free: nothing on it is generated except what the user asks for on top — a
+ * quote's English (Gemini Flash-Lite, prose only), suggested search phrases
+ * (the same), and Claude's explanation of the quotes, which is labelled as
+ * Claude's reading, unverified, with its cost.
+ *
+ * Kept in the `explanationCards` store beside the Explain cards made before
+ * it (ResearchCard), so it is backed up and shared with no schema change.
+ * Like an explanation, it hangs beneath the translation card the selection
+ * falls inside and never modifies it.
+ */
+export interface SourcesCard extends CardBase {
+  kind: 'sources';
+  /** The translation card this attaches to, when the selection falls inside one. */
+  parentCardId: string | null;
+  /** The selected text, exactly. */
+  selection: string;
+  /**
+   * The search phrases, one per line: prefilled from the selection
+   * (sourceQuotes.ts `queryFromSelection`), edited by the user, and searched
+   * only when the user confirms. After a search, what was searched.
+   */
+  query: string;
+  /** Set when "Suggest terms" wrote the phrases in the box: the model that wrote them. */
+  termsSuggestedBy?: string;
+  /** 'draft' until the user confirms the search. */
+  status: 'draft' | 'loading' | 'complete' | 'error';
+  /** The research profile the search ran with, by id and by its name then. */
+  profileId?: string;
+  profileName?: string;
+  /** The phrases searched, in order. */
+  terms?: string[];
+  /** Numbered from 1 in the order the pages were opened. */
+  quotes: SourceQuote[];
+  /** Each source's own count of matching pages, where it gives one. */
+  totals?: SourceTotal[];
+  /**
+   * Pages a source returned for the phrases on which no phrase stands word for
+   * word (a source that stems, or ranks pages by meaning): opened, and left
+   * without a quote rather than quoted at a guess.
+   */
+  pagesWithoutQuote?: number;
+  /** What happened at the sources: a rate limit and the handover, a source out of reach. */
+  sourceNotes?: string[];
+  /** "book vol/page" citations in the selection, with the page each resolves to. */
+  printedCitations?: PrintedCitation[];
+  /**
+   * Claude's explanations of the quotes, oldest first. A failed one that kept
+   * a paid reply stays, and a Retry adds another beside it; one that kept
+   * nothing is replaced by its Retry.
+   */
+  explanations?: SourcesExplanation[];
+  /** Why the search itself failed (status 'error'). */
+  error?: string;
+  errorKind?: TranslationErrorKind;
+}
+
+/**
  * An answer to "what does this phrase mean", as distinct from "what does it
  * say" — a research question rather than a translation one.
+ *
+ * Only made before 2026-12-02, when Explain became a button on a Sources
+ * card: a card the user already has is kept, shown as it was, and can be
+ * deleted, but is no longer made or retried (README, "Sources and Explain").
  *
  * It never modifies the translation card it hangs from. It renders beneath it,
  * visually distinct, collapsible, and independently deletable.
@@ -350,4 +416,7 @@ export interface SharhCard extends CardBase {
   truncated: boolean;
 }
 
-export type Card = TranslationCard | NoteCard | ExplanationCard | SharhCard;
+/** What the `explanationCards` store holds: Sources cards, and the Explain cards made before them. */
+export type ResearchCard = SourcesCard | ExplanationCard;
+
+export type Card = TranslationCard | NoteCard | SourcesCard | ExplanationCard | SharhCard;

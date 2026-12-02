@@ -12,7 +12,7 @@ README sections "Selection actions", "The page scrolls, not a box inside it",
 ## How the reader works (verify against the code before relying on it)
 
 - `ui/reader/ReaderScreen.tsx` owns the state its parts share and the domain
-  hooks over it (`useTranslator`, `useMarks`, `useExplanations`, `useSharh`,
+  hooks over it (`useTranslator`, `useMarks`, `useSources`, `useSharh`,
   `useBatchTranslate`), and lays out the columns. Since restructure Phase 5
   it composes hooks (`useWordLookup`, `useReadingPosition`,
   `useReaderNavigation`, `usePanelControls`, `useHeaderHeight`) and parts

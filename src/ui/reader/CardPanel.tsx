@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Block, Card, ExplanationCard, ProviderId, TranslationCard } from '../../types';
+import type { Block, Card, ProviderId, SourcesCard, TranslationCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import { useReadOnly } from '../../app/readOnly';
 import { toArabicNumerals } from '../../lib/arabic';
 import { TranslationCardView } from './TranslationCardView';
 import { NoteCardView } from './NoteCardView';
 import { ExplanationCardView } from './ExplanationCardView';
+import { SourcesCardView, type SourcesCardActions } from './SourcesCardView';
 import { SharhCardView } from './SharhCardView';
 import {
   blockOrderIndex,
@@ -55,10 +56,10 @@ export function CardPanel({
   onEditNote,
   onAddGlossaryTerm,
   onPickHadith,
+  sourcesActions,
+  sourcesStages,
   quick,
   cardShown = 0,
-  onRetryExplanation,
-  explanationStages,
 }: {
   /**
    * Translation cards and note cards together. The panel sorts, scopes and
@@ -94,6 +95,10 @@ export function CardPanel({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
+  /** A Sources card's controls (useSources); absent in a shared, read-only view. */
+  sourcesActions?: (card: SourcesCard) => SourcesCardActions;
+  /** What a Sources card is doing ("Searching the library…"), by card id. */
+  sourcesStages?: Record<string, string>;
   /**
    * Lecture mode's quick translations, for the Quick tab. Absent where the
    * tab is not offered: a shared chapter, and a book with no quick rows read
@@ -105,10 +110,6 @@ export function CardPanel({
    * (ReaderScreen): the Quick tab is left for the cards on each.
    */
   cardShown?: number;
-  /** Run a failed explanation again (useExplanations `retry`). */
-  onRetryExplanation?: (card: ExplanationCard) => void;
-  /** What an explanation in progress is doing, by card id. */
-  explanationStages?: Record<string, string>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
@@ -223,14 +224,22 @@ export function CardPanel({
               data-card-id={card.id}
               className={state === 'out' ? 'card-leaving' : 'card-entering'}
             >
-              {card.kind === 'explanation' ? (
+              {card.kind === 'sources' ? (
+                <SourcesCardView
+                  card={card}
+                  isActive={card.id === activeCardId}
+                  stage={sourcesStages?.[card.id]}
+                  actions={sourcesActions?.(card)}
+                  onFocus={() => onFocusCard(card)}
+                  onToggleCollapse={() => onToggleCollapse(card)}
+                  onDelete={() => onDelete(card)}
+                />
+              ) : card.kind === 'explanation' ? (
                 <ExplanationCardView
                   card={card}
                   isActive={card.id === activeCardId}
-                  stage={explanationStages?.[card.id]}
                   onFocus={() => onFocusCard(card)}
                   onToggleCollapse={() => onToggleCollapse(card)}
-                  onRetry={onRetryExplanation ? () => onRetryExplanation(card) : undefined}
                   onDelete={() => onDelete(card)}
                 />
               ) : card.kind === 'sharh' ? (
@@ -289,8 +298,9 @@ export function CardPanel({
 }
 
 /**
- * Pull each explanation up to sit directly beneath the translation it hangs
- * from, rather than wherever its own anchor happens to sort.
+ * Pull each Sources card and explanation up to sit directly beneath the
+ * translation it hangs from, rather than wherever its own anchor happens to
+ * sort.
  */
 function attachExplanations(sorted: Card[]): Card[] {
   const parents = new Set(sorted.map((card) => card.id));
@@ -298,7 +308,7 @@ function attachExplanations(sorted: Card[]): Card[] {
   const standalone: Card[] = [];
 
   for (const card of sorted) {
-    if (card.kind === 'explanation' && card.parentCardId && parents.has(card.parentCardId)) {
+    if ((card.kind === 'explanation' || card.kind === 'sources') && card.parentCardId && parents.has(card.parentCardId)) {
       const list = attached.get(card.parentCardId) ?? [];
       list.push(card);
       attached.set(card.parentCardId, list);

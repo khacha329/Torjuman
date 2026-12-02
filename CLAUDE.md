@@ -99,7 +99,7 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 | `torjuman-planner` | Turning a feature request into a written plan in `docs/plans/` — files, extension points, risks, checks, questions for the owner. Read-only on code. |
 | `torjuman-reviewer` | Adversarial review of a commit or PR against these rules and the plan. Read-only. Fixed verdict format. Run on every commit before the next step. |
 | `torjuman-verifier` | Running the gates (typecheck, build, Playwright, layers) and reporting exact results, so long output stays out of the main context. Changes nothing. |
-| `torjuman-llm` | Anything touching providers, models, prompts, schemas, cache keys, Explain/gloss, offline translation. |
+| `torjuman-llm` | Anything touching providers, models, prompts, schemas, cache keys, Sources/Explain/gloss, offline translation. |
 | `torjuman-reader` | Anything touching the reader: scrolling, virtualization, selection, the card panel, layout modes, popovers, marks. |
 | `torjuman-storage` | IndexedDB schema and migrations, the storage adapters, backups, book/tablet transfer, the relay, shares. |
 
@@ -135,9 +135,9 @@ src/
   retrieval/           quran.com, sunnah.com, dorar.net, sharḥ, enrichment
   qul/                 Qurʾān Universal Library resources (seed, read, compile)
   translation/         provider contract, models, profiles, prompt, schema,
-                       parsing, Explain, gloss, tashkil (Lecture mode's machine
-                       vowelling); anthropic (the one SDK client, error
-                       mappings), gemini (the one POST)
+                       parsing, Explain, Sources' Gemini calls, gloss, tashkil
+                       (Lecture mode's machine vowelling); anthropic (the one
+                       SDK client, error mappings), gemini (the one POST)
     providers/         AnthropicProvider, GeminiProvider, the registry
     offline/           on-device model (transformers.js)
   library/             per-book transfer, whole-tablet transfer, relay, share target,

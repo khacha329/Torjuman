@@ -1,10 +1,10 @@
 import type { Book } from '../../types';
 import { letterFold, parseArabicNumber } from '../../lib/arabic';
 
-// "book vol/page" citations in the text a user asks Explain about.
+// "book vol/page" citations in the text a user looks up Sources for.
 //
 // A sharḥ cites another work by its printed volume and page: «فتح الباري
-// (١/ ٩)», «انظر: شرح النووي على مسلم ١٣/ ٥٣». Explain resolves such a
+// (١/ ٩)», «انظر: شرح النووي على مسلم ١٣/ ٥٣». A Sources search resolves such a
 // citation to the page it names, opens it, and offers it on the card, so
 // the user can check the cited place rather than trust the citation (the
 // spike's own second test citation turned out wrong: that page was about

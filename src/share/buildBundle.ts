@@ -1,7 +1,8 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, HadithRecord, StoredNarratorProfile, TocNode } from '../types';
+import type { Block, HadithRecord, SourcesCard, StoredNarratorProfile, TocNode } from '../types';
 import { SHARE_VERSION, type ShareBundle } from './bundle';
 import { generateShareId } from './shareLink';
+import { settleInterrupted } from '../retrieval/library/sourceQuotes';
 
 // Assembling a shared chapter out of the reader's own library.
 //
@@ -108,6 +109,23 @@ function withoutTelemetry<T extends { costUsd?: number | null; usage?: unknown; 
   return rest as T;
 }
 
+/**
+ * A Sources card's paid parts carry their own cost, usage and raw reply: each
+ * explanation, and each quote's translation. Stripped as a card's are, for
+ * the same reason. A draft (a search not yet run) is shared as it is: its
+ * phrases and no quotes. A card stored mid-request is shared settled
+ * (`settleInterrupted`), so a visitor never sees a spinner that cannot end.
+ */
+export function sourcesWithoutTelemetry(card: SourcesCard): SourcesCard {
+  return {
+    ...card,
+    quotes: card.quotes.map((quote) =>
+      quote.translation ? { ...quote, translation: withoutTelemetry(quote.translation) } : quote,
+    ),
+    ...(card.explanations ? { explanations: card.explanations.map(withoutTelemetry) } : {}),
+  };
+}
+
 export interface BuildOptions {
   bookId: string;
   range: ShareRange;
@@ -155,7 +173,7 @@ export async function buildBundle(
   const entities = allEntities.filter((entity) => both(entity.startBlockId, entity.endBlockId));
   const explanations = allExplanations
     .filter((card) => both(card.startBlockId, card.endBlockId))
-    .map(withoutTelemetry);
+    .map((card) => (card.kind === 'sources' ? sourcesWithoutTelemetry(settleInterrupted(card)) : withoutTelemetry(card)));
   const sharh = allSharh.filter((card) => both(card.startBlockId, card.endBlockId));
 
   // Only the pages the range actually sits on. The header's ج/ص and

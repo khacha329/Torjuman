@@ -8,7 +8,7 @@ import { Button, Spinner, SettingsSection } from '../kit';
 // Consulted works live here rather than in the reading library. Two kinds, and
 // the difference matters at lookup time: a dictionary is keyed by root and
 // answers "what does this word mean", while a reference work — Fatḥ al-Bārī,
-// an-Nawawī's sharḥ — is searched by passage and is what Explain cites.
+// an-Nawawī's sharḥ — is searched by passage and is what a Sources card quotes.
 
 export function ReferenceWorks() {
   const { storage } = useApp();
@@ -74,7 +74,7 @@ export function ReferenceWorks() {
     <SettingsSection>
       <h2 className="text-base font-semibold">Reference works</h2>
       <p className="mt-0.5 mb-4 text-sm text-muted">
-        Dictionaries for looking words up, and commentaries for Explain to cite. Both are
+        Dictionaries for looking words up, and commentaries for Sources to quote. Both are
         entirely local — no model call and no network — so they work with the tablet
         offline.
       </p>

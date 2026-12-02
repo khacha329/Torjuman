@@ -27,13 +27,13 @@ import {
 // What is deliberately not used:
 //
 // - The `instructions` its initialize returns (4 KB of Arabic answer-writing
-//   guidance for an LLM client) and the `notice` on every search. Explain
-//   gives its own model only page text, under its own rules: quote only
-//   opened pages, a footnote is the editor's. DECISIONS, "Explain via library
+//   guidance for an LLM client) and the `notice` on every search. A Sources
+//   card quotes only page text, under the app's own rules: quote only opened
+//   pages, a footnote is the editor's; Explain gives Claude only those quotes. DECISIONS, "Explain via library
 //   sources".
 // - Search previews and `evidence.sources` as quotable text. Shamela's own
 //   terms call previews "not citable" until the page is opened, and the order
-//   is that Explain opens every page it might quote from. Searches here return
+//   is that every page quoted is opened first. Searches here return
 //   locations; `openPages` returns text.
 // - Any quote check: v8.1.0 has none, and its scoped search returns ranked
 //   pages even for an invented sentence (spike, "Quote check"), so a
@@ -361,7 +361,7 @@ export class ShamelaMcpSource implements LibrarySource {
   }
 
   /**
-   * The MCP handshake, once per source instance (one Explain): initialize,
+   * The MCP handshake, once per source instance (one search): initialize,
    * then the initialized notification. The server is stateless today (no
    * session id was ever issued), but a client that skips the handshake would
    * depend on that.
@@ -380,7 +380,7 @@ export class ShamelaMcpSource implements LibrarySource {
         }
         await this.post({ jsonrpc: '2.0', method: 'notifications/initialized' }, true);
       })();
-      // A failed handshake is not cached: the next Explain tries again.
+      // A failed handshake is not cached: the next search tries again.
       this.session.catch(() => {
         this.session = null;
       });

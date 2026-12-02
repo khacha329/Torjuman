@@ -8,7 +8,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   SharhCard,
   GlossaryEntry,
   Mark,
@@ -107,9 +107,13 @@ export interface Schema extends DBSchema {
     value: TranslationCard;
     indexes: { byBook: string; byCacheKey: string };
   };
+  // Sources cards and the Explain cards made before them (ResearchCard): a
+  // Sources card is a new kind, not a new store, so no version bump (the
+  // owner's order of 2026-12-02: "Reuse the cards store if you can"). Its rows
+  // are keyed and indexed exactly as an explanation's.
   explanationCards: {
     key: string;
-    value: ExplanationCard;
+    value: ResearchCard;
     indexes: { byBook: string };
   };
   // Indexed by the book being READ, not the commentary quoted: a card is

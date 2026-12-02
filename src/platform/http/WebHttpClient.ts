@@ -24,7 +24,7 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
   // dorar.net answers with JSONP rather than CORS headers, and 403s anything
   // that does not look like a browser. Proxy-only.
   ['https://dorar.net', '/dorar', true],
-  // Shamela's hosted MCP server, for Explain (retrieval/library/shamelaMcp.ts).
+  // Shamela's hosted MCP server, for Sources (retrieval/library/shamelaMcp.ts).
   // Proxy-only, and not for CORS alone: it answers any request that carries an
   // Origin header with 403 "Invalid Origin header" (MCP's DNS-rebinding guard,
   // measured by the source spike on the preflight and the POST alike), and a
@@ -33,10 +33,10 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
   // never claims it here; vite.config.ts lists '/shamela-mcp' before
   // '/shamela' for the same reason, since its proxy matches by prefix.
   ['https://mcp.shamela.ws', '/shamela-mcp', true],
-  // turath.io's search API, for Explain (retrieval/library/turath.ts).
+  // turath.io's search API, for Sources (retrieval/library/turath.ts).
   // Proxy-only: it sends CORS headers to https://app.turath.io alone
   // (measured by the source spike), so a browser elsewhere cannot read it.
-  // Its book files on files.turath.io are open to any origin, but Explain
+  // Its book files on files.turath.io are open to any origin, but Sources
   // does not use them.
   ['https://api.turath.io', '/turath-api', true],
 ];

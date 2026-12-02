@@ -7,7 +7,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   GlossaryEntry,
   HadithConfirmation,
   HadithRecord,
@@ -268,7 +268,7 @@ export class ShareStorageAdapter implements StorageAdapter {
   putCard = ignored;
   deleteCard = ignored;
 
-  async listExplanationCards(bookId: string): Promise<ExplanationCard[]> {
+  async listExplanationCards(bookId: string): Promise<ResearchCard[]> {
     return bookId === this.book.id ? this.bundle.explanations : [];
   }
 

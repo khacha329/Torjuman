@@ -68,7 +68,8 @@ const COUNTED: [field: keyof WorkBundle, one: string, many: string][] = [
   // so the export names them, beside the cards they are kept apart from. The
   // restore's "Restored N card(s)" leaves them out; they are not cards.
   ['quickTranslations', 'quick translation', 'quick translations'],
-  ['explanationCards', 'explanation', 'explanations'],
+  // Sources cards, and the Explain cards made before them: one store.
+  ['explanationCards', 'sources or explanation card', 'sources and explanation cards'],
   ['sharhCards', 'commentary card', 'commentary cards'],
   ['marks', 'mark or note', 'marks and notes'],
   ['glossary', 'glossary entry', 'glossary entries'],

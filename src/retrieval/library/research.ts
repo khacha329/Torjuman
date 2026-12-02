@@ -1,4 +1,4 @@
-import type { LibrarySourceId, PrintedCitation, ResearchProfile } from '../../types';
+import type { LibrarySourceId, PrintedCitation, ResearchProfile, SourceTotal } from '../../types';
 import {
   LibrarySourceError,
   type LibrarySource,
@@ -10,7 +10,7 @@ import { mergeHits, pageKey } from './merge';
 import type { FoundCitation } from './printedCitation';
 import { quoteWords, wordsWithin } from './quoteCheck';
 
-// Gathering the pages an Explain may quote from: the sources a research
+// Gathering the pages a Sources card quotes from: the sources a research
 // profile names, in its order, searched, merged and opened.
 //
 // Nothing here reaches a model, and nothing here names a source: it walks
@@ -31,10 +31,10 @@ import { quoteWords, wordsWithin } from './quoteCheck';
 //
 // Rate limits (the owner's order, 2026-12-01): a source that says it is
 // limiting requests is retried once, after the wait it asks for, and if it
-// limits again it is left for the rest of this Explain and the next source
+// limits again it is left for the rest of this search and the next source
 // carries on, with a note on the card saying so. A limit is never worked
 // around: no second retry, no other route to the same service. "Once" is per
-// source and per Explain, not per call: a source limited on its search, then
+// source and per search, not per call: a source limited on its search, then
 // again on opening pages, is not retried the second time. A source that asks
 // for a longer wait than MAX_RETRY_WAIT_MS is not retried at all, since
 // retrying sooner than it asked would be working around the limit (both
@@ -57,7 +57,7 @@ const QUOTED_PHRASE_MIN_WORDS = 3;
 export interface GatherOptions {
   profile: ResearchProfile;
   sources: ReadonlyMap<LibrarySourceId, LibrarySource>;
-  /** The model's Arabic search terms. */
+  /** The search phrases, as the user confirmed them (sourceQuotes.ts `termsFromQuery`). */
   terms: string[];
   /** The selected book's author, for a same-author profile; null when unknown. */
   author: string | null;
@@ -76,7 +76,7 @@ export interface GatherOptions {
   citations: FoundCitation[];
   /**
    * The pages the selection is on, by `pageKey`. Another source's copy of one
-   * is never opened: it would hand the model the selected passage as evidence
+   * is never opened: it would quote the selected passage back as evidence
    * about itself. The reader's own copy (a ref with `localBookId`) may be,
    * since OwnBooksSource builds it without the selected blocks.
    */
@@ -91,6 +91,12 @@ export interface GatherOutcome {
   citations: PrintedCitation[];
   /** For the card: a rate limit and the handover, a source out of reach, a search that found nothing. */
   notes: string[];
+  /**
+   * Each searched source's own count of the pages a phrase matched, where it
+   * gives one (turath.io), the largest it gave under any scope. The card shows
+   * them as the total beside the quotes it took.
+   */
+  totals: SourceTotal[];
 }
 
 const defaultWait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -112,7 +118,7 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
     : online;
   let nextOnline = 0;
   const order = listed.map((id) => (sources.get(id)!.local ? id : onlineOrder[nextOnline++]));
-  /** Sources that limited twice or failed: not asked again in this Explain. */
+  /** Sources that limited twice or failed: not asked again in this search. */
   const dropped = new Set<LibrarySourceId>();
   /** Sources whose one retry is spent. */
   const retried = new Set<LibrarySourceId>();
@@ -163,7 +169,7 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
           notes.push(
             retried.has(source.id)
               ? `${capital(source.label)} ${again} while ${what}; its one retry was already used, so ${handover(nextAfter(source.id))}.`
-              : `${capital(source.label)} ${trouble} while ${what} and asked to wait ${seconds} s, longer than Explain waits; not retried, so ${handover(nextAfter(source.id))}.`,
+              : `${capital(source.label)} ${trouble} while ${what} and asked to wait ${seconds} s, longer than Sources waits; not retried, so ${handover(nextAfter(source.id))}.`,
           );
           return null;
         }
@@ -244,6 +250,7 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
     return words.length >= QUOTED_PHRASE_MIN_WORDS && wordsWithin(words, selectionWords);
   });
 
+  const totals: SourceTotal[] = [];
   /** The sources actually searched, in the order they were, for the note when nothing was found. */
   const searched: LibrarySourceId[] = [];
 
@@ -273,6 +280,11 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
       counts.push(...(result.counts ?? []));
     }
     found.set(id, hits);
+    for (const entry of counts) {
+      const known = totals.find((total) => total.sourceId === id && total.term === entry.term);
+      if (!known) totals.push({ sourceId: id, term: entry.term, count: entry.count });
+      else known.count = Math.max(known.count, entry.count);
+    }
     if (source.local) return false;
     if (dropped.has(id)) return true;
 
@@ -334,7 +346,7 @@ export async function gatherSources(options: GatherOptions): Promise<GatherOutco
   if (pages.length === 0 && notes.length === 0) {
     notes.push(`Nothing was found in ${searched.map((id) => sources.get(id)!.label).join(' or ')} for these search terms.`);
   }
-  return { pages, citations, notes };
+  return { pages, citations, notes, totals };
 }
 
 function asSourceError(source: LibrarySource, error: unknown): LibrarySourceError {

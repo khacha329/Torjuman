@@ -1,15 +1,20 @@
 import { BidiText } from '../../components/BidiText';
 import { toArabicNumerals } from '../../lib/arabic';
-import type { ExplanationCard, ExplainPassage, TranslatedSegment } from '../../types';
+import type { ExplanationCard, ExplainPassage } from '../../types';
 import { Spinner } from '../kit';
 import { useReadOnly } from '../../app/readOnly';
+import { RefLine, SegmentEnglish, SOURCE_NAMES } from './sourceRefView';
 
 // An answer to "what does this phrase mean as a concept", attached beneath the
 // translation it hangs from.
 //
 // It never modifies that translation. Deleting it leaves the parent untouched.
 //
-// What a card made since Explain moved to library sources shows: the
+// Made only before 2026-12-02, when Explain became a button on a Sources card
+// (SourcesCardView): a card the user has is shown as it was and can be
+// deleted, but is not made or run again, so it has no Retry.
+//
+// What a card made after Explain moved to library sources shows: the
 // explanation, then each passage it rests on — the Arabic as the page has it,
 // its reference from the source's own fields, a footnote labelled as the
 // editor's, and its English segment by segment (a verse's from the muṣḥaf, a
@@ -24,7 +29,6 @@ export function ExplanationCardView({
   stage,
   onFocus,
   onToggleCollapse,
-  onRetry,
   onDelete,
 }: {
   card: ExplanationCard;
@@ -33,8 +37,6 @@ export function ExplanationCardView({
   stage?: string;
   onFocus: () => void;
   onToggleCollapse: () => void;
-  /** Absent in a shared, read-only view. */
-  onRetry?: () => void;
   onDelete: () => void;
 }) {
   const readOnly = useReadOnly();
@@ -105,17 +107,6 @@ export function ExplanationCardView({
           <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] text-red-900">
             {card.error}
           </p>
-          {onRetry && (
-            <button
-              onClick={(event) => {
-                event.stopPropagation();
-                onRetry();
-              }}
-              className="rounded-md border border-rule px-2 py-1 text-[12px] hover:bg-rule"
-            >
-              Retry
-            </button>
-          )}
         </div>
       )}
       {/* Paid output from before the failure (FOUND_ISSUES 54): the search
@@ -310,53 +301,11 @@ function missingNumbers(card: ExplanationCard): number[] {
   return missing;
 }
 
-/** «ج١ ص٣٥». */
-function place(volume: number | null, printPage: number | null): string {
-  return [volume !== null ? `ج${toArabicNumerals(volume)}` : '', printPage !== null ? `ص${toArabicNumerals(printPage)}` : '']
-    .filter(Boolean)
-    .join(' ');
-}
-
-const SOURCE_NAMES: Record<ExplainPassage['ref']['sourceId'], string> = {
-  'own-books': 'your library',
-  // Credited as where the passage came from; its link is still shamela.ws,
-  // since turath numbers books and pages as Shamela does.
-  turath: 'turath.io',
-  'shamela-mcp': 'Shamela',
-};
-
 function PassageView({ number, passage }: { number: number; passage: ExplainPassage }) {
-  const { ref } = passage;
   const footnote = passage.speaker === 'editor';
   return (
     <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-amber-200 bg-amber-50/40' : 'border-rule bg-parchment'}`}>
-      <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[10px] text-muted">
-        <span className="font-medium text-ink">[{number}]</span>
-        <span className="arabic" dir="rtl">
-          {ref.bookTitle}
-        </span>
-        <span className="arabic" dir="rtl">
-          {place(ref.volume, ref.printPage)}
-        </span>
-        {footnote ? (
-          <span className="rounded-full bg-amber-100 px-1.5 text-amber-900">footnote — the editor’s or a commentator’s, not the author’s</span>
-        ) : (
-          ref.author && (
-            <span className="arabic" dir="rtl">
-              {ref.author}
-            </span>
-          )
-        )}
-        <a
-          href={ref.url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(event) => event.stopPropagation()}
-          className="ml-auto text-accent underline"
-        >
-          {SOURCE_NAMES[ref.sourceId]} · page {ref.pageId}
-        </a>
-      </div>
+      <RefLine number={number} refOf={passage.ref} footnote={footnote} />
       <p
         dir="rtl"
         lang="ar"
@@ -379,37 +328,5 @@ function PassageView({ number, passage }: { number: number; passage: ExplainPass
         </p>
       )}
     </li>
-  );
-}
-
-/** One segment's English, with where it came from: scripture is never the model's. */
-function SegmentEnglish({ segment }: { segment: TranslatedSegment }) {
-  if (segment.type === 'prose') {
-    if (segment.english === '') return null;
-    return (
-      <p dir="ltr" className="ltr-isolate text-[12px] leading-relaxed">
-        <BidiText>{segment.english}</BidiText>
-        {segment.source === 'model' && <span className="ml-1 text-[10px] text-muted">(model)</span>}
-      </p>
-    );
-  }
-  return (
-    <div className="rounded border border-verse/20 bg-verse/5 px-1.5 py-1 text-[12px]">
-      {segment.english !== '' ? (
-        <p dir="ltr" className="ltr-isolate leading-relaxed">
-          <BidiText>{segment.english}</BidiText>
-          {segment.reference && <span className="ml-1 text-[10px] text-muted">({segment.reference})</span>}
-        </p>
-      ) : (
-        <p className="text-[11px] text-muted">
-          <span className="arabic" dir="rtl">
-            {segment.arabic}
-          </span>
-          {' — '}
-          {segment.note ?? 'Translation unavailable.'}
-        </p>
-      )}
-      {segment.english !== '' && segment.note && <p className="text-[10px] text-muted">{segment.note}</p>}
-    </div>
   );
 }

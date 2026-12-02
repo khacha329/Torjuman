@@ -1,13 +1,15 @@
-// Explain's library sources, the passages it quotes, and research profiles.
+// The library sources, the quotes a Sources card holds, the passages an older
+// Explain card quoted, and research profiles.
 // Re-exported by index.ts: outside types/, import them from `types`.
 //
-// Explain answers from books, not from the web: the user's own imported books
+// Sources answers from books, not from the web: the user's own imported books
 // first, then the outside library sources a research profile names
 // (retrieval/library/). Everything a card cites is a SourceRef, and every
 // field of one comes from a source's own response — a book's record, a page's
-// citation — never from a model. See README "Explain".
+// citation — never from a model. See README "Sources and Explain".
 
 import type { TranslatedSegment } from './entities';
+import type { TranslationErrorKind, TranslationUsage } from './translation';
 
 /**
  * A library Explain can search and open pages in.
@@ -91,6 +93,84 @@ export interface ExplainPassage {
    * page turath sent, so Explain does not call it and nothing sets this today.
    */
   sourceCheck?: { sourceId: LibrarySourceId; verdict: 'found' | 'not-found' | 'unknown' };
+}
+
+/**
+ * One quote on a Sources card: the sentence or sentences around a search
+ * phrase's words on a page a source returned, sliced by the app and checked
+ * word for word against that page (retrieval/library/sourceQuotes.ts). No
+ * model chooses it, writes it or references it.
+ */
+export interface SourceQuote {
+  /**
+   * Its number on the card, from 1, fixed when the card is made: what an
+   * explanation's [n] cites.
+   */
+  number: number;
+  ref: SourceRef;
+  /** Verbatim from the fetched page. */
+  arabic: string;
+  /** A footnote is the editor's or a commentator's, never the book's author's. */
+  speaker: 'author' | 'editor';
+  /** The search phrase whose words the quote holds. */
+  term: string;
+  /** Its English, made only when asked for ("Translate"). */
+  translation?: QuoteTranslation;
+}
+
+/**
+ * A quote's English, on demand (translation/sources.ts `translateQuote`).
+ *
+ * `segmentSelection` cuts the quote first (offline/passageCut.ts), so a verse
+ * carries the bundled muṣḥaf's English, a ḥadīth the imported collection's
+ * verified English when the text search recognises it whole, else its Arabic
+ * with the ḥadīth it is from named in English, or "unidentified ḥadīth". Only
+ * the prose between them reaches the model (Gemini Flash-Lite).
+ */
+export interface QuoteTranslation {
+  status: 'loading' | 'complete' | 'error';
+  segments: TranslatedSegment[];
+  /** The model the prose went to; '' when the quote had no prose, so nothing was asked. */
+  model: string;
+  usage?: TranslationUsage;
+  /** Null: Gemini's free tier is counted in requests, and models.ts has no price for it. */
+  costUsd?: number | null;
+  /** A reply that could not be used whole, kept (FOUND_ISSUES 54). */
+  rawResponse?: string;
+  error?: string;
+  errorKind?: TranslationErrorKind;
+}
+
+/** A source's own count of the pages a search phrase matched (turath.io gives one). */
+export interface SourceTotal {
+  sourceId: LibrarySourceId;
+  term: string;
+  count: number;
+}
+
+/**
+ * Claude's reading of a Sources card's quotes, made only when the user asks
+ * (translation/explain.ts). Labelled on the card as Claude's and unverified:
+ * it is the one generated text a Sources card holds. It cites the card's
+ * quotes as [n] and cannot add any: a [n] that names no quote on the card is
+ * removed and counted in `removedCitations`.
+ */
+export interface SourcesExplanation {
+  id: string;
+  createdAt: number;
+  status: 'loading' | 'complete' | 'error';
+  /** The explanation, its [n] markers limited to the card's quotes. */
+  text: string;
+  providerId: 'anthropic';
+  model: string;
+  /** The [n] markers removed because no quote on the card had that number. */
+  removedCitations?: number;
+  usage?: TranslationUsage;
+  costUsd?: number | null;
+  /** The reply as it came, kept when it failed or could not be read (FOUND_ISSUES 54). */
+  rawResponse?: string;
+  error?: string;
+  errorKind?: TranslationErrorKind;
 }
 
 /**

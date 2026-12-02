@@ -21,7 +21,7 @@ import type { LibrarySourceId, ResearchProfile } from '../../types';
 // already saved keep their own source lists: turath is offered there as
 // "(not used)" until it is ticked.
 
-/** Every source Explain can consult, in the order a new profile lists them. */
+/** Every source a Sources search can consult, in the order a new profile lists them. */
 export const LIBRARY_SOURCE_IDS: readonly LibrarySourceId[] = ['own-books', 'turath', 'shamela-mcp'];
 
 export const LIBRARY_SOURCE_LABELS: Readonly<Record<LibrarySourceId, string>> = {
@@ -85,9 +85,9 @@ export const SEEDED_RESEARCH_PROFILES: readonly ResearchProfile[] = [
 export const DEFAULT_RESEARCH_PROFILE_ID = SEEDED_RESEARCH_PROFILES[0].id;
 
 /**
- * The profile Explain runs with: the active one, else the first saved, else
- * the first seed. Never undefined, so a deleted active profile cannot stop
- * Explain.
+ * The profile a Sources card searches with (and its explanation reads the
+ * focus and answer shape of): the active one, else the first saved, else the
+ * first seed. Never undefined, so a deleted active profile cannot stop it.
  */
 export function activeResearchProfile(profiles: readonly ResearchProfile[] | undefined, activeId: string | undefined): ResearchProfile {
   const list = profiles && profiles.length > 0 ? profiles : SEEDED_RESEARCH_PROFILES;

@@ -1,15 +1,15 @@
 import type { LibrarySourceId, SourceRef } from '../../types';
 
-// The one shape every library Explain consults has to fit.
+// The one shape every library a Sources card consults has to fit.
 //
-// Explain walks a research profile's list of source ids, looks each up in the
-// table it is handed, and talks only to this interface: it searches, opens the
-// pages it might quote from, and resolves a printed page where a source can.
-// Nothing in translation/explain.ts or retrieval/library/research.ts names a
-// source. A source is a class (ownBooks.ts, turath.ts, shamelaMcp.ts), its id
-// in `LibrarySourceId`, a label in researchProfiles.ts and on the card
-// (ExplanationCardView's SOURCE_NAMES), and an entry in the table
-// ui/reader/useExplanations.ts builds; Explain itself does not change. What
+// A Sources search walks a research profile's list of source ids, looks each
+// up in the table it is handed, and talks only to this interface: it
+// searches, opens the pages it quotes from, and resolves a printed page where
+// a source can. Nothing in retrieval/library/research.ts or sourceQuotes.ts
+// names a source. A source is a class (ownBooks.ts, turath.ts, shamelaMcp.ts),
+// its id in `LibrarySourceId`, a label in researchProfiles.ts and on the card
+// (sourceRefView.tsx's SOURCE_NAMES), and an entry in the table
+// ui/reader/useSources.ts builds; the search itself does not change. What
 // research.ts needs to know about a source to order it, it reads from
 // `local` and `suitedTo` below.
 //
@@ -19,9 +19,9 @@ import type { LibrarySourceId, SourceRef } from '../../types';
 // against a limit it does not publish; and a search takes several terms at
 // once, since Shamela's library-wide search does too.
 
-/** What Explain asks a source to find. */
+/** What a Sources search asks a source to find. */
 export interface SearchQuery {
-  /** Arabic search terms, as the model wrote them. */
+  /** Arabic search phrases, as the user confirmed them. */
   terms: string[];
   /** Strict: only these books (Shamela ids). */
   bookIds?: number[];
@@ -44,10 +44,10 @@ export interface SearchQuery {
   limit: number;
 }
 
-/** A page a search found. Its snippet is never quoted: Explain quotes only opened pages. */
+/** A page a search found. Its snippet is never quoted: a Sources card quotes only opened pages. */
 export interface SearchHit {
   ref: SourceRef;
-  /** For ranking and the model's orientation only. */
+  /** For ranking only. */
   snippet: string;
   /**
    * The search term that found it, from a source that searches one term per

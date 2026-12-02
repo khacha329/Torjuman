@@ -12,7 +12,7 @@ import { percentOf } from '../lib/format';
 const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
   ['reading', 'Reading — appears in the library'],
   ['dictionary', 'Dictionary — word lookup by root'],
-  ['reference', 'Reference work — searched by Explain'],
+  ['reference', 'Reference work — searched by Sources'],
 ];
 
 type Stage =
@@ -229,7 +229,7 @@ function PreviewCard({
 
       {/* The same pipeline, three roles afterwards. A dictionary is looked up
           by root; a reference work — Fatḥ al-Bārī, an-Nawawī's sharḥ — is
-          searched by Explain rather than read through; a reading book is read. */}
+          searched by Sources rather than read through; a reading book is read. */}
       <div className="mb-5 rounded-md border border-rule p-3">
         <p className="mb-2 text-sm font-medium">What is this book for?</p>
         <div className="flex flex-wrap gap-2">
@@ -256,7 +256,7 @@ function PreviewCard({
         {preview.role === 'reference' && (
           <p className="mt-2 text-xs text-muted">
             It will not appear in the library. Its passages become search targets for
-            Explain, cited to their own ج/ص — a local source, and a better one than
+            Sources, quoted with their own ج/ص — a local source, and a better one than
             anything from the web.
           </p>
         )}
