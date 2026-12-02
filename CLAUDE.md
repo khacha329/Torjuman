@@ -128,7 +128,9 @@ src/
                        (formatBytes, percentOf), gzip
   components/          BidiText
   shamela/             HTML parsers for shamela.ws pages
-  ingest/              book import + resumable crawler
+  ingest/              book import: the resumable two-stage crawler and its rate
+                       limiter, and the fast import from turath.io (turathBook,
+                       turathImport)
   dictionary/          roots and the root index
   quran/               verse/ḥadīth detection, bundled muṣḥaf index
   biography/           narrator names, rijāl profiles (itqan, taqrīb)

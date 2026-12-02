@@ -111,6 +111,8 @@ export async function fetchBookPreview(
 export async function createBookFromPreview(
   storage: StorageAdapter,
   preview: BookPreview,
+  /** Where the text will come from (`Book.source`); turath.io only for a book not yet in the library. */
+  source: 'shamela' | 'turath' = 'shamela',
 ): Promise<Book> {
   const existing = await storage.getBook(preview.bookId);
 
@@ -133,6 +135,9 @@ export async function createBookFromPreview(
     hadithCollection:
       existing?.hadithCollection ?? hadithCollectionFor(preview.title),
     role: existing?.role ?? preview.role,
+    // A book keeps the source it was first imported from: its cards and
+    // marks are anchored to that text.
+    source: existing?.source ?? source,
   };
   await storage.putBook(book);
 
@@ -223,6 +228,9 @@ export async function reparsePage(
   pageIndex: number,
   tocIndex: TocIndex,
 ): Promise<number> {
+  // A turath book's stored page is turath's text, not Shamela's markup; its
+  // converter (turathBook.ts) is what reads it.
+  if (book.source === 'turath') throw new Error('reparsePage reads Shamela markup; this book was imported from turath.io.');
   const page = await storage.getPage(book.id, pageIndex);
   if (!page) return 0;
 

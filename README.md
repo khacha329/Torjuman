@@ -1954,6 +1954,50 @@ text, ḥadīth number, contents node, spans and anchor compared) and the same
   browser drops it whenever the app is hidden. The import screen says the app
   must stay open: a crawl runs only in the page.
 
+### Fast import from turath.io, for a book not in the library yet
+
+turath.io serves each book as one JSON file (`files.turath.io/books-v3/<id>.json`,
+6.8 MB for 9260), with Shamela's own book and page ids, and the file host is open
+to any origin, so the app fetches it directly — no Worker route. When Add book
+finds that turath has the book (a HEAD request), **Fast import from turath.io**
+is the default button and the Shamela crawl the second; measured on the owner's
+PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
+
+- **One text per book.** `Block.text` is turath's exactly: its honorific
+  ligatures (﵀ ﷺ …), «…» for ((…)), its tanwīn order. So a turath book's
+  selections and translation cache keys differ from a Shamela copy's, and the
+  fast import is **refused, with the reason, for a book already in the
+  library**: its cards and marks are anchored to its Shamela text. The book
+  records where its text came from (`Book.source`, shown on its Library card;
+  absent on older books, which are Shamela's), and Resume continues a turath
+  book from turath, never by crawling its gaps from Shamela. A whole-tablet or
+  per-book transfer carries the field with the book row.
+- **The ligatures are written out only where text is shown and searched.** In
+  the reader each sign stays in the page, drawn at no size, and its words are
+  CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
+  `BlockText.tsx`), so the text content still equals `Block.text` character for
+  character and selection offsets are untouched; Android's fonts lack most of
+  these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
+  with them expanded (`blockSearchText`), contents titles are expanded at
+  import, and search snippets expand them.
+- **Conversion** (`ingest/turathBook.ts`): keys decoded (single diacritics
+  U+064B–U+065F standing for turath's field names), headings → contents, each
+  line → a paragraph, a title `<span>` covering a line → a heading, verses in
+  ﴿﴾ or in parentheses followed by a sūra citation → verse runs, «…» → quoted
+  speech, and the lines after the `_________` rule → `footnote` blocks (a new
+  block type, small and ruled off under the text). Structure detection reads
+  the ligature forms of «رضي الله عنه» and the ṣalāh, as does the narrator
+  finder. Block ids, order and contents nodes are formed exactly as the crawl
+  forms them.
+- **Nothing is written until the whole file is converted.** When turath has no
+  file, cannot be reached, or sends something unreadable, the book is crawled
+  from Shamela instead and the panel says why.
+- **What it loses against the crawl**, measured over all of 9260
+  (`local-data/results/turath-import.md`, `npm run measure:turath-import`):
+  Shamela's bold lead-ins and paragraph anchors, and about 1% of block types
+  (98.8% agree); the same pages, contents and text otherwise, and nearly the
+  same verses and ḥadīth found.
+
 ## The book catalog
 
 First run offers a **Suggested library**: a short list of recommended works with

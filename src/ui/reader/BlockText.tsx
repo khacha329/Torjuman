@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import type { Block, EntityRange, MarkRange } from '../../types';
 import { classesFor, flattenAnnotations } from './annotations';
+import { honorificPieces } from '../../lib/arabic';
 
 // Renders a block's display text with every annotation layer applied.
 //
@@ -41,9 +42,9 @@ export function BlockText({
     const slice = block.text.slice(segment.start, segment.end);
     const classes = classesFor(segment);
 
-    let content: ReactNode = slice;
+    let content: ReactNode = withHonorifics(slice);
     if (segment.highlighted) {
-      content = <mark className="rounded-sm bg-amber-200/70 text-ink">{slice}</mark>;
+      content = <mark className="rounded-sm bg-amber-200/70 text-ink">{withHonorifics(slice)}</mark>;
     }
 
     if (classes === '' && !segment.entity) {
@@ -81,4 +82,25 @@ export function BlockText({
   }
 
   return <>{parts}</>;
+}
+
+/**
+ * A run of text with each honorific ligature (﵀ ﷺ …, in a book imported from
+ * turath.io) shown as its words. The ligature itself stays in the page, drawn
+ * at no size, so the text content is still Block.text exactly; the words are
+ * CSS generated content (`.honorific` in index.css). A Shamela book has none,
+ * and renders exactly as before.
+ */
+function withHonorifics(text: string): ReactNode {
+  const pieces = honorificPieces(text);
+  if (pieces.length === 1 && pieces[0].words === undefined) return text;
+  return pieces.map((piece, index) =>
+    piece.words === undefined ? (
+      <Fragment key={index}>{piece.text}</Fragment>
+    ) : (
+      <span key={index} className="honorific" data-words={piece.words}>
+        <span className="honorific-sign">{piece.text}</span>
+      </span>
+    ),
+  );
 }

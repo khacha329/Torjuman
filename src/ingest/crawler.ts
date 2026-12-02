@@ -4,7 +4,8 @@ import { NO_KEEP_AWAKE, type KeepAwake } from '../platform/wakeLock';
 import { pageUrl } from '../shamela/urls';
 import { regenerateEntities } from '../quran/entityService';
 import { buildRootIndex } from '../dictionary/dictionaryService';
-import { parseDownloadedPage, TocIndex } from './importer';
+import { createBookFromPreview, parseDownloadedPage, TocIndex, type BookPreview } from './importer';
+import { convertTurathBook, downloadTurathBook, turathRefusal, type ConvertedBook } from './turathImport';
 import { RateLimiter, realClock, retryAfterMs, SHAMELA_PACE, type PaceClock, type PaceSettings } from './rateLimiter';
 import type { Block, Book, Page } from '../types';
 
@@ -39,6 +40,8 @@ import type { Block, Book, Page } from '../types';
 // before it writes.
 
 const MAX_ATTEMPTS = 3;
+/** A turath book is written 200 pages at a time: it is all in memory, and fewer transactions is faster. */
+const TURATH_BATCH_PAGES = 200;
 const BATCH_PAGES = 20;
 const BATCH_MS = 5000;
 /** A page request that has not answered by now is given up and counted as a throttle. */
@@ -62,6 +65,22 @@ export interface CrawlProgress {
   allowedRate: number;
   /** Shamela asked us to wait (Retry-After): nothing is requested before this moment. */
   waitingUntil: number | null;
+  /** Where this import's text comes from: the Shamela crawl, or turath.io's whole-book file. */
+  source: 'shamela' | 'turath';
+  /**
+   * What a turath import is doing — fetching the file, turning it into pages
+   * and blocks, writing them, finding verses and ḥadīth at the end — and, for
+   * a Shamela crawl, 'indexing' at its end. Null while crawling.
+   */
+  step: 'downloading' | 'converting' | 'storing' | 'indexing' | null;
+}
+
+/** A fast import refused, with the reason in words; nothing was written. */
+export class TurathRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TurathRefusedError';
+  }
 }
 
 /**
@@ -157,6 +176,22 @@ export class Crawler {
    * 'busy', having done nothing, when another crawl is running.
    */
   async start(bookId: string, options: { onlyPages?: number[] } = {}): Promise<CrawlOutcome> {
+    return this.exclusive(bookId, () => this.crawl(bookId, options));
+  }
+
+  /**
+   * The fast import: the whole book from turath.io's file in one request
+   * (turathImport.ts, turathBook.ts), for a book not in the library yet.
+   * Throws TurathRefusedError, having written nothing, for one that is. When
+   * turath.io has no file for it, or the file cannot be fetched or read, the
+   * book is crawled from Shamela instead, with the reason in the progress.
+   */
+  async startTurath(preview: BookPreview): Promise<CrawlOutcome> {
+    return this.exclusive(preview.bookId, () => this.importTurath(preview));
+  }
+
+  /** One import at a time, whichever kind; the wake lock and the progress follow it. */
+  private async exclusive(bookId: string, work: () => Promise<CrawlOutcome>): Promise<CrawlOutcome> {
     if (this.running) return 'busy';
     // The progress names this book from the first moment, not the previous
     // one: a start that fails in its first reads (an unknown book) must not
@@ -181,10 +216,12 @@ export class Crawler {
       secondsLeft: null,
       allowedRate: this.pace.maxPerSecond,
       waitingUntil: null,
+      source: 'shamela',
+      step: null,
     };
     this.keepAwake.hold();
     try {
-      return await this.crawl(bookId, options);
+      return await work();
     } catch (error) {
       // Anything here can throw — saving the crawl state, the book row, the
       // entities or the root index (a full disk, say) — and `finally` alone
@@ -195,6 +232,7 @@ export class Crawler {
       this.emit({
         status: 'failed',
         lastError: error instanceof Error ? error.message : String(error),
+        step: null,
       });
       throw error;
     } finally {
@@ -215,9 +253,12 @@ export class Crawler {
     return this.start(bookId, { onlyPages: [...state.failedPages] });
   }
 
-  private async crawl(bookId: string, options: { onlyPages?: number[] }): Promise<CrawlOutcome> {
+  private async crawl(bookId: string, options: { onlyPages?: number[]; note?: string }): Promise<CrawlOutcome> {
     const book = await this.storage.getBook(bookId);
     if (!book) throw new Error(`Unknown book ${bookId}`);
+    // A book imported from turath.io is continued from turath.io: its pages
+    // must all be the one text (Book.source).
+    if (book.source === 'turath') return this.turathInto(book, null);
 
     const tocIndex = new TocIndex(await this.storage.listTocNodes(bookId));
     const stored = new Set(await this.storage.listFetchedPageIndices(bookId));
@@ -237,11 +278,13 @@ export class Crawler {
       fetchedPages: stored.size,
       totalPages: book.totalPages,
       failedPages: [...failed],
-      lastError: null,
+      lastError: options.note ?? null,
       pagesPerSecond: null,
       secondsLeft: null,
       allowedRate: limiter.rate,
       waitingUntil: null,
+      source: 'shamela',
+      step: null,
     };
     for (const listener of this.listeners) listener(this.progress);
 
@@ -484,7 +527,7 @@ export class Crawler {
     }
 
     if (complete) {
-      this.emit({ status: 'running', lastError: null });
+      this.emit({ status: 'running', lastError: options.note ?? null, step: 'indexing' });
       const finished = { ...((await this.storage.getBook(bookId)) ?? book), fetchedPages: stored.size };
 
       if (book.role === 'dictionary') {
@@ -501,13 +544,111 @@ export class Crawler {
       }
     }
 
-    this.emit({ status: complete ? 'complete' : 'failed', waitingUntil: null, secondsLeft: complete ? 0 : null });
+    this.emit({ status: complete ? 'complete' : 'failed', waitingUntil: null, secondsLeft: complete ? 0 : null, step: null });
     await this.saveState(bookId, complete ? 'complete' : 'idle', book.totalPages, [...failed]);
     await this.putBookRow(book, {
       fetchedPages: stored.size,
       importStatus: complete ? 'complete' : 'in-progress',
     });
     return complete ? 'complete' : 'failed';
+  }
+
+  // ---- the fast import from turath.io ----------------------------------------
+
+  private async importTurath(preview: BookPreview): Promise<CrawlOutcome> {
+    const refusal = turathRefusal(await this.storage.getBook(preview.bookId));
+    if (refusal) throw new TurathRefusedError(refusal);
+    return this.turathInto(null, preview);
+  }
+
+  /**
+   * Download, convert and store a turath book: a new one from its preview
+   * (falling back to the Shamela crawl when turath cannot supply it), or one
+   * already imported from turath (`existing`), converted again whole and
+   * written over its rows — same ids, same text — when it was paused or
+   * stopped part-way.
+   */
+  private async turathInto(existing: Book | null, preview: BookPreview | null): Promise<CrawlOutcome> {
+    const bookId = existing?.id ?? preview!.bookId;
+    const shamelaId = existing?.shamelaId ?? preview!.shamelaId;
+    this.progress = {
+      bookId,
+      status: 'running',
+      currentPage: 0,
+      fetchedPages: existing?.fetchedPages ?? 0,
+      totalPages: existing?.totalPages ?? preview!.totalPages,
+      failedPages: [],
+      lastError: null,
+      pagesPerSecond: null,
+      secondsLeft: null,
+      allowedRate: this.pace.maxPerSecond,
+      waitingUntil: null,
+      source: 'turath',
+      step: 'downloading',
+    };
+    for (const listener of this.listeners) listener(this.progress);
+
+    const download = await downloadTurathBook(this.http, shamelaId);
+    let converted: ConvertedBook | null = null;
+    let problem = 'problem' in download ? download.problem : '';
+    if ('file' in download) {
+      this.emit({ step: 'converting', totalPages: download.file.pages.length });
+      try {
+        converted = await convertTurathBook(
+          { id: bookId, structureProfile: existing?.structureProfile ?? preview!.structureProfile },
+          download.file,
+          (done) => this.emit({ currentPage: done }),
+        );
+      } catch (error) {
+        problem = `turath.io’s file could not be converted (${error instanceof Error ? error.message : String(error)})`;
+      }
+    }
+
+    if (!converted) {
+      if (existing) throw new Error(`${problem}. The pages already stored are kept.`);
+      // Nothing written yet, so the Shamela crawl takes over cleanly.
+      await createBookFromPreview(this.storage, preview!, 'shamela');
+      return this.crawl(bookId, { note: `${problem}, so the book is being crawled from Shamela instead.` });
+    }
+
+    const book =
+      existing ??
+      (await createBookFromPreview(
+        this.storage,
+        { ...preview!, toc: converted.toc, totalPages: converted.totalPages, volumeStarts: converted.volumeStarts },
+        'turath',
+      ));
+
+    // Written in batches like the crawl's — blocks before pages, then the
+    // crawl state and the book row — so "Read what has arrived" works and a
+    // pause keeps what is in.
+    this.emit({ step: 'storing', currentPage: 0, totalPages: converted.totalPages });
+    let stored = 0;
+    for (let at = 0; at < converted.pages.length; at += TURATH_BATCH_PAGES) {
+      if (this.paused) {
+        await this.saveState(bookId, 'paused', at + 1, []);
+        await this.putBookRow(book, { fetchedPages: stored });
+        this.emit({ status: 'paused', step: null });
+        return 'paused';
+      }
+      const batch = converted.pages.slice(at, at + TURATH_BATCH_PAGES);
+      await this.storage.putBlocks(batch.flatMap((entry) => entry.blocks));
+      await this.storage.putPages(batch.map((entry) => entry.page));
+      stored = at + batch.length;
+      await this.saveState(bookId, 'running', stored + 1, []);
+      await this.putBookRow(book, { fetchedPages: stored, totalPages: converted.totalPages });
+      this.emit({ fetchedPages: stored, currentPage: stored });
+    }
+
+    this.emit({ step: 'indexing' });
+    const finished = { ...((await this.storage.getBook(bookId)) ?? book), fetchedPages: stored };
+    if (finished.role === 'dictionary') await buildRootIndex(this.storage, finished);
+    else await regenerateEntities(this.storage, finished);
+
+    await this.saveState(bookId, 'complete', converted.totalPages, []);
+    await this.putBookRow(book, { fetchedPages: stored, importStatus: 'complete' });
+    this.emit({ status: 'complete', step: null, secondsLeft: 0 });
+    return 'complete';
   }
 
   /**

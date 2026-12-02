@@ -9418,6 +9418,249 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
   }
 }
 
+// ================================================ FASTER IMPORT: TURATH.IO
+
+console.log('\n=== turath converter over the recorded 9260 file ===');
+
+{
+  const { decodeTurathBook, turathPage, turathToc, turathVolumeStarts, turathParagraph, turathBookFileUrl } = await import('../src/ingest/turathBook');
+  const { TocIndex } = await import('../src/ingest/importer');
+  const { honorificPieces, expandHonorifics } = await import('../src/lib/arabic');
+  const TURATH = join(FIXTURES, 'sources', 'turath');
+
+  check('the book file is fetched from files.turath.io directly, no Worker', turathBookFileUrl(9260), 'https://files.turath.io/books-v3/9260.json');
+
+  if (!existsSync(join(TURATH, 'file-books-v3-9260.json'))) {
+    console.log('  (skipped: fixtures/sources/turath/file-books-v3-9260.json not present)');
+  } else {
+    const file = decodeTurathBook(JSON.parse(readFileSync(join(TURATH, 'file-books-v3-9260.json'), 'utf8')))!;
+    check('its keys decode: id, name, pages, headings', [file.id, file.name, file.pages.length, file.headings.length], [9260, 'شرح رياض الصالحين لابن عثيمين', 3784, 357]);
+    check('  and the info card is Shamela\'s', file.info.split('\n')[0], 'الكتاب: شرح رياض الصالحين');
+    check('a file that is not a turath book file is refused', [decodeTurathBook({ x: 1 }), decodeTurathBook(null), decodeTurathBook([])], [null, null, null]);
+
+    const toc = turathToc(file);
+    check('the headings become the contents: 357 entries, nested by level', [toc.length, toc[3].title, toc[3].depth, toc[4].depth, toc[4].parentKey], [357, 'آداب عامة', 0, 1, 't3']);
+    check('  a heading\'s honorific ligature is written out (contents are only shown and searched)', toc[1].title, 'مقدمة الإمام النووي رحمه الله');
+    check('volume starts from the pages\' volumes', turathVolumeStarts(file).length, 6);
+
+    const book = { id: 'shamela-9260', structureProfile: 'hadith-commentary' as const, volumeStarts: turathVolumeStarts(file) };
+    const tocIndex = new TocIndex(toc.map((node) => ({ id: `shamela-9260:toc${node.order}`, bookId: 'shamela-9260', parentId: null, title: node.title, pageIndex: node.pageIndex, order: node.order, depth: node.depth })));
+    const page30 = turathPage(book, 30, file.pages[29], tocIndex);
+    check('page 30: the printed volume and page, as the crawl has them', [page30.page.volume, page30.page.printPage], [1, 35]);
+    check('  ids, order and contents node formed as the Shamela import forms them', [page30.blocks[0].id, page30.blocks[0].order, page30.blocks[0].tocNodeId], ['shamela-9260:p30:0', 30000, 'shamela-9260:toc4']);
+    const hadith4 = page30.blocks.find((b) => b.text.startsWith('٤-وعن'))!;
+    check('  ḥadīth 4 is a matn with its number, its companion formula a ligature (﵄)', [hadith4.type, hadith4.hadithNumber, hadith4.text.includes('﵄')], ['hadith_matn', '4', true]);
+    check('  Block.text is turath\'s exactly: the ligature kept, no markup', [hadith4.text.includes('رضي الله عنهما'), /<|&amp;/.test(page30.blocks.map((b) => b.text).join(''))], [false, false]);
+    check('  the search index has the words (normalize expands the ligatures)', hadith4.normalized.includes(normalize('رضي الله عنهما')), true);
+    const quoted = page30.blocks.find((b) => b.text.includes('«إن بالمدينة'))!;
+    check('  «» is quoted speech', quoted.spans.filter((s) => s.kind === 'quote').map((s) => quoted.text.slice(s.start, s.start + 6)), ['«إن با', '«إلا ش']);
+    // Page 30 ends inside «رجعنا …: a quotation the page does not close is not marked.
+    const open = page30.blocks.find((b) => b.text.includes('«رجعنا'))!;
+    check('  one left open at the page’s end is not marked', open.spans.filter((s) => s.kind === 'quote').length, 0);
+    const nested = turathParagraph('قال: «رجعنا فقال: «إن أقوامًا خلفنا» ثم سكت»');
+    check('  outermost only, where turath nests them', nested.spans.map((s) => nested.text.slice(s.start, s.end)), ['«رجعنا فقال: «إن أقوامًا خلفنا» ثم سكت»']);
+
+    const page1 = turathPage(book, 1, file.pages[0], tocIndex);
+    check('page 1: a title <span> covering its line is a chapter heading', [page1.blocks[1].text, page1.blocks[1].type], ['المقدمة', 'chapter_title']);
+
+    // Verses: turath prints most the way Shamela does, (…) then [سورة: n].
+    let verse: { text: string; ref?: string } | null = null;
+    for (const [index, source] of file.pages.entries()) {
+      const converted = turathPage(book, index + 1, source, tocIndex);
+      for (const block of converted.blocks) {
+        const quran = block.spans.find((s) => s.kind === 'quran' && s.reference);
+        if (quran && block.text.includes('[الأحزاب: ٧٢]')) {
+          verse = { text: block.text.slice(quran.start, quran.end), ref: quran.reference };
+          break;
+        }
+      }
+      if (verse) break;
+    }
+    check('a verse in (…) followed by [الأحزاب: ٧٢] is Qurʾān, with its reference', [verse?.text.endsWith('جَهُولًا)'), verse?.ref], [true, '33:72']);
+
+    // The whole book converts, and agrees with the crawl where it can be told
+    // without the owner's export: same pages, every page has blocks.
+    let blocks = 0;
+    let empty = 0;
+    for (const [index, source] of file.pages.entries()) {
+      const converted = turathPage(book, index + 1, source, tocIndex);
+      blocks += converted.blocks.length;
+      if (converted.blocks.length === 0) empty++;
+    }
+    check('all 3,784 pages convert; 14,592 blocks (the crawl has 14,583, missing three pages: FOUND_ISSUES 152)', [blocks, empty], [14592, 0]);
+  }
+
+  // Footnotes: the notes after the «_________» rule are footnote blocks.
+  if (existsSync(join(TURATH, 'page-1673-1179.json'))) {
+    const recorded = JSON.parse(readFileSync(join(TURATH, 'page-1673-1179.json'), 'utf8'));
+    const converted = turathPage(
+      { id: 'shamela-1673', structureProfile: 'hadith-commentary', volumeStarts: [] },
+      1179,
+      { text: recorded.text, vol: '2', page: 100 },
+      new TocIndex([]),
+    );
+    const notes = converted.blocks.filter((b) => b.type === 'footnote');
+    check('a page with a note: the note is a footnote block, after the text', [notes.length, notes[0]?.text.startsWith('(^١) هذا فيه نظر'), converted.blocks[converted.blocks.length - 1].type], [1, true, 'footnote']);
+    check('  and nothing of the rule is left in the text', converted.blocks.some((b) => b.text.includes('_____')), false);
+  }
+
+  check('a title span inside a line is emphasis, not a heading', (() => {
+    const p = turathParagraph('قال <span data-type="title">تنبيه:</span> هذا كلام');
+    return [p.text, p.wholeBlockIsHeading, p.spans];
+  })(), ['قال تنبيه: هذا كلام', false, [{ start: 4, end: 10, kind: 'emphasis' }]]);
+  check('entities decoded, the five turath uses', turathParagraph('أ &amp; ب &quot;ج&quot;').text, 'أ & ب "ج"');
+  check('an unvowelled parenthesis is not a verse; a vowelled one is', [
+    turathParagraph('وهذا (قول الجمهور) عندهم').spans.length,
+    turathParagraph('قال تعالى: (إِنَّ اللَّهَ مَعَ الصَّابِرِينَ) والصبر').spans.map((s) => s.kind),
+  ], [0, ['quran']]);
+
+  // Display: the ligature stays in the page for the selection's offsets; the
+  // words are drawn instead (ui/reader/BlockText.tsx, .honorific in index.css).
+  const pieces = honorificPieces('قال النبي ﷺ: «...» عن أبي هريرة﵁');
+  check('honorificPieces keeps every character, in order', pieces.map((p) => p.text).join(''), 'قال النبي ﷺ: «...» عن أبي هريرة﵁');
+  check('  and gives each ligature the words expandHonorifics would write', pieces.filter((p) => p.words).map((p) => p.words), ['صلى الله عليه وسلم', ' رضي الله عنه']);
+  check('  a text with none is one piece, untouched', honorificPieces('بسم الله'), [{ text: 'بسم الله' }]);
+  check('  expandHonorifics agrees', expandHonorifics('هريرة﵁'), 'هريرة رضي الله عنه');
+}
+
+console.log('\n=== Fast import from turath: refused for a book already here, falls back, resumes ===');
+
+{
+  const { Crawler, TurathRefusedError } = await import('../src/ingest/crawler');
+  const { turathRefusal } = await import('../src/ingest/turathImport');
+  const { createBookFromPreview } = await import('../src/ingest/importer');
+
+  type Row = Record<string, unknown>;
+  function makeStorage() {
+    const books = new Map<string, Row>();
+    const pages = new Map<string, Row>();
+    const blocks = new Map<string, Row>();
+    const toc = new Map<string, Row>();
+    const crawlStates = new Map<string, Row>();
+    return {
+      books, pages, blocks, toc,
+      async getBook(id: string) { return books.get(id) ? { ...books.get(id) } : undefined; },
+      async putBook(book: Row) { books.set(book.id as string, { ...book }); },
+      async listTocNodes(bookId: string) { return [...toc.values()].filter((n) => n.bookId === bookId); },
+      async putTocNodes(nodes: Row[]) { for (const node of nodes) toc.set(node.id as string, node); },
+      async listFetchedPageIndices(bookId: string) { return [...pages.values()].filter((p) => p.bookId === bookId).map((p) => p.pageIndex as number); },
+      async countPages(bookId: string) { return [...pages.values()].filter((p) => p.bookId === bookId).length; },
+      async getCrawlState(bookId: string) { return crawlStates.get(bookId); },
+      async putCrawlState(state: Row) { crawlStates.set(state.bookId as string, state); },
+      async putPages(rows: Row[]) { for (const row of rows) pages.set(row.id as string, row); },
+      async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); },
+      async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
+      async listBiographyEntries() { return []; },
+      async clearEntities() {},
+      async putEntities() {},
+    };
+  }
+
+  const ID = 777003;
+  const BOOK = `shamela-${ID}`;
+  const preview = {
+    shamelaId: ID, bookId: BOOK, title: 'كتاب تجريبي', author: '', publisher: '', edition: '', volumeCount: 1,
+    category: '', structureProfile: 'generic' as const, totalPages: 3, volumeStarts: [], toc: [], role: 'reading' as const,
+  };
+  // A made-up turath book file, keys encoded as turath encodes them.
+  const enc = (i: number) => String.fromCharCode(0x064b + i);
+  const fileJson = JSON.stringify({
+    [enc(0)]: { [enc(1)]: ID, [enc(2)]: 'كتاب تجريبي', [enc(6)]: 'الكتاب: كتاب تجريبي' },
+    [enc(13)]: { [enc(15)]: [{ title: 'الباب الأول', level: 1, page: 1 }, { title: 'فصل ﵀', level: 2, page: 2 }] },
+    pages: [
+      { text: '<span data-type="title" id=toc-1>الباب الأول</span>\nقال الشيخ ﵀: هذا أول الكتاب.', vol: '1', page: 1 },
+      { text: 'فصل ﵀\nوعن أبي هريرة ﵁ قال: «كلام».\n_________\n(^١) حاشية المحقق.', vol: '1', page: 2 },
+      { text: 'الصفحة الثالثة.', vol: '1', page: 3 },
+    ],
+  });
+  const shamelaPage = (page: number) =>
+    `<html><body><a href="https://shamela.ws/book/${ID}/3">3</a><div class="nass" data-page-id="${page}" data-page-num="${page}"><p>صفحة شاملة ${page}.</p></div></body></html>`;
+  function makeHttp(turathAnswer: 'file' | 404 | 'offline') {
+    const asked: string[] = [];
+    return {
+      asked,
+      async get(url: string) {
+        asked.push(url);
+        if (url.startsWith('https://files.turath.io/')) {
+          if (turathAnswer === 'offline') throw new TypeError('Failed to fetch');
+          if (turathAnswer === 404) return { status: 404, ok: false, body: 'Not found', headers: {} };
+          return { status: 200, ok: true, body: fileJson, headers: {} };
+        }
+        const page = Number(/(\d+)$/.exec(url)![1]);
+        return { status: 200, ok: true, body: shamelaPage(page), headers: {} };
+      },
+      async head() { return { status: 200, ok: true, body: '', headers: {} }; },
+      async post() { throw new Error('not used'); },
+    };
+  }
+  const fast = { maxInFlight: 3, maxPerSecond: 1000, minPerSecond: 1, recoverAfter: 50, recoverStep: 0.5, maxHoldMs: 1000 };
+
+  // --- a new book: one request, pages, blocks, footnotes, the source -----
+  {
+    const storage = makeStorage();
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const outcome = await crawler.startTurath(preview);
+    const book = storage.books.get(BOOK)!;
+    check('fast import of a new book: one request, to files.turath.io, and complete', [outcome, http.asked.length, http.asked[0]], ['complete', 1, `https://files.turath.io/books-v3/${ID}.json`]);
+    check('  the book records its source as turath, its pages as turath\'s', [book.source, book.importStatus, book.totalPages, book.fetchedPages, storage.pages.size], ['turath', 'complete', 3, 3, 3]);
+    check('  the contents are turath\'s headings', [...storage.toc.values()].map((n) => [n.title, n.parentId]), [['الباب الأول', null], ['فصل رحمه الله', `${BOOK}:toc0`]]);
+    const page2 = [...storage.blocks.values()].filter((b) => b.pageId === `${BOOK}:p2`).map((b) => [b.type, b.text]);
+    check('  page 2: the text exactly as turath gives it, then its footnote', page2, [['body', 'فصل ﵀'], ['body', 'وعن أبي هريرة ﵁ قال: «كلام».'], ['footnote', '(^١) حاشية المحقق.']]);
+  }
+
+  // --- refused for a book already in the library ----------------------------
+  {
+    const storage = makeStorage();
+    await createBookFromPreview(storage as never, preview);
+    const before = JSON.stringify([...storage.books.values()]);
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    let refused: unknown = null;
+    try {
+      await crawler.startTurath(preview);
+    } catch (error) {
+      refused = error;
+    }
+    check('a book already in the library is refused, with the reason', [refused instanceof TurathRefusedError, (refused as Error)?.message.includes('anchored to that text')], [true, true]);
+    check('  nothing was asked of turath and nothing written', [http.asked.length, JSON.stringify([...storage.books.values()]), storage.pages.size], [0, before, 0]);
+    check('  the crawler is free again, its progress on that book, failed', [crawler.isRunning, crawler.current?.bookId, crawler.current?.status], [false, BOOK, 'failed']);
+    check('turathRefusal: none for a new book; a reason for a Shamela one and a turath one', [
+      turathRefusal(undefined),
+      turathRefusal({ title: 'x', source: undefined })?.startsWith('This book is already in your library, imported from Shamela'),
+      turathRefusal({ title: 'x', source: 'turath' })?.startsWith('This book is already in your library, imported from turath.io'),
+    ], [null, true, true]);
+  }
+
+  // --- no file at turath: the Shamela crawl takes over, cleanly --------------
+  for (const answer of [404, 'offline'] as const) {
+    const storage = makeStorage();
+    const http = makeHttp(answer);
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const outcome = await crawler.startTurath(preview);
+    const book = storage.books.get(BOOK)!;
+    const texts = [...storage.blocks.values()].map((b) => b.text);
+    check(`turath ${answer === 404 ? 'has no file (404)' : 'unreachable'}: the book is crawled from Shamela instead`, [outcome, book.source, book.importStatus, storage.pages.size, texts.every((t) => String(t).startsWith('صفحة شاملة'))], ['complete', 'shamela', 'complete', 3, true]);
+    check('  and the reason stays on the progress', String(crawler.current?.lastError).endsWith('so the book is being crawled from Shamela instead.'), true);
+  }
+
+  // --- a turath book paused part-way resumes from turath, not Shamela ---------
+  {
+    const storage = makeStorage();
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    // Paused as soon as the file is converted: nothing is stored yet.
+    const off = crawler.subscribe((progress) => {
+      if (progress.step === 'storing') crawler.pause();
+    });
+    const first = await crawler.startTurath(preview);
+    off();
+    check('a turath import paused before its pages were written: paused, the book row there', [first, storage.books.get(BOOK)?.source, storage.pages.size], ['paused', 'turath', 0]);
+    const second = await crawler.start(BOOK);
+    check('  Resume continues from turath — never a Shamela crawl of the gaps', [second, http.asked.filter((u) => u.includes('shamela.ws')).length, storage.pages.size, storage.books.get(BOOK)!.importStatus], ['complete', 0, 3, 'complete']);
+  }
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

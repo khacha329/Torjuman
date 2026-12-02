@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { hrefFor, navigate } from '../app/router';
 import { createBookFromPreview, fetchBookPreview, type BookPreview } from '../ingest/importer';
+import { TurathRefusedError, type CrawlProgress } from '../ingest/crawler';
+import { turathHasBook, turathRefusal } from '../ingest/turathImport';
+import type { Book } from '../types';
 import { parseBookInput } from '../shamela/urls';
 import { PROXY_AVAILABLE } from '../platform/http/WebHttpClient';
 import { Button, Field, inputClass, LinkButton, ProgressBar, Spinner, TopBar } from './kit';
@@ -19,7 +22,14 @@ const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
 type Stage =
   | { name: 'input' }
   | { name: 'loading' }
-  | { name: 'preview'; preview: BookPreview }
+  | {
+      name: 'preview';
+      preview: BookPreview;
+      /** Whether turath.io has the book's file: asked after the preview loads; null when it could not be asked. */
+      turath: boolean | null | 'checking';
+      /** The book already in the library, if it is: the fast import is refused for it. */
+      existing: Book | undefined;
+    }
   | { name: 'crawling'; bookId: string };
 
 export function ImportScreen() {
@@ -69,7 +79,14 @@ export function ImportScreen() {
         setStage({ name: 'input' });
         return;
       }
-      setStage({ name: 'preview', preview });
+      const existing = await storage.getBook(preview.bookId);
+      setStage({ name: 'preview', preview, turath: 'checking', existing });
+      // A HEAD to files.turath.io, directly (it is open to any origin).
+      void turathHasBook(http, preview.shamelaId).then((turath) =>
+        setStage((current) =>
+          current.name === 'preview' && current.preview.bookId === preview.bookId ? { ...current, turath } : current,
+        ),
+      );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
       setStage({ name: 'input' });
@@ -100,6 +117,21 @@ export function ImportScreen() {
     const book = await createBookFromPreview(storage, preview);
     setStage({ name: 'crawling', bookId: book.id });
     void crawler.start(book.id);
+  };
+
+  // The fast import. The crawler writes nothing before it has turath's whole
+  // file converted, and crawls Shamela instead when turath cannot supply it;
+  // a book already in the library is refused there too, and the refusal is
+  // shown here (the preview already says why, so this is the backstop).
+  const confirmTurath = (preview: BookPreview) => {
+    if (crawler.isRunning) return;
+    setStage({ name: 'crawling', bookId: preview.bookId });
+    crawler.startTurath(preview).catch((caught: unknown) => {
+      if (caught instanceof TurathRefusedError) {
+        setError(caught.message);
+        setStage({ name: 'input' });
+      }
+    });
   };
 
   return (
@@ -174,9 +206,12 @@ export function ImportScreen() {
           {stage.name === 'preview' && (
             <PreviewCard
               preview={stage.preview}
+              turath={stage.turath}
+              existing={stage.existing}
               busy={busy}
               onCancel={() => setStage({ name: 'input' })}
               onConfirm={(confirmed) => void confirm(confirmed)}
+              onTurath={confirmTurath}
             />
           )}
 
@@ -189,17 +224,26 @@ export function ImportScreen() {
 
 function PreviewCard({
   preview: initial,
+  turath,
+  existing,
   busy,
   onConfirm,
+  onTurath,
   onCancel,
 }: {
   preview: BookPreview;
+  turath: boolean | null | 'checking';
+  existing: Book | undefined;
+  onTurath: (preview: BookPreview) => void;
   /** Another book's crawl under way, if one is (see `busy` in ImportScreen). */
   busy: { page: number; total: number } | null;
   onConfirm: (preview: BookPreview) => void;
   onCancel: () => void;
 }) {
   const [preview, setPreview] = useState(initial);
+  const refusal = turathRefusal(existing);
+  // The fast import is the default whenever turath has the book and it is new here.
+  const fast = turath === true && refusal === null;
   // At the ceiling of four pages a second (ingest/rateLimiter.ts); a slow
   // network or a back-off makes it longer, and the crawl panel then says so.
   const minutes = Math.max(1, Math.round(preview.totalPages / SHAMELA_PACE.maxPerSecond / 60));
@@ -265,8 +309,40 @@ function PreviewCard({
         )}
       </div>
 
+      {turath === 'checking' && (
+        <div className="mb-3">
+          <Spinner label="Asking turath.io whether it has this book…" />
+        </div>
+      )}
+      {fast && (
+        <div className="mb-3 rounded-md border border-accent/40 bg-accent/5 p-3 text-sm">
+          <p className="mb-1 font-medium">Fast import from turath.io</p>
+          <p className="text-muted">
+            turath.io has this book as one file, with the same pages as Shamela: one download
+            instead of {preview.totalPages.toLocaleString()} page requests, usually under a minute.
+            Its text is Shamela’s, typeset a little differently — honorifics such as «رحمه الله»
+            are stored as one sign each and shown as words, and ((…)) is printed «…» — and its
+            footnotes are marked as footnotes. If turath.io cannot supply it, the book is crawled
+            from Shamela instead.
+          </p>
+        </div>
+      )}
+      {turath === true && refusal !== null && (
+        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+          Fast import from turath.io is not offered: {refusal}
+        </p>
+      )}
+      {turath === false && (
+        <p className="mb-3 text-xs text-muted">turath.io has no file for this book, so it is crawled from Shamela.</p>
+      )}
+      {turath === null && (
+        <p className="mb-3 text-xs text-muted">
+          turath.io could not be asked about this book, so it is crawled from Shamela.
+        </p>
+      )}
+
       <div className="mb-5 rounded-md border border-rule bg-parchment p-3 text-sm">
-        <p className="mb-1 font-medium">About the import</p>
+        <p className="mb-1 font-medium">{fast ? 'About the Shamela crawl' : 'About the import'}</p>
         <p className="text-muted">
           Pages are fetched at up to {SHAMELA_PACE.maxPerSecond} a second,{' '}
           {SHAMELA_PACE.maxInFlight} at a time, so about{' '}
@@ -288,14 +364,39 @@ function PreviewCard({
           that one finishes or is paused; this preview stays here until then.
         </p>
       )}
-      <div className="flex gap-2">
-        <Button variant="primary" onClick={() => onConfirm(preview)} disabled={busy !== null}>
-          Import {preview.totalPages.toLocaleString()} pages
+      <div className="flex flex-wrap gap-2">
+        {fast && (
+          <Button variant="primary" onClick={() => onTurath(preview)} disabled={busy !== null}>
+            Fast import from turath.io
+          </Button>
+        )}
+        <Button
+          variant={fast ? 'default' : 'primary'}
+          onClick={() => onConfirm(preview)}
+          disabled={busy !== null || turath === 'checking'}
+        >
+          {fast ? 'Crawl from Shamela instead' : `Import ${preview.totalPages.toLocaleString()} pages`}
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>
     </div>
   );
+}
+
+/** What an import is doing, when it is not fetching pages from Shamela. */
+function stepText(progress: CrawlProgress): string {
+  switch (progress.step) {
+    case 'downloading':
+      return 'Downloading the whole book from turath.io…';
+    case 'converting':
+      return `Reading page ${progress.currentPage.toLocaleString()} of ${progress.totalPages.toLocaleString()}…`;
+    case 'storing':
+      return `Storing page ${progress.currentPage.toLocaleString()} of ${progress.totalPages.toLocaleString()}…`;
+    case 'indexing':
+      return 'Finding verses and ḥadīth in the book…';
+    default:
+      return '';
+  }
 }
 
 /** "about 12 minutes", "under a minute", "about 1 hour 5 minutes". */
@@ -332,7 +433,8 @@ function CrawlPanel({ bookId }: { bookId: string }) {
     return () => clearInterval(timer);
   }, [storage, bookId]);
 
-  if (!progress || progress.bookId !== bookId) {
+  // totalPages is 0 only in the moment before a crawl's first reads land.
+  if (!progress || progress.bookId !== bookId || (progress.totalPages === 0 && progress.status === 'running')) {
     return (
       <div className="rounded-lg border border-rule bg-white p-6 text-sm text-muted">
         Starting import…
@@ -346,12 +448,14 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   return (
     <div className="rounded-lg border border-rule bg-white p-6">
       <h2 className="mb-1 text-lg font-semibold">
-        {done ? 'Import complete' : 'Importing'}
+        {done ? 'Import complete' : progress.source === 'turath' ? 'Importing from turath.io' : 'Importing'}
       </h2>
       <p className="mb-4 text-sm text-muted">
         {done
           ? `${progress.fetchedPages.toLocaleString()} pages and ${blockCount.toLocaleString()} paragraphs stored.`
-          : `Fetching page ${progress.currentPage.toLocaleString()} of ${progress.totalPages.toLocaleString()}${
+          : progress.step !== null && progress.status === 'running'
+            ? stepText(progress)
+            : `Fetching page ${progress.currentPage.toLocaleString()} of ${progress.totalPages.toLocaleString()}${
               progress.status === 'running' && progress.secondsLeft !== null
                 ? ` — ${formatTimeLeft(progress.secondsLeft)} left`
                 : ''

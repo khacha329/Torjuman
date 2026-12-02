@@ -523,6 +523,40 @@ const HONORIFIC_WORDS = new Map(HONORIFIC_LIGATURES);
 const HONORIFIC_CHARS = new RegExp(`[${HONORIFIC_LIGATURES.map(([ligature]) => ligature).join('')}]`, 'g');
 
 /**
+ * A block's search index (Block.normalized): `normalize` over the text with
+ * its honorific ligatures written out, so «رضي الله عنه» typed into search
+ * finds a book imported from turath.io, which writes ﵁. Shamela's text has
+ * no ligatures, so for a crawled book this is `normalize` exactly.
+ */
+export function blockSearchText(text: string): string {
+  return normalize(expandHonorifics(text));
+}
+
+/**
+ * `text` cut where it holds an honorific ligature: each piece is either plain
+ * text, or one ligature character with the words to show in its place (with
+ * the spaces `expandHonorifics` would put round them). For a display that
+ * must keep the text's own characters in the page — the reader's blocks,
+ * whose selection offsets count characters (ui/reader/BlockText.tsx) — while
+ * showing the words.
+ */
+export function honorificPieces(text: string): { text: string; words?: string }[] {
+  const pieces: { text: string; words?: string }[] = [];
+  let last = 0;
+  for (const match of text.matchAll(HONORIFIC_CHARS)) {
+    const offset = match.index;
+    if (offset > last) pieces.push({ text: text.slice(last, offset) });
+    const before = offset > 0 && !/\s/.test(text[offset - 1]) ? ' ' : '';
+    const next = text[offset + match[0].length];
+    const after = next !== undefined && /[\p{L}\p{N}]/u.test(next) ? ' ' : '';
+    pieces.push({ text: match[0], words: before + (HONORIFIC_WORDS.get(match[0]) ?? match[0]) + after });
+    last = offset + match[0].length;
+  }
+  if (last < text.length) pieces.push({ text: text.slice(last) });
+  return pieces;
+}
+
+/**
  * `text` with every honorific ligature written out as its words, a space put
  * between them and a neighbouring letter where the source had none, so «النبي ﷺ قال»
  * and «النبيﷺقال» both read «النبي صلى الله عليه وسلم قال». Safe on display

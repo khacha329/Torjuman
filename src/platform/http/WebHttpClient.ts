@@ -124,6 +124,16 @@ export class WebHttpClient implements HttpClient {
     };
   }
 
+  async head(url: string, options: HttpRequestOptions = {}): Promise<HttpResponse> {
+    const response = await fetch(proxiedTarget(url), {
+      method: 'HEAD',
+      signal: options.signal,
+      headers: options.headers,
+      redirect: 'follow',
+    });
+    return { status: response.status, ok: response.ok, body: '', headers: headersOf(response) };
+  }
+
   async post(
     url: string,
     body: string,

@@ -59,7 +59,18 @@ export interface Book {
    * but unlike one it is a search target for Explain.
    */
   role: 'reading' | 'dictionary' | 'reference';
+  /**
+   * Where the text came from: crawled from shamela.ws page by page, or read
+   * whole from turath.io's book file (ingest/turathBook.ts). Absent on every
+   * book imported before December 2026, which reads as 'shamela'. Recorded
+   * because the two texts are not byte-identical — turath keeps honorific
+   * ligatures and prints ((…)) as «…» — so a book's cards, marks and cached
+   * translations belong to the source it was imported from. No index reads
+   * it, so it needs no database change: a row without it is a Shamela book.
+   */
+  source?: 'shamela' | 'turath';
 }
+
 
 /**
  * One root's entry in a dictionary, located by the root index.
@@ -107,7 +118,8 @@ export type BlockType =
   | 'takhrij' // متفق عليه، رواه مسلم، etc.
   | 'sharh' // Ibn ʿUthaymīn's commentary — the default body type
   | 'poetry'
-  | 'body'; // generic fallback
+  | 'body' // generic fallback
+  | 'footnote'; // an editor's note under the page's text: turath imports only
 
 /**
  * Inline runs inside a block's display text.

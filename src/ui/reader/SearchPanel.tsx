@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { findInDisplayText, normalize, toArabicNumerals } from '../../lib/arabic';
+import { expandHonorifics, findInDisplayText, normalize, toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block } from '../../types';
 import { inputClass } from '../kit';
@@ -130,7 +130,9 @@ export function SearchPanel({
 /** A window of surrounding text with the match marked. */
 function renderExcerpt(result: SearchResult) {
   const { context, range } = result;
-  if (!range) return context.slice(0, 160) + (context.length > 160 ? '…' : '');
+  // A snippet is shown, never selected, so a turath book's honorific
+  // ligatures are written out in it directly.
+  if (!range) return expandHonorifics(context.slice(0, 160)) + (context.length > 160 ? '…' : '');
 
   const [start, end] = range;
   const from = Math.max(0, start - 70);
@@ -139,9 +141,9 @@ function renderExcerpt(result: SearchResult) {
   return (
     <>
       {from > 0 && '…'}
-      {context.slice(from, start)}
-      <mark className="rounded-sm bg-amber-200/70 text-ink">{context.slice(start, end)}</mark>
-      {context.slice(end, to)}
+      {expandHonorifics(context.slice(from, start))}
+      <mark className="rounded-sm bg-amber-200/70 text-ink">{expandHonorifics(context.slice(start, end))}</mark>
+      {expandHonorifics(context.slice(end, to))}
       {to < context.length && '…'}
     </>
   );

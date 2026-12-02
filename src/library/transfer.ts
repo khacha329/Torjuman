@@ -1,6 +1,6 @@
 import { stagedId, type StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book, Page, TocNode } from '../types';
-import { normalize } from '../lib/arabic';
+import { blockSearchText } from '../lib/arabic';
 import { sha256 } from '../lib/hash';
 import { canGunzip, canGzip, gunzipStream, gzipStream } from '../lib/gzip';
 import { regenerateEntities } from '../quran/entityService';
@@ -321,7 +321,10 @@ export async function importBookFile(
           order: record.o,
           type: record.t,
           text: record.x,
-          normalized: normalize(record.x),
+          // blockSearchText, not normalize: a turath book's index has its
+          // honorific ligatures written out (lib/arabic.ts); for a Shamela
+          // book the two are the same.
+          normalized: blockSearchText(record.x),
           contentHash: sha256(record.x),
           hadithNumber: record.h,
           tocNodeId: record.n,

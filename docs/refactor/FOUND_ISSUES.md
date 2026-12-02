@@ -5556,3 +5556,18 @@ emitted rejects, `Promise.all` in `Crawler.crawl` rejects early, and the
 parser and the other downloaders go on writing after `start` has returned.
 No listener in the app throws. Left as it is; a fix would call listeners
 inside a try.
+
+## NEW-E. Outside the reader's text, a turath book's honorific signs are shown as the signs (2026-12-02, by reading)
+
+The fast import keeps turath's honorific ligatures (﵀ ﷺ …) in `Block.text`
+and writes them out as words only in the reader's blocks (`BlockText`), the
+search snippets and the contents. Everything else that shows a passage's
+Arabic copies it from the blocks unchanged: a translation card's segments,
+a note card's and a quick translation's source text, the ḥadīth sheet's
+fallback text, Explain's passages. Those show the signs themselves, which
+the interface font on Windows draws as empty boxes (seen in the dev
+server); whether the tablet's fonts have them is not known. Only books
+imported from turath.io; a Shamela book has none. Left as it is: a fix
+passes each of those through `expandHonorifics` for display (none of them
+is offset-mapped), and changes check U's captures only where a turath book
+is shown, which none is today.
