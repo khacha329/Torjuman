@@ -5284,7 +5284,7 @@ returns the next āyah's start for such a run, and `scanWindow` moves the
 start there; a start inside any other word is kept, so «كلمة الله هي
 العليا» is still 9:40 (check V has both). Measured on book 9260 after 145:
 seven entities change, each losing one book word the previous āyah's last
-letters had taken in («عاد», «أحد؛», «أن», «سعيد؟», «لا}», «إن»), the
+letters had taken in («عاد», «أحد؛», «أن» twice, «سعيد؟», «لا}», «إن»), the
 reference moving with it (89:6–89:10 → 89:7–89:10, 72:22–72:23 → 72:23, …);
 all better. Cards (181 + 180): no segment changes; the one card with this
 passage places 89:7–89:10. Stored entities change only at Re-detect
@@ -5341,7 +5341,9 @@ partials. Over the comparison's 181 cards and the backup's 180
 (enrichment replayed, the ten hadith-json files in memory) two cards show
 something different, both better: 83:7–83:9 now shown verified where only
 83:10–83:11 were, and «سحر مستمر» shown as part of 54:2 instead of under
-54:3. `npm run repro:compare -- verses` passes, with those two rows changed.
+54:3 (re-run after the floor was made order-free, below: two cards'
+placements change, none of what a card shows). `npm run repro:compare --
+verses` passes, with those two rows changed.
 Check V pins it (six checks; three fail on the code before; the others
 guard the ties and the floor).
 
@@ -5431,16 +5433,24 @@ apart when one place of the first (it, or an āyah it ties with) ends one
 muṣḥaf word before a place of the second begins, and that muṣḥaf word is
 within two letters of the book's word (`QuranIndex.oneWordBetween`); more
 than one such pairing is still a tie. A book's own word between two
-quotations does not join them (check V has one: «وهذا» in the gap).
-Measured on book 9260 after 140: 68 groups change. 57 are one quotation
+quotations does not join them (check V has one: «وهذا» in the gap); a
+word of two or three letters always does, as two letters change any such
+word (check V: «في» for 2:255's «من»), which the review of this fix asked
+about and is the owner's call (DECISIONS, fix batch 3, 145). Measured on
+book 9260 after 140: 68 groups change. 57 are one quotation
 split at one word spelled otherwise, now one entity of the same āyah
 («امرئ», «إيتاء», «الليل», «الربا», «فقالت» for «قالت», «نفسه» for
 «نفس»); in nine more the whole of 3:190 (or 3:190–3:191) was 2:164 for its
-opening and is now 3:190; one 2:134 phrase joined and still a tie. On
+opening and is now 3:190; one 2:134 phrase joined and still a tie; one
+already whole quotation (80:34–80:37) now also takes in its last words
+across a page break. On
 cards (181 + 180, enrichment replayed): no segment changes; three cards'
 placed verses become the one quotation. The verse check passes, unchanged
-from 140. Check V pins it (four checks; three fail on 140's code: the
-fourth, the book word in the gap, passes on both).
+from 140. Check V pins it (five checks; three fail on 140's code: the
+book's long word in the gap passes on both, and the short word is the
+rule's own case). Stored entities change only at Re-detect (Settings) or a
+re-import, as for 139; the on-device and Explain passage cut
+(`passageCut`), which detects as it goes, changes at once.
 
 ## 146. Explain skipped the author's other uses of the phrase as "the passage itself" (2026-12-01, measured)
 

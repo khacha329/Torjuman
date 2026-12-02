@@ -7360,7 +7360,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     versesIn('{إن في خلق السماوات والأرض واختلاف الليل والنهار لآيات لأولي الألباب}'), ['3:190 exact']);
   check('  and all of 2:164 to «البحر», split at the same word, is one entity, 2:164',
     versesIn('(إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ وَالْفُلْكِ الَّتِي تَجْرِي فِي الْبَحْرِ)'), ['2:164 exact']);
-  check('  a book word between two quotations, not the muṣḥaf’s word spelled otherwise, does not join them',
+  // A word of two or three letters in the gap joins whatever it is, as two
+  // letters change it (DECISIONS, fix batch 3, 145): «في» for 2:255's «من».
+  check('  a short word the book has for the muṣḥaf’s («في» for «من») joins them too',
+    versesIn('له ما في السماوات وما في الأرض في ذا الذي يشفع عنده إلا بإذنه'), ['2:255 exact']);
+  check('  a longer word of the book’s own between two quotations does not join them',
     versesIn('إن في خلق السماوات والأرض واختلاف وهذا والنهار لآيات لأولي الألباب'), ['2:164 partial', '3:190 exact']);
   // FOUND_ISSUES 139: a book word whose letters end the āyah before the
   // quotation was taken into it. «عاد» folds to the end of 89:6's «بِعَادٍ».

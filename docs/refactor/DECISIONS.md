@@ -1454,3 +1454,33 @@ binds to the re-imported book (`importWork`).
 
 Nothing was built. Check V's line «the pages turath has and the import left
 empty: 2442–2444» stays as it is and still describes the import.
+
+### 145. How near must the book's word be to join two verse runs?
+
+Detection now joins two verse runs one book word apart when they are
+consecutive in the muṣḥaf around exactly one word and the book's word is
+at most two letters from the muṣḥaf's (`joinAcrossOneWord`). For words of
+two or three letters that is any word. The review asked whether to require
+also that fewer than half the letters differ.
+
+Measured on book 9260: with that bound, four joins are lost, each a real
+quotation printed with one short word different («في» for 62:10's «مِن»,
+«أن» for 2:109's «لَوۡ», «وإتياء» in 24:37, «لما» in 2:134), and nothing
+wrong is joined without it. The joined entity takes the book's word into
+the tint and names the āyah from both sides.
+
+**Decided here, so the owner can object:** no extra bound (the four are
+kept). Say if a short word of the book's own should rather split the
+quotation.
+
+### 140. Which run decides the eleven-letter floor?
+
+Since 140, tied runs are compared by the letters in whole words on both
+sides. The floor (a run must reach eleven folded letters) is applied to
+the longest raw run among those that tie, which is what it was applied to
+before (review of 140: applied to the first tie's run, it made a phrase of
+ten letters depend on which āyah comes first in the muṣḥaf). The stricter
+choice, the floor on the whole-word length, would drop phrases such as «يا
+أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
+ties, named after the first āyah. **Decided here: the floor as before.**
+Say if the stricter floor is wanted.

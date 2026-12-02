@@ -163,11 +163,11 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
 
     // The run's end, first rounded down to a whole word of the muṣḥaf
     // (`wholeWordEnd`, FOUND_ISSUES 130); query and corpus move together, as
-    // they agree letter for letter inside the run. The start is not: see
-    // `wholeWordEnd`.
-    // A start inside the last word of an āyah moves to the next āyah's
-    // first letter (`ayahTailEnd`, FOUND_ISSUES 139); a start inside any
-    // other word is kept, as a quotation that leaves off «و» starts there.
+    // they agree letter for letter inside the run. The start is rounded only
+    // when it lies inside the last word of an āyah: it then moves to the next
+    // āyah's first letter (`ayahTailEnd`, FOUND_ISSUES 139). A start inside
+    // any other word is kept, as a quotation that leaves off «و» starts there
+    // (see `wholeWordEnd`).
     const tail = quran.ayahTailEnd(run.corpusFrom);
     const shift = tail === null ? 0 : tail - run.corpusFrom;
     const runFrom = run.corpusFrom + shift;
@@ -239,12 +239,16 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
  * (FOUND_ISSUES 145).
  *
  * So for each run followed, after exactly one book word, by another: if one
- * of the first run's places (it and every āyah it ties with) ends exactly
- * one muṣḥaf word before one of the second run's places begins, and that
- * muṣḥaf word is spelled within two letters of the book's word, the two are
- * one quotation of that place. More than one such pairing is still a tie.
- * Only one word, only where the muṣḥaf has one word there, and only a near
- * spelling: a book's own word between two quotations does not join them.
+ * of the first run's places (it, and each āyah it ties with that holds the
+ * same book words) ends exactly one muṣḥaf word before one of the second
+ * run's places begins, and that muṣḥaf word is a near spelling of the book's
+ * (`nearSpelling`), the two are one quotation of that place. More than one
+ * such pairing is still a tie. Only one word, and only where the muṣḥaf has
+ * one word there between two runs that are consecutive in it: a long word
+ * of the book's own between two quotations does not join them, but a word
+ * of two or three letters always does, as two letters change any of them
+ * («في» for 62:10's «مِن», «أن» for 2:109's «لَوۡ», measured on book 9260;
+ * DECISIONS, fix batch 3, 145).
  */
 function joinAcrossOneWord(found: Candidate[], words: Word[], quran: QuranIndex): Candidate[] {
   const out: Candidate[] = [];
@@ -256,7 +260,7 @@ function joinAcrossOneWord(found: Candidate[], words: Word[], quran: QuranIndex)
       for (const left of previous.places) {
         for (const right of candidate.places) {
           const word = quran.oneWordBetween(left.corpusTo, right.corpusFrom);
-          if (word !== null && editDistance(word, between) <= 2) pairs.push({ from: left.corpusFrom, to: right.corpusTo });
+          if (word !== null && nearSpelling(word, between)) pairs.push({ from: left.corpusFrom, to: right.corpusTo });
         }
       }
       if (pairs.length > 0) {
@@ -274,6 +278,20 @@ function joinAcrossOneWord(found: Candidate[], words: Word[], quran: QuranIndex)
     out.push(candidate);
   }
   return out;
+}
+
+/**
+ * Whether the book's word stands for the muṣḥaf's in the gap: at most two
+ * letters apart. The review of 145 asked whether fewer than half the letters
+ * of the longer should also be required, so that two short words such as
+ * «في» and «من» are not counted as one; measured on book 9260, that bound
+ * split four quotations the book prints with one short word different
+ * (62:10, 2:109, 24:37, 2:134), each already named after the same āyah on
+ * both sides, and joined nothing wrongly without it. It is the owner's call
+ * (DECISIONS, fix batch 3, 145); this keeps the four.
+ */
+function nearSpelling(a: string, b: string): boolean {
+  return editDistance(a, b) <= 2;
 }
 
 /** Letters to change, add or remove to turn one folded word into the other. */
