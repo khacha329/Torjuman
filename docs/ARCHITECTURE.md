@@ -126,27 +126,40 @@ flowchart TD
 
 ### 3. Import a book
 
-From a Shamela id to stored blocks. The crawl is resumable and stops when the
-app closes; once every page is stored, a dictionary gets a root index and any
-other book gets its verse and ḥadīth entities.
+From a Shamela id to stored blocks, by one of two roads. When turath.io has
+the book and it is not in the library yet, its whole file is fetched and
+converted at once; otherwise, or when turath cannot supply it, the book is
+crawled from Shamela: one stage downloads (up to three pages in flight, four
+a second, slowing when Shamela pushes back), the other parses while the next
+pages are on the wire, and writes go in batches. The crawl is resumable and
+stops when the app closes (the screen is kept on meanwhile); once every page
+is stored, a dictionary gets a root index and any other book gets its verse
+and ḥadīth entities. A book records which road it came by (`Book.source`) and
+is only ever continued by the same one.
 
 ```mermaid
 flowchart TD
   pick["Add book or catalog batch<br/>ui/ImportScreen.tsx, ui/useCatalogImport.ts, catalog/"]
   preview["fetchBookPreview: parseBookPage, parsePage<br/>ingest/importer.ts, shamela/parseBook.ts"]
-  create["createBookFromPreview: book row, table of contents"]
-  crawl["Crawler.start: one page at a time through /shamela,<br/>crawlStates for resuming<br/>ingest/crawler.ts"]
-  parse["parsePage, parseBlocks<br/>shamela/parsePage.ts"]
-  store["storePage: putBlocks, TocIndex<br/>ingest/importer.ts"]
+  has{"turath has it (HEAD),<br/>book not in the library?"}
+  tfile["downloadTurathBook: files.turath.io, direct<br/>ingest/turathImport.ts"]
+  tconv["convertTurathBook, turathPage: pages, blocks, contents, footnotes<br/>ingest/turathBook.ts"]
+  create["createBookFromPreview: book row, table of contents, source"]
+  crawl["Crawler.start, stage 1: download through /shamela,<br/>RateLimiter, crawlStates for resuming<br/>ingest/crawler.ts, ingest/rateLimiter.ts"]
+  parse["stage 2: parseDownloadedPage (parsePage, parseBlocks)<br/>ingest/importer.ts, shamela/parsePage.ts"]
+  store["batched writes: putBlocks, putPages, crawl state, book row<br/>ingest/crawler.ts"]
   done{"Every page stored.<br/>book.role?"}
   roots["buildRootIndex<br/>dictionary/dictionaryService.ts"]
   ents["regenerateEntities: detectEntities<br/>quran/entityService.ts, quran/detectEntities.ts"]
-  turath["Import from turath's book file<br/>(planned, not built)"]
-  pick --> preview --> create --> crawl --> parse --> store --> crawl
+  pick --> preview --> has
+  has -- "yes: Fast import" --> tfile --> tconv --> create
+  has -- "no, or Crawl from Shamela" --> create
+  tfile -. "no file, unreachable, unreadable" .-> create
+  create -- "source shamela" --> crawl --> parse --> store --> crawl
+  create -- "source turath" --> store
   store --> done
   done -- "dictionary" --> roots
   done -- "any other" --> ents
-  turath -.-> store
 ```
 
 ### 4. Sources, then Explain
