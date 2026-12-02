@@ -249,7 +249,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-26 directories under `src/`, 140 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+26 directories under `src/`, 141 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -338,7 +338,7 @@ flowchart TB
   catalog --> services
   dictionary -.-> platform_storage
   ingest --> dictionary
-  ingest -.-> platform_http
+  ingest --> platform_http
   ingest -.-> platform_storage
   ingest --> quran
   ingest --> shamela
@@ -358,7 +358,7 @@ flowchart TB
   quran --> retrieval
   quran --> services
   quran --> shamela
-  retrieval -.-> platform_http
+  retrieval --> platform_http
   retrieval -.-> platform_storage
   retrieval --> services
   share -.-> platform_storage
@@ -404,6 +404,7 @@ flowchart TB
   ui_settings --> components
   ui_settings --> dictionary
   ui_settings --> library
+  ui_settings --> platform_http
   ui_settings --> qul
   ui_settings --> quran
   ui_settings --> retrieval
@@ -428,14 +429,14 @@ flowchart TB
 | `catalog` | 2 | ingest, platform/http _t_, platform/storage _t_, services, types _t_ |
 | `components` | 1 | nothing |
 | `dictionary` | 2 | lib, platform/storage _t_, types _t_ |
-| `ingest` | 2 | dictionary, lib, platform/http _t_, platform/storage _t_, quran, shamela, types _t_ |
+| `ingest` | 2 | dictionary, lib, platform/http, platform/storage _t_, quran, shamela, types _t_ |
 | `lib` | 0 | types _t_ |
 | `library` | 2 | dictionary, lib, platform/http, platform/storage, quran, services, share, types _t_ |
 | `platform/http` | 1 | nothing |
 | `platform/storage` | 1 | lib, types _t_ |
 | `qul` | 2 | lib, platform/storage _t_, quran _t_, services, shamela, translation, types _t_ |
 | `quran` | 2 | biography, lib, platform/storage _t_, retrieval, services, shamela, types _t_ |
-| `retrieval` | 2 | lib, platform/http _t_, platform/storage _t_, services, types _t_ |
+| `retrieval` | 2 | lib, platform/http, platform/storage _t_, services, types _t_ |
 | `services` | 1 | lib, types _t_ |
 | `shamela` | 2 | lib, types _t_ |
 | `share` | 2 | lib, platform/storage _t_, retrieval, types _t_ |
@@ -446,7 +447,7 @@ flowchart TB
 | `ui` | 4 | app, catalog, ingest, lib, library, platform/http, platform/storage _t_, services, shamela, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
-| `ui/settings` | 4 | app, biography, components, dictionary, lib, library, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
+| `ui/settings` | 4 | app, biography, components, dictionary, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/share` | 4 | app, share, ui/kit, ui/reader |
 
 <!-- docs:map:end -->

@@ -138,18 +138,20 @@
 // `addGlossaryTerm` (a window.prompt); the portrait sheet (S and R cover how
 // the reader opens it after a translation). And four things in the three
 // updaters Phase 5 step 5i3 moved, which no scenario can show, so 5i3's reviewer checked them
-// by reading: the offline branch's stats updater (`withOfflineRequest`,
-// useTranslator.ts:67-76 — both offline scenarios fail before it, and
+// by reading: the offline branch's stats updater (`withOfflineRequest` in
+// useTranslator.ts — both offline scenarios fail before it, and
 // translateProse always loads the model); the streaming entry's removal in
-// `finally` (`withoutStream`, translationSteps.ts:152-159 — the streaming
-// text renders only while a card is loading, and a fulfilled response
-// arrives at once); SessionStats.cacheWriteTokens (useTranslator.ts:91 —
-// summed, and read nowhere in src/ui); and the cost sum's accumulation in
-// the cloud stats updater (`previous.costUsd +`, `withCloudRequest`,
-// useTranslator.ts:78-93 — every Claude session line comes from one
-// translation after a fresh load, so a sum that dropped the previous total
-// would show the same figure). These were lines 263-270, 356-360, 330 and
-// 322-331 of useTranslator.ts when this check was written (Phase 5 step 5c).
+// `finally` (`withoutStream` in translationSteps.ts — the streaming text
+// renders only while a card is loading, and a fulfilled response arrives at
+// once); `SessionStats.cacheWriteTokens` (declared with `SessionStats` and
+// summed in `withCloudRequest`, both in useTranslator.ts, and read nowhere in
+// src/ui); and the cost sum's accumulation in the cloud stats updater
+// (`previous.costUsd +`, `withCloudRequest` in useTranslator.ts — every
+// Claude session line comes from one translation after a fresh load, so a
+// sum that dropped the previous total would show the same figure). They are
+// named, not given by line, because the lines move (FOUND_ISSUES 154); they
+// were lines 263-270, 356-360, 330 and 322-331 of useTranslator.ts when this
+// check was written (Phase 5 step 5c).
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';

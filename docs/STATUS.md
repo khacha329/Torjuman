@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **46** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **27** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -17,8 +17,8 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found) | Verse detection, Ḥadīth | [#50](https://github.com/khacha329/Torjuman/pull/50) (`claude/fix-batch-3`) | Waiting on the owner's word before merge: two detection cases worse than the base at the tint's level ([DECISIONS](refactor/DECISIONS.md), "Fix batch 3", 140, short edge words) |
-| Open found issues | Maintenance | — | 46 open; notable 147, 149–152, 156, 161, 162–171 (new from fix batch 3's reviews) |
+| Fix batch 4: reader, counters, tools, docs (25 issues; 162–167 found) | Maintenance | [#49](https://github.com/khacha329/Torjuman/pull/49) | Merge; then the owner runs V and the tablet checks |
+| Open found issues | Maintenance | — | 27 open; notable 149–152, 162, 165, 168–177 (168–177 from fix batch 3's reviews) |
 
 ## Merged, next release
 
@@ -27,12 +27,14 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34 |
 | Vowelling on cards, kept by Keep as card; Show vowelling switch | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34; no DB change (still 14) |
 | This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
+| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found; 168–177 found) | Verse detection, Ḥadīth | [#50](https://github.com/khacha329/Torjuman/pull/50) | Tag v0.6.34; Re-detect each book in Settings to get the new verse detection; no DB change |
 
 ## Waiting on the owner
 
 | Decision | Where it is written | What is asked |
 | --- | --- | --- |
-| Release v0.6.34 | `main` at `9980fd5` | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98), then tag |
+| Release v0.6.34 | `main` after fix batch 4 | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98; fix batch 4's 104 adds six PNG lines to it), run V, then tag |
+| Fix batch 4's questions | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 4" | 156: forget a deleted book's reading mode? 104: how to re-record its PNG lines; 100: "requests" in the session line; 101: keep a busy half's text? |
 | Reading mode and vowelling choices | [DECISIONS](refactor/DECISIONS.md): "Decided for Lecture mode…" and "Decided for Reading mode and vowelling on cards…" | Object or accept; e.g. refuse the dagger alif? the book's own letters vowelled from the muṣḥaf? Vowels behind Experimental alone? |
 | Sources and Explain split | [DECISIONS](refactor/DECISIONS.md): "Sources and Explain, split" | Confirm the choices as built |
 | Explain's sources: rate-limit readings, turath's own books | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 4; "Explain with turath" | Retry rule right? Filter turath books with no Shamela page? |
@@ -41,7 +43,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Shamela's official API | Email to mail@shamela.ws (not sent) | Send it |
 | sunnah.com dump session | `claude/sunnah-dump-import`, local only | Resume or push it |
 | 130's trade; parked-card tap; 81 queue | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 2" | Six four-word runs lost for 130? Tap on the parked Gemini card? Queue imports instead of waiting? |
-| Fix batch 3 | [DECISIONS](refactor/DECISIONS.md): "Fix batch 3 (scripture and detection)" | 152: report shamela.ws's empty pages, or fill from turath? 140: accept the short-edge-word cases, merge? floor as before? 145: short words join? 116: measure every route the same way? 128: the whole ḥadīth's Arabic from the collection? |
+| Fix batch 3 | [DECISIONS](refactor/DECISIONS.md): "Fix batch 3 (scripture and detection)" | 152: report shamela.ws's empty pages, or fill from turath? 140: the four-word floor on the core (b)? 145: short words join? 116: measure every route the same way? 128: the whole ḥadīth's Arabic from the collection? (140's two cases accepted, 2026-12-02) |
 | Older ḥadīth decisions | [DECISIONS](refactor/DECISIONS.md): "Answered for the reproduction harness" (2026-11-28/29), "Decided for 125", "Decided for 138"; [FOUND_ISSUES 127](refactor/FOUND_ISSUES.md) | 116's part matn; 118's flags; 123's 0.70 line; 138's label wording; "three middle words" (verse fragments) |
 | APK dependencies | Planned rows below | OK Capacitor and its plugins |
 
@@ -55,9 +57,9 @@ library sources", "Explain with turath") were settled by
 | --- | --- | --- | --- |
 | Reading mode: tap a paragraph, translate ahead, Quick tab, Keep as card | Reading | v0.6.33 ([#42](https://github.com/khacha329/Torjuman/pull/42)) | Built as "Lecture mode"; DB version 14 |
 | Machine vowelling (tashkīl) in Reading mode | Reading | v0.6.33 ([#42](https://github.com/khacha329/Torjuman/pull/42)) | Experimental features → Machine vowelling; shown only when letters match |
-| Free Sources card + paid Explain (one Claude request, labelled unverified) | Sources & Explain | v0.6.33 ([#43](https://github.com/khacha329/Torjuman/pull/43)) | FOUND_ISSUES 157–159 |
+| Free Sources card + paid Explain (one Claude request, labelled unverified) | Sources & Explain | v0.6.33 ([#43](https://github.com/khacha329/Torjuman/pull/43)) | 158, 159 fixed in fix batch 4 |
 | Explain from library sources: your books → turath → Shamela | Sources & Explain | v0.6.32 ([#38](https://github.com/khacha329/Torjuman/pull/38), [#40](https://github.com/khacha329/Torjuman/pull/40)) | Replaced web search |
-| Proxy deployed from code, with a staging copy; turath and Shamela MCP routes | Sources & Explain | v0.6.32 ([#41](https://github.com/khacha329/Torjuman/pull/41)) | FOUND_ISSUES 153 |
+| Proxy deployed from code, with a staging copy; turath and Shamela MCP routes | Sources & Explain | v0.6.32 ([#41](https://github.com/khacha329/Torjuman/pull/41)) | 153 (check.ps1) fixed in fix batch 4 |
 | sunnah.com key: answers checked against the text, rate caps, monthly refresh | Ḥadīth | v0.6.32 ([#39](https://github.com/khacha329/Torjuman/pull/39)) | Key in Settings; the Worker's `/sunnah` route is off by default, so it answers through the dev proxy only; 149–151 open |
 | Ḥadīth numbering, verified excerpts, picker when unsure | Ḥadīth | v0.6.30 ([#35](https://github.com/khacha329/Torjuman/pull/35)) | |
 | Verified ḥadīth English from hadith-json | Ḥadīth | v0.6.16 ([#16](https://github.com/khacha329/Torjuman/pull/16)) | Personal use; the files are never committed |

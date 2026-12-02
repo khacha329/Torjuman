@@ -2,12 +2,14 @@ import { useApp } from '../../app/AppContext';
 import { useKeyChanges } from '../../app/useKeyChanges';
 import { secrets } from '../../services/secrets';
 import { ANTHROPIC_CROSS_FALLBACK_MODEL } from '../../translation/models';
+import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import {
   allProviders,
   defaultModelFor,
   isParked,
   modelLabel,
   modelsFor,
+  OFFLINE_PROVIDER_ID,
 } from '../../translation/providers/registry';
 import type { CloudProviderId } from '../../types';
 import { Field, inputClass } from '../kit';
@@ -93,32 +95,45 @@ export function TranslationSection() {
         })}
       </div>
 
-      <div className="mt-4">
-        <Field label="Model">
-          <select
-            className={inputClass}
-            value={runningProfile.model}
-            // The provider is saved with the model, so choosing a model for a
-            // parked on-device profile moves it to the provider that runs it.
-            onChange={(event) =>
-              void saveProfile({
-                ...activeProfile,
-                providerId: runningProfile.providerId,
-                model: event.target.value,
-              })
-            }
-          >
-            {modelsFor(runningProfile.providerId).map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <p className="mt-1 text-xs text-muted">
-          {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)?.note}
+      {/* A profile that runs on this device (Experimental features on) has
+          no cloud model to choose here. `modelsFor` falls back to the
+          default cloud provider for an id that is not a cloud one, so this
+          offered Gemini's models with none of them chosen (FOUND_ISSUES
+          141). */}
+      {runningProfile.providerId === OFFLINE_PROVIDER_ID ? (
+        <p className="mt-4 text-xs text-muted">
+          This profile runs on this device, on{' '}
+          {OFFLINE_MODELS.find((m) => m.id === runningProfile.model)?.label ?? runningProfile.model}, chosen in
+          Offline translation below. Choose a service above to run it in the cloud instead.
         </p>
-      </div>
+      ) : (
+        <div className="mt-4">
+          <Field label="Model">
+            <select
+              className={inputClass}
+              value={runningProfile.model}
+              // The provider is saved with the model, so choosing a model for a
+              // parked on-device profile moves it to the provider that runs it.
+              onChange={(event) =>
+                void saveProfile({
+                  ...activeProfile,
+                  providerId: runningProfile.providerId,
+                  model: event.target.value,
+                })
+              }
+            >
+              {modelsFor(runningProfile.providerId).map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="mt-1 text-xs text-muted">
+            {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)?.note}
+          </p>
+        </div>
+      )}
 
       {/* Lane B2. Within a provider the fallback always runs; this is only
           whether it may cross to the other one, which for Gemini means a

@@ -12,9 +12,11 @@ import {
   ANTHROPIC_DEFAULT_MODEL,
   ANTHROPIC_KEY_CHECK_MODEL,
   ANTHROPIC_MODELS,
+  MAX_RESEARCH_TURNS,
   outputCeilingFor,
   outputConfigFor,
   costOf,
+  RESEARCH_MAX_TOKENS,
   SUPERSEDED_ANTHROPIC_MODELS,
   translateMaxTokens,
 } from '../models';
@@ -41,8 +43,6 @@ import {
 // Output shape is enforced by a strict tool rather than requested in prose —
 // see schema.ts for why, and for why the tool is not forced.
 
-const MAX_RESEARCH_TURNS = 4;
-
 export class AnthropicProvider implements TranslationProvider {
   readonly id = 'anthropic' as const;
   readonly displayName = 'Claude';
@@ -56,8 +56,8 @@ export class AnthropicProvider implements TranslationProvider {
   /** The research pass offers the web-search tool (`research`). */
   readonly canSearch = true;
 
-  private client(key: string): Anthropic {
-    return anthropicClient(key);
+  private client(key: string, onRequest?: () => void): Anthropic {
+    return anthropicClient(key, onRequest);
   }
 
   // No model list is read here (lane B2's model marking is Gemini's), so
@@ -99,12 +99,17 @@ export class AnthropicProvider implements TranslationProvider {
     request: TranslationRequest,
     key: string,
     onChunk?: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<TranslationResult> {
-    const client = this.client(key);
+    // Every request the client sends, the SDK's own retries included, is
+    // counted through it (FOUND_ISSUES 100).
+    const client = this.client(key, onRequest);
     const usage = emptyUsage();
 
-    // Dig deeper runs as two passes: the first searches and reasons in prose,
-    // the second turns that into segments. Pass 2 is short input, short output,
+    // Translation with external lookup (a profile with it on; once the
+    // per-card "dig deeper" toggle, whose name check Q's scenario ids keep:
+    // FOUND_ISSUES 56) runs as two passes: the first, the research pass,
+    // searches and reasons in prose, the second turns that into segments. Pass 2 is short input, short output,
     // no search. The split dates from forced tool_choice, which stopped the
     // model calling the search tool at all; tool_choice auto would now allow
     // one pass, but merging them is a separate change from the model upgrade.
@@ -153,7 +158,7 @@ export class AnthropicProvider implements TranslationProvider {
     for (let turn = 0; turn < MAX_RESEARCH_TURNS; turn++) {
       const stream = client.messages.stream({
         model: request.model,
-        max_tokens: 8000,
+        max_tokens: RESEARCH_MAX_TOKENS,
         system: [
           {
             type: 'text',

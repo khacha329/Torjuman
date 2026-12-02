@@ -45,7 +45,7 @@ deliberate (public repository), but it means every restructure step that moves
 a module `scripts/verify-parsers.ts` imports is verified by reading until the
 owner runs it. Not a bug; recorded so the gap stays visible.
 
-## 4. Provider and model knowledge outside its home (2026-11-15, measured)
+## 4. Provider and model knowledge outside its home (2026-11-15, measured; fixed in fix batch 4, 2026-12-02)
 
 Found by the Phase 0 review.
 
@@ -75,6 +75,29 @@ table or module constants (3l, 3m, 3q); the registry's and
 `TranslationProvider.ts`'s comments were corrected in 3r. What still names a
 provider, and why, is the plan's Design §5. The call parameters still inline
 are in entry 11's last paragraph.
+
+**Fixed (fix batch 4, 2026-12-02)**, the call parameters' part (the names of
+providers outside the registry stay as Design §5 lists them, on purpose).
+Reproduced by searching the call sites (`translation/`, `qul/`) for literal
+`max_tokens`, `maxOutputTokens`, `max_uses` and retry counts: the five that
+entry 11 lists were still there, and research's 8000 at one site only, since
+Explain's research pass went with the Sources split. They are now named
+constants in `models.ts`, a section "Call parameters": `COMPILE_MAX_TOKENS`
+(4000, both of compile's branches), `RESEARCH_MAX_TOKENS` (8000),
+`MAX_RESEARCH_TURNS` (4, moved from AnthropicProvider), `WEB_SEARCH_MAX_USES`
+(5, read by `WEB_SEARCH_TOOL`) and `GEMINI_MAX_RETRIES` (3, GeminiProvider's
+`MAX_RETRIES`). None had a comment where it was, so none was moved; each
+has a line saying what it is. Values unchanged: check Q passed against its
+record without re-recording, so every request is byte for byte the same,
+and no call costs more or less. Found by the same search and still inline,
+none of them on either entry's list: GeminiProvider's `SERVER_RETRIES` (2),
+`MAX_RETRY_AFTER_SECONDS` (60) and `MAX_LIST_PAGES` (5), the Claude key
+check's `max_tokens: 1`, Sources' `SUGGEST_MAX_OUTPUT_TOKENS` (2,000,
+`translation/sources.ts`) and the verified excerpt's `maxRetries: 0` and
+`EXCERPT_TIMEOUT_MS` (`translation/hadithExcerpt.ts`); each is a named
+constant or a commented literal at its call site, except the key check's
+`max_tokens: 1`, a bare literal (one token, the least a request may ask
+for; the check reads only whether the key is accepted).
 
 ## 5. A detached and miscounted comment about the API keys (2026-11-15, measured)
 
@@ -207,9 +230,9 @@ Found while planning Phase 2, real duplicates but deferred:
 
 Not duplicates: the nine red error boxes, which all differ.
 
-## 11. Error handling differs between the Claude call sites (2026-11-16, measured)
+## 11. Error handling differs between the Claude call sites (2026-11-16, measured; its last paragraph fixed in fix batch 4, 2026-12-02)
 
-**Fixed in lane B** (commits starting "11." on `claude/lane-b-translation`; DECISIONS, "Delegated to lane B"), except the closing paragraph on inline call parameters, which is still open.
+**Fixed in lane B** (commits starting "11." on `claude/lane-b-translation`; DECISIONS, "Delegated to lane B"), except the closing paragraph on inline call parameters, fixed in fix batch 4 (2026-12-02).
 
 Found by the Phase 3 plan survey. Left as is (owner's answer to Phase 3 Q4:
 unifying them is a behaviour change for its own PR):
@@ -229,6 +252,11 @@ unifying them is a behaviour change for its own PR):
 More inline call parameters for FOUND_ISSUES 4's list, left where they are:
 compile's `max_tokens` 4000 (both branches), research 8000 (both sites), the
 research turn limit, the web-search `max_uses`, Gemini's `MAX_RETRIES`.
+**Moved in fix batch 4 (2026-12-02)** to `translation/models.ts`, values
+unchanged: `COMPILE_MAX_TOKENS`, `RESEARCH_MAX_TOKENS` (one site by then:
+Explain's research pass went with the Sources split), `MAX_RESEARCH_TURNS`,
+`WEB_SEARCH_MAX_USES` and `GEMINI_MAX_RETRIES`; check Q unchanged. What is
+still inline is listed in entry 4's fix.
 
 ## 12. A network failure passes the Claude key check (2026-11-16, measured)
 
@@ -328,7 +356,7 @@ Design §6 A.
 sharḥ cards, the verse and ḥadīth caches, share records with their keys,
 settings, and the compiled QUL views 18 added — and points at `WORK_STORES`.
 
-## 17. RESTRUCTURE §4 T-e says `ShareStorageAdapter` throws on write (2026-11-16, measured)
+## 17. RESTRUCTURE §4 T-e says `ShareStorageAdapter` throws on write (2026-11-16, measured; fixed in fix batch 4, 2026-12-02)
 
 T-e asks a reshuffle to keep the share adapter's "throw-on-write behaviour".
 It has none: writes are ignored silently (`ShareStorageAdapter.ts:64-70`,
@@ -336,6 +364,11 @@ It has none: writes are ignored silently (`ShareStorageAdapter.ts:64-70`,
 to the visitor's own database (`:330`, `:356`, `:397`); only the work backup and
 the five whole-tablet calls throw (`:474-507`). Check D's `share-adapter`
 scenario records all three kinds. Docs only. Design §6 B.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked again by reading
+`ShareStorageAdapter.ts` at the batch's base: still the three kinds (the
+line numbers above have moved). T-e now names them and the scenario that
+records them.
 
 ## 18. Compiled QUL views are in no work backup (2026-11-16, measured, fixed in lane C)
 
@@ -1150,7 +1183,7 @@ returned, the error is not a `TranslationError`, so `failedCard` sets no
 `rawResponse` and the paid reply is not kept on the failed card. Left
 unfixed.
 
-## 56. README still names the per-card "dig deeper" toggle (2026-11-17, by reading)
+## 56. README still names the per-card "dig deeper" toggle (2026-11-17, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B: README.md ~1108 says "beyond the per-card 'dig
 deeper' toggle", stale since Explain replaced it (FOUND_ISSUES 36). The name
@@ -1160,6 +1193,19 @@ as two passes"), the comment in `translation/providers/AnthropicProvider.ts`
 (`translate`), `translation/models.ts` ("(dig deeper, Explain)"), and check Q's `anthropic.translate.dig-deeper*` scenario ids
 (which should keep their names; renaming means a re-record for no behaviour
 change). Lane D material. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked first whether it was already
+gone: it was not. README's "What is deliberately not built" still said
+"beyond the per-card 'dig deeper' toggle", and README's "Dig deeper runs as
+two passes", `AnthropicProvider.translate`'s comment and `models.ts`'s
+`costOf` comment still used the name. The non-goal now reads "beyond a
+profile's external lookup and Sources and Explain"; the other three call it
+translation with external lookup, whose first pass is the research pass
+(`research()`), and say what reaches it (a profile with "Allow external
+lookup on every request"). README's "Dig deeper used to re-translate…" at
+the head of *Sources and Explain* is history and stays. Check Q's
+`anthropic.translate.dig-deeper*` ids keep their names, as this entry
+asked; the provider's comment says why.
 
 ## 57. Consequences of 41 and 42 as decided (2026-11-17, by reading)
 
@@ -1735,14 +1781,27 @@ no book created. Queuing the book to start after the running one instead is
 an option for the owner (DECISIONS, fix batch 2). The mirror case — a
 batch's next book started while a book added by hand is crawling — is 142.
 
-## 82. Settings' work-backup description is still the short list (2026-11-26, by reading)
+## 82. Settings' work-backup description is still the short list (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane C. 16 fixed README's list of what a work backup
 carries; `BackupSection`'s own description still says "translation cards,
 explanations, marks, notes, glossary and profiles". Not 16 as written (README
 only); left as is.
 
-## 83. A popover whose anchor is unmounted without a scroll stays open (2026-11-26, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading `WORK_STORES`
+(`platform/storage/idbBackup.ts`) against the description: it left out
+commentary cards, reading positions, the library's arrangement, settings,
+and since 16 the quick translations of Reading mode. The description now
+names, in the user's words, everything the user made or set: "Your
+translation cards and quick translations, Sources and Explain cards,
+commentary cards, marks and notes, the ḥadīth you confirmed, the glossary,
+profiles, reading positions, your published chapters and their keys, how
+the library is arranged, and your settings." The caches (word glosses,
+verses, ḥadīth, compiled verse views) are left to README, which lists every store; README's list
+itself lacked the confirmed ḥadīth and the quick translations, added now.
+Check U's `settings--work-backup` capture and the Data tab's capture change.
+
+## 83. A popover whose anchor is unmounted without a scroll stays open (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 `AnchoredPanel` closes when its anchor is no longer connected, but only from
 `reposition`, which runs on a scroll, a resize, a change of the panel's size,
@@ -1753,7 +1812,14 @@ row after a re-measure, say) leaves the popover open over nothing until the
 next scroll closes it. The same before 49. No concrete trigger was found.
 Found by the review of lane A2's 49. Left unfixed.
 
-## 84. A popover that becomes the sheet remounts its content (2026-11-26, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe page that
+mounts `AnchoredPanel` as a popover at 960×600 and then takes its anchor out
+of the DOM with no scroll: the popover stayed open and `onClose` was never
+called. The frame loop that 49 added now closes the panel itself when it
+finds the anchor disconnected, and asks for no further frame. The same probe
+then saw `onClose` run and the popover go.
+
+## 84. A popover that becomes the sheet remounts its content (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Since lane A2's fix for 47, `AnchoredPanel` can turn from a popover into the
 bottom sheet while it is open: when content grows and the larger side of
@@ -1767,12 +1833,29 @@ still in flight. Unlikely: the flip follows growth of the content, which a
 compile's busy state alone barely changes. Found by the review of lane A2's
 47. Left unfixed.
 
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe page: a
+popover at 960×600 whose child keeps an id in its state, then grown until no
+side of the anchor could show half of it. The probe's popover became the sheet and the child
+unmounted and mounted again with a new id. The popover and the sheet are now
+one tree, element for element, with different classes (the backdrop and the
+drag handle are `false` in the popover, keeping their places), so the flip
+keeps the children mounted; the same probe then kept the child's id. The
+sheet's body gains the plain `<div>` the popover already wrapped its content
+in (`contentRef`), so check U's captures of a sheet change in their DOM, not
+their look.
+
+The CompileTab case above cannot happen: the Qurʾān sheet sets `preferSheet`
+on every tab but Translation, so CompileTab only ever mounts in a sheet. The
+case that did happen is the card popover's card, whose whole-ḥadīth toggle
+(128, kept in `CardPopover`) and candidate pick (125, stored on the card)
+had already been kept out of the card for this reason.
+
 Lane A2's two new entries were numbered 76 and 77 on its branch. Lane C,
 merged first, took 76–82, so they were renumbered 83 and 84 when main was
 merged into lane A2. Commit subjects keep the old numbers: "Record
 FOUND_ISSUES 76" is 83, and "record FOUND_ISSUES 77" in a 47 commit is 84.
 
-## 85. The reader's entity load has no rejection handler (2026-11-26, by reading)
+## 85. The reader's entity load has no rejection handler (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B3's fix to 71. `ui/reader/ReaderScreen.tsx`
 (~312–315 since lane A2) runs `void load.then(...)` over `ensureEntities` (or
@@ -1783,6 +1866,18 @@ notice and an unhandled rejection in the console: no verse or ḥadīth is
 marked or tappable, and nothing says why. Since 71 the on-device cut no longer
 depends on it for
 ḥadīth; verses still do (86). Lane A2's file. Not measured. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe: a
+synthetic book opened with the `entities` index's `getAll` made to throw.
+The reader showed the text with nothing marked, no notice, and the console
+an uncaught page error. The load now has a rejection handler: it logs a
+warning and shows a bar below the "still importing" line and above the
+Sources, Reading mode and translator notices, "Verses, ḥadīth
+and names could not be marked in this book (…)", with Try again, which runs
+the load once more, and Dismiss. `entitiesLoaded` stays false on a failure,
+so machine vowelling still waits for the scripture to be known. The same
+probe then showed the bar at 960×600 and 600×960 and no uncaught error, and
+Try again with the read working cleared it.
 
 ## 86. On device, a verse without an entity reaches the model (2026-11-26, by reading; parked 2026-11-30)
 
@@ -1855,7 +1950,7 @@ is kept. A fix needs the owner's word on the `quote` kind (above), so it
 waits for the translator to come back. With the switch on, this entry holds
 exactly as written.
 
-## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured)
+## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while adding lane B3's cases to check H. `tsc -b` covers `src/` and
 `vite.config.ts` only (`tsconfig.app.json`, `tsconfig.node.json`), and
@@ -1867,6 +1962,33 @@ extending `tsconfig.app.json` with `types: ["node"]`, on main (5e72107):
 the cases were written; their statuses, 'none-near' and 'common', never
 read the field, so the cases still mean what they say) and
 `scripts/verify-parsers.ts` has 27. Lane B3 adds none to either. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Recounted first on main (57034c2) with
+a scratch tsconfig extending `tsconfig.app.json` with `types: ["node"]` over
+`scripts/*.ts` and `src/vite-env.d.ts`: 98 errors, 3 in
+`verify-hadith-text.ts` (the same three), 43 in `verify-parsers.ts`, 51 in
+`verify-storage-harness.ts` and 1 in `verify-requests.ts`; the other six
+`scripts/*.ts` had none. A new `tsconfig.scripts.json` (that config, made
+permanent) is the third reference in `tsconfig.json`, so T and `npm run
+build` now typecheck every `scripts/*.ts` and the `src/` files they import;
+`@types/node` was already in the lockfile (through `@types/jsdom` and
+`@types/sql.js`), so no dependency was added. The errors were all in the
+scripts' types, none in what they check: the three `ImportedMiss` literals
+take `numberCompared: false`, which 'none-near' and 'common' never read; the
+`ShareStorageAdapter` calls that pass arguments (60 of the 98) go through it
+as a `StorageAdapter`, as the app holds it, since the class's own signatures
+drop the arguments it ignores; a `boolean | undefined` given to `expect` is
+compared `=== true` (undefined still fails); the stubbed-fetch capture
+`sent` is declared through a cast so TypeScript does not narrow it to null;
+`profile.laqab ?? profile.knownAs` reads `profile.knownAs` (a
+`NarratorProfile` has no `laqab`: `convertItqanProfile` puts it in
+`knownAs`); `proxy/worker.d.ts` types the Worker's default export as
+`unknown`, which the two imports already cast; the fake KV's bytes and the
+selection check's stored blocks are cast to the types they already are; and
+`verify-requests.ts` loses its unused `SHAMELA_MCP`. Confirmed: T passes,
+and fails on an error planted in a script; V gives the same 1,600 checks before and after with the
+same labels and results (the diff is timings and random ids only); H's
+output is byte-identical (382/382); Q and D pass against their records.
 
 ## 89. The display-text pattern does not allow every mark `normalize` removes (2026-11-26, by reading; fixed in fix batch 3, 2026-12-02)
 
@@ -2197,7 +2319,7 @@ names a provider and model, not a profile. Retry on a failed card
 (`ErrorPanel`) still takes the profile's, as it did. Check P's Retranslate
 scenarios are unchanged (each card there was made on the profile's model).
 
-## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading)
+## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B2. `withCloudRequest` (`ui/reader/useTranslator.ts`)
 counts one request per translation, under the provider that answered. A
@@ -2206,7 +2328,43 @@ retries (lane B2), a RECITATION split's halves, and each model the fallback
 asked. On the free tier, where requests are the budget, the session line
 undercounts. Left unfixed.
 
-## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first from check Q's record,
+which holds every request each translation sent: `fallback.gemini.busy-then-flash-3.8`
+sends four Gemini requests, `fallback.gemini.all-busy-then-haiku` twelve to
+Gemini and one to Claude, `fallback.anthropic.529-then-haiku` four to Claude
+(the SDK's two retries of each 529 among them), `gemini.translate.second-half-429`
+six, `gemini.translate.recitation-then-halves` three, and the session line
+counted one for each; `gemini.translate.max-tokens-twice`, two requests, it
+counted as none (155). A translation now counts its requests as they are
+answered: `TranslationProvider.translate` takes an `onRequest`, which
+GeminiProvider calls after every POST that got a response (each 429 and
+503/500 retry, the MAX_TOKENS retry, each part of a split) and which
+AnthropicProvider hands to `anthropicClient`, whose client then wraps the
+SDK's `fetch` option, called once per attempt, so the SDK's own retries
+(FOUND_ISSUES 11) are counted too. `translateWithFallback` passes it on for
+each model it asks, under that model's provider, and `translateOnCloud`
+(cards and Reading mode's quick translations alike) counts each one in the
+session line as it comes; the finished or failed translation then adds only
+its usage and cost (`withCloudRequest`'s new `requests` argument, 0 there). A
+request that never reached the service (no network) is not counted. Since one
+translation can now be several requests, the line says "N requests" where it
+said "N translations" (DECISIONS, "Questions from fix batch 4"). Confirmed by
+check Q, which now passes every provider and chain scenario an `onRequest`
+and fails the run unless its count, by provider, is the number of responses
+the stub gave each host (asserted, not recorded: the record is unchanged,
+the client with the wrapped fetch sending the same requests byte for byte);
+with Gemini's call taken out, 62 scenarios fail. Check P re-recorded: its
+session lines, and nothing else, changed in 98 scenarios, all saying
+"requests"; in 27 the count is higher (and every later line of its group by
+as much): a failed translation's requests (an HTTP 400 or 401 is one, a
+reply cut off twice two), a RECITATION split's three, the fallback's busy
+503s, Reading mode's failures and retries, and the Claude research pass's
+two (`claude-external-lookup`: "2 requests, Claude: 2"). Still counted one each, as before, because
+each is one request: a verified excerpt (`maxRetries: 0`), a vowelling, a
+quick row's vowelling. Explain's and Sources' requests come in with 159. Word
+gloss and QUL compile are not in the session line at all.
+
+## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B2. In `GeminiProvider.translate`, when a part
 after a RECITATION split fails before any whole segment has come back, the
@@ -2215,6 +2373,41 @@ error is thrown without the raw text of the parts before it
 Free tier, so nothing is billed; but the text is lost, and since lane B2 an
 overload there lets another model answer instead. Older than lane B2. Left
 unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with two new check Q
+scenarios on the code before the fix: a RECITATION reply with no whole
+segment (`[ {`), then the first half rate-limited four times
+(`gemini.translate.recitation-then-first-half-429`): the error's raw was
+null. And the same split with the first half busy (three 503s) through the
+fallback chain (`fallback.gemini.recitation-then-first-half-busy`): the
+chain went on to Flash 3.8, which answered. The catch now throws the error
+with every earlier part's text joined as its raw, the connection-drop branch
+as well (it kept only its own part's). The same scenarios then gave raw
+`[ {` on the rate-limit error, and on the overload, which with raw text on
+it no longer starts the fallback: the card fails with that text and Retry,
+four requests instead of eight. Whether a Gemini reply's text should stop
+the fallback, as Claude's paid text does, is the owner's to say (DECISIONS,
+"Questions from fix batch 4"). Q re-recorded for the two new scenarios
+only; every other entry is unchanged.
+
+**Narrowed in the review of 101 (fix batch 4).** As first fixed, a busy
+first half after the split ended in a failed card where, before, another
+model translated the passage: a worse outcome for the reader, for a
+fragment like `[ {`. And a model further down the chain that hit the same
+case was no longer stepped over when busy, rate-limited, not offered or
+refused the key. The earlier parts' text now goes on the error only when
+the error is not one the chain acts on (`actsOnChain` in
+`GeminiProvider.ts`, the same four conditions as `whyPassed` and the
+chain's start in `providers/fallback.ts`). So the rate limit and the
+overload above behave exactly as before 101 (no raw; the overload falls
+back, and Flash 3.8 answers), and a failure the chain does not act on keeps
+the text: a new scenario, `gemini.translate.recitation-then-first-half-400`
+(a request refused as invalid after the split), gives raw `[ {` with its
+usage (155). The connection-drop branch is unchanged from the fix: its
+error already carried raw text, so the chain already stopped there. Q
+re-recorded for these three entries only. The text of a busy or
+rate-limited half is therefore still lost; keeping it without stopping the
+chain is option 2 of the owner's question.
 
 ## 102. A profile moved off a retired model misses the cache for passages already translated (2026-11-26, by reading)
 
@@ -2225,7 +2418,7 @@ translated is a cache miss: a new request, and a second complete card beside
 the Flash 3.7 one. The old cards are not stale (their own model is compared)
 and are kept. As intended, not a defect.
 
-## 103. The Qurʾān sheet sends a missing QUL resource to Reference works (2026-11-26, by reading)
+## 103. The Qurʾān sheet sends a missing QUL resource to Reference works (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane UI-1's tabs. `MissingResource`
 (`ui/reader/QuranTabs.tsx` ~228) tells the reader, under the Qurʾān sheet's
@@ -2238,7 +2431,14 @@ for a QUL resource. Both sections are on Settings' Library tab, which its
 "Open Settings" button opens since lane UI-1, so the button lands on the
 right tab either way. Pre-existing. Left unfixed.
 
-## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured)
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading: `MissingResource`
+has one caller, the Qurʾān sheet's Translation tab when no QUL resource is
+installed (its docstring, which said "when a tab exists but the resource
+behind it is not installed", now says so too), and QUL files are imported only
+in `QulResources`, whose heading is "QUL resources". The text now says
+"Settings → Library → QUL resources". Text only; the button is unchanged.
+
+## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured; fixed in fix batch 4, 2026-12-02)
 
 Found by the same review as 103. A section taller than the visible part of
 Settings' scrolling area comes out of an element screenshot clipped at that
@@ -2248,6 +2448,30 @@ tab bar, above the scrolling area, moves it up to about 496 px, so such
 PNGs show about 46 px less. The "Not captured" list in
 `scripts/verify-markup.mjs` already records the case for
 `settings--translation-profiles--claude.png`. Left as it is.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a U dump of main
+made on this PC (`VERIFY_OUT=.verify/markup/before`): 960x600
+`settings--translation-profiles.png` is 1536×1478 px, the section's whole
+size, but its content stops under the system prompt, at the scrolling
+area's bottom edge, and the rest is the page's background; the
+`settings-proxy-tab-*` captures, each a whole tab panel, are cut the same
+way at both sizes. U now gives an element screenshot whose element sits in
+Settings' scrolling area and is taller than its visible height a
+screenshot style (`SETTINGS_UNCLIPPED`, Playwright's `style` option) that
+stops that area scrolling, so the element spills onto the page and the page
+scrolls instead; the page itself and the `.html` are untouched. A first
+version gave the style to every element screenshot, and changed 67 PNGs:
+text inside a scrolling box is anti-aliased differently, so sections that
+fit changed too; it is now given to the tall ones only. Confirmed with a
+second dump (`--compare` of the two): 368 of 386 files identical, every
+`.html` among them, and 18 PNGs changed, each now showing its section or
+panel whole (read: the profile section ends with "This profile runs on
+Gemini"; the Data panel at 600x960 down to Published chapters' last line) —
+listed in DECISIONS, "Questions from fix batch 4". Their lines in
+`markup.sha256` (six of the 18 have one) were not re-recorded: the record's
+PNG lines are the container's, which this PC cannot reproduce (98), so they
+wait for a container `--write-manifest`. U against the record fails here as
+on main, 194/386, every `.html` matching.
 
 ## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
@@ -2273,7 +2497,7 @@ it. The same probe then showed both badges gone. Other readers of the store
 outside Settings (the reader's no-key banner, which polls; CompileTab; the
 ḥadīth sheet) are unchanged.
 
-## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading)
+## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane UI-1's fix to 8, which they were not part of.
 Settings → Library → QUL resources (`ui/settings/QulResources.tsx` ~230,
@@ -2293,6 +2517,21 @@ not one of them.)
 Related, pre-existing: `formatBytes` rounds before it changes unit, so it
 reads "1024 KB" from 1023.5 KB up to 1 MB, and since 8's gigabyte step
 "1024.0 MB" from 1023.95 MB up to 1 GB.
+
+**Fixed (fix batch 4, 2026-12-02), at the owner's word in the batch's
+order.** Reproduced first by reading the two sections (every size there is
+`(bytes / 1_048_576).toFixed(2)` and " MB") and by running `formatBytes` on
+edge values: 1,048,166 and 1,048,575 bytes gave "1024 KB", 1,073,699,881 and
+1,073,741,823 gave "1024.0 MB". Every size in QUL resources (the file being
+imported, each resource's line, both totals) and in Ḥadīth English (the file
+being imported, each collection's line) now goes through `formatBytes`, so
+check U's synthetic 3 MiB resource reads "3.0 MB" and the 64 KiB one "64 KB"
+where they read "3.00 MB" and "0.06 MB". The seed's approximate size is left
+as it was. `formatBytes` now picks each unit after rounding: the same values
+give "1.0 MB" and "1.0 GB", and every value it gave before away from those
+edges is unchanged (1,023 B, 1 KB, 64 KB, 369 KB, 3.0 MB, 1.4 GB, run before
+and after). Check U's captures of the two sections change, as the entry
+said they would.
 
 Lane UI-1's entries were numbered 76–79 on its branch, then 83–86 after it
 merged lane C, 85–88 after lane A2, 97–100 after lane B3, and 103–106
@@ -4538,7 +4777,7 @@ second taking «(آل» into its tint) and is recorded as 145; V checks 3:190
 only for 130's part, that no reference reaches 3:191. (Added after the
 batch's last review.)
 
-## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
+## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while measuring 114. Recorded, not fixed.
 
@@ -4559,6 +4798,21 @@ among them. That the final count is what the account is billed is inferred
 from the API's usage fields, not checked against the Console. A fix would
 read the input and cache counts from `message_delta` where it has them, as
 the output count already is.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first, with no live call,
+by a probe that runs `usageOf` as `repro.mjs` has it over every recorded
+Claude exchange under `local-data/results/` (102, in 385 `*.raw.json` files)
+and sets what it prices beside the last `message_delta`'s counts: the 5 with
+a web search (the `explain-again` runs of 2026-11-27 and 2026-11-29, 3 to 5
+searches each) were priced from 8,283 input tokens each, against 49,572,
+101,261, 93,741, 71,684 and 50,985 at the end; the other 97 had the same
+counts in both events. `usageOf` now takes the input, cache-read and
+cache-write counts from `message_delta` where it has them, as it already
+took the output count. The same probe then found all 102 priced from
+`message_delta`'s counts; the five searched requests went from 0.0392,
+0.0676, 0.0663, 0.0611 and 0.0493 USD to 0.1217, 0.2535, 0.2372, 0.1879
+and 0.1348, and the 97 others did not change. The searches' own fee is not
+in `costOf`, in the harness or on the app's card; that is unchanged.
 
 ## 132. Part of a verse carries the whole verse's English (2026-11-29, the owner's order; measured)
 
@@ -4813,7 +5067,7 @@ not drawn in a check). A ḥadīth named after a verified segment on a real
 card (the harness imports no collection). An on-device card (V runs
 `applyProseTranslations`).
 
-## 134. The harness records a Gemini reply as UTF-8 read as windows-1252, and "Copy English" copies the model's wording of scripture without its mark (2026-11-29, found in the review of 133)
+## 134. The harness records a Gemini reply as UTF-8 read as windows-1252, and "Copy English" copies the model's wording of scripture without its mark (2026-11-29, found in the review of 133; fixed in fix batch 4, 2026-12-02)
 
 Recorded, not fixed (LANES rule 1).
 
@@ -4831,6 +5085,39 @@ Recorded, not fixed (LANES rule 1).
   English unmarked before enrichment. Both are older than 133; the owner's
   "Never present model text for scripture without that marking" reaches them,
   and neither is changed here.
+
+**Fixed (fix batch 4, 2026-12-02).**
+
+- **The recording.** Reproduced first with a probe: a local server sending
+  a UTF-8 `text/event-stream` with no charset («قال — … ﷺ») to a Playwright
+  page. `response.text()` gave «Ù‚Ø§Ù„ â€” … ï·º», and `response.body()`
+  decoded as UTF-8 gave the same: Chromium has already read the body as
+  windows-1252 and Playwright hands back that text, so the bytes cannot be
+  had from either. The turning-back that `repro-verses.mjs` did on reading
+  moved to `repro-lib.mjs` as `asSent`, and `repro.mjs` now applies it as it
+  records and marks the exchange `decoded: true`; `repro-verses.mjs` turns
+  back only a recording without that mark (all of those made before). The
+  probe then gave the text as sent, and `asSent` leaves a text read right
+  (one with Arabic, or ASCII) as it is. Only `repro-verses.mjs` reads the
+  `.raw.json` replies; the comparison and the judge read the cards, whose
+  English the app decoded itself. No live request was made.
+- **"Copy English".** It now copies the model's wording of a verse or
+  ḥadīth with a mark in text, the same words the card marks (`wordingOf`):
+  each found rendering between asterisks and, after the segment's English, a
+  line in brackets in the screen label's words, «[Between asterisks: the
+  model's wording of 2:286; verified translation below.]»; where no span was
+  found, «[This English is the model's and may hold its own wording of …]»
+  (`copiedEnglish` in `retrieval/modelWording.ts`). An English with no marks
+  is copied as before. Check V's 133 group has three new checks on it,
+  which pass (1,605 of 1,605); `modelWordingLabel`'s own checks are
+  unchanged. Asterisks are the batch's choice, not the owner's: they are what
+  a plain-text reader takes for italics, the screen's mark. An English that
+  already holds asterisks of its own (a model's markdown) would make them
+  ambiguous; none was seen.
+- **The loading preview.** It now says above the streaming reply: "The
+  model's reply as it arrives, unchecked. Verses and ḥadīth are verified and
+  marked when it is done." Check P drives the loading state; check U, if it
+  captures one, changes.
 
 ## 135. A cited number is compared in a numbering the file does not have (2026-11-30, the owner's order; measured)
 
@@ -5431,7 +5718,7 @@ of those 820 āyāt (before, `cutWordEnd` cut it off) or runs across one
 (before, not found at all), as the muṣḥaf text the sheet shows already
 does.
 
-## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured)
+## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while checking the fix that parked the on-device translator. With
 Experimental features on and a profile set to on-device, Translation
@@ -5441,6 +5728,20 @@ chosen: `providerFor` and `modelsFor` fall back to the default provider for
 any id that is not a cloud one. Pre-existing; with the switch off (the
 default) the profile runs on Gemini and both say so correctly. Left
 unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe on the
+dev server: Experimental features turned on in About and every profile
+written with `providerId: 'offline'`, `model: 'opus-mt-ar-en'`. Translation
+profiles said "This profile runs on Gemini — opus-mt-ar-en", and the
+Translation section's Model list showed Gemini's models with Flash 3.8 drawn
+as chosen (the browser's first option, since none matched). Both now ask
+whether the profile runs on `OFFLINE_PROVIDER_ID` before the cloud lookups:
+Translation profiles says "This profile runs on this device — OPUS-MT
+Arabic→English — small", and the Translation section shows, in place of the
+Model list, "This profile runs on this device, on OPUS-MT Arabic→English —
+small, chosen in Offline translation below. Choose a service above to run it
+in the cloud instead." The same probe then read both. With the switch off
+nothing changes: the running profile is Gemini's, as before.
 
 ## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading)
 
@@ -5469,7 +5770,7 @@ and its Import can start a second crawl. A few milliseconds; not measured.
 Pre-existing. A fix would set `running` before the first await and clear it
 if the reads fail. Left unfixed.
 
-## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading)
+## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of 79. `BackupSection.relay` shows busy from the tap,
 which 79's fix copied, but has no ref: a second tap that reaches the
@@ -5477,6 +5778,15 @@ handler before React has rendered the disabled buttons (two clicks
 dispatched in one task) still starts a second upload under another code.
 79 added the ref to the whole-tablet copy and was measured there; this copy
 was not measured. Left unfixed: not one of the batch's issues.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe on the
+dev server given a placeholder proxy (`VITE_PROXY_URL`) whose requests the
+browser holds unanswered: a work backup exported, then Send through the
+proxy clicked twice in one task. Two uploads started, under two codes. (Two
+clicks in consecutive tasks sent one: React renders the disabled button in
+between.) `BackupSection.relay` now has the same ref as `DeviceTransfer`'s,
+set at the tap and cleared when the upload ends; the same probe then started
+one upload.
 
 ## 145. A whole quotation of an āyah whose opening another āyah shares is split between the two (2026-11-30, measured; fixed in fix batch 3, 2026-12-02)
 
@@ -5542,7 +5852,7 @@ author first" exists to find. Pre-existing. Fixed in this change:
 `OwnBooksSource` skips only the blocks the selection spans (DECISIONS,
 "Explain via library sources", 8).
 
-## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading)
+## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found while wiring Shamela's MCP server through `WebHttpClient`. The error's
 message ends "import on a desktop with "npm run dev" and move the book
@@ -5551,6 +5861,34 @@ lookup (dorar.net, quran.com) refused in a build without a proxy would say
 the same. Shamela's source gives its own wording for this case
 (`retrieval/library/shamelaMcp.ts`); the others still pass the message on
 where they show it. Pre-existing. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02)**, as the owner asked: "each caller gets a
+message about its own request, not about importing books." Every place the
+error can be thrown or shown was found first: `WebHttpClient` throws it for
+the five proxy-only hosts (shamela.ws, api.sunnah.com, dorar.net,
+mcp.shamela.ws, api.turath.io; quran.com works without the proxy and is
+never refused). Shamela's import (`ingest/importer.ts`, the crawler and the
+catalog's batch import through them) showed it as is, and so did dorar.net's
+grading lookup (the ḥadīth sheet's "No grading found. …") and its Settings
+test; sunnah.com's fetch swallows every failure, so nothing of it is shown;
+Shamela's MCP source and turath.io's already had their own wording; the
+relay (`library/relayTransfer.ts`) and the share links never reach it, the
+relay having its own "This build has no proxy" message. Reproduced with a
+probe (not committed) built as check Q is, a production build with no
+`PROXY_URL`: the import, the dorar lookup and the dorar test all ended with
+the import's advice ("The request did not complete: https://dorar.net
+cannot be reached from this deployment. … move the book across with Library
+transfer."). Now the error's own message names the host and the reason only;
+the import wraps it with its advice (`withImportAdvice`, `getForImport`, used
+by `fetchBookPreview` and the crawler), dorar.net's lookup and its Settings
+test say "dorar.net can only be reached through the proxy (proxy/worker.js,
+its /dorar route), and this build was made without one." (`DORAR_NEEDS_PROXY`),
+and the MCP and turath sources keep their wording, telling the error by
+`isProxyUnavailable` (`platform/http/HttpClient.ts`) instead of the name
+inline. The same probe then gave the import its advice and the dorar lookup
+its own sentence. Not seen on a deployed build: every deployed build has had
+the proxy since it was set up, so only a build without `PROXY_URL` shows any
+of this.
 
 ## 148. A passage's scripture cut misses a ḥadīth outside the book's marks for speech (2026-12-01, by reading; fixed in fix batch 3, 2026-12-02)
 
@@ -5656,7 +5994,7 @@ page again, and these were stored, not failed. Options and a
 recommendation in DECISIONS, "Fix batch 3", 152. **Not fixed; needs the
 owner's decision.**
 
-## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured)
+## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while smoke-testing the new staging proxy. `check.ps1` reports dorar
 `403` and Shamela's book page "not a full page" (24,886 characters against its
@@ -5670,7 +6008,39 @@ unevenly, and its Shamela threshold no longer matches what shamela.ws serves
 for `/book/9260`. Not looked into further: whether the app's own browser
 requests to dorar are affected is untested. Left unfixed.
 
-## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first: `check.ps1` against
+production failed 4 of 12, dorar `403` (three checks) and the page size
+(24,887 characters). Then the same requests through the same Worker, only
+read-only GETs, from other clients. **dorar:** the 403 is dorar.net's own
+Cloudflare page ("You are unable to access dorar.net"), not the Worker's.
+Every .NET client refuses alike (Invoke-WebRequest, `WebClient`,
+`HttpClient`), and so does Node's `fetch`; curl (Git's and System32's) and
+headless Chromium fetching from a page on the app's origin, as the app does,
+get `200` with records, every time, on production and staging. The headers
+that reach dorar are not the difference: the Worker builds them from
+scratch and forwards only Accept and Accept-Language, and varying those, the
+User-Agent, HTTP/1.1 and TLS 1.2 on either side changed nothing; no proxy is
+configured on this PC, and there is no IPv6. So dorar's protection judges
+something of the client that called the Worker, not the Worker, and the
+app's browser requests are not affected (headless Chromium on this PC; the
+tablet's Chrome not tried). **Shamela:** shamela.ws now sends `/book/9260`
+at about 28 KB whoever asks — directly with the Worker's browser
+User-Agent (29,518 B) or curl's (29,813 B), or through either Worker
+(28,404 B) — with the top level of its contents (21 entries, 15 collapsed
+branches the import fetches from `/ajax/titlechilds`), where
+`fixtures/book-9260.html` (76,544 B) lists 357 inline. The page shrank; the
+40,000 threshold was stale, and a size no longer tells a full page from a
+lighter one. `check.ps1` now sends its requests through System32's
+`curl.exe` (stopping with a message if it is missing), and checks that the
+book page's `betaka-index` lists entries linking to the book's pages, as
+`parseToc` reads them, in place of its size; its description says why, and
+gives the staging example with its origin. Confirmed: 12/12 against
+production and against staging (with the staging site's origin); 10 of 12
+failed, exit 1, against staging with production's origin (the Worker
+refuses it) and against a Worker that does not exist. Nothing deployed;
+`proxy/worker.js` unchanged.
+
+## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lecture mode's step 1. The comment at the top of
 `scripts/verify-translate.mjs` that lists what no scenario can show points at
@@ -5681,7 +6051,17 @@ wrong before lecture mode (those lines held `TranslateRequest` and
 Comment drift only; the check is unaffected. Left as it is: a fix names the
 functions instead of lines.
 
-## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading on main: the three
+are at useTranslator.ts ~101 (`withOfflineRequest`), ~86 and ~127
+(`SessionStats.cacheWriteTokens`, declared and summed) and ~114
+(`withCloudRequest`), and the same comment's `translationSteps.ts:152-159`
+for `withoutStream` had moved too (~481). The comment now names each by its
+function (or interface) and file, with no line numbers, and says why; its
+record of where they were when the check was written (Phase 5 step 5c) is
+kept. `cacheWriteTokens` is still read nowhere in `src/ui` (grep). Comment
+only; nothing the check runs changed.
+
+## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lecture mode's step 5. A Gemini translation that stops
 with MAX_TOKENS twice (the first limit and the doubled retry) becomes a failed
@@ -5693,7 +6073,47 @@ not money, so nothing is mis-priced; the request count is low by two. Lecture
 mode's machine vowelling, written after this was seen, counts the usage of a
 stopped reply. Left unfixed: the card path's change.
 
-## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first in check Q's record:
+`gemini.translate.max-tokens-twice` sent two requests and its error carried
+no usage, and `gemini.translate.max-tokens-then-success` reported only the
+second reply's tokens (300 in, 75 out), the first reply's 2,048 overwritten
+when the retry's chunks came in. The requests are counted since 100 (check
+P's `error-truncated` and `reading-truncated` lines went up by two then).
+Now GeminiProvider's `stream` adds a reply cut off at MAX_TOKENS to the
+retry's tokens instead of overwriting them, and every error `translate`
+throws after a reply came back carries the tokens the replies used, as a
+Claude failure carries what it billed (64): a reply cut off twice, a named
+finish reason, a blocked prompt, a reply that could not be read, and a split
+part that fails (101). Free tier, so no cost, only usage; the failed card
+and quick row store it and the session totals add it (its cache-read tokens;
+Gemini's costUsd stays null). Confirmed by the same scenarios: the cut-off
+reply's error now carries 600 tokens in and 4,096 out, and the success after
+one 600 and 2,123. Check Q re-recorded for 20 Gemini scenarios, each
+differing in its `usage` alone (18 errors gaining one, two results whose
+retry is now added); check P re-recorded, the failed cards' and quick rows'
+stored `usage` only (listed in the batch's report).
+
+*Review of 155 (same day):* as first committed, every error after a reply
+gained usage, and usage means "paid" to the fallback, which then neither
+starts on the error nor steps over it, and to `dropSuperseded`, which keeps
+a failed card that has it when the passage is translated again. The review
+found the case where that changed behaviour: a RECITATION reply with no
+text, then a busy first half (101's branch) — no raw text, but usage, so the
+fallback no longer asked another model; and a blocked prompt's failed card,
+which a later success used to remove, would have stayed. Reproduced with a
+new check Q scenario, `fallback.gemini.empty-recitation-then-first-half-busy`:
+the next model's canned answer was never asked for. Now only an error that
+keeps text of the replies carries their usage, which the fallback and
+`dropSuperseded` already treated as kept; with that, the scenario falls back
+to Flash 3.8 again (five requests, a card), and `gemini.translate.prompt-blocked`
+lost the usage it had gained (Q re-recorded for those two). Not carried
+still, besides those: a reply cut off at MAX_TOKENS whose retry then fails
+(a 429, an HTTP error, a dropped connection) loses the first attempt's
+tokens, which live in `stream`; and a part's own tokens when its connection
+drops mid-reply. Their requests are counted (100); only their tokens are
+not.
+
+## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading; restore half fixed in fix batch 4, 2026-12-02, delete half for the owner)
 
 Found by the review of lecture mode's step 4. The reading mode is kept per
 book in localStorage as `shamela-reader.reading-mode.<bookId>` = `lecture`,
@@ -5707,6 +6127,24 @@ Harmless (the switch is one tap away, nothing is translated without a tap).
 Left unfixed: a fix writes `study` explicitly, or clears the reading-mode
 entries in the restore and in `deleteBook`.
 
+**The restore half fixed (fix batch 4, 2026-12-02).** Reproduced first in
+check V's whole-tablet scenario: the receiving tablet given
+`shamela-reader.reading-mode.old-book` = `reading`, which the sender's file
+does not carry, kept it after the restore (1 of 1,602 checks failed).
+Writing `study` explicitly would not have been enough: a book the sender
+never switched has no entry either way. `restoreDevice` now removes this
+tablet's reading-mode entries when it clears the database, before the file's
+are written; `LocalStore` gains `remove`. The prefix moved to
+`lib/localKeys.ts` (re-exported by `ui/reader/readingMode.ts`), since the
+library cannot import the UI. V then passed both new checks (the sender's
+Reading mode comes across, a mode only on this tablet goes back to Study),
+1,602 of 1,602. Check D's whole-tablet scenario holds no reading-mode
+entry on either tablet, so the browser's `remove` is run by no check and its
+record did not change. **The delete half is left for the owner**: the Library
+keeps a deleted book's place on purpose, for a book imported again, and a
+reading mode kept the same way may be what is wanted (DECISIONS, "Questions
+from fix batch 4").
+
 ## 157. Explain's "needs an Anthropic key" notice was set and never shown (2026-12-02, by reading)
 
 Found while moving `useExplanations` to `useSources`. The hook kept a
@@ -5718,7 +6156,7 @@ change, since the new notices (no Gemini key for Suggest terms, no Anthropic
 key for Explain, offline) have nowhere else to go: `useSources`' notice now
 has the translator's bar beside it in `ReaderScreen`.
 
-## 158. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading)
+## 158. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Since the split, reference works are what a Sources card quotes, and Explain
 reads only those quotes. The catalog still names the group "Reference for
@@ -5727,7 +6165,23 @@ a published file the app also fetches from GitHub, and the group name is the
 key entries are grouped by, so renaming it was left to the owner rather than
 made in passing. Left unfixed.
 
-## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading)
+**Fixed (fix batch 4, 2026-12-02), at the owner's word in the batch's
+order.** Checked by reading that the group is only a display label and the
+key `groupEntries` groups by in the order the file declares: nothing stores
+it or compares it to a fixed string, so a tablet that fetches the new file
+from GitHub simply shows the new heading. The group is now "Reference for
+Sources". In `public/catalog.json` the two entries' `group` (Fatḥ al-Bārī,
+1673; an-Nawawī on Muslim, 1711), Fatḥ al-Bārī's description ("searched and
+quoted by Sources, and read by Explain, rather than read through", where it
+said "searched and cited by Explain") and `updatedAt` (2026-12-02); in
+`scripts/build-catalog.ts` the same two `group` values and the same
+description, so a rebuild writes the same file. Edited by hand, not by
+`npm run catalog` (which reads every book's page from Shamela through the
+dev server and would also move page counts). README's *The book catalog*
+and `groupEntries`'s comment name the new group. Check V's catalog checks
+pass.
+
+## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 From the review of the Sources split. Lecture mode's quick translations and
 vowelling count their requests in the translator's session line
@@ -5737,6 +6191,22 @@ Sources card's Suggest terms and Translate (Gemini) and its paid Explain
 D11 in place the line is now inconsistent: it undercounts a session that used
 Sources. Left unfixed: a fix passes `countRequest` into `useSources` and counts
 each of the three where it sends.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first in check P's record:
+`claude-explain-cut-off` sends Explain's two Claude requests (the reply cut
+off at its limit and the retry at the ceiling) and its session line is
+absent, nothing counted. As the entry proposed, `useSources` now takes the
+translator's `countRequest` from ReaderScreen and counts each of the three
+where it sends, the way a translation is counted since 100: every request
+as it is answered (`suggestTerms`, `translateQuote` and `explainQuotes` take
+an `onRequest`; the two Gemini ones call it after their POST, Explain hands
+it to `anthropicClient`, so the SDK's retries are counted), then what it
+billed, a failed one's included (Explain's cost from `costOf`; Gemini's
+none). Confirmed by the same scenario, re-recorded: its line now reads "2
+requests, Claude: 2" with the two replies' cost. Check Q passes the
+counter to its Suggest terms, Translate and Explain scenarios and asserts
+the count is each host's responses (the three Explain retries of a 429 or
+500 among them); its record is unchanged.
 
 ## 160. A ḥadīth identified by its text far from its cited number is never vowelled on its card (2026-12-02, by reading; fixed in fix batch 3, 2026-12-02)
 
@@ -5780,7 +6250,7 @@ position 400 of an in-memory Bukhārī, a segment citing `bukhari:7` and one
 citing «Ṣaḥīḥ al-Bukhārī 7»: plain before, vowelled after, labelled
 «Ṣaḥīḥ al-Bukhārī». V passes.
 
-## 161. A translation card's printed Arabic is drawn in the system font stack (2026-12-02, by reading)
+## 161. A translation card's printed Arabic is drawn in the system font stack (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of vowelling on cards, step 2. A card segment's Arabic
 paragraph (`SegmentView` in ui/reader/TranslationCardView.tsx) sets no font
@@ -5792,7 +6262,85 @@ of every card, as before, does not. Not new, and not seen to fail on the
 tablet. Left as it is: a fix sets the same font on every segment's Arabic,
 which changes every card capture in check U.
 
-## 162. `Block.id`'s comment gives a shape the importer does not make (2026-12-02, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Confirmed first by reading: the
+`arabic` class sets no family, and `SegmentView` set one only on a vowelled
+segment. Every segment's Arabic now has the reader's font with Amiri behind
+it (`'<settings.fontFamily>', 'Amiri', serif`), as the blocks, ArabicVerse
+and the quick translations have; the vowelled segment keeps only its extra
+room above. Check U's captures of a card change, in their DOM (the style
+attribute) and their look, as the entry said; compared against main's dump
+on the same PC (see the PR).
+
+Fix batch 4 found the six entries below (162–167) while fixing and
+reviewing its issues, and numbered them when it merged. Their branch commits
+call them by what they are, not by number.
+
+## 162. After a failed entity load, a card's Vowels note still says the verses are loading (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 85. Since 85 a failed load of the
+book's verses, ḥadīth and names shows a bar with Try again, and
+`entitiesLoaded` stays false. A card's Vowels control then says "the book's
+verses and ḥadīth are still loading; press Vowels again in a moment"
+(`translation/cardVowelling.ts`, the `why` for prose), which is no longer
+true: pressing Vowels again does nothing until Try again succeeds. Nothing
+wrong is vowelled. Left unfixed: a fix passes the load's failure down and
+says "could not be loaded; Try again in the bar above".
+
+## 163. A card's source Arabic above its segments is drawn in the system font stack (2026-12-02, by reading)
+
+Found while fixing 161. The card's source text (`TranslationCardView`, the
+muted paragraph above the loading state and the segments) sets the `arabic`
+class and no family, as the segments did before 161, so it is drawn in the
+body's system stack, which FOUND_ISSUES 38 measured drawing the muṣḥaf's
+Uthmānī marks as empty boxes. The source text is the book's own, usually
+not Uthmānī, and it is not seen to fail on the tablet. Left as it is: a fix
+sets the reader's font there too, which changes every card capture in
+check U again.
+
+## 164. repro-verses throws on a recording whose reply was never read (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 134. `repro.mjs` gives a model reply
+15 s to be read after its card settles; one still unread is stored with
+`response: null`. `repro-verses.mjs` passes every recorded reply to `asSent`
+(before 134, `asRecorded`), which iterates the text and throws on `null`.
+Older than the batch. Not seen in the 290 recordings. Left unfixed: a fix
+skips such a recording and says so.
+
+## 165. An excerpt or vowelling request answered with an error is not counted in the session line (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 100. Since 100 every request a
+translation sends is counted as it is answered. Three requests outside
+`translate` still count only on success or when they carry usage: a
+verified excerpt (`translation/hadithExcerpt.ts`, which returns
+`request: null` on a failure), Reading mode's machine vowelling
+(`useQuickTranslations`), and a card's Vowels (`useCardVowels`, counted when
+`result.requested && result.usage`). A refused one is a request Gemini or
+Claude counted, so the line is low by one for each. Older than the batch;
+100's entry names what it counts. Left unfixed: a fix passes `onRequest` to
+the three clients, as 100 did for the providers.
+
+## 166. A Gemini error whose text is only whitespace keeps its failed card (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 155. Since 155 a Gemini error that
+keeps reply text carries the tokens the replies used (`withSpent` in
+`GeminiProvider.translate`), and a failed card with usage outlives a later
+translation of the same passage (`dropSuperseded`), as a paid failure does.
+`withSpent` tests the text for truth, so text made only of whitespace
+counts, though `dropSuperseded` would drop the card for that text alone.
+Gemini's JSON mode makes such a reply very unlikely. Left unfixed: a fix
+tests `raw.trim()`.
+
+## 167. The offline harness's TypeScript is still outside T (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 88. Since 88 `tsc -b` typechecks
+`scripts/*.ts`; `scripts/offline-harness/*.ts`, which imports
+`src/shamela/parsePage`, `src/shamela/urls` and `src/translation/offline/*`,
+is one directory down and still not typechecked. And
+`.claude/agents/torjuman-reviewer.md` still says the scripts "are not
+covered by `tsc -b`", now true only of that directory; the agent file is the
+owner's to change. Left as it is: the on-device translator is parked.
+
+## 168. `Block.id`'s comment gives a shape the importer does not make (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 152. `src/types/book.ts` documents
 `Block.id` as `` `${bookId}:b${monotonicCounter}` — IMMUTABLE ``, but
@@ -5800,7 +6348,7 @@ Found by the review of fix batch 3's 152. `src/types/book.ts` documents
 which is what every stored block carries and what a restored work backup
 binds to after a re-import. Comment drift only. Left as it is.
 
-## 163. 126's rule leaves out the other forms of a printed verse reference (2026-12-02, by reading)
+## 169. 126's rule leaves out the other forms of a printed verse reference (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 126. `withoutVerseReferences`
 (`retrieval/hadithText.ts`) removes only «(name: n)» with up to three
@@ -5812,7 +6360,7 @@ retrieval does not have today. The number route (`matnShingles`/`agreement`)
 and `hadithShortQuote.ts` do not get the rule at all. Not measured. Left
 unfixed.
 
-## 164. README places `quranFold` in the wrong file and lists an old fold (2026-12-02, by reading)
+## 170. README places `quranFold` in the wrong file and lists an old fold (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 140. README (the section on verse
 detection) says `quranFold` is in `src/quran/quranIndex.ts`; it has been in
@@ -5820,7 +6368,7 @@ detection) says `quranFold` is in `src/quran/quranIndex.ts`; it has been in
 what the fold removes and was not updated for 129, 130, 139 or 140 (the
 seated hamza written apart, U+200F). Docs only. Left as it is.
 
-## 165. One pair of `ORTHOGRAPHIC_WAW` can never match (2026-12-02, by reading)
+## 171. One pair of `ORTHOGRAPHIC_WAW` can never match (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 140. `quranFold` removes every alif
 before it applies `ORTHOGRAPHIC_WAW` (`lib/arabic.ts`), so the pair
@@ -5829,7 +6377,7 @@ Harmless (the pair does nothing); whether «الربا» against «ٱلرِّب�
 it at all was not measured (fix batch 3's 145 measured «الربا» joined as a
 one-word variant). Left as it is.
 
-## 166. `vowelledQuote`'s comment names the wrong entry for a quotation that leaves off «وَ» (2026-12-02, by reading)
+## 172. `vowelledQuote`'s comment names the wrong entry for a quotation that leaves off «وَ» (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 139. The comment on `vowelledQuote`
 (`quran/quranIndex.ts`) calls a run that starts inside a word because the
@@ -5837,7 +6385,7 @@ book left off «وَ» "FOUND_ISSUES 139's case". 139 is the opposite case, a
 start that reaches back into the previous āyah's last word; the «وَ» trade is
 in DECISIONS, "Questions from fix batch 2". Comment only. Left as it is.
 
-## 167. Three other rules read «رضي» and «النبي» with yāʾ only (2026-12-02, by reading)
+## 173. Three other rules read «رضي» and «النبي» with yāʾ only (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 96, which let `ISNAD_CLOSER` read ى for
 the last yāʾ of «رضي» and «النبي». `COMPANION_FORMULA` and
@@ -5849,7 +6397,7 @@ read) still require ي, on raw block text. 33 matn blocks of the owner's
 otherwise because of it, or any narrator left unmarked, was not measured.
 Left unfixed.
 
-## 168. A quotation with a footnote marker is speech to one rule and a citation to the other (2026-12-02, by reading)
+## 174. A quotation with a footnote marker is speech to one rule and a citation to the other (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 148. Since 148, `quotedSpeechIn`
 (`retrieval/modelWording.ts`) reads «(١)» inside «…» or ((…)) as a footnote
@@ -5862,7 +6410,7 @@ nothing is claimed that is not true). Not seen on the 181 + 180 replayed
 cards. A fix reads the marker the same way in `quotationGroups`. Left
 unfixed.
 
-## 169. The passage cut's prophetic-speech rule misses common printings (2026-12-02, by reading)
+## 175. The passage cut's prophetic-speech rule misses common printings (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 148. `PROPHETIC_SPEECH`
 (`translation/offline/passageCut.ts`) needs the honorific, an optional
@@ -5873,7 +6421,7 @@ the speech ends the span, often under three words. Each cuts less, never
 more: such speech reaches the model as prose, as before 148. Not measured
 on real Sources quotes. Left unfixed.
 
-## 170. Two edges of 148's footnote marker (2026-12-02, by reading)
+## 176. Two edges of 148's footnote marker (2026-12-02, by reading)
 
 Found by the review of fix batch 3's 148. (a) `FOOTNOTE_MARKER` also takes a
 parenthesised citation number inside «…» («رواه البخاري في صحيحه (٥٢)»), so
@@ -5885,7 +6433,7 @@ for the digit, so the inner quotation goes to the model as prose; before
 happened before 148 for a ((…)) with a citation digit and no marker. Rare;
 not seen. Left unfixed.
 
-## 171. The overrun check's tail starts still miss a few forms (2026-12-02, by reading)
+## 177. The overrun check's tail starts still miss a few forms (2026-12-02, by reading)
 
 Found by the reviews of fix batch 3's 93. `QUOTED_TAIL_STARTS`
 (`retrieval/quotationOverrun.ts`) has no «روياه», no grading on its own

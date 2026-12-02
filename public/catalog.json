@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-09-03",
+  "updatedAt": "2026-12-02",
   "entries": [
     {
       "shamelaId": 9260,
@@ -69,9 +69,9 @@
       "author": "أحمد بن علي بن حجر العسقلاني (٧٧٣ - ٨٥٢ هـ)",
       "role": "reference",
       "category": "شروح الحديث",
-      "group": "Reference for Explain",
+      "group": "Reference for Sources",
       "approxPages": 7996,
-      "description": "The standard commentary on al-Bukhārī. Large; imported to be searched and cited by Explain rather than read through.",
+      "description": "The standard commentary on al-Bukhārī. Large; imported to be searched and quoted by Sources, and read by Explain, rather than read through.",
       "recommended": false
     },
     {
@@ -81,7 +81,7 @@
       "author": "أبو زكريا محيي الدين يحيى بن شرف النووي (ت ٦٧٦هـ)",
       "role": "reference",
       "category": "شروح الحديث",
-      "group": "Reference for Explain",
+      "group": "Reference for Sources",
       "approxPages": 4086,
       "description": "The companion reference to Fatḥ al-Bārī, and by the author of Riyāḍ aṣ-Ṣāliḥīn itself.",
       "recommended": false
