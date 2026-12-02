@@ -38,9 +38,12 @@ export interface LocatedRun {
   corpusTo: number;
   ambiguous: boolean;
   /**
-   * Every run as long as this one by `keptLength`, this one first: the other
-   * places the same words stand when `ambiguous`. Read by detectEntities to
-   * join a quotation split by one word of other spelling (FOUND_ISSUES 145).
+   * Every run whose core is as long as this one's (`keptLength`), this one,
+   * the one that keeps most, first: the other places the words stand when
+   * `ambiguous`. A tie may keep fewer of the book's words (it lacks a short
+   * edge word this one has), so not every tie holds all of them; the caller
+   * keeps only those that do. Read by detectEntities to join a quotation
+   * split by one word of other spelling (FOUND_ISSUES 145).
    */
   ties: { queryFrom: number; queryTo: number; corpusFrom: number; corpusTo: number }[];
 }

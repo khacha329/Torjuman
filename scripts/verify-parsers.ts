@@ -7364,7 +7364,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     versesIn('والإنفاق في سبيل الله، وما أشبه ذلك').every((v) => !v.endsWith('exact')), versesIn('والإنفاق في سبيل الله، وما أشبه ذلك'));
   expect('  nor «… أو ما» (two short words)', versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك').every((v) => !v.endsWith('exact')), versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك'));
   expect('  nor «بالله واليوم الآخر أن» 9:44', versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر').every((v) => !v.endsWith('exact')), versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر'));
-  check('  and a whole quotation is still exact with its short words (2:7-2:8 above, 3:190 below)', versesIn('قال: (ولهم عذاب عظيم ومن الناس من يقول آمنا بالله) وهذا'), ['2:7-2:8 exact']);
+  const shortEdge = 'والإنفاق في سبيل الله، وما أشبه ذلك';
+  const shortEdgeEntity = detectEntities('v140', [{ id: 'v140:0', order: 0, type: 'body', text: shortEdge }] as never[], { quran, hadithCollection: null })
+    .find((e) => e.type === 'quran');
+  check('  the tie still takes in the short word: the entity ends after «وما»',
+    shortEdgeEntity ? shortEdge.slice(shortEdgeEntity.startOffset, shortEdgeEntity.endOffset) : null, 'في سبيل الله، وما');
   // FOUND_ISSUES 145: the book's «اللَّيْلِ» has two lāms, the muṣḥaf's one,
   // so the run stopped there, and the opening before it, which 2:164 shares,
   // was named after 2:164. Two runs one book word apart, one quotation in

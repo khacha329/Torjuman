@@ -1488,20 +1488,22 @@ choice, the floor on the whole-word length, would drop phrases such as «يا
 ties, named after the first āyah. **Decided here: the floor as before.**
 Say if the stricter floor is wanted.
 
-### 140. Short function words at a verse run's edge: the comparison's two worse cases
+### 140. Short words at a verse run's edge: the comparison's two worse cases
 
 Found by comparing the batch's verse detection with its base on book 9260
 (FOUND_ISSUES 140, last paragraphs). Ties are now compared without a book
-word of two folded letters or fewer at a run's edge, which took every
+word of two folded letters or fewer at a run's edge. That is any short
+word once alif and hamza are folded away, not only particles: «وما», «أن»,
+«فإن», «قال», but also «أملا», «أحد», «شيء», «أمر», «إله». It took every
 phrase of the commentary that the batch had named after one āyah, as
 exact, back to a tie, and about thirty more that the base itself called
-exact. Two things are still worse than the base, at the level of the
-reader's tint (no card shows anything different):
+exact are gone or ties. Two things are still worse than the base, at the
+level of the reader's tint (no card shows anything different):
 
 1. **Thirteen stock phrases are newly detected, as ties** («في سبيل الله
    أو», «في سبيل الله، وما», «بالله واليوم الآخر أن»): four words with a
-   function word at the edge, which reach the four-word floor. A partial
-   tint where there was none.
+   short word at the edge, which reach the four-word floor. A partial tint
+   where there was none.
 2. **18:46 quoted from the start of a block**, whose last word «أملا» folds
    to two letters, is now a tie with 19:76, which differs only in that word.
 
