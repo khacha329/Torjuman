@@ -5462,7 +5462,7 @@ which no other heading in the book does: a possible lead, not checked. The
 cause was not looked for: whether the crawl, the parser or that export lost
 them is open. Check V pins the three pages, so a fix shows there. Left unfixed.
 
-## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured)
+## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while smoke-testing the new staging proxy. `check.ps1` reports dorar
 `403` and Shamela's book page "not a full page" (24,886 characters against its
@@ -5475,6 +5475,38 @@ forwards the caller's Accept and Accept-Language) or dorar is refusing it
 unevenly, and its Shamela threshold no longer matches what shamela.ws serves
 for `/book/9260`. Not looked into further: whether the app's own browser
 requests to dorar are affected is untested. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first: `check.ps1` against
+production failed 4 of 12, dorar `403` (three checks) and the page size
+(24,887 characters). Then the same requests through the same Worker, only
+read-only GETs, from other clients. **dorar:** the 403 is dorar.net's own
+Cloudflare page ("You are unable to access dorar.net"), not the Worker's.
+Every .NET client refuses alike (Invoke-WebRequest, `WebClient`,
+`HttpClient`), and so does Node's `fetch`; curl (Git's and System32's) and
+headless Chromium fetching from a page on the app's origin, as the app does,
+get `200` with records, every time, on production and staging. The headers
+that reach dorar are not the difference: the Worker builds them from
+scratch and forwards only Accept and Accept-Language, and varying those, the
+User-Agent, HTTP/1.1 and TLS 1.2 on either side changed nothing; no proxy is
+configured on this PC, and there is no IPv6. So dorar's protection judges
+something of the client that called the Worker, not the Worker, and the
+app's browser requests are not affected (headless Chromium on this PC; the
+tablet's Chrome not tried). **Shamela:** shamela.ws now sends `/book/9260`
+at about 28 KB whoever asks — directly with the Worker's browser
+User-Agent (29,518 B) or curl's (29,813 B), or through either Worker
+(28,404 B) — with the top level of its contents (21 entries, 15 collapsed
+branches the import fetches from `/ajax/titlechilds`), where
+`fixtures/book-9260.html` (76,544 B) lists 357 inline. The page shrank; the
+40,000 threshold was stale, and a size no longer tells a full page from a
+lighter one. `check.ps1` now sends its requests through System32's
+`curl.exe` (stopping with a message if it is missing), and checks that the
+book page's `betaka-index` lists entries linking to the book's pages, as
+`parseToc` reads them, in place of its size; its description says why, and
+gives the staging example with its origin. Confirmed: 12/12 against
+production and against staging (with the staging site's origin); 10 of 12
+failed, exit 1, against staging with production's origin (the Worker
+refuses it) and against a Worker that does not exist. Nothing deployed;
+`proxy/worker.js` unchanged.
 
 ## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading)
 
