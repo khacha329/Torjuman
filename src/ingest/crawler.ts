@@ -4,7 +4,7 @@ import { parsePage } from '../shamela/parsePage';
 import { pageUrl } from '../shamela/urls';
 import { regenerateEntities } from '../quran/entityService';
 import { buildRootIndex } from '../dictionary/dictionaryService';
-import { storePage, TocIndex } from './importer';
+import { getForImport, storePage, TocIndex } from './importer';
 import { delay } from '../lib/delay';
 
 // Resumable page crawler.
@@ -192,7 +192,7 @@ export class Crawler {
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        const response = await this.http.get(pageUrl(shamelaId, pageIndex));
+        const response = await getForImport(this.http, pageUrl(shamelaId, pageIndex));
 
         // A 404 means the page genuinely does not exist; retrying cannot help.
         if (response.status === 404) {

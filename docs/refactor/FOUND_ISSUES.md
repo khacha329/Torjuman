@@ -5384,7 +5384,7 @@ author first" exists to find. Pre-existing. Fixed in this change:
 `OwnBooksSource` skips only the blocks the selection spans (DECISIONS,
 "Explain via library sources", 8).
 
-## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading)
+## 147. ProxyUnavailableError tells every caller about importing books (2026-12-01, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found while wiring Shamela's MCP server through `WebHttpClient`. The error's
 message ends "import on a desktop with "npm run dev" and move the book
@@ -5393,6 +5393,34 @@ lookup (dorar.net, quran.com) refused in a build without a proxy would say
 the same. Shamela's source gives its own wording for this case
 (`retrieval/library/shamelaMcp.ts`); the others still pass the message on
 where they show it. Pre-existing. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02)**, as the owner asked: "each caller gets a
+message about its own request, not about importing books." Every place the
+error can be thrown or shown was found first: `WebHttpClient` throws it for
+the five proxy-only hosts (shamela.ws, api.sunnah.com, dorar.net,
+mcp.shamela.ws, api.turath.io; quran.com works without the proxy and is
+never refused). Shamela's import (`ingest/importer.ts`, the crawler and the
+catalog's batch import through them) showed it as is, and so did dorar.net's
+grading lookup (the ḥadīth sheet's "No grading found. …") and its Settings
+test; sunnah.com's fetch swallows every failure, so nothing of it is shown;
+Shamela's MCP source and turath.io's already had their own wording; the
+relay (`library/relayTransfer.ts`) and the share links never reach it, the
+relay having its own "This build has no proxy" message. Reproduced with a
+probe (not committed) built as check Q is, a production build with no
+`PROXY_URL`: the import, the dorar lookup and the dorar test all ended with
+the import's advice ("The request did not complete: https://dorar.net
+cannot be reached from this deployment. … move the book across with Library
+transfer."). Now the error's own message names the host and the reason only;
+the import wraps it with its advice (`withImportAdvice`, `getForImport`, used
+by `fetchBookPreview` and the crawler), dorar.net's lookup and its Settings
+test say "dorar.net can only be reached through the proxy (proxy/worker.js,
+its /dorar route), and this build was made without one." (`DORAR_NEEDS_PROXY`),
+and the MCP and turath sources keep their wording, telling the error by
+`isProxyUnavailable` (`platform/http/HttpClient.ts`) instead of the name
+inline. The same probe then gave the import its advice and the dorar lookup
+its own sentence. Not seen on a deployed build: every deployed build has had
+the proxy since it was set up, so only a build without `PROXY_URL` shows any
+of this.
 
 ## 148. A passage's scripture cut misses a ḥadīth outside the book's marks for speech (2026-12-01, by reading)
 
