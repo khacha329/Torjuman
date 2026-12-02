@@ -7962,6 +7962,10 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('  a part of it, by its whole ḥadīth\'s source', [part.ok, part.ok && part.text], [true, 'مَنْ حَفِظَ لِسَانَهُ وَأَحْسَنَ إِلَى جَارِهِ']);
   const sunnah = await ask({ arabic: VOWEL_RECORD_ARABIC, source: 'sunnah.com', reference: 'bukhari:5' });
   check('a ḥadīth from sunnah.com: its cached record, labelled sunnah.com', [sunnah.ok, sunnah.ok && sunnah.source, sunnah.ok && sunnah.text], [true, 'sunnah.com', VOWEL_RECORD_ARABIC]);
+  // A part of it: no English of its own, the whole ḥadīth's from sunnah.com
+  // (the step 2 review: the part was left plain though the record was here).
+  const sunnahPart = await ask({ arabic: 'من صبر على العلم ناله', wholeHadith: { english: 'An invented English.', source: 'sunnah.com' }, reference: 'bukhari:5' });
+  check('  a part of a sunnah.com ḥadīth, from the same record', [sunnahPart.ok, sunnahPart.ok && sunnahPart.text], [true, 'مَنْ صَبَرَ عَلَى الْعِلْمِ نَالَهُ']);
   // The book writes «الى» where the entry has «إلى»: the match by shingles
   // still finds the entry (its fold ignores seats), the letters do not agree.
   const mismatched = await ask({ arabic: VOWEL_MATN.replace('إلى', 'الى'), source: 'hadith-json', reference: 'riyadussalihin:9' });
@@ -8018,6 +8022,13 @@ console.log('\nVowelling on cards: prose, machine vowelling, accepted and refuse
   check('scripture in a segment: each occurrence, and a verse cut at the segment\'s start or end by its part there',
     [scriptureRangesIn('قبله الحي القيوم وبعده', ['الحي القيوم']), scriptureRangesIn('الحي القيوم ثم كلام', ['الله لا إله إلا هو الحي القيوم']), scriptureRangesIn('كلام ثم الله لا إله', ['الله لا إله إلا هو الحي القيوم'])],
     [[{ start: 5, end: 16 }], [{ start: 0, end: 11 }], [{ start: 8, end: 19 }]]);
+  // The model's echo of the Arabic, vowelled and with its hamza seats and
+  // brackets otherwise than the book prints the verse (the step 2 review):
+  // still found by its letters, so only the prose is sent.
+  const { prosePlans } = await import('../src/translation/cardVowelling');
+  check('  a verse the segment writes otherwise than the block (harakāt, seats, brackets) is still cut out',
+    prosePlans([{ type: 'prose', arabic: 'ثم قال: (اللهُ لا اله الا هو الحيُّ القيومُ) فبين', english: 'x' }], [0], ['الله لا إله إلا هو الحي القيوم'])[0]?.texts,
+    ['ثم قال: (', ') فبين']);
   const deps = (over: Partial<import('../src/translation/cardVowelling').CardVowelDeps> = {}) => ({
     storage: vowelStorage, quran: async () => quran, scripture: ['الله لا إله إلا هو الحي القيوم'], apiKey: 'AIza-v-check-not-a-real-key',
     online: true, entitiesLoaded: true, refused: new Set<number>(), now: () => 42, ...over,

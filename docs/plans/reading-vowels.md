@@ -62,7 +62,7 @@ entry nobody touches keeps working.
 
 ### D2. Where a card's vowelling lives
 
-On the card: `TranslationCard.vowelling?: SegmentVowelling[]`, one entry per
+On the card: `TranslationCard.vowels?: SegmentVowelling[]`, one entry per
 vowelled segment — its index, the segment's Arabic it was made for, the
 vowelled text, its source (`mushaf`, `hadith-json`, `sunnah.com`, `machine`),
 the reference or model behind it, and when. No new store and no index, so no

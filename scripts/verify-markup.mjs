@@ -112,7 +112,8 @@
 //     the English;
 //   - reader-card-vowels: a translation card with its vowelling stored
 //     (seedVowelCards, docs/plans/reading-vowels.md), Experimental features
-//     and Machine vowelling on: the Vowels button pressed, each vowelled
+//     and Machine vowelling on: the Vowels button shown pressed (a card with
+//     stored vowelling opens with it shown; nothing is tapped), each vowelled
 //     segment's label (machine, muṣḥaf), the ḥadīth printed as it is;
 //   - reader-quick-tab: reader-reading-mode's page, the card panel's Quick tab chosen (at 600
 //     the cards sheet opened first): the quick translation listed with Keep
@@ -437,8 +438,9 @@ function seedCards() {
 /**
  * A translation card with its vowelling stored (docs/plans/reading-vowels.md),
  * for reader-card-vowels: a prose segment vowelled by the model, a verse part
- * from the muṣḥaf (2:255's opening, the bundled text's own words), a ḥadīth
- * left plain, and prose vowelled — every label the layer draws. Synthetic
+ * from the muṣḥaf (2:255's opening, the bundled text's own words), and a
+ * ḥadīth with nothing stored, printed as it is — the labels the layer draws.
+ * Synthetic
  * text, but for the verse.
  */
 function seedVowelCards() {
@@ -1181,7 +1183,7 @@ async function plainCaptures(browser, base, profile, dir) {
 
   // A card's vowelling (docs/plans/reading-vowels.md; seedVowelCards), with
   // Experimental features and Machine vowelling on: the Vowels button
-  // pressed, the stored layer shown with each segment's label, the ḥadīth
+  // shown pressed (nothing tapped: stored vowelling opens shown), the stored layer shown with each segment's label, the ḥadīth
   // (nothing stored for it) printed as it is. Its own context, after the
   // others, so no earlier capture's database changes.
   page = await fresh({ vowels: true, settings: { experimentalFeatures: true, machineVowelling: true } });

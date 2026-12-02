@@ -102,10 +102,13 @@ export interface AppSettings {
    */
   translateAhead: number;
   /**
-   * Reading mode's machine vowelling: the tapped paragraph shown again with
+   * Machine vowelling: Reading mode's tapped paragraph shown again with
    * harakāt a model added, accepted only when its letters are the
-   * paragraph's own (translation/tashkil.ts). Display only; Block.text is
-   * never changed. Off by default, and offered only while
+   * paragraph's own (translation/tashkil.ts), and a card's Vowels
+   * (translation/cardVowelling.ts, docs/plans/reading-vowels.md). Display
+   * only; Block.text and a card's segments are never changed. It decides
+   * whether new vowelling is asked for; `showVowelling` decides what is
+   * shown. Off by default, and offered only while
    * `experimentalFeatures` is on: a model's vowelling of a classical text is
    * a guess the reader must be able to tell from the printed text.
    */

@@ -470,7 +470,6 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
 
   // ---------------------------------------------------------- machine vowelling
 
-  /** Machine vowelling is on: Experimental features and its own switch. */
   // New vowelling is asked for only with Experimental features, Machine
   // vowelling and Show vowelling all on (mayRequestVowels); a stored one is
   // shown whenever Show vowelling is (docs/plans/reading-vowels.md D8).
@@ -583,7 +582,8 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
     for (const id of open) {
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
-      // A served card is not a quick row and holds no vowelling (D8, D12).
+      // A served card is not a quick row: Reading mode vowels quick rows only
+      // (D8, D12); a card has its own Vowels (docs/plans/reading-vowels.md).
       const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
       if (block && quickRow) void vowel(quickRow, block);
     }
@@ -676,7 +676,7 @@ export interface InlineQuick {
   /** A card of the same paragraph and model, shown in place (D8). */
   servedFromCard: boolean;
   /**
-   * Machine vowelling, while it is switched on and the paragraph is not
+   * Machine vowelling, while Show vowelling is on and the paragraph is not
    * scripture: the vowelled paragraph, or that it is being asked for, or why
    * it was discarded.
    */

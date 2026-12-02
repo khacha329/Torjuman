@@ -121,6 +121,12 @@ export function useCardVowels({ blocks, entities, entitiesLoaded, saveVowels, co
           await saveVowels(card, result.vowels);
         }
         setNotes((was) => new Map(was).set(card.id, result.notes));
+      } catch (caught) {
+        // A storage error (reading a ḥadīth source, writing the card): every
+        // segment the card has says so, rather than an unhandled rejection
+        // and a card that silently shows nothing (the step 2 review).
+        const reason = `it could not be vowelled: ${caught instanceof Error ? caught.message : String(caught)}`;
+        setNotes((was) => new Map(was).set(card.id, new Map(card.segments.map((_, index) => [index, reason]))));
       } finally {
         pendingRef.current.delete(card.id);
         setPending(new Set(pendingRef.current));

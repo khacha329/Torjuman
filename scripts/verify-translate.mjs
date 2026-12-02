@@ -64,7 +64,8 @@
 // card has the two glosses added and one flag, the screen says so under the
 // segment, and the added glosses are asserted to be the marked ones.
 //
-// Five groups for Reading mode (docs/plans/lecture-mode.md, step 5) come last:
+// Five groups for Reading mode (docs/plans/lecture-mode.md, step 5) come next
+// to last, before Card vowelling (docs/plans/reading-vowels.md):
 // the book opened in Reading mode (its localStorage entry), translate ahead 0, and
 // a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
 // tap's quick translation, closed and reopened with no request, a matn whose

@@ -1359,8 +1359,15 @@ can be reversed in its own change. D-numbers are the plan's.
   is on even with Machine vowelling off (before, turning Machine vowelling
   off hid it).
 - **The vowelling switch's label** reads "Machine vowelling in Reading mode
-  and on cards": one switch, as the owner said ("the same Experimental
-  features switch").
+  and on cards". The owner said "behind the same Experimental features
+  switch"; the card's Vowels is put behind Machine vowelling too (which sits
+  inside Experimental features), so one switch turns all machine vowelling
+  on and off. That also gates the verse and ḥadīth vowelling, which needs no
+  model. *Say if Experimental features alone should offer Vowels, with
+  Machine vowelling deciding only the prose.*
+- **A segment left plain because of a failed request** (a 429, no
+  connection) is not asked again until a reload, as a check refusal is not
+  (Reading mode's D12 does the same).
 - **For item 98's container `--write-manifest`.** This branch re-recorded
   only `.html` lines on the owner's PC, so these PNG lines are out of date or
   missing and need the container run as well, at 960x600 and 600x960: the

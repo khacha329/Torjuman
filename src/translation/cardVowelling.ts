@@ -122,8 +122,8 @@ export type HadithVowelSource =
  * The Arabic of the source a ḥadīth segment's English came from (D4). Read
  * from what is on this device; nothing is fetched:
  *
- *   * from sunnah.com: the record cached under the segment's reference when
- *     the card was made;
+ *   * from sunnah.com, whole or a part: the record cached under the
+ *     segment's reference when the card was made;
  *   * from hadith-json, whole or a part: the imported entry that
  *     `findLocalHadith` confirms against the segment's text, near its
  *     reference.
@@ -136,7 +136,9 @@ export async function hadithVowelSource(
   segment: Pick<TranslatedSegment, 'arabic' | 'reference' | 'source' | 'wholeHadith'>,
 ): Promise<HadithVowelSource> {
   const reference = segment.reference?.trim() ?? '';
-  if (segment.source === 'sunnah.com' && reference !== '') {
+  // A whole ḥadīth from sunnah.com, or a part of one whose whole ḥadīth's
+  // English is sunnah.com's (the step 2 review).
+  if ((segment.source === 'sunnah.com' || segment.wholeHadith?.source === 'sunnah.com') && reference !== '') {
     const record = await storage.getHadith(reference);
     if (record && record.arabic.trim() !== '' && record.sourceId !== 'dorar') {
       return { ok: true, arabic: record.arabic, source: 'sunnah.com', reference };
@@ -175,8 +177,28 @@ export interface ProsePlan {
   texts: string[];
 }
 
-/** Fewest characters of scripture text worth looking for in a segment. */
-const MIN_SCRIPTURE_CHARS = 4;
+/** Fewest letters of scripture worth looking for in a segment. */
+const MIN_SCRIPTURE_LETTERS = 4;
+
+/** A letter, for finding scripture in a segment: the hamza and the Arabic letters. */
+const SCRIPTURE_LETTER = /[ء-غف-يٱ-ۓ]/;
+/** A mark that belongs to the letter before it, so a range ends after it. */
+const TRAILING_MARK = /[ؐ-ًؚ-ٰٟۖ-ۭ]/;
+/** Letters that the model's echo of the Arabic may write otherwise than the book. */
+const LETTER_FOLD: Record<string, string> = { 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ٱ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ؤ': 'و', 'ئ': 'ي' };
+
+/** A text's letters, folded one for one (LETTER_FOLD), each with its offset in the text. */
+function lettersOf(text: string): { letters: string; at: number[] } {
+  let letters = '';
+  const at: number[] = [];
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]!;
+    if (!SCRIPTURE_LETTER.test(char)) continue;
+    letters += LETTER_FOLD[char] ?? char;
+    at.push(index);
+  }
+  return { letters, at };
+}
 
 /**
  * Where scripture stands in a segment: each occurrence of each text in
@@ -184,26 +206,40 @@ const MIN_SCRIPTURE_CHARS = 4;
  * blocks, as the blocks print them), and a text that runs over the segment's
  * start or end (a verse cut between a verse segment and this one): its part
  * at either end.
+ *
+ * Found by their letters, not their characters (the step 2 review): a card's
+ * segments hold the model's echo of the Arabic, which may differ from the
+ * block's text in harakāt, hamza seats, brackets, punctuation or spacing, and
+ * a verse missed by an exact search would be sent to the model as prose. So
+ * both sides are reduced to their letters (LETTER_FOLD), matched there, and
+ * mapped back to the segment's offsets; a range ends after its last letter's
+ * marks.
  */
 export function scriptureRangesIn(text: string, scripture: readonly string[]): { start: number; end: number }[] {
+  const { letters, at } = lettersOf(text);
+  const endAfter = (letter: number) => {
+    let end = at[letter]! + 1;
+    while (end < text.length && TRAILING_MARK.test(text[end]!)) end++;
+    return end;
+  };
   const ranges: { start: number; end: number }[] = [];
   for (const raw of scripture) {
-    const piece = raw.trim();
-    if (piece.length < MIN_SCRIPTURE_CHARS) continue;
-    for (let at = text.indexOf(piece); at !== -1; at = text.indexOf(piece, at + 1)) {
-      ranges.push({ start: at, end: at + piece.length });
+    const piece = lettersOf(raw).letters;
+    if (piece.length < MIN_SCRIPTURE_LETTERS) continue;
+    for (let found = letters.indexOf(piece); found !== -1; found = letters.indexOf(piece, found + 1)) {
+      ranges.push({ start: at[found]!, end: endAfter(found + piece.length - 1) });
     }
     // Its end at the segment's start, its start at the segment's end: the
     // longest such overlap, if it is long enough to mean anything.
-    for (let length = Math.min(piece.length - 1, text.length); length >= MIN_SCRIPTURE_CHARS; length--) {
-      if (text.startsWith(piece.slice(piece.length - length))) {
-        ranges.push({ start: 0, end: length });
+    for (let length = Math.min(piece.length - 1, letters.length); length >= MIN_SCRIPTURE_LETTERS; length--) {
+      if (letters.startsWith(piece.slice(piece.length - length))) {
+        ranges.push({ start: 0, end: endAfter(length - 1) });
         break;
       }
     }
-    for (let length = Math.min(piece.length - 1, text.length); length >= MIN_SCRIPTURE_CHARS; length--) {
-      if (text.endsWith(piece.slice(0, length))) {
-        ranges.push({ start: text.length - length, end: text.length });
+    for (let length = Math.min(piece.length - 1, letters.length); length >= MIN_SCRIPTURE_LETTERS; length--) {
+      if (letters.endsWith(piece.slice(0, length))) {
+        ranges.push({ start: at[letters.length - length]!, end: text.length });
         break;
       }
     }

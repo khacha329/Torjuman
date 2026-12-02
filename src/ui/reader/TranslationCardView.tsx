@@ -1201,6 +1201,7 @@ export function SegmentView({
   plainWhy?: string;
 }) {
   const style = SEGMENT_STYLE[segment.type];
+  const fontFamily = useApp().settings.fontFamily;
   const noEnglish = segment.english.trim() === '';
   // Part of a verified ḥadīth has no English on purpose (FOUND_ISSUES 115),
   // and since 132 part of a verse: its note names the ḥadīth or verse it is
@@ -1251,7 +1252,16 @@ export function SegmentView({
           dir="rtl"
           lang="ar"
           className="arabic mb-2 text-[17px] leading-loose"
-          style={{ ['--reader-line-height' as string]: '2.0' }}
+          style={{
+            ['--reader-line-height' as string]: '2.0',
+            // A vowelled segment is drawn in the reader's font, Amiri behind
+            // it: a verse's vowelling is the muṣḥaf's Uthmānī text (ٱ, small
+            // high letters, pause signs), which the system font stack drew as
+            // empty boxes (FOUND_ISSUES 38, fixed then for ArabicVerse only).
+            // Room above it too: the muṣḥaf's high pause signs reached up
+            // into the segment's label line in check U's 600×960 capture.
+            ...(vowelled ? { fontFamily: `'${fontFamily}', 'Amiri', serif`, paddingTop: '0.35em' } : {}),
+          }}
           // Only when vowelled, so a card's markup is otherwise unchanged (check U).
           {...(vowelled ? { 'data-vowelled': vowelled.source } : {})}
         >
