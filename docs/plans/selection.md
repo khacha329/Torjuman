@@ -1,17 +1,28 @@
 # Selection as reliable as it can be
 Status: draft — awaiting the owner's approval
-Base commit: c509596   Branch: claude/selection-plan (this plan); one `claude/<topic>` branch per step below
+Base commit: a21d267 (main e97fb41 merged into the plan's first commit a89028c)   Branch: claude/selection-plan (this plan); one `claude/<topic>` branch per step below
 
-All `file:line` references are at c509596.
+All `file:line` references are at a21d267.
 
-**Measured first (the owner's item 6): selection positions are not wrong
-today.** Every paragraph renders exactly `Block.text`, and `readSelection`
-returned the offsets a selection was made at in every case tried. One
-smaller fault turned up. For a selection inside one paragraph, the *text*
-taken from `Selection.toString()` can be one harakah longer or shorter than
-`Block.text` sliced at the same offsets. That happens when an end falls
-between a letter and its harakah (see "Current state", M1–M4). It was
-measured by reading the code and then by a run in Chromium.
+**Measured first (the owner's item 6), on main's code: selection positions
+are not wrong today, but the paragraph does not always *show* `Block.text`,
+and a one-paragraph selection's *text* is not always `Block.text`.**
+
+- **Offsets.** `readSelection` returned exactly the offsets selected in every
+  case tried, including across turath's honorific ligatures.
+- **What is shown.** A turath book's honorific ligature (﵁ ﷺ …) stays in the
+  page as a zero-size character. Its words are drawn by CSS `::before`, so
+  `textContent` still equals `Block.text`. But those drawn words cannot be
+  highlighted, hit-tested or double-tapped.
+- **The selected text.** A one-paragraph selection takes its text from
+  `Selection.toString()`. That text differs from `Block.text` at the same
+  offsets where an end splits a letter from its harakah, and across turath's
+  uncollapsed runs of spaces.
+
+This was measured by reading the code and then by two runs in Chromium:
+first on c509596, then on main with honorifics and space runs added. See
+"Current state", M1–M5. The proposed FOUND_ISSUES entries take the next free
+numbers at filing: **187, 188, 189 and 190** today.
 
 ## Goal
 
@@ -68,6 +79,9 @@ The nine items asked for, in the owner's numbering:
   translation under the paragraph (`BlockRow.tsx:158-161`,
   `QuickTranslationView.tsx:57-80`). If it ever moves into the paragraph,
   that is a new plan with the mapping work that P1 describes.
+- **No change to how honorific ligatures are drawn.** That is main's
+  turath-import design (`BlockText.tsx:89-108`, `index.css:114-126`). This
+  plan measures it, files what it found (190), and asks Q20.
 - **No new npm dependency.** The tools named for the owner's OK are in Q3
   and the step tables.
 - **No Chrome on the tablet.** The owner does not use it there. Chrome is
@@ -92,79 +106,155 @@ The nine items asked for, in the owner's numbering:
   block ids on every raw `selectionchange`. `BlockList`'s `rangeExtractor`
   keeps those two blocks mounted (`BlockList.tsx:248-263`).
 
-**M2. What a paragraph renders.** Read in the code.
+**M2. What a paragraph renders.** Read in the code on main.
 
 - `BlockRow` renders one `<p data-block-id>` (`BlockRow.tsx:123-156`). Its
   only child is `BlockText`.
-- `BlockText` (`BlockText.tsx:31-83`) emits `block.text.slice(start, end)`
-  for each segment from `flattenAnnotations`. Some segments are wrapped in a
+- `BlockText` (`BlockText.tsx:32-86`) gets segments from
+  `flattenAnnotations`. Each segment is `block.text.slice(start, end)`,
+  passed through `withHonorifics` (`:96-108`). Some segments are wrapped in a
   `<span>`, and the search match in a `<mark>`.
 - `flattenAnnotations` (`annotations.ts:68-97`) cuts the range `0..length`
   at every layer boundary. The segments are contiguous and add nothing.
+- **Honorific ligatures (new on main).** `withHonorifics` cuts the slice at
+  each ligature (`honorificPieces`, `lib/arabic.ts`).
+  - The ligature stays in the page as its own character, inside
+    `<span class="honorific" data-words="…"><span class="honorific-sign">`.
+  - `.honorific-sign` is `font-size: 0`, and `.honorific::before { content:
+    attr(data-words) }` draws the words (`index.css:114-126`).
+  - So **`textContent` is still `Block.text`**, and the offsets count the
+    same characters. **What is displayed is not**: the reader sees «رضي الله
+    عنه» where the text holds one zero-size ﵁, plus a space the CSS adds.
+  - A Shamela-crawled book has no ligatures and renders exactly as before.
 - Everything else sits outside the `<p>`: the ج/ص citation, the
   translated-range bar, the card dot, the margin target
   (`BlockRow.tsx:90-121`), and Reading mode's quick translation with its
   machine vowelling (`:161`). The ج/ص numerals (`toArabicNumerals`, `:99-101`)
   are in that margin.
-- No CSS adds `content:` text. `white-space` is normal. Ingest collapses
-  whitespace runs, so `Block.text` has none (`shamela/parsePage.ts:146-171`).
+- **Whitespace.**
+  - `white-space` is normal, except `poetry` blocks, which use
+    `whitespace-pre-line` (`blockLayout.ts:23`). That is harmless:
+    neither source puts a newline in `Block.text`.
+    - Shamela ingest collapses every whitespace run to one space
+      (`shamela/parsePage.ts:146-171`).
+    - turath splits its text into paragraphs at newlines
+      (`ingest/turathBook.ts:313-314`).
+  - turath does **not** collapse runs *inside* a paragraph. It only trims
+    the ends (`turathParagraph`, `turathBook.ts:184-235`). A turath block
+    can hold runs of spaces that the browser draws as one. Their offsets in
+    the DOM are unchanged.
 - Entity spans, marks, inline spans, tashkīl, BidiText and number rewriting
-  therefore add, drop or reorder no character inside a block. BidiText is
-  not used in `BlockText` at all.
+  add, drop or reorder no character inside a block. BidiText is not used in
+  `BlockText`.
 - One display layer *did* change the selected text: `user-select: none` on
-  entity spans. It was FOUND_ISSUES 107, fixed by `index.css:150-171`.
+  entity spans. That was FOUND_ISSUES 107, fixed by `index.css:164-185`.
 
-**M3. Run** (Chromium 1243, through Playwright, against this worktree's dev
-server).
+**M3. Two runs** (Chromium 1243, through Playwright, against this
+worktree's dev server; scratch scripts outside the repo; desktop 1280×800,
+and 960×600 and 600×960 touch; identical in all three profiles).
+
+*Run 1, at c509596 (before main's merge):*
+
+- **Setup.** A synthetic book with:
+  - a paragraph carrying all four inline span kinds, a verse entity, a name
+    entity, a span "read" mark across both, and a block "skip" mark;
+  - a paragraph mixing Arabic-Indic and Western digits, Latin, tatweel and
+    harakāt;
+  - a ḥadīth entity across two paragraphs, and a span mark across three.
+- **Results.**
+  - Every mounted paragraph's `textContent` equalled `Block.text`,
+    including in Reading mode with a quick translation open.
+  - 1,012 single-block selections, made with `setBaseAndExtent` and read
+    back with the real `readSelection` imported from the dev server, gave
+    exact offsets in 1,012 of 1,012. So did 4 cross-block selections and 1
+    backwards.
+  - The text differed in 47 of 1,012. In each, an end fell between a letter
+    and its tanwīn.
+  - One selection of a lone harakah resolved to nothing.
+
+*Run 2, on main (e97fb41), with turath material added:*
 
 - **Setup.**
-  - The scratch script is outside the repo.
-  - It seeded a synthetic book: a paragraph with all four inline span kinds,
-    a verse entity, a name entity, a span "read" mark across both, and a
-    block "skip" mark.
-  - A paragraph mixed Arabic-Indic and Western digits, a Latin
-    transliteration, tatweel and harakāt. A ḥadīth entity ran across two
-    paragraphs, and a span mark ran across three.
-  - It was run at desktop 1280×800, and at 960×600 and 600×960 touch.
-- **Rendered text: no mismatches in any profile.** Every mounted
-  paragraph's `textContent` equalled its stored `Block.text`. That includes
-  the first paragraph, split into 12 text nodes, and Reading mode with a
-  quick translation open, which sat outside every `[data-block-id]`.
-- **Offsets: none wrong.** The run made 1,012 single-block selections with
-  `setBaseAndExtent` at sampled offsets, and called the real
-  `readSelection` (imported from the dev server). `startOffset`/`endOffset`
-  were exactly the offsets selected in 1,012 of 1,012. Four cross-block
-  selections were exact too, and so was one made backwards.
-- **Text: 47 of 1,012 differed.** In each case one end fell between a
-  letter and its tanwīn (U+064C).
-  - With the *end* there, `toString()` included the harakah, so
-    `sourceText` came out one character longer than its offsets.
-  - With the *start* there, the text and the offsets disagreed the other
-    way.
-  - One selection of the lone harakah resolved to nothing.
-  - It was identical in all three profiles.
+  - A paragraph with ﵁ glued to a name inside a name entity, ﷺ opening a
+    new segment right after a span mark, ﵀ and ﷻ.
+  - A turath-style paragraph with runs of two and three spaces.
+  - A fully vowelled paragraph with ﷺ and ﵁.
+  - A vowelled paragraph with no ligature.
+  - 26 more paragraphs, each with ﵀ (32 `.honorific` spans in the page).
+- **What held:**
+  - Every paragraph's `textContent` equalled `Block.text`.
+  - **2,433 of 2,433** single-block selections, sampled at every ligature
+    and space edge, resolved to exactly the offsets selected.
+- **The text differed in 466 of 2,433, in three groups:**
+  - **317 in the space-run paragraph.** `toString()` collapses a run to one
+    space, and drops a space at a run's edge. For example, offsets 0–5 over
+    «قال  » gave «قال ».
+  - **149 in the two vowelled paragraphs**: the cluster fault from run 1.
+  - **0 in the ligature paragraph without harakāt.** `toString()` includes
+    the ligature character, not the drawn words, and agrees with
+    `Block.text`.
+  - Two selections resolved to nothing: a lone damma, and a damma plus
+    space.
+- **What a reader sees:**
+  - A selection of exactly ﷺ: `toString()` and `readSelection` give «ﷺ»,
+    but its client rects are **0 px wide**, so nothing is highlighted.
+  - The honorific's drawn words occupy a 119 px box. **`wordAtPoint` at its
+    centre finds no word** (null).
+  - A desktop **double-click on the drawn words selected nothing** and
+    opened no dictionary.
+  - `innerText` does not contain the words.
+  - So a selection across «أبو هريرة﵁» would show only the name
+    highlighted, while its text carries the sign. That last point is
+    inferred from the 0-width rects; on Android it is W12's to show.
 
 **M4. What M3 means.**
 
-- Positions are sound. A *native* touch selection probably never ends
-  inside a cluster, but on the tablet that is to be measured (P3, W2).
-- Any *programmatic* selection would hit the text fault, because P6 restores
-  selections and P7 grows them. A word-snapped or cluster-snapped boundary
-  avoids it. So would `readSelection` taking a single block's text from
-  `Block.text`, as it already does for several blocks.
-- `cacheKeyFor` hashes offsets, not `sourceText` (`translation/prompt.ts:172-196`).
-  So a fix here changes no cache key.
-- This is a new FOUND_ISSUES entry (178, P1).
+- **Positions are sound** on both sources.
+- **The selected text.** `sourceText` for one paragraph is not always
+  `Block.text` sliced at its offsets.
+  - On a Shamela book it differs only where an end splits a cluster. A
+    native touch selection probably never does that; it is measured in P3,
+    W2.
+  - On a turath book it can differ wherever the selection touches a space
+    run. That depends on whether real turath text has runs. Run 2 used
+    synthetic text, and a real book has not been measured.
+  - **FOUND_ISSUES 187.** The fix is the same for both:
+    `readSelection` takes one paragraph's text from `Block.text`, as it
+    already does for several paragraphs. `cacheKeyFor` hashes offsets, not
+    `sourceText` (`translation/prompt.ts:172-196`), so no cache key changes.
+- **Any *programmatic* selection** must land on word or cluster edges.
+  P6 restores selections and P7 grows them, and both would otherwise hit
+  187.
+- **The drawn honorific words are not part of the selection or of
+  hit-testing.**
+  - Selected, they show no highlight. A selected ﵁ still sends the sign,
+    not the words, in `sourceText`; FOUND_ISSUES 182 covers how signs show
+    outside the reader.
+  - A double-tap on them finds no word, in Study or in Reading mode
+    (`wordAtPoint`).
+  - What Android draws for the handles and highlight across a zero-size
+    character under generated content, and what `toString()` gives there,
+    is unmeasured. That is W12.
+  - **FOUND_ISSUES 190**, filed in P1; Q20.
 
 **M5. A related finding** (by reading): `Block.contentHash` is never read.
 
 - The importer says it "exists to make [re-parse drift] visible rather than
-  silent" (`ingest/importer.ts:248-250`).
-- But nothing in `src/` compares it: `grep contentHash` finds only where it
-  is written (`importer.ts:282`, `library/transfer.ts:325`).
-- So a re-import that shifts a page's blocks moves every card and mark on
-  that page in silence. That is what P8 answers. It is FOUND_ISSUES 179,
-  filed in P1.
+  silent" (`ingest/importer.ts:288-290`).
+- But nothing in `src/` compares it. `grep contentHash` finds only where it
+  is written: `importer.ts:321`, `ingest/turathBook.ts:364` and
+  `library/transfer.ts:328`, plus an empty value in
+  `translation/offline/passageCut.ts:54`.
+- So a page whose paragraphs shift moves every card and mark on it in
+  silence. Main adds two ways for that to happen:
+  - Resuming a turath import rewrites every page from whatever turath
+    serves then (FOUND_ISSUES 183, `Crawler.turathInto`, `crawler.ts:261`).
+  - The same book can now exist as a Shamela crawl on one tablet and a
+    turath import on the other. A work backup restored across them lands on
+    the same block ids over different paragraphs: turath keeps footnotes as
+    `footnote` blocks, and the crawl keeps them as ordinary paragraphs
+    (STATUS, "Footnotes on import"). This is by reading, not measured.
+- That is what P8 answers. **FOUND_ISSUES 188**, filed in P1.
 
 ### The selection today
 
@@ -198,7 +288,7 @@ server).
 **Reading mode.**
 
 - `.reader-reading-mode` turns selection off on blocks, entities and the
-  quick translation, and turns off the iOS callout (`index.css:173-191`).
+  quick translation, and turns off the iOS callout (`index.css:187-205`).
   That is decision D6 of `docs/plans/lecture-mode.md`.
 - The rail is forced off (`ReaderScreen.tsx:1013-1016`), and the margin
   marking is off (`:900-910`).
@@ -218,7 +308,7 @@ word rules, and P7 has to pick one (Design 5).
   the book's (`:161`; `ReaderSheets.tsx:190-205`).
 - Stores: `marks` is indexed by `byBook` and `byStartBlock`, and `cards` by
   `byBook` and `byCacheKey` (`platform/storage/idbSchema.ts:239-256`).
-  `DB_VERSION = 14` (`:75`).
+  `DB_VERSION = 14` (`:75`), unchanged by main's merge.
 - Rows travel whole in the work backup, the whole-tablet transfer and share
   bundles.
 
@@ -228,15 +318,15 @@ word rules, and P7 has to pick one (Design 5).
   `extend`, scrolls, taps the rail's Translate, and reads the anchors back
   from the failed card it stores.
 - S runs on a desktop and two touch profiles, in Chromium only
-  (`:134-174, 285-330, 442-455`).
+  (`:134-174, 285-330, 442-455`). It has no turath text.
 - R's Reading-mode cases pin `user-select: none` and the double-tap
   (`verify-reader-scroll.mjs:956-966, 995-1050`).
 - Nothing runs on the tablet except by hand (M).
 - FOUND_ISSUES 107 left "a long press on a marked name … on the tablet"
   unchecked.
 
-**Layers.** `node scripts/check-layers.mjs` at c509596 reports 251 files,
-141 directory edges, no cycle, and all 11 rules holding. Each step below
+**Layers.** `node scripts/check-layers.mjs` at a21d267 reports 255 files,
+144 directory edges, no cycle, and all 11 rules holding. Each step below
 adds files only inside directories that already import what they need, so
 **no step adds a directory edge**. Details are under Design 7.
 
@@ -297,36 +387,60 @@ the app reports what it did:
   `StorageAdapter`, and replaces the hash with the reader's.
 - The fixture rows are built by a script module shared with S, so the
   device and Chromium select the same text.
+  - It is `scripts/selectionFixture.mjs`, with a `selectionFixture.d.mts`
+    beside it.
+  - The declaration file is needed because `tsconfig.node.json` is strict,
+    has no `allowJs`, and includes only `vite.config.ts`. Importing an
+    untyped `.mjs` from the config would fail `tsc -b` with TS7016.
+  - Plain Node scripts (S, the harness) import the `.mjs` itself.
 
 **How the endpoint is kept out of production:**
 
-- **The server side** is a Vite plugin with `apply: 'serve'` that registers
-  middleware in `configureServer` only.
-  - `vite build` never runs it.
-  - `vite preview`, which S/R/U/P use, does not call `configureServer`.
-  - It accepts requests only from a loopback address. `adb reverse` arrives
-    as 127.0.0.1, while `npm run dev` binds `--host`, so this check is what
-    keeps it off the LAN.
+- **The server side** is a Vite plugin with `apply: 'serve'` whose only
+  hook is `configureServer`, which registers the middleware.
+  - `vite build` resolves config with command `build`, so the plugin is not
+    loaded at all.
+  - `vite preview`, which S/R/U/P use, resolves config with command
+    `serve`, so the plugin **is** loaded there. What keeps the sink out of
+    preview is that preview runs only `configurePreviewServer` hooks.
+  - So the plugin must define **no other hook**: no
+    `configurePreviewServer`, `transform`, `config` or `resolveId`. The
+    reviewer checks this.
+  - It accepts a request only from a loopback address: `127.0.0.1`, `::1`
+    or `::ffff:127.0.0.1`. `adb reverse` arrives on loopback, while
+    `npm run dev` binds `--host`, so this check is what keeps the sink off
+    the LAN.
+  - It sets no CORS header, permissive or otherwise. The app calls it
+    same-origin.
   - It holds records in memory and caps a body at 64 KB.
 - **The client side** is `app/devHooks.ts`, reached only through
   `if (import.meta.env.DEV) void import('./app/devHooks')` in `main.tsx`.
-  - Vite replaces `import.meta.env.DEV` with `false` in a build, so the
-    branch and its dynamic import are removed and no chunk is emitted.
+  - Vite replaces `import.meta.env.DEV` with `false` in a build. The branch
+    and its dynamic import should then be removed and no chunk emitted.
+    That is inferred from how Vite works; the dist check below is what
+    proves it.
   - The path string `__hashiya` appears only in that file and in
     `vite.config.ts`.
-- **The check** is a new `scripts/check-dev-only.mjs`, appended to
-  `npm run build` (`tsc -b && vite build && node scripts/check-dev-only.mjs`).
-  - It fails if any file in `dist/` contains `__hashiya` or the dev hook's
-    marker string.
-  - Every build runs it: deploy (`deploy.yml:97`), `npm run stage`, and
-    every `verify:*` that builds.
-  - Rejected: a separate workflow step. `npm run stage` builds without the
-    workflow and would not be covered.
+- **The check** is a new `scripts/check-dev-only.mjs`. It fails if any file
+  in `dist/` contains `__hashiya` or the dev hook's marker string.
+  - **Production is covered.** It is appended to `npm run build`
+    (`tsc -b && vite build && node scripts/check-dev-only.mjs`). The deploy
+    workflow builds with `npm run build` (`deploy.yml:97`), and so does
+    `npm run stage` (`scripts/stage.mjs:82`).
+  - **The `verify:*` scripts call `vite build` directly**, not
+    `npm run build`. So P3 also appends `&& node scripts/check-dev-only.mjs`
+    to the client builds of `verify:selection`, `verify:reader`,
+    `verify:library`, `verify:storage` and `verify:translate`.
+  - `verify:markup` builds inside its script, and the SSR builds
+    (`verify`, `verify:requests`, …) never include `main.tsx`. Neither is
+    covered, and neither needs to be for production.
+  - Rejected: a separate workflow step only. `npm run stage` builds without
+    the workflow and would not be covered.
 
 **The Windows touchscreen PC in Chrome.** Playwright cannot make real touch
-on Windows. The owner runs `npm run dev` and opens `localhost:5181` in
-Chrome, then works through the M-PC list (Checks) by finger. After that the
-owner pastes "Copy selection report" into the PR.
+on Windows. The owner runs `npm run dev -- --port 5181 --strictPort` and
+opens `localhost:5181` in Chrome. They then work through the M-PC list
+(Checks) by finger and paste "Copy selection report" into the PR.
 
 **WebKit in Playwright** (an early warning for iPad, not iPad itself):
 
@@ -466,6 +580,9 @@ entity and mark ranges it had when the selection began.
 - Re-segmenting replaces text nodes, and a boundary inside a removed node
   moves to its parent. That is how a selection gets lost, as
   `selectionPins.ts:5-10` describes for unmounting.
+- Since main's merge, re-segmenting also rebuilds the honorific spans
+  inside a segment (`withHonorifics`). They are replaced the same way and
+  are frozen with the rest.
 
 **Restore second.** The controller restores only when the selection
 collapses or moves away from its positions while all of these hold:
@@ -476,7 +593,8 @@ collapses or moves away from its positions while all of these hold:
 
 It then calls `setBaseAndExtent` from the positions, keeping the direction.
 Boundaries are moved to grapheme-cluster edges with `Intl.Segmenter`
-(Chromium WebView and Safari 14.1+), so M3's fault cannot be caused.
+(Chromium WebView and Safari 14.1+), so 187's cluster fault cannot be
+caused.
 
 **Which re-renders lose a selection on the tablet is measured in P3**
 before any of this is built: rotation, the panel opening, entities loading,
@@ -498,8 +616,12 @@ lose it get restore cases.
   - That rule is moved from `selection.ts` to `lib` first, as a
     structure-only commit.
   - `snapToWords` for marks (whitespace only) is left as it is. Changing it
-    would change existing behaviour. It is recorded as FOUND_ISSUES 180 for
-    the owner.
+    would change existing behaviour. It is recorded as **FOUND_ISSUES 189**
+    for the owner.
+  - An honorific ligature is a symbol, not a letter, and not punctuation
+    (`\p{P}`). So under `wordAt`'s rule a ligature glued to a name
+    («هريرة﵁») is part of that word. N pins which way Grow treats it, and
+    Q20 asks whether it should stand alone.
 - `sentenceRange(text, offset)` is cut at `.` `؟` `?` `!` `؛` and the block
   ends (Q11).
 - A paragraph is the whole block. For a selection over several blocks, it
@@ -526,11 +648,20 @@ first is too tall; the second is undiscoverable on touch.
 
 ### 6. Quote anchors (item 8)
 
-**Recommended, in its small form.** A re-import that changes how a page
-splits into blocks moves every card and mark after the change, in silence
-(M5). That happens after a parser fix, a Shamela edit, or a backup restored
-onto a book imported elsewhere. Book replacement deliberately keeps cards
-and marks (`BOOK_WORK_STORES`), which is exactly when it matters.
+**Recommended.** A change in how a page splits into blocks moves every card
+and mark after the change, in silence (M5). That can happen in several
+ways:
+
+- a re-import after a parser fix, or after Shamela edits the book;
+- a backup restored onto a book imported elsewhere;
+- since main's merge, a turath resume against a rebuilt file
+  (FOUND_ISSUES 183);
+- a work backup moved between a crawled copy and a turath copy of the same
+  book, whose footnotes split differently.
+
+Book replacement deliberately keeps cards and marks (`BOOK_WORK_STORES`),
+which is exactly when it matters. The first plan called drift rare. With
+two import sources for the same book ids, it no longer is.
 
 **The shape** follows W3C's RangeSelector of two TextQuoteSelectors, so the
 size is fixed whatever the selection's length:
@@ -550,9 +681,21 @@ export interface TextQuote {
 The position stays the primary selector, and the quote verifies it, as W3C
 advises.
 
-**Capture** happens when a card or mark is made, from `Block.text`. It is
-done for translation, sources, explanation, sharḥ and span or block marks
-(Q15), but not for `standalone` cards, whose text is not the book's.
+**Comparing across sources.** Quotes are compared after
+`expandHonorifics` and `tidyWhitespace` on both sides. Otherwise a
+crawled «رضي الله عنه» and a turath ﵁ of the same passage would never
+match. These are existing helpers in `lib/arabic.ts`; `normalize` is not
+used, because it folds letters the quote should keep. N covers a quote
+captured on one source and found on the other.
+
+**Capture** happens when a card or mark is made, from `Block.text`.
+
+- It is done for translation, sources, explanation, sharḥ and span or block
+  marks (Q15), but not for `standalone` cards, whose text is not the book's.
+- **A mark that changes extent re-captures its quote.** `applyMark` merges
+  overlapping marks of the same kind and replaces the other kind
+  (`markLogic.ts:69-135`, called from `useMarks`). Every mark it puts gets
+  its quote from its new range, never one copied from a mark it absorbed.
 
 **Verify and re-anchor** are pure, in `lib/anchor.ts`:
 
@@ -565,15 +708,25 @@ done for translation, sources, explanation, sharḥ and span or block marks
    here". Nothing is deleted.
 
 **Storage.** The new field is an optional property inside existing rows.
-No store, index or key path changes, so neither the `STORES` table nor
-`upgradeDatabase` is touched. I read trap 6 as not asking for a
-`DB_VERSION` bump here. That reading is Q13 for the owner to confirm.
 
+- **The TypeScript `Schema` changes, the IndexedDB schema does not.**
+  `Schema`'s `cards.value` and `marks.value` (`idbSchema.ts`) are
+  `TranslationCard` and `Mark`, so they gain `quote?` through
+  `types/cards.ts`.
+- No store, index or key path changes, so neither the `STORES` table nor
+  `upgradeDatabase` is touched.
+- CLAUDE.md's Never line ("Change the IndexedDB schema without bumping
+  `DB_VERSION` and changing the `STORES` table…") and trap 6 are both about
+  stores, indexes and key paths. I read neither as asking for a bump for a
+  value field. That reading is **Q13** for the owner to confirm.
 - **Old rows** get a quote the first time their book is opened, captured
   from the current text. This "backfill on open" writes through the existing
   `putMark` / `putCard` methods.
-- The backfill is no worse than today if the text had already drifted.
-  It is skipped for a book whose `importStatus` is not `complete`.
+  - It is no worse than today if the text had already drifted.
+  - It is skipped for a book whose `importStatus` is not `complete`.
+  - It is **skipped in a read-only or shared view** (`useReadOnly()`).
+    `ShareStorageAdapter` ignores `putCard` and `putMarks`, so a backfill
+    there would quietly write nothing and retry on every open.
 - The work backup, the whole-tablet transfer and share bundles copy rows
   raw. The field travels with no code. An older app reading a newer backup
   keeps the unknown field.
@@ -588,9 +741,9 @@ instead of one per book, but it needs migration code, an `OLD_DATABASES`
 v14 entry in D, and a tablet upgrade that reads every book's blocks at
 once. Rejected unless the owner prefers it (Q13).
 
-**Against doing it at all.** Drift needs a re-import with a parser or
-source change, which is rare. That makes P8 the last required step, and
-Q17 lets the owner drop it.
+**Against doing it at all.** It touches stored rows, the only step that
+does. That keeps P8 last among the required steps. Q17 still lets the owner
+park it, though the turath sources make that less advisable than before.
 
 ### 7. Layer placement
 
@@ -601,7 +754,7 @@ Q17 lets the owner drop it.
 | `ui/reader/useSelectionController.ts` | ui/reader | ui/reader, app, services, lib, types | no |
 | `ui/settings/SelectionLogSection.tsx` | ui/settings | services, ui/kit, app | no |
 | `lib/textUnits.ts`, `lib/anchor.ts` | lib | types | no |
-| `scripts/check-dev-only.mjs`, `scripts/verify-device.mjs`, `scripts/selectionFixture.mjs`, `scripts/verify-units.ts` | scripts (not in the graph) | — | — |
+| `scripts/check-dev-only.mjs`, `scripts/verify-device.mjs`, `scripts/selectionFixture.mjs` + `.d.mts`, `scripts/verify-units.ts` | scripts (not in the graph) | — | — |
 
 No new top-level `src/` directory, so trap 1's list in `deploy.yml:54-70`
 is unchanged. `npm run layers -- --check` and `npm run docs:map -- --check`
@@ -614,25 +767,26 @@ follow the table.
 
 | Step | Files | What changes | Checks | Risk |
 | --- | --- | --- | --- | --- |
-| **P1** display-text guard [6] | `scripts/verify-selection.mjs`, `selection.ts` (comment), `FOUND_ISSUES.md` (178–180) | S asserts rendered text = `Block.text` under every layer, and adds M3's offset cases. FOUND_ISSUES 178 (cluster text), 179 (`contentHash` unread), 180 (two word rules). Then, in its own commit if Q1 says so: `readSelection` takes single-block text from `Block.text` | T B L S R | low |
+| **P1** display-text guard [6] | `scripts/verify-selection.mjs`, `selection.ts` (comment), `FOUND_ISSUES.md` (the next free numbers at filing: 187–190 today) | S asserts `textContent` = `Block.text` under every layer, honorific ligatures and a space run included, and adds M3's offset cases. FOUND_ISSUES 187 (selection text: clusters and space runs), 188 (`contentHash` unread), 189 (two word rules), 190 (drawn honorific words not selectable or hit). Then, in its own commit if Q1 says so: `readSelection` takes single-block text from `Block.text` | T B L S R | low |
 | **P2** selection log [2] | `services/selectionLog.ts`, `ReaderScreen.tsx`, `BlockList.tsx`, `ui/settings/SelectionLogSection.tsx`, `SettingsScreen.tsx`, `ExperimentalSection.tsx` (list line), `markup.sha256` | the ring buffer and its hooks; "Copy selection report" | T B L S R U | U re-baseline (a new settings section) |
-| **P3** device harness and baseline [1] | `vite.config.ts` (plugin), `main.tsx` (DEV import), `app/devHooks.ts`, `scripts/selectionFixture.mjs` (shared with S), `scripts/verify-device.mjs`, `scripts/check-dev-only.mjs`, `package.json` (`build`, `verify:device`), S and R (`VERIFY_BROWSER`) | the adb harness (W); the dev-only sink and seed; the dist check; WebKit switch; **a baseline W run of today's behaviour, H1–H9** | T B (incl. dist check) L S R; W on the owner's PC; S/WebKit report | the dev code reaching a build (caught by the check) |
+| **P3** device harness and baseline [1] | `vite.config.ts` (plugin), `main.tsx` (DEV import), `app/devHooks.ts`, `scripts/selectionFixture.mjs` + `.d.mts` (shared with S), `scripts/verify-device.mjs`, `scripts/check-dev-only.mjs`, `package.json` (`build`, the five client `verify:*` builds, `verify:device`), S and R (`VERIFY_BROWSER`) | the adb harness (W); the dev-only sink and seed; the dist check; WebKit switch; **a baseline W run of today's behaviour, H1–H10** | T B (incl. dist check) L S R; W on the owner's PC; S/WebKit report | the dev code reaching a build (caught by the check) |
 | **P4** controller [3] | 4a `useSelectionController.ts`, `ReaderScreen.tsx`; 4b `ReaderSheets.tsx`, `SelectionRail.tsx`, `types/reader.ts`; 4c the hook, `BlockList.tsx`, `readingTap.ts` use | 4a, 4b structure only; 4c states and the tap rule | 4a/4b: T B L S R U P unchanged; 4c: T B L S R (+ new cases) W | 4c changes when a tap counts |
 | **P5** Reading mode long-press [7] | `index.css`, `BlockList.tsx`, `ReaderScreen.tsx`, `QuickTranslationView.tsx`, `BlockRow.tsx`, R, U, README, DECISIONS, STATUS, ARCHITECTURE flow 2 | selection on in Reading mode; tap = whole paragraph even on entities; entity details inside the quick translation; rail (and its marks) in Reading mode | T B L S R U P W M | reverses D6; entity taps change |
 | **P6** positions and restore [4] | the hook, `BlockList.tsx` (freeze), `selection.ts`, README | positions kept; endpoint blocks' layers frozen; restore on loss | T B L S R W | restore fighting the user; no handles after restore (H3) |
 | **P7** grow and snap [5] | 7a `lib/textUnits.ts` (move `wordAt`, structure only); 7b `sentenceRange`, Grow, snap at action time; `scripts/verify-units.ts`, `package.json`, U | Grow on the rail; anchors word-snapped | 7a: T B L S R; 7b: T B L S R U P N W | new cards keyed on snapped offsets |
-| **P8** quote anchors [8] | `types/cards.ts`, `lib/anchor.ts`, `useMarks.ts`, `useTranslator.ts`, `useSources.ts`, `useSharh.ts`, card views, `verify-units.ts`, P's `translate.json` | capture, backfill on open, verify, re-anchor in memory, "moved" / "not here" | T B L S R P D N V | wrong re-anchor; backfill cost on a big book |
+| **P8** quote anchors [8] | `types/cards.ts`, `lib/anchor.ts`, `useMarks.ts`, `markLogic.ts` (re-capture on merge), `useTranslator.ts`, `useSources.ts`, `useSharh.ts`, card views, `verify-units.ts`, P's `translate.json` | capture, re-capture on merge, backfill on open (not in read-only or share views), verify, re-anchor in memory, "moved" / "not here" | T B L S R P D N V | wrong re-anchor; backfill cost on a big book |
 | **P9** S Pen drag [9], optional | `BlockList.tsx` or the hook | only if P3 shows the side-button drag does not select natively | T B L R (performance) W(by hand) M | a non-passive `touchstart` slowing finger scrolling |
 
 **Why this order:**
 
 - **P1 first.** Every later step relies on "offsets mean `Block.text`".
-  Pinning that in S is cheap and runs here. The run already found 178.
+  Pinning that in S is cheap and runs here. The runs already found 187 and
+  190.
 - **P2 before P3.** The device harness asserts by reading the log, and the
   log is useful on the tablet even without adb.
 - **P3 before any behaviour change.** A baseline of *today's* build in
-  DuckDuckGo answers H1–H9, and those answers decide P4c's transitions, P5's
-  mechanism and whether P6 and P9 are needed:
+  DuckDuckGo answers H1–H10, and those answers decide P4c's transitions,
+  P5's mechanism and whether P6 and P9 are needed:
   - H1: after a long-press that selected, does `click` fire?
   - H2: on a tap while selected, does `selectionchange` collapse it before
     `click`?
@@ -643,6 +797,8 @@ follow the table.
   - H7: does the S Pen button-drag select?
   - H8: is `selectionchange` sent during handle drags?
   - H9: where does the system action bar sit, and what does DuckDuckGo add?
+  - H10: across an honorific, what is highlighted, where do the handles
+    land, and what does `toString()` give (W12)?
 - **P4 before P5.** The tap-while-selected rule needs the pointerdown
   memory.
 - **P5 before P6 and P7.** It is the owner's daily use in lessons, and it
@@ -664,24 +820,38 @@ follow the table.
   - a cross-block ḥadīth entity;
   - a block mark;
   - digits, Latin and tatweel;
-  - a search highlight, opened through the search panel.
+  - a search highlight, opened through the search panel;
+  - turath material: ﵁ glued to a name inside a name entity, ﷺ opening a
+    segment right after a mark's end, a fully vowelled paragraph with
+    ligatures, and a paragraph with runs of two and three spaces.
 - For every mounted paragraph S asserts `textContent === Block.text`, in
   Study and in Reading mode with a quick translation open (the network is
-  aborted, so it shows the error panel).
+  aborted, so it shows the error panel). It also asserts that each
+  `.honorific` holds exactly its one ligature character.
 - Through the rail's Translate (S's existing method), a dozen selections at
-  offsets across entity and mark seams must store exactly those offsets.
-  That includes one backwards and one across blocks.
-- One case selects across a letter and its tanwīn. It records the text that
-  `sourceText` came back with: today it is one character long. The case is
-  marked as FOUND_ISSUES 178 and expects today's value until Q1's fix,
-  which then changes the expectation in the same commit.
+  offsets across entity, mark and ligature seams must store exactly those
+  offsets. That includes one backwards and one across blocks.
+- Three cases record what `sourceText` came back with, marked as
+  FOUND_ISSUES 187:
+  - across a letter and its tanwīn: today one character long;
+  - over a space run: today collapsed;
+  - over a ligature: today agreeing with `Block.text`, which pins that it
+    stays so.
+  - They expect today's values until Q1's fix, which changes those
+    expectations in the same commit.
+- One case records 190: a selection of only ﷺ has 0-width client rects,
+  and `wordAtPoint` inside the drawn words is null. It is pinned as today's
+  behaviour, to change only on Q20's answer.
 - **The fix (Q1)** is its own commit: `readSelection` takes a single
   block's text from `Block.text.slice(start, end)`, falling back to the DOM
   only when the block is not in `blocks`. It sits under
   `selection.ts:82-86`. The cache key is unaffected (M4). The comment
   `selection.ts:63-67` is extended.
-- FOUND_ISSUES 179 (`contentHash` unread) and 180 (two word rules) are
-  written and left.
+- FOUND_ISSUES 188 (`contentHash` unread, now with 183 and the
+  crawl/turath backup as sources), 189 (two word rules) and 190 (drawn
+  honorific words) are written and left. Each takes the next free number
+  when filed. If another branch files first, the plan's references move
+  with it.
 
 **Callers:** none change.
 
@@ -692,8 +862,14 @@ follow the table.
 - R, unchanged.
 - V is not affected: no domain code changes.
 
-**Gaps.** Whether a native touch selection ever splits a cluster is W2's to
-show (P3). Until then 178's reach on the tablet is unknown.
+**Gaps.**
+
+- Whether a native touch selection ever splits a cluster is W2's to show
+  (P3). Until then, 187's reach on the tablet is unknown.
+- Whether real turath books have space runs is unmeasured. A count over an
+  imported turath book (V, the owner's PC, which holds the recorded 9260
+  file) would tell.
+- 190 on Android is W12.
 
 ### P2 — selection log (owner's 2). Branch `claude/selection-log`
 
@@ -730,21 +906,28 @@ show (P3). Until then 178's reach on the tablet is unknown.
 **Changes:**
 
 - **`vite.config.ts`** gets the `selection-log-sink` plugin (Design 1):
-  - `apply: 'serve'`, `configureServer` only, loopback only;
+  - `apply: 'serve'`, `configureServer` as its only hook;
+  - loopback only (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`), no CORS
+    header;
   - `POST /__hashiya/selection-log` appends;
   - `GET` returns the records as JSON lines;
   - `DELETE` clears;
   - `GET /__hashiya/fixture/<name>` serves rows built by
-    `scripts/selectionFixture.mjs`.
+    `scripts/selectionFixture.mjs`, typed by its `.d.mts`.
 - **`main.tsx`**: `if (import.meta.env.DEV) void import('./app/devHooks')`.
 - **`app/devHooks.ts`**:
   - subscribes to `selectionLog` and POSTs each record with `fetch`
     (`keepalive`);
-  - turns `experimentalFeatures` on for the localhost origin;
-  - handles `#/dev/seed/<fixture>` by writing rows through `StorageAdapter`,
-    then going to the reader route;
+  - handles `#/dev/seed/<fixture>`: writes the rows through
+    `StorageAdapter`, turns `experimentalFeatures` on, then goes to the
+    reader route;
   - logs a `calibrate` record on the first pointerdown.
-- **`scripts/check-dev-only.mjs`** is appended to `npm run build`.
+  - **Only the seed route touches settings.** A dev session that never
+    opens `#/dev/seed/…` keeps whatever Experimental setting it had. One
+    that did keeps it on for that origin until it is switched off, as any
+    setting does. The README's note on the harness says so.
+- **`scripts/check-dev-only.mjs`** is appended to `npm run build` and to
+  the client builds of the five `verify:*` scripts that build (Design 1).
 - **`scripts/verify-device.mjs`** (`npm run verify:device`, owner's PC):
   1. Check `adb devices` and print the model, the Android version, the
      DuckDuckGo version (`dumpsys package com.duckduckgo.mobile.android`),
@@ -754,7 +937,7 @@ show (P3). Until then 178's reach on the tablet is unknown.
   2. Run `adb reverse tcp:5181 tcp:5181`, check that the dev server
      answers, then `DELETE` the log.
   3. `am start` the seed URL, then calibrate.
-  4. Run cases W1–W11 in landscape, then portrait, each ending with a
+  4. Run cases W1–W12 in landscape, then portrait, each ending with a
      screencap into `.verify/device/` and an assertion on the log.
   5. Restore rotation settings and print a PASS / FAIL / NOT-REALISTIC line
      per case.
@@ -768,7 +951,7 @@ show (P3). Until then 178's reach on the tablet is unknown.
 | W | Gesture | Asserts (from the log) | Mirrors |
 | --- | --- | --- | --- |
 | W1 | long-press a word | anchor = that word's offsets; rail shown (`settled`) | S "inside one block" |
-| W2 | long-press, drag the end handle to a later word, same paragraph | offsets; text = `Block.text` slice (178's reach) | S "inside one block" |
+| W2 | long-press, drag the end handle to a later word, same paragraph | offsets; text = `Block.text` slice (187's reach) | S "inside one block" |
 | W3 | long-press, drag the end handle to the bottom edge and hold 3 s | end in a later block; both pins | S "~180 blocks" (shorter) |
 | W4 | W2 across 3 paragraphs, swipe-scroll 400 blocks away and back, tap Translate | the resolved anchor at action time | S "5→8, scrolled away" |
 | W5 | long-press inside a verse, a name, a numbered ḥadīth (Study) | a selection exists, its text includes the marked words | S marked-text cases; FOUND_ISSUES 107's unchecked tablet line |
@@ -778,6 +961,7 @@ show (P3). Until then 178's reach on the tablet is unknown.
 | W9 | select, rotate, rotate back; select, open the panel | selection kept or restored (after P6) | new |
 | W10 | select mid-word, Grow ×3 (after P7) | word, sentence, paragraph offsets | new |
 | W11 | `input stylus swipe` over text | pointerType logged; what it did | new |
+| W12 | in the fixture's turath paragraph: long-press on the name before ﵁, drag the end handle past the drawn words; then long-press on the drawn words themselves; then a W2-style drag across a space run | offsets and `toString()` from the log; screenshots show what is highlighted and where the handles sit (H10, 190); the space-run text (187) | S's ligature and space-run cases |
 
 **Checks:**
 
@@ -787,7 +971,7 @@ show (P3). Until then 178's reach on the tablet is unknown.
 - L, S, R unchanged.
 - **W on the owner's PC with the tablet**, the baseline run on today's
   behaviour. Its report (pass, fail and not realistic, per case and
-  orientation) is pasted into the PR and decides H1–H9.
+  orientation) is pasted into the PR and decides H1–H10.
 - S/WebKit and R/WebKit reports, if Q3 is yes.
 - U is unchanged. The DEV branch is absent from the preview build.
 
@@ -858,7 +1042,7 @@ measured order, and S emulates it.
 
 **Changes:**
 
-- **`index.css:185-191`**: Reading mode no longer turns off selection on
+- **`index.css:199-205`**: Reading mode no longer turns off selection on
   `[data-block-id]` and its entities. The quick translation stays
   unselectable. `-webkit-touch-callout: none` stays, for iOS. A long-press
   then selects natively, exactly as in Study. That gives the same handles
@@ -911,7 +1095,7 @@ measured order, and S emulates it.
 - U re-baselined for the Reading-mode captures (the chips).
 - P unchanged. Quick translations are keyed as before, and the tap targets
   only change *which* paragraph.
-- W5–W8 in both orientations.
+- W5–W8 and W12 in both orientations.
 - M: the owner in a lesson-like read on the tablet. Do the 300 ms tap and
   the long-press feel right, and does the system bar cover anything?
 
@@ -947,7 +1131,8 @@ measured order, and S emulates it.
     the reader re-read entities. That trigger is to be found while building
     (for example the `nameIndexSize` path that U and P use). If none
     exists, this case is W-only, and the PR says so.
-- S also asserts the restored text has no split cluster.
+- S also asserts the restored text has no split cluster, including a
+  selection that ends on a ligature.
 - R, unchanged.
 - W9.
 
@@ -970,7 +1155,8 @@ selection has a highlight and the rail but no handles (Q9).
 - A new **check N** (`npm run verify:units`): `scripts/verify-units.ts` in
   `verify:requests`' pattern (`vite build --ssr … && node …`, about 1 s,
   anywhere). It covers the text units on Arabic with harakāt, tatweel,
-  punctuation and digits, and later (P8) the anchors.
+  punctuation, digits, space runs and honorific ligatures, and later (P8)
+  the anchors.
 
 **Checks:**
 
@@ -987,32 +1173,48 @@ snapping at action time).
 
 **Changes:**
 
-- `TextQuote` in `types/cards.ts`.
-- `captureQuote`, `verifyQuote` and `reanchor` in `lib/anchor.ts`.
-- Capture in `useMarks` (`markSelection`, block marks),
-  `useTranslator`/`translationSteps` (`loadingCard`), `useSources` and
-  `useSharh`.
-- Backfill on open in the reader's card and mark loading.
+- `TextQuote` in `types/cards.ts`. Through it `Schema`'s value types gain
+  `quote?`, and nothing else in `idbSchema.ts` changes.
+- `captureQuote`, `verifyQuote` and `reanchor` in `lib/anchor.ts`, comparing
+  across sources (Design 6).
+- Capture in:
+  - `useMarks` (`markSelection`, block marks), with **re-capture in
+    `applyMark`'s merges and replacements** (`markLogic.ts:69-135`) for
+    every mark it puts;
+  - `useTranslator`/`translationSteps` (`loadingCard`);
+  - `useSources`;
+  - `useSharh`.
+- Backfill on open in the reader's card and mark loading. It is skipped
+  when `useReadOnly()` is true (shared chapter, read-only view) and for
+  incomplete imports.
 - The verify step runs where `markRangesByBlock` and `buildMarkers` take
   their positions. A moved row uses its in-memory position.
 - "Moved — keep the new place" and "Its text is no longer here" on cards
-  and the margin menu (Q14).
+  and the margin menu (Q14). In a read-only view only the note shows,
+  never the button.
 
-**Callers:** `markLogic.ts` (`markRangesByBlock`), `cardLayout.ts`
-(`buildMarkers`, scoping), `noteCardsFrom`.
+**Callers:** `markLogic.ts` (`applyMark`, `markRangesByBlock`),
+`cardLayout.ts` (`buildMarkers`, scoping), `noteCardsFrom`.
 
 **Checks:**
 
 - T B L.
-- N: re-anchor cases. Exact match; a block inserted before (the same
-  paragraph's quote found one block later); a quote twice (ambiguous, so
-  not moved); text gone.
-- S: a selection's card carries a quote that equals its text's edges.
+- N: re-anchor cases:
+  - an exact match;
+  - a block inserted before (the same paragraph's quote found one block
+    later);
+  - a quote twice (ambiguous, so not moved);
+  - text gone;
+  - a crawl quote («رضي الله عنه») found in turath text (﵁), and the
+    reverse;
+  - a merged mark's quote taken from its merged range.
+- S: a selection's card carries a quote that equals its text's edges, and
+  a shared view opens without writing.
 - P re-baselined. The `cards` rows gain `quote`, and nothing else moves.
 - D. Expected unchanged. If the harness's rows gain the field, it is
   re-baselined with that field only, and the diff is shown in the PR.
-- V on the owner's PC: no domain code changes, but `lib/` is touched, and
-  CLAUDE.md asks for V on a `lib/` change.
+- V on the owner's PC: `lib/` is touched, and CLAUDE.md asks for V on a
+  `lib/` change.
 - M: open a book with many marks and confirm the backfill is not felt.
 
 **Docs:**
@@ -1020,7 +1222,7 @@ snapping at action time).
 - README: a new subsection "Anchors survive a re-import" under "Reading
   marks".
 - STATUS row.
-- FOUND_ISSUES 179 answered.
+- FOUND_ISSUES 188 answered.
 
 ### P9 — S Pen drag (owner's 9), optional. Branch `claude/pen-select`
 
@@ -1056,7 +1258,7 @@ pen by hand (M).
 | Id | What | Where | Steps |
 | --- | --- | --- | --- |
 | T | typecheck | here | all |
-| B | build, plus (from P3) `check-dev-only` on `dist/` | here | all |
+| B | build, plus (from P3) `check-dev-only` on `dist/` in `npm run build` (deploy, stage) and the five client `verify:*` builds | here | all |
 | L | `npm run layers -- --check`, `npm run docs:map -- --check` | here | all |
 | S | `npm run verify:selection` (Chromium; count grows per step) | here | all |
 | S/WebKit, R/WebKit | `VERIFY_BROWSER=webkit`, report only | here if WebKit installs in the container (Q3), else the owner's PC | from P3 |
@@ -1068,7 +1270,7 @@ pen by hand (M).
 | N (new) | `npm run verify:units`, pure, about 1 s | here | P7, P8 |
 | V | `npm run verify` | **owner's PC** | P8 (`lib/`), and P7a (`lib/` move) |
 | W (new) | `npm run verify:device`: DuckDuckGo on the tablet over adb, both orientations | **owner's PC + tablet** | baseline at P3; required before merging P4c, P5, P6, P7 (Q18); P9 |
-| M-PC | by finger on the Windows touchscreen PC in Chrome: long-press, handle drag, tap while selected, Reading-mode tap and long-press, Grow; then paste "Copy selection report" | **owner's PC** | P4c, P5, P7 |
+| M-PC | by finger on the Windows touchscreen PC in Chrome, against `npm run dev -- --port 5181 --strictPort`: long-press, handle drag, tap while selected, Reading-mode tap and long-press, Grow, a selection across an honorific; then paste "Copy selection report" | **owner's PC** | P4c, P5, P7 |
 | M | the staged build on the tablet | **tablet** | P5, P6, P7, P8, P9 |
 | X | `torjuman-reviewer` on each commit | here | all |
 
@@ -1076,6 +1278,7 @@ What only the tablet can show:
 
 - the system action bar's place, and what DuckDuckGo adds to it;
 - whether handles come back after a programmatic selection;
+- how a selection across a zero-size honorific is drawn;
 - the S Pen;
 - how the 300 ms tap and the long-press feel in a lesson;
 - double-tap timing, if adb cannot make it.
@@ -1084,9 +1287,12 @@ What only the tablet can show:
 
 - **R1. Dev-only code reaches production.**
   - What could leak: the sink path or the seed hook.
-  - Caught by: `check-dev-only` in every `npm run build`, which deploy and
-    stage both use. The hand test in P3 proves the check fails when it
-    should. The reviewer reads `main.tsx`'s guard.
+  - Caught by:
+    - `check-dev-only` in every `npm run build`, which deploy and stage
+      both use, and in the five client `verify:*` builds;
+    - the hand test in P3, which proves the check fails when it should;
+    - the reviewer, who reads `main.tsx`'s guard and the plugin's single
+      hook.
 - **R2. Native long-press in Reading mode misbehaves in DuckDuckGo.**
   - What could go wrong: a click after a long-press translates the
     paragraph, or DuckDuckGo's own menu appears.
@@ -1102,7 +1308,7 @@ What only the tablet can show:
   - Caught by: restore only with no gesture since settling. S has a case
     "tap away, it stays cleared", and W9.
 - **R5. Programmatic selection splits a cluster.**
-  - What could go wrong: FOUND_ISSUES 178 again, from P6 or P7.
+  - What could go wrong: FOUND_ISSUES 187 again, from P6 or P7.
   - Caught by: cluster or word edges by construction, P1's S case, and N.
 - **R6. Snapping changes cache keys.**
   - What could go wrong: a re-selected mid-word phrase misses its old card.
@@ -1127,19 +1333,26 @@ What only the tablet can show:
   - Caught by: the screenshots go to gitignored `.verify/device/` and use
     the synthetic fixture only. Reports are pasted into PRs only from the
     fixture, never from a real book.
+- **R13. A selection over an honorific looks shorter than it is.**
+  - What could go wrong: the drawn words are never highlighted, and the
+    text carries the sign.
+  - Caught by: measured (M3) and pinned in S (P1). Shown on the tablet by
+    W12. Any change waits for Q20.
 
 ## Questions
 
-**Q1.** Fix FOUND_ISSUES 178 in P1, as its own commit after the guard?
-That makes `readSelection` take a single paragraph's text from `Block.text`.
-**Recommended: yes.** No cache key changes, and the multi-paragraph path
-already works this way.
+**Q1.** Fix FOUND_ISSUES 187 in P1, as its own commit after the guard?
+That makes `readSelection` take a single paragraph's text from
+`Block.text`, which removes both the cluster fault and the space-run
+collapse. **Recommended: yes.** No cache key changes, and the
+multi-paragraph path already works this way.
 
 **Q2.** May the app's source hold dev-only code? That is the
-`/__hashiya/selection-log` sink (Vite plugin) and `app/devHooks.ts` (seed,
-POST). It is kept out of builds by `import.meta.env.DEV` and
-`apply: 'serve'`, and `check-dev-only` in `npm run build` proves it.
-**Recommended: yes.**
+`/__hashiya/selection-log` sink (a Vite plugin whose only hook is
+`configureServer`) and `app/devHooks.ts` (seed, POST). It is kept out of
+builds by `import.meta.env.DEV` and the plugin's single hook, and
+`check-dev-only` proves it in `npm run build` and the client `verify:*`
+builds. **Recommended: yes.**
 
 **Q3.** Install Playwright's WebKit browser (`npx playwright install
 webkit`) on your PC, and in the container if it installs there?
@@ -1196,10 +1409,19 @@ time? This changes the cache key of *new* mid-word selections only.
 would fight a handle drag.
 
 **Q13.** Quote anchors as an optional field in existing `cards` and `marks`
-rows, **with no `DB_VERSION` bump**? No store, index or key path changes.
-Old rows would be backfilled when their book is opened. Or bump to DB 15
-with an upgrade-time backfill? **Recommended: no bump**, if you agree trap
-6 does not cover a value field.
+rows, **with no `DB_VERSION` bump**?
+- CLAUDE.md's Never list says: "Change the IndexedDB schema without bumping
+  `DB_VERSION` and changing the `STORES` table…". Trap 6 explains it in
+  terms of stores, indexes and key paths.
+- This changes none of those. It does change the TypeScript `Schema`'s
+  value types, through `types/cards.ts`.
+- Old rows would be backfilled when their book is opened, never in a
+  read-only or shared view.
+- Or bump to DB 15 with an upgrade-time backfill?
+
+**Recommended: no bump**, if you agree the Never line and trap 6 do not
+cover a value field. If you read the Never line as covering it, DB 15 is
+the plan instead (Design 6's alternative).
 
 **Q14.** When a card or mark is found at a new place: show it there with
 "moved" and write the new position only when you tap "Keep the new place",
@@ -1217,17 +1439,36 @@ needed, and its listener costs finger scrolling.
 controller → P5 Reading mode long-press → P6 positions/restore → P7 grow
 and snap → P8 quote anchors → P9 pen. Should P8 be done now, or parked
 until a re-import actually moves something? **Recommended: this order, with
-P8 done.** Its cost is small, and FOUND_ISSUES 179 shows drift is silent
-today.
+P8 done.** FOUND_ISSUES 188 shows drift is silent today, and main's turath
+import adds two ways for it to happen (183, and a backup moved between a
+crawled and a turath copy).
 
 **Q18.** Must check W pass on your PC before P4c, P5, P6 and P7 merge,
 with a merge without it only on your word? **Recommended: yes.** It is the
 only check that runs in DuckDuckGo.
 
-**Q19.** File FOUND_ISSUES 179 (`contentHash` is never read, so drift is
-silent) and 180 (two word rules: `snapToWords` and `wordAt`) in P1, and
-leave them? **Recommended: yes.** P8 answers 179, and 180 waits for your
-word.
+**Q19.** File these in P1, at the next free numbers (187–190 today), and
+leave them?
+- 188: `contentHash` is never read, so drift is silent.
+- 189: two word rules, `snapToWords` and `wordAt`.
+- 190: the drawn honorific words cannot be highlighted, hit or
+  double-tapped.
+
+**Recommended: yes.** P8 answers 188. 189 and 190 wait for your word.
+
+**Q20.** A turath book's honorific is one zero-size character with its
+words drawn by CSS (main's design, `index.css:114-126`). Three things
+follow:
+- the drawn words are never highlighted;
+- a double-tap on them finds nothing;
+- a selection carries the sign, not the words.
+
+Should the words stay out of selection? **Recommended:** leave the drawing
+as it is for now, and decide after W12 shows what Android does. Making the
+words real text would need the offset mapping this plan avoids. Two other
+changes could come in their own change if you want them: a selection's
+text could expand the sign (`expandHonorifics`) where it is sent, and Grow
+could treat the sign as its own word.
 
 ## Owner's answers
 
