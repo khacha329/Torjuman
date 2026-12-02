@@ -485,7 +485,8 @@ export interface NumberHint {
  * A sunnah.com import resolves the number through its `num:` row and may
  * prove a family by it like Riyāḍ's (`inDatasetNumbering`). A number none of
  * whose ±NEIGHBOUR_WINDOW is in the import gives no hint; one that is absent
- * itself but has neighbours lands in the middle of their stretch. A hadith-json import keeps the registry's answer,
+ * itself but has neighbours lands in the middle of their stretch. A
+ * hadith-json import keeps the registry's answer,
  * and with `tiebreak` FOUND_ISSUES 135's window where the collection has one.
  */
 export function numberHintFor(
