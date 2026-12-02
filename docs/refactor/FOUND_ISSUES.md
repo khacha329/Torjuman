@@ -5008,7 +5008,9 @@ Recorded, not fixed (LANES rule 1).
   is copied as before. Check V's 133 group has three new checks on it,
   which pass (1,605 of 1,605); `modelWordingLabel`'s own checks are
   unchanged. Asterisks are a choice of mine, not the owner's: they are what
-  a plain-text reader takes for italics, the screen's mark.
+  a plain-text reader takes for italics, the screen's mark. An English that
+  already holds asterisks of its own (a model's markdown) would make them
+  ambiguous; none was seen.
 - **The loading preview.** It now says above the streaming reply: "The
   model's reply as it arrives, unchecked. Verses and ḥadīth are verified and
   marked when it is done." Check P drives the loading state; check U, if it
@@ -5876,7 +5878,9 @@ are written; `LocalStore` gains `remove`. The prefix moved to
 `lib/localKeys.ts` (re-exported by `ui/reader/readingMode.ts`), since the
 library cannot import the UI. V then passed both new checks (the sender's
 Reading mode comes across, a mode only on this tablet goes back to Study),
-1,602 of 1,602. **The delete half is left for the owner**: the Library
+1,602 of 1,602. Check D's whole-tablet scenario holds no reading-mode
+entry on either tablet, so the browser's `remove` is run by no check and its
+record did not change. **The delete half is left for the owner**: the Library
 keeps a deleted book's place on purpose, for a book imported again, and a
 reading mode kept the same way may be what is wanted (DECISIONS, "Questions
 from fix batch 4").
@@ -5978,3 +5982,72 @@ and the quick translations have; the vowelled segment keeps only its extra
 room above. Check U's captures of a card change, in their DOM (the style
 attribute) and their look, as the entry said; compared against main's dump
 on the same PC (see the PR).
+
+Fix batch 4 found the six entries below (162–167) while fixing and
+reviewing its issues, and numbered them when it merged. Their branch commits
+call them by what they are, not by number.
+
+## 162. After a failed entity load, a card's Vowels note still says the verses are loading (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 85. Since 85 a failed load of the
+book's verses, ḥadīth and names shows a bar with Try again, and
+`entitiesLoaded` stays false. A card's Vowels control then says "the book's
+verses and ḥadīth are still loading; press Vowels again in a moment"
+(`translation/cardVowelling.ts`, the `why` for prose), which is no longer
+true: pressing Vowels again does nothing until Try again succeeds. Nothing
+wrong is vowelled. Left unfixed: a fix passes the load's failure down and
+says "could not be loaded; Try again in the bar above".
+
+## 163. A card's source Arabic above its segments is drawn in the system font stack (2026-12-02, by reading)
+
+Found while fixing 161. The card's source text (`TranslationCardView`, the
+muted paragraph above the loading state and the segments) sets the `arabic`
+class and no family, as the segments did before 161, so it is drawn in the
+body's system stack, which FOUND_ISSUES 38 measured drawing the muṣḥaf's
+Uthmānī marks as empty boxes. The source text is the book's own, usually
+not Uthmānī, and it is not seen to fail on the tablet. Left as it is: a fix
+sets the reader's font there too, which changes every card capture in
+check U again.
+
+## 164. repro-verses throws on a recording whose reply was never read (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 134. `repro.mjs` gives a model reply
+15 s to be read after its card settles; one still unread is stored with
+`response: null`. `repro-verses.mjs` passes every recorded reply to `asSent`
+(before 134, `asRecorded`), which iterates the text and throws on `null`.
+Older than the batch. Not seen in the 290 recordings. Left unfixed: a fix
+skips such a recording and says so.
+
+## 165. An excerpt or vowelling request answered with an error is not counted in the session line (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 100. Since 100 every request a
+translation sends is counted as it is answered. Three requests outside
+`translate` still count only on success or when they carry usage: a
+verified excerpt (`translation/hadithExcerpt.ts`, which returns
+`request: null` on a failure), Reading mode's machine vowelling
+(`useQuickTranslations`), and a card's Vowels (`useCardVowels`, counted when
+`result.requested && result.usage`). A refused one is a request Gemini or
+Claude counted, so the line is low by one for each. Older than the batch;
+100's entry names what it counts. Left unfixed: a fix passes `onRequest` to
+the three clients, as 100 did for the providers.
+
+## 166. A Gemini error whose text is only whitespace keeps its failed card (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 155. Since 155 a Gemini error that
+keeps reply text carries the tokens the replies used (`withSpent` in
+`GeminiProvider.translate`), and a failed card with usage outlives a later
+translation of the same passage (`dropSuperseded`), as a paid failure does.
+`withSpent` tests the text for truth, so text made only of whitespace
+counts, though `dropSuperseded` would drop the card for that text alone.
+Gemini's JSON mode makes such a reply very unlikely. Left unfixed: a fix
+tests `raw.trim()`.
+
+## 167. The offline harness's TypeScript is still outside T (2026-12-02, by reading)
+
+Found by the review of fix batch 4's 88. Since 88 `tsc -b` typechecks
+`scripts/*.ts`; `scripts/offline-harness/*.ts`, which imports
+`src/shamela/parsePage`, `src/shamela/urls` and `src/translation/offline/*`,
+is one directory down and still not typechecked. And
+`.claude/agents/torjuman-reviewer.md` still says the scripts "are not
+covered by `tsc -b`", now true only of that directory; the agent file is the
+owner's to change. Left as it is: the on-device translator is parked.
