@@ -1977,6 +1977,21 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       partial.segments,
     );
 
+    // FOUND_ISSUES 91: a piece of a matn block that holds no letter (the
+    // closing «.» after an entity that stops before it, or a space) is not
+    // a ḥadīth segment of its own; until 91 it was one, with the
+    // no-offline-source note under a mark.
+    const closed = `${matn}.`;
+    const closedBlocks = [blockOf('s1', 1, 'sharh', before), blockOf('m1', 2, 'hadith_matn', closed, { hadithNumber: '12' })];
+    const beforeStop = matnEntity(closedBlocks[1], 'seg#12', { endOffset: matn.length });
+    const stop = cut(closedBlocks, [beforeStop], ['s1', 0], ['m1', closed.length]);
+    expect('91: a matn piece of punctuation alone is not a segment', stop.segments.every((segment) => letterFold(segment.arabic) !== ''), stop.segments);
+    expect('91: …the ḥadīth is still there, once', stop.segments.filter((segment) => segment.type === 'hadith').length === 1, stop.segments);
+    const spaced = `${matn} `;
+    const spacedBlocks = [blockOf('s1', 1, 'sharh', before), blockOf('m1', 2, 'hadith_matn', spaced, { hadithNumber: '12' })];
+    const space = cut(spacedBlocks, [matnEntity(spacedBlocks[1], 'seg#12', { endOffset: matn.length })], ['s1', 0], ['m1', spaced.length]);
+    expect('91: …nor is a piece of whitespace alone', space.segments.every((segment) => letterFold(segment.arabic) !== ''), space.segments);
+
     // A verse entity inside the matn and no ḥadīth entity (stored entities
     // from before a re-detection): the verse is not cover, so the ḥadīth piece
     // encloses it and it is read in the ḥadīth's Arabic, as under the
@@ -2284,11 +2299,15 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     expect('73: …but without its last word: part of it', lastWordShort?.note === sunnahPartNote && lastWordShort?.english === '', lastWordShort);
 
     // A span with no letter keeps its own bounds (review of bcc4da6): a
-    // selection of its last mark alone is part of it, never the whole.
+    // selection of its last mark alone is never the whole verified text.
+    // Until FOUND_ISSUES 91 it was a segment of that one mark with the part
+    // note, which 91 is about; now there is no ḥadīth segment at all, and
+    // still nothing of the verified ḥadīth.
     const letterless = '١٢ - .';
     const bare = [blocks[0], { ...blocks[1], text: letterless, normalized: letterless }, blocks[2]];
-    const markOnly = hadithOf(cut(bare, [matnEntity(bare[1], 'seg#7')], ['h2', letterless.length - 1], ['h2', letterless.length], sunnah));
-    expect('73: a span with no letter, its last mark selected: part, not the whole verified text', markOnly?.note === sunnahPartNote && markOnly?.arabic === '.' && markOnly?.english === '', markOnly);
+    const markCut = cut(bare, [matnEntity(bare[1], 'seg#7')], ['h2', letterless.length - 1], ['h2', letterless.length], sunnah);
+    expect('73: a span with no letter, its last mark selected: not the whole verified text (since 91, no segment)',
+      hadithOf(markCut) === undefined && markCut.segments.every((segment) => !segment.english && segment.arabic !== verifiedArabic), markCut.segments);
   }
 }
 

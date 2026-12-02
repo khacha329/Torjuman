@@ -1933,6 +1933,19 @@ until then with that whole English and «Quoted in part»;
 the lookup is by the entity's whole text). Display only; nothing
 reaches the model. Left unfixed.
 
+**Fixed (fix batch 3, 2026-12-02).** Reproduced first in check H: a matn
+block printed with a closing «.» after an entity that stops before it, and
+one with a trailing space, each selected whole, gave a ḥadīth segment of
+that one mark or space (three new expectations fail on the parent).
+`pushEntity` (`translation/offline/segmentSelection.ts`) now leaves out a
+ḥadīth piece with no letter (`letterFold` empty), as `pushProse` leaves out
+whitespace; the same cut serves Explain's passages (`passageCut`). One
+existing expectation changed with it, on purpose: H's «73: a span with no
+letter, its last mark selected» asserted the one-mark part segment this
+entry is about; its point (from the review of bcc4da6) was that such a
+selection never shows the whole verified text, and it now asserts that,
+with no ḥadīth segment. H 387/387, V 1613/1613.
+
 ## 92. On a Windows checkout with `core.autocrlf`, the recorded checks fail on line endings (2026-11-26, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while running lane B3's checks on a Windows PC (Git for Windows, which

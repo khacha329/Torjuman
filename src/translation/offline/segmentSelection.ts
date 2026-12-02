@@ -1,6 +1,7 @@
 import type { Block, Entity, HadithChoice, TranslatedSegment } from '../../types';
 import type { QuranEnglish, QuranIndex } from '../../quran/quranIndex';
 import { renderTakhrij } from '../../lib/takhrij';
+import { letterFold } from '../../lib/arabic';
 import { HADITH_UNCERTAIN_NAME, hadithPartNote, hadithUncertainPartNote, versePartNote } from '../../retrieval/enrich';
 import { isVersePart, verseFit } from '../../retrieval/verseFit';
 import { markModelWording } from '../../retrieval/modelWording';
@@ -336,6 +337,14 @@ export function segmentSelection(options: {
     // it carries; it never decides whether a model gets to see it. A piece
     // with no entity (the uncovered part of a matn block, FOUND_ISSUES 71)
     // has no reference, so it is never looked up.
+    // A piece with no letter in it — the closing «.» or «»» after an entity
+    // that stops before it, or a space — is not a ḥadīth of its own: it was
+    // shown as a segment of one mark with the no-offline-source note, or with
+    // the part note under a cached ḥadīth (FOUND_ISSUES 91). Nothing of it
+    // would reach the model either way; it is left out, as `pushProse` leaves
+    // out a span of whitespace.
+    if (letterFold(sourceText) === '') return;
+
     const reference = piece.entity?.reference ?? '';
     const verified = reference ? options.hadithLookup(reference) : null;
 
