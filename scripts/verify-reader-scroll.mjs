@@ -1591,8 +1591,8 @@ async function landscapeControls(browser, base, profile) {
   // of "Show the full ḥadīth". Picking one opens its English, which makes the
   // popover the bottom sheet (which until fix batch 4 remounted the card), as
   // in 128's scenario above. The pick is kept on the card (`hadithPicked`,
-  // stored), so the sheet comes up with it still open; this checks that, and that the stored card
-  // holds the pick. One candidate, as most such parts measured on the
+  // stored), so the sheet comes up with it still open; this checks that,
+  // and that the stored card holds the pick. One candidate, as most such parts measured on the
   // owner's sharḥ offer (176 of 222): with two the closed card is already too
   // tall for a popover there and opens as the sheet, and there is no change
   // of container to survive. The same block as above: each scenario has its

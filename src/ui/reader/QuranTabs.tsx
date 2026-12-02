@@ -217,7 +217,8 @@ export function SurahTab({ surah }: { surah: SurahInfoResult }) {
 
 /**
  * The hint the Qurʾān sheet's Translation tab shows when no QUL resource is
- * installed at all, so the other tabs are not offered.
+ * installed at all, so none of the QUL tabs is offered (Compiled still is,
+ * where it is switched on).
  */
 export function MissingResource({
   what,

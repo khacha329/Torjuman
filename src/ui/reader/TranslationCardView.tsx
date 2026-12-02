@@ -1286,7 +1286,7 @@ export function SegmentView({
             // capture.
             ...(vowelled ? { paddingTop: '0.35em' } : {}),
           }}
-          // Only when vowelled, so a card's markup is otherwise unchanged (check U).
+          // The attribute only when vowelled, so it marks the vowelled segments alone.
           {...(vowelled ? { 'data-vowelled': vowelled.source } : {})}
         >
           {vowelled ? vowelled.text : segment.arabic}
