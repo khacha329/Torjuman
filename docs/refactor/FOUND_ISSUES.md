@@ -1776,7 +1776,11 @@ compile's busy state alone barely changes. Found by the review of lane A2's
 
 **Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe page: a
 popover at 960×600 whose child keeps an id in its state, then grown until no
-side of the anchor could show half of it. It became the sheet and the child
+side of the anchor could show half of it. (The CompileTab case above cannot
+happen: the Qurʾān sheet sets `preferSheet` on every tab but Translation, so
+CompileTab only ever mounts in a sheet. The case that did happen is the card
+popover's card, whose whole-ḥadīth and candidate state 128 and 125 had
+already moved above the panel for this reason.) It became the sheet and the child
 unmounted and mounted again with a new id. The popover and the sheet are now
 one tree, element for element, with different classes (the backdrop and the
 drag handle are `false` in the popover, keeping their places), so the flip

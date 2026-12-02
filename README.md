@@ -283,8 +283,9 @@ before):
   search it and "Copy English" does not copy it, open or closed. The button
   is 44 px high and needs no hover. Whether it is open is kept by the card,
   and for a card opened from a margin marker by the popover above its panel,
-  because opening it can turn a popover into the bottom sheet, which draws
-  the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
+  because opening it can turn a popover into the bottom sheet, which until
+  fix batch 4 drew the card afresh (FOUND_ISSUES 84); the state stayed
+  there when that was fixed, so the toggle does not depend on it. On device the cut keeps the same field,
   from the verified English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
 - **Only a confident match opens the whole ḥadīth.** The text search

@@ -1482,10 +1482,11 @@ async function landscapeControls(browser, base, profile) {
   // a toggle, closed by default. With the panel hidden a marker opens the
   // card as a popover (its own text is short); opening the toggle makes it
   // much longer, and a popover that cannot show half of its content becomes
-  // the bottom sheet (47), which remounts the card (84). The toggle's state
-  // is therefore kept above the panel (CardPopover), or the sheet would come
-  // up with the ḥadīth closed again at the very tap that opened it: with the
-  // state inside the card this scenario's last check fails. The English is a
+  // the bottom sheet (47), which until fix batch 4 remounted the card (84).
+  // The toggle's state was therefore kept above the panel (CardPopover), or
+  // the sheet came up with the ḥadīth closed again at the very tap that
+  // opened it; it stays there, and this scenario checks the result either
+  // way. The English is a
   // placeholder long enough (sixty sentences) to need the sheet wherever the
   // marker sits; it is seeded here alone, so no other scenario has the card.
   await scenario(browser, base, profile, 'a card popover that becomes the sheet keeps the whole ḥadīth open', async (page) => {
@@ -1588,8 +1589,8 @@ async function landscapeControls(browser, base, profile) {
   // The candidates in a card popover (FOUND_ISSUES 125). A part whose ḥadīth
   // the search could not stand behind offers candidates to pick from in place
   // of "Show the full ḥadīth". Picking one opens its English, which makes the
-  // popover the bottom sheet and remounts the card, as in 128's scenario
-  // above. The pick is kept on the card (`hadithPicked`, stored), so the sheet
+  // popover the bottom sheet (which until fix batch 4 remounted the card), as
+  // in 128's scenario above. The pick is kept on the card (`hadithPicked`, stored), so the sheet
   // comes up with it still open; this checks that, and that the stored card
   // holds the pick. One candidate, as most such parts measured on the
   // owner's sharḥ offer (176 of 222): with two the closed card is already too

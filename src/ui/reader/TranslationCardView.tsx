@@ -1123,9 +1123,11 @@ export interface WholeHadithOpen {
  * (`TranslationCardView` calls this when it is given none). The card popover
  * keeps it above its `AnchoredPanel` instead (CardPopover.tsx): opening the
  * whole ḥadīth makes the card longer, a popover that can no longer show half
- * of its content becomes the bottom sheet, and that change remounts the card
- * (FOUND_ISSUES 84), so state kept inside the card would be lost at the very
- * tap that set it, and the sheet would come up with the ḥadīth closed again.
+ * of its content becomes the bottom sheet, and until fix batch 4 that change
+ * remounted the card (FOUND_ISSUES 84), so state kept inside the card was
+ * lost at the very tap that set it, and the sheet came up with the ḥadīth
+ * closed again. The change keeps the card mounted now; the state stays above
+ * the panel all the same, so the toggle does not depend on it.
  */
 export function useWholeHadithOpen(): WholeHadithOpen {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());

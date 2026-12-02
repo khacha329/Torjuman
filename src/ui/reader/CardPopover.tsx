@@ -69,9 +69,11 @@ export function CardPopover({
   // Which "Show the full ḥadīth" toggles are open, by card and segment. Kept
   // here, above the AnchoredPanel, and not inside the card: opening one makes
   // the card longer, and a popover that can then show under half its content
-  // becomes the bottom sheet, which remounts the card (FOUND_ISSUES 84). Kept
-  // in the card, the state would be lost at the tap that set it and the sheet
-  // would come up with the ḥadīth closed (FOUND_ISSUES 128).
+  // becomes the bottom sheet, which remounted the card until fix batch 4
+  // (FOUND_ISSUES 84). Kept in the card, the state was lost at the tap that
+  // set it and the sheet came up with the ḥadīth closed (FOUND_ISSUES 128).
+  // Since 84's fix the change keeps the card mounted; the state stays here
+  // all the same, so the toggle does not depend on how the panel draws.
   const [openWhole, setOpenWhole] = useState<ReadonlySet<string>>(() => new Set());
   const wholeHadithOpenFor = (cardId: string): WholeHadithOpen => ({
     isOpen: (segment) => openWhole.has(`${cardId}|${segment}`),

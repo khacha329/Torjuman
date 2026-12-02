@@ -77,9 +77,10 @@ export function AnchoredPanel({
   // would turn it back, and a panel that changed between popover and sheet
   // as the page scrolled would jump under the finger. Popover and sheet are
   // one tree with different classes, so the change keeps the panel's
-  // children mounted with their state: they used to be two trees, and a
-  // compile in flight in the Qurʾān sheet's CompileTab showed "Compile"
-  // again when the popover became the sheet (FOUND_ISSUES 84).
+  // children mounted with their state. They used to be two trees, and the
+  // change remounted the children (FOUND_ISSUES 84): the card popover, whose
+  // card grows into the sheet when its whole ḥadīth or a candidate is
+  // opened, keeps that state above this panel for that reason (128, 125).
   const [tooTight, setTooTight] = useState(false);
   const asSheet = useLayoutMode() === 'sheet' || preferSheet || tooTight;
 
