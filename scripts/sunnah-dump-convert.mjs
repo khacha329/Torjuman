@@ -1,7 +1,7 @@
 // sunnah.com's own data dump (HadithTable.sql.gz) → one file per collection
 // in the hadith-json shape Settings → Ḥadīth English imports.
 //
-//   node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> --honorifics keep|normalize
+//   node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> [--honorifics normalize|keep]
 //        [--books <books.json>] [--fetch-books]
 //
 // Why a script on the PC and not an import in the app (docs/plans/
@@ -48,8 +48,8 @@
 //              «Allah's Apostle», in any spelling, as «Allah's Messenger
 //              (ﷺ)», «Apostle of Allah» as «Messenger of Allah» — the app's
 //              own edit.
-// There is no default until the owner answers (docs/plans/sunnah-dump-import.md,
-// Q7 reopened). hadith-json is no yardstick either way: it is an older scrape
+// The owner chose normalize (2026-12-02, docs/plans/sunnah-dump-import.md,
+// Q7), so it is the default; the mode is written into each file's metadata. hadith-json is no yardstick either way: it is an older scrape
 // with edits of its own.
 //
 // Book names. The dump has none. With --fetch-books the script asks
@@ -103,10 +103,10 @@ const option = (name) => {
 const KNOWN = new Set(['--books', '--fetch-books', '--honorifics']);
 const unknown = args.filter((arg) => arg.startsWith('--') && !KNOWN.has(arg));
 const [dumpPath, outDir] = args.filter((arg, i) => !arg.startsWith('--') && args[i - 1] !== '--books' && args[i - 1] !== '--honorifics');
-const honorifics = option('--honorifics');
+const honorifics = option('--honorifics') ?? 'normalize';
 if (!dumpPath || !outDir || unknown.length || !['keep', 'normalize'].includes(honorifics ?? '')) {
   if (unknown.length) console.error(`Unknown option: ${unknown.join(', ')}`);
-  console.error('Usage: node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> --honorifics keep|normalize [--books <books.json>] [--fetch-books]');
+  console.error('Usage: node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> [--honorifics normalize|keep] [--books <books.json>] [--fetch-books]');
   process.exit(2);
 }
 const booksPath = option('--books') ?? join(outDir, 'books.json');

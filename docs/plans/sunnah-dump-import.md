@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven").** Step 1 done. **Q7 (honorifics) is reopened by step 1's results and needs a new answer** before the converter's output is imported; step 2 waits for it.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Step 1 done; step 2 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -278,7 +278,7 @@ The tablet (**M**): import the converted files, open a Muslim and a Bukhārī �
 4. «Muslim 8» takes 8 a–e as candidates; shown and linked as «Ṣaḥīḥ Muslim 8a», `muslim:8a`.
 5. sunnah.com's grade is shown on the card and the sheet, attributed, beside dorar's.
 6. Book names from the API, once per collection, by the converter only.
-7. Honorifics rendered as the site renders them, checked against hadith-json. **Reopened 2026-12-02 by step 1's results; new answer pending** (`keep` or `normalize`).
+7. Honorifics rendered as the site renders them, checked against hadith-json. **Reopened 2026-12-02 by step 1's results, and answered the same day: `normalize`** (an honorific token as «(ﷺ)» only after a title of the Prophet, «Allah's Apostle» as «Allah's Messenger (ﷺ)»; recorded in each file's metadata). The converter's default; `--honorifics keep` stays available.
 8. Old confirmations migrated by text at the re-import; unpaired ones dropped and counted.
 9. `matnSpan` stored now, unused.
 10. Aḥmad stays on hadith-json until its 15 unmatched entries are looked at.
