@@ -20,7 +20,7 @@ import { useApp } from '../../app/AppContext';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
-import { modelWordingLabel } from '../../retrieval/modelWording';
+import { copiedEnglish, modelWordingLabel } from '../../retrieval/modelWording';
 import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from '../../retrieval/hadithChoices';
 import { excerptText, hadithExcerptChosenBy, hadithExcerptLabel, shownExcerpt } from '../../retrieval/excerptUnits';
 import { shownVowels, vowellingLabel } from '../../translation/cardVowelling';
@@ -113,9 +113,16 @@ export function TranslationCardView({
   // out, open or closed (FOUND_ISSUES 128), as the panel's filter leaves it
   // out (`filterCards`). A part's verified excerpt, which the card shows
   // inline, is copied with its label, «Excerpt from …: …» (FOUND_ISSUES 138,
-  // the owner's decision 4), and found by the filter likewise.
+  // the owner's decision 4), and found by the filter likewise. The model's
+  // wording of a verse or ḥadīth is copied with a mark in text, the same words
+  // the card marks (`copiedEnglish`): it used to read on the clipboard as any
+  // other English (FOUND_ISSUES 134).
   const englishText = card.segments
-    .map((segment) => segment.english || excerptText(segment))
+    .map((segment) => {
+      if (!segment.english) return excerptText(segment);
+      const wording = wordingOf(segment);
+      return copiedEnglish(segment.english, wording.marks, wording.spans);
+    })
     .filter(Boolean)
     .join('\n\n');
 
@@ -208,9 +215,18 @@ export function TranslationCardView({
         <div className="rounded-md border border-rule bg-parchment p-3">
           <Spinner label="Translating…" />
           {streamingText && (
-            <pre className="mt-2 max-h-40 overflow-auto text-[11px] leading-snug whitespace-pre-wrap text-muted">
-              {streamingText.slice(-800)}
-            </pre>
+            <>
+              {/* The reply as it arrives, before verses and ḥadīth are found
+                  and verified: its English may hold the model's own wording
+                  of scripture, which nothing marks yet, so the preview says
+                  so (FOUND_ISSUES 134). */}
+              <p className="mt-2 text-[10px] text-muted italic">
+                The model's reply as it arrives, unchecked. Verses and ḥadīth are verified and marked when it is done.
+              </p>
+              <pre className="mt-1 max-h-40 overflow-auto text-[11px] leading-snug whitespace-pre-wrap text-muted">
+                {streamingText.slice(-800)}
+              </pre>
+            </>
           )}
         </div>
       )}

@@ -292,3 +292,31 @@ export async function startVite({ listen }) {
   if (listen) await server.listen();
   return server;
 }
+
+/**
+ * A reply as the model sent it, from the text Playwright gives for it.
+ *
+ * Gemini streams `text/event-stream` with no charset, and Chromium reads such
+ * a body as windows-1252: `response.text()` gave the UTF-8 reply as «â€”» for
+ * «—», and `response.body()` the same text encoded again, so neither has the
+ * bytes (measured, FOUND_ISSUES 134). Every windows-1252 character stands for
+ * one byte, so the bytes are rebuilt and decoded as UTF-8. A text that is not
+ * such a reading (a reply whose charset was given, read right) has a
+ * character outside windows-1252 or does not decode, and is returned as it
+ * is. Used by repro.mjs as it records and by repro-verses.mjs for recordings
+ * made before.
+ */
+const CP1252 = new TextDecoder('windows-1252');
+const BYTE_OF = new Map(Array.from({ length: 256 }, (_, byte) => [CP1252.decode(new Uint8Array([byte])), byte]));
+export function asSent(text) {
+  const bytes = [];
+  for (const c of text) {
+    if (!BYTE_OF.has(c)) return text;
+    bytes.push(BYTE_OF.get(c));
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+  } catch {
+    return text;
+  }
+}

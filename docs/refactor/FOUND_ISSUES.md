@@ -4798,7 +4798,7 @@ not drawn in a check). A ḥadīth named after a verified segment on a real
 card (the harness imports no collection). An on-device card (V runs
 `applyProseTranslations`).
 
-## 134. The harness records a Gemini reply as UTF-8 read as windows-1252, and "Copy English" copies the model's wording of scripture without its mark (2026-11-29, found in the review of 133)
+## 134. The harness records a Gemini reply as UTF-8 read as windows-1252, and "Copy English" copies the model's wording of scripture without its mark (2026-11-29, found in the review of 133; fixed in fix batch 4, 2026-12-02)
 
 Recorded, not fixed (LANES rule 1).
 
@@ -4816,6 +4816,37 @@ Recorded, not fixed (LANES rule 1).
   English unmarked before enrichment. Both are older than 133; the owner's
   "Never present model text for scripture without that marking" reaches them,
   and neither is changed here.
+
+**Fixed (fix batch 4, 2026-12-02).**
+
+- **The recording.** Reproduced first with a probe: a local server sending
+  a UTF-8 `text/event-stream` with no charset («قال — … ﷺ») to a Playwright
+  page. `response.text()` gave «Ù‚Ø§Ù„ â€” … ï·º», and `response.body()`
+  decoded as UTF-8 gave the same: Chromium has already read the body as
+  windows-1252 and Playwright hands back that text, so the bytes cannot be
+  had from either. The turning-back that `repro-verses.mjs` did on reading
+  moved to `repro-lib.mjs` as `asSent`, and `repro.mjs` now applies it as it
+  records and marks the exchange `decoded: true`; `repro-verses.mjs` turns
+  back only a recording without that mark (all of those made before). The
+  probe then gave the text as sent, and `asSent` leaves a text read right
+  (one with Arabic, or ASCII) as it is. Only `repro-verses.mjs` reads the
+  `.raw.json` replies; the comparison and the judge read the cards, whose
+  English the app decoded itself. No live request was made.
+- **"Copy English".** It now copies the model's wording of a verse or
+  ḥadīth with a mark in text, the same words the card marks (`wordingOf`):
+  each found rendering between asterisks and, after the segment's English, a
+  line in brackets in the screen label's words, «[Between asterisks: the
+  model's wording of 2:286; verified translation below.]»; where no span was
+  found, «[This English is the model's and may hold its own wording of …]»
+  (`copiedEnglish` in `retrieval/modelWording.ts`). An English with no marks
+  is copied as before. Check V's 133 group has three new checks on it,
+  which pass (1,605 of 1,605); `modelWordingLabel`'s own checks are
+  unchanged. Asterisks are a choice of mine, not the owner's: they are what
+  a plain-text reader takes for italics, the screen's mark.
+- **The loading preview.** It now says above the streaming reply: "The
+  model's reply as it arrives, unchecked. Verses and ḥadīth are verified and
+  marked when it is done." Check P drives the loading state; check U, if it
+  captures one, changes.
 
 ## 135. A cited number is compared in a numbering the file does not have (2026-11-30, the owner's order; measured)
 

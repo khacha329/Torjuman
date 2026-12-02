@@ -142,7 +142,7 @@ import { basename, join } from 'node:path';
 import { chromium } from 'playwright';
 import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
-  redactor, roleFit, secretStorageNames, sharedFolder, startVite,
+  asSent, redactor, roleFit, secretStorageNames, sharedFolder, startVite,
 } from './repro-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -298,8 +298,11 @@ context.on('response', (response) => {
     response: null,
   };
   capture.push(exchange);
+  // Stored as the model sent it: Playwright reads Gemini's charset-less
+  // event stream as windows-1252, so the text is turned back (`asSent`), and
+  // `decoded` tells a reader not to do it again (FOUND_ISSUES 134).
   exchange.done = response.text().then(
-    (text) => { exchange.response = text; exchange.ms = Date.now() - exchange.startedAt; },
+    (text) => { exchange.response = asSent(text); exchange.decoded = true; exchange.ms = Date.now() - exchange.startedAt; },
     (error) => { exchange.response = `(the body could not be read: ${error.message})`; },
   );
 });

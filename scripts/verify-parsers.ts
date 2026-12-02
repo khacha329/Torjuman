@@ -7474,7 +7474,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     [woven[1].reference, woven[1].english, woven[1].partOf ?? null, woven[1].arabic === quran.textOf(2, 286)], ['2:286', 'English of 2:286', null, true]);
 
   // ---- 133: the model's English for scripture left in its prose is marked.
-  const { quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
+  const { copiedEnglish, quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
   const wovenProse = `${lead}(${A})${middle}`;
   const bracketed: Segment = { ...prose(wovenProse), english: 'A test commentary, He said: (Allah does not burden a soul beyond its capacity), and in it is a statement, then He said:' };
   const [markedProse] = await enrichSegments([bracketed, verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')], depsFor(text, placed));
@@ -7489,6 +7489,16 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('133: the same verse rendered without brackets: no span is guessed, the whole English is marked',
     [wholeMarked.modelWording?.map((m) => [m.kind, m.name, m.where, m.span ?? null]), modelWordingLabel(wholeMarked.modelWording ?? [])],
     [[['quran', '2:286', 'below', null]], "Dashed line: this English is the model's and may hold its own wording of 2:286; verified translation below."]);
+  // "Copy English" (FOUND_ISSUES 134): the clipboard keeps no italics and no
+  // dashed line, so the same words are marked in text.
+  check('134: Copy English marks a found rendering between asterisks, with the label after it',
+    copiedEnglish(bracketed.english, markedProse.modelWording ?? [], verseSpan ? [verseSpan] : []),
+    "A test commentary, He said: *(Allah does not burden a soul beyond its capacity)*, and in it is a statement, then He said:\n[Between asterisks: the model's wording of 2:286; verified translation below.]");
+  check('  and, where no span was found, says the whole English is the model’s',
+    copiedEnglish(unbracketed.english, (wholeMarked.modelWording ?? []).map(({ span: _span, ...mark }) => mark), []),
+    "A test commentary, He said that Allah does not burden a soul beyond its capacity, and in it is a statement.\n[This English is the model's and may hold its own wording of 2:286; verified translation below.]");
+  check('  and leaves an English with no marks as it is',
+    copiedEnglish('Plain English.', [], []), 'Plain English.');
   const [noVerse] = await enrichSegments([unbracketed], depsFor(text, placed, ['2:286']));
   check('  a woven verse that could not be fetched: marked, with no verified translation',
     noVerse.modelWording?.map((m) => [m.name, m.where]), [['2:286', 'none']]);
