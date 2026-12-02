@@ -1,9 +1,14 @@
-# Daily status sync: the job
+# Status sync: the job
 
 The scheduled task **"Torjuman status sync"** (Claude desktop app → Scheduled,
-daily in the evening, on the owner's PC) starts a fresh session that
-reads this file from `origin/main` and does what it says. Change the job by
-changing this file in a PR. The task's own prompt only points here.
+on the owner's PC) starts a fresh session that reads this file from
+`origin/main` and does what it says. It runs at 07:00, 14:00 and 19:00 local
+time, and whenever the owner asks a session for a sync. The schedule lives in
+the app, not here: if the two disagree, the app's is what runs. Change the job
+by changing this file in a PR. The task's own prompt only points here.
+
+Several runs a day share one PR: a run that finds that day's "docs: status
+sync" PR still open adds to it (Setup, step 2).
 
 You keep `docs/STATUS.md` and the layer map in `docs/ARCHITECTURE.md` true.
 Sessions are meant to move their own rows in their PRs (CLAUDE.md, Working

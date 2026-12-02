@@ -1,10 +1,10 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)) · Open found issues: **48** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **48** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
-feature moves its row here (CLAUDE.md, Working pattern); a daily sync PR
-catches what a session missed ([the job](status-sync.md)). How the app is built: [ARCHITECTURE.md](ARCHITECTURE.md).
+feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
+times a day, or on request) catches what a session missed ([the job](status-sync.md)). How the app is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 Records: [DECISIONS](refactor/DECISIONS.md) ·
 [FOUND_ISSUES](refactor/FOUND_ISSUES.md) · [plans](plans/).
 
@@ -25,6 +25,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | --- | --- | --- | --- |
 | "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34 |
 | Vowelling on cards, kept by Keep as card; Show vowelling switch | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34; no DB change (still 14) |
+| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
 
 ## Waiting on the owner
 
@@ -79,7 +80,6 @@ library sources", "Explain with turath") were settled by
 | Translate all (batch) | Translation | v0.5.2 | Cleanup discussed |
 | Fix batch 2 and issue 77 | Maintenance | v0.6.31 ([#36](https://github.com/khacha329/Torjuman/pull/36), [#37](https://github.com/khacha329/Torjuman/pull/37)) | |
 | Local reproduction harness (`npm run repro`) | Maintenance | dev tool ([#33](https://github.com/khacha329/Torjuman/pull/33)) | |
-| This status page and the architecture diagrams | Maintenance | `claude/project-docs` | Merge; daily sync PR |
 
 ## Planned
 

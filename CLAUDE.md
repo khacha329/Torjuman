@@ -91,8 +91,9 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 - **The project docs move with the code.** A PR that adds, changes, finishes
   or parks a feature moves its row in `docs/STATUS.md` (and adds one for a
   new feature). A PR that changes a flow in `docs/ARCHITECTURE.md` updates
-  that diagram. A PR that changes imports runs `npm run docs:map`. A daily
-  scheduled session opens a "docs: status sync" PR for what a PR missed.
+  that diagram. A PR that changes imports runs `npm run docs:map`. A
+  scheduled session (07:00, 14:00, 19:00, and whenever the owner asks for a
+  sync) opens or updates a "docs: status sync" PR for what a PR missed.
 - Before pushing: typecheck, build, the Playwright checks the change can
   affect, `npm run layers`, `npm run docs:map -- --check`, and the
   `torjuman-reviewer` agent on the commit.
