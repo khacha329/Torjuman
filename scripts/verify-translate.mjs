@@ -68,7 +68,7 @@
 // the book opened in Lecture (its localStorage entry), translate ahead 0, and
 // a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
 // tap's quick translation, closed and reopened with no request, a matn whose
-// reply gives the ḥadīth model English (shown as "Translation unavailable",
+// reply gives the verse and the ḥadīth model English (never shown,
 // as on a card), an HTTP 400 and a truncated reply under the paragraph with
 // Retry, the Retry, a busy Flash Lite answered by Flash 3.8, and no Gemini
 // key. Their scenarios alone also record the quickTranslations rows
@@ -1037,7 +1037,7 @@ const blockAnswer = (index, english, usage) => answer([prose(TEXTS[index], engli
  * each tap is one request. Recorded beside the usual fields: the
  * quickTranslations rows and what each open paragraph shows under it.
  */
-async function lectureGroup(scenario, { page }) {
+async function lectureGroup(scenario, { page, nextLoad }) {
   const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
 
   await scenario('lecture-tap', 'Lecture mode: block 1 tapped → one Flash-Lite request held, the paragraph showing "Translating…"; answered: the quick translation under the paragraph, a quickTranslations row, no card', async (p) => {
@@ -1070,6 +1070,38 @@ async function lectureGroup(scenario, { page }) {
     await untilQuick(page, 'the matn row', (rows) => rows.some((row) => row.startBlockId === blockId(4) && row.status === 'complete'));
     const shown = (await inlineOf(page)).find((entry) => entry.block === blockId(4))?.text ?? '';
     if (shown.includes('MODEL WORDING')) throw new Error('the model\'s English of the ḥadīth is shown');
+  });
+
+  // A paragraph that is all verse is tapped for its sheet (the verse's own
+  // English is there), so the verse case is a paragraph of prose with the
+  // verse after it: block 13, written for this scenario (synthetic prose; the
+  // verse is the committed muṣḥaf's, as in every group), with no entity, as
+  // a verse the detector missed would be. The reader reloads to read it, which
+  // closes the open paragraphs (they are kept in memory only).
+  await scenario('lecture-scripture-verse', 'block 13 (prose, then Ibrāhīm 2, written for this scenario) tapped, the reply giving the verse model English: the verse segment shows no model English — the verse’s own English or "translation unavailable", as on a card', async (p) => {
+    const at = FIXED_NOW - 86_400_000;
+    const prefix = 'فقرة تجريبية فيها آية بعد هذا الكلام: ';
+    await writeRows(page, {
+      pages: [{ id: `${BOOK}:p4`, bookId: BOOK, pageIndex: 4, volume: 1, printPage: 4, rawHtml: '', fetchedAt: at }],
+      blocks: [{
+        id: blockId(12), bookId: BOOK, pageId: `${BOOK}:p4`, order: 12, type: 'sharh', text: prefix + VERSE, normalized: prefix + VERSE,
+        contentHash: 'h12', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      }],
+    });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(12)}"]`).waitFor({ state: 'attached' }));
+    await sleep(500);
+    await tapParagraph(page, 12);
+    const held = await p.request('the paragraph with the verse');
+    await held.respond(answer([
+      prose(prefix, 'A synthetic sentence before a verse:'),
+      { type: 'quran', arabic: VERSE, english: 'MODEL WORDING OF THE VERSE, never shown', reference: '14:2' },
+    ], { prompt: 700, candidates: 90 }));
+    await untilQuick(page, 'the verse row', (rows) => rows.some((row) => row.startBlockId === blockId(12) && row.status === 'complete'));
+    const shown = (await inlineOf(page)).find((entry) => entry.block === blockId(12))?.text ?? '';
+    if (shown.includes('MODEL WORDING')) throw new Error('the model’s English of the verse is shown');
+    if (!shown.includes('Qurʾān')) throw new Error('the verse segment is not shown as a verse');
   });
 
   await scenario('lecture-error-400', 'block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored', async (p) => {

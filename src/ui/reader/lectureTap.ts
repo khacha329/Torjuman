@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 // Lecture mode's taps, told apart from a double-tap.
 //
@@ -24,8 +24,10 @@ export const LECTURE_TAP_DELAY_MS = 300;
  * another tap with the same key arrives first, in which case neither runs. A
  * tap with another key lets a waiting one run at once and then waits itself:
  * two paragraphs tapped in quick succession are two taps, not a double-tap.
+ * And `cancel()`, which drops a waiting tap: switching to Study inside the
+ * wait must not open a paragraph, and spend a request, from Study.
  */
-export function useSingleTap(): (key: string, act: () => void) => void {
+export function useSingleTap(): { tap: (key: string, act: () => void) => void; cancel: () => void } {
   const pending = useRef<{ key: string; act: () => void; timer: number } | null>(null);
 
   useEffect(
@@ -35,7 +37,7 @@ export function useSingleTap(): (key: string, act: () => void) => void {
     [],
   );
 
-  return useCallback((key: string, act: () => void) => {
+  const tap = useCallback((key: string, act: () => void) => {
     const waiting = pending.current;
     if (waiting) {
       window.clearTimeout(waiting.timer);
@@ -49,4 +51,11 @@ export function useSingleTap(): (key: string, act: () => void) => void {
     }, LECTURE_TAP_DELAY_MS);
     pending.current = { key, act, timer };
   }, []);
+
+  const cancel = useCallback(() => {
+    if (pending.current) window.clearTimeout(pending.current.timer);
+    pending.current = null;
+  }, []);
+
+  return useMemo(() => ({ tap, cancel }), [tap, cancel]);
 }

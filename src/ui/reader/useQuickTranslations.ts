@@ -17,7 +17,6 @@ import {
   passageFor,
   quickCacheKeyFor,
   samePassage,
-  withoutStream,
 } from './translationSteps';
 
 // Lecture mode's quick translations: a tapped paragraph translated whole,
@@ -55,9 +54,12 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
 
   /** The book's quick rows as stored, plus any in flight (held in memory only). */
   const [rows, setRows] = useState<QuickTranslation[]>([]);
-  /** Cards served in place of a quick translation, by block (D8). Not stored. */
+  /**
+   * Cards served in place of a quick translation, by the key they were found
+   * under (D8), so a glossary or profile change, which changes the key, stops
+   * serving one. Not stored.
+   */
   const [served, setServed] = useState<ReadonlyMap<string, TranslationCard>>(new Map());
-  const [streaming, setStreaming] = useState<Record<string, string>>({});
   /** The paragraphs whose quick translation is open. In memory only (D4). */
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
@@ -98,9 +100,10 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
 
   /**
    * What is shown under a paragraph: a row in flight for it first, then its
-   * newest row under today's key, then a card served for it. A row under an
-   * older key (the glossary or profile changed since) is not shown here — a
-   * tap translates the paragraph afresh — and stays listed in the Quick tab.
+   * newest row under today's key, then a card served under today's key. A row
+   * or card under an older key (the glossary or profile changed since) is not
+   * shown here — a tap translates the paragraph afresh — and the row stays
+   * listed in the Quick tab.
    */
   const shownFor = useCallback(
     (block: Block): TranslationCard | undefined => {
@@ -109,22 +112,27 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
       const loading = mine.find((row) => row.status === 'loading');
       if (loading) return loading;
       const newest = [...mine].sort((a, b) => b.createdAt - a.createdAt)[0];
-      return newest ?? served.get(block.id);
+      return newest ?? served.get(key);
     },
     [keyFor, rows, served],
   );
 
   /**
-   * After a success, what it supersedes: the failed row a Retry replaced, and
-   * earlier failed rows of the paragraph with nothing paid on them — the rule
-   * `dropSuperseded` keeps for cards. A failed row holding a raw reply or
-   * billed usage stays until deleted by hand. Never throws: the new row is
-   * already stored.
+   * After a success, what it supersedes — the rule `dropSuperseded` keeps for
+   * cards: the failed row a Retry replaced, and the rows that one was itself
+   * meant to replace (`replacesCardIds`, FOUND_ISSUES 57.2: a Retry that fails
+   * and a later one that succeeds leave one row); and earlier failed rows of
+   * the paragraph with nothing paid on them. Any other failed row holding a
+   * raw reply or billed usage stays until it is deleted by hand. Never throws:
+   * the new row is already stored.
    */
   const dropSuperseded = useCallback(
     async (finished: QuickTranslation, replaced: QuickTranslation | undefined) => {
       const doomed = new Set<string>();
-      if (replaced) doomed.add(replaced.id);
+      if (replaced) {
+        doomed.add(replaced.id);
+        for (const id of replaced.replacesCardIds ?? []) doomed.add(id);
+      }
       for (const row of rowsRef.current) {
         if (
           row.status === 'error' &&
@@ -150,7 +158,8 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   /**
    * Translate one paragraph quickly. Resolves to what is now shown for it
    * (a stored row, a served card, a failed row), or null when nothing was
-   * asked (no Gemini key).
+   * asked (no Gemini key: `toggle` checks first, so only a Retry whose key
+   * has since been removed lands here).
    */
   const run = useCallback(
     async (
@@ -178,7 +187,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         // block's key from before FOUND_ISSUES 26 is not (FOUND_ISSUES 53).
         const card = await storage.getCardByCacheKey(cacheKey);
         if (card && !isEntryCard(card, blocks)) {
-          setServed((previous) => new Map(previous).set(block.id, card));
+          setServed((previous) => new Map(previous).set(cacheKey, card));
           return card;
         }
       }
@@ -222,7 +231,11 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
           storage,
           passage,
           replacesSegments: replaces?.segments ?? [],
-          onChunk: (partial) => setStreaming((previous) => ({ ...previous, [loading.id]: partial })),
+          // Nothing of the reply is shown until it is a translation: the
+          // stream is the model's raw JSON, its own wording of a verse or a
+          // ḥadīth included, which the finished view never shows (the step 5
+          // review). The paragraph says "Translating…" until then.
+          onChunk: () => undefined,
           onAnswered: (provided) => {
             answered = provided;
           },
@@ -239,7 +252,12 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
           if (caught.condition === 'unreachable' && !caught.answeredBy) reportNetworkFailure();
           else reportNetworkSuccess();
         }
-        const failed: QuickTranslation = failedCard(loading, caught, answered);
+        const failedOnly: QuickTranslation = failedCard(loading, caught, answered);
+        // A failed Retry remembers what it was meant to replace, so its own
+        // successful Retry replaces that too (FOUND_ISSUES 57.2, as for cards).
+        const failed: QuickTranslation = replaces
+          ? { ...failedOnly, replacesCardIds: [replaces.id, ...(replaces.replacesCardIds ?? [])] }
+          : failedOnly;
         try {
           await storage.putQuickTranslation(failed);
         } catch {
@@ -252,7 +270,6 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         return failed;
       } finally {
         endActivity();
-        setStreaming((previous) => withoutStream(previous, loading));
       }
     },
     [
@@ -277,10 +294,16 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   /**
    * A tap on a paragraph: open its quick translation, translating it if
    * nothing is shown for it yet, or close it. A failed row is shown, not
-   * retried: a retry spends a request and is the reader's call (Retry).
+   * retried: a retry spends a request and is the reader's call (Retry). With
+   * no Gemini key the paragraph does not open — there is nothing to show, and
+   * an open paragraph showing nothing would take the next tap to close.
    */
   const toggle = useCallback(
     (block: Block) => {
+      if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
+        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        return;
+      }
       if (open.has(block.id)) {
         setOpen((was) => {
           const next = new Set(was);
@@ -324,13 +347,12 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
       if (!row) continue;
       shown.set(id, {
         row,
-        streaming: streaming[row.id],
         retrying: retrying.has(row.id),
-        servedFromCard: row.status === 'complete' && served.get(id)?.id === row.id,
+        servedFromCard: [...served.values()].some((card) => card.id === row.id),
       });
     }
     return shown;
-  }, [blocks, open, retrying, served, shownFor, streaming]);
+  }, [blocks, open, retrying, served, shownFor]);
 
   return { rows, inline, notice, setNotice, toggle, retry, run, keyFor };
 }
@@ -338,7 +360,6 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
 /** What one open paragraph shows under it. */
 export interface InlineQuick {
   row: TranslationCard;
-  streaming: string | undefined;
   retrying: boolean;
   /** A card of the same paragraph and model, shown in place (D8). */
   servedFromCard: boolean;

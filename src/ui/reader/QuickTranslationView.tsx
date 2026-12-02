@@ -13,10 +13,10 @@ import type { InlineQuick } from './useQuickTranslations';
 // says it is unavailable, exactly as on a card, and the model's wording of
 // scripture is marked the same way; a failure through `ErrorPanel`, which shows
 // what came back, the reason, and Retry. What a card has and this does not:
-// the Arabic of a prose segment again (it is the paragraph just above; a verse
-// or a ḥadīth keeps its words, so its verified English or "unavailable" is
-// seen against them), the Retranslate menu, the glossary candidates and Copy —
-// this is read during a lesson, and the card panel's Quick tab has the rest.
+// the Arabic of a prose segment again (it is the paragraph just above; a
+// verse, a ḥadīth or a line of poetry keeps its words, so its verified English
+// or "unavailable" is seen against them), the streaming reply, the Retranslate
+// menu, the glossary candidates and Copy — this is read during a lesson.
 //
 // Rendered inside the block's row, after the paragraph and outside it, so its
 // text is never counted into a block offset; the virtualizer measures the row
@@ -29,7 +29,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
   quick: InlineQuick;
   onRetry: (row: InlineQuick['row']) => void;
 }) {
-  const { row, streaming, retrying, servedFromCard } = quick;
+  const { row, retrying, servedFromCard } = quick;
   const wholeOpen = useWholeHadithOpen();
   // A pick among a part's candidate ḥadīth is shown for the moment and stored
   // nowhere here: the card panel is where a pick is kept (FOUND_ISSUES 125).
@@ -46,16 +46,10 @@ export const QuickTranslationView = memo(function QuickTranslationView({
         <ProviderBadge card={row} />
       </div>
 
-      {row.status === 'loading' && (
-        <div>
-          <Spinner label="Translating…" />
-          {streaming && (
-            <p className="mt-1 max-h-24 overflow-hidden text-[11px] leading-snug whitespace-pre-wrap text-muted">
-              {streaming.slice(-300)}
-            </p>
-          )}
-        </div>
-      )}
+      {/* "Translating…" only, never the stream: it is the model's raw reply,
+          its own wording of a verse or a ḥadīth included, and it would grow
+          the measured row as it arrived (the step 5 review). */}
+      {row.status === 'loading' && <Spinner label="Translating…" />}
 
       {row.status === 'error' && <ErrorPanel card={row} onRetry={() => onRetry(row)} retrying={retrying} />}
 

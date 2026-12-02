@@ -179,9 +179,13 @@ pre {
    than the two opt-ins above and more specific, so it wins over both. The
    callout is the long-press menu of iOS-derived WebViews. Double-tap still
    opens the dictionary: it finds the word from the tap's position
-   (`wordAtPoint` in ui/reader/selection.ts), not from a selection. */
+   (`wordAtPoint` in ui/reader/selection.ts), not from a selection. The quick
+   translation under a paragraph is not selectable either, for the same
+   handles; its text is the card panel's to copy. */
 .reader-lecture [data-block-id],
-.reader-lecture [data-block-id] [data-entity-id] {
+.reader-lecture [data-block-id] [data-entity-id],
+.reader-lecture [data-quick-translation],
+.reader-lecture [data-quick-translation] * {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;

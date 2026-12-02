@@ -478,9 +478,12 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           centerY: null,
         });
       }
+      // A paragraph or entity tap still waiting for its 300 ms is dropped:
+      // it belongs to the mode being left.
+      singleTap.cancel();
       storeReadingMode(mode);
     },
-    [storeReadingMode],
+    [singleTap, storeReadingMode],
   );
 
   const runTranslate = useCallback(
@@ -788,13 +791,13 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
                   }
                   setEntitySheet({ entity, anchor: anchorElement });
                 };
-                if (lecture) singleTap(`entity:${entity.id}`, openEntity);
+                if (lecture) singleTap.tap(`entity:${entity.id}`, openEntity);
                 else openEntity();
               }}
               // Lecture mode: a tap on a paragraph opens or closes its quick
               // translation, once it is sure not to be half of a double-tap.
               onParagraphTap={
-                lecture ? (block) => singleTap(`block:${block.id}`, () => quick.toggle(block)) : undefined
+                lecture ? (block) => singleTap.tap(`block:${block.id}`, () => quick.toggle(block)) : undefined
               }
               quickByBlock={lecture ? quick.inline : undefined}
               onQuickRetry={(row) => void quick.retry(row)}
