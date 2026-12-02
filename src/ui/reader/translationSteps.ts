@@ -3,6 +3,7 @@ import type {
   Entity,
   GlossaryEntry,
   ProviderId,
+  QuickTranslation,
   TranslationCard,
   TranslationProfile,
 } from '../../types';
@@ -69,6 +70,21 @@ export function quickCacheKeyFor(
     providerId: QUICK_TRANSLATION_PROVIDER,
     model: QUICK_TRANSLATION_MODEL,
   });
+}
+
+/**
+ * Lecture mode's "Keep as card": a quick translation as a card of its own,
+ * with a new id, open, and without the quick row's machine vowelling (which
+ * belongs to Lecture mode's view of the paragraph, not to a translation).
+ * Everything else is the row as it is — its key, profile, model, segments,
+ * cost — so the card is a card `isStale` reads under the same rule and the
+ * cache serves it to a Study selection of the paragraph on that model
+ * (docs/plans/lecture-mode.md, Design 9). The quick row is copied, not moved
+ * (D9): the paragraph keeps showing it in Lecture mode.
+ */
+export function cardFromQuick(row: QuickTranslation): TranslationCard {
+  const { vowelling: _vowelling, replacesCardIds: _replaces, ...card } = row;
+  return { ...card, id: newId('card'), collapsed: false };
 }
 
 /**

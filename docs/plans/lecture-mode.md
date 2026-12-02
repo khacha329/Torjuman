@@ -35,7 +35,8 @@ it on the tablet (M) in both orientations.
   not put in share bundles (`share/bundle.ts`).
 - No on-device quick translation; no per-paragraph model choice; no streaming
   text inline (a "Translating…" line only).
-- No delete in the Quick tab (Q2). No tashkīl on cards, on verses or on matn.
+- No tashkīl on cards, on verses or on matn. (The Quick tab does offer Delete:
+  Q2, run as recommended.)
 - No new dependency, no forced `tool_choice` (Gemini only), no new proxy route.
 
 ## Current state

@@ -650,6 +650,23 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const activeTocNodeId = visibleBlock?.tocNodeId ?? null;
   const activeTocTitle = tocNodes.find((node) => node.id === activeTocNodeId)?.title;
 
+  // The Quick tab: in Lecture mode, and in Study wherever the book has quick
+  // translations to keep; never in a shared chapter (D10).
+  const quickPanel =
+    !readOnly && (lecture || quick.rows.length > 0)
+      ? {
+          rows: quick.rows,
+          // A card under the row's key: kept, or the same translation made in
+          // Study on that model (D8) — either way already a card.
+          isKept: (row: TranslationCard) =>
+            translator.cards.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete'),
+          isStale: quick.isStale,
+          onKeep: (row: TranslationCard) => void translator.keep(row),
+          onDelete: (row: TranslationCard) => void quick.remove(row),
+          onFocus: (row: TranslationCard) => jumpToBlock(row.startBlockId),
+        }
+      : undefined;
+
   const cardPanel = (
     <ReaderCardPanel
       allCards={allCards}
@@ -669,6 +686,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       explanations={explanations}
       sharh={sharh}
       editNote={editNote}
+      quick={quickPanel}
     />
   );
 

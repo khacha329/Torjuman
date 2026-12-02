@@ -1,0 +1,109 @@
+import { useMemo } from 'react';
+import type { Block, TranslationCard } from '../../types';
+import { blockOrderIndex, sortCardsByPosition } from './cardLayout';
+import { ProviderBadge } from './TranslationCardView';
+
+// The card panel's Quick tab: the book's Lecture mode quick translations, in
+// the order of the book (docs/plans/lecture-mode.md, Design 8). A list to look
+// back over after a lesson and pick from, not a second card panel: each row is
+// the paragraph's opening words, the English as it read under the paragraph,
+// and two actions — "Keep as card", which copies the row into the cards
+// (useTranslator.keep), and Delete. A verse or ḥadīth segment with no English
+// says "Translation unavailable" here as it does under the paragraph; nothing
+// the model wrote about scripture is shown in its place.
+
+export interface QuickListProps {
+  rows: TranslationCard[];
+  blocks: Block[];
+  /** ج/ص of the row's paragraph. */
+  citationFor: (row: TranslationCard) => string | undefined;
+  /** A card under the row's key exists: it has been kept, or was made in Study. */
+  isKept: (row: TranslationCard) => boolean;
+  isStale: (row: TranslationCard) => boolean;
+  onKeep: (row: TranslationCard) => void;
+  onDelete: (row: TranslationCard) => void;
+  /** Bring the row's paragraph to the screen. */
+  onFocus: (row: TranslationCard) => void;
+}
+
+export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, onDelete, onFocus }: QuickListProps) {
+  const orderOf = useMemo(() => blockOrderIndex(blocks), [blocks]);
+  const sorted = useMemo(
+    () => sortCardsByPosition(rows.filter((row) => row.status !== 'loading'), orderOf),
+    [rows, orderOf],
+  );
+
+  if (sorted.length === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6 text-center">
+        <p className="max-w-xs text-sm text-muted">
+          In Lecture mode, tap a paragraph to see its quick translation under it. Quick
+          translations are listed here, to keep as cards.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card-scroll flex-1 space-y-2 overflow-auto p-3" data-quick-list>
+      {sorted.map((row) => {
+        const kept = isKept(row);
+        const english = row.segments
+          .map((segment) => (segment.english.trim() !== '' ? segment.english : segment.partOf ? '' : 'Translation unavailable'))
+          .filter(Boolean)
+          .join(' ');
+        return (
+          <article
+            key={row.id}
+            data-quick-row={row.id}
+            dir="ltr"
+            className="ltr-isolate rounded-lg border border-rule bg-white px-3 py-2 shadow-sm"
+          >
+            <button onClick={() => onFocus(row)} className="flex w-full min-w-0 items-center gap-2 text-left">
+              <span dir="rtl" lang="ar" className="arabic min-w-0 flex-1 truncate text-right text-[14px]">
+                {row.sourceText}
+              </span>
+              {citationFor(row) && (
+                <span className="arabic shrink-0 text-[10px] text-muted" dir="rtl">
+                  {citationFor(row)}
+                </span>
+              )}
+            </button>
+            <div className="mt-1">
+              <ProviderBadge card={row} />
+            </div>
+            {row.status === 'error' ? (
+              <p className="mt-1.5 text-[12px] text-amber-900">
+                Translation failed: {row.error ?? 'no reason was given'}. Open the paragraph in Lecture
+                mode to see what came back and retry.
+              </p>
+            ) : (
+              <p className="mt-1.5 line-clamp-4 text-[13px] leading-relaxed">{english}</p>
+            )}
+            {isStale(row) && row.status === 'complete' && (
+              <p className="mt-1.5 text-[11px] text-amber-900">
+                The profile or glossary has changed since this was translated.
+              </p>
+            )}
+            <footer className="mt-2 flex items-center gap-2 text-[11px]">
+              {row.status === 'complete' &&
+                (kept ? (
+                  <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-900">Kept as card</span>
+                ) : (
+                  <button
+                    onClick={() => onKeep(row)}
+                    className="rounded border border-accent/40 px-2 py-1 text-accent hover:bg-accent/10"
+                  >
+                    Keep as card
+                  </button>
+                ))}
+              <button onClick={() => onDelete(row)} className="ml-auto rounded px-2 py-1 text-muted hover:bg-rule">
+                Delete
+              </button>
+            </footer>
+          </article>
+        );
+      })}
+    </div>
+  );
+}

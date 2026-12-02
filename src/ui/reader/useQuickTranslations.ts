@@ -235,10 +235,10 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
           return card;
         }
       }
-      // Checked after the awaits above, and taken before the next one: a tap
-      // and a run ahead reaching the same paragraph send one request.
+      // Checked after the awaits above, and taken (just before the `try` whose
+      // `finally` gives it back) before the next one: a tap and a run ahead
+      // reaching the same paragraph send one request.
       if (inFlightRef.current.has(cacheKey)) return null;
-      inFlightRef.current.add(cacheKey);
 
       const passage = passageFor(blocks, entities, anchor);
       const loading: QuickTranslation = loadingCard({
@@ -257,6 +257,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
       // reloading the page over a request being paid for.
       const endActivity = beginActivity();
       let answered: FallbackOutcome | null = null;
+      inFlightRef.current.add(cacheKey);
 
       try {
         const { finished, outcome, excerptRequests } = await translateOnCloud({
@@ -461,12 +462,38 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
     return shown;
   }, [blocks, open, retrying, served, shownFor]);
 
+  /** A quick row is stale when today's key for its paragraph is another. */
+  const isStale = useCallback(
+    (row: TranslationCard) => {
+      const block = blocks.find((candidate) => candidate.id === row.startBlockId);
+      return block ? row.cacheKey !== keyFor(block) : false;
+    },
+    [blocks, keyFor],
+  );
+
+  /**
+   * The Quick tab's Delete: the row goes from the store and the screen. The
+   * only way a failed row holding a paid reply leaves (as a card's Delete is),
+   * so it is the reader's act, never the background's.
+   */
+  const remove = useCallback(
+    async (row: TranslationCard) => {
+      await storage.deleteQuickTranslation(row.id);
+      setRows((previous) => {
+        const next = previous.filter((existing) => existing.id !== row.id);
+        rowKeysRef.current = new Set(next.map((existing) => existing.cacheKey));
+        return next;
+      });
+    },
+    [storage],
+  );
+
   /** Stop a run ahead before its next request (switching to Study). */
   const stopAhead = useCallback(() => {
     aheadRunRef.current++;
   }, []);
 
-  return { rows, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead };
+  return { rows, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead, isStale, remove };
 }
 
 /** What one open paragraph shows under it. */

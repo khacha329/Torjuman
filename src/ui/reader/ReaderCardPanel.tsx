@@ -6,6 +6,7 @@ import type { useMarks } from './useMarks';
 import type { useExplanations } from './useExplanations';
 import type { useSharh } from './useSharh';
 import { CardPanel, type PanelScope } from './CardPanel';
+import type { QuickListProps } from './QuickList';
 import type { VisibleRange } from './cardLayout';
 import type { useTranslator } from './useTranslator';
 import type { useReaderNavigation } from './useReaderNavigation';
@@ -34,6 +35,7 @@ export function ReaderCardPanel({
   explanations,
   sharh,
   editNote,
+  quick,
 }: {
   allCards: Card[];
   blocks: Block[];
@@ -52,6 +54,8 @@ export function ReaderCardPanel({
   explanations: ReturnType<typeof useExplanations>;
   sharh: ReturnType<typeof useSharh>;
   editNote: (card: Card) => Promise<void>;
+  /** Lecture mode's Quick tab, where it is offered (CardPanel's `quick`). */
+  quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
 }) {
   return (
     <CardPanel
@@ -93,6 +97,7 @@ export function ReaderCardPanel({
       onEditNote={(card) => void editNote(card)}
       onAddGlossaryTerm={(term) => void translator.addGlossaryTerm(term)}
       onPickHadith={(card, segment, pick) => void translator.setHadithPick(card, segment, pick)}
+      quick={quick}
     />
   );
 }

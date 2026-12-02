@@ -7494,6 +7494,28 @@ console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mod
   check('  a heading tapped: the paragraphs under it', ids(aheadBlocks(titled, 'b0', 5)), ['b1', 'b2']);
 }
 
+// ------------------------------------------------------- lecture mode: Keep as card
+
+console.log('\nLecture mode: Keep as card copies a quick translation into a card (D9)');
+{
+  const { cardFromQuick } = await import('../src/ui/reader/translationSteps');
+  const row = {
+    id: 'card-quick-1', kind: 'translation' as const, bookId: 'shamela-1', startBlockId: 'shamela-1:p1:0', startOffset: 0,
+    endBlockId: 'shamela-1:p1:0', endOffset: 20, sourceText: 'هذا نص تجريبي قصير.', createdAt: 1, collapsed: true,
+    segments: [{ type: 'prose' as const, arabic: 'هذا نص تجريبي قصير.', english: 'A short test text.' }],
+    profileId: 'profile-study-circle', promptVersion: 4, glossaryHash: 'g1', providerId: 'gemini' as const,
+    model: 'gemini-3.5-flash-lite', cacheKey: 'k1', status: 'complete' as const, costUsd: null,
+    usage: { inputTokens: 600, outputTokens: 80, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    vowelling: { text: 'هٰذَا نَصٌّ', model: 'gemini-3.5-flash-lite', createdAt: 2 },
+    replacesCardIds: ['card-old'],
+  };
+  const card = cardFromQuick(row);
+  const { id: _rowId, collapsed: _rowCollapsed, vowelling: _vowelling, replacesCardIds: _replaces, ...same } = row;
+  const { id, collapsed, ...rest } = card;
+  check('a new id, open, and the rest of the row as it is (key, model, segments, cost)', [id !== row.id && /^card_/.test(id), collapsed, rest], [true, false, same]);
+  check('  no machine vowelling and no replaced ids on the card', ['vowelling' in card, 'replacesCardIds' in card], [false, false]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

@@ -76,8 +76,11 @@
 // group's record is unchanged. A third group (step 6) translates ahead with the
 // setting at 2: each request in turn and the block it is for, the rows
 // already there passed over, the book's end, nothing ahead after a failure
-// until a success, and nothing while offline. VERIFY_ONLY=<text> runs the
-// groups whose name holds it and compares nothing.
+// until a success, and nothing while offline. A fourth (step 7) lists quick
+// translations in the card panel's Quick tab, keeps one as a card (the row's
+// copy), finds that card served from the cache to a Study selection, and
+// deletes a row. VERIFY_ONLY=<text> runs the groups whose name holds it and
+// compares nothing.
 //
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
@@ -1229,7 +1232,7 @@ async function lectureAheadGroup(scenario, { page, context }) {
     await sleep(300);
   });
 
-  await scenario('ahead-no-duplicate', 'block 9 tapped closed and open again: block 10 is asked ahead and held; block 11 tapped meanwhile is asked once, by the tap; when block 10 is answered the run passes over block 11 (its request is out), and after block 11 nothing (block 12 has its row)', async (p) => {
+  await scenario('ahead-no-duplicate', 'block 9 tapped closed and open again: block 10 is asked ahead and held; block 11 tapped meanwhile is asked once, by the tap, whose run id stops the run that would have asked it next; after block 11 nothing (block 12 has its row). (fab04a1 asked block 11 twice.)', async (p) => {
     await tapParagraph(page, 8);
     await tapParagraph(page, 8);
     const ahead = await p.request('ahead 1');
@@ -1239,6 +1242,67 @@ async function lectureAheadGroup(scenario, { page, context }) {
     await expect(p, 10, 'the tapped paragraph, asked once');
     await ahead.respond(reply(9));
     await untilQuick(page, 'blocks 10 and 11', (rows) => rowFor(9)(rows) && rowFor(10)(rows));
+  });
+}
+
+/** The card panel's Quick tab: each row's text, as the panel shows it. */
+async function quickTabOf(page) {
+  return within(15_000, 'reading the Quick tab', page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-quick-row]')).map((element) => element.innerText.trim())));
+}
+
+/**
+ * The card panel's Quick tab and Keep as card (docs/plans/lecture-mode.md,
+ * step 7), translate ahead 0: two paragraphs translated quickly, listed in
+ * the Quick tab; one kept as a card, equal to its row but for a new id, open,
+ * and without vowelling; the same paragraph selected in Study is then served
+ * from the cache, no request (the default profile is on Flash Lite 3.5, the
+ * quick model, so the keys are one); a row deleted.
+ */
+async function lectureQuickTabGroup(scenario, { page }) {
+  const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+  const tab = () => page.locator('aside').getByRole('button', { name: 'Quick', exact: true });
+
+  await scenario('quick-tab', 'blocks 1 and 3 tapped and answered; the panel\'s Quick tab tapped: both listed in book order, each with Keep as card and Delete', async (p) => {
+    for (const [index, english] of [[0, 'Lecture: the first paragraph, for the Quick tab'], [2, 'Lecture: the third paragraph, for the Quick tab']]) {
+      await tapParagraph(page, index);
+      const held = await p.request(`block ${index + 1}`);
+      await held.respond(quickReply(index, english));
+      await untilQuick(page, `block ${index + 1}`, (rows) => rows.some((row) => row.startBlockId === blockId(index) && row.status === 'complete'));
+    }
+    await tab().click();
+    await sleep(400);
+    p.inline('the Quick tab', await quickTabOf(page));
+  });
+
+  await scenario('quick-keep', 'block 1\'s Keep as card: one card, the row\'s copy (a new id, open, no vowelling); the row says "Kept as card"; the quick row stays', async (p) => {
+    const row = page.locator('[data-quick-row]').filter({ hasText: 'the first paragraph, for the Quick tab' });
+    await row.getByRole('button', { name: 'Keep as card' }).click();
+    const cards = await untilCards(page, 'the kept card', (rows) => rows.length === 1);
+    const quick = (await quickRowsOf(page)).find((entry) => entry.startBlockId === blockId(0));
+    const { id: _a, collapsed: _b, vowelling: _c, ...fromRow } = quick;
+    const { id, collapsed, ...fromCard } = cards[0];
+    if (id === quick.id || collapsed !== false || JSON.stringify(fromCard) !== JSON.stringify(fromRow)) throw new Error('the card is not the row\'s copy');
+    await row.getByText('Kept as card').waitFor();
+    p.inline('after Keep as card', await quickTabOf(page));
+  });
+
+  await scenario('quick-study-cache', 'Study tapped; block 1 selected whole → the rail\'s Translate: served from the kept card, no request', async (p) => {
+    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await sleep(300);
+    await select(page, ...wholeBlock(0));
+    await railTranslate(page).click();
+    await p.noRequest('the kept card is the cache');
+  });
+
+  await scenario('quick-delete', 'Lecture tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {
+    await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+    await tab().click();
+    const row = page.locator('[data-quick-row]').filter({ hasText: 'the third paragraph, for the Quick tab' });
+    await row.getByRole('button', { name: 'Delete' }).click();
+    await untilQuick(page, 'the row deleted', (rows) => !rows.some((entry) => entry.startBlockId === blockId(2)));
+    await sleep(300);
+    p.inline('after Delete', await quickTabOf(page));
   });
 }
 
@@ -2494,6 +2558,7 @@ try {
   groups.push(await group(browser, base, 'Lecture mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureGroup));
   groups.push(await group(browser, base, 'Lecture mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureNoKeyGroup));
   groups.push(await group(browser, base, 'Lecture mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, lectureAheadGroup));
+  groups.push(await group(browser, base, 'Lecture mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureQuickTabGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

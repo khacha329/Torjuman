@@ -99,6 +99,9 @@
 //     tapped and Gemini's host answered with one canned translation — the
 //     header's switch on Lecture and the quick translation under the
 //     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
+//   - reader-quick-tab: the same, the card panel's Quick tab chosen (at 600
+//     the cards sheet opened first): the quick translation listed with Keep
+//     as card and Delete (QuickList);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
 //     the edge tab and its count;
 //   - reader-sheet-open (600): the sheet handle tapped, with the five cards —
@@ -1219,6 +1222,13 @@ async function readerCaptures(fresh, profile, dir) {
     await page.locator('[data-quick-translation]').getByText('a quick translation written for check U').waitFor();
   }
   await capture(page, dir, 'reader-lecture');
+
+  // The card panel's Quick tab with that quick translation in it, at 960 in
+  // the panel beside the text, at 600 in the bottom sheet opened first.
+  if (!beside) await page.getByRole('button', { name: /^▲ Cards/ }).click();
+  await page.getByRole('button', { name: 'Quick', exact: true }).click();
+  await page.locator('[data-quick-row]').first().waitFor();
+  await capture(page, dir, 'reader-quick-tab');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

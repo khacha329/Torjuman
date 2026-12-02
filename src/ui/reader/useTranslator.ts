@@ -3,7 +3,7 @@ import { beginActivity } from '../../services/activity';
 import { useApp } from '../../app/AppContext';
 import { secrets } from '../../services/secrets';
 import { newId } from '../../lib/id';
-import type { Block, Entity, HadithConfirmation, ProviderId, TranslationCard } from '../../types';
+import type { Block, Entity, HadithConfirmation, ProviderId, QuickTranslation, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
 import { providerFor, runnableProvider } from '../../translation/providers/registry';
@@ -27,6 +27,7 @@ import { blocksInRange, type SelectionAnchor } from './selection';
 import { hadithScopeFor } from './hadithScope';
 import {
   cacheAnchorFor,
+  cardFromQuick,
   failedCard,
   isEntryCard,
   loadingCard,
@@ -858,6 +859,22 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   );
 
   /**
+   * Lecture mode's "Keep as card": a complete quick translation stored as a
+   * card (`cardFromQuick`), shown in the panel at once. Nothing is asked of a
+   * model; the quick row stays.
+   */
+  const keep = useCallback(
+    async (row: QuickTranslation) => {
+      if (row.status !== 'complete') return null;
+      const card = cardFromQuick(row);
+      await storage.putCard(card);
+      upsert(card);
+      return card;
+    },
+    [storage, upsert],
+  );
+
+  /**
    * A request made outside `translate` counted in the session totals: Lecture
    * mode's quick translations (useQuickTranslations), which share this line
    * so the session shows one cost, not two (docs/plans/lecture-mode.md, D11).
@@ -902,5 +919,6 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     addGlossaryTerm,
     isStale,
     countRequest,
+    keep,
   };
 }
