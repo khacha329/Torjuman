@@ -186,8 +186,9 @@ export function segmentSelection(options: {
     // prose only where no piece covers the text, so a matn block yields no
     // prose at all, whatever the entities are.
     //
-    // A ḥadīth entity in the block takes in the rest of the block's share
-    // (`spanMatn`): the block is one ḥadīth, as the detector's entity says.
+    // A ḥadīth entity whose piece is in the block's share takes in the rest
+    // of that share (`spanMatn`): the block is one ḥadīth, as the detector's
+    // entity says.
     // A stored entity that stops short of its block (from before a re-parse
     // moved the text) left the rest as a piece of its own, so a whole-block
     // selection showed the whole verified ḥadīth and then that tail again
@@ -588,8 +589,8 @@ function blockJoin(previous: Block, next: Block): string {
  * [from, to): the first from `from`, each to where the next starts, the last
  * to `to` (FOUND_ISSUES 94, 95). With the detector's entity, which spans the
  * block, nothing moves. Only a stored entity short of its block changes, and
- * it then holds the whole block: a verse quoted in the block lies inside
- * it, as under the detector's entity, so the ḥadīth is never hidden by a
+ * its piece then holds the whole share: a verse quoted in the share lies
+ * inside it, as under the detector's entity, so the ḥadīth is never hidden by a
  * verse that outruns it, and no tail is left to be shown a second time. The
  * entity's own offsets are untouched: whether the selection holds it whole
  * (`selectsWhole`) is asked of the entity, as before.
@@ -606,8 +607,10 @@ function spanMatn(pieces: Piece[], from: number, to: number): void {
 
 /**
  * The parts of a matn block's share [from, to) that no ḥadīth piece covers,
- * as ḥadīth pieces with no entity (FOUND_ISSUES 71): since 94 only a block
- * with no ḥadīth entity has any, and then it is the whole share. Verses are
+ * as ḥadīth pieces with no entity (FOUND_ISSUES 71): since 94 only a share
+ * that no ḥadīth entity reaches has any, and then it is the whole share (a
+ * block with no entity, or a selection of a stale entity's block that misses
+ * the entity, which so gets the no-offline-source note). Verses are
  * not counted as cover: a verse quoted in a matn is inside the ḥadīth
  * (FOUND_ISSUES 61), so a piece added here that encloses it reads it in the
  * ḥadīth's Arabic, as the detector's whole-block entity does. None of it is
