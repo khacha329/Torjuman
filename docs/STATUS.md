@@ -17,7 +17,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Fix batch 4: reader, counters, tools, docs (25 issues; 162–167 found) | Maintenance | `claude/fix-batch-4` | Merge; then the owner runs V and the tablet checks |
+| Fix batch 4: reader, counters, tools, docs (25 issues; 162–167 found) | Maintenance | [#49](https://github.com/khacha329/Torjuman/pull/49) | Merge; then the owner runs V and the tablet checks |
 | Open found issues | Maintenance | — | 29 open; notable 148–152, 160, 162, 165 |
 
 ## Merged, next release
