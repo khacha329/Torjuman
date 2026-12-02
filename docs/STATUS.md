@@ -17,7 +17,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found) | Verse detection, Ḥadīth | `claude/fix-batch-3` | Waiting on the owner's word before merge: two detection cases worse than the base at the tint's level ([DECISIONS](refactor/DECISIONS.md), "Fix batch 3", 140, short edge words) |
+| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found) | Verse detection, Ḥadīth | [#50](https://github.com/khacha329/Torjuman/pull/50) (`claude/fix-batch-3`) | Waiting on the owner's word before merge: two detection cases worse than the base at the tint's level ([DECISIONS](refactor/DECISIONS.md), "Fix batch 3", 140, short edge words) |
 | Open found issues | Maintenance | — | 46 open; notable 147, 149–152, 156, 161, 162–171 (new from fix batch 3's reviews) |
 
 ## Merged, next release
