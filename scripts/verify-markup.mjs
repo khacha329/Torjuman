@@ -440,8 +440,7 @@ function seedCards() {
  * for reader-card-vowels: a prose segment vowelled by the model, a verse part
  * from the muṣḥaf (2:255's opening, the bundled text's own words), and a
  * ḥadīth with nothing stored, printed as it is — the labels the layer draws.
- * Synthetic
- * text, but for the verse.
+ * Synthetic text, but for the verse.
  */
 function seedVowelCards() {
   const at = FIXED_NOW - 1_200_000;
@@ -1183,8 +1182,9 @@ async function plainCaptures(browser, base, profile, dir) {
 
   // A card's vowelling (docs/plans/reading-vowels.md; seedVowelCards), with
   // Experimental features and Machine vowelling on: the Vowels button
-  // shown pressed (nothing tapped: stored vowelling opens shown), the stored layer shown with each segment's label, the ḥadīth
-  // (nothing stored for it) printed as it is. Its own context, after the
+  // shown pressed (nothing tapped: stored vowelling opens shown), the
+  // stored layer shown with each segment's label, the ḥadīth (nothing
+  // stored for it) printed as it is. Its own context, after the
   // others, so no earlier capture's database changes.
   page = await fresh({ vowels: true, settings: { experimentalFeatures: true, machineVowelling: true } });
   await go(page, `#/read/${encodeURIComponent(BOOK)}`);

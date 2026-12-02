@@ -1366,8 +1366,8 @@ can be reversed in its own change. D-numbers are the plan's.
   model. *Say if Experimental features alone should offer Vowels, with
   Machine vowelling deciding only the prose.*
 - **A segment left plain because of a failed request** (a 429, no
-  connection) is not asked again until a reload, as a check refusal is not
-  (Reading mode's D12 does the same).
+  connection) is not asked again until a reload, just as a segment the check
+  refused is not (Reading mode's D12 does the same).
 - **For item 98's container `--write-manifest`.** This branch re-recorded
   only `.html` lines on the owner's PC, so these PNG lines are out of date or
   missing and need the container run as well, at 960x600 and 600x960: the
