@@ -5589,7 +5589,7 @@ reason. Nothing wrong is shown. Left as it is: a fix stores the entry's
 collection and position on the segment at enrichment (a change to every new
 card's record, so check P's), or runs the text search again for vowelling.
 
-## 161. A translation card's printed Arabic is drawn in the system font stack (2026-12-02, by reading)
+## 161. A translation card's printed Arabic is drawn in the system font stack (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of vowelling on cards, step 2. A card segment's Arabic
 paragraph (`SegmentView` in ui/reader/TranslationCardView.tsx) sets no font
@@ -5600,3 +5600,12 @@ Amiri behind it (the muṣḥaf's text is shown there), but the printed Arabic
 of every card, as before, does not. Not new, and not seen to fail on the
 tablet. Left as it is: a fix sets the same font on every segment's Arabic,
 which changes every card capture in check U.
+
+**Fixed (fix batch 4, 2026-12-02).** Confirmed first by reading: the
+`arabic` class sets no family, and `SegmentView` set one only on a vowelled
+segment. Every segment's Arabic now has the reader's font with Amiri behind
+it (`'<settings.fontFamily>', 'Amiri', serif`), as the blocks, ArabicVerse
+and the quick translations have; the vowelled segment keeps only its extra
+room above. Check U's captures of a card change, in their DOM (the style
+attribute) and their look, as the entry said; compared against main's dump
+on the same PC (see the PR).

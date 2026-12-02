@@ -1256,13 +1256,19 @@ export function SegmentView({
           className="arabic mb-2 text-[17px] leading-loose"
           style={{
             ['--reader-line-height' as string]: '2.0',
-            // A vowelled segment is drawn in the reader's font, Amiri behind
-            // it: a verse's vowelling is the muṣḥaf's Uthmānī text (ٱ, small
-            // high letters, pause signs), which the system font stack drew as
-            // empty boxes (FOUND_ISSUES 38, fixed then for ArabicVerse only).
-            // Room above it too: the muṣḥaf's high pause signs reached up
-            // into the segment's label line in check U's 600×960 capture.
-            ...(vowelled ? { fontFamily: `'${fontFamily}', 'Amiri', serif`, paddingTop: '0.35em' } : {}),
+            // Every segment's Arabic is drawn in the reader's font, Amiri
+            // behind it, as the blocks, the Qurʾān sheet's verse and Reading
+            // mode's quick translations are. The `arabic` class sets no
+            // family, and the system font stack drew the muṣḥaf's Uthmānī
+            // marks (ٱ, small high letters, pause signs) as empty boxes
+            // (FOUND_ISSUES 38). Only a vowelled segment had the font, from
+            // vowelling on cards; the printed Arabic of every card was in
+            // the system stack (FOUND_ISSUES 161).
+            fontFamily: `'${fontFamily}', 'Amiri', serif`,
+            // Room above a vowelled segment: the muṣḥaf's high pause signs
+            // reached up into the segment's label line in check U's 600×960
+            // capture.
+            ...(vowelled ? { paddingTop: '0.35em' } : {}),
           }}
           // Only when vowelled, so a card's markup is otherwise unchanged (check U).
           {...(vowelled ? { 'data-vowelled': vowelled.source } : {})}
