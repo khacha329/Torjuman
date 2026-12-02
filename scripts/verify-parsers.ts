@@ -6522,6 +6522,38 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('step 2: of two imports of one collection, the newest is used, whatever their names', pick?.id, 'new');
   }
 
+  // Step 3: citable is a property of the import (and, where the entry is in
+  // hand, of the entry), and a cited number may name several chains. The
+  // paths over storage are check H's ("sunnah step 3").
+  {
+    const { numbersCitable, entryCitable, chooseAmong, chooseCandidate, sunnahNumbering, POSITION_NUMBERING } = await import('../src/retrieval/hadithJson');
+    check('step 3: numbers are citable for a sunnah.com import of any collection, for Riyāḍ and the Forty always, otherwise not',
+      [numbersCitable('bukhari', { numbering: 'sunnah' }), numbersCitable('bukhari', {}), numbersCitable('bukhari'), numbersCitable('riyadussalihin', {}), numbersCitable('nawawi40')],
+      [true, false, false, true, true]);
+    check('step 3: an entry is citable when it carries sunnah.com\'s number, or is Riyāḍ\'s; an unnumbered row of a sunnah.com Nasāʾī is not',
+      [entryCitable('bukhari', { sunnahNumber: '5208, 5209' }), entryCitable('nasai', {}), entryCitable('riyadussalihin', {})],
+      [true, false, true]);
+    const entry = (number: number, arabic: string) => ({ t: 'hadith-json' as const, number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '', text: `e${number}`, arabic });
+    const matn = 'بني الإسلام على خمس شهادة أن لا إله إلا الله وإقام الصلاة وإيتاء الزكاة';
+    const other = 'كلمتان حبيبتان إلى الرحمن خفيفتان على اللسان ثقيلتان في الميزان';
+    const rows = new Map([[5, entry(5, other)], [6, entry(6, matn)], [7, entry(7, other)]]);
+    const viaOne = chooseCandidate(6, matn, (n) => rows.get(n));
+    const viaAmong = chooseAmong(matn, (offset) => (rows.get(6 + offset) ? [rows.get(6 + offset)!] : []));
+    check('step 3: with one entry per number, chooseAmong is chooseCandidate', [viaAmong?.entry.number, viaAmong?.offset], [viaOne?.entry.number, viaOne?.offset]);
+    const chains = chooseAmong(matn, (offset) => (offset === 0 ? [entry(28, other), entry(29, matn), entry(30, matn)] : []));
+    check('step 3: of the chains of one cited number («8 a» … «8 c»), the first that agrees best is taken, at offset 0', [chains?.entry.number, chains?.offset], [29, 0]);
+    const short = 'إنما الأعمال بالنيات';
+    const shortChains = chooseAmong(short, (offset) => (offset === 0 ? [entry(1, other), entry(2, `${short} وإنما لكل امرئ ما نوى`), entry(3, `${short} وإنما لكل امرئ`)] : []));
+    check('step 3: a quotation too short to shingle, in two chains of the cited number and no neighbour: the first chain that holds it', [shortChains?.entry.number, shortChains?.shortQuote], [2, true]);
+    const shortNeighbour = chooseAmong(short, (offset) => (offset === 0 ? [entry(2, short)] : offset === 1 ? [entry(4, short)] : []));
+    check('step 3: …but one a neighbouring number also holds proves nothing', shortNeighbour, null);
+    const map = sunnahNumbering({ '1': [21], '8': [28, 29, 30], '9': [31], 'introduction:3': [3] });
+    check('step 3: sunnah.com numbering: chains, a missing number, an introduction never resolved by a plain number',
+      [map.positionsOf(8), map.positionsOf(2), map.positionsOf(3), map.landing(8), map.landing(40)],
+      [[28, 29, 30], [], [], { at: 28, from: 21, to: 31 }, null]);
+    check('step 3: position numbering is the number itself, ±10', [POSITION_NUMBERING.positionsOf(8), POSITION_NUMBERING.positionsOf(0), POSITION_NUMBERING.landing(8)], [[8], [], { at: 8, from: -2, to: 18 }]);
+  }
+
   // End to end through lookupHadith, offline: the imported English comes back
   // under the book's own Arabic, attributed, and is NOT written to the cache.
   {

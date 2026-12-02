@@ -17,18 +17,32 @@ import { sunnahLimiter } from './sunnahLimits';
 import {
   agreement,
   BOOK_NUMBER,
-  citedWindowFor,
   composeEnglish,
+  entryCitable,
   findLocalHadith,
   HADITH_JSON_COLLECTIONS,
   hadithJsonCollection,
+  hadithNumberingFor,
+  hadithResourceFor,
+  nearCited,
   NEIGHBOUR_WINDOW,
-  numberBreaksTies,
+  numbersCitable,
+  POSITION_NUMBERING,
   SHORT_QUOTE_WORDS,
+  type HadithNumbering,
   type LocalHadith,
 } from './hadithJson';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
-import { foldForMatch, isNarrativeFormula, isnadEnd, MIN_MATN_WORDS, sameFamily, type TextCandidate } from './hadithText';
+import {
+  foldForMatch,
+  isNarrativeFormula,
+  isnadEnd,
+  MIN_MATN_WORDS,
+  numberHintFor,
+  sameFamily,
+  type NumberHint,
+  type TextCandidate,
+} from './hadithText';
 import {
   HADITH_CHOICES_MAX,
   HADITH_UNCERTAIN_NAME,
@@ -361,7 +375,8 @@ function ambiguousOffer(
 }
 
 /**
- * The first citable citation (Riyāḍ, the Forty) whose own entry, confirmed by
+ * The first citable citation (`numbersCitable`: Riyāḍ, the Forty, or a
+ * sunnah.com import) whose own entry, confirmed by
  * the quoted words at the cited number (`findLocalHadith`: ±NEIGHBOUR_WINDOW,
  * agreement), is a different ḥadīth from the text search's choice; null when
  * every such citation agrees or none confirms. One of the three tests of
@@ -377,9 +392,12 @@ async function citedElsewhere(
   chosenArabic: string,
 ): Promise<LocalHadith | null> {
   for (const ref of references) {
-    if (!hadithJsonCollection(ref.collection)?.citableNumbers) continue;
     let local: LocalHadith | null = null;
     try {
+      // A citation whose number names an entry of the import: Riyāḍ's and
+      // the Forty's, or any collection imported from sunnah.com's dump,
+      // through its `num:` row (plan step 3).
+      if (!numbersCitable(ref.collection, hadithResourceFor(await deps.storage.listQulResources(), ref.collection))) continue;
       local = await findLocalHadith(deps.storage, `${ref.collection}:${ref.number}`, arabic);
     } catch {
       // A read that fails proves nothing either way: the other two tests judge the choice.
@@ -758,20 +776,28 @@ async function identifyFromContext(
     if (english === '') continue;
 
     const collection = hadithJsonCollection(place.collection);
-    const name = hadithNameForPart(place.collection, place.entry.number);
+    const citable = entryCitable(place.collection, place.entry);
+    const name = hadithNameForPart(place.collection, place.entry.number, citable);
     // Labelled as the text and short-quotation paths label a match (review of
     // 9ef2b04): the number where it is citable; the model's citation only
-    // where it names this collection within NEIGHBOUR_WINDOW of the entry;
-    // otherwise the collection's name and "The model cited …".
+    // where it names this collection within NEIGHBOUR_WINDOW of the entry,
+    // in the import's own numbering (plan step 3); otherwise the collection's
+    // name and "The model cited …".
+    let numbering: HadithNumbering = POSITION_NUMBERING;
+    try {
+      numbering = await hadithNumberingFor(deps.storage, place.collection);
+    } catch {
+      // The resource list could not be read: the position numbering, as before step 3.
+    }
     const citedNear = (input.reference ? parseHadithReferences(input.reference) : []).some(
-      (ref) => ref.collection === place.collection && Math.abs(Number(ref.number) - place.entry.number) <= NEIGHBOUR_WINDOW,
+      (ref) => ref.collection === place.collection && nearCited(numbering, Number(ref.number), place.entry.number),
     );
-    const reference = collection?.citableNumbers
+    const reference = citable
       ? `${place.collection}:${place.entry.number}`
       : citedNear
         ? input.reference
         : (collection?.displayName ?? place.collection);
-    const modelCited = !collection?.citableNumbers && !citedNear && input.reference ? `The model cited ${input.reference}.` : undefined;
+    const modelCited = !citable && !citedNear && input.reference ? `The model cited ${input.reference}.` : undefined;
     const part = shortQuoteIsPart(place.entry.arabic, input.arabic);
     recordRetrieval({
       kind: 'hadith',
@@ -1271,6 +1297,12 @@ function shingleCount(result: { hits: number; tried: number }): string {
     : `${result.hits} of ${result.tried} four-word shingles`;
 }
 
+/**
+ * Whether the book's collection is one whose printed numbers are never sent
+ * to sunnah.com (a sharḥ of one of the six main books). A question about how
+ * the book's own numbers are routed, so it stays on the registry and not on
+ * the import (plan step 3's decisions), as HadithSheet's `scopedMiss` does.
+ */
 function isNonCitable(slug: string | null | undefined): boolean {
   const collection = slug ? hadithJsonCollection(slug) : undefined;
   return collection !== undefined && !collection.citableNumbers;
@@ -1297,11 +1329,11 @@ function priorityOrder(scope: string | null | undefined, imported: ReadonlySet<s
   return out;
 }
 
-/** A candidate as a person would name it: the number only where the collection's numbers are citable. */
-function describeCandidate(slug: string, number: number): string {
+/** A candidate as a person would name it: the number only where its entry's number is citable (`entryCitable`). */
+function describeCandidate(slug: string, number: number, entry: HadithJsonEntry | undefined): string {
   const collection = hadithJsonCollection(slug);
   if (!collection) return slug;
-  return collection.citableNumbers ? `${collection.displayName} ${number}` : collection.displayName;
+  return entry && entryCitable(slug, entry) ? `${collection.displayName} ${number}` : collection.displayName;
 }
 
 /**
@@ -1342,19 +1374,20 @@ async function enrichHadithByText(
   const cited = new Set(references.map((ref) => ref.collection));
   const first = all.filter((slug) => slug === deps.hadithScope || cited.has(slug));
   const tiers = first.length > 0 && first.length < all.length ? [first, all] : [all];
-  const hints = references.map((ref) => {
-    const number = Number(ref.number);
-    // Where the cited collection's numbers do not line up with the file's,
-    // the number may only break a tie, at the place it lands in the file
-    // (FOUND_ISSUES 135).
-    const window = numberBreaksTies(ref.collection) ? citedWindowFor(ref.collection, number) : undefined;
-    return {
-      collection: ref.collection,
-      number,
-      inDatasetNumbering: hadithJsonCollection(ref.collection)?.citableNumbers ?? false,
-      ...(window ? { window: { from: number - window.behind, to: number + window.ahead } } : {}),
-    };
-  });
+  // Each cited collection's numbering (plan step 3): a sunnah.com import
+  // resolves a cited number through its `num:` row; a hadith-json import
+  // takes it as the file's position.
+  const numberings = new Map<string, HadithNumbering>();
+  for (const ref of references) {
+    if (!numberings.has(ref.collection)) numberings.set(ref.collection, await hadithNumberingFor(deps.storage, ref.collection));
+  }
+  const numberingOf = (slug: string) => numberings.get(slug) ?? POSITION_NUMBERING;
+  // Where the cited collection's numbers do not line up with the file's, the
+  // number may only break a tie, at the place it lands in the file
+  // (FOUND_ISSUES 135, `tiebreak`).
+  const hints = references
+    .map((ref) => numberHintFor(ref.collection, Number(ref.number), numberingOf(ref.collection), { tiebreak: true }))
+    .filter((hint): hint is NumberHint => hint !== undefined);
 
   for (const tier of tiers) {
     const loaded = await loadHadithIndexes(deps.storage, tier, undefined, (collection, error) =>
@@ -1382,7 +1415,9 @@ async function enrichHadithByText(
     }
 
     if (result.ambiguous) {
-      const named = result.contenders.map((candidate) => describeCandidate(candidate.collection, candidate.number));
+      const named = result.contenders.map((candidate) =>
+          describeCandidate(candidate.collection, candidate.number, result.entries.get(`${candidate.collection}:${candidate.number}`)),
+        );
       recordRetrieval({
         kind: 'hadith',
         outcome: 'no-match',
@@ -1433,13 +1468,14 @@ async function enrichHadithByText(
     }
 
     const collection = hadithJsonCollection(chosen.collection);
+    const citable = entry !== undefined && entryCitable(chosen.collection, entry);
     // The whole family, repetitions included: Bukhārī repeats a ḥadīth under
     // many numbers, and a citation of any of them is a citation of this one
     // (review of 07b207b).
     const members = result.family;
     const notes: (string | undefined)[] = [segment.note];
     let reference: string | undefined;
-    if (collection?.citableNumbers) {
+    if (citable) {
       reference = `${chosen.collection}:${chosen.number}`;
     } else if (
       segment.reference &&
@@ -1447,7 +1483,7 @@ async function enrichHadithByText(
         members.some(
           (member) =>
             member.collection === ref.collection &&
-            Math.abs(member.number - Number(ref.number)) <= NEIGHBOUR_WINDOW,
+            nearCited(numberingOf(ref.collection), Number(ref.number), member.number),
         ),
       )
     ) {
@@ -1521,7 +1557,7 @@ async function enrichHadithByText(
     if (choices) return uncertainPartOfHadith(segment, [segment.note], choices);
     if (part && entry) {
       return identified(
-        partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number), english),
+        partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number, citable), english),
         chosen.collection,
         entry,
       );
@@ -1582,6 +1618,12 @@ async function enrichHadithByShortQuote(
     const { result } = search;
     if (result.status === 'not-imported') continue;
     const collection = hadithJsonCollection(ref.collection);
+    let numbering: HadithNumbering = POSITION_NUMBERING;
+    try {
+      numbering = await hadithNumberingFor(deps.storage, ref.collection);
+    } catch {
+      // The resource list could not be read: the position numbering, as before step 3.
+    }
     const name = collection?.displayName ?? ref.collection;
     if (result.status !== 'matched') {
       // A quotation too long for this search was the text search's: its
@@ -1615,10 +1657,11 @@ async function enrichHadithByShortQuote(
     // where it is citable; the model's citation where a member of the family
     // lies within NEIGHBOUR_WINDOW of it; otherwise the collection's name.
     const notes: (string | undefined)[] = [segment.note];
+    const citable = entryCitable(ref.collection, result.entry);
     let reference: string | undefined;
-    if (collection?.citableNumbers) {
+    if (citable) {
       reference = `${ref.collection}:${result.entry.number}`;
-    } else if (segment.reference && result.family.some((n) => Math.abs(n - cited) <= NEIGHBOUR_WINDOW)) {
+    } else if (segment.reference && result.family.some((n) => nearCited(numbering, cited, n))) {
       reference = segment.reference;
     } else {
       reference = name;
@@ -1637,7 +1680,9 @@ async function enrichHadithByShortQuote(
     // ḥadīth". Since FOUND_ISSUES 135 it may accept one whose words a second
     // family also holds (`tiebroken`), and that is never opened either: it is
     // offered beside the other (`tieChoices`).
-    const window = citedWindowFor(ref.collection, cited);
+    // The window the search drew, around where the cited number lands in the
+    // import's numbering (plan step 3), from which `distance` is counted.
+    const window = search.window;
     const confirmed = result.distance >= -window.behind && result.distance <= window.ahead;
     const choiceOf = (entry: typeof result.entry) =>
       hadithChoiceFor(ref.collection, entry, isnadEnd(foldForMatch(entry.arabic).words));
@@ -1675,7 +1720,7 @@ async function enrichHadithByShortQuote(
         ? uncertainPartOfHadith(segment, [segment.note], [shortChoice])
         : identified(
             part
-              ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number), english)
+              ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number, citable), english)
               : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
             ref.collection,
             result.entry,

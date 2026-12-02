@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1 and 2 done; step 3 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–3 done; step 4 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -225,6 +225,27 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
   - `sourceUpdatedAt` is '' when a file has no `dumpUpdated`. **Step 6** treats '' as an unknown age, not as old.
   - The refusal rests on `metadata.source` alone. A converted file whose marker was removed by hand reads as hadith-json, by position.
 
+#### Step 3's decisions (2026-12-02)
+
+- **How an import numbers** (`HadithNumbering` in hadithJson.ts): `kind` 'position' for a hadith-json import (the cited number is the position, and 135's mapping applies on top), 'sunnah' for a dump import (the cited number goes through `num:`). Two questions are asked of it:
+  - `positionsOf(n)`: the positions a cited number names, ascending («8» → «8 a» … «8 e»).
+  - `landing(n)`: where the number lands (`at`, its first position) and the stretch of positions for the numbers n−10 … n+10. It is one stretch because the converter writes positions in sunnah.com's number order.
+- **The number path** (`findLocalHadith`) reads the cited number's chains and its neighbours' in sunnah.com's numbers. It chooses with `chooseAmong`, which is `chooseCandidate` when there is one entry per number (V checks that). Among the chains of one number, the best-agreeing is taken, the first on a tie. A short quotation needs no other number to hold it: the cited number's other chains are the same ḥadīth. `offset` is then counted in sunnah.com's numbers.
+- **The text search's hint** (`numberHintFor`, hadithText.ts) carries the landing for a dump import. The hint is `inDatasetNumbering`, so a family is proved by a member within the stretch, as Riyāḍ's are, and copies are ordered from `at`. A number the import does not have gives no hint. A hadith-json import's hint is unchanged: the registry's citability, and 135's window with `tiebreak`.
+- **The short quotation's window** is drawn by `findShortQuote` around the landing for a dump import, and returned as `ShortQuoteSearch.window`. `distance` is counted from `at`, and the card's "confirmed" test uses the returned window. `citedWindowFor` itself is unchanged, since it is never asked about a dump import.
+- **`numberBreaksTies(slug, numbering)`** is false for a dump import: its numbers line up by construction, so Q3 of the short-quote plan stands for it.
+- **Citable, per import and per entry.**
+  - `numbersCitable(slug, resource)` is the plan's helper. It answers for a sunnah.com import of any collection, and otherwise from the registry. It is used where only the import is known: `citedElsewhere`, and the default of `hadithNameForPart`.
+  - Where the entry is in hand, `entryCitable(slug, entry)` is asked instead. An unnumbered row of a dump import (Nasāʾī's 2, Q11) has nothing to cite, and an entry carries `sunnahNumber` only from a dump import. This covers `findLocalHadith`, the text, short-quotation and context paths' references and names, `describeCandidate`, `hadithChoiceFor` and the sheet's `LocalEnglish`.
+- **Missing or old `num:` row.** A missing row, or one of another `v`, is rebuilt in memory from the entries' `sunnahNumber` and never written back. If rows are lost too, the import resolves no number (`UNRESOLVED_NUMBERING`). That is not remembered, so the next lookup tries again, and it never throws. It is not position numbering, which in six of the eight collections would send a number to another ḥadīth. This replaces step 2's "or falling back to position numbering".
+- **Left on the registry, on purpose** (four of the 28 reads):
+  - `sharhCollectionFor`, enrich's `isNonCitable` and HadithSheet's `scopedMiss`. All three concern how the book's own printed numbers are routed to sunnah.com (a sharḥ of one of the six books sends none), not what the import can cite. Changing that routing is not in this plan.
+  - modelWording's `hadithName`. It names a stored segment, which carries no entry to ask. Names are step 4.
+  - translationSteps.ts had no read.
+- **The printed number is still the position.** `${collection}:${entry.number}`, `hadithNameForPart(…, entry.number, …)`, `describeCandidate`, `hadithChoiceFor`'s name, and the sheet's number and link all print `entry.number`. That equals sunnah.com's number for Riyāḍ and the Forty, the only dump files the import accepts. **Step 4 must switch every one of them to `sunnahNumber` before step 5 lifts the refusal.** Check H's step 3 section notes where its names show positions.
+- **B:** the main chunk grows 2.8 KB (1,019,630 → 1,022,479 bytes), over the ±2 KB line. It is the numbering helpers, `chooseAmong` and the hint's landing; there is no new chunk.
+- **Checks:** V 1463/1463 (8 new); H 404/404 (22 new, «sunnah step 3»: a synthetic Muslim laid out as the converter writes it, with an introduction, chains and a paired row, so no cited number is its position); D and P identical to their records; L holds.
+
 ### 7. Settings
 
 Ḥadīth English lists each collection with its source and date: «sunnah.com dump, 2026-06-17» or «hadith-json». Past 30 days it says that sunnah.com's terms ask for a fresh copy monthly, and how to make one: download in the browser, run the converter on the PC, import here. Nothing is fetched. The tablet gets the files as it does today: file import, or the whole-tablet transfer.
@@ -239,7 +260,7 @@ None new. The converter is a script. The `num:` rows and `numbersCitable` stay i
 |---|---|---|
 | 1 | The converter, and the measurement against hadith-json and the API (Design 1, 6). No app change. | `scripts/sunnah-dump-convert.mjs`, `scripts/sunnah-dump-text.mjs` (its text functions, shared with the measurement), `scripts/measure-sunnah-dump.ts` (`npm run measure:sunnah-dump`) |
 | 2 | The reader and import accept a dump file; `numbering` and `sourceUpdatedAt` on the resource; the `num:` rows (Design 2, 3's index); the newest import of a collection is used. | `retrieval/hadithJson.ts`, `retrieval/hadithJsonImport.ts`, `types/qul.ts`; `hadithResourceFor` at excerptUnits.ts, hadithShortQuote.ts, hadithTextIndex.ts and `ui/settings/HadithJsonResources.tsx` |
-| 3 | Cited numbers through `num:`; `numbersCitable(resource)` at the 28 sites; 135's mapping kept for position imports (Design 3). | enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, translationSteps.ts, hadithText.ts, modelWording.ts, HadithSheet.tsx |
+| 3 | Cited numbers through `num:`; `numbersCitable(resource)` and, where the entry is in hand, `entryCitable` at 24 of the 28 sites (four stay on the registry: step 3's decisions); 135's mapping kept for position imports (Design 3). | hadithJson.ts, enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, hadithText.ts |
 | 4 | Names, links, grades (Design 4). | hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, the card's note |
 | 5 | Confirmations across a re-import; `urn`; `excerptKey` (Design 5). | hadithJsonImport.ts, hadithChoices.ts, excerptUnits.ts, idbWork.ts if a helper is needed |
 | 6 | Settings: source and age (Design 7). | `ui/settings/HadithJsonResources.tsx` |

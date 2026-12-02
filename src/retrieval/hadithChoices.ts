@@ -1,6 +1,6 @@
 import type { HadithChoice, HadithConfirmation, HadithJsonEntry, TranslatedSegment } from '../types';
 import { letterFold } from '../lib/arabic';
-import { BOOK_NUMBER, composeEnglish, hadithJsonCollection } from './hadithJson';
+import { BOOK_NUMBER, composeEnglish, entryCitable, hadithJsonCollection, numbersCitable } from './hadithJson';
 import { stripApparatus } from './sharh';
 import { foldForMatch, type TextCandidate, type TextMatchResult } from './hadithText';
 
@@ -36,8 +36,9 @@ export const HADITH_CHOICE_WORDS = 6;
  * The ḥadīth a part belongs to, as its note names it: «Riyāḍ aṣ-Ṣāliḥīn 60»
  * where the number may be cited, otherwise «a ḥadīth of Ṣaḥīḥ al-Bukhārī»,
  * as the other notes leave a dataset's own position out. `citable` defaults
- * to the collection's own answer (Riyāḍ and the Forty); a caller holding
- * sunnah.com's number for the ḥadīth passes true.
+ * to the collection's own answer with no import (`numbersCitable`: Riyāḍ and
+ * the Forty); a caller holding the entry passes `entryCitable`'s, and one
+ * holding sunnah.com's number for the ḥadīth passes true.
  *
  * Here since FOUND_ISSUES 125 (it was in enrich.ts, which still exports it),
  * so that the sheet's search and the on-device translator name a candidate
@@ -46,7 +47,7 @@ export const HADITH_CHOICE_WORDS = 6;
 export function hadithNameForPart(
   slug: string,
   number: number | string | undefined,
-  citable: boolean = hadithJsonCollection(slug)?.citableNumbers ?? false,
+  citable: boolean = numbersCitable(slug),
 ): string {
   const name = hadithJsonCollection(slug)?.displayName ?? slug;
   return citable && number !== undefined && number !== '' ? `${name} ${number}` : `a ḥadīth of ${name}`;
@@ -126,9 +127,9 @@ export function hadithChoiceFor(
 ): HadithChoice | null {
   const english = composeEnglish(entry);
   if (english.trim() === '') return null;
-  const citable = hadithJsonCollection(collection)?.citableNumbers ?? false;
+  const citable = entryCitable(collection, entry);
   return {
-    name: hadithNameForPart(collection, entry.number),
+    name: hadithNameForPart(collection, entry.number, citable),
     ...(citable ? {} : { position: entry.number }),
     words: choiceWords(entry.arabic, matchEnd),
     english,

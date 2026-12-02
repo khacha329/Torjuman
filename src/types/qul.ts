@@ -198,8 +198,8 @@ export interface HadithJsonEntry {
  *
  * Derived data, like the text index: every numbered entry carries its
  * `sunnahNumber`, so a reader that finds the row missing or of another
- * version `v` rebuilds it or falls back to position numbering, and never
- * fails (plan step 3). It is kept out of the resource's `entryCount`, which
+ * version `v` rebuilds it in memory, and never fails (`hadithNumberingOf`,
+ * plan step 3). It is kept out of the resource's `entryCount`, which
  * readers use to build the keys `slug:1` … `slug:N`.
  */
 export interface HadithNumbers {

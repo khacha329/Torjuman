@@ -28,6 +28,7 @@ import {
   FAMILY_ALIGNED_SHARE,
   isnadEnd,
   MAX_POSTINGS,
+  numberHintFor,
   sameFamily,
   type HadithTextIndex,
   type IndexableEntry,
@@ -43,7 +44,19 @@ import {
   loadHadithIndexes,
   searchHadithText,
 } from '../src/retrieval/hadithTextIndex';
-import { agreement, agrees, citedWindowFor, numberBreaksTies, sharhCollectionFor } from '../src/retrieval/hadithJson';
+import {
+  agreement,
+  agrees,
+  buildHadithNumbers,
+  citedWindowFor,
+  findLocalHadith,
+  hadithNumberingOf,
+  hadithNumbersKey,
+  nearCited,
+  numberBreaksTies,
+  POSITION_NUMBERING,
+  sharhCollectionFor,
+} from '../src/retrieval/hadithJson';
 import {
   chooseShortQuote,
   containsShortQuote,
@@ -2491,6 +2504,211 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     (farCard.note ?? '').includes('matches more than one ḥadīth') && farCard.wholeHadith === undefined &&
       farCard.hadithChoices?.length === 2 && (farCard.note ?? '').endsWith(hadithOfferedNote(2)),
     farCard,
+  );
+  forgetLoadedIndexes();
+}
+
+// --------------- cited numbers through sunnah.com's numbering (plan step 3)
+//
+// docs/plans/sunnah-dump-import.md, Design 3: an import converted from
+// sunnah.com's dump is numbered as books cite it, and a cited number resolves
+// through the import's `num:` row to the file's positions. A synthetic
+// «Ṣaḥīḥ Muslim» laid out as the converter writes Muslim: twenty
+// «Introduction n» rows first, then 1, 2 … with «8 a», «8 b», «8 c» for 8 and
+// one row «100, 101», so no cited number is its position. The app refuses
+// such a Muslim until step 5; the paths are tested here all the same, so the
+// refusal can be lifted on proof. Words from this section's own generator.
+{
+  forgetLoadedIndexes();
+  const own = generator(20261202);
+  const w = () => {
+    let out = '';
+    for (let i = 0, n = 4 + Math.floor(own() * 3); i < n; i++) out += LETTERS[Math.floor(own() * LETTERS.length)];
+    return out;
+  };
+  const ws = (count: number) => Array.from({ length: count }, w);
+  const chain = ['حدثنا', w(), 'عن', w(), 'قال', 'رسول', 'الله'];
+  const size = 300;
+  const numbers: (string | undefined)[] = [];
+  for (let k = 1; k <= 20; k++) numbers.push(`Introduction ${k}`);
+  for (let n = 1; numbers.length < size - 1; n++) {
+    if (n === 8) numbers.push('8 a', '8 b', '8 c');
+    else if (n === 100) numbers.push('100, 101');
+    else if (n !== 101) numbers.push(String(n));
+  }
+  numbers.push(undefined); // one row with no number (Nasāʾī has two, Q11)
+  const positionOf = (sunnahNumber: string) => numbers.indexOf(sunnahNumber) + 1;
+  const sentence = ws(10);
+  const longMatn = ws(14);
+  const quote = ws(3);
+  const put = new Map<number, string[]>([
+    [positionOf('8 b'), sentence],
+    [250, sentence],
+    [positionOf('18'), longMatn],
+    [positionOf('100, 101'), [...longMatn].reverse()],
+    [positionOf('50'), quote],
+  ]);
+  const farNumber = ws(14);
+  put.set(positionOf('19'), farNumber);
+
+  const resource: QulResource = {
+    id: 'qul-s3-muslim', kind: 'hadith-json', name: 'Ṣaḥīḥ Muslim — sunnah.com', fileName: 'muslim.json', byteSize: 0,
+    entryCount: size, format: 'json', importedAt: 1, collection: 'muslim', numbering: 'sunnah',
+  };
+  const entries: HadithJsonEntry[] = numbers.map((sunnahNumber, i) => {
+    const number = i + 1;
+    const matn = ws(24);
+    const words = put.get(number);
+    if (words) matn.splice(8, 0, ...words);
+    return {
+      t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '',
+      text: `english muslim ${number}`, arabic: text([...chain, ...matn]), urn: 5000 + number,
+      ...(sunnahNumber ? { sunnahNumber } : {}),
+    };
+  });
+  const rowsFor = (of: QulResource, withNumbers: boolean) => {
+    const rows = new Map<string, QulEntry>();
+    for (const value of entries) {
+      rows.set(`${of.id}|muslim:${value.number}`, { id: `${of.id}|muslim:${value.number}`, resourceId: of.id, key: `muslim:${value.number}`, value });
+    }
+    if (withNumbers) {
+      const key = hadithNumbersKey('muslim');
+      rows.set(`${of.id}|${key}`, { id: `${of.id}|${key}`, resourceId: of.id, key, value: buildHadithNumbers('muslim', entries).numbers });
+    }
+    return rows;
+  };
+  const storageOf = (resources: QulResource[], rows: Map<string, QulEntry>) =>
+    ({
+      async listQulResources() { return resources; },
+      async getQulEntries(resourceId: string, keys: string[]) {
+        return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((r): r is QulEntry => r !== undefined);
+      },
+      async putQulEntries(list: QulEntry[]) { for (const entry of list) rows.set(entry.id, entry); },
+      async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+      async getHadith() { return undefined; },
+    }) as unknown as StorageAdapter;
+  const storage = storageOf([resource], rowsFor(resource, true));
+  const deps = {
+    http: { get: async () => { throw new Error('no network in check H'); } } as unknown as HttpClient,
+    storage,
+    quran: {} as QuranLookupOptions,
+    sunnahApiKey: '',
+    hadithScope: null as string | null,
+  };
+  const card = async (arabic: string, reference: string) =>
+    (await enrichSegments([{ type: 'hadith', arabic, english: '', reference }], deps))[0];
+
+  const numbering = await hadithNumberingOf(storage, resource);
+  expect('sunnah step 3: the layout puts no cited number at its position (8 a is the file’s 28)', positionOf('8 a') === 28 && positionOf('100, 101') === 122, [positionOf('8 a'), positionOf('100, 101')]);
+  expect(
+    'sunnah step 3: the num: row resolves a lettered number to its chains, a paired row from either number, and leaves «Introduction n» unresolved',
+    numbering.kind === 'sunnah' && numbering.positionsOf(8).join() === '28,29,30' && numbering.positionsOf(100).join() === '122' &&
+      numbering.positionsOf(101).join() === '122' && numbering.positionsOf(9).join() === '31' && numbering.positionsOf(3).join() === '23' &&
+      numbering.positionsOf(5000).length === 0,
+    [numbering.positionsOf(8), numbering.positionsOf(101), numbering.positionsOf(3)],
+  );
+  const landing8 = numbering.landing(8);
+  expect(
+    'sunnah step 3: the neighbour window is counted in sunnah.com’s numbers: 8 lands at 28, and 1 … 18 are the file’s 21 … 40',
+    landing8?.at === 28 && landing8.from === 21 && landing8.to === positionOf('18'),
+    landing8,
+  );
+  expect('sunnah step 3: a number with no neighbour in the import lands nowhere', numbering.landing(5000) === null);
+  expect(
+    'sunnah step 3: within the window means within ten of the cited number in its numbering, not in positions',
+    nearCited(numbering, 8, positionOf('18')) && !nearCited(numbering, 8, positionOf('19')) && nearCited(POSITION_NUMBERING, 8, 18) && !nearCited(POSITION_NUMBERING, 8, 28),
+  );
+
+  // The number path (`findLocalHadith`): the card's, the sheet's and the device's.
+  const lettered = await findLocalHadith(storage, 'muslim:8', text(sentence));
+  expect(
+    'sunnah step 3: Muslim 8 with words of «8 b»: found at the cited number itself (offset 0), the file’s 29',
+    lettered?.entry.number === positionOf('8 b') && lettered.offset === 0 && lettered.citable,
+    lettered && { number: lettered.entry.number, offset: lettered.offset },
+  );
+  const paired = await findLocalHadith(storage, 'muslim:101', text([...longMatn].reverse()));
+  expect('sunnah step 3: Muslim 101 finds the row «100, 101»', paired?.entry.number === 122 && paired.offset === 0, paired?.entry.number);
+  const neighbour = await findLocalHadith(storage, 'muslim:8', text(longMatn));
+  expect(
+    'sunnah step 3: words of Muslim 18 cited as 8: found ten numbers on (offset 10), though nineteen positions on',
+    neighbour?.entry.number === positionOf('18') && neighbour.offset === 10,
+    neighbour && { number: neighbour.entry.number, offset: neighbour.offset },
+  );
+  expect('sunnah step 3: words of Muslim 19 cited as 8: eleven numbers on, not found', (await findLocalHadith(storage, 'muslim:8', text(farNumber))) === null);
+  expect('sunnah step 3: a number the import does not have finds nothing', (await findLocalHadith(storage, 'muslim:5000', text(sentence))) === null);
+
+  // The short quotation: its window drawn where the cited number lands.
+  const short = await findShortQuote(storage, 'muslim', 50, text(quote));
+  expect(
+    'sunnah step 3: three words cited as Muslim 50: found at the file’s 72, distance 0, in a window of Muslim 40 … 60',
+    short.result.status === 'matched' && short.result.entry.number === positionOf('50') && short.result.distance === 0 &&
+      positionOf('50') - short.window.behind === positionOf('40') && positionOf('50') + short.window.ahead === positionOf('60'),
+    [short.result, short.window],
+  );
+  expect('sunnah step 3: …and cited as Muslim 61, eleven numbers off: none near', (await findShortQuote(storage, 'muslim', 61, text(quote))).result.status === 'none-near');
+  const shortCard = await card(text(quote), 'Ṣaḥīḥ Muslim 50');
+  expect(
+    'sunnah step 3: on the card, that short quotation is a part of the file’s 72, confirmed (nothing offered)',
+    shortCard.english === '' && shortCard.wholeHadith?.english === `english muslim ${positionOf('50')}` && shortCard.hadithChoices === undefined,
+    shortCard,
+  );
+
+  // The text search: ten words two ḥadīth share, one of them where the number lands.
+  const hint = numberHintFor('muslim', 8, numbering);
+  expect('sunnah step 3: the text search’s hint for Muslim 8 is in the dataset’s numbering, landing at 28', hint?.inDatasetNumbering === true && hint.landing?.at === 28 && hint.window === undefined, hint);
+  expect('sunnah step 3: no hint for a number the import does not have', numberHintFor('muslim', 5000, numbering) === undefined);
+  // A part whose words a second ḥadīth also holds is not stood behind
+  // (FOUND_ISSUES 125), so it is offered; what the number changes is which
+  // is chosen: proved by it, as Riyāḍ's are (`inDatasetNumbering`, not 135's
+  // tiebreak, which `numberBreaksTies` withholds from this import), «8 b»
+  // comes first. (The names print positions until step 4 names an entry by
+  // its number.)
+  const tied = await card(text(sentence), 'Ṣaḥīḥ Muslim 8');
+  expect(
+    'sunnah step 3: ten words in «8 b» and in the file’s 250, cited Muslim 8: «8 b» is chosen by its number and offered first, not "more than one ḥadīth"',
+    tied.hadithChoices?.[0]?.english === `english muslim ${positionOf('8 b')}` && tied.hadithChoices[1]?.english === 'english muslim 250' &&
+      !(tied.note ?? '').includes('more than one ḥadīth'),
+    tied,
+  );
+
+  // FOUND_ISSUES 135's path is unchanged for a position import.
+  expect(
+    'sunnah step 3: Muslim breaks ties by its measured window as a hadith-json import, never as a sunnah.com one',
+    numberBreaksTies('muslim') && numberBreaksTies('muslim', POSITION_NUMBERING) && !numberBreaksTies('muslim', numbering),
+  );
+  const positionHint = numberHintFor('muslim', 8, POSITION_NUMBERING, { tiebreak: true });
+  expect(
+    'sunnah step 3: …and its hint there is 135’s, unchanged: not in the dataset’s numbering, the window around the file’s 92',
+    positionHint?.inDatasetNumbering === false && positionHint.landing === undefined && positionHint.window?.from === 17 && positionHint.window.to === 167,
+    positionHint,
+  );
+
+  // The `num:` row is derived data: missing, it is rebuilt; with rows lost too, nothing resolves and nothing throws.
+  const rebuiltResource = { ...resource, id: 'qul-s3-muslim-norow' };
+  const rebuiltStorage = storageOf([rebuiltResource], rowsFor(rebuiltResource, false));
+  const rebuilt = await hadithNumberingOf(rebuiltStorage, rebuiltResource);
+  expect('sunnah step 3: a missing num: row is rebuilt from the entries, the same answers', rebuilt.positionsOf(8).join() === '28,29,30' && rebuilt.positionsOf(101).join() === '122');
+  const olderResource = { ...resource, id: 'qul-s3-muslim-v0' };
+  const olderRows = rowsFor(olderResource, true);
+  const olderKey = `${olderResource.id}|${hadithNumbersKey('muslim')}`;
+  olderRows.set(olderKey, { ...olderRows.get(olderKey)!, value: { t: 'hadith-numbers', v: 0, collection: 'muslim', map: { '8': [1] } } });
+  const older = await hadithNumberingOf(storageOf([olderResource], olderRows), olderResource);
+  expect('sunnah step 3: a num: row of another version is not read but rebuilt', older.positionsOf(8).join() === '28,29,30', older.positionsOf(8));
+  const lostResource = { ...resource, id: 'qul-s3-muslim-lost' };
+  const lostRows = rowsFor(lostResource, false);
+  lostRows.delete(`${lostResource.id}|muslim:150`);
+  const lostStorage = storageOf([lostResource], lostRows);
+  let lostFound: unknown = 'threw';
+  try {
+    lostFound = await findLocalHadith(lostStorage, 'muslim:8', text(sentence));
+  } catch {
+    // recorded by the check below
+  }
+  expect('sunnah step 3: no num: row and a row lost: the number finds nothing, and nothing throws', lostFound === null, lostFound);
+  lostRows.set(`${lostResource.id}|muslim:150`, rowsFor(lostResource, false).get(`${lostResource.id}|muslim:150`)!);
+  expect(
+    'sunnah step 3: …and that is not remembered: with the row back, the next lookup finds it',
+    (await findLocalHadith(lostStorage, 'muslim:8', text(sentence)))?.entry.number === positionOf('8 b'),
   );
   forgetLoadedIndexes();
 }

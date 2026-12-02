@@ -14,8 +14,9 @@ import { sunnahLimiter } from './sunnahLimits';
 import { hadithChoicesFor } from './hadithChoices';
 import { searchDorar, type DorarDiagnostics } from './dorar';
 import { narratorIn } from './narrator';
-import { composeEnglish, findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection } from './hadithJson';
+import { composeEnglish, entryCitable, findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection, hadithNumberingOf } from './hadithJson';
 import { loadHadithIndexes, searchHadithText, type IndexProgress } from './hadithTextIndex';
+import { numberHintFor, type NumberHint } from './hadithText';
 import { findShortQuote, shortQuoteIsPart, shortQuotePhrase, textMatchIsPart } from './hadithShortQuote';
 import { recordRetrieval } from '../services/retrievalLog';
 
@@ -378,19 +379,13 @@ export async function lookupByText(
       recordFailure(collection, error),
     );
     if (loaded.length === 0) return { local: null, text: { status: 'no-match', collection } };
-    const result = await searchHadithText(storage, loaded, arabicText, {
-      mode: 'segment',
-      hints:
-        scope.numberHint !== undefined
-          ? [
-              {
-                collection,
-                number: scope.numberHint,
-                inDatasetNumbering: hadithJsonCollection(collection)?.citableNumbers ?? false,
-              },
-            ]
-          : [],
-    });
+    // The book's printed number, in the import's own numbering (plan step 3).
+    const hint =
+      scope.numberHint !== undefined
+        ? numberHintFor(collection, scope.numberHint, await hadithNumberingOf(storage, loaded[0].resource))
+        : undefined;
+    const hints: NumberHint[] = hint ? [hint] : [];
+    const result = await searchHadithText(storage, loaded, arabicText, { mode: 'segment', hints });
     if (result.ambiguous) return { local: null, text: { status: 'ambiguous', collection } };
     const chosen = result.chosen;
     const entry = chosen ? result.entries.get(`${chosen.collection}:${chosen.number}`) : undefined;
@@ -422,7 +417,7 @@ export async function lookupByText(
       local: {
         english,
         collection,
-        citable: hadithJsonCollection(collection)?.citableNumbers ?? false,
+        citable: entry !== undefined && entryCitable(collection, entry),
         number: chosen.number,
       },
       text: {
@@ -480,7 +475,7 @@ async function shortFromSearch(
           local: {
             english,
             collection,
-            citable: hadithJsonCollection(collection)?.citableNumbers ?? false,
+            citable: entryCitable(collection, result.entry),
             number: result.entry.number,
           },
           // Three to five words are a part of nearly every ḥadīth they are
@@ -544,8 +539,8 @@ function withLocalEnglish(
     english: local.english,
     grade: record?.grade ?? null,
     // No link built from a number that is only the dataset's own position: on
-    // sunnah.com it would open a different ḥadīth (any collection whose
-    // `citableNumbers` is false).
+    // sunnah.com it would open a different ḥadīth (an entry `entryCitable`
+    // refuses).
     sourceUrl: local.citable
       ? `https://sunnah.com/${local.collection}:${local.number}`
       : (record?.sourceUrl ?? null),
