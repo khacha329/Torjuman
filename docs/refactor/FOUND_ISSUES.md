@@ -5272,7 +5272,7 @@ that must each reach four words. Not measured. Pre-existing. A fix would
 drop U+200F in the fold (on both sides, and the word ends 130 added after
 a word's last letter would then be the only ones needed). Left unfixed.
 
-## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured)
+## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while checking the fix that parked the on-device translator. With
 Experimental features on and a profile set to on-device, Translation
@@ -5282,6 +5282,20 @@ chosen: `providerFor` and `modelsFor` fall back to the default provider for
 any id that is not a cloud one. Pre-existing; with the switch off (the
 default) the profile runs on Gemini and both say so correctly. Left
 unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe on the
+dev server: Experimental features turned on in About and every profile
+written with `providerId: 'offline'`, `model: 'opus-mt-ar-en'`. Translation
+profiles said "This profile runs on Gemini — opus-mt-ar-en", and the
+Translation section's Model list showed Gemini's models with Flash 3.8 drawn
+as chosen (the browser's first option, since none matched). Both now ask
+whether the profile runs on `OFFLINE_PROVIDER_ID` before the cloud lookups:
+Translation profiles says "This profile runs on this device — OPUS-MT
+Arabic→English — small", and the Translation section shows, in place of the
+Model list, "This profile runs on this device, on OPUS-MT Arabic→English —
+small, chosen in Offline translation below. Choose a service above to run it
+in the cloud instead." The same probe then read both. With the switch off
+nothing changes: the running profile is Gemini's, as before.
 
 ## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading)
 
