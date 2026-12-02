@@ -863,13 +863,24 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
    * card (`cardFromQuick`), shown in the panel at once. Nothing is asked of a
    * model; the quick row stays.
    */
+  // The rows being kept now, by key: a second tap before the first is stored
+  // keeps nothing more (the plan's R8).
+  const keepingRef = useRef(new Set<string>());
   const keep = useCallback(
     async (row: QuickTranslation) => {
-      if (row.status !== 'complete') return null;
-      const card = cardFromQuick(row);
-      await storage.putCard(card);
-      upsert(card);
-      return card;
+      if (row.status !== 'complete' || keepingRef.current.has(row.cacheKey)) return null;
+      // Already a card under the key (kept before, or made in Study): nothing
+      // to add.
+      if (cardsRef.current.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial)) return null;
+      keepingRef.current.add(row.cacheKey);
+      try {
+        const card = cardFromQuick(row);
+        await storage.putCard(card);
+        upsert(card);
+        return card;
+      } finally {
+        keepingRef.current.delete(row.cacheKey);
+      }
     },
     [storage, upsert],
   );

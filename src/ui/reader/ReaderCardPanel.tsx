@@ -36,6 +36,7 @@ export function ReaderCardPanel({
   sharh,
   editNote,
   quick,
+  cardShown,
 }: {
   allCards: Card[];
   blocks: Block[];
@@ -56,6 +57,8 @@ export function ReaderCardPanel({
   editNote: (card: Card) => Promise<void>;
   /** Lecture mode's Quick tab, where it is offered (CardPanel's `quick`). */
   quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
+  /** Counts each time a card is made active (ReaderScreen). */
+  cardShown: number;
 }) {
   return (
     <CardPanel
@@ -98,6 +101,7 @@ export function ReaderCardPanel({
       onAddGlossaryTerm={(term) => void translator.addGlossaryTerm(term)}
       onPickHadith={(card, segment, pick) => void translator.setHadithPick(card, segment, pick)}
       quick={quick}
+      cardShown={cardShown}
     />
   );
 }

@@ -32694,7 +32694,7 @@
         },
         {
           "id": "quick-keep",
-          "through": "block 1's Keep as card: one card, the row's copy (a new id, open, no vowelling); the row says \"Kept as card\"; the quick row stays",
+          "through": "block 1's Keep as card, tapped twice in quick succession: one card, the row's copy (a new id, open, no vowelling); the row says \"Kept as card\"; the quick row stays",
           "requests": [],
           "states": [],
           "inlineStates": [

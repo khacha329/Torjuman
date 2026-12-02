@@ -1275,9 +1275,11 @@ async function lectureQuickTabGroup(scenario, { page }) {
     p.inline('the Quick tab', await quickTabOf(page));
   });
 
-  await scenario('quick-keep', 'block 1\'s Keep as card: one card, the row\'s copy (a new id, open, no vowelling); the row says "Kept as card"; the quick row stays', async (p) => {
+  await scenario('quick-keep', 'block 1\'s Keep as card, tapped twice in quick succession: one card, the row\'s copy (a new id, open, no vowelling); the row says "Kept as card"; the quick row stays', async (p) => {
     const row = page.locator('[data-quick-row]').filter({ hasText: 'the first paragraph, for the Quick tab' });
-    await row.getByRole('button', { name: 'Keep as card' }).click();
+    // Twice, before the first is stored (the plan's R8): still one card.
+    await row.getByRole('button', { name: 'Keep as card' }).dblclick();
+    await sleep(800);
     const cards = await untilCards(page, 'the kept card', (rows) => rows.length === 1);
     const quick = (await quickRowsOf(page)).find((entry) => entry.startBlockId === blockId(0));
     const { id: _a, collapsed: _b, vowelling: _c, ...fromRow } = quick;
@@ -1293,6 +1295,10 @@ async function lectureQuickTabGroup(scenario, { page }) {
     await select(page, ...wholeBlock(0));
     await railTranslate(page).click();
     await p.noRequest('the kept card is the cache');
+    // And the panel, which was on the Quick tab, shows the cards, the served
+    // one among them (the step 7 review).
+    const shown = await page.locator(`aside [data-card-id]`).count();
+    if (shown === 0) throw new Error('the panel did not leave the Quick tab for the served card');
   });
 
   await scenario('quick-delete', 'Lecture tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {

@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import type { Block, TranslationCard } from '../../types';
+import { isModelWritten } from '../../translation/glossaryPass';
+import { modelWordingLabel } from '../../retrieval/modelWording';
 import { blockOrderIndex, sortCardsByPosition } from './cardLayout';
 import { ProviderBadge } from './TranslationCardView';
 
@@ -9,8 +11,11 @@ import { ProviderBadge } from './TranslationCardView';
 // the paragraph's opening words, the English as it read under the paragraph,
 // and two actions — "Keep as card", which copies the row into the cards
 // (useTranslator.keep), and Delete. A verse or ḥadīth segment with no English
-// says "Translation unavailable" here as it does under the paragraph; nothing
-// the model wrote about scripture is shown in its place.
+// says "Translation unavailable" here as it does under the paragraph. Prose
+// whose English holds the model's own wording of a verse or ḥadīth
+// (FOUND_ISSUES 133) is marked as on a card — dashed, italic — with the same
+// label (`modelWordingLabel`), whole segment rather than its spans: a list row
+// says that the model's wording is there, the card shows exactly where.
 
 export interface QuickListProps {
   rows: TranslationCard[];
@@ -48,10 +53,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
     <div className="card-scroll flex-1 space-y-2 overflow-auto p-3" data-quick-list>
       {sorted.map((row) => {
         const kept = isKept(row);
-        const english = row.segments
-          .map((segment) => (segment.english.trim() !== '' ? segment.english : segment.partOf ? '' : 'Translation unavailable'))
-          .filter(Boolean)
-          .join(' ');
+        const marks = row.segments.flatMap((segment) => (isModelWritten(segment) ? (segment.modelWording ?? []) : []));
         return (
           <article
             key={row.id}
@@ -74,11 +76,41 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
             </div>
             {row.status === 'error' ? (
               <p className="mt-1.5 text-[12px] text-amber-900">
-                Translation failed: {row.error ?? 'no reason was given'}. Open the paragraph in Lecture
-                mode to see what came back and retry.
+                Translation failed: {(row.error ?? 'no reason was given').replace(/\.\s*$/, '')}. Open the
+                paragraph in Lecture mode to see what came back and retry.
               </p>
             ) : (
-              <p className="mt-1.5 line-clamp-4 text-[13px] leading-relaxed">{english}</p>
+              <>
+                <p className="mt-1.5 line-clamp-4 text-[13px] leading-relaxed">
+                  {row.segments.map((segment, index) => {
+                    const text =
+                      segment.english.trim() !== ''
+                        ? segment.english
+                        : segment.partOf
+                          ? ''
+                          : 'Translation unavailable';
+                    if (!text) return null;
+                    const modelWording = isModelWritten(segment) && (segment.modelWording ?? []).length > 0;
+                    return (
+                      <span key={index}>
+                        {index > 0 && ' '}
+                        <span
+                          {...(modelWording
+                            ? { 'data-model-wording': 'segment', className: 'border-b border-dashed border-muted italic' }
+                            : {})}
+                        >
+                          {text}
+                        </span>
+                      </span>
+                    );
+                  })}
+                </p>
+                {marks.length > 0 && (
+                  <p className="mt-1 text-[11px] text-muted">
+                    <span className="italic">Marked:</span> {modelWordingLabel(marks)}
+                  </p>
+                )}
+              </>
             )}
             {isStale(row) && row.status === 'complete' && (
               <p className="mt-1.5 text-[11px] text-amber-900">

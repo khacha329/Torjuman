@@ -484,6 +484,14 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         rowKeysRef.current = new Set(next.map((existing) => existing.cacheKey));
         return next;
       });
+      // Its paragraph closes: open, it would show nothing, and the next tap
+      // would only close it.
+      setOpen((was) => {
+        if (!was.has(row.startBlockId)) return was;
+        const next = new Set(was);
+        next.delete(row.startBlockId);
+        return next;
+      });
     },
     [storage],
   );

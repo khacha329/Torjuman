@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
 import { secrets } from '../../services/secrets';
@@ -122,7 +131,15 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   } | null>(null);
   /** Whether any biographical work is imported, so the rail can say so. */
   const [biographyAvailable, setBiographyAvailable] = useState(false);
-  const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [activeCardId, setActiveCardIdState] = useState<string | null>(null);
+  // How many times a card has been made active, the one already active
+  // included: the card panel leaves its Quick tab for the cards on each
+  // (CardPanel's `cardShown`), which an unchanged id alone would not tell it.
+  const [cardShown, setCardShown] = useState(0);
+  const setActiveCardId = useCallback<Dispatch<SetStateAction<string | null>>>((next) => {
+    setActiveCardIdState(next);
+    setCardShown((count) => count + 1);
+  }, []);
   const [visibleBlock, setVisibleBlock] = useState<Block | null>(null);
   const [middleBlock, setMiddleBlock] = useState<Block | null>(null);
   const [whollyInView, setWhollyInView] = useState<{ first: number; last: number } | null>(null);
@@ -687,6 +704,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       sharh={sharh}
       editNote={editNote}
       quick={quickPanel}
+      cardShown={cardShown}
     />
   );
 

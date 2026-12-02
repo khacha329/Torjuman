@@ -56,6 +56,7 @@ export function CardPanel({
   onAddGlossaryTerm,
   onPickHadith,
   quick,
+  cardShown = 0,
 }: {
   /**
    * Translation cards and note cards together. The panel sorts, scopes and
@@ -97,6 +98,11 @@ export function CardPanel({
    * in Study (docs/plans/lecture-mode.md, D10).
    */
   quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
+  /**
+   * Counts each time a card is made active, the one already active included
+   * (ReaderScreen): the Quick tab is left for the cards on each.
+   */
+  cardShown?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
@@ -106,10 +112,12 @@ export function CardPanel({
   const [quickChosen, setQuickChosen] = useState(false);
   const showQuick = quickChosen && quick !== undefined;
   // A card made active — a translation just made or served, a marker or a
-  // popover's card — is shown: the panel leaves the Quick tab for the cards.
+  // popover's card, the one already active included — is shown: the panel
+  // leaves the Quick tab for the cards, and the effect below brings the card
+  // into view once the cards are rendered again.
   useEffect(() => {
-    if (activeCardId) setQuickChosen(false);
-  }, [activeCardId]);
+    if (cardShown > 0) setQuickChosen(false);
+  }, [cardShown]);
 
   const orderOf = useMemo(() => blockOrderIndex(blocks), [blocks]);
 
@@ -144,12 +152,14 @@ export function CardPanel({
     };
   }, [blocks, pageMeta]);
 
-  // Bring the focused card into view when the text pane selects it.
+  // Bring the focused card into view when the text pane selects it. Again
+  // when the Quick tab gives way to the cards: the card list was not rendered
+  // while it was open, so the first try found nothing to scroll.
   useEffect(() => {
     if (!activeCardId || !containerRef.current) return;
     const element = containerRef.current.querySelector(`[data-card-id="${activeCardId}"]`);
     element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [activeCardId, visibleCards.length]);
+  }, [activeCardId, visibleCards.length, showQuick, cardShown]);
 
   const anyExpanded = visibleCards.some((card) => !card.collapsed);
   const hiddenByScope = cards.length - visibleCards.length;
