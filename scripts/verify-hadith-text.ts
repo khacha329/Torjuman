@@ -33,6 +33,7 @@ import {
   type IndexableEntry,
   type TextMatchOptions,
   type TextMatchResult,
+  withoutVerseReferences,
 } from '../src/retrieval/hadithText';
 import {
   decodeIndex,
@@ -446,6 +447,29 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const takhrij = `${text(matnA.slice(0, 12))} رواه ${text(words(14))}`;
   const result = find([indexAlpha], takhrij);
   expect('a takhrīj tail: found on the stripped retry', chosenId(result) === 'alpha:11' && result.stripped, result);
+}
+{
+  // FOUND_ISSUES 126: a sharḥ prints «(سورة: رقم)» after a verse quoted
+  // inside the ḥadīth. Each reference here falls between every third word,
+  // so no four words of the matn stand together as printed; the pass with
+  // the references left out finds it. No word() call: the fixtures after
+  // this block keep their random words.
+  const quoted: string[] = [];
+  matnA.slice(0, 18).forEach((w, i) => {
+    quoted.push(w);
+    if (i % 3 === 2) quoted.push('(البقرة: ٢٥٥)');
+  });
+  const result = find([indexAlpha], text(quoted));
+  expect('126: a quotation broken by printed verse references is found with them left out', chosenId(result) === 'alpha:11' && !result.stripped, result);
+  const left = [
+    withoutVerseReferences('قوله (إِنِّي سَقِيمٌ) (الصافات: ٨٩) وقوله'),
+    withoutVerseReferences('(آل عمران:7) و(البخاري: ٣٣٥٨)'),
+  ];
+  expect(
+    '126: only a parenthesis of a name, a colon and up to three digits is left out',
+    JSON.stringify(left) === JSON.stringify(['قوله (إِنِّي سَقِيمٌ)   وقوله', '  و(البخاري: ٣٣٥٨)']),
+    left,
+  );
 }
 
 {

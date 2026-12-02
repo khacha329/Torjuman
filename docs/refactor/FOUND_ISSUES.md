@@ -4016,6 +4016,24 @@ when they found no candidate, finds that segment in Bukhārī (the file's
 card segments and none of the 4,668 searches of book 9260. Not committed:
 one segment, and a pass more for every quotation that finds nothing.
 
+**Fixed (fix batch 3, 2026-12-02).** The rule as measured, in `queryPasses`
+(`retrieval/hadithText.ts`, `withoutVerseReferences`): after the quotation
+as given and with its apparatus stripped, each of those again with every
+«(name: number)» of up to three digits left out, tried only when the passes
+before found no candidate. Reproduced first through the app's enrichment
+over the owner's card `card_mwjub20o0081n2` (the work backup's segments,
+the ten hadith-json files in memory): «No ḥadīth in the imported Ṣaḥīḥ
+al-Bukhārī matched this text». After: the words are found, in Bukhārī and
+Muslim, but the segment now reads «This text matches more than one ḥadīth
+(Ṣaḥīḥ al-Bukhārī; Ṣaḥīḥ Muslim), so none is shown», not «Part of a ḥadīth
+of Ṣaḥīḥ al-Bukhārī» as measured on 2026-11-28: 125's confidence rule,
+merged since, does not join the two collections' copies. No English either
+way; the note is now true. Of the comparison's 181 Gemini cards and the
+backup's 180 cards of 9260 replayed the same way, this segment is the only
+change. Of 9260's matn blocks, six print such a reference; each is found on
+the first pass, as before. Check H pins it (a quotation broken by a
+reference every three words; what is left out and what is kept).
+
 ## 127. Tirmidhī's file runs seventy ahead of the printed numbers, and a short quotation is looked for only ten either side (2026-11-28, measured)
 
 **Fixed by 135** (2026-11-30): Tirmidhī's window is the one measured below,

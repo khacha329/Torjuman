@@ -650,11 +650,41 @@ function postingsFor(
     .slice(0, MAX_CANDIDATES);
 }
 
-/** The query as segment mode tries it: as given, then with the apparatus stripped. */
-function queryPasses(text: string, mode: MatchMode): string[] {
-  if (mode === 'scan') return [text];
+/**
+ * A verse reference the commentator printed after a verse quoted inside the
+ * ḥadīth: a parenthesis holding a name, a colon and a number of up to three
+ * digits, «(الصافات: ٨٩)». The words are the book's, not the ḥadīth's.
+ */
+const VERSE_REFERENCE = /\(\s*[ء-يـً-ْٰٱ ]+\s*:\s*[0-9٠-٩]{1,3}\s*\)/g;
+
+/** `text` with every printed verse reference (`VERSE_REFERENCE`) left out. */
+export function withoutVerseReferences(text: string): string {
+  return text.replace(VERSE_REFERENCE, ' ');
+}
+
+/**
+ * The query as segment mode tries it: as given, then with the apparatus
+ * stripped, then each of those with the printed verse references left out
+ * (FOUND_ISSUES 126). Each reference is a name and a number among the
+ * ḥadīth's words, and the name breaks the four windows it falls in: one of
+ * the owner's segments, a ḥadīth quoting two verses each followed by its
+ * «(سورة: رقم)», was found nowhere for that alone. The last passes are tried
+ * only when the ones before found no candidate (`findHadithByText` stops at
+ * the first that does), so a quotation that is found as it is now is found
+ * the same way. Measured before it was applied (2026-11-28, a copy of `src`):
+ * that segment found, and no other of the 75 card segments or the 4,668
+ * searches of book 9260 changed.
+ */
+function queryPasses(text: string, mode: MatchMode): { text: string; stripped: boolean }[] {
+  if (mode === 'scan') return [{ text, stripped: false }];
+  const passes = [{ text, stripped: false }];
   const stripped = stripApparatus(text);
-  return stripped && stripped !== text ? [text, stripped] : [text];
+  if (stripped && stripped !== text) passes.push({ text: stripped, stripped: true });
+  for (const pass of [...passes]) {
+    const without = withoutVerseReferences(pass.text);
+    if (without !== pass.text) passes.push({ text: without, stripped: pass.stripped });
+  }
+  return passes;
 }
 
 /**
@@ -668,7 +698,7 @@ export function candidateNumbers(
 ): Map<string, number[]> {
   const out = new Map<string, number[]>();
   for (const pass of queryPasses(text, mode)) {
-    for (const posting of postingsFor(indexes, foldForMatch(pass).words)) {
+    for (const posting of postingsFor(indexes, foldForMatch(pass.text).words)) {
       const list = out.get(posting.collection) ?? [];
       if (!list.includes(posting.number)) list.push(posting.number);
       out.set(posting.collection, list);
@@ -939,9 +969,9 @@ export function findHadithByText(
   options: TextMatchOptions & { arabicOf: (collection: string, number: number) => string | undefined },
 ): TextMatchResult {
   const passes = queryPasses(text, options.mode);
-  for (let p = 0; p < passes.length; p++) {
-    const result = matchPass(indexes, passes[p], options);
-    if (result.candidates.length > 0) return { ...result, stripped: p > 0 };
+  for (const pass of passes) {
+    const result = matchPass(indexes, pass.text, options);
+    if (result.candidates.length > 0) return { ...result, stripped: pass.stripped };
   }
   return noMatch();
 }
