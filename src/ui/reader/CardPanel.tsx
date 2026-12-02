@@ -18,6 +18,7 @@ import {
 } from './cardLayout';
 import { useAnimatedList } from './useAnimatedList';
 import type { SessionStats } from './useTranslator';
+import { QuickList, type QuickListProps } from './QuickList';
 
 // The right-hand panel.
 //
@@ -54,6 +55,8 @@ export function CardPanel({
   onEditNote,
   onAddGlossaryTerm,
   onPickHadith,
+  quick,
+  cardShown = 0,
   onRetryExplanation,
   explanationStages,
 }: {
@@ -91,6 +94,17 @@ export function CardPanel({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
+  /**
+   * Lecture mode's quick translations, for the Quick tab. Absent where the
+   * tab is not offered: a shared chapter, and a book with no quick rows read
+   * in Study (docs/plans/lecture-mode.md, D10).
+   */
+  quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
+  /**
+   * Counts each time a card is made active, the one already active included
+   * (ReaderScreen): the Quick tab is left for the cards on each.
+   */
+  cardShown?: number;
   /** Run a failed explanation again (useExplanations `retry`). */
   onRetryExplanation?: (card: ExplanationCard) => void;
   /** What an explanation in progress is doing, by card id. */
@@ -98,6 +112,18 @@ export function CardPanel({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
+  // The Quick tab is a fourth button beside the scopes, not a scope: nothing
+  // is saved, so Study's panel scope is never changed by it (D10). Held here,
+  // and shown only while `quick` is offered.
+  const [quickChosen, setQuickChosen] = useState(false);
+  const showQuick = quickChosen && quick !== undefined;
+  // A card made active — a translation just made or served, a marker or a
+  // popover's card, the one already active included — is shown: the panel
+  // leaves the Quick tab for the cards, and the effect below brings the card
+  // into view once the cards are rendered again.
+  useEffect(() => {
+    if (cardShown > 0) setQuickChosen(false);
+  }, [cardShown]);
 
   const orderOf = useMemo(() => blockOrderIndex(blocks), [blocks]);
 
@@ -132,12 +158,14 @@ export function CardPanel({
     };
   }, [blocks, pageMeta]);
 
-  // Bring the focused card into view when the text pane selects it.
+  // Bring the focused card into view when the text pane selects it. Again
+  // when the Quick tab gives way to the cards: the card list was not rendered
+  // while it was open, so the first try found nothing to scroll.
   useEffect(() => {
     if (!activeCardId || !containerRef.current) return;
     const element = containerRef.current.querySelector(`[data-card-id="${activeCardId}"]`);
     element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [activeCardId, visibleCards.length]);
+  }, [activeCardId, visibleCards.length, showQuick, cardShown]);
 
   const anyExpanded = visibleCards.some((card) => !card.collapsed);
   const hiddenByScope = cards.length - visibleCards.length;
@@ -146,16 +174,22 @@ export function CardPanel({
     <div dir="ltr" className="ltr-isolate flex h-full flex-col">
       <PanelHeader
         scope={scope}
-        onScopeChange={onScopeChange}
+        onScopeChange={(next) => {
+          setQuickChosen(false);
+          onScopeChange(next);
+        }}
         filter={filter}
         onFilterChange={setFilter}
         total={cards.length}
         showing={visibleCards.length}
         anyExpanded={anyExpanded}
         onCollapseAll={onCollapseAll}
+        quickTab={quick ? { chosen: showQuick, count: quick.rows.length, onChoose: () => setQuickChosen(true) } : undefined}
       />
 
-      {entries.length === 0 ? (
+      {showQuick && quick ? (
+        <QuickList {...quick} blocks={blocks} citationFor={citationFor} />
+      ) : entries.length === 0 ? (
         // Quiet, not blank. Scrolling past a stretch with no cards is the
         // normal case in Visible, not an error state.
         <div className="flex flex-1 items-center justify-center p-6 text-center">
@@ -290,6 +324,7 @@ function PanelHeader({
   showing,
   anyExpanded,
   onCollapseAll,
+  quickTab,
 }: {
   scope: PanelScope;
   onScopeChange: (scope: PanelScope) => void;
@@ -299,7 +334,10 @@ function PanelHeader({
   showing: number;
   anyExpanded: boolean;
   onCollapseAll: (collapsed: boolean) => void;
+  /** The Quick tab, where it is offered. While it is chosen no scope is. */
+  quickTab?: { chosen: boolean; count: number; onChoose: () => void };
 }) {
+  const quickChosen = quickTab?.chosen === true;
   const tabs: [PanelScope, string, string][] = [
     ['visible', 'Visible', 'Cards anchored to what is on screen, following the reader as it scrolls'],
     ['section', 'Section', 'Every card in the chapter or bāb you are reading'],
@@ -315,21 +353,37 @@ function PanelHeader({
               key={id}
               onClick={() => onScopeChange(id)}
               title={hint}
-              aria-pressed={scope === id}
+              aria-pressed={scope === id && !quickChosen}
               className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
-                scope === id ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+                scope === id && !quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
               }`}
             >
               {label}
             </button>
           ))}
+          {quickTab && (
+            <button
+              onClick={quickTab.onChoose}
+              title="Lecture mode's quick translations in this book, to keep as cards"
+              aria-pressed={quickChosen}
+              className={`border-l border-rule px-2 py-1 ${
+                quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+              }`}
+            >
+              Quick
+            </button>
+          )}
         </div>
 
         <span className="text-[11px] text-muted">
-          {scope === 'all' ? `${showing} of ${total}` : `${showing} here`}
+          {quickChosen && quickTab
+            ? `${quickTab.count} quick`
+            : scope === 'all'
+              ? `${showing} of ${total}`
+              : `${showing} here`}
         </span>
 
-        {total > 0 && (
+        {total > 0 && !quickChosen && (
           <button
             onClick={() => onCollapseAll(anyExpanded)}
             className="ml-auto rounded px-2 py-1 text-[11px] text-muted hover:bg-rule"
@@ -339,7 +393,7 @@ function PanelHeader({
         )}
       </div>
 
-      {scope === 'all' && total > 0 && (
+      {scope === 'all' && total > 0 && !quickChosen && (
         <input
           value={filter}
           onChange={(event) => onFilterChange(event.target.value)}

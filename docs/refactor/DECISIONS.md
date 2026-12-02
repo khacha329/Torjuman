@@ -1096,3 +1096,102 @@ Found and decided by the implementing session, so the owner can object:
    depends on the folder it runs in.
 7. **`check.ps1` fails two checks on production and staging alike**
    (FOUND_ISSUES 153); the routes themselves answered in the smoke test.
+
+## Decided for Lecture mode, 2026-12-01 to 2026-12-02 — awaiting the owner's word
+
+The owner's request of 2026-12-01 (docs/plans/lecture-mode.md, Goal) asked for
+the feature and said to merge it to main when green. Where it left a choice,
+the session that built it chose as below, **on the owner's behalf, so the
+owner can object**; each can be reversed in its own change. D-numbers are the
+plan's Design decisions, Q-numbers its questions.
+
+- **D1 / Q1. A quick translation is the card's cloud pipeline, not
+  `segmentSelection`.** The spec said "segmentSelection cuts scripture before
+  translation"; in the code only the on-device path calls it. A cloud card
+  sends the passage whole and cuts scripture after the answer, in
+  `enrichSegments`: verses and ḥadīth replaced by their verified text or
+  "translation unavailable", the model's wording of scripture woven into
+  prose kept and marked (FOUND_ISSUES 133). Quick translations do exactly
+  that (`translateOnCloud`), so they follow the same rule as a card.
+  *Alternative*: pre-cut with `segmentSelection` and send only the prose — a
+  pipeline no card uses, on the parked on-device path.
+- **D2.** Quick translations are `TranslationCard`-shaped rows in their own
+  store, keyed by `cacheKeyFor` unchanged with the quick provider and model;
+  the active profile's prompt and glossary. *Alternative*: a seeded Lecture
+  profile.
+- **D3.** Study / Lecture is kept per book on this device in localStorage, in
+  the whole-tablet transfer, not in the work backup. *Alternative*: a field on
+  the `positions` row. (FOUND_ISSUES 156 is its one edge.)
+- **D4.** Which paragraphs are open is kept in memory only: after a reload
+  every paragraph is closed and rows are their estimated height (trap 7).
+- **D5.** A tap waits 300 ms, so a double-tap never opens and closes a
+  paragraph; entity taps go through the same wait in Lecture. The delay's feel
+  is the owner's to judge on the tablet.
+- **D6.** Selection is off by CSS in Lecture (the quick translation too), and
+  double-tap finds its word by measuring the text under the finger
+  (`wordAtPoint`, rect walk only, nearest line within half a line).
+- **D7.** Translate ahead starts from the last paragraph tapped open, one
+  request ahead at a time, within the table-of-contents node (or up to the
+  next heading). A paragraph tapped while its own request ahead is loading
+  stops that run, so the paragraphs after it wait for their own tap.
+  *Alternative*: start a run when that loading row completes.
+- **D8.** A card of the same paragraph on the same model is shown in place of
+  a quick translation, never copied.
+- **D9.** Keep as card copies the row; the quick row stays.
+- **D10.** The Quick tab is a fourth button, not a saved panel scope; offered
+  in Lecture and in Study where the book has quick rows; never in a shared
+  chapter. A card made active leaves it — also the card already active,
+  which in Study now scrolls the panel to that card again.
+- **D11.** Quick and vowelling requests count in the same session line (which
+  says "translations" for requests: a vowelling is counted as one).
+- **D12.** Machine vowelling is all or nothing per paragraph, stored on the
+  quick row only when accepted; a discarded one is kept in memory with its
+  reason and asked again after a reload.
+- **D13.** Both settings in Settings → Reading; Machine vowelling inside
+  Experimental features.
+- **D14.** The `quickTranslations` store, DB version 14: per book, kept when a
+  book is replaced, in the work backup and the whole-tablet transfer, never in
+  a shared chapter; not counted in "Restored N card(s)".
+- **D15.** No Gemini key: Lecture mode says so and asks nothing; it never
+  falls to the profile's provider.
+- **Q2.** The Quick tab has Delete (one tap, as a card's).
+- **Q3.** Requests ahead use the same fallback chain as a tap, the
+  cross-provider switch included, so a busy Gemini can hand one to Claude
+  Haiku (paid) when that switch is on.
+- **Q4.** Machine vowelling must keep every haraka the paragraph already has.
+- **As built: the inline view leaves out a prose segment's Arabic** (it is the
+  paragraph above); a verse, ḥadīth or poetry segment keeps its words.
+- **As built: a paragraph that is entirely a verse** is tapped for its sheet
+  (the tap lands on the verse), not for a quick translation.
+- **As built: what machine vowelling may add.** Only the harakāt — tanwīn,
+  fatḥa, ḍamma, kasra, shadda, sukūn — **and the dagger alif (U+0670)**, which
+  vowelled print writes in هٰذا and ذٰلك. Every other mark (honorific signs,
+  pause marks, ۞, a combining hamza NFC does not compose) counts as a letter
+  and fails the check, and so does a letter given two vowels by the model.
+  *Say if the dagger alif should be refused too.*
+- **As built: what machine vowelling leaves as printed.** Besides the marked
+  verses and ḥadīth (entity ranges), the book's own printed verse text and
+  quoted prophetic speech (block spans `quran` and `quote`), so a quoted lemma
+  in ((…)) is left unvowelled too. Nothing is vowelled before the book's
+  entities have loaded.
+- **For item 98's container `--write-manifest`.** This branch re-recorded
+  only `.html` lines on the owner's PC, so these PNG lines are out of date or
+  missing and need the container run as well: settings--reading,
+  settings-tab-reading, settings-proxy-tab-reading (the Reading section's two
+  new controls); settings--experimental-features, settings-tab-about,
+  settings-proxy-tab-about (the list's new line); reader-header, reader-page,
+  reader-page-cards (the Study / Lecture switch); and the new reader-lecture,
+  reader-lecture-vowelled and reader-quick-tab — each at 960x600 and 600x960.
+- **Where each check the owner asked for lives.** The per-book toggle, the
+  translate-ahead limits, Keep as card and the tashkīl letter check (accept,
+  reject, skip-scripture) are V sections in `scripts/verify-parsers.ts`. The
+  scripture cut in quick translations is check P (`lecture-scripture`,
+  `lecture-scripture-verse`: it needs the reader and enrichment, not a pure
+  function), and the quick cache's backup round-trip is check D (the work
+  backup's export and `import-fresh`, and `import-without-quickTranslations`).
+  P and D also cover the rest of what V cannot: translate ahead's stops, the
+  Quick tab, machine vowelling through the reader.
+- **What changed in Study.** The header's switch; the Quick tab where the book
+  has quick translations; and the card panel scrolling again to a card made
+  active that already was. Nothing else Study does changed (checks R, S, U, P
+  on Study's paths unchanged).

@@ -2382,6 +2382,33 @@ await scenario('excerpt.gemini.safety', [excerptGemini('', 'SAFETY')], excerpt('
 await scenario('excerpt.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], excerpt('gemini'));
 await scenario('excerpt.gemini.not-json', [{ status: 200, headers: { 'content-type': 'text/html' }, body: '<html>login</html>' }], excerpt('gemini'));
 
+// ------------------------------------- Lecture mode's machine vowelling (tashkīl)
+//
+// translation/tashkil.ts's one call: a non-streamed generateContent with a
+// JSON-list schema, through gemini.ts's POST. Last among the call sites, so
+// every scenario above records what it did before (docs/plans/lecture-mode.md,
+// step 8).
+
+const { requestTashkil } = await import('../src/translation/tashkil');
+const tashkil = () => requestTashkil({ apiKey: GEMINI_KEY, texts: ['قال تعالى:', 'ثم بين المعنى'] });
+const tashkilReply = (text: string, finishReason = 'STOP'): Canned => ({
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason }],
+    usageMetadata: { promptTokenCount: 180, candidatesTokenCount: 30, totalTokenCount: 210 },
+  }),
+});
+await scenario('tashkil.gemini.success', [tashkilReply('["قَالَ تَعَالَى:","ثُمَّ بَيَّنَ المَعْنَى"]')], tashkil);
+await scenario('tashkil.gemini.recitation', [tashkilReply('', 'RECITATION')], tashkil);
+await scenario('tashkil.gemini.max-tokens', [tashkilReply('["قَالَ', 'MAX_TOKENS')], tashkil);
+await scenario('tashkil.gemini.not-a-list', [tashkilReply('{"pieces":1}')], tashkil);
+await scenario('tashkil.gemini.400-key', [geminiError(400, 'API key not valid. Please pass a valid API key.', 'INVALID_ARGUMENT')], tashkil);
+await scenario('tashkil.gemini.403', [geminiError(403, 'Permission denied.', 'PERMISSION_DENIED')], tashkil);
+await scenario('tashkil.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], tashkil);
+await scenario('tashkil.gemini.503', [geminiError(503, 'The model is overloaded. Please try again later.', 'UNAVAILABLE')], tashkil);
+await scenario('tashkil.gemini.fetch-throws', [CONNECTION_FAILURE], tashkil);
+
 // --------------------------------------------------------- pure values
 
 // Every model ID models.ts names, in a fixed order, plus one it does not.

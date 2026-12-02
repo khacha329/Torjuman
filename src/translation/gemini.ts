@@ -2,16 +2,17 @@ import { GEMINI_BASE, GEMINI_MODELS, SUPERSEDED_GEMINI_MODELS } from './models';
 import { retryAfterSeconds } from './retryAfter';
 import { TranslationError } from './TranslationProvider';
 
-// What both Gemini model calls share: a model method's URL, a JSON POST with
+// What the Gemini model calls share: a model method's URL, a JSON POST with
 // the key in its header, the reading of a 429's retry-after, and the mapping
-// of an error response. Translation (providers/GeminiProvider.ts) and QUL
-// compile (qul/compile.ts) keep their own parsing and their own retry policy:
-// translation retries a 429 up to MAX_RETRIES, compile does not retry. Until
+// of an error response. Translation (providers/GeminiProvider.ts), QUL
+// compile (qul/compile.ts) and Lecture mode's machine vowelling
+// (translation/tashkil.ts) keep their own parsing and their own retry policy:
+// translation retries a 429 up to MAX_RETRIES, compile and vowelling do not. Until
 // FOUND_ISSUES 11 compile also had its own status checks and never read the
 // error body, so a bad key, which Gemini reports as a 400, came out as `api`.
 // The provider's key check is a GET and stays its own.
 // Restructure Phase 3 step 3i gave it one home; check Q
-// (scripts/verify-requests.ts) shows both send what they sent before.
+// (scripts/verify-requests.ts) records what each of the three sends.
 
 /** `${GEMINI_BASE}/models/<model>:<method>`, the model name URL-encoded. */
 export function geminiModelUrl(model: string, method: string): string {

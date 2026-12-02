@@ -14017,6 +14017,296 @@
       }
     },
     {
+      "id": "tashkil.gemini.success",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "texts": [
+            "قَالَ تَعَالَى:",
+            "ثُمَّ بَيَّنَ المَعْنَى"
+          ],
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          },
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.recitation",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "stopped",
+          "message": "Gemini stopped because the reply reproduced a known text too closely (RECITATION). Classical books trigger this.",
+          "retryAfterSeconds": null,
+          "raw": null,
+          "stopReason": "RECITATION",
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.max-tokens",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "truncated",
+          "message": "Gemini stopped at its token limit (MAX_TOKENS).",
+          "retryAfterSeconds": null,
+          "raw": null,
+          "stopReason": "MAX_TOKENS",
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.not-a-list",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "parse",
+          "message": "Gemini’s reply is not the list of pieces asked for.",
+          "retryAfterSeconds": null,
+          "raw": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.400-key",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "auth",
+          "message": "Your Gemini API key was rejected. Check it in Settings — this is a key problem, not a rate limit.",
+          "retryAfterSeconds": null,
+          "raw": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.403",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "auth",
+          "message": "Your Gemini API key was rejected. Check it in Settings — this is a key problem, not a rate limit.",
+          "retryAfterSeconds": null,
+          "raw": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.429",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "rate-limit",
+          "message": "Gemini is rate-limiting requests.",
+          "retryAfterSeconds": null,
+          "raw": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.503",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "api",
+          "message": "Gemini Flash Lite 3.5 is busy (HTTP 503): The model is overloaded. Please try again later.",
+          "retryAfterSeconds": null,
+          "raw": null,
+          "condition": "overloaded"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "tashkil.gemini.fetch-throws",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال تعالى:\\\",\\\"ثم بين المعنى\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "TranslationError",
+          "name": "TranslationError",
+          "kind": "network",
+          "message": "Could not reach the Gemini API.",
+          "retryAfterSeconds": null,
+          "raw": null
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
       "id": "values.glossaryHashOf",
       "values": {
         "twoEntries": "4cdcdc5d58dae38b",

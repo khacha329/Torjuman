@@ -135,8 +135,9 @@ src/
   retrieval/           quran.com, sunnah.com, dorar.net, sharḥ, enrichment
   qul/                 Qurʾān Universal Library resources (seed, read, compile)
   translation/         provider contract, models, profiles, prompt, schema,
-                       parsing, Explain, gloss; anthropic (the one SDK
-                       client, error mappings), gemini (the one POST)
+                       parsing, Explain, gloss, tashkil (Lecture mode's machine
+                       vowelling); anthropic (the one SDK client, error
+                       mappings), gemini (the one POST)
     providers/         AnthropicProvider, GeminiProvider, the registry
     offline/           on-device model (transformers.js)
   library/             per-book transfer, whole-tablet transfer, relay, share target,
@@ -154,7 +155,10 @@ src/
                        BlockList with BlockRow and blockLayout (TYPE_CHROME,
                        settleOn); EntitySheet dispatching to QuranSheet
                        (with CompileTab) and HadithSheet; useTranslator with
-                       translationSteps
+                       translationSteps and cloudTranslation (translateOnCloud,
+                       shared with Lecture mode); Lecture mode: readingMode,
+                       lectureTap, useQuickTranslations, translateAhead,
+                       QuickTranslationView, QuickList
     settings/          SettingsScreen (the list), one file per section
     kit/               shared pieces: Button, Field, TopBar, Spinner, …,
                        ProgressBar, SettingsSection — import the directory

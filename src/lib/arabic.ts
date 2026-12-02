@@ -243,6 +243,62 @@ export function vocalisation(text: string): number {
   return (text.match(/[\u064B-\u0652]/g)?.length ?? 0) / letters;
 }
 
+/**
+ * The harakāt, and only them: tanwīn (U+064B–U+064D), fatḥa, ḍamma, kasra
+ * (U+064E–U+0650), shadda (U+0651), sukūn (U+0652), and the dagger alif
+ * (U+0670), which vowelled print writes in هٰذا and ذٰلك. What Lecture mode's
+ * machine vowelling may add. Narrower than DIACRITICS on purpose (the step 8
+ * review): that class also holds the honorific signs (ؑ ؓ), the Qurʾānic
+ * pause marks and ۞ ۩, the small wāw and yāʾ, and the combining hamza and
+ * madda, and a vowelling that adds any of those has written something.
+ */
+const HARAKAT = /[\u064B-\u0652\u0670]/g;
+/** One haraka (no `g` flag), for testing a single character. */
+const HARAKA = /[\u064B-\u0652\u0670]/;
+/** The short vowels and sukūn: a letter carries one of them at most. */
+const VOWEL = /[\u064B-\u0650\u0652]/;
+
+/**
+ * A text's letters with its harakāt taken away, for Lecture mode's machine
+ * vowelling check (translation/tashkil.ts): Unicode NFC first, so a hamza or
+ * madda written as a combining mark becomes the letter it composes (ا +
+ * U+0654 is أ; where nothing composes, as on ى, the mark stays and counts as
+ * a letter); then HARAKAT removed, and only those; then each run of
+ * whitespace made one space. Nothing else is folded — unlike `normalize`,
+ * tatweel, hamza seats, alif forms, alif maqṣūra and tāʾ marbūṭa stay as
+ * written, and every mark that is not a haraka is compared as a letter,
+ * because a vowelling that changes or adds any of them has changed the text,
+ * not vowelled it.
+ */
+export function withoutHarakat(text: string): string {
+  return text.normalize('NFC').replace(HARAKAT, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * A text as its letters, each with the harakāt written on it: NFC, whitespace
+ * runs as one space, each character that is not a haraka a unit and the
+ * harakāt after it its marks (a haraka with no letter before it is dropped, as
+ * `withoutHarakat` drops it, so the two count the same letters). What machine
+ * vowelling's second check compares: the marks the paragraph already has.
+ */
+export function harakatByLetter(text: string): { letter: string; marks: string }[] {
+  const units: { letter: string; marks: string }[] = [];
+  for (const char of text.normalize('NFC').replace(/\s+/g, ' ').trim()) {
+    const last = units[units.length - 1];
+    if (HARAKA.test(char)) {
+      if (last) last.marks += char;
+    } else {
+      units.push({ letter: char, marks: '' });
+    }
+  }
+  return units;
+}
+
+/** How many short vowels or sukūns a letter's marks hold: more than one is two readings at once. */
+export function vowelsIn(marks: string): number {
+  return [...marks].filter((mark) => VOWEL.test(mark)).length;
+}
+
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 
 /** "٦٨١" → 681. Returns null if the string holds no digits. */

@@ -926,8 +926,14 @@ async function readMarkUnderSheet(page) {
   );
 }
 
-/** Double-tap a word: the dictionary sheet opens and the selection is gone. */
-async function doubleTap(page) {
+/**
+ * Double-tap a word: the dictionary sheet opens and the selection is gone.
+ * With `exact`, also that it opened on the tapped word: its root ع م ل, the
+ * dictionary's one entry, matched directly, not by the full-text fallback.
+ * Lecture mode asks this, since there the word comes from the tap's position
+ * (`wordAtPoint`), not from a native selection (the step 4 review).
+ */
+async function doubleTap(page, { exact = false } = {}) {
   const point = await page.evaluate(({ id, word }) => {
     const element = document.querySelector(`[data-block-id="${id}"]`);
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -948,12 +954,187 @@ async function doubleTap(page) {
   const opened = await sheet.waitFor({ timeout: 5000 }).then(() => true, () => false);
   const heading = opened ? (await sheet.locator('[lang="ar"]').first().innerText()).trim() : null;
   check('double-tap on a word opens the dictionary sheet', opened, `heading ${JSON.stringify(heading)}`);
+  if (exact) {
+    const viaFullText = opened && (await sheet.getByText('No root matched directly').count()) > 0;
+    check('  on the tapped word: its root, matched directly', heading === 'ع م ل' && !viaFullText, `heading ${JSON.stringify(heading)}, full-text ${viaFullText}`);
+  }
   await settle(page, 300);
   const selection = await page.evaluate(() => ({
     collapsed: window.getSelection()?.isCollapsed ?? true,
     rail: document.querySelector('[role="toolbar"]') !== null,
   }));
   check('  and leaves no selection behind (no rail)', selection.collapsed && !selection.rail, JSON.stringify(selection));
+}
+
+/**
+ * Lecture mode's gestures (docs/plans/lecture-mode.md, step 4): the header's
+ * switch is remembered for this book across a reload; the margin is not a
+ * control; a drag over the text and a triple-click leave nothing selected and
+ * no rail; double-tap still opens the dictionary, found from the tap's
+ * position; and Study brings the margin back and forgets the entry.
+ */
+async function lectureGestures(page) {
+  const key = `shamela-reader.reading-mode.${BOOK}`;
+  const lectureButton = page.getByRole('button', { name: 'Lecture', exact: true });
+  const studyButton = page.getByRole('button', { name: 'Study', exact: true });
+  const marginTargets = () => page.locator('[aria-label="Tap to mark this passage skip"]').count();
+  const studyMargins = await marginTargets();
+  // Aimed at the paragraph's own fourth character, measured, so the clicks
+  // below land on text at either size.
+  const onText = await page.evaluate((id) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    walker.nextNode();
+    const range = document.createRange();
+    range.setStart(walker.currentNode, 3);
+    range.setEnd(walker.currentNode, 4);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }, blockId(0));
+  // The control is the mechanism itself, the paragraph's computed
+  // user-select, text in Study and none in Lecture: an emulated triple-click
+  // selected the paragraph in Study at 960×600 and selected nothing at
+  // 600×960, so it cannot show that Lecture is what stops it.
+  const userSelect = () =>
+    page.evaluate((id) => getComputedStyle(document.querySelector(`[data-block-id="${id}"]`)).userSelect, blockId(0));
+  const studySelect = await userSelect();
+  await lectureButton.tap();
+  const lectureSelect = await userSelect();
+  const stored = await page.evaluate((name) => localStorage.getItem(name), key);
+  check(
+    'Lecture mode: the switch is on and remembered for this book, and the margin is no longer a control',
+    (await lectureButton.getAttribute('aria-pressed')) === 'true' && stored === 'lecture' && studyMargins > 0 && (await marginTargets()) === 0,
+    `stored ${JSON.stringify(stored)}, margin targets ${studyMargins} → ${await marginTargets()}`,
+  );
+
+  const box = await page.locator(`[data-block-id="${blockId(0)}"]`).boundingBox();
+  await page.mouse.move(box.x + box.width - 10, box.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + box.height - 12, { steps: 8 });
+  await page.mouse.up();
+  await page.mouse.click(onText.x, onText.y, { clickCount: 3 });
+  await settle(page, 400);
+  const left = await page.evaluate(() => ({
+    collapsed: window.getSelection()?.isCollapsed ?? true,
+    rail: document.querySelector('[role="toolbar"]') !== null,
+  }));
+  check(
+    '  the text cannot be selected (user-select text → none); a drag and a triple-click select nothing, and no rail appears',
+    studySelect === 'text' && lectureSelect === 'none' && left.collapsed && !left.rail,
+    `${JSON.stringify(left)}, user-select ${studySelect} → ${lectureSelect}`,
+  );
+
+  // The triple-click above is a double-tap and then a tap, and that tap has
+  // opened block 0, which with no key here put up the notice. Dismissed, so
+  // what follows sees only the double-tap.
+  await settle(page, 500);
+  const dismiss = page.getByRole('button', { name: 'Dismiss' });
+  if (await dismiss.count()) await dismiss.first().click();
+  await doubleTap(page, { exact: true });
+  await page.keyboard.press('Escape');
+  // The double-tap's two clicks must not also open (and close) the
+  // paragraph's quick translation: with no key here, opening it would put up
+  // the "translates on Gemini" notice (lectureTap.ts).
+  await settle(page, 500);
+  const opened = await page.evaluate(() => ({
+    inline: document.querySelectorAll('[data-quick-translation]').length,
+    notice: document.body.innerText.includes('Lecture mode translates on Gemini'),
+  }));
+  check('  and the double-tap neither opened the paragraph nor asked for a translation', opened.inline === 0 && !opened.notice, JSON.stringify(opened));
+
+  await page.reload();
+  await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+  await settle(page);
+  check(
+    '  after a reload the book is still in Lecture mode',
+    (await page.getByRole('button', { name: 'Lecture', exact: true }).getAttribute('aria-pressed')) === 'true' && (await marginTargets()) === 0,
+  );
+
+  await page.getByRole('button', { name: 'Study', exact: true }).tap();
+  const after = await page.evaluate((name) => localStorage.getItem(name), key);
+  check(
+    '  Study again: the margin is a control again and the entry is gone',
+    // Counted as present, not equal to before: after the reload a different
+    // number of rows is mounted (205 and 206 in portrait).
+    (await studyButton.getAttribute('aria-pressed')) === 'true' && after === null && (await marginTargets()) > 0,
+    `stored ${JSON.stringify(after)}, margin targets ${await marginTargets()}`,
+  );
+}
+
+/** The paragraph Lecture mode's inline scenario opens. */
+const QUICK_BLOCK = 2;
+/** Long, so the open translation makes its row much taller (synthetic). */
+const QUICK_ENGLISH = `Paragraph ${QUICK_BLOCK} in quick translation: ${'a synthetic sentence written for check R, not from a real book. '.repeat(8)}`;
+
+/**
+ * Lecture mode's inline quick translation and the virtualizer (trap 7; the
+ * plan's step 5). A Gemini key and Lecture are set, and Gemini's host is
+ * answered with one canned translation. A tap on a paragraph opens it under
+ * the paragraph after the tap's wait; its row is measured again (taller by
+ * the translation, the rows below moved, still edge to edge); a jump to a
+ * page far below lands on its block, and back at the top the paragraph is
+ * still open, its row still edge to edge with the next.
+ */
+async function lectureInline(page) {
+  await page.route('https://generativelanguage.googleapis.com/**', (route) => {
+    const text = JSON.stringify([{ type: 'prose', arabic: textOf(QUICK_BLOCK), english: QUICK_ENGLISH }]);
+    const payload = { candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 200, totalTokenCount: 800 } };
+    return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(payload)}\r\n\r\n` });
+  });
+  await page.evaluate((book) => {
+    localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-r-check-not-a-real-key');
+    localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'lecture');
+  }, BOOK);
+  await page.reload();
+  await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+  await settle(page);
+
+  const rowHeight = () => page.locator(`[data-index="${QUICK_BLOCK}"]`).evaluate((element) => element.getBoundingClientRect().height);
+  const before = await rowHeight();
+  const point = await page.evaluate((id) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    walker.nextNode();
+    const range = document.createRange();
+    range.setStart(walker.currentNode, 3);
+    range.setEnd(walker.currentNode, 4);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }, blockId(QUICK_BLOCK));
+  await page.touchscreen.tap(point.x, point.y);
+  const under = page.locator(`[data-quick-translation="${blockId(QUICK_BLOCK)}"]`);
+  const shown = await under.getByText('a synthetic sentence written for check R').first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  await settle(page, 600);
+  const after = await rowHeight();
+  const inline = shown ? await under.evaluate((element) => element.getBoundingClientRect().height) : 0;
+  check(
+    'Lecture mode: a tapped paragraph shows its quick translation under it, and its row is measured again',
+    shown && after - before > 100 && Math.abs(after - before - inline) < 40,
+    `row ${Math.round(before)} → ${Math.round(after)} px, the translation ${Math.round(inline)} px`,
+  );
+  const joined = await contiguity(page);
+  check('  the rows on screen still sit edge to edge', joined.worst <= 1.5, JSON.stringify(joined));
+
+  await jumpToPrinted(page, 20);
+  // Measured as the app counts the block at the top (BlockList: a block
+  // showing less than 2 px below the header is not on screen), not with
+  // topBlock's exact edge: the open translation's row is 694.375 px high, and
+  // the landing came out 0.16 px below the header in landscape and 0.38 px
+  // above it in portrait, so topBlock named the block before in one of them.
+  const edge = await page.evaluate((id) => {
+    const row = document.querySelector(`[data-block-id="${id}"]`)?.parentElement?.parentElement;
+    return row ? row.getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom : null;
+  }, blockId(firstBlockOfPage(20)));
+  check('  a jump to a page far below lands on its block, at the header', edge !== null && Math.abs(edge) < 2, `block ${firstBlockOfPage(20)}'s row ${edge === null ? 'not mounted' : `${edge.toFixed(2)} px from the header`}`);
+
+  await jumpToPrinted(page, 1);
+  const still = await under.count();
+  const joinedAgain = await contiguity(page);
+  check(
+    '  and back at the top the paragraph is still open, the rows edge to edge',
+    still === 1 && joinedAgain.worst <= 1.5,
+    `open ${still}, ${JSON.stringify(joinedAgain)}`,
+  );
 }
 
 /** The block whose margin is long-pressed to open the margin menu. */
@@ -1088,6 +1269,8 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'read marks near the ends of the book count as reached', readMarkEdges);
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_LANDSCAPE));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
+  await scenario(browser, base, profile, 'Lecture mode: no selection, no marking, double-tap still looks up', lectureGestures);
+  await scenario(browser, base, profile, 'Lecture mode: an open quick translation is measured, and jumps still land', lectureInline);
 
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
@@ -1953,6 +2136,8 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'a read mark under the open cards sheet is not on screen', readMarkUnderSheet);
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_PORTRAIT));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
+  await scenario(browser, base, profile, 'Lecture mode: no selection, no marking, double-tap still looks up', lectureGestures);
+  await scenario(browser, base, profile, 'Lecture mode: an open quick translation is measured, and jumps still land', lectureInline);
 }
 
 const ONLY = process.env.VERIFY_ONLY ?? '';

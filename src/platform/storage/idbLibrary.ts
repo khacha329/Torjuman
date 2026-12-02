@@ -105,6 +105,7 @@ const BOOK_WORK_STORES = [
   'explanationCards',
   'sharhCards',
   'hadithConfirmations',
+  'quickTranslations',
 ] as const;
 
 true satisfies SameUnion<

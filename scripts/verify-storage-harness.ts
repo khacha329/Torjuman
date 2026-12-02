@@ -146,6 +146,20 @@ function card(id: string, bookId: string, cacheKey: string, createdAt = T0): Row
   };
 }
 
+/**
+ * A Lecture mode quick translation (version 14): a translation card's row,
+ * anchored on a whole block as a paragraph tap anchors it, in its own store.
+ * `extra` adds a vowelling, or makes the row failed or partial.
+ */
+function quick(id: string, bookId: string, cacheKey: string, createdAt = T0, extra: Row = {}): Row {
+  return {
+    ...card(id, bookId, cacheKey, createdAt),
+    startBlockId: `${bookId}:p1:1`, endBlockId: `${bookId}:p1:1`, endOffset: 12,
+    sourceText: 'نص فقرة كاملة', model: 'synthetic-quick-model',
+    ...extra,
+  };
+}
+
 function mark(id: string, bookId: string, startBlockId = `${bookId}:p1:0`): Row {
   return {
     id, bookId, startBlockId, startOffset: 0, endBlockId: startBlockId, endOffset: 4,
@@ -210,7 +224,7 @@ const SETTINGS: Row = {
 };
 
 /**
- * One or two rows in each of the 27 stores — every store the whole-tablet
+ * One or two rows in each of the 28 stores — every store the whole-tablet
  * transfer moves, the backup reads, or an upgrade must keep. Keys are chosen
  * so key order differs from insertion order in the stores whose order a
  * method sorts.
@@ -293,6 +307,14 @@ export function syntheticRows(): Rows {
     hadithConfirmations: [
       confirmation(B, `${B}:p1:0`, 'ترجمه رجل', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 412),
       confirmation(A, `${A}:p1:1`, 'الطهاره شرط الصلاه', 'Riyāḍ aṣ-Ṣāliḥīn 580'),
+    ],
+    // Version 14. A quick translation in each book; A's carries an accepted
+    // machine vowelling, the field a card never has.
+    quickTranslations: [
+      quick('quick-a1', A, 'quick-cache-a1', T0, {
+        vowelling: { text: 'الطَّهَارَةُ شَرْطُ الصَّلَاةِ', model: 'synthetic-vowelling-model', createdAt: T0 + 3 },
+      }),
+      quick('quick-b1', B, 'quick-cache-b1'),
     ],
   };
 }
@@ -425,7 +447,7 @@ const ALL_STORES = Object.keys(syntheticRows());
 /** The stores a work backup carries (exportWork's fields, settings included). */
 const WORK_STORES = ['cards', 'explanationCards', 'sharhCards', 'marks', 'glossary', 'profiles', 'positions',
   'wordGlosses', 'quranVerses', 'hadiths', 'shareRecords', 'qulCompilations', 'bookPlacements', 'libraryFolders',
-  'hadithConfirmations', 'settings'];
+  'hadithConfirmations', 'quickTranslations', 'settings'];
 
 const phases: Record<string, Phase> = {
   // -------------------------------------------------- schema and upgrades
@@ -562,6 +584,10 @@ const phases: Record<string, Phase> = {
       ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
       ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
       ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
+      ['putQuickTranslation', 'putQuickTranslation', () => s.putQuickTranslation(r('quickTranslations'))],
+      ['listQuickTranslations', 'listQuickTranslations', () => s.listQuickTranslations(A)],
+      ['getQuickTranslationByCacheKey', 'getQuickTranslationByCacheKey', () => s.getQuickTranslationByCacheKey('quick-cache-a1')],
+      ['deleteQuickTranslation', 'deleteQuickTranslation', () => s.deleteQuickTranslation('quick-a1')],
       ['exportWork', 'exportWork', () => s.exportWork()],
       ['importWork', 'importWork', () => s.importWork({ cards: [] } as never)],
       ['schemaVersion', 'schemaVersion', () => s.schemaVersion],
@@ -966,6 +992,68 @@ const phases: Record<string, Phase> = {
     return record.result();
   },
 
+  /**
+   * Lecture mode's quick translations (version 14): rows put and read by book
+   * through the index; the cache lookup under the same rule as cards' — a
+   * failed row and a partial one under the key are never served, and of two
+   * finished rows the newer is, whatever their id order; a key held only by a
+   * card is a miss here, and a quick row is never served as a card (the two
+   * stores are apart); a delete, a missing id's delete resolving, and the rows
+   * `deleteBook` takes with its book, the other book's kept.
+   */
+  async 'family-quick-translations'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    await record.step('listQuickTranslations A (empty)', () => s.listQuickTranslations(A));
+    await record.step('putQuickTranslation a1 (with a vowelling)', () =>
+      s.putQuickTranslation(syntheticRows().quickTranslations[0] as never));
+    await record.step('putQuickTranslation a2', () => s.putQuickTranslation(quick('quick-a2', A, 'quick-cache-a2') as never));
+    await record.step('putQuickTranslation b1', () => s.putQuickTranslation(quick('quick-b1', B, 'quick-cache-b1') as never));
+    await record.step('listQuickTranslations A (key order)', () => s.listQuickTranslations(A));
+    await record.step('getQuickTranslationByCacheKey quick-cache-a1 (the vowelling kept)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-a1'));
+    await record.step('getQuickTranslationByCacheKey missing', () => s.getQuickTranslationByCacheKey('nope'));
+    // Under one key: a failed row and a partial one, each newer than the
+    // finished rows, neither served; two finished rows, the older with the
+    // lower id, which the index gives back first and which once won
+    // (FOUND_ISSUES 65), the newer served.
+    await record.step('putQuickTranslation four rows under quick-cache-x', async () => {
+      await s.putQuickTranslation(quick('quick-x1', A, 'quick-cache-x', T0 + 1) as never);
+      await s.putQuickTranslation(quick('quick-x2', A, 'quick-cache-x', T0 + 9) as never);
+      await s.putQuickTranslation(quick('quick-x3', A, 'quick-cache-x', T0 + 20, {
+        status: 'error', error: 'Synthetic failure.', errorKind: 'network', segments: [],
+      }) as never);
+      await s.putQuickTranslation(quick('quick-x4', A, 'quick-cache-x', T0 + 30, {
+        partial: { message: 'Synthetic: the reply stopped.', untranslatedFrom: 6 },
+      }) as never);
+    });
+    await record.step('getQuickTranslationByCacheKey quick-cache-x (the newer finished)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-x'));
+    await record.step('putQuickTranslation y1 (failed only)', () => s.putQuickTranslation(quick('quick-y1', A, 'quick-cache-y', T0, {
+      status: 'error', error: 'Synthetic failure.', errorKind: 'network', segments: [],
+    }) as never));
+    await record.step('getQuickTranslationByCacheKey quick-cache-y (a failed row is no hit)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-y'));
+    // The two stores are apart, both ways.
+    await record.step('putCard card-shared (cache-shared)', () => s.putCard(card('card-shared', A, 'cache-shared') as never));
+    await record.step('getQuickTranslationByCacheKey cache-shared (a card is not a quick row)', () =>
+      s.getQuickTranslationByCacheKey('cache-shared'));
+    await record.step('getCardByCacheKey quick-cache-a2 (a quick row is not a card)', () => s.getCardByCacheKey('quick-cache-a2'));
+    await record.step('listCards A (no quick row among them)', () => s.listCards(A));
+    await record.step('deleteQuickTranslation x2', () => s.deleteQuickTranslation('quick-x2'));
+    await record.step('getQuickTranslationByCacheKey quick-cache-x (the older finished, now the only one)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-x'));
+    await record.step('deleteQuickTranslation missing', () => s.deleteQuickTranslation('nope'));
+    await record.step('listQuickTranslations A', () => s.listQuickTranslations(A));
+    await record.step('listQuickTranslations missing book', () => s.listQuickTranslations('shamela-999999'));
+    // Per book, as cards are: deleting the book takes its rows.
+    await pageHelpers().put({ books: [book(A, 990001, 'كتاب المثال')] });
+    await record.step('deleteBook A', () => s.deleteBook(A));
+    await record.step('listQuickTranslations A after deleteBook', () => s.listQuickTranslations(A));
+    await record.step('listQuickTranslations B after deleteBook A', () => s.listQuickTranslations(B));
+    return record.result();
+  },
+
   /** The six raw calls the whole-tablet transfer makes, on their own. */
   async 'family-raw-store-io'() {
     const record = new Recorder();
@@ -1099,6 +1187,8 @@ const phases: Record<string, Phase> = {
     }
     // A backup written before version 13 has no ḥadīth confirmations.
     if (input.dropHadithConfirmations) delete bundle.hadithConfirmations;
+    // A backup written before version 14 has no quick translations.
+    if (input.dropQuickTranslations) delete bundle.quickTranslations;
     if (input.extraReferencedBook) {
       (bundle.referencedBooks as unknown[]).push({ shamelaId: 990999, bookId: 'shamela-990999', title: 'كتاب غائب' });
     }
@@ -1169,6 +1259,9 @@ const phases: Record<string, Phase> = {
         bookPlacements: [{ shamelaId: 990001, pinned: true, position: 0, folderId: null, updatedAt: T0 }],
         // A confirmed ḥadīth on its text (version 13): work, kept as cards are.
         hadithConfirmations: [confirmation(A, `${A}:p1:0`, 'قل هو الله احد', 'Riyāḍ aṣ-Ṣāliḥīn 1')],
+        // A quick translation of one of its paragraphs (version 14): work,
+        // kept as cards are.
+        quickTranslations: [quick('quick-kept', A, 'quick-cache-kept')],
       });
       await record.snapshot('with the book');
       await run('importBookFile A, onConflict false', fileFrom(files[A].base64, `a.hashiya.gz`), false);
@@ -1323,6 +1416,8 @@ const phases: Record<string, Phase> = {
       ['deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
       ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
       ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
+      ['putQuickTranslation', () => s.putQuickTranslation(quick('quick-share', 'shamela-990005', 'quick-cache-share') as never)],
+      ['deleteQuickTranslation', () => s.deleteQuickTranslation('quick-a1')],
       ['putReadingPosition', () => s.putReadingPosition({ bookId: 'shamela-990005', blockOrder: 0, updatedAt: 1 } as never)],
       ['putCrawlState', () => s.putCrawlState({ bookId: 'shamela-990005', status: 'idle', nextPage: 1, failedPages: [], updatedAt: 1 } as never)],
     ];
@@ -1363,6 +1458,10 @@ const phases: Record<string, Phase> = {
       ['bundle: listLibraryFolders (none; the visitor has one)', () => s.listLibraryFolders()],
       ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
       ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
+      ['bundle: listQuickTranslations shared book (none)', () => s.listQuickTranslations('shamela-990005')],
+      ['bundle: listQuickTranslations A (none; the visitor has one)', () => s.listQuickTranslations(A)],
+      ['bundle: getQuickTranslationByCacheKey (always a miss; the visitor has the row)', () =>
+        s.getQuickTranslationByCacheKey('quick-cache-a1')],
     ];
     for (const [label, call] of reads) await record.step(label, call);
     await record.step('schemaVersion (delegated)', () => s.schemaVersion);

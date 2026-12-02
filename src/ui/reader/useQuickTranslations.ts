@@ -1,0 +1,692 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../../app/AppContext';
+import { isOnlineNow, reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
+import { beginActivity } from '../../services/activity';
+import { secrets } from '../../services/secrets';
+import type { Block, Entity, ProviderId, QuickTranslation, TranslationCard } from '../../types';
+import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
+import type { FallbackOutcome } from '../../translation/providers/fallback';
+import { glossaryHashOf } from '../../translation/prompt';
+import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
+import { translateOnCloud } from './cloudTranslation';
+import { aheadBlocks, aheadCount } from './translateAhead';
+import {
+  checkTashkil,
+  requestTashkil,
+  scriptureKept,
+  tashkilAssemble,
+  tashkilEligible,
+  tashkilPieces,
+  tashkilRequestTexts,
+} from '../../translation/tashkil';
+import {
+  failedCard,
+  isEntryCard,
+  loadingCard,
+  paragraphAnchor,
+  passageFor,
+  quickCacheKeyFor,
+  samePassage,
+} from './translationSteps';
+
+// Lecture mode's quick translations: a tapped paragraph translated whole,
+// shown under it (docs/plans/lecture-mode.md, Design 1–3, 6, 10).
+//
+// The same pipeline as a card. `translateOnCloud` is the card's own cloud
+// half, moved out of `translate` for this: the passage with its context, the
+// profile's prompt and glossary, the fallback chain and the cross-provider
+// switch, then the verses and ḥadīth replaced by their verified text or
+// "translation unavailable", the verified excerpts and the glossary pass. Only
+// the model asked (Gemini on its default model, QUICK_TRANSLATION_MODEL) and
+// the store written (`quickTranslations`, not `cards`) differ, so a quick
+// translation is a cheaper model, never a weaker rule.
+//
+// Like a card, a paid reply is never thrown away: a failure is stored as a
+// failed row with whatever came back and the reason, shown under the
+// paragraph with Retry, and a Retry that succeeds replaces it.
+//
+// The key is `quickCacheKeyFor` (translationSteps.ts): `cacheKeyFor`
+// unchanged, with the quick provider and model in place of the profile's. So
+// a card the reader made of the same paragraph on the same model is the same
+// translation: it is shown for nothing and never copied (D8).
+//
+// Translate ahead (Design 7, D7): once a tapped paragraph's translation is
+// there, the next `settings.translateAhead` paragraphs of its chapter
+// (translateAhead.ts) are asked for in the background, and stored, not
+// opened. One request ahead at a time, across runs too. Never while the app is
+// offline, and never while a quick request is failing: the last one ended in a
+// failure, until one succeeds. Every tap that opens a paragraph takes a run id
+// at once, before its own request; a later opening tap, switching to Study
+// (`stopAhead`) and leaving the book each invalidate it, so a run they
+// overtake never starts, or stops before its next request (the one in flight
+// finishes). Each paragraph is checked again just before it is asked for, and
+// `run` never sends a second request for a key already in flight, so a
+// paragraph the reader taps while it waits ahead is asked for once. Each
+// request is counted in the session line like a tap's.
+
+export interface UseQuickTranslationsInput {
+  bookId: string;
+  blocks: Block[];
+  entities: Entity[];
+  /**
+   * The book's entities have loaded. Until then `entities` is empty whether
+   * or not the book has any, and machine vowelling waits: it must know where
+   * the verses and ḥadīth are before it sends anything (the step 8 review).
+   */
+  entitiesLoaded: boolean;
+  /**
+   * The book is read in Lecture mode now. Machine vowelling asks for nothing
+   * in Study: a paragraph opened in Lecture whose translation arrives after a
+   * switch to Study is not vowelled (the final review).
+   */
+  lecture: boolean;
+  /** The translator's session totals, which quick requests share (D11). */
+  countRequest: (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) => void;
+}
+
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, lecture, countRequest }: UseQuickTranslationsInput) {
+  const { storage, http, activeProfile, glossary, settings } = useApp();
+  const glossaryHash = glossaryHashOf(glossary);
+
+  /** The book's quick rows as stored, plus any in flight (held in memory only). */
+  const [rows, setRows] = useState<QuickTranslation[]>([]);
+  /**
+   * Cards served in place of a quick translation, by the key they were found
+   * under (D8), so a glossary or profile change, which changes the key, stops
+   * serving one. Not stored.
+   */
+  const [served, setServed] = useState<ReadonlyMap<string, TranslationCard>>(new Map());
+  /** The paragraphs whose quick translation is open. In memory only (D4). */
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The rows a Retry is running for, so a second tap waits for the first. */
+  const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+  /** The last quick request ended in a failure: nothing ahead until one succeeds. */
+  const failingRef = useRef(false);
+  /**
+   * The current run ahead's id: bumped by every tap that opens a paragraph,
+   * by `stopAhead` and on leaving the book. A run whose id is no longer this
+   * one does not start, or stops before its next request.
+   */
+  const aheadRunRef = useRef(0);
+  /** The keys with a request out now, so none is asked for twice at once. */
+  const inFlightRef = useRef(new Set<string>());
+  /**
+   * The keys with a row, kept as each row is set, not after a render as
+   * `rowsRef` is: a run ahead reads it between awaits.
+   */
+  const rowKeysRef = useRef(new Set<string>());
+  /** The run ahead's request out now, if any: the next one waits for it. */
+  const lastAheadRef = useRef<Promise<unknown>>(Promise.resolve());
+  // Leaving the book stops a run ahead too: its requests are for a book no
+  // longer on screen.
+  useEffect(
+    () => () => {
+      aheadRunRef.current++;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let live = true;
+    void storage
+      .listQuickTranslations(bookId)
+      .then((stored) => {
+        if (!live) return;
+        for (const row of stored) rowKeysRef.current.add(row.cacheKey);
+        setRows(stored);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [storage, bookId]);
+
+  const keyFor = useCallback(
+    (block: Block) => quickCacheKeyFor(block, activeProfile, glossaryHash),
+    [activeProfile, glossaryHash],
+  );
+
+  const upsert = useCallback((row: QuickTranslation) => {
+    rowKeysRef.current.add(row.cacheKey);
+    setRows((previous) => {
+      const index = previous.findIndex((existing) => existing.id === row.id);
+      if (index === -1) return [...previous, row];
+      const next = [...previous];
+      next[index] = row;
+      return next;
+    });
+  }, []);
+
+  /**
+   * What is shown under a paragraph: a row in flight for it first, then its
+   * newest row under today's key, then a card served under today's key. A row
+   * or card under an older key (the glossary or profile changed since) is not
+   * shown here — a tap translates the paragraph afresh — and the row stays
+   * listed in the Quick tab.
+   */
+  const shownFor = useCallback(
+    (block: Block): TranslationCard | undefined => {
+      const key = keyFor(block);
+      const mine = rows.filter((row) => row.startBlockId === block.id && row.cacheKey === key);
+      const loading = mine.find((row) => row.status === 'loading');
+      if (loading) return loading;
+      const newest = [...mine].sort((a, b) => b.createdAt - a.createdAt)[0];
+      return newest ?? served.get(key);
+    },
+    [keyFor, rows, served],
+  );
+
+  /**
+   * After a success, what it supersedes — the rule `dropSuperseded` keeps for
+   * cards: the failed row a Retry replaced, and the rows that one was itself
+   * meant to replace (`replacesCardIds`, FOUND_ISSUES 57.2: a Retry that fails
+   * and a later one that succeeds leave one row); and earlier failed rows of
+   * the paragraph with nothing paid on them. Any other failed row holding a
+   * raw reply or billed usage stays until it is deleted by hand. Never throws:
+   * the new row is already stored.
+   */
+  const dropSuperseded = useCallback(
+    async (finished: QuickTranslation, replaced: QuickTranslation | undefined) => {
+      const doomed = new Set<string>();
+      if (replaced) {
+        doomed.add(replaced.id);
+        for (const id of replaced.replacesCardIds ?? []) doomed.add(id);
+      }
+      for (const row of rowsRef.current) {
+        if (
+          row.status === 'error' &&
+          samePassage(row, finished) &&
+          !(row.rawResponse && row.rawResponse.trim() !== '') &&
+          !row.usage
+        ) {
+          doomed.add(row.id);
+        }
+      }
+      doomed.delete(finished.id);
+      if (doomed.size === 0) return;
+      try {
+        for (const id of doomed) await storage.deleteQuickTranslation(id);
+        setRows((previous) => previous.filter((row) => !doomed.has(row.id)));
+      } catch {
+        // The rows stay, which loses nothing.
+      }
+    },
+    [storage],
+  );
+
+  /**
+   * Translate one paragraph quickly. Resolves to what is now shown for it
+   * (a stored row, a served card, a failed row), or null when nothing was
+   * asked: no Gemini key (`toggle` checks first, so only a Retry or a run
+   * ahead whose key has since been removed lands here), or a request for the
+   * same key already out (its loading row is what is shown).
+   */
+  const run = useCallback(
+    async (
+      block: Block,
+      { force = false, replaces }: { force?: boolean; replaces?: QuickTranslation } = {},
+    ): Promise<TranslationCard | null> => {
+      // Always Gemini (D15): with no Gemini key nothing falls to the
+      // profile's provider, which may be a paid one.
+      const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
+      if (!apiKey) {
+        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        return null;
+      }
+      const anchor = paragraphAnchor(block);
+      const cacheKey = keyFor(block);
+
+      if (!force) {
+        const cached = await storage.getQuickTranslationByCacheKey(cacheKey);
+        if (cached) {
+          upsert(cached);
+          return cached;
+        }
+        // A card of the same paragraph on the same model and profile is the
+        // same translation: shown, not copied (D8). An entry card holding a
+        // block's key from before FOUND_ISSUES 26 is not (FOUND_ISSUES 53).
+        const card = await storage.getCardByCacheKey(cacheKey);
+        if (card && !isEntryCard(card, blocks)) {
+          setServed((previous) => new Map(previous).set(cacheKey, card));
+          return card;
+        }
+      }
+      // Checked after the awaits above, and taken (just before the `try` whose
+      // `finally` gives it back) before the next one: a tap and a run ahead
+      // reaching the same paragraph send one request.
+      if (inFlightRef.current.has(cacheKey)) return null;
+
+      const passage = passageFor(blocks, entities, anchor);
+      const loading: QuickTranslation = loadingCard({
+        bookId,
+        anchor,
+        activeProfile,
+        glossaryHash,
+        useProviderId: QUICK_TRANSLATION_PROVIDER,
+        useModel: QUICK_TRANSLATION_MODEL,
+        cacheKey,
+        standalone: false,
+      });
+      upsert(loading);
+      setNotice(null);
+      // Held app-wide, as a card's is: the update prompt waits rather than
+      // reloading the page over a request being paid for.
+      const endActivity = beginActivity();
+      let answered: FallbackOutcome | null = null;
+      inFlightRef.current.add(cacheKey);
+
+      try {
+        const { finished, outcome, excerptRequests } = await translateOnCloud({
+          anchor,
+          standalone: false,
+          card: loading,
+          blocks,
+          bookId,
+          activeProfile,
+          glossary,
+          useProviderId: QUICK_TRANSLATION_PROVIDER,
+          useModel: QUICK_TRANSLATION_MODEL,
+          apiKey,
+          crossProvider: settings.crossProviderFallback,
+          quran: {
+            translationId: settings.quranTranslationId,
+            translationName: settings.quranTranslationName,
+          },
+          http,
+          storage,
+          passage,
+          replacesSegments: replaces?.segments ?? [],
+          // Nothing of the reply is shown until it is a translation: the
+          // stream is the model's raw JSON, its own wording of a verse or a
+          // ḥadīth included, which the finished view never shows (the step 5
+          // review). The paragraph says "Translating…" until then.
+          onChunk: () => undefined,
+          onAnswered: (provided) => {
+            answered = provided;
+          },
+        });
+        await storage.putQuickTranslation(finished);
+        upsert(finished);
+        await dropSuperseded(finished, replaces);
+        countRequest(outcome.providerId, outcome.result);
+        for (const request of excerptRequests) countRequest(request.providerId, request);
+        failingRef.current = false;
+        return finished;
+      } catch (caught) {
+        // The online signal learns from the outcome, as `translate`'s does.
+        if (caught instanceof TranslationError) {
+          if (caught.condition === 'unreachable' && !caught.answeredBy) reportNetworkFailure();
+          else reportNetworkSuccess();
+        }
+        const failedOnly: QuickTranslation = failedCard(loading, caught, answered);
+        // A failed Retry remembers what it was meant to replace, so its own
+        // successful Retry replaces that too (FOUND_ISSUES 57.2, as for cards).
+        const failed: QuickTranslation = replaces
+          ? { ...failedOnly, replacesCardIds: [replaces.id, ...(replaces.replacesCardIds ?? [])] }
+          : failedOnly;
+        try {
+          await storage.putQuickTranslation(failed);
+        } catch {
+          // Shown anyway; it is lost on reload, as a card would be.
+        }
+        upsert(failed);
+        if (failed.usage) {
+          countRequest(failed.providerId, { usage: failed.usage, costUsd: failed.costUsd ?? null });
+        }
+        failingRef.current = true;
+        return failed;
+      } finally {
+        inFlightRef.current.delete(cacheKey);
+        endActivity();
+      }
+    },
+    [
+      activeProfile,
+      blocks,
+      bookId,
+      countRequest,
+      dropSuperseded,
+      entities,
+      glossary,
+      glossaryHash,
+      http,
+      keyFor,
+      settings.crossProviderFallback,
+      settings.quranTranslationId,
+      settings.quranTranslationName,
+      storage,
+      upsert,
+    ],
+  );
+
+  const runRef = useRef(run);
+  runRef.current = run;
+  const keyForRef = useRef(keyFor);
+  keyForRef.current = keyFor;
+
+  const servedRef = useRef(served);
+  servedRef.current = served;
+
+  /**
+   * Translate ahead of `from`, as run `runId`: the paragraphs translateAhead.ts
+   * names, one request at a time. A paragraph with any row under today's key
+   * — translated, failed (a failure is the reader's to retry, not the
+   * background's) — or a request out for it, or a card served for it, is
+   * passed over, checked again just before each request.
+   */
+  const translateAheadOf = useCallback(
+    async (from: Block, runId: number) => {
+      const count = aheadCount(settings.translateAhead);
+      if (count === 0) return;
+      const done = (block: Block) => {
+        const key = keyForRef.current(block);
+        return rowKeysRef.current.has(key) || inFlightRef.current.has(key) || servedRef.current.has(key);
+      };
+      const stopped = () =>
+        aheadRunRef.current !== runId ||
+        !isOnlineNow() ||
+        failingRef.current ||
+        // A key removed since the tap: nothing to ask with, and no notice
+        // from the background.
+        !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
+      for (const block of aheadBlocks(blocks, from.id, count, done)) {
+        // One request ahead at a time, whichever run sent the last one.
+        await lastAheadRef.current.catch(() => undefined);
+        if (stopped()) return;
+        if (done(block)) continue;
+        const request = runRef.current(block);
+        lastAheadRef.current = request;
+        await request;
+      }
+    },
+    [blocks, settings.translateAhead],
+  );
+
+  /**
+   * A tap on a paragraph: open its quick translation, translating it if
+   * nothing is shown for it yet, or close it. A failed row is shown, not
+   * retried: a retry spends a request and is the reader's call (Retry). With
+   * no Gemini key the paragraph does not open — there is nothing to show, and
+   * an open paragraph showing nothing would take the next tap to close. Once
+   * what it shows is a translation, the paragraphs after it are translated
+   * ahead; after a failure, nothing is.
+   */
+  const toggle = useCallback(
+    (block: Block) => {
+      if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
+        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        return;
+      }
+      if (open.has(block.id)) {
+        setOpen((was) => {
+          const next = new Set(was);
+          next.delete(block.id);
+          return next;
+        });
+        return;
+      }
+      setOpen((was) => new Set(was).add(block.id));
+      // The run ahead's id is taken now, before this paragraph's own request:
+      // a mode switch, leaving the book or another tap while that request is
+      // out means no run ahead starts from it.
+      const runId = ++aheadRunRef.current;
+      const shown = shownFor(block);
+      if (shown) {
+        if (shown.status === 'complete') void translateAheadOf(block, runId);
+        return;
+      }
+      void run(block).then((result) => {
+        if (result?.status === 'complete') void translateAheadOf(block, runId);
+      });
+    },
+    [open, run, shownFor, translateAheadOf],
+  );
+
+  /** Retry a failed row: asked again, and on success it replaces the row. */
+  const retry = useCallback(
+    async (row: TranslationCard) => {
+      const block = blocks.find((candidate) => candidate.id === row.startBlockId);
+      if (!block || retrying.has(row.id)) return;
+      setRetrying((was) => new Set(was).add(row.id));
+      try {
+        await run(block, { force: true, replaces: row });
+      } finally {
+        setRetrying((was) => {
+          const next = new Set(was);
+          next.delete(row.id);
+          return next;
+        });
+      }
+    },
+    [blocks, retrying, run],
+  );
+
+  // ---------------------------------------------------------- machine vowelling
+
+  /** Machine vowelling is on: Experimental features and its own switch. */
+  const vowellingOn = settings.experimentalFeatures && settings.machineVowelling;
+  /**
+   * A vowelling asked for and not stored, by quick row id: in flight, or
+   * discarded with its reason (failed, or not the paragraph's letters). In
+   * memory only: a discarded vowelling is asked again after a reload, never
+   * stored as text that might later be shown (D12).
+   */
+  const [vowelNotes, setVowelNotes] = useState<ReadonlyMap<string, VowelNote>>(new Map());
+  const vowelingRef = useRef(new Set<string>());
+
+  /**
+   * The verses and ḥadīth in `block`, as offsets in its text: what machine
+   * vowelling leaves as printed. The reader's marked ones — an entity that
+   * starts or ends in another block covers this one from or to its edge — and
+   * the verse text and quoted prophetic speech the book's markup prints
+   * (`spans` of kind 'quran' and 'quote'), so a verse the detector did not
+   * resolve is not sent either.
+   */
+  const scriptureIn = useCallback(
+    (block: Block) => {
+      const orderOf = new Map(blocks.map((entry) => [entry.id, entry.order]));
+      const ranges: { start: number; end: number }[] = block.spans
+        .filter((span) => span.kind === 'quran' || span.kind === 'quote')
+        .map((span) => ({ start: span.start, end: span.end }));
+      for (const entity of entities) {
+        if (entity.type !== 'quran' && entity.type !== 'hadith') continue;
+        const first = orderOf.get(entity.startBlockId);
+        const last = orderOf.get(entity.endBlockId);
+        if (first === undefined || last === undefined || block.order < first || block.order > last) continue;
+        ranges.push({
+          start: entity.startBlockId === block.id ? entity.startOffset : 0,
+          end: entity.endBlockId === block.id ? entity.endOffset : block.text.length,
+        });
+      }
+      return ranges;
+    },
+    [blocks, entities],
+  );
+
+  /**
+   * Whether a stored vowelling may be shown for `block` as it is now: its
+   * letters are still the paragraph's own, and each verse and ḥadīth in the
+   * paragraph is still in it exactly as printed.
+   */
+  const vowellingShows = useCallback(
+    (text: string, block: Block) =>
+      checkTashkil(block.text, text).ok && scriptureKept(text, tashkilPieces(block.text, scriptureIn(block))),
+    [scriptureIn],
+  );
+
+  /**
+   * Vowel an open paragraph's quick translation row, once: only a complete
+   * row of a block that is not scripture, with no vowelling that still checks
+   * against the paragraph, and only with a Gemini key. The prose is sent; the
+   * result is accepted only by `checkTashkil`, then stored on the row.
+   */
+  const vowel = useCallback(
+    async (row: QuickTranslation, block: Block) => {
+      if (!vowellingOn || !entitiesLoaded || !tashkilEligible(block.type) || row.status !== 'complete') return;
+      if (row.vowelling && vowellingShows(row.vowelling.text, block)) return;
+      if (vowelingRef.current.has(row.id) || vowelNotes.has(row.id)) return;
+      const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
+      if (!apiKey) return;
+      const pieces = tashkilPieces(block.text, scriptureIn(block));
+      const texts = tashkilRequestTexts(pieces);
+      // All scripture, or empty: nothing to vowel.
+      if (texts.length === 0) return;
+
+      vowelingRef.current.add(row.id);
+      setVowelNotes((was) => new Map(was).set(row.id, { kind: 'pending' }));
+      const endActivity = beginActivity();
+      const discard = (reason: string) =>
+        setVowelNotes((was) => new Map(was).set(row.id, { kind: 'discarded', reason }));
+      try {
+        const result = await requestTashkil({ apiKey, texts });
+        countRequest(QUICK_TRANSLATION_PROVIDER, { usage: result.usage, costUsd: null });
+        const vowelled = tashkilAssemble(pieces, result.texts);
+        if (vowelled === null) {
+          discard('the model gave back a different number of pieces');
+          return;
+        }
+        const check = checkTashkil(block.text, vowelled);
+        if (!check.ok) {
+          discard(check.reason);
+          return;
+        }
+        // The row as it is now, which a Retry or a delete may have changed.
+        const latest = rowsRef.current.find((existing) => existing.id === row.id);
+        if (!latest || latest.status !== 'complete') return;
+        const next: QuickTranslation = {
+          ...latest,
+          vowelling: { text: vowelled, model: result.model, createdAt: Date.now() },
+        };
+        await storage.putQuickTranslation(next);
+        upsert(next);
+        setVowelNotes((was) => {
+          const map = new Map(was);
+          map.delete(row.id);
+          return map;
+        });
+      } catch (caught) {
+        // A stopped reply Gemini billed is counted, as a failed card's is.
+        if (caught instanceof TranslationError && caught.usage) {
+          countRequest(QUICK_TRANSLATION_PROVIDER, { usage: caught.usage, costUsd: null });
+        }
+        discard(caught instanceof Error ? caught.message.replace(/\.\s*$/, '') : 'the request failed');
+      } finally {
+        vowelingRef.current.delete(row.id);
+        endActivity();
+      }
+    },
+    [countRequest, entitiesLoaded, scriptureIn, storage, upsert, vowelNotes, vowellingOn, vowellingShows],
+  );
+
+  // An open paragraph whose quick translation is complete is vowelled, while
+  // the switch is on: when it opens, when its translation arrives, or when the
+  // switch is turned on with it open. Never one only translated ahead.
+  useEffect(() => {
+    if (!vowellingOn || !lecture) return;
+    for (const id of open) {
+      const block = blocks.find((candidate) => candidate.id === id);
+      const row = block ? shownFor(block) : undefined;
+      // A served card is not a quick row and holds no vowelling (D8, D12).
+      const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
+      if (block && quickRow) void vowel(quickRow, block);
+    }
+  }, [blocks, lecture, open, rows, shownFor, vowel, vowellingOn]);
+
+  /** The open paragraphs and what each shows, for the block list. */
+  const inline = useMemo(() => {
+    const byId = new Map(blocks.map((block) => [block.id, block]));
+    const shown = new Map<string, InlineQuick>();
+    for (const id of open) {
+      const block = byId.get(id);
+      const row = block ? shownFor(block) : undefined;
+      if (!row || !block) continue;
+      // What the paragraph shows of its vowelling: a stored one only if it
+      // still checks against the paragraph's text as it is now.
+      const quickRow = rows.find((existing) => existing.id === row.id);
+      let vowelling: InlineQuick['vowelling'];
+      if (vowellingOn && tashkilEligible(block.type) && quickRow) {
+        const note = vowelNotes.get(quickRow.id);
+        if (quickRow.vowelling && vowellingShows(quickRow.vowelling.text, block)) {
+          vowelling = { kind: 'shown', text: quickRow.vowelling.text, model: quickRow.vowelling.model };
+        } else if (note) {
+          vowelling = note;
+        }
+      }
+      shown.set(id, {
+        row,
+        retrying: retrying.has(row.id),
+        servedFromCard: [...served.values()].some((card) => card.id === row.id),
+        ...(vowelling ? { vowelling } : {}),
+      });
+    }
+    return shown;
+  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingOn, vowellingShows]);
+
+  /** A quick row is stale when today's key for its paragraph is another. */
+  const isStale = useCallback(
+    (row: TranslationCard) => {
+      const block = blocks.find((candidate) => candidate.id === row.startBlockId);
+      return block ? row.cacheKey !== keyFor(block) : false;
+    },
+    [blocks, keyFor],
+  );
+
+  /**
+   * The Quick tab's Delete: the row goes from the store and the screen. The
+   * only way a failed row holding a paid reply leaves (as a card's Delete is),
+   * so it is the reader's act, never the background's.
+   */
+  const remove = useCallback(
+    async (row: TranslationCard) => {
+      await storage.deleteQuickTranslation(row.id);
+      setRows((previous) => {
+        const next = previous.filter((existing) => existing.id !== row.id);
+        rowKeysRef.current = new Set(next.map((existing) => existing.cacheKey));
+        return next;
+      });
+      // Its paragraph closes if this was what it showed and no other row
+      // under the same key is left: open, it would show nothing, and the next
+      // tap would only close it. A stale row's delete leaves the paragraph as
+      // it is (it shows today's row).
+      const shownHere = !isStale(row) && !rowsRef.current.some((existing) => existing.id !== row.id && existing.cacheKey === row.cacheKey);
+      if (shownHere) {
+        setOpen((was) => {
+          if (!was.has(row.startBlockId)) return was;
+          const next = new Set(was);
+          next.delete(row.startBlockId);
+          return next;
+        });
+      }
+    },
+    [isStale, storage],
+  );
+
+  /** Stop a run ahead before its next request (switching to Study). */
+  const stopAhead = useCallback(() => {
+    aheadRunRef.current++;
+  }, []);
+
+  return { rows, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead, isStale, remove };
+}
+
+/** Machine vowelling asked for and not shown: in flight, or discarded and why. */
+type VowelNote = { kind: 'pending' } | { kind: 'discarded'; reason: string };
+
+/** What one open paragraph shows under it. */
+export interface InlineQuick {
+  row: TranslationCard;
+  retrying: boolean;
+  /** A card of the same paragraph and model, shown in place (D8). */
+  servedFromCard: boolean;
+  /**
+   * Machine vowelling, while it is switched on and the paragraph is not
+   * scripture: the vowelled paragraph, or that it is being asked for, or why
+   * it was discarded.
+   */
+  vowelling?: { kind: 'shown'; text: string; model: string } | VowelNote;
+}

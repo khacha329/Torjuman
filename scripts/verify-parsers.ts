@@ -7638,6 +7638,202 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  an English of one sentence after the narrator: nothing to choose, so nothing is asked', [oneSentence.outcome, oneSentence.request], ['one sentence', null]);
 }
 
+// ------------------------------------------------------- lecture mode: reading mode
+
+console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode.md, D3)');
+{
+  const { readReadingMode, writeReadingMode, READING_MODE_PREFIX } = await import('../src/ui/reader/readingMode');
+  const rows = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => rows.get(key) ?? null,
+    setItem: (key: string, value: string) => void rows.set(key, value),
+    removeItem: (key: string) => void rows.delete(key),
+  };
+  check('a book never switched reads as Study', readReadingMode(store, 'shamela-1'), 'study');
+  writeReadingMode(store, 'shamela-1', 'lecture');
+  check('  set to Lecture, it reads as Lecture, under its own key', [readReadingMode(store, 'shamela-1'), rows.get(`${READING_MODE_PREFIX}shamela-1`)], ['lecture', 'lecture']);
+  check('  and another book is still Study', readReadingMode(store, 'shamela-2'), 'study');
+  writeReadingMode(store, 'shamela-2', 'lecture');
+  writeReadingMode(store, 'shamela-1', 'study');
+  check('  two books are independent; Study leaves no entry behind', [readReadingMode(store, 'shamela-1'), readReadingMode(store, 'shamela-2'), rows.has(`${READING_MODE_PREFIX}shamela-1`)], ['study', 'lecture', false]);
+  rows.set(`${READING_MODE_PREFIX}shamela-3`, 'Lecture ');
+  check('  a value that is not exactly "lecture" reads as Study', readReadingMode(store, 'shamela-3'), 'study');
+  const refusing = {
+    getItem: (): string | null => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+    removeItem: () => { throw new Error('denied'); },
+  };
+  let threw = false;
+  try { writeReadingMode(refusing, 'shamela-1', 'lecture'); } catch { threw = true; }
+  check('  storage that refuses reads as Study and a write does not throw', [readReadingMode(refusing, 'shamela-1'), threw], ['study', false]);
+
+  const { wordAt } = await import('../src/ui/reader/selection');
+  const text = 'قالَ الشيخُ: «العلمُ نورٌ»، والجهلُ ظلامٌ.';
+  check('double-tap in Lecture mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');
+  check('  its first and last letters give the same word', [wordAt(text, 5)?.word, wordAt(text, 10)?.word], ['الشيخُ', 'الشيخُ']);
+  check('  quotation marks and the comma after are not part of it', [wordAt(text, 14)?.word, wordAt(text, 24)?.word], ['العلمُ', 'نورٌ']);
+  check('  on a space or punctuation, no word', [wordAt(text, 4), wordAt(text, 11), wordAt(text, 13)], [null, null, null]);
+  check('  outside the text, no word', [wordAt(text, -1), wordAt(text, text.length)], [null, null]);
+}
+
+// ------------------------------------------------------- lecture mode: the quick key
+
+console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini Flash-Lite (D2, D8)');
+{
+  const { quickCacheKeyFor, paragraphAnchor } = await import('../src/ui/reader/translationSteps');
+  const { cacheKeyFor } = await import('../src/translation/prompt');
+  const { QUICK_TRANSLATION_PROVIDER, QUICK_TRANSLATION_MODEL, GEMINI_DEFAULT_MODEL, CLAUDE_HAIKU_5_5 } = await import('../src/translation/models');
+  const block = { id: 'shamela-1:p3:12', text: 'هذا نص تجريبي لفحص المفتاح، وليس من كتاب حقيقي.' };
+  const profile = { id: 'profile-study-circle', version: 4 };
+  check('the quick model is Gemini on its default model (the owner\'s spec)', [QUICK_TRANSLATION_PROVIDER, QUICK_TRANSLATION_MODEL], ['gemini', GEMINI_DEFAULT_MODEL]);
+  check('  the anchor is the whole paragraph', paragraphAnchor(block), { startBlockId: block.id, startOffset: 0, endBlockId: block.id, endOffset: block.text.length, sourceText: block.text });
+  const card = (providerId: 'gemini' | 'anthropic', model: string, glossaryHash = 'g1') =>
+    cacheKeyFor({ startBlockId: block.id, startOffset: 0, endBlockId: block.id, endOffset: block.text.length, profileId: profile.id, profileVersion: profile.version, glossaryHash, providerId, model });
+  check('  its key is the key a card of the paragraph has on that model (served for nothing, kept as a card)', quickCacheKeyFor(block, profile, 'g1'), card('gemini', GEMINI_DEFAULT_MODEL));
+  check('  and not a Claude card\'s, nor one made under another glossary or profile version',
+    [quickCacheKeyFor(block, profile, 'g1') === card('anthropic', CLAUDE_HAIKU_5_5), quickCacheKeyFor(block, profile, 'g2') === card('gemini', GEMINI_DEFAULT_MODEL), quickCacheKeyFor(block, { ...profile, version: 5 }, 'g1') === card('gemini', GEMINI_DEFAULT_MODEL)],
+    [false, false, false]);
+}
+
+// ------------------------------------------------------- lecture mode: translate ahead
+
+console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
+{
+  const { aheadBlocks, aheadCount } = await import('../src/ui/reader/translateAhead');
+  check('the setting as a count: 0–5, out of range clamped, not a number the default 2',
+    [aheadCount(0), aheadCount(2), aheadCount(5), aheadCount(-1), aheadCount(9), aheadCount(2.7), aheadCount('3'), aheadCount(Number.NaN), aheadCount(undefined)],
+    [0, 2, 5, 0, 5, 2, 2, 2, 2]);
+  type Kind = Parameters<typeof aheadBlocks>[0][number]['type'];
+  const block = (n: number, toc: string | null, type: Kind = 'sharh', text = `فقرة تجريبية رقم ${n}`) => ({
+    id: `b${n}`, bookId: 'x', pageId: 'x:p1', order: n, type, text, normalized: text, contentHash: `h${n}`,
+    hadithNumber: null, tocNodeId: toc, spans: [], anchor: null,
+  });
+  const ids = (list: { id: string }[]) => list.map((entry) => entry.id);
+  // A chapter (toc c1) of six paragraphs, an empty one and a divider among
+  // them, then the next chapter (toc c2).
+  const book = [
+    block(0, 'c1'), block(1, 'c1'), block(2, 'c1', 'sharh', ''), block(3, 'c1', 'sharh', '* * *'),
+    block(4, 'c1'), block(5, 'c1'), block(6, 'c2'), block(7, 'c2'),
+  ];
+  check('  the next n paragraphs, empty blocks and dividers passed over and not counted', ids(aheadBlocks(book, 'b0', 2)), ['b1', 'b4']);
+  check('  never past the chapter (the next toc node)', ids(aheadBlocks(book, 'b4', 5)), ['b5']);
+  check('  none from the chapter\'s last paragraph, none for 0, none for an unknown block',
+    [ids(aheadBlocks(book, 'b5', 3)), ids(aheadBlocks(book, 'b0', 0)), ids(aheadBlocks(book, 'nope', 2))], [[], [], []]);
+  check('  a paragraph already done is counted in the window and not asked for', ids(aheadBlocks(book, 'b0', 3, (entry) => entry.id === 'b1')), ['b4', 'b5']);
+  // A book whose contents were not matched to its blocks: the chapter runs to
+  // the next chapter_title, and a heading is not a paragraph to translate.
+  const loose = [block(0, null), block(1, null, 'chapter_title', 'باب تجريبي'), block(2, null)];
+  check('  with no toc node, the chapter ends at the next heading', ids(aheadBlocks(loose, 'b0', 5)), []);
+  const titled = [block(0, 'c1', 'chapter_title', 'باب تجريبي'), block(1, 'c1'), block(2, 'c1')];
+  check('  a heading tapped: the paragraphs under it', ids(aheadBlocks(titled, 'b0', 5)), ['b1', 'b2']);
+}
+
+// ------------------------------------------------------- lecture mode: Keep as card
+
+console.log('\nLecture mode: Keep as card copies a quick translation into a card (D9)');
+{
+  const { cardFromQuick } = await import('../src/ui/reader/translationSteps');
+  const row = {
+    id: 'card-quick-1', kind: 'translation' as const, bookId: 'shamela-1', startBlockId: 'shamela-1:p1:0', startOffset: 0,
+    endBlockId: 'shamela-1:p1:0', endOffset: 20, sourceText: 'هذا نص تجريبي قصير.', createdAt: 1, collapsed: true,
+    segments: [{ type: 'prose' as const, arabic: 'هذا نص تجريبي قصير.', english: 'A short test text.' }],
+    profileId: 'profile-study-circle', promptVersion: 4, glossaryHash: 'g1', providerId: 'gemini' as const,
+    model: 'gemini-3.5-flash-lite', cacheKey: 'k1', status: 'complete' as const, costUsd: null,
+    usage: { inputTokens: 600, outputTokens: 80, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    vowelling: { text: 'هٰذَا نَصٌّ', model: 'gemini-3.5-flash-lite', createdAt: 2 },
+    replacesCardIds: ['card-old'],
+  };
+  const card = cardFromQuick(row);
+  const { id: _rowId, collapsed: _rowCollapsed, vowelling: _vowelling, replacesCardIds: _replaces, ...same } = row;
+  const { id, collapsed, ...rest } = card;
+  check('a new id, open, and the rest of the row as it is (key, model, segments, cost)', [id !== row.id && /^card_/.test(id), collapsed, rest], [true, false, same]);
+  check('  no machine vowelling and no replaced ids on the card', ['vowelling' in card, 'replacesCardIds' in card], [false, false]);
+}
+
+// ------------------------------------------------------- lecture mode: tashkīl
+
+console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lecture-mode.md, Design 11)');
+{
+  const { checkTashkil, tashkilPieces, tashkilRequestTexts, tashkilAssemble, tashkilEligible, requestTashkil } =
+    await import('../src/translation/tashkil');
+  const { withoutHarakat } = await import('../src/lib/arabic');
+  const ok = (original: string, vowelled: string) => checkTashkil(original, vowelled).ok;
+
+  // Synthetic sentences, written for this check.
+  const plain = 'قال الشيخ: العلم نور، والجهل ظلام.';
+  check('accept: harakāt added, nothing else', ok(plain, 'قَالَ الشَّيْخُ: العِلْمُ نُورٌ، وَالجَهْلُ ظَلَامٌ.'), true);
+  check('  accept: spacing that differs only in runs of whitespace', ok(plain, 'قَالَ  الشَّيْخُ:\nالعِلْمُ نُورٌ، وَالجَهْلُ ظَلَامٌ.'), true);
+  check('  accept: a hamza written as a combining mark is the same letter after NFC', ok('سأل', 'سَا\u0654لَ'), true);
+  check('reject: a letter changed', ok(plain, 'قَالَ الشَّيْخُ: العِلْمُ نُورٌ، وَالجَهْلُ ظُلُمَاتٌ.'), false);
+  check('  reject: a hamza added on an alif', ok('اكل الطعام', 'أَكَلَ الطَّعَامَ'), false);
+  check('  reject: a hamza dropped', ok('أكل الطعام', 'اَكَلَ الطَّعَامَ'), false);
+  check('  reject: tatweel added', ok('قال', 'قَـالَ'), false);
+  check('  reject: a word dropped', ok(plain, 'قَالَ الشَّيْخُ: العِلْمُ، وَالجَهْلُ ظَلَامٌ.'), false);
+  check('  reject: tāʾ marbūṭa written as hāʾ (not folded, unlike search)', ok('رحمة', 'رَحْمَه'), false);
+  check('  reject: a haraka the paragraph already has, changed', ok('عِلم', 'عَلِمَ'), false);
+  check('  accept: the paragraph\'s own haraka kept, more added', ok('عِلم', 'عِلْمٌ'), true);
+  check('  the reason is given', checkTashkil(plain, 'قَالَ').ok === false && /letters/.test((checkTashkil(plain, 'قَالَ') as { reason: string }).reason), true);
+  check('withoutHarakat folds nothing but the marks', withoutHarakat('أَحْمَدُ ـ رَحْمَةٌ  عَلَى'), 'أحمد ـ رحمة على');
+  // From the step 8 review: only harakāt may be added. Every other mark the
+  // DIACRITICS class holds is a character the model would have written.
+  check('reject: an honorific sign added after a name (U+0613)', ok('قال عمر', 'قَالَ عُمَرُؓ'), false);
+  check('  reject: ۞ added (U+06DE)', ok('قال', '۞ قَالَ'), false);
+  check('  reject: a combining hamza on alif maqṣūra, which NFC does not compose', ok('على', 'عَلَىٔ'), false);
+  check('  reject: a Qurʾānic pause mark added (U+06D6)', ok('قال', 'قَالَۖ'), false);
+  check('  reject: a letter given two vowels', ok('قال', 'قَِالَ'), false);
+  check('  accept: two vowels the book itself prints on a letter, left as they are', ok('قَِال', 'قَِالَ'), true);
+  check('  accept: the dagger alif, as vowelled print writes هٰذا', ok('هذا الكتاب', 'هٰذَا الكِتَابُ'), true);
+  check('  a haraka with no letter before it: no exception, the letters compared', ok('قال', 'َقَالَ'), true);
+
+  // Skip-scripture: a verse inside commentary is cut out, never sent, and
+  // comes back as printed; a block that is a verse or a matn is not vowelled.
+  check('skip scripture: a verse block and a ḥadīth matn block are not vowelled; commentary is',
+    [tashkilEligible('quran'), tashkilEligible('hadith_matn'), tashkilEligible('sharh'), tashkilEligible('body')], [false, false, true, true]);
+  const verse = '﴿ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ﴾';
+  const sharh = `قال تعالى: ${verse} ثم بين المعنى`;
+  const at = sharh.indexOf(verse);
+  const pieces = tashkilPieces(sharh, [{ start: at, end: at + verse.length }]);
+  check('  the paragraph is cut at the verse, the pieces joining back to it', [pieces.map((piece) => piece.scripture), pieces.map((piece) => piece.text).join('') === sharh], [[false, true, false], true]);
+  check('  only the prose is sent, trimmed', tashkilRequestTexts(pieces), ['قال تعالى:', 'ثم بين المعنى']);
+  const assembled = tashkilAssemble(pieces, ['قَالَ تَعَالَى:', 'ثُمَّ بَيَّنَ المَعْنَى']);
+  check('  reassembled: the verse exactly as printed, the prose vowelled, the spaces kept', [assembled?.includes(verse), assembled?.startsWith('قَالَ تَعَالَى: ﴿'), assembled !== null && ok(sharh, assembled)], [true, true, true]);
+  check('  a reply with another number of pieces is not assembled', tashkilAssemble(pieces, ['قَالَ تَعَالَى:']), null);
+  const { scriptureKept } = await import('../src/translation/tashkil');
+  check('  shown only while every verse is still in it as printed: a stored vowelling with the verse, and one with the verse vowelled',
+    [assembled !== null && scriptureKept(assembled, pieces), scriptureKept(assembled!.replace(verse, verse.replace('ٱللَّهِ', 'ٱللَّهِۚ')), pieces)], [true, false]);
+  check('  overlapping and unordered ranges still join back to the paragraph', tashkilPieces('ابجدهوز', [{ start: 3, end: 6 }, { start: 1, end: 4 }]).map((piece) => piece.text).join(''), 'ابجدهوز');
+
+  // The request, against canned replies (no network): a schema-shaped list
+  // comes back as the pieces; a stopped reply and an HTTP error are errors.
+  const realFetch = globalThis.fetch;
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const ask = async (response: Response) => {
+    let sent: { url: string; body: string; key: string | null } | null = null;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      sent = { url, body: String(init.body), key: new Headers(init.headers).get('x-goog-api-key') };
+      return response;
+    }) as unknown as typeof globalThis.fetch;
+    try {
+      return { result: await requestTashkil({ apiKey: 'AIza-v-check-not-a-real-key', texts: ['قال تعالى:'] }), sent };
+    } catch (error) {
+      return { error: (error as { kind?: string }).kind, sent };
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  const good = await ask(reply({ candidates: [{ content: { parts: [{ text: '["قَالَ تَعَالَى:"]' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 20 } }));
+  const sent = good.sent as unknown as { url: string; body: string; key: string | null };
+  check('the request: generateContent, the key in its header only, the pieces as a JSON list',
+    [/:generateContent$/.test(sent.url), sent.key, sent.url.includes('AIza'), sent.body.includes('AIza'), JSON.parse(sent.body).contents[0].parts[0].text],
+    [true, 'AIza-v-check-not-a-real-key', false, false, '["قال تعالى:"]']);
+  check('  a good reply: the vowelled pieces', (good as { result?: { texts: string[] } }).result?.texts, ['قَالَ تَعَالَى:']);
+  check('  RECITATION, an HTTP 400, and a reply that is not a list are errors',
+    [(await ask(reply({ candidates: [{ content: { parts: [] }, finishReason: 'RECITATION' }] }))).error,
+      (await ask(reply({ error: { code: 400, message: 'Bad request.', status: 'INVALID_ARGUMENT' } }, 400))).error,
+      (await ask(reply({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] }, finishReason: 'STOP' }] }))).error],
+    ['stopped', 'api', 'parse']);
+}
+
 // ------------------------------------------- Explain via library sources
 
 // Explain's library sources (src/retrieval/library/) and the steps around the
