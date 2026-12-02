@@ -105,8 +105,12 @@ export function excerptMaxTokens(model: string): number {
 export const GEMINI_EXCERPT_MAX_OUTPUT_TOKENS = 4000;
 
 /**
- * Explain runs on Claude even when the active profile is on Gemini, since it
- * relies on Anthropic's web-search tool. This is the model it uses then.
+ * Explain runs on Claude even when the active profile is on Gemini: its one
+ * request (translation/explain.ts) is written for Claude's tool use, and the
+ * owner's order of 2026-12-02 keeps the paid reading on Claude. This is the
+ * model it uses when the profile's model is not a Claude one. (It once said
+ * the reason was Anthropic's web-search tool; Explain stopped searching the
+ * web on 2026-12-01.)
  */
 export const ANTHROPIC_EXPLAIN_FALLBACK_MODEL = CLAUDE_SONNET_5_5;
 
@@ -236,6 +240,17 @@ export const GEMINI_MODELS: ModelOption[] = [
 
 /** The owner's choice: the one that works on the owner's key (2026-11-26). */
 export const GEMINI_DEFAULT_MODEL = GEMINI_3_5_FLASH_LITE;
+
+/**
+ * What a Sources card asks of a model, other than Claude's explanation:
+ * "Suggest terms" (one to four Arabic search phrases) and a quote's prose
+ * translated. Always Gemini Flash-Lite, the default above, whatever the
+ * active profile (the owner's order "Split Explain into a free Sources and a
+ * paid Explain", 2026-12-02): both are small, asked for one at a time, and
+ * free on Gemini's free tier, which keeps Sources free.
+ */
+export const SOURCES_PROVIDER_ID = 'gemini' as const;
+export const SOURCES_GEMINI_MODEL = GEMINI_DEFAULT_MODEL;
 
 /** Labels for Gemini models no longer offered, so their cards still name them. */
 export const SUPERSEDED_GEMINI_MODELS: ModelOption[] = [
@@ -428,10 +443,13 @@ export function translateMaxTokens(targetText: string, model: string): number {
 }
 
 /**
- * max_tokens for Explain's second pass: six tokens for each estimated token of
- * the phrase (floor 2,048), and the room for thinking translation has. A
+ * max_tokens for Explain's one request: six tokens for each estimated token of
+ * the selection (floor 2,048), and the room for thinking translation has. A
  * request cut off at this limit is retried once at the model's ceiling
- * (explain.ts).
+ * (explain.ts). Until 2026-12-02 Explain made three requests and this sized
+ * the second, the explanation with its picked passages; the explanation is
+ * what the one request writes now, so the sizing and the history below carry
+ * over.
  *
  * Until FOUND_ISSUES 114 this was the 2,048 floor on every model but Opus
  * 5.5, which alone had a floor of 16,000 (`EXPLAIN_STRUCTURE_FLOOR`, gone: the

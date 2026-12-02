@@ -1,7 +1,7 @@
 import type {
   Block,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   HadithRecord,
   Mark,
   SharhCard,
@@ -95,7 +95,7 @@ export interface ShareBundle {
   tocNodes: TocNode[];
 
   cards: TranslationCard[];
-  explanations: ExplanationCard[];
+  explanations: ResearchCard[];
   /**
    * Retrieved commentary. A card kind the amendment predates; it renders in the
    * same panel as the others and would be a visible hole if it were dropped.

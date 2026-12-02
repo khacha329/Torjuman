@@ -1096,3 +1096,78 @@ Found and decided by the implementing session, so the owner can object:
    depends on the folder it runs in.
 7. **`check.ps1` fails two checks on production and staging alike**
    (FOUND_ISSUES 153); the routes themselves answered in the smoke test.
+
+## Sources and Explain, split, 2026-12-02
+
+The owner's order "Split Explain into a free Sources and a paid Explain"
+(branch `claude/sources-split`): "what is verified should be free, and what is
+the model's reading should be paid for on request and labelled as such."
+The rail's Explain is now **Sources**, a card of quotes the app cut from the
+pages the profile's sources returned; **Explain** is a button on that card,
+one Claude request over its quotes. The old three-request path (search terms,
+passages picked from whole pages, the passages' prose translated) is removed.
+
+As ordered: the search box prefilled from the selection and searched only on
+the user's confirmation; "Suggest terms" on Gemini Flash-Lite, phrases only;
+the search order and handover unchanged; quotes sliced verbatim and checked
+as before, referenced from the sources' fields, footnotes labelled, the
+shamela.ws link, a source's total where it gives one; "Translate" per quote on
+Gemini Flash-Lite with `segmentSelection` first; Explain on the profile's
+Claude model else Sonnet 5.5, citing [n], a [n] naming no quote removed and
+counted, labelled "Explanation (Claude's reading, unverified)" with its cost,
+a paid reply never discarded; paid controls hidden in a shared view.
+
+Read and decided by the implementing session, so the owner can object:
+
+1. **No new store and no version bump.** A Sources card is a new card kind
+   (`kind: 'sources'`) in the `explanationCards` store, beside the Explain
+   cards made before it (`ResearchCard`). Backup, tablet transfer and shares
+   carry it as they carry those rows. A shared Sources card has its
+   explanations' and its quotes' translations' cost, usage and raw reply
+   stripped, as every shared card's are.
+2. **The prefill rule:** the selection's first sentence, as plain letters
+   (harakāt, punctuation, brackets and honorific ligatures out; hamza and tāʾ
+   marbūṭa as written, since each source folds by its own rules), cut to six
+   words. Why six is in `sourceQuotes.ts` (`QUERY_MAX_WORDS`). One phrase per
+   line, at most four, searched as typed after the same cleaning.
+3. **Where a quote comes from.** For each phrase on each opened page: its
+   words in order, a page's word allowed a joined و ف ب ك ل (and li- over the
+   article: للنفس for النفس) that the phrase's word lacks; else all its words
+   in one sentence. The quote is that sentence, widened by one sentence each
+   side while under twelve words, at most two quotes from a page's body and two
+   from its footnotes. A page on which no phrase stands gets no quote and is
+   counted on the card ("N more pages came back … without holding them word
+   for word"): turath stems and Shamela ranks by meaning, and a quote at a
+   guess would put words on the card that were never found. The proclitic
+   allowance was added when the Q fixtures showed «ومعنى» missing «معنى»;
+   nothing else is folded («الحبس» is not «حبس»).
+4. **"The same pipeline as Lecture mode's quick translations."** Lecture mode
+   (unmerged, on `claude/lecture-mode`) runs the translation card's whole
+   cloud pipeline on Gemini Flash-Lite, sending the passage whole and laying
+   verified English over the model's afterwards. A quote's translation keeps
+   the order's "segmentSelection first" instead: the quote is cut
+   (`passageCut.ts`), its ḥadīth pieces go through the card path's
+   enrichment (the text search over the imported collections, no sunnah.com
+   key and no scope), and only its prose is sent, in one request on the same
+   model. What is shared is the model, the cut and the enrichment, not the
+   request. One request, no retry; a failure says why on the quote and keeps
+   what came back.
+5. **"Unidentified ḥadīth"** covers both a ḥadīth the collections do not
+   recognise and speech a commentary quotes between ((…)) or «…», which the
+   cut treats as possibly a ḥadīth; its note says it may be a scholar's words.
+   A part of a recognised ḥadīth keeps the enrichment's note, which names it.
+6. **What Explain is sent:** the selection, the profile's focus and answer
+   shape, and the quotes, each with its number, book, author and whether it is
+   a footnote. Not the surrounding paragraph (the order said "the selection
+   plus the card's quotes"). Its tool's one field is the explanation; a title
+   or page written in its prose is forbidden by the prompt only, and not
+   detected.
+7. **Searching again** makes a new draft card beside the searched one: a card's
+   quote numbers never change, since its explanations cite them.
+8. **Cost.** Suggest terms and Translate are on Gemini, which `models.ts`
+   prices in requests (free tier), so their cost is shown as none. Explain is
+   one Claude request.
+9. **Old Explain cards** are shown as they were and can be deleted; their
+   Retry is gone, since the path that made them is.
+10. **The rail's Sources is absent in a shared view**, as Translate is: it
+    makes a card, and a shared view has no card list to add to.

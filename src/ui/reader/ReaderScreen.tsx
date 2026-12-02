@@ -7,7 +7,7 @@ import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block, Book, Card, Entity, TocNode, TranslationCard } from '../../types';
 import { useMarks } from './useMarks';
-import { useExplanations } from './useExplanations';
+import { useSources } from './useSources';
 import { ensureBiographyIndexes } from '../../biography/service';
 import { ensureNarratorSources } from '../../biography/narratorService';
 import { isSingleWord } from '../../dictionary/roots';
@@ -178,7 +178,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   const translator = useTranslator(bookId, blocks, entities);
   const marks = useMarks(bookId, blocks);
-  const explanations = useExplanations(bookId, blocks);
+  const sources = useSources(bookId, blocks);
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
 
@@ -220,8 +220,8 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   /** Every card kind shares the panel, and the anchor fields order them. */
   const allCards = useMemo<Card[]>(
-    () => [...translator.cards, ...marks.noteCards, ...explanations.cards, ...sharh.cards],
-    [translator.cards, marks.noteCards, explanations.cards, sharh.cards],
+    () => [...translator.cards, ...marks.noteCards, ...sources.cards, ...sharh.cards],
+    [translator.cards, marks.noteCards, sources.cards, sharh.cards],
   );
 
   const editNote = useCallback(
@@ -611,7 +611,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       updateSettings={updateSettings}
       focusCard={focusCard}
       marks={marks}
-      explanations={explanations}
+      sources={sources}
       sharh={sharh}
       editNote={editNote}
     />
@@ -655,6 +655,15 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
           This book is still importing — {book.fetchedPages.toLocaleString()} of{' '}
           {book.totalPages.toLocaleString()} pages are available so far.
+        </p>
+      )}
+
+      {sources.notice && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          {sources.notice}
+          <button onClick={() => sources.setNotice(null)} className="ml-auto rounded px-1.5 hover:bg-amber-100">
+            Dismiss
+          </button>
         </p>
       )}
 
@@ -842,7 +851,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         withSelection={withSelection}
         setBiography={setBiography}
         runTranslate={runTranslate}
-        explanations={explanations}
+        sources={sources}
         setActiveCardId={setActiveCardId}
         setGloss={setGloss}
         lookUpWord={lookUpWord}

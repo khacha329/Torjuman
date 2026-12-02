@@ -7,7 +7,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   SharhCard,
   GlossaryEntry,
   LibraryFolder,
@@ -54,7 +54,7 @@ export interface WorkBundle {
   /** Shamela IDs of the books this work refers to, so gaps can be reported. */
   referencedBooks: { shamelaId: number; bookId: string; title: string }[];
   cards: TranslationCard[];
-  explanationCards: ExplanationCard[];
+  explanationCards: ResearchCard[];
   sharhCards: SharhCard[];
   marks: Mark[];
   glossary: GlossaryEntry[];
@@ -286,9 +286,9 @@ export interface StorageAdapter {
   putSettings(settings: AppSettings): Promise<void>;
   getSettings(): Promise<AppSettings | undefined>;
 
-  // Explanation cards
-  putExplanationCard(card: ExplanationCard): Promise<void>;
-  listExplanationCards(bookId: string): Promise<ExplanationCard[]>;
+  // Sources cards, and the Explain cards made before them: one store, both kinds.
+  putExplanationCard(card: ResearchCard): Promise<void>;
+  listExplanationCards(bookId: string): Promise<ResearchCard[]>;
   deleteExplanationCard(id: string): Promise<void>;
 
   // Retrieved commentary, anchored in the book being read.

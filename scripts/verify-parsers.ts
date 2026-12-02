@@ -5221,6 +5221,17 @@ console.log('\n=== Shared views ===');
     fetchedAt: 0,
   };
 
+  const sharedQuoteRef = { sourceId: 'turath' as const, bookId: 90003, pageId: 5, bookTitle: 'شرح مصنوع', author: 'شارح مصنوع', volume: 1, printPage: 50, url: 'https://shamela.ws/book/90003/5', field: 'body' as const };
+  const paid = { usage: { inputTokens: 900, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: 0.0072, rawResponse: '{"explanation":"…"}' };
+  const sharedSources: import('../src/types').SourcesCard = {
+    id: 's1', kind: 'sources', bookId: BOOK, parentCardId: null, createdAt: 0, collapsed: false,
+    ...anchored(`${BOOK}:b2`, `${BOOK}:b2`),
+    selection: 'مثال مصنوع', query: 'مثال مصنوع', status: 'complete', terms: ['مثال مصنوع'],
+    quotes: [{ number: 1, ref: sharedQuoteRef, arabic: 'جملة مصنوعة فيها مثال مصنوع.', speaker: 'author', term: 'مثال مصنوع',
+      translation: { status: 'complete', segments: [{ type: 'prose', arabic: 'جملة', english: 'A sentence.', source: 'model' }], model: 'gemini-3.5-flash-lite', ...paid } }],
+    explanations: [{ id: 'x1', createdAt: 0, status: 'complete', text: 'A synthetic reading [1].', providerId: 'anthropic', model: 'claude-sonnet-5-5', ...paid }],
+  };
+
   let ownWrites = 0;
   const ownStorage = {
     async getBook() {
@@ -5301,8 +5312,10 @@ console.log('\n=== Shared views ===');
         },
       ];
     },
+    // A Sources card (2026-12-02) inside the chapter, with a paid explanation
+    // and a translated quote, and one straddling its end.
     async listExplanationCards() {
-      return [];
+      return [sharedSources, { ...sharedSources, id: 's2', ...anchored(`${BOOK}:b4`, `${BOOK}:b5`) }];
     },
     async listSharhCards() {
       return [];
@@ -5355,6 +5368,20 @@ console.log('\n=== Shared views ===');
     ['c1'],
   );
   check('a card straddling the boundary does not', bundle.cards.length, 1);
+
+  // A Sources card travels in a share like the explanation cards it sits
+  // beside, and like every card, without what it cost: its explanation's
+  // and its quotes' cost, usage and raw reply are stripped too.
+  check('a Sources card inside the range travels; one straddling it does not', bundle.explanations.map((c) => c.id), ['s1']);
+  const sharedCard = bundle.explanations[0] as import('../src/types').SourcesCard;
+  check('  its quotes and its explanation travel, text and model kept',
+    [sharedCard.quotes[0].arabic, sharedCard.quotes[0].ref.url, sharedCard.quotes[0].translation?.segments[0].english, sharedCard.explanations?.[0].text, sharedCard.explanations?.[0].model],
+    ['جملة مصنوعة فيها مثال مصنوع.', 'https://shamela.ws/book/90003/5', 'A sentence.', 'A synthetic reading [1].', 'claude-sonnet-5-5']);
+  check('  its explanation carries no cost, usage or raw reply',
+    ['costUsd', 'usage', 'rawResponse'].filter((field) => field in (sharedCard.explanations?.[0] ?? {})), []);
+  check('  nor does a quote’s translation',
+    ['costUsd', 'usage', 'rawResponse'].filter((field) => field in (sharedCard.quotes[0].translation ?? {})), []);
+  check('  and the card in the library keeps its own', [sharedSources.explanations?.[0].costUsd, sharedSources.quotes[0].translation?.costUsd], [0.0072, 0.0072]);
 
   // What a lesson cost to prepare is not part of the lesson. Stripped from the
   // file rather than only hidden in the UI: whoever holds the link holds the
@@ -5592,6 +5619,7 @@ console.log('\n=== Shared views ===');
   check('cards come from the bundle', (await shareStorage.listCards(BOOK)).length, 1);
   check('marks come from the bundle', (await shareStorage.listMarks(BOOK)).length, 1);
   check('entities come from the bundle', (await shareStorage.listEntities(BOOK)).length, 2);
+  check('a Sources card comes from the bundle, read-only', (await shareStorage.listExplanationCards(BOOK)).map((card) => [card.id, card.kind]), [['s1', 'sources']]);
   check(
     'the resolved ḥadīth is served',
     (await shareStorage.getHadith('riyadussalihin:1'))?.arabic,
@@ -5612,6 +5640,7 @@ console.log('\n=== Shared views ===');
   await shareStorage.putBook({} as never);
   await shareStorage.putBlocks([] as never);
   await shareStorage.putCard({} as never);
+  await shareStorage.putExplanationCard({} as never);
   await shareStorage.putMarks([] as never);
   await shareStorage.putEntities([] as never);
   await shareStorage.putReadingPosition({} as never);
@@ -7815,59 +7844,238 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  resolved from the import\'s page records: فتح الباري ١/٩ is page 495', (await own.resolvePrintedPage(1673, 1, 9))?.pageId, 495);
   check('  a ج/ص the copy does not have resolves to nothing', await own.resolvePrintedPage(1673, 9, 999), null);
 
-  console.log('\n=== Explain: the quote check, footnotes, and references from the source only ===');
+  console.log('\n=== Sources: the quote check, footnotes, and references from the source only ===');
   const { checkQuote, pageUnits, quoteWords: words } = await import('../src/retrieval/library/quoteCheck');
-  const { explainTexts, passagesFromPicks, passagesWithoutModel, withProseEnglish } = await import('../src/translation/explain');
+  const { quotesFromPages, queryFromSelection, termsFromQuery, QUERY_MAX_WORDS, MAX_TERMS } = await import('../src/retrieval/library/sourceQuotes');
+  const { withProseEnglish } = await import('../src/translation/sources');
 
   const pageText = 'الجملة الأولى في الصفحة. والجملة الثانية فيها كلام عن الصبر وأقسامه: صبر على الطاعة؛ وصبر عن المعصية.\nوالثالثة سطر جديد.';
   const units = pageUnits(pageText);
   check('sentences are offsets into the page as fetched; the page is not altered', units.map((unit) => pageText.slice(unit.start, unit.end)),
     ['الجملة الأولى في الصفحة.', 'والجملة الثانية فيها كلام عن الصبر وأقسامه:', 'صبر على الطاعة؛ وصبر عن المعصية.', 'والثالثة سطر جديد.']);
   check('  a slice is the page\'s own characters', checkQuote(pageText, units, { first: 2, last: 3, words: 'كلام عن الصبر وأقسامه' }), { ok: true, arabic: pageText.slice(units[1].start, units[2].end) });
-  check('  the model\'s words with other harakāt and ligatures still match', checkQuote(pageText, units, { first: 3, last: 3, words: 'صَبْرٌ عَلَى الطَّاعَةِ' }).ok, true);
-  check('  words that are not in the named sentences: dropped', checkQuote(pageText, units, { first: 1, last: 1, words: 'كلام عن الصبر' }), { ok: false, reason: 'not-verbatim' });
-  check('  a near-miss (one word changed): dropped', checkQuote(pageText, units, { first: 2, last: 2, words: 'كلام عن الشكر وأقسامه' }), { ok: false, reason: 'not-verbatim' });
-  check('  sentences the page does not have: dropped', checkQuote(pageText, units, { first: 4, last: 9, words: 'سطر جديد هنا' }), { ok: false, reason: 'out-of-range' });
+  check('  words with other harakāt and ligatures still match', checkQuote(pageText, units, { first: 3, last: 3, words: 'صَبْرٌ عَلَى الطَّاعَةِ' }).ok, true);
+  check('  words that are not in the named sentences: rejected', checkQuote(pageText, units, { first: 1, last: 1, words: 'كلام عن الصبر' }), { ok: false, reason: 'not-verbatim' });
+  check('  a near-miss (one word changed): rejected', checkQuote(pageText, units, { first: 2, last: 2, words: 'كلام عن الشكر وأقسامه' }), { ok: false, reason: 'not-verbatim' });
+  check('  sentences the page does not have: rejected', checkQuote(pageText, units, { first: 4, last: 9, words: 'سطر جديد هنا' }), { ok: false, reason: 'out-of-range' });
   check('ﷺ and «صلى الله عليه وسلم» fold alike', words('قال ﷺ: إنما'), words('قال صلى الله عليه وسلم إنما'));
 
+  // The search box's prefill (sourceQuotes.ts QUERY_MAX_WORDS says why six
+  // words of the first sentence): plain letters, so harakāt, brackets and
+  // punctuation are not sent as part of a phrase.
+  check('the prefill: a short selection whole, as plain letters', queryFromSelection('«الْإِحْسَانُ»'), 'الإحسان');
+  check('  a long selection: its first sentence only', queryFromSelection('قَالَ الشَّارِحُ: الصبر حبس النفس على ما تكره من الطاعات والمصائب. ثم ذكر أقسامه.'),
+    'قال الشارح');
+  check('  and a long first sentence cut to six words', queryFromSelection('الصبر حبس النفس على ما تكره من الطاعات والمصائب والبلاء. ثم ذكر أقسامه.'),
+    'الصبر حبس النفس على ما تكره');
+  check('  six is QUERY_MAX_WORDS', QUERY_MAX_WORDS, 6);
+  check('  a leading stop does not leave the box empty', queryFromSelection('. ومعنى المثال القصير'), 'ومعنى المثال القصير');
+  check('  ﷺ written as its words; tatwīl and waṣla dropped', queryFromSelection('قال ﷺ ٱلـحمد'), 'قال صلى الله عليه وسلم الحمد');
+  check('  hamza and tāʾ marbūṭa kept as written (each source folds by its own rules)', queryFromSelection('مسألة المؤمن'), 'مسألة المؤمن');
+  check('the phrases searched: one per line, plain letters, no blanks or repeats, at most four',
+    termsFromQuery('الصَّبْرُ\n\n«الصبر»\nحبس النفس\nأ\nب\nج'), ['الصبر', 'حبس النفس', 'أ', 'ب'].slice(0, MAX_TERMS));
+
+  // Quotes: cut by the app from the page as fetched, around a phrase's words,
+  // and checked; every reference field the source's; a footnote the editor's.
   const sourceRef = { sourceId: 'shamela-mcp' as const, bookId: 1673, pageId: 1179, bookTitle: 'فتح الباري', author: 'ابن حجر العسقلاني', volume: 2, printPage: 100, url: 'https://shamela.ws/book/1673/1179', field: 'body' as const };
-  const notePage = { ref: sourceRef, body: 'متن مصنوع للفحص في هذه الصفحة. وفيه جملة ثانية للمؤلف نفسه.', footnotes: '(١) تعليق مصنوع للمحقق على هذا الموضع. ولا ينسب إلى المؤلف.' };
-  const texts = explainTexts([notePage]);
-  check('a page with footnotes is two texts: body T1, footnotes T2', texts.map((text) => [text.id, text.field]), [['T1', 'body'], ['T2', 'footnotes']]);
-  const picks = passagesFromPicks(texts, [
-    { text: 'T2', first: 1, last: 1, words: 'تعليق مصنوع للمحقق' },
-    { text: 'T1', first: 2, last: 2, words: 'جملة ثانية للمؤلف' },
-    // The model trying to write a reference: extra fields, a text it was not given, a page it did not open.
-    { text: 'T1', first: 1, last: 1, words: 'متن مصنوع للفحص', book: 'كتاب آخر', author: 'مؤلف آخر', volume: 9, page: 999, url: 'https://example.com' },
-    { text: 'T9', first: 1, last: 1, words: 'متن مصنوع للفحص' },
-    { text: 'T1', first: 1, last: 1, words: 'كلام لا يوجد في الصفحة أصلا' },
-  ]);
-  check('footnote attribution: a footnote passage is the editor\'s, its field footnotes', [picks.passages[0].speaker, picks.passages[0].ref.field], ['editor', 'footnotes']);
-  check('  a body passage is the author\'s', [picks.passages[1].speaker, picks.passages[1].ref.field], ['author', 'body']);
-  check('no reference from model output: every kept passage\'s reference is the page\'s, field aside', picks.passages.map((passage) => ({ ...passage.ref, field: 'body' })), [sourceRef, sourceRef, sourceRef]);
-  check('  a text the model was not given, and words not on the page, are dropped and counted', [picks.passages.length, picks.dropped], [3, 2]);
-  check('without a model, the sentence holding a term, with the page\'s own reference', passagesWithoutModel([notePage], ['جملة ثانية']).map((p) => [p.arabic, p.ref.url]), [['وفيه جملة ثانية للمؤلف نفسه.', sourceRef.url]]);
+  const notePage = {
+    ref: sourceRef,
+    body: 'متن مصنوع للفحص في هذه الصفحة. وفيه جملة ثانية عن الصبر وحبس النفس كما قال أهل العلم في كتبهم المصنوعة. وجملة ثالثة لا شأن لها بالباب.',
+    footnotes: '(١) تعليق مصنوع للمحقق على الصبر في هذا الموضع من الكتاب المصنوع للفحص. ولا ينسب إلى المؤلف.',
+  };
+  const otherPage = { ref: { ...sourceRef, pageId: 1180, url: 'https://shamela.ws/book/1673/1180' }, body: 'صفحة أخرى ليس فيها شيء من العبارة.', footnotes: null };
+  const apartPage = { ref: { ...sourceRef, pageId: 1181, url: 'https://shamela.ws/book/1673/1181' }, body: 'جملة أولى قصيرة. والنفس عند القوم محبوسة على الطاعة وهذا هو الحبس المحمود عندهم في هذا الباب كله. وآخر الكلام.', footnotes: '' };
+  const outcome = quotesFromPages([notePage, otherPage, apartPage], ['حبس النفس', 'الصبر']);
+  check('quotes are numbered from 1 in page order, body before footnotes', outcome.quotes.map((quote) => [quote.number, quote.ref.pageId, quote.ref.field]),
+    [[1, 1179, 'body'], [2, 1179, 'footnotes']]);
+  check('  a quote is the sentence holding the phrase, verbatim from the page', outcome.quotes[0].arabic, 'وفيه جملة ثانية عن الصبر وحبس النفس كما قال أهل العلم في كتبهم المصنوعة.');
+  check('  a later phrase already inside an earlier quote is not quoted twice', outcome.quotes.filter((quote) => quote.ref.field === 'body').length, 1);
+  check('  every quote stands, folded, in its page', outcome.quotes.every((quote) => words(quote.ref.field === 'body' ? notePage.body : notePage.footnotes).join(' ').includes(words(quote.arabic).join(' '))), true);
+  check('footnote attribution: a footnote quote is the editor\'s, its field footnotes', [outcome.quotes[1].speaker, outcome.quotes[1].ref.field], ['editor', 'footnotes']);
+  check('  a body quote is the author\'s', outcome.quotes[0].speaker, 'author');
+  check('no reference from anywhere but the source: each quote\'s reference is its page\'s, field aside', outcome.quotes.map((quote) => ({ ...quote.ref, field: 'body' })), [sourceRef, sourceRef]);
+  check('a page on which no phrase stands gets no quote and is counted (the phrase\'s words in other forms do not count)', outcome.pagesWithoutQuote, 2);
+  const apart = quotesFromPages([apartPage], ['محبوسة القوم']);
+  check('  a phrase\'s words in one sentence in another order: that sentence, quoted', apart.quotes.map((quote) => quote.arabic), ['والنفس عند القوم محبوسة على الطاعة وهذا هو الحبس المحمود عندهم في هذا الباب كله.']);
+  const prefixed = (body: string, term: string) => quotesFromPages([{ ref: sourceRef, body, footnotes: null }], [term]).quotes.map((quote) => quote.arabic);
+  check('  a page\'s word may carry a joined و ف ب ك ل the phrase does not: «وحبس النفس», «بالصبر», «للنفس», «فبالصبر»',
+    [prefixed('قال أهل العلم في هذا الباب كلاما طويلا وحبس النفس عن الجزع واجب عندهم.', 'حبس النفس').length, prefixed('ويستعان على المصائب كلها بالصبر والصلاة كما في الآية الكريمة.', 'الصبر').length,
+      prefixed('والصبر حبس للنفس عن الجزع والتسخط عند المصيبة كما قال العلماء.', 'حبس النفس').length, prefixed('فبالصبر ينال المرء ما يريد من خير الدنيا والآخرة كما قال العلماء.', 'الصبر').length],
+    [1, 1, 1, 1]);
+  check('  but no other form: «الحبس» is not «حبس», «صبر» is not «الصبر»',
+    [prefixed('والحبس المحمود عند القوم هو حبس القلب عن الجزع والتسخط.', 'حبس النفس').length, prefixed('قال قوم صبر جميل في هذا الموضع من الكتاب المصنوع للفحص.', 'الصبر').length], [0, 0]);
+  const short = quotesFromPages([{ ref: sourceRef, body: 'قبله كلام في الباب طويل بعض الطول. وقيل الصبر نصف الإيمان. وبعده كلام في الباب طويل بعض الطول.', footnotes: null }], ['الصبر نصف']);
+  check('  a short sentence takes in its neighbours, one each side', short.quotes[0]?.arabic, 'قبله كلام في الباب طويل بعض الطول. وقيل الصبر نصف الإيمان. وبعده كلام في الباب طويل بعض الطول.');
+  check('  a phrase on no page: no quotes, every page counted', quotesFromPages([notePage, otherPage], ['كلمة غائبة']), { quotes: [], pagesWithoutQuote: 2 });
   check('prose English goes into prose slots only', withProseEnglish({ segments: [{ type: 'quran', arabic: 'آية', english: 'V', source: 'quran.com' }, { type: 'prose', arabic: 'نثر', english: '' }], prose: [{ slot: 1, text: 'نثر' }] }, ['P']).map((s) => [s.type, s.english, s.source]),
     [['quran', 'V', 'quran.com'], ['prose', 'P', 'model']]);
 
-  console.log('\n=== Explain: the scripture cut of a quoted passage ===');
+  console.log('\n=== Explain: its [n] references limited to the card\'s quotes ===');
+  {
+    const { limitCitations, describeQuote } = await import('../src/translation/explain');
+    const onCard = new Set([1, 2, 4]);
+    check('a [n] naming a quote on the card stays', limitCitations('A [1] and B [4].', onCard), { text: 'A [1] and B [4].', removed: 0 });
+    check('  one naming no quote is removed and counted', limitCitations('A [1], B [3] and C [9].', onCard), { text: 'A [1], B and C.', removed: 2 });
+    check('  a bracket of several keeps the ones on the card', limitCitations('A [2, 7] and B [3، 4].', onCard), { text: 'A [2] and B [4].', removed: 2 });
+    check('  [0] and a number past the last quote are not quotes', limitCitations('[0] X [5]', onCard), { text: ' X', removed: 2 });
+    check('  text in brackets that is not a number is left alone', limitCitations('the [sic] word [1]', onCard), { text: 'the [sic] word [1]', removed: 0 });
+    check('a quote is given to Claude with its number, book and author, a footnote marked as the editor\'s',
+      [describeQuote(outcome.quotes[1]).startsWith('<quote n="2" book="فتح الباري" author="ابن حجر العسقلاني" kind="footnote'), describeQuote(outcome.quotes[0]).includes('kind=')], [true, false]);
+    const explainSource = readFileSync(join(process.cwd(), 'src', 'translation', 'explain.ts'), 'utf8');
+    const toolText = explainSource.slice(explainSource.indexOf('const EXPLAIN_TOOL ='), explainSource.indexOf('const EXPLAIN_SYSTEM'));
+    check('Explain\'s tool has one field, the explanation: nowhere to put a quote or a reference',
+      [...toolText.matchAll(/^ {6}(\w+): \{/gm)].map((match) => match[1]), ['explanation']);
+  }
+
+  console.log('\n=== Sources: a card in a work backup, round trip ===');
+  {
+    const { workBackupFile, readWorkBackup, describeWorkBundle } = await import('../src/library/workBackup');
+    const card: import('../src/types').SourcesCard = {
+      id: 'sources-1', kind: 'sources', bookId: 'shamela-1673', parentCardId: null, createdAt: 1, collapsed: false,
+      startBlockId: 'shamela-1673:b1', startOffset: 0, endBlockId: 'shamela-1673:b1', endOffset: 5,
+      selection: 'حبس النفس', query: 'حبس النفس', status: 'complete', terms: ['حبس النفس'], quotes: outcome.quotes,
+      totals: [{ sourceId: 'turath', term: 'حبس النفس', count: 62 }], pagesWithoutQuote: 2, sourceNotes: [],
+      explanations: [{ id: 'x1', createdAt: 2, status: 'error', text: '', providerId: 'anthropic', model: 'claude-sonnet-5-5', error: 'cut off', errorKind: 'truncated', rawResponse: '{"explanation":"…', costUsd: 0.01 }],
+    };
+    const draft: import('../src/types').SourcesCard = { ...card, id: 'sources-2', status: 'draft', quotes: [], terms: undefined, totals: undefined, explanations: undefined };
+    const bundle = { version: 1, exportedAt: 0, referencedBooks: [], cards: [], explanationCards: [card, draft], sharhCards: [], marks: [], glossary: [], wordGlosses: [], qulCompilations: [] } as unknown as import('../src/platform/storage/StorageAdapter').WorkBundle;
+    const back = await readWorkBackup(workBackupFile(bundle));
+    check('a Sources card and a draft come back from the backup file as they went in', JSON.stringify(back?.explanationCards), JSON.stringify([card, draft]));
+    const restored = back?.explanationCards[0] as typeof card | undefined;
+    check('  a failed explanation\'s paid reply and cost come back with it', [restored?.explanations?.[0].rawResponse, restored?.explanations?.[0].costUsd], ['{"explanation":"…', 0.01]);
+    check('  the backup\'s summary counts them', describeWorkBundle(bundle).split(', ')[1], '2 sources and explanation cards');
+  }
+
+  console.log('\n=== Sources: a quote\'s translation, on demand; scripture never sent to Gemini ===');
   {
     const { cutPassage, QUOTED_SPEECH_NOTE } = await import('../src/translation/offline/passageCut');
+    const { translateQuote, UNIDENTIFIED_HADITH_NOTE, NO_GEMINI_KEY } = await import('../src/translation/sources');
+    const { SOURCES_GEMINI_MODEL, GEMINI_DEFAULT_MODEL } = await import('../src/translation/models');
     const realFetch = globalThis.fetch;
-    globalThis.fetch = (async (url: string) => {
+    /** Every request that went to Gemini, its URL and body. */
+    const sentToGemini: { url: string; body: string }[] = [];
+    let geminiReply: (prose: number) => { status: number; body: unknown } = (count) => ({
+      status: 200,
+      body: {
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ translations: Array.from({ length: count }, (_, i) => `Prose ${i + 1}.`) }) }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30 },
+      },
+    });
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        const body = String(init?.body ?? '');
+        sentToGemini.push({ url: String(url), body });
+        const pieces = (JSON.parse(body).contents[0].parts[0].text.match(/<piece n=/g) ?? []).length;
+        const reply = geminiReply(pieces);
+        return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } });
+      }
       const name = String(url).split('/').pop()!;
       const path = join(process.cwd(), 'public', 'quran', name);
       return existsSync(path) ? new Response(readFileSync(path)) : new Response(null, { status: 404 });
     }) as typeof globalThis.fetch;
     try {
       // An invented sentence, a verse (Q 2:255's opening), and quoted speech.
-      const cut = await cutPassage('قال الشارح كلاما مصنوعا: قال تعالى: (اللَّهُ لا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ) ثم روى ((كلام منقول بين علامتي القول هنا)) وختم.');
+      const quote = 'قال الشارح كلاما مصنوعا: قال تعالى: (اللَّهُ لا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ) ثم روى ((كلام منقول بين علامتي القول هنا)) وختم.';
+      const cut = await cutPassage(quote);
       const kinds = cut.segments.map((segment) => segment.type);
       // Part of 2:255, so the segment is a verse part: the book's words, no
       // English, the whole verse kept behind its toggle (FOUND_ISSUES 132).
       expect('the verse is cut out as scripture (here a part of 2:255), never given to the model', cut.segments.some((s) => s.type === 'quran' && (s.english !== '' || s.partOf === '2:255')) && !cut.prose.some((p) => p.text.includes('الْقَيُّومُ')), `(${kinds.join(', ')})`);
       expect('quoted speech ((…)) is cut out as a ḥadīth piece with its note, never given to the model', cut.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !cut.prose.some((p) => p.text.includes('علامتي')), `(${kinds.join(', ')})`);
       expect('the prose around them is what remains for the model', cut.prose.length >= 2 && cut.prose.every((p) => cut.segments[p.slot].type === 'prose'), `(${cut.prose.length} prose pieces)`);
+
+      check('quotes are made with no translation: nothing is asked until Translate is tapped',
+        [sentToGemini.length, quotesFromPages([notePage], ['حبس النفس']).quotes.every((entry) => entry.translation === undefined)], [0, true]);
+
+      // "Translate": the cut first, the ḥadīth piece to the collections, and
+      // only the prose to Gemini Flash-Lite, in one request.
+      let identified: string[] = [];
+      const translated = await translateQuote({
+        apiKey: 'fake-gemini-key',
+        arabic: quote,
+        cut: cutPassage,
+        identifyHadith: async (segments) => {
+          identified = segments.map((segment) => segment.arabic);
+          return segments; // no collection recognises it
+        },
+      });
+      check('Translate sends one request, to Gemini Flash-Lite (the default model)',
+        [sentToGemini.length, SOURCES_GEMINI_MODEL, sentToGemini[0]?.url.includes(`/models/${GEMINI_DEFAULT_MODEL}:generateContent`)], [1, GEMINI_DEFAULT_MODEL, true]);
+      const sent = sentToGemini[0]?.body ?? '';
+      const folded = (text: string) => words(text).join(' ');
+      check('scripture in a quote is never sent to Gemini: not the verse, not the quoted speech',
+        [folded(sent).includes(folded('الحي القيوم')), folded(sent).includes(folded('بين علامتي القول'))], [false, false]);
+      check('  the prose is: each prose piece of the cut, numbered', cut.prose.every((piece) => sent.includes(JSON.stringify(piece.text).slice(1, -1))), true);
+      check('  the key travels in its header, never the URL', sentToGemini[0]?.url.includes('fake-gemini-key'), false);
+      check('the ḥadīth piece went to the collections\' text search, not the model', identified, cut.segments.filter((s) => s.type === 'hadith').map((s) => s.arabic));
+      check('  unrecognised, it is labelled an unidentified ḥadīth, Arabic only',
+        translated.segments.filter((s) => s.type === 'hadith').map((s) => [s.english, s.note]), [['', UNIDENTIFIED_HADITH_NOTE]]);
+      check('  the model\'s English lands in the prose slots only, marked as the model\'s',
+        translated.segments.filter((s) => s.source === 'model').every((s) => s.type === 'prose'), true);
+      check('  the verse keeps the muṣḥaf\'s rendering (or its part note), never the model\'s',
+        translated.segments.filter((s) => s.type === 'quran').every((s) => s.source !== 'model' && !/^Prose \d/.test(s.english)), true);
+      check('  complete, priced as Gemini is (in requests: no USD price)', [translated.status, translated.model, translated.costUsd, translated.usage?.inputTokens], ['complete', GEMINI_DEFAULT_MODEL, null, 120]);
+
+      const recognised = await translateQuote({
+        apiKey: 'fake-gemini-key',
+        arabic: quote,
+        cut: cutPassage,
+        identifyHadith: async (segments) =>
+          segments.map((segment) => ({ ...segment, arabic: 'متن الحديث كاملا من المجموعة', english: 'The verified English.', source: 'hadith-json' as const, reference: 'bukhari:1', note: undefined })),
+      });
+      check('a ḥadīth the collections recognise keeps its verified English, and the quote\'s own Arabic',
+        recognised.segments.filter((s) => s.type === 'hadith').map((s) => [s.english, s.arabic.includes('علامتي')]), [['The verified English.', true]]);
+      const part = await translateQuote({
+        apiKey: 'fake-gemini-key',
+        arabic: quote,
+        cut: cutPassage,
+        identifyHadith: async (segments) => segments.map((segment) => ({ ...segment, english: '', partOf: 'Ṣaḥīḥ al-Bukhārī 1', note: 'Part of Ṣaḥīḥ al-Bukhārī 1.' })),
+      });
+      check('  one recognised as part of a ḥadīth: Arabic, with the ḥadīth named in English, no English for it',
+        part.segments.filter((s) => s.type === 'hadith').map((s) => [s.english, s.note]), [['', 'Part of Ṣaḥīḥ al-Bukhārī 1.']]);
+
+      const before = sentToGemini.length;
+      const verseOnly = await translateQuote({ apiKey: '', arabic: '(اللَّهُ لا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ)', cut: cutPassage });
+      check('a quote that is scripture alone needs no model and no key: nothing sent', [sentToGemini.length - before, verseOnly.status, verseOnly.model], [0, 'complete', '']);
+      const noKey = await translateQuote({ apiKey: '', arabic: quote, cut: cutPassage });
+      check('a quote with prose and no Gemini key: nothing sent, the verse still finished, the card says why',
+        [sentToGemini.length - before, noKey.status, noKey.error, noKey.segments.some((s) => s.type === 'quran')], [0, 'error', NO_GEMINI_KEY, true]);
+
+      geminiReply = () => ({ status: 200, body: { candidates: [{ content: { parts: [{ text: '{"translations": ["only one' }] }, finishReason: 'MAX_TOKENS' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 900 } } });
+      const cutOff = await translateQuote({ apiKey: 'fake-gemini-key', arabic: quote, cut: cutPassage });
+      check('a reply cut off: an error that keeps what came back, and the tokens it used',
+        [cutOff.status, cutOff.errorKind, cutOff.rawResponse, cutOff.usage?.outputTokens], ['error', 'truncated', '{"translations": ["only one', 900]);
+      geminiReply = () => ({ status: 200, body: { candidates: [{ content: { parts: [{ text: JSON.stringify({ translations: ['one'] }) }] }, finishReason: 'STOP' }] } });
+      const short = await translateQuote({ apiKey: 'fake-gemini-key', arabic: quote, cut: cutPassage });
+      check('  a reply with too few pieces: none shown, the reply kept', [short.status, short.errorKind, short.segments.filter((s) => s.type === 'prose' && s.english !== '').length, short.rawResponse !== undefined], ['error', 'parse', 0, true]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  console.log('\n=== Sources: Suggest terms on Gemini Flash-Lite ===');
+  {
+    const { suggestTerms } = await import('../src/translation/sources');
+    const realFetch = globalThis.fetch;
+    const sent: { url: string; body: string }[] = [];
+    let reply = JSON.stringify({ terms: ['حبس النفس', ' الصبر ', '', 'معنى الصبر', 'الصبر هو', 'خامس'] });
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      sent.push({ url: String(url), body: String(init?.body ?? '') });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: reply }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 40 } }), { status: 200 });
+    }) as typeof globalThis.fetch;
+    try {
+      const profile = { id: 'p', name: 'p', sources: ['own-books' as const], categoryIds: [], sameAuthor: false, includeDictionaries: false, focus: 'how the scholars define it', output: '' };
+      const suggested = await suggestTerms({ apiKey: 'fake-gemini-key', selection: 'الصبر', context: 'باب الصبر', profile });
+      check('Suggest terms: one request, its phrases trimmed, blanks dropped, at most four', [sent.length, suggested.terms], [1, ['حبس النفس', 'الصبر', 'معنى الصبر', 'الصبر هو']]);
+      check('  it writes phrases only: the request asks for a terms array and nothing else', JSON.parse(sent[0].body).generationConfig.responseSchema.required, ['terms']);
+      reply = JSON.stringify({ terms: [] });
+      let refused = '';
+      try {
+        await suggestTerms({ apiKey: 'fake-gemini-key', selection: 'الصبر', context: 'باب الصبر', profile });
+      } catch (error) {
+        refused = (error as Error).message;
+      }
+      check('  no phrases is an error, not an empty box', refused, 'Gemini suggested no search phrases.');
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -7933,8 +8141,8 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   waits.length = 0;
   const longWait = scripted({ search: [60], open: [] });
   const tooLong = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', longWait as never]]), terms: ['x'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
-  check('a limit asking for longer than Explain waits (60 s) is not retried', [longWait.counts.search, waits, tooLong.notes],
-    [1, [], ['Shamela limited requests while searching and asked to wait 60 s, longer than Explain waits; not retried, so no other source in this profile was left to ask.']]);
+  check('a limit asking for longer than Sources waits (60 s) is not retried', [longWait.counts.search, waits, tooLong.notes],
+    [1, [], ['Shamela limited requests while searching and asked to wait 60 s, longer than Sources waits; not retried, so no other source in this profile was left to ask.']]);
   waits.length = 0;
   const twiceOver = scripted({ search: [3, null], open: [3] });
   const perSource = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', twiceOver as never]]), terms: ['x'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
@@ -7958,11 +8166,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const longUnits = pageUnits(unpunctuated);
   check('a page with no punctuation is still cut into sentences of at most 400 characters, covering it all', [longUnits.every((unit) => unit.end - unit.start <= 400), longUnits.map((unit) => unpunctuated.slice(unit.start, unit.end)).join(' ') === unpunctuated], [true, true]);
 
-  const numbered = passagesFromPicks(texts, [
-    { text: 'T1', first: 1, last: 1, words: 'كلام لا يوجد في الصفحة أصلا' },
-    { text: 'T1', first: 2, last: 2, words: 'جملة ثانية للمؤلف' },
-  ]);
-  check('a dropped first pick: the kept passage keeps its number [2], so the explanation\'s markers still point right', [numbered.passages.map((p) => p.number), numbered.dropped], [[2], 1]);
+  // The numbers an explanation cites are the card's, given once when the
+  // quotes are made: consecutive across pages and fields, none skipped, so a
+  // [n] the card has always names the quote shown as [n].
+  const numbered = quotesFromPages([notePage, { ...notePage, ref: { ...sourceRef, pageId: 1190, url: 'https://shamela.ws/book/1673/1190' } }], ['الصبر']);
+  check('quote numbers run 1, 2, 3 … across pages and their footnotes', numbered.quotes.map((quote) => [quote.number, quote.ref.pageId, quote.ref.field]), [[1, 1179, 'body'], [2, 1179, 'footnotes'], [3, 1190, 'body'], [4, 1190, 'footnotes']]);
 }
 
 // ------------------------------------------------------ Explain: turath.io
@@ -7983,7 +8191,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   const { quoteWords, wordsWithin } = await import('../src/retrieval/library/quoteCheck');
   const { LibrarySourceError } = await import('../src/retrieval/library/LibrarySource');
   const { gatherSources } = await import('../src/retrieval/library/research');
-  const { explainTexts, passagesFromPicks } = await import('../src/translation/explain');
+  const { quotesFromPages } = await import('../src/retrieval/library/sourceQuotes');
 
   // The pure splits and the ligatures, which need no recording.
   check('the footnote line splits a page: the text before, the notes after', splitFootnotes('متن الصفحة.\n_________\n(^١) تعليق.'), { body: 'متن الصفحة.', footnotes: '(^١) تعليق.' });
@@ -8019,11 +8227,8 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     const quoteC = new URL(metaOf('search-quote-c-footnote.json').url).searchParams.get('q')!;
     check('1673/1179: the footnotes split off, starting at their marker (^١)', [footnoted.footnotes!.startsWith('(^١)'), footnoted.ref.volume, footnoted.ref.printPage], [true, 2, 100]);
     check('  quotation (c) is in the footnotes and not in the body', [wordsWithin(quoteWords(quoteC), quoteWords(footnoted.footnotes!)), wordsWithin(quoteWords(quoteC), quoteWords(footnoted.body))], [true, false]);
-    const fnText = explainTexts([footnoted]);
-    const fnUnits = fnText.find((text) => text.id === 'T2')!;
-    const fnUnit = fnUnits.units.findIndex((unit) => wordsWithin(quoteWords(quoteC), quoteWords(fnUnits.text.slice(unit.start, unit.end)))) + 1;
-    const fnPick = passagesFromPicks(fnText, [{ text: 'T2', first: fnUnit, last: fnUnit, words: quoteC }]);
-    check('  a passage from those footnotes is the editor\'s, never the author\'s', [fnPick.passages[0]?.speaker, fnPick.passages[0]?.ref.field, fnPick.passages[0]?.ref.sourceId], ['editor', 'footnotes', 'turath']);
+    const fnQuote = quotesFromPages([footnoted], [quoteC]).quotes;
+    check('  a quote of it from those footnotes is the editor\'s, never the author\'s', [fnQuote.length, fnQuote[0]?.speaker, fnQuote[0]?.ref.field, fnQuote[0]?.ref.sourceId], [1, 'editor', 'footnotes', 'turath']);
 
     // Searches.
     const searchFiles = readdirSync(TURATH).filter((name) => /^(search-quote-|h2h-).*\.json$/.test(name) && !name.endsWith('.meta.json'));
@@ -8199,14 +8404,10 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
       [['rate-limited', 3], ['temporary', null], ['temporary', 2], ['refused', null]]);
     forgetTurathSession();
 
-    // References from the source only: a turath page through the model's picks.
-    const turathTexts = explainTexts([page30]);
+    // References from the source only: a quote of a turath page.
     const quoteA = new URL(metaOf('search-quote-a-exact.json').url).searchParams.get('q')!;
-    const unitOf = turathTexts[0].units.findIndex((unit) => wordsWithin(quoteWords(quoteA), quoteWords(turathTexts[0].text.slice(unit.start, unit.end)))) + 1;
-    const smuggled = passagesFromPicks(turathTexts, [
-      { text: 'T1', first: unitOf, last: unitOf, words: quoteA, book_id: 1, page_id: 2, url: 'https://example.com/x', source: 'shamela-mcp', author: 'مؤلف آخر' },
-    ]);
-    check('no reference from model output: a turath passage\'s reference is the page\'s, whatever the pick adds', [smuggled.passages.length, smuggled.passages[0]?.ref], [1, page30.ref]);
+    const turathQuotes = quotesFromPages([page30], [quoteA]).quotes;
+    check('a quote of a turath page: its reference is the page\'s, every field', [turathQuotes.length, turathQuotes[0]?.ref], [1, page30.ref]);
   }
 
   console.log('\n=== Explain: the order — your books, turath, Shamela — and the handover ===');

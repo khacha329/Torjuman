@@ -5,12 +5,14 @@ import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { quotedSpeechIn } from '../../retrieval/modelWording';
 import { segmentSelection } from './segmentSelection';
 
-// The scripture rule, applied to a passage Explain quotes.
+// The scripture rule, applied to a quote on a Sources card before its
+// English is asked for (and, until 2026-12-02, to a passage Explain quoted).
 //
-// Here, beside segmentSelection, rather than with Explain in translation/:
-// the translation core may not import this directory, which imports it back
-// (`npm run layers` reports the pair as a cycle). translation/explain.ts is
-// handed `cutPassage` by the reader and knows only the shape it returns.
+// Here, beside segmentSelection, rather than with the quote's translation in
+// translation/: the translation core may not import this directory, which
+// imports it back (`npm run layers` reports the pair as a cycle).
+// translation/sources.ts is handed `cutPassage` by the reader and knows only
+// the shape it returns.
 //
 // A quoted passage is cut by `segmentSelection` before anything is
 // translated, exactly as a selection is on the on-device path: a verse comes

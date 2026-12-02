@@ -2,7 +2,7 @@ import type { IDBPDatabase } from 'idb';
 import type {
   AppSettings,
   BookPlacement,
-  ExplanationCard,
+  ResearchCard,
   GlossaryEntry,
   HadithConfirmation,
   LibraryFolder,
@@ -181,7 +181,7 @@ export async function getSettings(
 
 export async function putExplanationCard(
   handle: () => IDBPDatabase<Schema>,
-  card: ExplanationCard,
+  card: ResearchCard,
 ): Promise<void> {
   await handle().put('explanationCards', card);
 }
@@ -189,7 +189,7 @@ export async function putExplanationCard(
 export async function listExplanationCards(
   handle: () => IDBPDatabase<Schema>,
   bookId: string,
-): Promise<ExplanationCard[]> {
+): Promise<ResearchCard[]> {
   return handle().getAllFromIndex('explanationCards', 'byBook', bookId);
 }
 

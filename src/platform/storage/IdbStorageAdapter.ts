@@ -8,7 +8,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   SharhCard,
   GlossaryEntry,
   Mark,
@@ -475,11 +475,11 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   // --------------------------------------------- explanations and glosses
 
-  async putExplanationCard(card: ExplanationCard): Promise<void> {
+  async putExplanationCard(card: ResearchCard): Promise<void> {
     return putExplanationCard(this.lazyHandle, card);
   }
 
-  async listExplanationCards(bookId: string): Promise<ExplanationCard[]> {
+  async listExplanationCards(bookId: string): Promise<ResearchCard[]> {
     return listExplanationCards(this.lazyHandle, bookId);
   }
 

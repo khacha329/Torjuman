@@ -333,8 +333,8 @@ export function TranslationCardView({
           </div>
         )}
         {/* "Dig deeper" used to live here and re-translated the passage over
-            the top of work the user already had. It is now Explain, on a text
-            selection, because the question is about a specific phrase and the
+            the top of work the user already had. It is now Sources (and its
+            Explain), on a text selection, because the question is about a specific phrase and the
             answer belongs in its own card. */}
         <button
           onClick={() => void copyEnglish()}

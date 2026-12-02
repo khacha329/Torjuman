@@ -64,7 +64,8 @@ export async function readWorkBackup(file: Blob): Promise<WorkBundle | null> {
 /** The bundle's fields worth naming, in the order a reader thinks of them. */
 const COUNTED: [field: keyof WorkBundle, one: string, many: string][] = [
   ['cards', 'translation card', 'translation cards'],
-  ['explanationCards', 'explanation', 'explanations'],
+  // Sources cards, and the Explain cards made before them: one store.
+  ['explanationCards', 'sources or explanation card', 'sources and explanation cards'],
   ['sharhCards', 'commentary card', 'commentary cards'],
   ['marks', 'mark or note', 'marks and notes'],
   ['glossary', 'glossary entry', 'glossary entries'],

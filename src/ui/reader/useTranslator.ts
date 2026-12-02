@@ -138,7 +138,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   const [streaming, setStreaming] = useState<Record<string, string>>({});
   // How many translations are in flight, not one flag: with a manual
   // Translate during a batch, or a retranslate during either, the first to
-  // finish cleared the flag and the rail's Translate and Explain came back
+  // finish cleared the flag and the rail's Translate (and, then, Explain) came back
   // while the other was still running (FOUND_ISSUES 29).
   const [inFlight, setInFlight] = useState(0);
   const busy = inFlight > 0;

@@ -38,7 +38,7 @@ const LABELS: [store: string, one: string, many: string][] = [
   ['books', 'book', 'books'],
   ['blocks', 'paragraph of text', 'paragraphs of text'],
   ['cards', 'translation card', 'translation cards'],
-  ['explanationCards', 'explanation', 'explanations'],
+  ['explanationCards', 'sources or explanation card', 'sources and explanation cards'],
   ['sharhCards', 'commentary card', 'commentary cards'],
   ['marks', 'mark or note', 'marks and notes'],
   ['glossary', 'glossary entry', 'glossary entries'],

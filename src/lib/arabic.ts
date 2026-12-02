@@ -56,6 +56,26 @@ export function letterFold(input: string): string {
     .trim();
 }
 
+/**
+ * The letters of a text as a person would type them into a search box:
+ * harakāt and tatwīl removed, waṣla written as alif, and everything that is
+ * not an Arabic letter (punctuation, brackets, digits, honorific ligatures)
+ * turned to a space. Unlike `letterFold` it does not fold hamza, alif maqṣūra
+ * or tāʾ marbūṭa: the result is shown in an editable box and sent to the
+ * sources as written, and each source folds by its own rules (turath.io
+ * stems; Shamela matched توكل against تؤكل in the source spike). The
+ * honorific ligatures are expanded first, so ﷺ becomes its words.
+ */
+export function searchLetters(input: string): string {
+  return expandHonorifics(input)
+    .replace(DIACRITICS, '')
+    .replace(TATWEEL, '')
+    .replace(/ٱ/g, 'ا')
+    .replace(/[^ء-ي\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function normalize(input: string): string {
   return input
     .replace(DIACRITICS, '')

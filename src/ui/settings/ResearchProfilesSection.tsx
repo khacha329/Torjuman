@@ -11,14 +11,15 @@ import {
 } from '../../retrieval/library/researchProfiles';
 import { Button, Field, inputClass, SettingsSection } from '../kit';
 
-// Settings → Translation → Research profiles: what Explain consults, in what
-// order, what it looks for, and the shape of its answer.
+// Settings → Translation → Research profiles: what a Sources search consults,
+// in what order, and what Suggest terms and Explain are told to look for and
+// how to shape the answer.
 //
 // The profiles live in AppSettings (`researchProfiles`), not in a store of
 // their own, so this feature needs no schema change. Until the first save the
 // setting is absent and the four seeds are shown; saving writes the whole
-// list. Explain reads the active one when it runs; a card records the name of
-// the profile it was made with.
+// list. A Sources card takes the active one when it is made and records its
+// name; its Suggest terms and Explain read that profile.
 
 /** "7, 14" → [7, 14]; anything that is not a known category id is dropped. */
 function parseCategories(text: string): number[] {
@@ -112,7 +113,7 @@ export function ResearchProfilesSection() {
     <SettingsSection>
       <h2 className="text-base font-semibold">Research profiles</h2>
       <p className="mt-0.5 mb-4 text-sm text-muted">
-        What Explain consults and how it answers. It always searches your own books. Of the online
+        What Sources consults and how Explain answers. It always searches your own books. Of the online
         sources it asks the first, and the next only when that one fails, is busy, or finds nothing
         for a phrase the selection quotes. It opens every page it quotes and checks each quotation word
         for word against that page. It does not search the web.

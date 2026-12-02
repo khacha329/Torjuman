@@ -53,10 +53,10 @@ const CAPABILITIES: Capability[] = [
   { label: 'Marks, notes, glossary', offline: 'yes' },
   TRANSLATING_ROW,
   {
-    label: 'Explain a phrase',
+    label: 'Sources for a phrase',
     offline: 'conditional',
     detail:
-      'Your own books are searched offline and the sentences found are cited to ج/ص. Shamela and the explanation need a connection.',
+      'Your own books are searched offline and the sentences found are quoted with their ج/ص. turath.io, Shamela, Suggest terms, a quote’s translation and Explain need a connection.',
   },
   { label: 'Downloading books from Shamela', offline: 'no' },
   { label: 'Cloud translation and word meanings', offline: 'no' },

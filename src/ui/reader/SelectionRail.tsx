@@ -52,7 +52,8 @@ export interface SelectionRailProps {
    */
   centerY: number | null;
   onTranslate: () => void;
-  onExplain: () => void;
+  /** A Sources card for the selection: a search box, prefilled, searched only when confirmed. */
+  onSources: () => void;
   onMeaning: () => void;
   onDictionary: () => void;
   onBiography: () => void;
@@ -70,7 +71,7 @@ export function SelectionRail({
   biographyAvailable,
   centerY,
   onTranslate,
-  onExplain,
+  onSources,
   onMeaning,
   onDictionary,
   onBiography,
@@ -119,8 +120,9 @@ export function SelectionRail({
       onMouseDown={(event) => event.preventDefault()}
       onTouchStart={(event) => event.preventDefault()}
     >
-      {/* Translate and Explain both spend somebody's money on somebody's key.
-          In a shared view there is neither, so they are absent rather than
+      {/* Translate spends somebody's money on somebody's key, and Sources
+          makes a card whose Explain does. In a shared view there is neither
+          key nor a card list to add to, so they are absent rather than
           disabled — see app/readOnly.ts. */}
       {!readOnly && (
         <>
@@ -133,12 +135,9 @@ export function SelectionRail({
             {busy ? <SpinnerIcon /> : <TranslateIcon />}
           </RailAction>
 
-          <RailAction
-            label="Explain — what this phrase means as a concept"
-            onClick={onExplain}
-            disabled={busy}
-          >
-            <ExplainIcon />
+          {/* Free: it asks no model. Explain is a button on the card it makes. */}
+          <RailAction label="Sources — what the books say about this phrase" onClick={onSources}>
+            <SourcesIcon />
           </RailAction>
         </>
       )}
@@ -317,7 +316,7 @@ function TranslateIcon() {
   );
 }
 
-function ExplainIcon() {
+function SourcesIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" {...stroke} aria-hidden>
       <path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.9-.9 1.5v.7" />

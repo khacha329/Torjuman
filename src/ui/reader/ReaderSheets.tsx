@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { Block, Entity, TocNode, TranslationCard } from '../../types';
 import type { useMarks } from './useMarks';
-import type { useExplanations } from './useExplanations';
+import type { useSources } from './useSources';
 import { MarginMenu } from './MarginMenu';
 import { DictionarySheet } from './DictionarySheet';
 import { BiographySheet } from './BiographySheet';
@@ -37,7 +37,7 @@ export function ReaderSheets({
   withSelection,
   setBiography,
   runTranslate,
-  explanations,
+  sources,
   setActiveCardId,
   setGloss,
   lookUpWord,
@@ -84,7 +84,7 @@ export function ReaderSheets({
   withSelection: (act: (anchor: SelectionAnchor) => void) => void;
   setBiography: Dispatch<SetStateAction<{ selection: string; anchor: HTMLElement } | null>>;
   runTranslate: (anchor: SelectionAnchor) => Promise<void>;
-  explanations: ReturnType<typeof useExplanations>;
+  sources: ReturnType<typeof useSources>;
   setActiveCardId: Dispatch<SetStateAction<string | null>>;
   setGloss: ReturnType<typeof useWordLookup>['setGloss'];
   lookUpWord: ReturnType<typeof useWordLookup>['lookUpWord'];
@@ -137,11 +137,9 @@ export function ReaderSheets({
             })
           }
           onTranslate={() => withSelection((anchor) => void runTranslate(anchor))}
-          onExplain={() =>
+          onSources={() =>
             withSelection((anchor) => {
-              void explanations.explain(anchor, translator.cards).then((card) => {
-                if (card) setActiveCardId(card.id);
-              });
+              void sources.create(anchor, translator.cards).then((card) => setActiveCardId(card.id));
             })
           }
           onDictionary={() =>

@@ -5409,3 +5409,23 @@ forwards the caller's Accept and Accept-Language) or dorar is refusing it
 unevenly, and its Shamela threshold no longer matches what shamela.ws serves
 for `/book/9260`. Not looked into further: whether the app's own browser
 requests to dorar are affected is untested. Left unfixed.
+
+## 154. Explain's "needs an Anthropic key" notice was set and never shown (2026-12-02, by reading)
+
+Found while moving `useExplanations` to `useSources`. The hook kept a
+`notice` ("Explaining needs an Anthropic key. Your own books are still
+searched.") and returned it, but nothing in the reader rendered it: only the
+translator's notice had a bar. With no key the card simply came back with the
+own-books passages and no explanation, with no word why. Fixed in the same
+change, since the new notices (no Gemini key for Suggest terms, no Anthropic
+key for Explain, offline) have nowhere else to go: `useSources`' notice now
+has the translator's bar beside it in `ReaderScreen`.
+
+## 155. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading)
+
+Since the split, reference works are what a Sources card quotes, and Explain
+reads only those quotes. The catalog still names the group "Reference for
+Explain" (`public/catalog.json`, written by `scripts/build-catalog.ts`). It is
+a published file the app also fetches from GitHub, and the group name is the
+key entries are grouped by, so renaming it was left to the owner rather than
+made in passing. Left unfixed.
