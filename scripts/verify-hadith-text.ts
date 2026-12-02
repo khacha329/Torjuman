@@ -33,6 +33,7 @@ import {
   type IndexableEntry,
   type TextMatchOptions,
   type TextMatchResult,
+  withoutVerseReferences,
 } from '../src/retrieval/hadithText';
 import {
   decodeIndex,
@@ -446,6 +447,29 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const takhrij = `${text(matnA.slice(0, 12))} رواه ${text(words(14))}`;
   const result = find([indexAlpha], takhrij);
   expect('a takhrīj tail: found on the stripped retry', chosenId(result) === 'alpha:11' && result.stripped, result);
+}
+{
+  // FOUND_ISSUES 126: a sharḥ prints «(سورة: رقم)» after a verse quoted
+  // inside the ḥadīth. Each reference here falls between every third word,
+  // so no four words of the matn stand together as printed; the pass with
+  // the references left out finds it. No word() call: the fixtures after
+  // this block keep their random words.
+  const quoted: string[] = [];
+  matnA.slice(0, 18).forEach((w, i) => {
+    quoted.push(w);
+    if (i % 3 === 2) quoted.push('(البقرة: ٢٥٥)');
+  });
+  const result = find([indexAlpha], text(quoted));
+  expect('126: a quotation broken by printed verse references is found with them left out', chosenId(result) === 'alpha:11' && !result.stripped, result);
+  const left = [
+    withoutVerseReferences('قوله (إِنِّي سَقِيمٌ) (الصافات: ٨٩) وقوله'),
+    withoutVerseReferences('(آل عمران:7) و(البخاري: ٣٣٥٨)'),
+  ];
+  expect(
+    '126: only a parenthesis of a name, a colon and up to three digits is left out',
+    JSON.stringify(left) === JSON.stringify(['قوله (إِنِّي سَقِيمٌ)   وقوله', '  و(البخاري: ٣٣٥٨)']),
+    left,
+  );
 }
 
 {
@@ -1953,6 +1977,21 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       partial.segments,
     );
 
+    // FOUND_ISSUES 91: a piece of a matn block that holds no letter (the
+    // closing «.» after an entity that stops before it, or a space) is not
+    // a ḥadīth segment of its own; until 91 it was one, with the
+    // no-offline-source note under a mark.
+    const closed = `${matn}.`;
+    const closedBlocks = [blockOf('s1', 1, 'sharh', before), blockOf('m1', 2, 'hadith_matn', closed, { hadithNumber: '12' })];
+    const beforeStop = matnEntity(closedBlocks[1], 'seg#12', { endOffset: matn.length });
+    const stop = cut(closedBlocks, [beforeStop], ['s1', 0], ['m1', closed.length]);
+    expect('91: a matn piece of punctuation alone is not a segment', stop.segments.every((segment) => letterFold(segment.arabic) !== ''), stop.segments);
+    expect('91: …the ḥadīth is still there, once', stop.segments.filter((segment) => segment.type === 'hadith').length === 1, stop.segments);
+    const spaced = `${matn} `;
+    const spacedBlocks = [blockOf('s1', 1, 'sharh', before), blockOf('m1', 2, 'hadith_matn', spaced, { hadithNumber: '12' })];
+    const space = cut(spacedBlocks, [matnEntity(spacedBlocks[1], 'seg#12', { endOffset: matn.length })], ['s1', 0], ['m1', spaced.length]);
+    expect('91: …nor is a piece of whitespace alone', space.segments.every((segment) => letterFold(segment.arabic) !== ''), space.segments);
+
     // A verse entity inside the matn and no ḥadīth entity (stored entities
     // from before a re-detection): the verse is not cover, so the ḥadīth piece
     // encloses it and it is read in the ḥadīth's Arabic, as under the
@@ -2144,6 +2183,35 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     const wholeAndMore = hadithOf(cut(blocks, [entity], ['h1', 2], ['h3', 3], sunnah));
     expect('73: …and with commentary on both sides, still whole', wholeAndMore?.arabic === verifiedArabic && wholeAndMore?.note === undefined, wholeAndMore);
 
+    // FOUND_ISSUES 94: a stored entity that stops short of its matn block
+    // (from before a re-parse moved the text), with its ḥadīth cached. The
+    // block selected whole holds the entity whole: the whole verified ḥadīth,
+    // and the block's tail was shown again after it as a ḥadīth segment of
+    // its own, so its words read twice. The block is one ḥadīth: one segment.
+    const firstSpace = matn.indexOf(' ');
+    const shortEntity = matnEntity(blocks[1], 'seg#7', { endOffset: firstSpace });
+    const shortWhole = cut(blocks, [shortEntity], ['h1', 0], ['h3', after.length], sunnah);
+    const shortHadith = shortWhole.segments.filter((segment) => segment.type === 'hadith');
+    expect('94: an entity short of its block, the block selected whole: one ḥadīth segment, the tail not shown again',
+      shortHadith.length === 1 && shortHadith[0].arabic === verifiedArabic, shortWhole.segments);
+    const shortDataset = cut(blocks, [shortEntity], ['h1', 0], ['h3', after.length], dataset).segments.filter((segment) => segment.type === 'hadith');
+    expect('94: …and with the dataset’s English (no Arabic), the block’s words once, under it',
+      shortDataset.length === 1 && shortDataset[0].arabic === matn && shortDataset[0].english === 'Synthetic dataset English 7.', shortDataset);
+    // FOUND_ISSUES 95: a verse that starts where that short entity starts and
+    // runs past its end sorted first, and the ḥadīth piece inside it was
+    // skipped: its segment, English and note were missing from the card.
+    const verseOverShort: Entity = {
+      ...matnEntity(blocks[1], '1:1'),
+      id: 'ent-verse-over-short',
+      type: 'quran',
+      startOffset: 0,
+      endOffset: matn.indexOf(' ', firstSpace + 1),
+    };
+    const overShort = cut(blocks, [shortEntity, verseOverShort], ['h2', 0], ['h2', matn.length], sunnah);
+    expect('95: a verse from the short entity’s start past its end: the ḥadīth is still on the card, whole',
+      overShort.segments.some((segment) => segment.type === 'hadith' && segment.arabic === verifiedArabic), overShort.segments);
+    expect('95: …and none of the matn is offered', !reachesModel(overShort, matn), overShort.prose);
+
     const fromMidway = cut(blocks, [entity], ['h2', midway], ['h3', after.length], sunnah);
     const tailPart = hadithOf(fromMidway);
     expect(
@@ -2260,11 +2328,15 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     expect('73: …but without its last word: part of it', lastWordShort?.note === sunnahPartNote && lastWordShort?.english === '', lastWordShort);
 
     // A span with no letter keeps its own bounds (review of bcc4da6): a
-    // selection of its last mark alone is part of it, never the whole.
+    // selection of its last mark alone is never the whole verified text.
+    // Until FOUND_ISSUES 91 it was a segment of that one mark with the part
+    // note, which 91 is about; now there is no ḥadīth segment at all, and
+    // still nothing of the verified ḥadīth.
     const letterless = '١٢ - .';
     const bare = [blocks[0], { ...blocks[1], text: letterless, normalized: letterless }, blocks[2]];
-    const markOnly = hadithOf(cut(bare, [matnEntity(bare[1], 'seg#7')], ['h2', letterless.length - 1], ['h2', letterless.length], sunnah));
-    expect('73: a span with no letter, its last mark selected: part, not the whole verified text', markOnly?.note === sunnahPartNote && markOnly?.arabic === '.' && markOnly?.english === '', markOnly);
+    const markCut = cut(bare, [matnEntity(bare[1], 'seg#7')], ['h2', letterless.length - 1], ['h2', letterless.length], sunnah);
+    expect('73: a span with no letter, its last mark selected: not the whole verified text (since 91, no segment)',
+      hadithOf(markCut) === undefined && markCut.segments.every((segment) => !segment.english && segment.arabic !== verifiedArabic), markCut.segments);
   }
 }
 
@@ -2337,6 +2409,13 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('75: …nor vowelled', strip(vNarrative) === vNarrative, strip(vNarrative));
   const bareAlif = `عن ${name} ان رسول الله قال: ${matn}`;
   expect('75: a bare «ان رسول الله» is left as before 75 (no variant folding)', strip(bareAlif) === bareAlif, strip(bareAlif));
+
+  // FOUND_ISSUES 96: «رضى» and «النبى» with alif maqṣūra, as 33 matn blocks
+  // of the owner's 9260 print «رضى الله عنه», open an isnād as «رضي» and
+  // «النبي» do. The hamza is not folded: no matn block of his books prints a
+  // bare «ان رسول الله» or «انه قال», and the check above keeps it so.
+  expect('96: «رضى الله عنه قال:» closes the isnād', strip(`عن ${name} رضى الله عنه قال: ${matn}`) === matn, strip(`عن ${name} رضى الله عنه قال: ${matn}`));
+  expect('96: …and «عن النبى … قال:»', strip(`عن ${name} عن النبى ${name} قال: ${matn}`) === matn, strip(`عن ${name} عن النبى ${name} قال: ${matn}`));
 
   // A letter is one character and its marks, read one way only. A window
   // that let `.` take a mark too had more ways to divide a vowelled run the

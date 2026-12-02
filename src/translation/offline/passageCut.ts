@@ -1,8 +1,8 @@
 import type { Block, TranslatedSegment } from '../../types';
-import { normalize } from '../../lib/arabic';
+import { letterFold, markedPattern, normalize } from '../../lib/arabic';
 import { detectEntities } from '../../quran/detectEntities';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
-import { quotedSpeechIn } from '../../retrieval/modelWording';
+import { MIN_QUOTED_WORDS, quotedSpeechIn } from '../../retrieval/modelWording';
 import { segmentSelection } from './segmentSelection';
 
 // The scripture rule, applied to a quote on a Sources card before its
@@ -93,7 +93,7 @@ export function withoutQuotedSpeech(cut: PassagePieces): PassagePieces {
       prose.push({ slot: segments.length, text });
       segments.push({ ...segment, arabic: text, english: '' });
     };
-    for (const quote of quotedSpeechIn(segment.arabic)) {
+    for (const quote of speechIn(segment.arabic)) {
       pushProse(segment.arabic.slice(at, quote.start));
       segments.push({ type: 'hadith', arabic: segment.arabic.slice(quote.start, quote.end), english: '', note: QUOTED_SPEECH_NOTE });
       at = quote.end;
@@ -101,4 +101,37 @@ export function withoutQuotedSpeech(cut: PassagePieces): PassagePieces {
     pushProse(segment.arabic.slice(at));
   });
   return { segments, prose };
+}
+
+/**
+ * After a prophetic honorific and a colon, «قال ﷺ:», «قال رسول الله صلى الله
+ * عليه وسلم:», «… ﷺ يقول:», the words to the sentence's end. A passage from
+ * another book marks no ḥadīth, and an editor does not always put one
+ * between ((…)) or «…»: such speech reached the model as prose (FOUND_ISSUES
+ * 148). It may be a scholar's words introduced the same way; it is cut out
+ * all the same, for the reason quoted speech is.
+ */
+const PROPHETIC_SPEECH = new RegExp(
+  `(?:ﷺ|${markedPattern('صلى الله عليه وسلم')}|${markedPattern('صلى الله عليه وآله وسلم')})` +
+    `\\s*(?:${markedPattern('قال')}|${markedPattern('يقول')})?\\s*:\\s*([^.؟!\\n«»()]+)`,
+  'gu',
+);
+
+/**
+ * The quoted speech in a prose piece: between the marks for speech
+ * (`quotedSpeechIn`), and after a prophetic formula (`PROPHETIC_SPEECH`)
+ * where it does not overlap one, in order.
+ */
+function speechIn(arabic: string): { start: number; end: number }[] {
+  const marked = quotedSpeechIn(arabic);
+  const spans = [...marked];
+  for (const match of arabic.matchAll(PROPHETIC_SPEECH)) {
+    const words = match[1];
+    if (letterFold(words).split(' ').filter(Boolean).length < MIN_QUOTED_WORDS) continue;
+    const start = (match.index ?? 0) + match[0].length - words.length;
+    const end = start + words.trimEnd().length;
+    if (marked.some((quote) => quote.start < end && quote.end > start)) continue;
+    spans.push({ start, end });
+  }
+  return spans.sort((a, b) => a.start - b.start);
 }

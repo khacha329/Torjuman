@@ -28,7 +28,7 @@ g.HTMLElement = dom.window.HTMLElement;
 const { parseBookPage } = await import('../src/shamela/parseBook');
 const { parsePage, parseBlocks } = await import('../src/shamela/parsePage');
 const { detectBlockType } = await import('../src/shamela/structure');
-const { normalize, parseArabicNumber } = await import('../src/lib/arabic');
+const { normalize, parseArabicNumber, findInDisplayText } = await import('../src/lib/arabic');
 const { parseCitation } = await import('../src/shamela/quranRefs');
 const { sha256 } = await import('../src/lib/hash');
 
@@ -78,6 +78,12 @@ expect(
   `→ "${normalize(vocalised)}"`,
 );
 
+// FOUND_ISSUES 89: the display pattern allows every mark `normalize` removes,
+// so a hit is located in text that carries U+0610 (a small high sign) or
+// U+08F0 (the muṣḥaf's open tanwīn), as in text that carries none.
+check('89: a hit is located across a small high sign and an open tanwīn',
+  [findInDisplayText('محمدؐ رسول الله', normalize('محمد رسول')), findInDisplayText('في ظلماتࣰ بعضها', normalize('ظلمات بعضها'))],
+  [[0, 10], [3, 15]]);
 check('arabic numerals parsed', parseArabicNumber('٦٨١'), 681);
 check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
@@ -6891,11 +6897,26 @@ console.log('\nGemini: source pieces, partial replies, the rest of a passage');
     '«متن للتجربة» الحديث',
     '«متن للتجربة» أو كما قال',
     '«متن للتجربة» [البخاري: ١]',
+    '«متن للتجربة» في رواية لمسلم',
+    '«متن للتجربة» فرواه مسلم',
+    '«متن للتجربة» رواهما الشيخان',
+    '«متن للتجربة» أخرجاه',
+    '«متن للتجربة» وأخرجهما أحمد',
     'قال: «متن للتجربة».',
     'متن للتجربة بلا علامات',
   ]) {
     check(`not flagged: ${tail}`, hadithQuotationOverrun(tail), null);
   }
+
+  // FOUND_ISSUES 93: the commentary after the closing mark is read as it is,
+  // not through `stripApparatus`, which is for a matn and not for sharḥ
+  // prose. Its isnād rule took «… قال:» for a chain and left «الحديث»,
+  // which hid the overrun; and it stripped «متفق عليه … وقال النووي:» to what
+  // follows the colon, which reported a takhrīj as commentary.
+  check('93: words that open like a chain after the quotation are still caught',
+    hadithQuotationOverrun('«متن للتجربة». وفي الباب عن النبي قال: الحديث'), 'وفي الباب عن النبي قال: الحديث');
+  check('93: a takhrīj naming a companion, then another scholar, is not reported as commentary',
+    hadithQuotationOverrun('«متن للتجربة» متفق عليه من حديث أبي هريرة رضي الله عنه، وقال النووي: صحيح'), null);
 
   const unpaired = 'قال: "متن بلا إغلاق ثم كلام بعده.';
   check(
@@ -7332,18 +7353,81 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // عمران», before an āyah that begins with it.
   // 3:185, whose next āyah begins with «ل» («لَتُبۡلَوُنَّ»), as «آل» folds;
   // detected whole, as one entity. (3:190 was the first case written: its
-  // opening is also 2:164's, and detection splits it in two, on main as
-  // here — FOUND_ISSUES 145 — so it is checked below for 130's part only.)
+  // opening is also 2:164's, and detection split it in two until
+  // FOUND_ISSUES 145, checked after 140's below; here for 130's part only.)
   const imran = 'قال تعالى: (كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ وَإِنَّمَا تُوَفَّوْنَ أُجُورَكُمْ يَوْمَ الْقِيَامَةِ فَمَنْ زُحْزِحَ عَنِ النَّارِ وَأُدْخِلَ الْجَنَّةَ فَقَدْ فَازَ وَمَا الْحَيَاةُ الدُّنْيَا إِلَّا مَتَاعُ الْغُرُورِ) (آل عمران: ١٨٥)';
   check('nor does «(آل عمران» after 3:185',
     detectEntities('v130', [{ id: 'v130:0', order: 0, type: 'body', text: imran }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').map((e) => e.reference), ['3:185']);
   const imran190 = 'قال تعالى: (إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي الْأَلْبَابِ) (آل عمران: ١٩٠)';
-  check('  nor after 3:190, which no reference takes into 3:191 (its split with 2:164 is 145)',
+  check('  nor after 3:190, which no reference takes into 3:191',
     detectEntities('v130', [{ id: 'v130:1', order: 0, type: 'body', text: imran190 }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').some((e) => e.reference.includes('3:191')), false);
   check('  and only the verses the words quote are shown',
     shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
+  // FOUND_ISSUES 140: 820 āyāt end with U+200F, which the fold kept, so a
+  // quotation across the end of one stopped there. 2:7 is one of them.
+  const versesIn = (text: string) =>
+    detectEntities('v140', [{ id: 'v140:0', order: 0, type: 'body', text }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').map((e) => `${e.reference} ${e.matchQuality}`);
+  check('140: a quotation across the end of an āyah closed by U+200F is one entity, its first words kept',
+    versesIn('قال: (ولهم عذاب عظيم ومن الناس من يقول آمنا بالله) وهذا'), ['2:7-2:8 exact']);
+  check('  and «إن الله على كل شيء قدير» run into 2:21 the same',
+    versesIn('قال: (إن الله على كل شيء قدير يا أيها الناس اعبدوا ربكم الذي خلقكم) وهذا'), ['2:20-2:21 exact']);
+  // Ties are compared on the whole words both sides keep: a letter of the
+  // book's next or previous word that agrees with part of a muṣḥaf word does
+  // not make one of several equal quotations the only one.
+  check('140: «وما للظالمين من أنصار» (2:270, 3:192, 5:72) with a «ل» after it is still a tie',
+    versesIn('وقال تعالى (وَمَا لِلظَّالِمِينَ مِنْ أَنْصَارٍ) لكن هذا'), ['2:270 partial']);
+  check('  so is the basmala before a word whose «ل» completes 27:31’s «ألا» (1:1 or 27:30)',
+    versesIn('بسم الله الرحمن الرحيم المقدمة'), ['1:1 partial']);
+  check('  and «الحمد لله رب العالمين» after «قال», whose «ل» agrees with 39:75’s «وقيل»',
+    versesIn('قال: الحمد لله رب العالمين وهذا'), ['1:2 partial']);
+  // The eleven-letter floor is on the longest of the tied runs, so it does
+  // not depend on which tied āyah comes first: «يا أيها الذين آمنوا» folds to
+  // ten letters, and is found as a tie whatever word follows it (review of
+  // 140: with the floor on the first tie's run, only before a word in «ل»).
+  check('  the floor does not depend on the order of the tied āyāt',
+    [versesIn('قال {يا أيها الذين آمنوا} وهذا'), versesIn('قال {يا أيها الذين آمنوا} فأرعها سمعك')], [['2:104 partial'], ['2:104 partial']]);
+  // The comparison of fix batch 3 against its base (book 9260): a function
+  // word of two folded letters or fewer at a run's edge («وما», «أو ما»,
+  // «أن», «فإن», «قال») is a whole muṣḥaf word in one āyah and part of one in
+  // the others, and decided the tie, so a phrase of the commentary was named
+  // after that āyah, as exact. Ties are compared without such words.
+  expect('  a phrase ending in a short function word is still a tie: «في سبيل الله، وما» is not 3:146 exact',
+    versesIn('والإنفاق في سبيل الله، وما أشبه ذلك').every((v) => !v.endsWith('exact')), JSON.stringify(versesIn('والإنفاق في سبيل الله، وما أشبه ذلك')));
+  expect('  nor «… أو ما» (two short words)', versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك').every((v) => !v.endsWith('exact')), JSON.stringify(versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك')));
+  expect('  nor «بالله واليوم الآخر أن» 9:44', versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر').every((v) => !v.endsWith('exact')), JSON.stringify(versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر')));
+  const shortEdge = 'والإنفاق في سبيل الله، وما أشبه ذلك';
+  const shortEdgeEntity = detectEntities('v140', [{ id: 'v140:0', order: 0, type: 'body', text: shortEdge }] as never[], { quran, hadithCollection: null })
+    .find((e) => e.type === 'quran');
+  check('  the tie still takes in the short word: the entity ends after «وما»',
+    shortEdgeEntity ? shortEdge.slice(shortEdgeEntity.startOffset, shortEdgeEntity.endOffset) : null, 'في سبيل الله، وما');
+  // FOUND_ISSUES 145: the book's «اللَّيْلِ» has two lāms, the muṣḥaf's one,
+  // so the run stopped there, and the opening before it, which 2:164 shares,
+  // was named after 2:164. Two runs one book word apart, one quotation in
+  // the muṣḥaf with that word spelled within two letters, are joined.
+  check('145: all of 3:190 quoted is one entity, 3:190, not 2:164 and the rest',
+    versesIn(imran190), ['3:190 exact']);
+  check('  unvowelled, in braces, the same',
+    versesIn('{إن في خلق السماوات والأرض واختلاف الليل والنهار لآيات لأولي الألباب}'), ['3:190 exact']);
+  check('  and all of 2:164 to «البحر», split at the same word, is one entity, 2:164',
+    versesIn('(إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ وَالْفُلْكِ الَّتِي تَجْرِي فِي الْبَحْرِ)'), ['2:164 exact']);
+  // A word of two or three letters in the gap joins whatever it is, as two
+  // letters change it (DECISIONS, fix batch 3, 145): «في» for 2:255's «من».
+  check('  a short word the book has for the muṣḥaf’s («في» for «من») joins them too',
+    versesIn('له ما في السماوات وما في الأرض في ذا الذي يشفع عنده إلا بإذنه'), ['2:255 exact']);
+  check('  a word of the book’s own more than two letters from the muṣḥaf’s does not join them',
+    versesIn('إن في خلق السماوات والأرض واختلاف وهذا والنهار لآيات لأولي الألباب'), ['2:164 partial', '3:190 exact']);
+  // FOUND_ISSUES 139: a book word whose letters end the āyah before the
+  // quotation was taken into it. «عاد» folds to the end of 89:6's «بِعَادٍ».
+  const ad = 'من عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ الَّتِي لَمْ يُخْلَقْ مِثْلُهَا فِي الْبِلادِ)';
+  const adVerse = detectEntities('v139', [{ id: 'v139:0', order: 0, type: 'body', text: ad }] as never[], { quran, hadithCollection: null })
+    .filter((e) => e.type === 'quran');
+  check('139: a start inside the last word of an āyah moves to the next āyah: «عاد» is not taken into 89:6',
+    adVerse.map((e) => [e.reference, ad.slice(e.startOffset).startsWith('(إِرَمَ')]), [['89:7-89:8', true]]);
+  check('  a start inside a word in mid-āyah is kept: «كلمة الله هي العليا» for 9:40’s «وَكَلِمَةُ ٱللَّهِ»',
+    versesIn('ليكون (كلمة الله هي العليا) وهذا'), ['9:40 exact']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
   check('a model’s range wider than the words is cut to them in the same way',
     shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);
@@ -8019,6 +8103,43 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('a ḥadīth whose source is not on this device is left plain', absent.ok, false);
   const dorar = await ask({ arabic: VOWEL_MATN, source: 'dorar.net', reference: 'dorar:x' });
   check('  as is one with no verified Arabic (dorar.net gives none)', dorar.ok, false);
+
+  // FOUND_ISSUES 160: a ḥadīth the card identified by its text, in a
+  // collection whose numbers are not citable, keeps the model's number,
+  // far from the entry's position (`bukhari:7` here), or a reference in
+  // words `findLocalHadith` cannot read («Ṣaḥīḥ al-Bukhārī 7»); the entry was
+  // looked for only near a readable number. Now the text search is run
+  // again. The invented entry at position 400 of an in-memory Bukhārī,
+  // imported as the app imports one.
+  const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+  const { hadithJsonCollection } = await import('../src/retrieval/hadithJson');
+  const rows = new Map<string, { id: string; resourceId: string; key: string; value: unknown }>();
+  const resources = new Map<string, { id: string; collection?: string; kind: string }>();
+  const textStorage = {
+    async putQulEntries(list: { id: string; resourceId: string; key: string; value: unknown }[]) { for (const row of list) rows.set(row.id, row); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getQulEntries(resourceId: string, keys: string[]) { return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter(Boolean); },
+    async putQulResource(resource: { id: string; kind: string; collection?: string }) { resources.set(resource.id, resource); },
+    async listQulResources() { return [...resources.values()]; },
+    async deleteQulResource(id: string) { resources.delete(id); },
+    async getHadith() { return undefined; },
+  } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+  const entryAt = (number: number, arabic: string) => ({
+    key: `bukhari:${number}`,
+    value: { t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: 'An invented narrator', text: 'An invented English.', arabic },
+  });
+  await commitHadithJsonImport(textStorage, {
+    collection: hadithJsonCollection('bukhari')!, name: 'bukhari', details: [], sample: '', fileName: 'bukhari.json', byteSize: 0,
+    entries: [entryAt(400, VOWEL_SOURCE)],
+  } as never);
+  const far = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'bukhari:7' }));
+  check('160: a ḥadīth identified by its text far from its cited number is vowelled from the entry the text search chooses',
+    [far.ok, far.ok && far.text.startsWith('مَنْ حَفِظَ'), far.ok && far.source], [true, true, 'hadith-json']);
+  check('  labelled by the collection the search chose, by name where its numbers are not citable (review of 160)', far.ok && far.reference, 'Ṣaḥīḥ al-Bukhārī');
+  const unread = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' }));
+  check('  and one whose reference is words, not collection:number, the same', [unread.ok, unread.ok && unread.reference], [true, 'Ṣaḥīḥ al-Bukhārī']);
+  const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
+  check('  words the search does not find are still left plain, with a reason', [unrelated.ok, !unrelated.ok && unrelated.reason !== ''], [false, true]);
 }
 
 const vowelRealFetch = globalThis.fetch;
@@ -8490,6 +8611,21 @@ console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowe
       expect('the verse is cut out as scripture (here a part of 2:255), never given to the model', cut.segments.some((s) => s.type === 'quran' && (s.english !== '' || s.partOf === '2:255')) && !cut.prose.some((p) => p.text.includes('الْقَيُّومُ')), `(${kinds.join(', ')})`);
       expect('quoted speech ((…)) is cut out as a ḥadīth piece with its note, never given to the model', cut.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !cut.prose.some((p) => p.text.includes('علامتي')), `(${kinds.join(', ')})`);
       expect('the prose around them is what remains for the model', cut.prose.length >= 2 && cut.prose.every((p) => cut.segments[p.slot].type === 'prose'), `(${cut.prose.length} prose pieces)`);
+      // FOUND_ISSUES 148: speech the book does not mark, after a prophetic
+      // formula and a colon, and a quotation that holds a footnote marker,
+      // reached the model as prose. Invented words throughout.
+      const unmarked = await cutPassage('شرح مصنوع للتجربة. قال ﷺ: كلام نبوي مصنوع للتجربة هنا. ثم شرح بعده.');
+      expect('148: words after «قال ﷺ:», to the sentence’s end, are cut out as quoted speech',
+        unmarked.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE && s.arabic.includes('نبوي')) && !unmarked.prose.some((p) => p.text.includes('نبوي')),
+        JSON.stringify(unmarked.segments.map((s) => `${s.type}:${s.arabic}`)));
+      expect('148: …and the commentary on either side is still prose', unmarked.prose.some((p) => p.text.includes('شرح مصنوع')) && unmarked.prose.some((p) => p.text.includes('بعده')), JSON.stringify(unmarked.prose));
+      const spelled = await cutPassage('شرح مصنوع. قال صلى الله عليه وسلم: كلام نبوي آخر مصنوع هنا. انتهى الشرح.');
+      expect('148: …the same with the formula spelled out', !spelled.prose.some((p) => p.text.includes('نبوي')), JSON.stringify(spelled.prose));
+      const marker = await cutPassage('ثم روى «كلام منقول فيه علامة حاشية (١) بين القوسين» وختم.');
+      expect('148: a footnote marker inside «…» does not make the quotation a citation: cut out',
+        marker.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !marker.prose.some((p) => p.text.includes('منقول')), JSON.stringify(marker.segments.map((s) => `${s.type}:${s.arabic}`)));
+      const doubled = await cutPassage('ثم روى ((كلام منقول فيه علامة حاشية (٢) بين القوسين)) وختم.');
+      expect('148: …and inside ((…))', !doubled.prose.some((p) => p.text.includes('منقول')), JSON.stringify(doubled.prose));
 
       check('quotes are made with no translation: nothing is asked until Translate is tapped',
         [sentToGemini.length, quotesFromPages([notePage], ['حبس النفس']).quotes.every((entry) => entry.translation === undefined)], [0, true]);
