@@ -1395,40 +1395,50 @@ can be reversed in its own change. D-numbers are the plan's.
 ### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
 
 **What was found.** Neither the parser nor the crawl lost these pages.
-shamela.ws itself serves `/book/9260/2442`, `/2443` and `/2444` with an
-empty text container: the `div.nass` holds one `<p>` with the paragraph's
-copy button and no text (fetched 2026-12-02; 2441 and 2445 beside them have
-their text). The app's `parsePage`, run on those three responses, returns
-the right page ids, ج٤ ص٥٨٤–٥٨٦ and no blocks, exactly what the import
-stored. The text exists elsewhere: turath.io's `/page?book_id=9260&pg=2442`
-returns the bāb heading «باب استحباب طلب الرفقة … يطيعونه/٠» and ḥadīth
-958–961, and so does the desktop Shamela library's copy of the book. The
-heading's «/٠» is the only thing the three pages share that no other page
-does; it is likely what breaks shamela.ws's rendering, but that is the
-site's side and was not tested.
+shamela.ws serves `/book/9260/2442`, `/2443` and `/2444` with an empty text
+container: the `div.nass` holds one `<p>` with the paragraph's copy button
+and no text (fetched 2026-12-02; 2441 and 2445 beside them have their text).
+The app's `parsePage`, run on those three responses, returns the right page
+ids, ج٤ ص٥٨٤–٥٨٦ and no blocks, which is what the import stored. Shamela's
+database has the text: the same responses' `<meta name="description">`
+holds each page's opening words (for 2442, the bāb heading and «٩٥٨ - عن
+ابن …»). So it is the site's rendering of the page body that fails, not
+missing content. turath.io's `/page?book_id=9260&pg=2442` and the desktop
+Shamela library's copy also have it. The heading's «/٠» is the one thing the
+three pages share that no other page does; it is a likely cause on the
+site's side, not tested.
 
-**Do books already on the tablet need these pages re-imported?** A
-re-import would not help today: it would fetch the same empty pages. Until
-one of the options below is built, the three pages stay empty on the tablet
-whatever the owner does in the app.
+**Do books already on the tablet need these pages re-imported?** Today no
+re-import helps: shamela.ws would send the same empty pages. And Resume
+import and Retry failed never touch them even after the site is fixed: the
+crawler treats the set of stored pages as its progress and never fetches a
+stored page again (`ingest/crawler.ts`), and these were stored, not failed.
+Once shamela.ws serves them, only **deleting the book and importing it
+again** (or option 2's action below) brings them in. Deleting the book
+deletes its cards and marks with it, so for 9260 that is not a cheap step.
 
 **Options.**
 
-1. **Fill an empty page from turath.io during the crawl** (recommended).
-   When a page's `div.nass` parses to no blocks, ask turath's `/page` for
-   the same Shamela page id (turath numbers 9260's pages as Shamela does;
-   check V compares all 3,784 and they match), turn its text into blocks
-   with the same rules the parser uses for a `<p>`, and store them. The
-   proxy route to turath already exists (Explain uses it). A page filled
-   this way is marked as turath's in the page record, so a later change can
-   show it. For books already imported, a "Fill empty pages" action on the
-   book's menu runs the same thing over the book's pages with no blocks,
-   without a full re-import; for 9260 that is three requests.
-   Cost: a new path that writes book text from a second site; a crawl
-   that meets an empty page sends one more request.
-2. **Report empty pages, fill nothing.** The crawl panel and the Library
-   card say "3 pages came back empty from shamela.ws" with their ج/ص, so the
-   owner knows where the gap is and reads it in the desktop library.
+1. **Report it to Shamela, and wait** (recommended). The text is in their
+   database, so the fix is theirs and the text then comes from the same
+   source as the rest of the book. Meanwhile check V keeps pinning the
+   three pages, so the day the import's copy changes it shows there. To
+   take the text in without deleting the book, a small "Fetch this page
+   again" action on a page with no blocks would fetch it from shamela.ws
+   once and store what comes back (one request per tap, no new source).
+2. **Fill an empty page from turath.io.** When a page's `div.nass` parses
+   to no blocks, ask turath's `/page` for the same page id, make blocks
+   from its text, store them, marked as turath's. The proxy route exists
+   (Explain uses it). **This changes the owner's turath terms** (DECISIONS,
+   "Explain with turath, 2026-12-01"): turath's pages were to be kept in
+   memory for the session only, never stored, with no background fetching;
+   this stores turath's text in IndexedDB for good and fetches during the
+   crawl. If turath later blocks the Worker, the text already filled stays
+   and the fallback stops. It would also fire on every page of any book that
+   parses to nothing, whether or not that page is meant to be blank, and
+   only 9260's page numbering is shown to be Shamela's on turath (check V
+   compares turath's book file for 9260, page by page: 3,781 match, these
+   three are the import's gap).
 3. **Leave it.** Three pages out of 3,784; check V already pins them.
 
 Nothing was built. Check V's line «the pages turath has and the import left
