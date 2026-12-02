@@ -469,19 +469,40 @@ export function importedAttribution(fromDump: boolean | undefined): string {
   return fromDump ? SUNNAH_DUMP_ATTRIBUTION : HADITH_JSON_ATTRIBUTION;
 }
 
-/** sunnah.com's terms ask that an offline copy be refreshed at least monthly (plan Design 7). */
+/**
+ * sunnah.com's terms ask that an offline copy be refreshed at least monthly
+ * (plan Design 7). The same 30 as sunnah.ts's SUNNAH_REFRESH_DAYS for the
+ * API's cache; not imported from there, since sunnah.ts imports this file.
+ */
 export const SUNNAH_REFRESH_DAYS = 30;
 
 const DAY_MS = 86_400_000;
+
+/** The local calendar day of a time, YYYY-MM-DD. */
+function localDay(at: number): string {
+  const date = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Local midnight of a time's day. */
+function localMidnight(at: number): number {
+  const date = new Date(at);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
 
 /** Where an import's English came from, and how old the copy is: what Settings lists per collection (plan step 6). */
 export interface HadithImportSource {
   kind: 'sunnah' | 'hadith-json';
   /** The dump's newest change to this collection (YYYY-MM-DD), as the file states it; null where it does not. */
   updated: string | null;
-  /** The day the converter wrote the file (YYYY-MM-DD, UTC): the copy's date. Null where the file does not state it. */
+  /** The local day the converter wrote the file (YYYY-MM-DD): the copy's date. Null where the file does not state it. */
   converted: string | null;
-  /** Whole days from `converted` to now, never below 0; null when `converted` is. */
+  /**
+   * Calendar days from `converted` to today, in local days, so the date and
+   * «(1 day ago)» beside it agree (review of b2c26f0); never below 0, so a
+   * date after today (another clock) reads «today». Null when `converted` is.
+   */
   ageDays: number | null;
   /** Past SUNNAH_REFRESH_DAYS. An unknown age is never stale (step 2's decision: unknown, not old). */
   stale: boolean;
@@ -503,8 +524,9 @@ export function hadithImportSource(
   const updated = /^\d{4}-\d{2}-\d{2}/.exec(resource.sourceUpdatedAt ?? '')?.[0] ?? null;
   const at = resource.sourceConvertedAt ? Date.parse(resource.sourceConvertedAt) : Number.NaN;
   if (Number.isNaN(at)) return { kind: 'sunnah', updated, converted: null, ageDays: null, stale: false };
-  const ageDays = Math.max(0, Math.floor((now - at) / DAY_MS));
-  return { kind: 'sunnah', updated, converted: new Date(at).toISOString().slice(0, 10), ageDays, stale: ageDays > SUNNAH_REFRESH_DAYS };
+  // Rounded: a day across a daylight-saving change is 23 or 25 hours.
+  const ageDays = Math.max(0, Math.round((localMidnight(now) - localMidnight(at)) / DAY_MS));
+  return { kind: 'sunnah', updated, converted: localDay(at), ageDays, stale: ageDays > SUNNAH_REFRESH_DAYS };
 }
 
 /**
@@ -821,7 +843,7 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
         ? 'The honorific after a title of the Prophet is written «(ﷺ)», as the converter normalised it.'
         : 'The honorific is written as the dump has it.',
       sourceConvertedAt
-        ? `Converted on the PC on ${new Date(Date.parse(sourceConvertedAt)).toISOString().slice(0, 10)}; Settings counts the copy's age from that day.`
+        ? `Converted on the PC on ${localDay(Date.parse(sourceConvertedAt))}; Settings counts the copy’s age from that day.`
         : 'The file does not say when it was converted, so Settings cannot tell how old the copy is.',
     ],
     sample: `${first.sunnahNumber ?? first.number}. ${composeEnglish(first)}`.slice(0, 240),

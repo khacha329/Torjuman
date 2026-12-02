@@ -6528,7 +6528,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     const statedCommitted = await commitHadithJsonImport(memory as never, { ...stated, fileName: 'nawawi40.json', byteSize: 1 });
     check('step 6: the converter\'s convertedAt is read, stored on the resource, and named in the inspection',
       [stated.sunnah?.sourceConvertedAt, statedCommitted.sourceConvertedAt, stated.details[3]],
-      ['2026-12-02T09:00:38.284Z', '2026-12-02T09:00:38.284Z', 'Converted on the PC on 2026-12-02; Settings counts the copy\'s age from that day.']);
+      ['2026-12-02T09:00:38.284Z', '2026-12-02T09:00:38.284Z', 'Converted on the PC on 2026-12-02; Settings counts the copy’s age from that day.']);
     check('step 6: a convertedAt that is not a date is not read (an unknown age, not a wrong one)',
       readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }), { convertedAt: 'yesterday' }), 'nawawi40.json').sunnah?.sourceConvertedAt, '');
 
@@ -6726,7 +6726,14 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
         { kind: 'sunnah', updated: null, converted: null, ageDays: null, stale: false },
         { kind: 'sunnah', updated: '2020-12-10', converted: null, ageDays: null, stale: false },
       ]);
-    check('step 6: a conversion date after now (another clock) counts as today', [dump('2026-12-05T00:00:00Z').ageDays, dump('2026-12-05T00:00:00Z').stale], [0, false]);
+    check('step 6: a conversion date after now (another clock) counts as today', [dump('2026-12-05T12:00:00Z').ageDays, dump('2026-12-05T12:00:00Z').stale], [0, false]);
+    // Local calendar days (review of b2c26f0): late yesterday is 1 day ago,
+    // early today is today, however few hours apart.
+    const at = (h: number, d: number) => new Date(2026, 11, d, h, 0).toISOString();
+    const local = (sourceConvertedAt: string, nowAt: number) => hadithImportSource({ numbering: 'sunnah', sourceConvertedAt }, nowAt);
+    check('step 6: the age counts local calendar days, so the date beside it agrees',
+      [local(at(23, 2), new Date(2026, 11, 3, 1).getTime()).ageDays, local(at(1, 3), new Date(2026, 11, 3, 23).getTime()).ageDays, local(at(1, 3), new Date(2026, 11, 3, 23).getTime()).converted],
+      [1, 0, '2026-12-03']);
   }
 
   // Step 4: names, links and attribution (plan Design 4; forms checked on sunnah.com 2026-12-02).

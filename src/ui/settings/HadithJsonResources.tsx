@@ -265,9 +265,9 @@ export function HadithJsonResources() {
         </li>
         <li>
           files converted on the PC from sunnah.com’s own data dump with{' '}
-          <code>scripts/sunnah-dump-convert.mjs</code>, attributed “{SUNNAH_DUMP_ATTRIBUTION}”. They cite each
-          ḥadīth by sunnah.com’s number and carry its grade. The dump has no Mālik, and Aḥmad stays on
-          hadith-json for now.
+          <code>scripts/sunnah-dump-convert.mjs</code>, attributed “{SUNNAH_DUMP_ATTRIBUTION}”. They cite a
+          ḥadīth by sunnah.com’s number, and carry its grade where sunnah.com gives one. The dump has no Mālik,
+          and Aḥmad stays on hadith-json for now.
         </li>
       </ul>
       <p className="mb-4 text-sm text-muted">
@@ -360,7 +360,7 @@ export function HadithJsonResources() {
               <span
                 className={`basis-full text-[11px] ${sources.get(resource.id)?.stale ? 'text-amber-800' : 'text-muted'}`}
               >
-                {describeSource(sources.get(resource.id) ?? hadithImportSource(resource, now))}
+                {describeSource(sources.get(resource.id)!)}
               </span>
               {indexStatus[resource.id] && (
                 <span className="basis-full text-[11px] text-muted">
@@ -374,8 +374,9 @@ export function HadithJsonResources() {
               sunnah.com’s terms ask that an offline copy of its data be refreshed at least monthly, and a
               collection above was converted over {SUNNAH_REFRESH_DAYS} days ago. To refresh it: download the data
               dump from sunnah.com in the browser, convert it on the PC with{' '}
-              <code>node scripts/sunnah-dump-convert.mjs &lt;dump.sql.gz&gt; &lt;folder&gt;</code>, and import each
-              file here. Your confirmations are carried across. Nothing is fetched from here.
+              <code>node scripts/sunnah-dump-convert.mjs &lt;dump.sql.gz&gt; &lt;folder&gt; --books &lt;books.json&gt;</code>{' '}
+              (the book names saved by the first conversion), and import each file here. Your confirmations are
+              carried across where their text is found in the new file. Nothing is fetched from here.
             </div>
           )}
         </div>

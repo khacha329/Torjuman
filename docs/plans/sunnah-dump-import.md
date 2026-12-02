@@ -435,8 +435,13 @@ Built as the revised design says. Where the code settled a detail:
   - H 418/418; D and P identical to their records; L holds; T ok.
   - **U:** the seed now holds a fresh dump Forty (converted 2 days before the pinned clock) and a dump Bukhārī converted 40 days before, so the amber line and the note are captured. The capture waits for the note.
     - 14 `.html` lines of the manifest were rewritten by hand from this run: the section's capture, the source picker's, and the four whole-tab captures that hold them, at both sizes. The heading's new name renames `settings--hadith-english-hadith-json` to `settings--hadith-english`.
-    - Every `.html` matches on a second run. The PNGs fail as always on this PC. The PNG lines of `settings--hadith-source` and of the four tab captures still hold the old pictures, and the renamed capture has none. **Owed:** a container `--write-manifest` to record them.
-- **For the PR:** the age departs from Design 7's wording (above); the U PNG lines are owed.
+    - Every `.html` matches on a second run. The PNGs fail as always on this PC. Of the changed captures only `settings--hadith-source` has PNG lines (both sizes), and they still hold the old picture; the others had none before. **Owed:** a container `--write-manifest` to record them.
+- **The review of b2c26f0** (PASS WITH NOTES), and what was done:
+  - The date and the age are both local calendar days now, so «Converted 2026-12-02 (1 day ago)» cannot read «(today)» beside yesterday's date. A check covers it.
+  - The refresh note gives `--books <books.json>`: without it a new folder gets «Book n» chapter names.
+  - The texts no longer overstate: a grade «where sunnah.com gives one» (Riyāḍ and the Forty have none); confirmations carried «where their text is found»; the picker's note says the dump covers all but Mālik and Aḥmad.
+  - A dead fallback removed, a typographic apostrophe, and this list's PNG sentence corrected.
+- **For the PR:** the age departs from Design 7's wording (above), for the owner's OK; the U PNG lines are owed.
 
 ### 7. Settings
 
