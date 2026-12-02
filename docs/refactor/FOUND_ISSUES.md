@@ -5324,7 +5324,7 @@ and its Import can start a second crawl. A few milliseconds; not measured.
 Pre-existing. A fix would set `running` before the first await and clear it
 if the reads fail. Left unfixed.
 
-## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading)
+## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of 79. `BackupSection.relay` shows busy from the tap,
 which 79's fix copied, but has no ref: a second tap that reaches the
@@ -5332,6 +5332,15 @@ handler before React has rendered the disabled buttons (two clicks
 dispatched in one task) still starts a second upload under another code.
 79 added the ref to the whole-tablet copy and was measured there; this copy
 was not measured. Left unfixed: not one of the batch's issues.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe on the
+dev server given a placeholder proxy (`VITE_PROXY_URL`) whose requests the
+browser holds unanswered: a work backup exported, then Send through the
+proxy clicked twice in one task. Two uploads started, under two codes. (Two
+clicks in consecutive tasks sent one: React renders the disabled button in
+between.) `BackupSection.relay` now has the same ref as `DeviceTransfer`'s,
+set at the tap and cleared when the upload ends; the same probe then started
+one upload.
 
 ## 145. A whole quotation of an āyah whose opening another āyah shares is split between the two (2026-11-30, measured)
 
