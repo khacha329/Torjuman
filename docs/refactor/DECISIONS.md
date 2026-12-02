@@ -1459,9 +1459,12 @@ empty: 2442–2444» stays as it is and still describes the import.
 
 Detection now joins two verse runs one book word apart when they are
 consecutive in the muṣḥaf around exactly one word and the book's word is
-at most two letters from the muṣḥaf's (`joinAcrossOneWord`). For words of
-two or three letters that is any word. The review asked whether to require
-also that fewer than half the letters differ.
+at most two letters from the muṣḥaf's (`joinAcrossOneWord`). Letters are
+counted after the fold, which drops every alif and hamza («أن» is one
+letter, «لما» two, «وإتياء» three): two words of at most two such letters
+always join; a three-letter one joins when at least one letter agrees in
+place; a longer one must be within two letters. The review asked whether
+to require also that fewer than half the letters differ.
 
 Measured on book 9260: with that bound, four joins are lost, each a real
 quotation printed with one short word different («في» for 62:10's «مِن»,

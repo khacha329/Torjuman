@@ -133,7 +133,7 @@ interface Candidate {
   corpusFrom: number;
   corpusTo: number;
   ambiguous: boolean;
-  /** Where these words stand in the corpus: this run's place, and each āyah it ties with. */
+  /** Where these words stand in the corpus: this run's place, and each āyah it ties with that holds the same book words. */
   places: { corpusFrom: number; corpusTo: number }[];
 }
 
@@ -244,11 +244,13 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
  * run's places begins, and that muṣḥaf word is a near spelling of the book's
  * (`nearSpelling`), the two are one quotation of that place. More than one
  * such pairing is still a tie. Only one word, and only where the muṣḥaf has
- * one word there between two runs that are consecutive in it: a long word
- * of the book's own between two quotations does not join them, but a word
- * of two or three letters always does, as two letters change any of them
- * («في» for 62:10's «مِن», «أن» for 2:109's «لَوۡ», measured on book 9260;
- * DECISIONS, fix batch 3, 145).
+ * one word there between two runs that are consecutive in it. Letters are
+ * counted after the fold, which drops every alif and hamza («أن» is one
+ * letter, «وإتياء» three): two words of at most two such letters always
+ * join, a three-letter one joins when a letter agrees in place, and a longer
+ * one must be within two letters, so a long word of the book's own between
+ * two quotations does not join them («في» for 62:10's «مِن», «أن» for
+ * 2:109's «لَوۡ», measured on book 9260; DECISIONS, fix batch 3, 145).
  */
 function joinAcrossOneWord(found: Candidate[], words: Word[], quran: QuranIndex): Candidate[] {
   const out: Candidate[] = [];

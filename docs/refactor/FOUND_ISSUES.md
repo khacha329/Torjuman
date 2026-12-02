@@ -5440,10 +5440,11 @@ apart when one place of the first (it, or an āyah it ties with) ends one
 muṣḥaf word before a place of the second begins, and that muṣḥaf word is
 within two letters of the book's word (`QuranIndex.oneWordBetween`); more
 than one such pairing is still a tie. A book's own word between two
-quotations does not join them (check V has one: «وهذا» in the gap); a
-word of two or three letters always does, as two letters change any such
-word (check V: «في» for 2:255's «من»), which the review of this fix asked
-about and is the owner's call (DECISIONS, fix batch 3, 145). Measured on
+quotations does not join them (check V has one: «وهذا» in the gap). Letters
+are counted after the fold, which drops every alif and hamza: two words of
+at most two such letters always join (check V: «في» for 2:255's «من»), a
+three-letter one when a letter agrees in place; the review of this fix
+asked about it and it is the owner's call (DECISIONS, fix batch 3, 145). Measured on
 book 9260 after 140: 68 groups change. 57 are one quotation
 split at one word spelled otherwise, now one entity of the same āyah
 («امرئ», «إيتاء», «الليل», «الربا», «فقالت» for «قالت», «نفسه» for
