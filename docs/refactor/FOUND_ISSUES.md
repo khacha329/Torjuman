@@ -1888,8 +1888,9 @@ now holds every mark `normalize` removes: U+0610–U+061A and U+08D3–U+08FF
 added. Reproduced first with `findInDisplayText` on a word followed by
 U+0610 and on one carrying the muṣḥaf's open tanwīn U+08F0: null for both;
 now located. Measured on the owner's seven book exports: none holds either
-range, so nothing changes on his data (search, `stripApparatus`, the
-glossary pass and the scripture checks read the class); the fix is for a
+range, so nothing changes on his data (search, `stripApparatus` and with it
+the sharḥ matching and ḥadīth identification, the glossary pass and
+repro-compare's glossary counts read the class); the fix is for a
 muṣḥaf text or another edition. Check V pins it (fails before); H
 unchanged (384/384).
 
@@ -1938,8 +1939,14 @@ block printed with a closing «.» after an entity that stops before it, and
 one with a trailing space, each selected whole, gave a ḥadīth segment of
 that one mark or space (three new expectations fail on the parent).
 `pushEntity` (`translation/offline/segmentSelection.ts`) now leaves out a
-ḥadīth piece with no letter (`letterFold` empty), as `pushProse` leaves out
-whitespace; the same cut serves Explain's passages (`passageCut`). One
+ḥadīth piece with no Arabic letter (`letterFold` empty), as `pushProse`
+leaves out whitespace. Only the on-device path reaches it: `passageCut`
+(Sources' quotes) builds 'body' blocks, which never carry a ḥadīth entity.
+Two consequences, both display only: an entry number that is a piece of its
+own (a selection ending before the first letter, or a stored entity that
+starts after the number) is no longer shown; and where a whole letterless
+matn block stands in the middle of a selection, the prose on either side of
+it is joined into one segment. One
 existing expectation changed with it, on purpose: H's «73: a span with no
 letter, its last mark selected» asserted the one-mark part segment this
 entry is about; its point (from the review of bcc4da6) was that such a

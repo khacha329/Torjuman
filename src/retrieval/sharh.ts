@@ -123,7 +123,8 @@ const WORD_END = '(?![\\p{L}\\p{M}])';
 // `normalize`, so «رَوَاهُ» or «رَضِيَ اللَّهُ عَنْهُ» never matched and a book
 // printed vowelled kept its takhrīj and isnād in the shingles. Each is now
 // written as before and widened by `markedPattern` (lib/arabic.ts): every
-// letter may carry its ḥarakāt, superscript alef, Qurʾānic marks or tatweel,
+// letter may carry its ḥarakāt, superscript alef, Qurʾānic marks, the small
+// high signs (honorific signs among them, since FOUND_ISSUES 89) or tatweel,
 // and nothing else changes. No letter variant is folded. A first version did
 // fold them, as the reader's search does, and «أن رسول الله» then matched the
 // «ان» at the end of «كان رسول الله», the commonest narrative opening, and
