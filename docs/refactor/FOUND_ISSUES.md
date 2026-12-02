@@ -5508,7 +5508,7 @@ failed, exit 1, against staging with production's origin (the Worker
 refuses it) and against a Worker that does not exist. Nothing deployed;
 `proxy/worker.js` unchanged.
 
-## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading)
+## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lecture mode's step 1. The comment at the top of
 `scripts/verify-translate.mjs` that lists what no scenario can show points at
@@ -5518,6 +5518,16 @@ wrong before lecture mode (those lines held `TranslateRequest` and
 `SessionStats`), and lecture mode's step 1 moved the file's lines again.
 Comment drift only; the check is unaffected. Left as it is: a fix names the
 functions instead of lines.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading on main: the three
+are at useTranslator.ts ~101 (`withOfflineRequest`), ~86 and ~127
+(`SessionStats.cacheWriteTokens`, declared and summed) and ~114
+(`withCloudRequest`), and the same comment's `translationSteps.ts:152-159`
+for `withoutStream` had moved too (~481). The comment now names each by its
+function (or interface) and file, with no line numbers, and says why; its
+record of where they were when the check was written (Phase 5 step 5c) is
+kept. `cacheWriteTokens` is still read nowhere in `src/ui` (grep). Comment
+only; nothing the check runs changed.
 
 ## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading)
 
