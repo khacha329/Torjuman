@@ -6554,3 +6554,13 @@ Rare: 94 title runs inside a line in 9260.
 ingest → retrieval edge to the layer graph for a four-line function. No rule
 forbids it and there is no cycle. A later change could move the function
 lower (lib/ or a turath parsing module) so both import it from there.
+
+## 186. The isnād stripper and the ḥadīth text's honorifics do not read turath's ligatures (2026-12-02, found by the review of the faster import's second merge)
+
+Structure detection and the narrator finder read «رضي الله عنه» and the
+ṣalāh written as one sign (﵁ ﷺ …), as turath.io prints them. The isnād
+closer in `retrieval/sharh.ts` and the `HONORIFICS` in
+`retrieval/hadithText.ts` do not, so in a book imported from turath, cutting
+the isnād off a matn excerpt («عن أبي هريرة ﵁ قال:») probably keeps it.
+Inferred by reading, not run. Only turath books; a Shamela book has none.
+A fix adds the ligatures beside the words in both, as structure.ts does.
