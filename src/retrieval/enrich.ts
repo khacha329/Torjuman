@@ -1177,9 +1177,10 @@ async function enrichHadith(
       if (local) break;
     }
     if (local) {
-      // Renumbered to the dataset only where its numbers are citable; for
-      // every collection but Riyāḍ and the Forty, the dataset's position is
-      // not (or not proven to be) the standard number.
+      // Renumbered to the dataset only where the entry's number is citable
+      // (`entryCitable`: Riyāḍ, the Forty, or an entry of a sunnah.com
+      // import); elsewhere the dataset's position is not (or not proven to
+      // be) the standard number.
       const reference = local.citable ? `${local.collection}:${local.entry.number}` : segment.reference;
       // Three words confirmed at the cited number (`shortQuoteHolds`) are a
       // part of that ḥadīth like any other short quotation, so no English
@@ -1416,8 +1417,8 @@ async function enrichHadithByText(
 
     if (result.ambiguous) {
       const named = result.contenders.map((candidate) =>
-          describeCandidate(candidate.collection, candidate.number, result.entries.get(`${candidate.collection}:${candidate.number}`)),
-        );
+        describeCandidate(candidate.collection, candidate.number, result.entries.get(`${candidate.collection}:${candidate.number}`)),
+      );
       recordRetrieval({
         kind: 'hadith',
         outcome: 'no-match',

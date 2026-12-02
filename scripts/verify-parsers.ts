@@ -6537,9 +6537,12 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     const matn = 'بني الإسلام على خمس شهادة أن لا إله إلا الله وإقام الصلاة وإيتاء الزكاة';
     const other = 'كلمتان حبيبتان إلى الرحمن خفيفتان على اللسان ثقيلتان في الميزان';
     const rows = new Map([[5, entry(5, other)], [6, entry(6, matn)], [7, entry(7, other)]]);
+    // chooseCandidate is chooseAmong with one entry per number; that nothing
+    // changed for it rests on its own earlier checks above still passing.
     const viaOne = chooseCandidate(6, matn, (n) => rows.get(n));
-    const viaAmong = chooseAmong(matn, (offset) => (rows.get(6 + offset) ? [rows.get(6 + offset)!] : []));
-    check('step 3: with one entry per number, chooseAmong is chooseCandidate', [viaAmong?.entry.number, viaAmong?.offset], [viaOne?.entry.number, viaOne?.offset]);
+    const viaNeighbour = chooseCandidate(4, matn, (n) => rows.get(n));
+    check('step 3: one entry per number (chooseCandidate): the cited one when it agrees, else the neighbour that does, with its offset',
+      [viaOne?.entry.number, viaOne?.offset, viaNeighbour?.entry.number, viaNeighbour?.offset], [6, 0, 6, 2]);
     const chains = chooseAmong(matn, (offset) => (offset === 0 ? [entry(28, other), entry(29, matn), entry(30, matn)] : []));
     check('step 3: of the chains of one cited number («8 a» … «8 c»), the first that agrees best is taken, at offset 0', [chains?.entry.number, chains?.offset], [29, 0]);
     const short = 'إنما الأعمال بالنيات';

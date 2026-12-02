@@ -2433,7 +2433,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect(
     '135: the numbers of Riyāḍ, the Forty, Abū Dāwūd, an-Nasāʾī and Ibn Mājah line up with their files; Bukhārī’s, Muslim’s and Tirmidhī’s do not, and break ties; Mālik’s and Aḥmad’s were never measured and do not',
     ['riyadussalihin', 'nawawi40', 'abudawud', 'nasai', 'ibnmajah'].every((slug) => !numberBreaksTies(slug)) &&
-      ['bukhari', 'muslim', 'tirmidhi'].every(numberBreaksTies) && !numberBreaksTies('malik') && !numberBreaksTies('ahmad'),
+      ['bukhari', 'muslim', 'tirmidhi'].every((slug) => numberBreaksTies(slug)) && !numberBreaksTies('malik') && !numberBreaksTies('ahmad'),
   );
   const muslim8 = citedWindowFor('muslim', 8);
   expect('135: Muslim 8 is looked for around the file’s 92, 75 either side', 8 - muslim8.behind === 17 && 8 + muslim8.ahead === 167, muslim8);
@@ -2534,6 +2534,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   for (let n = 1; numbers.length < size - 1; n++) {
     if (n === 8) numbers.push('8 a', '8 b', '8 c');
     else if (n === 100) numbers.push('100, 101');
+    else if (n === 200) numbers.push('200', '200'); // a number sunnah.com repeats (Tirmidhī 55)
     else if (n !== 101) numbers.push(String(n));
   }
   numbers.push(undefined); // one row with no number (Nasāʾī has two, Q11)
@@ -2541,11 +2542,17 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const sentence = ws(10);
   const longMatn = ws(14);
   const quote = ws(3);
+  const pairedQuote = ws(3);
+  const bothQuote = ws(3);
+  const oneQuote = ws(3);
+  const firstOf200 = positionOf('200');
   const put = new Map<number, string[]>([
+    [firstOf200, bothQuote],
+    [firstOf200 + 1, [...bothQuote, ...oneQuote]],
     [positionOf('8 b'), sentence],
     [250, sentence],
     [positionOf('18'), longMatn],
-    [positionOf('100, 101'), [...longMatn].reverse()],
+    [positionOf('100, 101'), [...[...longMatn].reverse(), ...pairedQuote]],
     [positionOf('50'), quote],
   ]);
   const farNumber = ws(14);
@@ -2634,6 +2641,18 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     neighbour?.entry.number === positionOf('18') && neighbour.offset === 10,
     neighbour && { number: neighbour.entry.number, offset: neighbour.offset },
   );
+  const pairedShort = await findLocalHadith(storage, 'muslim:101', text(pairedQuote));
+  expect(
+    'sunnah step 3: three words of the row «100, 101», cited as 101: confirmed at the cited number, the row not refused as its own neighbour (100)',
+    pairedShort?.entry.number === positionOf('100, 101') && pairedShort.shortQuote === true && pairedShort.offset === 0,
+    pairedShort && { number: pairedShort.entry.number, offset: pairedShort.offset },
+  );
+  expect(
+    'sunnah step 3: three words both rows of a repeated number (200, twice) hold: two ḥadīth, so neither is confirmed',
+    (await findLocalHadith(storage, 'muslim:200', text(bothQuote))) === null,
+  );
+  const oneOf200 = await findLocalHadith(storage, 'muslim:200', text(oneQuote));
+  expect('sunnah step 3: …and three words only the second holds: that one', oneOf200?.entry.number === firstOf200 + 1 && oneOf200.shortQuote === true, oneOf200?.entry.number);
   expect('sunnah step 3: words of Muslim 19 cited as 8: eleven numbers on, not found', (await findLocalHadith(storage, 'muslim:8', text(farNumber))) === null);
   expect('sunnah step 3: a number the import does not have finds nothing', (await findLocalHadith(storage, 'muslim:5000', text(sentence))) === null);
 

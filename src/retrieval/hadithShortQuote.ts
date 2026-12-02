@@ -335,7 +335,10 @@ export interface ShortQuoteSearch {
    * The window the search used, around where the cited number lands
    * (`ShortQuoteChoice.distance` is counted from there): `citedWindowFor`
    * for a hadith-json import; for a sunnah.com one, the positions of the
-   * numbers within ±NEIGHBOUR_WINDOW of the cited one (plan step 3).
+   * numbers within ±NEIGHBOUR_WINDOW of the cited one (plan step 3). On an
+   * answer that read no window (not imported, a refused phrase, a number
+   * with no neighbour in the import) it is `citedWindowFor`'s, and nothing
+   * reads it.
    */
   window: { behind: number; ahead: number };
 }

@@ -859,10 +859,13 @@ function shortQuoteHolds(
   const phrase = ` ${words.join(' ')} `;
   const holds = (entry: HadithJsonEntry) => ` ${letterFold(entry.arabic)} `.includes(phrase);
   if (!holds(candidate)) return false;
-  // The other chains of the cited number itself («8 b» beside «8 a») are the
-  // same ḥadīth, not neighbours: only other numbers refuse it.
+  // An entry the cited number itself names is not its neighbour: in
+  // sunnah.com's numbering the row «100, 101» is named by 100 and by 101, so
+  // it is in `at(0)` and in `at(±1)`. Whether two rows of the cited number may
+  // both hold the phrase is `chooseAmong`'s question.
+  const own = new Set(at(0).map((entry) => entry.number));
   for (let offset = -NEIGHBOUR_WINDOW; offset <= NEIGHBOUR_WINDOW; offset++) {
-    if (offset !== 0 && at(offset).some(holds)) return false;
+    if (offset !== 0 && at(offset).some((entry) => !own.has(entry.number) && holds(entry))) return false;
   }
   return true;
 }
@@ -920,8 +923,15 @@ export function chooseAmong(
   if (best) return best;
   // `tried` is the book's shingle count, the same for every entry.
   if (exact.length > 0 && agreement(bookMatn, '').tried === 0) {
-    const held = exact.find((entry) => shortQuoteHolds(bookMatn, entry, at));
-    if (held) return { entry: held, offset: 0, agreement: { hits: 1, tried: 1 }, shortQuote: true };
+    const holding = exact.filter((entry) => shortQuoteHolds(bookMatn, entry, at));
+    const [held] = holding;
+    // Rows of one cited number are of two kinds. «8 a», «8 b» are chains of
+    // one ḥadīth, and the first that holds the phrase stands for it. Two rows
+    // with the same number («55» twice in Tirmidhī; Ibn Mājah and Nasāʾī have
+    // such too: the plan's Risks) are two ḥadīth, and a phrase both hold
+    // proves neither.
+    const repeated = holding.some((other) => other !== held && other.sunnahNumber !== undefined && other.sunnahNumber === held.sunnahNumber);
+    if (held && !repeated) return { entry: held, offset: 0, agreement: { hits: 1, tried: 1 }, shortQuote: true };
   }
 
   for (let distance = 1; distance <= NEIGHBOUR_WINDOW; distance++) {
