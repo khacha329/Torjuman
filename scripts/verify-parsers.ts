@@ -6457,9 +6457,16 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [[1], [40, 41], undefined, 40, 1]);
     check('step 2:   and the dump\'s date and honorific mode go with it',
       [reading.sunnah?.sourceUpdatedAt, reading.sunnah?.honorifics], ['2026-06-17 10:00:00', 'normalize']);
-    check('step 2: cited-number keys: lettered, paired, introduction, plain',
-      [citedNumberKeys('8 a'), citedNumberKeys('5208, 5209'), citedNumberKeys('Introduction 92'), citedNumberKeys('6116'), citedNumberKeys('')],
-      [['8'], ['5208', '5209'], ['introduction:92'], ['6116'], []]);
+    check('step 2: cited-number keys: lettered, paired, introduction, plain, capital, unread',
+      [citedNumberKeys('8 a'), citedNumberKeys('5208, 5209'), citedNumberKeys('Introduction 92'), citedNumberKeys('6116'), citedNumberKeys(''), citedNumberKeys('125 b'), citedNumberKeys('125B'), citedNumberKeys('8 a, 8 b'), citedNumberKeys('12-13')],
+      [['8'], ['5208', '5209'], ['introduction:92'], ['6116'], [], ['125'], ['125'], ['8'], []]);
+    const oddly = readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => (i === 5 ? { sunnahNumber: '6-7' } : i === 6 ? {} : { sunnahNumber: String(i + 1) })), 'nawawi40.json');
+    check('step 2:   a number of a form not read is counted apart from no number',
+      oddly.details[1], '40 cited numbers; 1 ḥadīth have no number and are found by their text only; 1 have a number of a form this app does not read, and are found by their text only.');
+    const riyad = readHadithJson(sunnahFile('riyad as-salihin', 'رياض الصالحين', 1896, (i) => ({ sunnahNumber: String(i + 1) })), 'riyadussalihin.json');
+    check('step 2: a converted Riyāḍ is accepted too, position = number', [riyad.sunnah?.numbers.map['1896'], riyad.entries[1895].value.number], [[1896], 1896]);
+    check('step 2: the measurement may read a refused collection (measureOnly); the app never passes it',
+      readHadithJson(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json', { measureOnly: true }).entries.length, 7277);
 
     const refusal = (file: unknown, name: string) => {
       try { readHadithJson(file, name); return 'accepted'; } catch (error) { return error instanceof FormatError ? error.message.slice(0, 60) : String(error); }
@@ -6473,14 +6480,15 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       change(file);
       return refusal(file, 'nawawi40.json');
     };
-    check('step 2: a field of the wrong kind, a missing urn, a span past the text or two rows with one urn are refused',
+    check('step 2: a field of the wrong kind, a missing urn, a span past the text or empty, or two rows with one urn are refused',
       [
         damaged((f) => { f.hadiths[3].sunnahNumber = 4; }),
         damaged((f) => { delete (f.hadiths[3] as Record<string, unknown>).urn; }),
         damaged((f) => { (f.hadiths[3] as Record<string, unknown>).matnSpan = [[0, 999]]; }),
+        damaged((f) => { (f.hadiths[3] as Record<string, unknown>).matnSpan = [[5, 5]]; }),
         damaged((f) => { f.hadiths[3].urn = 1000; }),
       ].map((message) => message.slice(0, 22)),
-      ['Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Two ḥadīth in this fil']);
+      ['Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Two ḥadīth in this fil']);
     const plain = readHadithJson({ ...forty, metadata: { ...forty.metadata, source: undefined } }, 'nawawi40.json');
     check('step 2: a hadith-json file (no source) is read as before: no sunnah numbers, none copied',
       [plain.sunnah, plain.name, plain.entries[0].value.sunnahNumber], [undefined, 'Nawawī’s Forty (with the two extra) — hadith-json', undefined]);

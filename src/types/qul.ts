@@ -196,7 +196,7 @@ export interface HadithJsonEntry {
  * (`citedNumberKeys`). Built at import from the positions the reader gave
  * the entries, never read from the file.
  *
- * Derived data, like the text index: every entry carries its
+ * Derived data, like the text index: every numbered entry carries its
  * `sunnahNumber`, so a reader that finds the row missing or of another
  * version `v` rebuilds it or falls back to position numbering, and never
  * fails (plan step 3). It is kept out of the resource's `entryCount`, which

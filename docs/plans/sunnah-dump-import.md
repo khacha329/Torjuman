@@ -99,6 +99,9 @@ Recommended: (a), saved beside the converter's output so later dumps reuse it.
 - **Resource row:** the `QulResource` gets `numbering: 'sunnah' | 'position'` and `sourceUpdatedAt`. Both are optional fields on a stored object with no index, so **no DB_VERSION change** (CLAUDE.md trap 6). To be confirmed by `torjuman-storage` before step 3.
 - **Inspection screen:** says which it is («sunnah.com dump of 2026-06-17» or «hadith-json»).
 
+
+**Superseded in part by step 2's decisions** (under Design 6): there is no `sunnahLength` (the counts are equal), `numbering` is `'sunnah'` or absent, the storage review is done, and six collections are refused until step 5.
+
 ### 3. A cited number resolves through sunnah.com's numbers
 
 At import, a sunnah.com file also writes one row per collection, keyed `num:<slug>`. It maps each cited number to its positions (`8` → the positions of `8 a`…`8 e`; `5209` → the row of `"5208, 5209"`). It sits under the same resource, so purging the resource removes it, as with the text index's `idx:` rows.
@@ -216,6 +219,11 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
 - **No `sunnahLength` field.** The dump's counts equal the registry's `length` for every converted collection. The converter checks its own expected counts.
 - **Between builds:** an older build (main) given a tablet with a sunnah.com Riyāḍ or Forty reads it as hadith-json by position, which is the same numbering for those two. The whole-tablet transfer does not refuse it, since the schema version is unchanged. The work backup, the per-book transfer and shared chapters do not carry `qulResources`/`qulEntries`.
 - **B:** the main chunk grows 3.0 KB (1,016,600 → 1,019,630 bytes), over the ±2 KB line. It is the reader's checks and messages; there is no new chunk.
+- **The measurement still reads all eight files:** `readHadithJson` takes `{ measureOnly: true }`, which only scripts/measure-sunnah-dump.ts passes, so a new dump can be measured before step 5. Design 6's "accepted by today's reader" now means "accepted by the import" only for Riyāḍ and the Forty.
+- **For later steps** (the review of 301817e):
+  - A sunnah.com import is still labelled as hadith-json where it is shown: choices carry `source: 'hadith-json'`, and the sheet says «sunnah.com (via hadith-json)». **Step 4** changes that label for a sunnah-numbered resource.
+  - `sourceUpdatedAt` is '' when a file has no `dumpUpdated`. **Step 6** treats '' as an unknown age, not as old.
+  - The refusal rests on `metadata.source` alone. A converted file whose marker was removed by hand reads as hadith-json, by position.
 
 ### 7. Settings
 
@@ -230,7 +238,7 @@ None new. The converter is a script. The `num:` rows and `numbersCitable` stay i
 | Step | What | Files |
 |---|---|---|
 | 1 | The converter, and the measurement against hadith-json and the API (Design 1, 6). No app change. | `scripts/sunnah-dump-convert.mjs`, `scripts/sunnah-dump-text.mjs` (its text functions, shared with the measurement), `scripts/measure-sunnah-dump.ts` (`npm run measure:sunnah-dump`) |
-| 2 | The reader and import accept a dump file; `numbering` and `sourceUpdatedAt` on the resource; the `num:` rows (Design 2, 3's index). | `retrieval/hadithJson.ts`, `retrieval/hadithJsonImport.ts`, `types/qul.ts` |
+| 2 | The reader and import accept a dump file; `numbering` and `sourceUpdatedAt` on the resource; the `num:` rows (Design 2, 3's index); the newest import of a collection is used. | `retrieval/hadithJson.ts`, `retrieval/hadithJsonImport.ts`, `types/qul.ts`; `hadithResourceFor` at excerptUnits.ts, hadithShortQuote.ts, hadithTextIndex.ts and `ui/settings/HadithJsonResources.tsx` |
 | 3 | Cited numbers through `num:`; `numbersCitable(resource)` at the 28 sites; 135's mapping kept for position imports (Design 3). | enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, translationSteps.ts, hadithText.ts, modelWording.ts, HadithSheet.tsx |
 | 4 | Names, links, grades (Design 4). | hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, the card's note |
 | 5 | Confirmations across a re-import; `urn`; `excerptKey` (Design 5). | hadithJsonImport.ts, hadithChoices.ts, excerptUnits.ts, idbWork.ts if a helper is needed |

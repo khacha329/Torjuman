@@ -82,7 +82,9 @@ for (const name of readdirSync(convertedDir).filter((file) => file.endsWith('.js
   say(`## ${slug}`);
   let reading;
   try {
-    reading = readHadithJson(raw, name);
+    // measureOnly: the import refuses six collections until plan step 5; a
+    // new dump is measured all the same.
+    reading = readHadithJson(raw, name, { measureOnly: true });
   } catch (error) {
     say(`- **Refused by the app's reader:** ${error instanceof Error ? error.message : String(error)}`);
     say();

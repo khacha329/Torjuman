@@ -530,7 +530,16 @@ function detectCollection(book: RawBook, fileName: string): HadithJsonCollection
  * claims to be is refused with the reason, because a collection that is silently
  * short looks exactly like a complete one.
  */
-export function readHadithJson(root: unknown, fileName: string): HadithJsonReading {
+export function readHadithJson(
+  root: unknown,
+  fileName: string,
+  /**
+   * For scripts/measure-sunnah-dump.ts only: read a converted file of a
+   * collection that the import refuses for now (`SUNNAH_DUMP_ALLOWED`), so a
+   * new dump can be measured before step 5. The app never passes it.
+   */
+  options: { measureOnly?: true } = {},
+): HadithJsonReading {
   if (root === null || typeof root !== 'object' || Array.isArray(root)) {
     throw new HadithJsonFormatError(
       'That file is JSON, but not a hadith-json book. Expected an object with "metadata", "chapters" and "hadiths".',
@@ -562,7 +571,7 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
 
   const dump = (book.metadata as { source?: unknown }).source === SUNNAH_DUMP_SOURCE;
   if (dump) {
-    if (!SUNNAH_DUMP_ALLOWED.has(collection.slug)) {
+    if (!SUNNAH_DUMP_ALLOWED.has(collection.slug) && !options.measureOnly) {
       throw new HadithJsonFormatError(
         `This is sunnah.com's ${collection.displayName}, converted from its dump. It cannot be imported yet: ` +
           'it numbers the collection in a different order from hadith-json, and the confirmations you have made ' +
@@ -633,10 +642,17 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
 
   // The `num:` map, from the positions just given (never from the file).
   const map: Record<string, number[]> = {};
+  // No number at all (Nasāʾī's 2, Q11), and a number of a form `citedNumberKeys`
+  // does not read («12-13»; none in the 2026-06 dump): counted apart, because
+  // only the first are truly found by their text alone.
   let unnumbered = 0;
+  let unread = 0;
   for (const { value } of entries) {
     const keys = value.sunnahNumber ? citedNumberKeys(value.sunnahNumber) : [];
-    if (keys.length === 0) unnumbered++;
+    if (keys.length === 0) {
+      if (value.sunnahNumber) unread++;
+      else unnumbered++;
+    }
     for (const key of keys) (map[key] ??= []).push(value.number);
   }
   const metadata = book.metadata as { dumpUpdated?: unknown; honorifics?: unknown };
@@ -649,7 +665,10 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
     entries,
     details: [
       `${entries.length} ḥadīth in sunnah.com's own numbering, from its data dump${day ? ` (newest change ${day})` : ''}.`,
-      `${Object.keys(map).length} cited numbers${unnumbered ? `; ${unnumbered} ḥadīth have no number and are found by their text only` : ''}.`,
+      `${Object.keys(map).length} cited numbers` +
+        (unnumbered ? `; ${unnumbered} ḥadīth have no number and are found by their text only` : '') +
+        (unread ? `; ${unread} have a number of a form this app does not read, and are found by their text only` : '') +
+        '.',
       honorifics === 'normalize'
         ? 'The honorific after a title of the Prophet is written «(ﷺ)», as the converter normalised it.'
         : 'The honorific is written as the dump has it.',
