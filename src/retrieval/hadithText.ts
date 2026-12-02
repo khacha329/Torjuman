@@ -525,7 +525,9 @@ export interface TextMatchResult {
   candidates: TextCandidate[];
   /**
    * True when the match was made on the query with `stripApparatus` applied
-   * (segment mode only, after the full text matched nothing).
+   * (segment mode only, after the full text matched nothing). A match made
+   * with only the printed verse references left out (`queryPasses`,
+   * FOUND_ISSUES 126) is false; one made with both is true.
    */
   stripped: boolean;
   /**
