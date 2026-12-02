@@ -4486,7 +4486,7 @@ second taking «(آل» into its tint) and is recorded as 145; V checks 3:190
 only for 130's part, that no reference reaches 3:191. (Added after the
 batch's last review.)
 
-## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
+## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while measuring 114. Recorded, not fixed.
 
@@ -4507,6 +4507,21 @@ among them. That the final count is what the account is billed is inferred
 from the API's usage fields, not checked against the Console. A fix would
 read the input and cache counts from `message_delta` where it has them, as
 the output count already is.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first, with no live call,
+by a probe that runs `usageOf` as `repro.mjs` has it over every recorded
+Claude exchange under `local-data/results/` (102, in 385 `*.raw.json` files)
+and sets what it prices beside the last `message_delta`'s counts: the 5 with
+a web search (the `explain-again` runs of 2026-11-27 and 2026-11-29, 3 to 5
+searches each) were priced from 8,283 input tokens each, against 49,572,
+101,261, 93,741, 71,684 and 50,985 at the end; the other 97 had the same
+counts in both events. `usageOf` now takes the input, cache-read and
+cache-write counts from `message_delta` where it has them, as it already
+took the output count. The same probe then found all 102 priced from
+`message_delta`'s counts; the five searched requests went from 0.0392,
+0.0676, 0.0663, 0.0611 and 0.0493 USD to 0.1217, 0.2535, 0.2372, 0.1879
+and 0.1348, and the 97 others did not change. The searches' own fee is not
+in `costOf`, in the harness or on the app's card; that is unchanged.
 
 ## 132. Part of a verse carries the whole verse's English (2026-11-29, the owner's order; measured)
 
