@@ -165,8 +165,13 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
     // (`wholeWordEnd`, FOUND_ISSUES 130); query and corpus move together, as
     // they agree letter for letter inside the run. The start is not: see
     // `wholeWordEnd`.
-    const runFrom = run.corpusFrom;
-    const queryFrom = run.queryFrom;
+    // A start inside the last word of an āyah moves to the next āyah's
+    // first letter (`ayahTailEnd`, FOUND_ISSUES 139); a start inside any
+    // other word is kept, as a quotation that leaves off «و» starts there.
+    const tail = quran.ayahTailEnd(run.corpusFrom);
+    const shift = tail === null ? 0 : tail - run.corpusFrom;
+    const runFrom = run.corpusFrom + shift;
+    const queryFrom = run.queryFrom + shift;
     const runTo = quran.wholeWordEnd(run.corpusTo);
     const queryTo = run.queryTo - (run.corpusTo - runTo);
 

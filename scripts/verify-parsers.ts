@@ -7340,6 +7340,15 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     versesIn('(إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ وَالْفُلْكِ الَّتِي تَجْرِي فِي الْبَحْرِ)'), ['2:164 exact']);
   check('  a book word between two quotations, not the muṣḥaf’s word spelled otherwise, does not join them',
     versesIn('إن في خلق السماوات والأرض واختلاف وهذا والنهار لآيات لأولي الألباب'), ['2:164 partial', '3:190 exact']);
+  // FOUND_ISSUES 139: a book word whose letters end the āyah before the
+  // quotation was taken into it. «عاد» folds to the end of 89:6's «بِعَادٍ».
+  const ad = 'من عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ الَّتِي لَمْ يُخْلَقْ مِثْلُهَا فِي الْبِلادِ)';
+  const adVerse = detectEntities('v139', [{ id: 'v139:0', order: 0, type: 'body', text: ad }] as never[], { quran, hadithCollection: null })
+    .filter((e) => e.type === 'quran');
+  check('139: a start inside the last word of an āyah moves to the next āyah: «عاد» is not taken into 89:6',
+    adVerse.map((e) => [e.reference, ad.slice(e.startOffset).startsWith('(إِرَمَ')]), [['89:7-89:8', true]]);
+  check('  a start inside a word in mid-āyah is kept: «كلمة الله هي العليا» for 9:40’s «وَكَلِمَةُ ٱللَّهِ»',
+    versesIn('ليكون (كلمة الله هي العليا) وهذا'), ['9:40 exact']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
   check('a model’s range wider than the words is cut to them in the same way',
     shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);

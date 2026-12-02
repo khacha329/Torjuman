@@ -5242,6 +5242,21 @@ that leave off a word's prefix («كلمة الله هي العليا» for 9:40
 could accept a start inside a muṣḥaf word only when the letters before it
 in that word are a prefix (و, ف, ب, ل). Left unfixed.
 
+**Fixed (fix batch 3, 2026-12-02), by another rule than the one above.**
+Reproduced with the detector: «عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ …)» gave
+89:6–89:8 with «عاد» tinted. The prefix rule suggested here would not have
+caught it: «بِعَادٍ» opens with «ب», a prefix. What sets it apart is that the
+start lies inside the last word of an āyah. `QuranIndex.ayahTailEnd`
+returns the next āyah's start for such a run, and `scanWindow` moves the
+start there; a start inside any other word is kept, so «كلمة الله هي
+العليا» is still 9:40 (check V has both). Measured on book 9260 after 145:
+seven entities change, each losing one book word the previous āyah's last
+letters had taken in («عاد», «أحد؛», «أن», «سعيد؟», «لا}», «إن»), the
+reference moving with it (89:6–89:10 → 89:7–89:10, 72:22–72:23 → 72:23, …);
+all better. Cards (181 + 180): no segment changes; the one card with this
+passage places 89:7–89:10. Stored entities change only at Re-detect
+(Settings) or a re-import, as for 129 and 130.
+
 ## 140. A quotation that runs across the end of an āyah closed by U+200F is split (2026-11-30, by reading)
 
 Found by the review of fix batch 2. 820 āyāt of the bundled muṣḥaf end with

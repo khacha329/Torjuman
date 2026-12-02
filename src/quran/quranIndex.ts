@@ -234,6 +234,28 @@ export class QuranIndex {
     return this.corpus.slice(corpusTo, corpusFrom);
   }
 
+  /**
+   * Where the next āyah starts, when `corpusFrom` lies inside the last word
+   * of an āyah rather than at a word's start; null otherwise.
+   *
+   * `locate` extends a run back letter by letter, and the corpus runs one
+   * āyah into the next, so a book word before a quotation whose letters end
+   * the previous āyah is taken in: «عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ …)», where
+   * «عاد» folds to «عد», the end of 89:6's «بِعَادٍ», came out as 89:6–89:8
+   * with «عاد» tinted (FOUND_ISSUES 139). A start inside a word elsewhere is
+   * kept: a book leaves off a word's prefix — «كلمة الله هي العليا» for
+   * 9:40's «وَكَلِمَةُ ٱللَّهِ» — and that is how such a quotation is found.
+   * Only the last word of an āyah is the tail of something the book did not
+   * quote.
+   */
+  ayahTailEnd(corpusFrom: number): number | null {
+    if (corpusFrom <= 0 || corpusFrom >= this.corpus.length || this.wordStarts[corpusFrom] === 1) return null;
+    let next = corpusFrom + 1;
+    while (next < this.corpus.length && this.wordStarts[next] !== 1) next++;
+    if (next >= this.corpus.length) return null;
+    return this.offsets[this.ayahAtCharOffset(next)] === next ? next : null;
+  }
+
   /** The first start of a muṣḥaf word at or after `corpusFrom`. */
   wholeWordStart(corpusFrom: number): number {
     let start = Math.max(0, corpusFrom);
