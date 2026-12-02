@@ -1801,23 +1801,30 @@ const explanationsOf = async (page) => {
 // returned"; now the pass is retried once at the model's ceiling, and the
 // second reply completes the card. Its own group, last, so the canned message
 // ids of every group before it are as they were.
+//
+// Since Explain moved to library sources (2026-12-01) the run is: the search
+// terms; the sources (this build has no Worker, so Shamela is out of reach and
+// the card says so; the synthetic book itself is searched, and its other block
+// with the phrase is found); the explanation, here cut off and retried; the
+// picked passage's prose translated. The explanation's pick is worked out from
+// the request it answers: the sentence of the own page that holds the phrase.
 async function explainGroup(scenario, { page }) {
   const phrase = 'بيان لما سبق';
   const from = TEXTS[2].indexOf(phrase);
-  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Explain: the research pass, then the structuring pass answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: a complete explanation card, its cost the three replies'`, async (p) => {
+  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Explain: the search terms; Shamela unreachable in this build, the book's other block with the phrase found; the explanation answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation and its pick; the pick's prose translated: a complete explanation card, its passage sliced from the page, its cost the four replies'`, async (p) => {
     await select(page, [2, from], [2, from + phrase.length]);
     await page.getByRole('toolbar', { name: 'Actions for the selected text' })
       .getByRole('button', { name: 'Explain — what this phrase means as a concept' }).click();
-    const research = await p.request('the research pass');
-    await research.respond(anthropicStream({
+    const terms = await p.request('the search terms');
+    await terms.respond(anthropicStream({
       model: CLAUDE_MODEL,
-      blocks: [{ type: 'text', deltas: ['Research: ', 'the phrase is a test phrase.'] }],
-      stop: 'end_turn',
+      blocks: [{ type: 'tool_use', id: 'toolu_p_terms', name: 'emit_search_terms', deltas: pieces(JSON.stringify({ terms: [phrase] }), 40) }],
+      stop: 'tool_use',
       usage: { input: 900, output: 500, cacheRead: 0, cacheWrite: 0 },
     }));
     const limitOf = (held) => held.described.body?.max_tokens;
-    const first = await p.request('the structuring pass');
-    if (limitOf(first) !== 18_048) harnessFail('claude-explain-cut-off', `the structuring pass's limit is ${limitOf(first)}, 18,048 expected`);
+    const first = await p.request('the explanation');
+    if (limitOf(first) !== 18_048) harnessFail('claude-explain-cut-off', `the explanation's limit is ${limitOf(first)}, 18,048 expected`);
     await first.respond(anthropicStream({
       model: CLAUDE_MODEL,
       blocks: [
@@ -1829,6 +1836,17 @@ async function explainGroup(scenario, { page }) {
     }));
     const retry = await p.request('the retry at the ceiling');
     if (limitOf(retry) !== 128_000) harnessFail('claude-explain-cut-off', `the retry's limit is ${limitOf(retry)}, 128,000 expected`);
+    // The sentence of a supplied text that holds the phrase, by its number.
+    const asked = String(retry.described.body?.messages?.[0]?.content ?? '');
+    let pick = null;
+    for (const text of asked.matchAll(/<text id="(T\d+)"[^>]*>\n([\s\S]*?)\n<\/text>/g)) {
+      const line = text[2].split('\n').find((candidate) => candidate.includes(phrase));
+      if (line) {
+        pick = { text: text[1], first: Number(/^\[(\d+)\]/.exec(line)[1]), last: Number(/^\[(\d+)\]/.exec(line)[1]), words: phrase };
+        break;
+      }
+    }
+    if (!pick) harnessFail('claude-explain-cut-off', 'no supplied text holds the phrase: the own book was not searched');
     await retry.respond(anthropicStream({
       model: CLAUDE_MODEL,
       blocks: [
@@ -1837,11 +1855,24 @@ async function explainGroup(scenario, { page }) {
           type: 'tool_use',
           id: 'toolu_p_explain',
           name: 'emit_explanation',
-          deltas: pieces(JSON.stringify({ explanation: 'A synthetic explanation for check P, after the retry.', localSourceIds: [], webSources: [] }), 40),
+          deltas: pieces(JSON.stringify({ explanation: 'A synthetic explanation for check P, after the retry [1].', passages: pick ? [pick] : [] }), 40),
         },
       ],
       stop: 'tool_use',
       usage: { input: 1000, output: 19_000, cacheRead: 0, cacheWrite: 0 },
+    }));
+    const translation = await p.request('the passage\'s translation');
+    const pieceCount = (String(translation.described.body?.messages?.[0]?.content ?? '').match(/<piece n="/g) ?? []).length;
+    await translation.respond(anthropicStream({
+      model: CLAUDE_MODEL,
+      blocks: [{
+        type: 'tool_use',
+        id: 'toolu_p_translations',
+        name: 'emit_translations',
+        deltas: pieces(JSON.stringify({ translations: Array.from({ length: pieceCount }, (_, i) => `Synthetic English of piece ${i + 1}.`) }), 40),
+      }],
+      stop: 'tool_use',
+      usage: { input: 300, output: 60, cacheRead: 0, cacheWrite: 0 },
     }));
     const deadline = Date.now() + 20_000;
     let rows = await explanationsOf(page);
@@ -1852,7 +1883,14 @@ async function explainGroup(scenario, { page }) {
     }
     const done = rows.find((row) => row.status !== 'loading');
     if (done.status !== 'complete') harnessFail('claude-explain-cut-off', `the explanation card is ${done.status}: ${done.errorKind}: ${done.error}`);
-    if (done.usage?.outputTokens !== 500 + 18_048 + 19_000) harnessFail('claude-explain-cut-off', `output tokens ${done.usage?.outputTokens}, the three replies' expected`);
+    if (done.usage?.outputTokens !== 500 + 18_048 + 19_000 + 60) harnessFail('claude-explain-cut-off', `output tokens ${done.usage?.outputTokens}, the four replies' expected`);
+    const passage = done.passages?.[0];
+    if (!passage || !passage.arabic.includes(phrase) || passage.ref.sourceId !== 'own-books' || passage.ref.bookId !== 616161) {
+      harnessFail('claude-explain-cut-off', `the passage is not the own book's sentence: ${JSON.stringify(passage?.ref ?? null)}`);
+    }
+    if (!(done.sourceNotes ?? []).some((note) => note.startsWith('Shamela failed'))) {
+      harnessFail('claude-explain-cut-off', `the card does not say Shamela was out of reach: ${JSON.stringify(done.sourceNotes)}`);
+    }
     await p.state('the explanation card');
   });
 }

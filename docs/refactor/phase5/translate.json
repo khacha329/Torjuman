@@ -22415,7 +22415,7 @@
       "scenarios": [
         {
           "id": "claude-explain-cut-off",
-          "through": "a Claude profile, \"بيان لما سبق\" in block 3 selected → the rail's Explain: the research pass, then the structuring pass answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: a complete explanation card, its cost the three replies'",
+          "through": "a Claude profile, \"بيان لما سبق\" in block 3 selected → the rail's Explain: the search terms; Shamela unreachable in this build, the book's other block with the phrase found; the explanation answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation and its pick; the pick's prose translated: a complete explanation card, its passage sliced from the page, its cost the four replies'",
           "requests": [
             {
               "method": "POST",
@@ -22445,21 +22445,40 @@
               },
               "body": {
                 "model": "claude-sonnet-5-5",
-                "max_tokens": 8000,
-                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nAnswer that question, not the translation.\n\nRULES\n\n1. Passages from the user's own library are supplied below. They are the better\n   source: cite them in preference to anything from the web.\n2. Every claim from the web must carry its link. Make no uncited assertions.\n3. Web excerpts are one or two sentences, enough to show relevance. Never\n   reproduce a section of an article, and never assemble a paraphrase dense\n   enough to substitute for reading the source.\n4. Prefer scholarly and institutional sources. Treat forum and Q&A material as\n   weak, and say so if you rely on it.\n5. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n6. If the sources do not settle the question, say so rather than filling the\n   gap.",
+                "max_tokens": 18048,
+                "system": "You prepare searches of classical Arabic books for someone studying\na phrase he already reads fluently. His question is what the phrase means as a\nCONCEPT. Do not answer it.\n\nWrite one to four short Arabic search phrases that are likely to occur, as\nwritten, in the books that discuss this concept: the key term itself, a phrase\nit commonly stands in, a defining formula such as «معنى …» or «… هو». Each\nphrase two to five words. No diacritics, no quotation marks, no Boolean syntax,\nno English.\n\nGive your answer by calling the emit_search_terms tool, exactly once. Do not write the answer as text.",
                 "messages": [
                   {
                     "role": "user",
-                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<library_passages>(nothing in the library matched)</library_passages>\n\nExplain what this phrase means as a concept. Search the web only for what the library passages do not settle."
+                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<what_to_look_for>\nHow the author of the selected book uses and explains this phrase elsewhere in his own works; then how other scholars use it.\n</what_to_look_for>\n\nWrite the search phrases."
                   }
                 ],
                 "tools": [
                   {
-                    "type": "web_search_20260209",
-                    "name": "web_search",
-                    "max_uses": 5
+                    "name": "emit_search_terms",
+                    "description": "Return the Arabic search phrases.",
+                    "strict": true,
+                    "input_schema": {
+                      "type": "object",
+                      "properties": {
+                        "terms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "One to four short Arabic phrases, as they would be written in the books."
+                        }
+                      },
+                      "required": [
+                        "terms"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 ],
+                "tool_choice": {
+                  "type": "auto"
+                },
                 "stream": true
               }
             },
@@ -22492,62 +22511,61 @@
               "body": {
                 "model": "claude-sonnet-5-5",
                 "max_tokens": 18048,
-                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nAnswer that question, not the translation.\n\nRULES\n\n1. Passages from the user's own library are supplied below. They are the better\n   source: cite them in preference to anything from the web.\n2. Every claim from the web must carry its link. Make no uncited assertions.\n3. Web excerpts are one or two sentences, enough to show relevance. Never\n   reproduce a section of an article, and never assemble a paraphrase dense\n   enough to substitute for reading the source.\n4. Prefer scholarly and institutional sources. Treat forum and Q&A material as\n   weak, and say so if you rely on it.\n5. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n6. If the sources do not settle the question, say so rather than filling the\n   gap.\n\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.",
+                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nNumbered texts from books are supplied below, each cut into numbered sentences.\n\nRULES\n\n1. Use only the supplied texts. Add no fact, quotation, opinion or reference\n   from memory.\n2. Support each statement with a passage: the text's id, the numbers of its\n   first and last sentence, and the Arabic words you rely on copied exactly\n   from those sentences. The app quotes the sentences itself from the book;\n   your copy of the words is only checked against them. Keep a passage short:\n   the sentences that make the point.\n3. Mark each supported statement with [1], [2] … in the order you list the\n   passages.\n4. Never write a book title, an author's name as a citation, a volume, a page\n   or a link. The app attaches each passage's reference from the source.\n5. A text marked \"footnotes\" is the editor's or a commentator's note, not the\n   book's author: attribute what it says to the editor, never to the author.\n6. Do not translate a Qurʾānic verse or a ḥadīth in the explanation; refer to\n   it (\"the verse in [2]\"). The card shows its verified translation.\n7. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n8. If the texts do not settle the question, say so rather than filling the gap.\n\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.",
                 "messages": [
                   {
                     "role": "user",
-                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<library_passages>(nothing in the library matched)</library_passages>\n\nExplain what this phrase means as a concept. Search the web only for what the library passages do not settle.\n\n<research_notes>\nResearch: the phrase is a test phrase.\n</research_notes>\n\nNow return the structured explanation."
+                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<what_to_look_for>\nHow the author of the selected book uses and explains this phrase elsewhere in his own works; then how other scholars use it.\n</what_to_look_for>\n\n<answer_shape>\nBegin with what the author himself says, then what other scholars add if the passages show it, then where the concept stops.\n</answer_shape>\n\n<texts>\n<text id=\"T1\" book=\"كتاب فحص الترجمة\" author=\"مؤلف تجريبي\" kind=\"body\">\n[1] عن أبي هريرة رضي الله عنه قال:\n[2] «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n[3] شرح تجريبي أول:\n[4] هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n[5] شرح تجريبي ثان:\n[6] وفيه بيان لما سبق، وليس من كتاب حقيقي.\n[7] هذا متن ثان تجريبي، وليس من كتاب حقيقي.\n</text>\n</texts>\n\nExplain what this phrase means as a concept, from these texts only."
                   }
                 ],
                 "tools": [
                   {
                     "name": "emit_explanation",
-                    "description": "Return the explanation and the sources it rests on.",
+                    "description": "Return the explanation and the passages it rests on.",
                     "strict": true,
                     "input_schema": {
                       "type": "object",
                       "properties": {
                         "explanation": {
                           "type": "string",
-                          "description": "What the phrase means as a concept, in plain English for a non-native speaker. Grounded in the supplied sources."
+                          "description": "What the phrase means as a concept, in plain English for a non-native speaker, with [1], [2] … where a passage supports a statement."
                         },
-                        "localSourceIds": {
+                        "passages": {
                           "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "description": "IDs of the supplied library passages actually relied on."
-                        },
-                        "webSources": {
-                          "type": "array",
+                          "description": "The passages, in the order the explanation numbers them.",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "url": {
-                                "type": "string"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "siteName": {
-                                "type": "string"
-                              },
-                              "excerpt": {
+                              "text": {
                                 "type": "string",
-                                "description": "One or two sentences showing relevance. Never a reproduction of the article."
+                                "description": "The id of the supplied text, e.g. \"T2\"."
+                              },
+                              "first": {
+                                "type": "integer",
+                                "description": "The number of the first sentence quoted."
+                              },
+                              "last": {
+                                "type": "integer",
+                                "description": "The number of the last sentence quoted."
+                              },
+                              "words": {
+                                "type": "string",
+                                "description": "The Arabic words relied on, copied exactly from those sentences. Checked, never shown."
                               }
                             },
                             "required": [
-                              "url",
-                              "title",
-                              "excerpt"
+                              "text",
+                              "first",
+                              "last",
+                              "words"
                             ],
                             "additionalProperties": false
                           }
                         }
                       },
                       "required": [
-                        "explanation"
+                        "explanation",
+                        "passages"
                       ],
                       "additionalProperties": false
                     }
@@ -22588,62 +22606,125 @@
               "body": {
                 "model": "claude-sonnet-5-5",
                 "max_tokens": 128000,
-                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nAnswer that question, not the translation.\n\nRULES\n\n1. Passages from the user's own library are supplied below. They are the better\n   source: cite them in preference to anything from the web.\n2. Every claim from the web must carry its link. Make no uncited assertions.\n3. Web excerpts are one or two sentences, enough to show relevance. Never\n   reproduce a section of an article, and never assemble a paraphrase dense\n   enough to substitute for reading the source.\n4. Prefer scholarly and institutional sources. Treat forum and Q&A material as\n   weak, and say so if you rely on it.\n5. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n6. If the sources do not settle the question, say so rather than filling the\n   gap.\n\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.",
+                "system": "You are helping someone prepare a study circle on classical Islamic\nArabic scholarship. He reads Arabic fluently and already understands the words\nof the phrase he is asking about. His question is what the phrase means as a\nCONCEPT — how the scholars use it, what it covers, where they draw its limits.\n\nNumbered texts from books are supplied below, each cut into numbered sentences.\n\nRULES\n\n1. Use only the supplied texts. Add no fact, quotation, opinion or reference\n   from memory.\n2. Support each statement with a passage: the text's id, the numbers of its\n   first and last sentence, and the Arabic words you rely on copied exactly\n   from those sentences. The app quotes the sentences itself from the book;\n   your copy of the words is only checked against them. Keep a passage short:\n   the sentences that make the point.\n3. Mark each supported statement with [1], [2] … in the order you list the\n   passages.\n4. Never write a book title, an author's name as a citation, a volume, a page\n   or a link. The app attaches each passage's reference from the source.\n5. A text marked \"footnotes\" is the editor's or a commentator's note, not the\n   book's author: attribute what it says to the editor, never to the author.\n6. Do not translate a Qurʾānic verse or a ḥadīth in the explanation; refer to\n   it (\"the verse in [2]\"). The card shows its verified translation.\n7. Plain, clear English suited to a non-native speaker. Keep Arabic technical\n   terms in Arabic script with a brief gloss.\n8. If the texts do not settle the question, say so rather than filling the gap.\n\nGive your answer by calling the emit_explanation tool, exactly once. Do not write the answer as text.",
                 "messages": [
                   {
                     "role": "user",
-                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<library_passages>(nothing in the library matched)</library_passages>\n\nExplain what this phrase means as a concept. Search the web only for what the library passages do not settle.\n\n<research_notes>\nResearch: the phrase is a test phrase.\n</research_notes>\n\nNow return the structured explanation."
+                    "content": "<phrase>\nبيان لما سبق\n</phrase>\n\n<surrounding_text>\nالفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\n</surrounding_text>\n\n<what_to_look_for>\nHow the author of the selected book uses and explains this phrase elsewhere in his own works; then how other scholars use it.\n</what_to_look_for>\n\n<answer_shape>\nBegin with what the author himself says, then what other scholars add if the passages show it, then where the concept stops.\n</answer_shape>\n\n<texts>\n<text id=\"T1\" book=\"كتاب فحص الترجمة\" author=\"مؤلف تجريبي\" kind=\"body\">\n[1] عن أبي هريرة رضي الله عنه قال:\n[2] «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n[3] شرح تجريبي أول:\n[4] هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.\n[5] شرح تجريبي ثان:\n[6] وفيه بيان لما سبق، وليس من كتاب حقيقي.\n[7] هذا متن ثان تجريبي، وليس من كتاب حقيقي.\n</text>\n</texts>\n\nExplain what this phrase means as a concept, from these texts only."
                   }
                 ],
                 "tools": [
                   {
                     "name": "emit_explanation",
-                    "description": "Return the explanation and the sources it rests on.",
+                    "description": "Return the explanation and the passages it rests on.",
                     "strict": true,
                     "input_schema": {
                       "type": "object",
                       "properties": {
                         "explanation": {
                           "type": "string",
-                          "description": "What the phrase means as a concept, in plain English for a non-native speaker. Grounded in the supplied sources."
+                          "description": "What the phrase means as a concept, in plain English for a non-native speaker, with [1], [2] … where a passage supports a statement."
                         },
-                        "localSourceIds": {
+                        "passages": {
                           "type": "array",
-                          "items": {
-                            "type": "string"
-                          },
-                          "description": "IDs of the supplied library passages actually relied on."
-                        },
-                        "webSources": {
-                          "type": "array",
+                          "description": "The passages, in the order the explanation numbers them.",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "url": {
-                                "type": "string"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "siteName": {
-                                "type": "string"
-                              },
-                              "excerpt": {
+                              "text": {
                                 "type": "string",
-                                "description": "One or two sentences showing relevance. Never a reproduction of the article."
+                                "description": "The id of the supplied text, e.g. \"T2\"."
+                              },
+                              "first": {
+                                "type": "integer",
+                                "description": "The number of the first sentence quoted."
+                              },
+                              "last": {
+                                "type": "integer",
+                                "description": "The number of the last sentence quoted."
+                              },
+                              "words": {
+                                "type": "string",
+                                "description": "The Arabic words relied on, copied exactly from those sentences. Checked, never shown."
                               }
                             },
                             "required": [
-                              "url",
-                              "title",
-                              "excerpt"
+                              "text",
+                              "first",
+                              "last",
+                              "words"
                             ],
                             "additionalProperties": false
                           }
                         }
                       },
                       "required": [
-                        "explanation"
+                        "explanation",
+                        "passages"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                ],
+                "tool_choice": {
+                  "type": "auto"
+                },
+                "stream": true
+              }
+            },
+            {
+              "method": "POST",
+              "url": "https://api.anthropic.com/v1/messages",
+              "headers": {
+                "accept": "application/json",
+                "accept-language": "en-US",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-api-key": "(the fake key: asserted here, and nowhere else)",
+                "x-stainless-arch": "(platform, masked)",
+                "x-stainless-helper-method": "stream",
+                "x-stainless-lang": "js",
+                "x-stainless-os": "(platform, masked)",
+                "x-stainless-package-version": "0.120.0",
+                "x-stainless-retry-count": "0",
+                "x-stainless-runtime": "(platform, masked)",
+                "x-stainless-runtime-version": "(platform, masked)",
+                "x-stainless-timeout": "600"
+              },
+              "body": {
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 18048,
+                "system": "Translate each numbered piece of classical Arabic prose into plain,\nfaithful English for a non-native speaker. Translate only what is written: no\nadditions, no commentary, no transliteration of whole sentences. Keep Arabic\ntechnical terms in Arabic script with a brief gloss in brackets. Return one\ntranslation per piece, in the order given.\n\nGive your answer by calling the emit_translations tool, exactly once. Do not write the answer as text.",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "<piece n=\"1\">\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n</piece>"
+                  }
+                ],
+                "tools": [
+                  {
+                    "name": "emit_translations",
+                    "description": "Return one English translation per numbered piece, in order.",
+                    "strict": true,
+                    "input_schema": {
+                      "type": "object",
+                      "properties": {
+                        "translations": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "translations"
                       ],
                       "additionalProperties": false
                     }
@@ -22664,7 +22745,7 @@
               "panel": [
                 {
                   "id": "explain_mwkgq3mo001c7d",
-                  "text": "▾\nExplanation\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry.\n\nclaude-sonnet-5-5 · $0.3813\nDelete"
+                  "text": "▾\nExplanation\nSame author first\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry [1].\n\nPASSAGES\n[1]\nكتاب فحص الترجمة\nج١ ص٢\nمؤلف تجريبي\nyour library · page 2\n\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nSynthetic English of piece 1.(model)\n\nTurath.io failed while searching (this build has no proxy, and turath.io can only be reached through one (proxy/worker.js, its /turath-api route)); continued with Shamela.\nShamela failed while searching (this build has no proxy, and Shamela can only be reached through one (proxy/worker.js, its /shamela-mcp route)); the card rests on what your books had found.\n\nSearched for بيان لما سبق\n\nclaude-sonnet-5-5 · $0.3825\nDelete"
                 }
               ],
               "rail": null
@@ -22677,7 +22758,7 @@
             "panel": [
               {
                 "id": "explain_mwkgq3mo001c7d",
-                "text": "▾\nExplanation\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry.\n\nclaude-sonnet-5-5 · $0.3813\nDelete"
+                "text": "▾\nExplanation\nSame author first\n\nبيان لما سبق\n\nA synthetic explanation for check P, after the retry [1].\n\nPASSAGES\n[1]\nكتاب فحص الترجمة\nج١ ص٢\nمؤلف تجريبي\nyour library · page 2\n\nوفيه بيان لما سبق، وليس من كتاب حقيقي.\n\nSynthetic English of piece 1.(model)\n\nTurath.io failed while searching (this build has no proxy, and turath.io can only be reached through one (proxy/worker.js, its /turath-api route)); continued with Shamela.\nShamela failed while searching (this build has no proxy, and Shamela can only be reached through one (proxy/worker.js, its /shamela-mcp route)); the card rests on what your books had found.\n\nSearched for بيان لما سبق\n\nclaude-sonnet-5-5 · $0.3825\nDelete"
               }
             ],
             "rail": null

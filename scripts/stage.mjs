@@ -13,6 +13,11 @@
 //                    does not exist on your machine. Unset is a supported
 //                    state, and it means importing is switched off — which
 //                    would look exactly like the bug you were staging to test.
+//                    Here it is the STAGING proxy (hashiya-proxy-staging,
+//                    deployed with `npm run proxy:stage`), so a Worker change
+//                    is tried end to end before production has it.
+//                    `--production-proxy` builds against production instead,
+//                    to check a build against what the released app will use.
 //   VITE_CATALOG_URL Derived from GITHUB_REPOSITORY in CI, absent here, and
 //                    absent means no refreshable catalog.
 //
@@ -32,35 +37,22 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { wranglerCommand } from './wrangler.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
-const PROXY = 'https://hashiya-proxy.khacha.workers.dev';
+// This account's workers.dev subdomain is khacha329: wrangler prints it on
+// every deploy, and the staging site answers only there (its khacha spelling
+// gives Cloudflare error 1042), though the production proxy answers on both.
+const STAGING_PROXY = 'https://hashiya-proxy-staging.khacha329.workers.dev';
+const PRODUCTION_PROXY = 'https://hashiya-proxy.khacha329.workers.dev';
+const PROXY = process.argv.includes('--production-proxy') ? PRODUCTION_PROXY : STAGING_PROXY;
 const CATALOG =
   'https://raw.githubusercontent.com/khacha329/Torjuman/main/public/catalog.json';
-const URL_OUT = 'https://hashiya-staging.khacha.workers.dev';
+const URL_OUT = 'https://hashiya-staging.khacha329.workers.dev';
 
 function git(...args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
-}
-
-// wrangler is installed globally, and %APPDATA%\npm is not always on PATH —
-// which is the failure that cost an evening the first time. Try PATH, then the
-// place npm actually put it, and say so rather than emitting "not recognized".
-function wranglerCommand() {
-  const probe = spawnSync('wrangler', ['--version'], { shell: true, stdio: 'ignore' });
-  if (probe.status === 0) return 'wrangler';
-
-  const appdata = process.env.APPDATA;
-  const fallback = appdata ? join(appdata, 'npm', 'wrangler.cmd') : null;
-  if (fallback && existsSync(fallback)) return fallback;
-
-  console.error(
-    'wrangler was not found on PATH or in %APPDATA%\npm.\n' +
-      'Install it with:  npm install --global wrangler\n' +
-      'then:             wrangler login',
-  );
-  process.exit(1);
 }
 
 const sha = git('rev-parse', 'HEAD');
@@ -68,6 +60,7 @@ const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
 const dirty = git('status', '--porcelain') !== '';
 
 console.log(`Staging ${branch} at ${sha.slice(0, 7)}${dirty ? ' (uncommitted changes)' : ''}`);
+console.log(`  proxy: ${PROXY}${PROXY === STAGING_PROXY ? ' (staging; --production-proxy for production)' : ' (PRODUCTION)'}`);
 if (dirty) {
   // Not an error. Staging an unpushed working tree is the whole point — but
   // the version this build reports is the commit, so the version will not
@@ -151,7 +144,10 @@ if (process.argv.includes('--build-only')) {
   process.exit(0);
 }
 
-const deploy = spawnSync(wranglerCommand(), ['deploy'], {
+// The staging SITE's own config, named outright: the proxy's is
+// proxy/wrangler.toml (scripts/proxy.mjs), and a bare `wrangler deploy` reads
+// whichever config the folder it runs in holds.
+const deploy = spawnSync(wranglerCommand(), ['deploy', '--config', `"${join(ROOT, 'staging', 'wrangler.toml')}"`], {
   cwd: join(ROOT, 'staging'),
   stdio: 'inherit',
   shell: true,

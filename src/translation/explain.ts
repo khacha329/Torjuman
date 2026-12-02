@@ -1,37 +1,88 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { LocalSourceRef, TranslationUsage, WebSourceRef } from '../types';
-import { normalize } from '../lib/arabic';
+import type {
+  ExplainPassage,
+  LibrarySourceId,
+  PrintedCitation,
+  ResearchProfile,
+  TranslatedSegment,
+  TranslationUsage,
+} from '../types';
+import type { LibrarySource, OpenedPage } from '../retrieval/library/LibrarySource';
+import type { FoundCitation } from '../retrieval/library/printedCitation';
+import { gatherSources } from '../retrieval/library/research';
+import { checkQuote, pageUnits, quoteWords, wordsWithin, type PageUnit } from '../retrieval/library/quoteCheck';
 import {
   explainStructureMaxTokens,
   outputCeilingFor,
   outputConfigFor,
+  translateMaxTokens,
   ANTHROPIC_EXPLAIN_FALLBACK_MODEL,
   isClaudeModel,
 } from './models';
 import { parseJsonObject } from './parseSegments';
 import { answerWithTool } from './schema';
 import { TranslationError } from './TranslationProvider';
-import {
-  addUsage,
-  anthropicClient,
-  joinNotes,
-  textOf,
-  toTranslationError,
-  WEB_SEARCH_TOOL,
-  withRaw,
-} from './anthropic';
+import { addUsage, anthropicClient, joinNotes, textOf, toTranslationError, withRaw } from './anthropic';
+
+/**
+ * A passage cut for translation (translation/offline/passageCut.ts, which the
+ * reader hands in as `cut`): finished segments, and the prose slots a model
+ * may translate. Declared here by shape, since the translation core may not
+ * import translation/offline (it imports the core back).
+ */
+export interface PassagePieces {
+  segments: TranslatedSegment[];
+  prose: { slot: number; text: string }[];
+}
+
+/** The model's English put into the prose slots; nothing else is touched. Exported for check V. */
+export function withProseEnglish(cut: PassagePieces, english: string[]): TranslatedSegment[] {
+  const segments = cut.segments.map((segment) => ({ ...segment }));
+  cut.prose.forEach((piece, index) => {
+    const text = english[index];
+    if (typeof text !== 'string') return;
+    segments[piece.slot] = { ...segments[piece.slot], english: text, source: 'model' };
+  });
+  return segments;
+}
 
 // "What does this phrase mean?" — a research question, not a translation one.
 //
-// The user understands the words; what is unclear is the concept. So this
-// searches his own library first, then the web, and returns an explanation with
-// citations. It never touches the translation card it hangs from.
+// The user understands the words; what is unclear is the concept. Explain
+// answers it from books: the user's own imported books first, then the
+// library sources the selected research profile names, in its order
+// (retrieval/library/). It never touches the translation card it hangs from.
+//
+// Until 2026-12-01 it answered from the web: a research pass with Anthropic's
+// server-side web search, then a structuring pass, with the user's library
+// only offered alongside as excerpts. The owner's order of that day replaced
+// it: "Explain stops using web search." What runs now, in order:
+//
+//   1. The model writes Arabic search terms for the selection (one request).
+//   2. The app runs the searches and opens every page it might quote from
+//      (retrieval/library/research.ts). Search snippets are never quoted.
+//   3. The model writes the explanation and picks the passages that support
+//      it: a text, its first and last sentence, and the words it relies on
+//      (one request). It writes no reference and no quotation the card shows.
+//   4. The app slices each passage from the fetched page and checks it word
+//      for word (retrieval/library/quoteCheck.ts); a passage that fails is
+//      left off and counted. Each kept passage takes its reference from the
+//      source's own fields.
+//   5. Each passage is cut by segmentSelection (offline/passageCut.ts); only its
+//      prose is translated by the model (one request, skipped when there is
+//      no prose). Verses carry the muṣḥaf's English, ḥadīth the "no verified
+//      translation" note.
+//
+// A paid reply is never thrown away: a failure keeps what came back in the
+// error's `raw` (FOUND_ISSUES 54), and a failed translation in step 5 leaves
+// the card complete with its Arabic passages and a note.
 
 /**
- * Explain runs on Claude whatever the active profile's provider: its research
- * pass is Anthropic's server-side web search. Exported so the reader names no
- * provider (restructure Phase 3 step 3q, the owner's Q10).
+ * Explain runs on Claude whatever the active profile's provider. Exported so
+ * the reader names no provider (restructure Phase 3 step 3q, the owner's
+ * Q10). The web search it was once kept on Claude for is gone; the three
+ * requests above are written for Claude's tool use, and a second provider
+ * would be a change of its own.
  */
 export const EXPLAIN_PROVIDER_ID = 'anthropic' as const;
 
@@ -47,21 +98,34 @@ export function explainModelFor(profileModel: string): string {
     : ANTHROPIC_EXPLAIN_FALLBACK_MODEL;
 }
 
-export interface ExplainResult {
-  explanation: string;
-  localSources: LocalSourceRef[];
-  webSources: WebSourceRef[];
-  usage: TranslationUsage;
-  costUsd: number | null;
-}
+// ---------------------------------------------------------------------------
+// The three requests' tools. Strict, so a call's input always matches its
+// schema; strict needs `additionalProperties: false` on every object.
+// ---------------------------------------------------------------------------
+
+const TERMS_TOOL_NAME = 'emit_search_terms';
+const TERMS_TOOL = {
+  name: TERMS_TOOL_NAME,
+  description: 'Return the Arabic search phrases.',
+  strict: true,
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      terms: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'One to four short Arabic phrases, as they would be written in the books.',
+      },
+    },
+    required: ['terms'],
+    additionalProperties: false,
+  },
+};
 
 const EXPLAIN_TOOL_NAME = 'emit_explanation';
-
-// Strict, so a call's input always matches this schema; that requires
-// `additionalProperties: false` on every object, the nested source included.
 const EXPLAIN_TOOL = {
   name: EXPLAIN_TOOL_NAME,
-  description: 'Return the explanation and the sources it rests on.',
+  description: 'Return the explanation and the passages it rests on.',
   strict: true,
   input_schema: {
     type: 'object' as const,
@@ -69,327 +133,444 @@ const EXPLAIN_TOOL = {
       explanation: {
         type: 'string',
         description:
-          'What the phrase means as a concept, in plain English for a non-native speaker. Grounded in the supplied sources.',
+          'What the phrase means as a concept, in plain English for a non-native speaker, with [1], [2] … where a passage supports a statement.',
       },
-      localSourceIds: {
+      passages: {
         type: 'array',
-        items: { type: 'string' },
-        description: 'IDs of the supplied library passages actually relied on.',
-      },
-      webSources: {
-        type: 'array',
+        description: 'The passages, in the order the explanation numbers them.',
         items: {
           type: 'object',
           properties: {
-            url: { type: 'string' },
-            title: { type: 'string' },
-            siteName: { type: 'string' },
-            excerpt: {
+            text: { type: 'string', description: 'The id of the supplied text, e.g. "T2".' },
+            first: { type: 'integer', description: 'The number of the first sentence quoted.' },
+            last: { type: 'integer', description: 'The number of the last sentence quoted.' },
+            words: {
               type: 'string',
-              description:
-                'One or two sentences showing relevance. Never a reproduction of the article.',
+              description: 'The Arabic words relied on, copied exactly from those sentences. Checked, never shown.',
             },
           },
-          required: ['url', 'title', 'excerpt'],
+          required: ['text', 'first', 'last', 'words'],
           additionalProperties: false,
         },
       },
     },
-    required: ['explanation'],
+    required: ['explanation', 'passages'],
     additionalProperties: false,
   },
 };
 
-const SYSTEM = `You are helping someone prepare a study circle on classical Islamic
+const TRANSLATE_TOOL_NAME = 'emit_translations';
+const TRANSLATE_TOOL = {
+  name: TRANSLATE_TOOL_NAME,
+  description: 'Return one English translation per numbered piece, in order.',
+  strict: true,
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      translations: { type: 'array', items: { type: 'string' } },
+    },
+    required: ['translations'],
+    additionalProperties: false,
+  },
+};
+
+const TERMS_SYSTEM = `You prepare searches of classical Arabic books for someone studying
+a phrase he already reads fluently. His question is what the phrase means as a
+CONCEPT. Do not answer it.
+
+Write one to four short Arabic search phrases that are likely to occur, as
+written, in the books that discuss this concept: the key term itself, a phrase
+it commonly stands in, a defining formula such as «معنى …» or «… هو». Each
+phrase two to five words. No diacritics, no quotation marks, no Boolean syntax,
+no English.`;
+
+const EXPLAIN_SYSTEM = `You are helping someone prepare a study circle on classical Islamic
 Arabic scholarship. He reads Arabic fluently and already understands the words
 of the phrase he is asking about. His question is what the phrase means as a
 CONCEPT — how the scholars use it, what it covers, where they draw its limits.
 
-Answer that question, not the translation.
+Numbered texts from books are supplied below, each cut into numbered sentences.
 
 RULES
 
-1. Passages from the user's own library are supplied below. They are the better
-   source: cite them in preference to anything from the web.
-2. Every claim from the web must carry its link. Make no uncited assertions.
-3. Web excerpts are one or two sentences, enough to show relevance. Never
-   reproduce a section of an article, and never assemble a paraphrase dense
-   enough to substitute for reading the source.
-4. Prefer scholarly and institutional sources. Treat forum and Q&A material as
-   weak, and say so if you rely on it.
-5. Plain, clear English suited to a non-native speaker. Keep Arabic technical
+1. Use only the supplied texts. Add no fact, quotation, opinion or reference
+   from memory.
+2. Support each statement with a passage: the text's id, the numbers of its
+   first and last sentence, and the Arabic words you rely on copied exactly
+   from those sentences. The app quotes the sentences itself from the book;
+   your copy of the words is only checked against them. Keep a passage short:
+   the sentences that make the point.
+3. Mark each supported statement with [1], [2] … in the order you list the
+   passages.
+4. Never write a book title, an author's name as a citation, a volume, a page
+   or a link. The app attaches each passage's reference from the source.
+5. A text marked "footnotes" is the editor's or a commentator's note, not the
+   book's author: attribute what it says to the editor, never to the author.
+6. Do not translate a Qurʾānic verse or a ḥadīth in the explanation; refer to
+   it ("the verse in [2]"). The card shows its verified translation.
+7. Plain, clear English suited to a non-native speaker. Keep Arabic technical
    terms in Arabic script with a brief gloss.
-6. If the sources do not settle the question, say so rather than filling the
-   gap.`;
+8. If the texts do not settle the question, say so rather than filling the gap.`;
+
+const TRANSLATE_SYSTEM = `Translate each numbered piece of classical Arabic prose into plain,
+faithful English for a non-native speaker. Translate only what is written: no
+additions, no commentary, no transliteration of whole sentences. Keep Arabic
+technical terms in Arabic script with a brief gloss in brackets. Return one
+translation per piece, in the order given.`;
+
+// ---------------------------------------------------------------------------
+// The run.
+// ---------------------------------------------------------------------------
+
+export interface ExplainRun {
+  apiKey: string;
+  model: string;
+  /** The selected phrase. */
+  phrase: string;
+  /** The paragraph around it. */
+  context: string;
+  profile: ResearchProfile;
+  /** The sources, by id; the profile says which are consulted and in what order. */
+  sources: ReadonlyMap<LibrarySourceId, LibrarySource>;
+  /** The selected book's author, for a same-author profile. */
+  author: string | null;
+  /** The selected book's Shamela id: turath.io scopes an author by a book of his. */
+  bookId?: number | null;
+  /** "book vol/page" citations found in the selection. */
+  citations: FoundCitation[];
+  /** The selection's pages, by Shamela book/page key (research.ts `selectedPages`). */
+  selectedPages?: string[];
+  /** Cut a passage for translation (offline/passageCut.ts `cutPassage`; a stub in check Q). */
+  cut: (arabic: string) => Promise<PassagePieces>;
+  /** For a rate limit's one retry; replaced by checks. */
+  wait?: (ms: number) => Promise<void>;
+  /** "Searching…", "Writing the explanation…": what the card shows while it works. */
+  onStage?: (stage: string) => void;
+}
+
+export interface ExplainResult {
+  explanation: string;
+  searchTerms: string[];
+  passages: ExplainPassage[];
+  droppedQuotes: number;
+  sourceNotes: string[];
+  printedCitations: PrintedCitation[];
+  usage: TranslationUsage;
+  /** A reply that was paid for and could not be used whole (a failed translation step). */
+  rawResponse?: string;
+}
+
+/** One supplied text: a page's body or footnotes, cut into sentences. */
+export interface ExplainText {
+  id: string;
+  page: OpenedPage;
+  field: 'body' | 'footnotes';
+  text: string;
+  units: PageUnit[];
+}
+
+/** Longest a text may be in the request; a page beyond it is cut at a sentence. */
+const TEXT_MAX_CHARS = 6_000;
 
 /**
- * Search the user's own imported books for the phrase's key terms.
- *
- * This runs before any web call, and is the higher-quality path: offline, free,
- * and citable to a ج/ص the user can turn to directly.
+ * The texts the model sees: each page's body, then its footnotes when the
+ * source returned any, numbered T1, T2 … Exported for check V.
  */
-export async function searchLibrary(
-  storage: StorageAdapter,
-  phrase: string,
-  excludeBookId: string,
-  limit = 8,
-): Promise<LocalSourceRef[]> {
-  // Reference works — Fatḥ al-Bārī, an-Nawawī's sharḥ — are exactly what this
-  // should be searching, alongside the reading library. Only dictionaries are
-  // excluded, being keyed by root rather than passage.
-  const books = (await storage.listBooks()).filter(
-    (book) => book.role !== 'dictionary' && book.importStatus !== 'pending',
-  );
-  if (books.length === 0) return [];
-
-  // Key terms: the longest words carry the most signal, and stopwords carry
-  // none. Searching the whole phrase verbatim almost never hits.
-  const terms = normalize(phrase)
-    .split(' ')
-    .filter((word) => word.length >= 4)
-    .sort((a, b) => b.length - a.length)
-    .slice(0, 3);
-  if (terms.length === 0) return [];
-
-  const found: LocalSourceRef[] = [];
-
-  for (const book of books) {
-    const meta = new Map(
-      (await storage.listPageMeta(book.id)).map((entry) => [entry.pageIndex, entry]),
-    );
-
-    for (const term of terms) {
-      const hits = await storage.searchBlocks(book.id, term, 4);
-      for (const hit of hits) {
-        // The passage being asked about is not evidence about itself.
-        if (book.id === excludeBookId && hit.block.normalized.includes(normalize(phrase))) {
-          continue;
-        }
-        if (found.some((existing) => existing.blockId === hit.block.id)) continue;
-
-        const pageIndex = Number(hit.block.pageId.split(':p')[1] ?? 0);
-        const page = meta.get(pageIndex);
-
-        found.push({
-          bookId: book.id,
-          blockId: hit.block.id,
-          bookTitle: book.title,
-          volume: page?.volume ?? null,
-          printPage: page?.printPage ?? null,
-          excerpt: hit.block.text.slice(0, 400),
-        });
-        if (found.length >= limit) return found;
-      }
+export function explainTexts(pages: OpenedPage[]): ExplainText[] {
+  const texts: ExplainText[] = [];
+  for (const page of pages) {
+    for (const field of ['body', 'footnotes'] as const) {
+      const text = field === 'body' ? page.body : (page.footnotes ?? '');
+      if (text.trim() === '') continue;
+      const units = pageUnits(text).filter((unit) => unit.end <= TEXT_MAX_CHARS || unit.start === 0);
+      texts.push({ id: `T${texts.length + 1}`, page, field, text, units });
     }
   }
+  return texts;
+}
 
-  return found;
+/** How a text is labelled for the model: its kind and book, no reference it could copy into the answer. */
+function describeText(text: ExplainText): string {
+  const sentences = text.units
+    .map((unit, index) => `[${index + 1}] ${text.text.slice(unit.start, unit.end)}`)
+    .join('\n');
+  const kind = text.field === 'footnotes' ? 'footnotes (the editor’s or a commentator’s notes, not the author’s)' : 'body';
+  return `<text id="${text.id}" book="${text.page.ref.bookTitle}" author="${text.page.ref.author}" kind="${kind}">\n${sentences}\n</text>`;
 }
 
 /**
- * Two passes: research freely first, then structure the result. The split
- * dates from forced tool_choice, which prevented the model from calling the
- * web-search tool at all; it is kept as it is through the model upgrade.
+ * The model's picks made into passages: each sliced from its page and
+ * checked (quoteCheck.ts); its reference is the page's own, with the field
+ * the text came from. A pick naming a text that was not supplied, or failing
+ * the check, is dropped and counted. Each kept passage keeps its place in
+ * the model's list as its `number`, the [n] the explanation marks it with:
+ * renumbering the kept ones would point a marker at another passage once an
+ * earlier pick was dropped (the review of ccb6f26). Exported for check V,
+ * which feeds it picks that try to smuggle references.
  */
-export async function explainPhrase(options: {
-  apiKey: string;
-  model: string;
-  phrase: string;
-  context: string;
-  localSources: LocalSourceRef[];
-  onProgress?: (partial: string) => void;
-}): Promise<ExplainResult> {
-  const client = anthropicClient(options.apiKey);
+export function passagesFromPicks(
+  texts: ExplainText[],
+  picks: unknown[],
+): { passages: Omit<ExplainPassage, 'segments'>[]; dropped: number } {
+  const byId = new Map(texts.map((text) => [text.id, text]));
+  const passages: Omit<ExplainPassage, 'segments'>[] = [];
+  let dropped = 0;
+  for (const [index, pick] of picks.entries()) {
+    const fields = (pick ?? {}) as Record<string, unknown>;
+    const text = typeof fields.text === 'string' ? byId.get(fields.text.trim()) : undefined;
+    if (!text) {
+      dropped++;
+      continue;
+    }
+    const checked = checkQuote(text.text, text.units, {
+      first: Number(fields.first),
+      last: Number(fields.last),
+      words: typeof fields.words === 'string' ? fields.words : '',
+    });
+    if (!checked.ok) {
+      dropped++;
+      continue;
+    }
+    passages.push({
+      number: index + 1,
+      // Every field from the source; `field` from which of the page's texts it is.
+      ref: { ...text.page.ref, field: text.field },
+      arabic: checked.arabic,
+      speaker: text.field === 'footnotes' ? 'editor' : 'author',
+    });
+  }
+  return { passages, dropped };
+}
 
-  const usage: TranslationUsage = {
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
+/**
+ * Without a model (offline, or no Anthropic key): the sentence of each opened
+ * own-book page that holds a search term, sliced as any passage is. No
+ * explanation and no translation. Exported for check V.
+ */
+export function passagesWithoutModel(pages: OpenedPage[], terms: string[]): Omit<ExplainPassage, 'segments'>[] {
+  const termWords = terms.map(quoteWords).filter((words) => words.length > 0);
+  const passages: Omit<ExplainPassage, 'segments'>[] = [];
+  for (const page of pages) {
+    const units = pageUnits(page.body);
+    const unit = units.find((candidate) => {
+      const words = quoteWords(page.body.slice(candidate.start, candidate.end));
+      return termWords.some((term) => wordsWithin(term, words));
+    });
+    if (!unit) continue;
+    passages.push({ number: passages.length + 1, ref: page.ref, arabic: page.body.slice(unit.start, unit.end), speaker: 'author' });
+  }
+  return passages;
+}
+
+export async function explainPhrase(run: ExplainRun): Promise<ExplainResult> {
+  const client = anthropicClient(run.apiKey);
+  const usage: TranslationUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  /** Every reply so far, joined: the raw text a failure keeps. */
+  let replies = '';
+
+  /**
+   * One request. A failure that ends the card carries every reply so far as
+   * its raw text (`withEarlier`), since none of them reaches the card
+   * otherwise; the translation step's failure does not end the card, so it
+   * carries only its own reply.
+   */
+  const ask = async (
+    step: { system: string; user: string; tool: typeof TERMS_TOOL | typeof EXPLAIN_TOOL | typeof TRANSLATE_TOOL; budget: number },
+    withEarlier = true,
+  ) => {
+    try {
+      const answer = await askWithTool(client, run.model, step, usage);
+      replies = joinNotes(replies, answer.raw);
+      return answer.fields;
+    } catch (error) {
+      const failed = toTranslationError(error);
+      if (!withEarlier) throw failed;
+      throw withRaw(failed.raw ? failed.with({ raw: joinNotes(replies, failed.raw) }) : failed, replies);
+    }
   };
 
-  const library = options.localSources
-    .map(
-      (source, index) =>
-        `<passage id="L${index}" book="${source.bookTitle}">\n${source.excerpt}\n</passage>`,
-    )
-    .join('\n\n');
-
+  // 1. Search terms.
+  run.onStage?.('Writing search terms…');
   const question =
-    `<phrase>\n${options.phrase}\n</phrase>\n\n` +
-    `<surrounding_text>\n${options.context}\n</surrounding_text>\n\n` +
-    (library
-      ? `<library_passages>\n${library}\n</library_passages>\n\n`
-      : '<library_passages>(nothing in the library matched)</library_passages>\n\n') +
-    'Explain what this phrase means as a concept. Search the web only for what the ' +
-    'library passages do not settle.';
+    `<phrase>\n${run.phrase}\n</phrase>\n\n<surrounding_text>\n${run.context}\n</surrounding_text>\n\n` +
+    `<what_to_look_for>\n${run.profile.focus}\n</what_to_look_for>`;
+  const termFields = await ask({
+    system: answerWithTool(TERMS_SYSTEM, TERMS_TOOL_NAME),
+    user: `${question}\n\nWrite the search phrases.`,
+    tool: TERMS_TOOL,
+    budget: explainStructureMaxTokens(run.phrase, run.model),
+  });
+  const searchTerms = (Array.isArray(termFields.terms) ? termFields.terms : [])
+    .filter((term): term is string => typeof term === 'string' && term.trim() !== '')
+    .map((term) => term.trim())
+    .slice(0, 4);
+  if (searchTerms.length === 0) {
+    throw new TranslationError('parse', 'The model wrote no search terms.', { raw: replies || null });
+  }
 
-  // Pass 1 — research, free-form, web search on.
-  let notes = '';
-  const messages: Anthropic.MessageParam[] = [{ role: 'user', content: question }];
-  // What the reply in flight has written so far: the research turn's text,
-  // or the structuring pass's tool arguments and text. With the notes, it is
-  // the raw a failure keeps (FOUND_ISSUES 54), as translate keeps its own
-  // (withRaw, FOUND_ISSUES 15.2); Explain threw the mapped error without it.
-  let inFlight = '';
-  // What a structuring reply cut off at its limit had streamed: paid for, so
-  // kept as raw with the notes if the retry fails too.
-  let earlier = '';
+  // 2. The sources.
+  run.onStage?.('Searching the library…');
+  const gathered = await gatherSources({
+    profile: run.profile,
+    sources: run.sources,
+    terms: searchTerms,
+    author: run.author,
+    bookId: run.bookId ?? null,
+    // A search term found word for word here is a phrase the selection
+    // quotes; an online source that finds nothing for one hands over.
+    selection: `${run.phrase}\n${run.context}`,
+    citations: run.citations,
+    selectedPages: run.selectedPages,
+    wait: run.wait,
+  });
+  const base = {
+    searchTerms,
+    sourceNotes: gathered.notes,
+    printedCitations: gathered.citations,
+    usage,
+  };
+  const texts = explainTexts(gathered.pages);
+  if (texts.length === 0) {
+    return { ...base, explanation: '', passages: [], droppedQuotes: 0 };
+  }
 
-  try {
-    for (let turn = 0; turn < 4; turn++) {
-      const stream = client.messages.stream({
-        model: options.model,
-        max_tokens: 8000,
-        system: SYSTEM,
-        messages,
-        tools: [WEB_SEARCH_TOOL],
-        output_config: outputConfigFor(options.model),
-      });
+  // 3. The explanation and its picks, then 4. the picks sliced and checked.
+  run.onStage?.('Writing the explanation…');
+  const explainFields = await ask({
+    system: answerWithTool(EXPLAIN_SYSTEM, EXPLAIN_TOOL_NAME),
+    user:
+      `${question}\n\n<answer_shape>\n${run.profile.output}\n</answer_shape>\n\n` +
+      `<texts>\n${texts.map(describeText).join('\n\n')}\n</texts>\n\n` +
+      'Explain what this phrase means as a concept, from these texts only.',
+    tool: EXPLAIN_TOOL,
+    budget: explainStructureMaxTokens(run.phrase, run.model),
+  });
+  if (typeof explainFields.explanation !== 'string') {
+    throw new TranslationError('parse', 'No structured explanation was returned.', { raw: replies || null });
+  }
+  const picked = passagesFromPicks(texts, Array.isArray(explainFields.passages) ? explainFields.passages : []);
 
-      let turnText = '';
-      // Text blocks are joined with a newline, as textOf joins them in the
-      // notes; progress ran them together until FOUND_ISSUES 15.3.
-      stream.on('streamEvent', (event) => {
-        if (
-          event.type === 'content_block_start' &&
-          event.content_block.type === 'text' &&
-          turnText !== ''
-        ) {
-          turnText += '\n';
-        }
-      });
-      stream.on('text', (delta) => {
-        turnText += delta;
-        inFlight = turnText;
-        options.onProgress?.(joinNotes(notes, turnText));
-      });
-
-      const message = await stream.finalMessage();
-      addUsage(usage, message.usage);
-      notes = joinNotes(notes, textOf(message));
-      inFlight = '';
-
-      if (message.stop_reason === 'pause_turn') {
-        messages.push({ role: 'assistant', content: message.content });
-        continue;
+  // 5. The passages' prose, translated; scripture never reaches the model.
+  const cuts = await Promise.all(picked.passages.map((passage) => run.cut(passage.arabic)));
+  const prose = cuts.flatMap((cut) => cut.prose.map((piece) => piece.text));
+  let english: string[] = [];
+  let translationNote: string | undefined;
+  let rawResponse: string | undefined;
+  if (prose.length > 0) {
+    run.onStage?.('Translating the passages…');
+    const before = replies;
+    try {
+      const fields = await ask({
+        system: answerWithTool(TRANSLATE_SYSTEM, TRANSLATE_TOOL_NAME),
+        user: prose.map((text, index) => `<piece n="${index + 1}">\n${text}\n</piece>`).join('\n\n'),
+        tool: TRANSLATE_TOOL,
+        budget: translateMaxTokens(prose.join('\n'), run.model),
+      }, false);
+      english = Array.isArray(fields.translations)
+        ? fields.translations.map((text) => (typeof text === 'string' ? text : ''))
+        : [];
+      if (english.length !== prose.length) {
+        translationNote = `The translation came back with ${english.length} pieces for ${prose.length}, so none is shown.`;
+        rawResponse = replies.slice(before.length).trim() || undefined;
+        english = [];
       }
-      break;
+    } catch (error) {
+      // The explanation and the passages were paid for: the card keeps them,
+      // in Arabic, and says why there is no English.
+      const failed = error instanceof TranslationError ? error : toTranslationError(error);
+      translationNote = `The passages could not be translated: ${failed.message}`;
+      rawResponse = failed.raw ?? undefined;
     }
+  }
 
-    // Pass 2 — structure it. No search; the prompt asks for the tool, since the
-    // current models reject a forced tool_choice.
-    //
-    // The limit has room for the model's thinking, which counts against it
-    // (explainStructureMaxTokens, FOUND_ISSUES 114). The two replies measured
-    // cut off at the limit carried none of the tool's arguments (each began
-    // the call and sent nothing of it), and were reported as "No structured
-    // explanation was returned", a parse failure, after the research had been
-    // paid for. A reply cut off after its `explanation` parameter had streamed
-    // whole would carry that parameter; it used to become a card with its
-    // sources missing, and is now retried like any reply cut off, as
-    // translation's are.
-    // It is retried once at the model's ceiling instead, as translation's is
-    // (AnthropicProvider, FOUND_ISSUES 113), and only then reported, as cut
-    // off. One retry: a request cut off is paid for in full and yields
-    // nothing, so climbing by steps would pay for each. The model is not told
-    // its limit, so the higher one does not make it write more; the cost is
-    // the bound on a reply that runs away, 128,000 tokens on the current
-    // models: 1.28 USD on Sonnet 5.5, 2.56 on Opus 5.5, 6.40 on Fable 5.1 and
-    // 0.064 on Haiku 5.5 at PRICES.
-    const ceiling = outputCeilingFor(options.model);
-    let budget = explainStructureMaxTokens(options.phrase, options.model);
-    let final: Anthropic.Message;
+  let at = 0;
+  const passages: ExplainPassage[] = picked.passages.map((passage, index) => {
+    const cut = cuts[index];
+    const mine = english.slice(at, at + cut.prose.length);
+    at += cut.prose.length;
+    const untranslated = cut.prose.length > 0 && mine.length !== cut.prose.length;
+    return {
+      ...passage,
+      segments: untranslated ? cut.segments : withProseEnglish(cut, mine),
+      ...(untranslated && translationNote ? { translationNote } : {}),
+    };
+  });
+
+  return {
+    ...base,
+    explanation: explainFields.explanation,
+    passages,
+    droppedQuotes: picked.dropped,
+    ...(rawResponse ? { rawResponse } : {}),
+  };
+}
+
+/**
+ * One request that answers through a tool: streamed, retried once at the
+ * model's ceiling when cut off at its limit (as translation's and the old
+ * structuring pass's were: FOUND_ISSUES 113, 114), and read from the tool
+ * call, or from JSON written as text when the model answered in prose
+ * (tool_choice is auto: current models reject a forced one). `raw` is every
+ * reply's text and tool arguments, joined.
+ */
+async function askWithTool(
+  client: Anthropic,
+  model: string,
+  step: { system: string; user: string; tool: { name: string }; budget: number },
+  usage: TranslationUsage,
+): Promise<{ fields: Record<string, unknown>; raw: string }> {
+  const ceiling = outputCeilingFor(model);
+  let budget = step.budget;
+  let earlier = '';
+  let inFlight = '';
+  try {
     for (let attempt = 0; ; attempt++) {
       inFlight = '';
-      const structured = client.messages.stream({
-        model: options.model,
+      const stream = client.messages.stream({
+        model,
         max_tokens: budget,
-        system: answerWithTool(SYSTEM, EXPLAIN_TOOL_NAME),
-        messages: [
-          {
-            role: 'user',
-            content: `${question}\n\n<research_notes>\n${notes}\n</research_notes>\n\nNow return the structured explanation.`,
-          },
-        ],
-        tools: [EXPLAIN_TOOL],
+        system: step.system,
+        messages: [{ role: 'user', content: step.user }],
+        tools: [step.tool as Anthropic.Tool],
         tool_choice: { type: 'auto' },
-        output_config: outputConfigFor(options.model),
+        output_config: outputConfigFor(model),
       });
-      structured.on('inputJson', (delta) => {
+      stream.on('inputJson', (delta) => {
         inFlight += delta;
       });
-      structured.on('text', (delta) => {
+      stream.on('text', (delta) => {
         inFlight += delta;
       });
+      const message = await stream.finalMessage();
+      addUsage(usage, message.usage);
 
-      final = await structured.finalMessage();
-      addUsage(usage, final.usage);
-      if (final.stop_reason !== 'max_tokens') break;
-
-      earlier = joinNotes(earlier, inFlight);
-      inFlight = '';
-      if (attempt === 0 && budget < ceiling) {
-        budget = ceiling;
-        continue;
+      if (message.stop_reason === 'max_tokens') {
+        earlier = joinNotes(earlier, inFlight);
+        if (attempt === 0 && budget < ceiling) {
+          budget = ceiling;
+          continue;
+        }
+        throw new TranslationError(
+          'truncated',
+          attempt === 0
+            ? `The reply was cut off at the ${budget.toLocaleString()}-token limit.`
+            : `The reply was cut off at the ${budget.toLocaleString()}-token limit, even after retrying with a larger budget.`,
+          { raw: earlier || null },
+        );
       }
-      throw new TranslationError(
-        'truncated',
-        attempt === 0
-          ? `The explanation was cut off at the ${budget.toLocaleString()}-token limit.`
-          : `The explanation was cut off at the ${budget.toLocaleString()}-token limit, even after retrying with a larger budget.`,
-        { raw: joinNotes(notes, earlier) || null },
+
+      const call = message.content.find(
+        (block): block is Anthropic.ToolUseBlock => block.type === 'tool_use' && block.name === step.tool.name,
       );
+      const text = textOf(message);
+      const raw = joinNotes(earlier, call ? JSON.stringify(call.input) : text);
+      const fields = (call?.input ?? parseJsonObject(text)) as Record<string, unknown> | null;
+      if (!fields || typeof fields !== 'object') {
+        throw new TranslationError('parse', 'The reply could not be read.', { raw: raw || null });
+      }
+      return { fields, raw };
     }
-
-    const call = final.content.find(
-      (block): block is Anthropic.ToolUseBlock =>
-        block.type === 'tool_use' && block.name === EXPLAIN_TOOL_NAME,
-    );
-
-    // tool_choice auto cannot make the model call the tool. When it answers in
-    // text instead, it has usually written the same JSON there, and a reply
-    // that has been paid for is recovered rather than thrown away.
-    const text = textOf(final);
-    const recovered = call ? null : parseJsonObject(text);
-    const fields = (call?.input ?? recovered) as Record<string, unknown> | null;
-
-    if (!fields || typeof fields.explanation !== 'string') {
-      throw new TranslationError('parse', 'No structured explanation was returned.', {
-        raw: text || notes,
-      });
-    }
-
-    const input = {
-      explanation: fields.explanation,
-      localSourceIds: Array.isArray(fields.localSourceIds)
-        ? fields.localSourceIds.filter((id): id is string => typeof id === 'string')
-        : undefined,
-      webSources: Array.isArray(fields.webSources)
-        ? (fields.webSources as unknown[]).filter(
-            (source): source is WebSourceRef =>
-              typeof source === 'object' &&
-              source !== null &&
-              typeof (source as WebSourceRef).url === 'string',
-          )
-        : undefined,
-    };
-
-    const usedIds = new Set(input.localSourceIds ?? []);
-    const usedLocal = options.localSources.filter((_, index) => usedIds.has(`L${index}`));
-
-    return {
-      explanation: input.explanation ?? '',
-      // If nothing was cited explicitly, keep what was offered — the passages
-      // are the user's own and are worth showing either way.
-      localSources: usedLocal.length > 0 ? usedLocal : options.localSources,
-      webSources: (input.webSources ?? []).filter((source) => Boolean(source.url)),
-      usage,
-      costUsd: null,
-    };
   } catch (error) {
-    // The notes and the reply in flight, unless the error has raw of its own
-    // (the parse error above keeps the unreadable reply, or the notes).
-    throw withRaw(toTranslationError(error), [notes, earlier, inFlight].reduce(joinNotes, ''));
+    throw withRaw(toTranslationError(error), joinNotes(earlier, inFlight));
   }
 }

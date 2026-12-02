@@ -102,6 +102,8 @@ export function ReaderCardPanel({
       onPickHadith={(card, segment, pick) => void translator.setHadithPick(card, segment, pick)}
       quick={quick}
       cardShown={cardShown}
+      onRetryExplanation={readOnly ? undefined : (card) => void explanations.retry(card)}
+      explanationStages={explanations.stages}
     />
   );
 }

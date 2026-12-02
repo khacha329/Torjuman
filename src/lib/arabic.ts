@@ -390,3 +390,59 @@ function escapeRegex(char: string): string {
 export function tidyWhitespace(input: string): string {
   return input.replace(/[ \t ]+/g, ' ').replace(/ ?\n ?/g, '\n').trim();
 }
+
+/**
+ * The honorifics a source writes as one presentation-form character where
+ * another edition writes the words: ﷺ for «صلى الله عليه وسلم».
+ *
+ * Built from turath.io's book file of 9260 (fixtures/sources/turath/
+ * file-books-v3-9260.json): these are every honorific ligature its 3,784
+ * pages use, eighteen of them, by Unicode name. Expanded, its pages match the
+ * import of the same book from shamela.ws, which writes the words (check V,
+ * "turath"). Shamela's own text has none; turath's has them on most pages.
+ * The ornate parentheses ﴾﴿ it puts round Qurʾān are not here: they are
+ * brackets, and the letter folds drop them like any other.
+ *
+ * A ligature missing from this list makes a quotation that crosses it fail
+ * the word-for-word check and be left off a card; it never makes one match
+ * wrongly.
+ */
+export const HONORIFIC_LIGATURES: readonly (readonly [string, string])[] = [
+  ['ﷺ', 'صلى الله عليه وسلم'], // SALLALLAHOU ALAYHE WASALLAM
+  ['﵌', 'صلى الله عليه وآله وسلم'], // SALLALLAAHU ALAYHI WAAALIHEE WA-SALLAM
+  ['ﷻ', 'جل جلاله'], // JALLAJALALOUHOU
+  ['﷿', 'عز وجل'], // AZZA WA JALL
+  ['﷾', 'سبحانه وتعالى'], // SUBHAANAHU WA TAAALAA
+  ['﵎', 'تبارك وتعالى'], // TABAARAKA WA-TAAALAA
+  ['﵀', 'رحمه الله'], // RAHIMAHU ALLAAH
+  ['﵏', 'رحمهم الله'], // RAHIMAHUM ALLAAH
+  ['﵁', 'رضي الله عنه'], // RADI ALLAAHU ANH
+  ['﵂', 'رضي الله عنها'], // RADI ALLAAHU ANHAA
+  ['﵃', 'رضي الله عنهم'], // RADI ALLAAHU ANHUM
+  ['﵄', 'رضي الله عنهما'], // RADI ALLAAHU ANHUMAA
+  ['﵅', 'رضي الله عنهن'], // RADI ALLAAHU ANHUNNA
+  ['﵇', 'عليه السلام'], // ALAYHI AS-SALAAM
+  ['﵈', 'عليهم السلام'], // ALAYHIM AS-SALAAM
+  ['﵉', 'عليهما السلام'], // ALAYHIMAA AS-SALAAM
+  ['﵊', 'عليه الصلاة والسلام'], // ALAYHI AS-SALAATU WAS-SALAAM
+  ['﵍', 'عليها السلام'], // ALAYHAA AS-SALAAM
+];
+
+const HONORIFIC_WORDS = new Map(HONORIFIC_LIGATURES);
+const HONORIFIC_CHARS = new RegExp(`[${HONORIFIC_LIGATURES.map(([ligature]) => ligature).join('')}]`, 'g');
+
+/**
+ * `text` with every honorific ligature written out as its words, a space put
+ * between them and a neighbouring letter where the source had none, so «النبي ﷺ قال»
+ * and «النبيﷺقال» both read «النبي صلى الله عليه وسلم قال». Safe on display
+ * text: nothing else is touched.
+ */
+export function expandHonorifics(text: string): string {
+  return text.replace(HONORIFIC_CHARS, (ligature, offset: number) => {
+    const words = HONORIFIC_WORDS.get(ligature) ?? ligature;
+    const before = offset > 0 && !/\s/.test(text[offset - 1]) ? ' ' : '';
+    const next = text[offset + ligature.length];
+    const after = next !== undefined && /[\p{L}\p{N}]/u.test(next) ? ' ' : '';
+    return before + words + after;
+  });
+}

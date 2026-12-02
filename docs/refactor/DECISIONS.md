@@ -750,6 +750,194 @@ Decided by the implementing session, within those, so the owner can object:
   of them. A non-citable collection is named without a number, as the note
   names it.
 
+## Explain via library sources, 2026-12-01
+
+The owner's order "Explain via library sources — Shamela MCP + turath behind
+one interface" (branch `claude/turath-explain`), read against the source
+spike's findings (`local-data/results/sources.md`, 2026-11-30). Where the two
+differed, the owner answered before anything was built:
+
+- **turath.io is left out for now.** Its API sends CORS headers only to its
+  own app and has no terms, so reaching it would mean routing around that
+  choice through our Worker. `LibrarySource` keeps the shape a `TurathSource`
+  needs (search, open pages, printed page, quote check), so adding it later is
+  a class and a table entry, and Explain does not change; turath then becomes
+  the first source, once Nuqayah answers.
+- **Shamela's MCP server through the Worker**, the `/shamela-mcp` route
+  (POST only; `Origin` never forwarded, since the server refuses any request
+  that has one).
+- **No database change.** The spike found the same book and page ids on all
+  three libraries, so no id mapping is kept; turath's printed-page index,
+  the one thing worth caching, is moot without turath.
+- **With Shamela the only outside source:** own books first; `find_scoped`
+  with `book_ids` whenever the book or author is known; every page opened and
+  every quotation checked locally, since Shamela has no quote check.
+
+Decided by the implementing session, within those, so the owner can object:
+
+1. **Shamela's instructions to an LLM are not passed on.** Its `initialize`
+   returns about 4 KB of Arabic answer-writing guidance and every search a
+   `notice`; Explain's model sees only page text, under its own rules (only
+   the supplied texts, footnotes are the editor's, no references).
+2. **Quoted speech in a passage is treated as a possible ḥadīth.** A passage
+   from another book has no ḥadīth entities, so every ((…)) or «…» quotation
+   of three words or more in its prose is cut out and shown in Arabic with a
+   note, never translated. Some of these will be a scholar's words, not a
+   ḥadīth; the rule errs toward the scripture rule.
+3. **Retry of a failed card that kept a reply makes a new card beside it**,
+   so the kept reply is never overwritten; with nothing kept, it runs again in
+   place.
+4. **Budgets.** At most four pages a source; a page's text at most 6,000
+   characters to the model, cut at a sentence (a sentence over 400
+   characters is cut at a comma, else at a space); a passage at most twelve
+   sentences and at least three words. **Rate limits**, read after the
+   review of ccb6f26: the one retry is per source per Explain, not per call;
+   it waits what the source asks (2 s when it does not say), and a source
+   asking for more than 10 s is not retried, since retrying sooner would be
+   working around the limit. The Worker exposes Shamela's `Retry-After`.
+   Say if either reading should go the other way.
+5. **"Same author first" on Shamela** sends `author_names` with the selected
+   book's author as the import recorded him, the death date removed
+   («محمد بن صالح بن محمد العثيمين»). The spike never exercised
+   `author_names`; Shamela's results name the same author «ابن عثيمين», so
+   whether the server resolves the full name is not measured. If it finds
+   nothing, the profile's library-wide search follows.
+6. **Printed citations resolve against your own books only** (Shamela has no
+   tool for it). A citation to a book you do not hold is shown with "not in
+   your library"; a bare «(n/ n)» after words is shown with those words as
+   its title. A verse range and a bare ḥadīth number are not citations.
+7. **References link to shamela.ws.** The reader has no route to a page of
+   another book, so a passage from your own books says "your library" and
+   links to the same page on shamela.ws; jumping there in the app would be a
+   router change of its own.
+8. **The passage's own selection is excluded by its blocks only.** Until now
+   every block of the selected book that held the phrase was skipped, which
+   also dropped the author's other uses of it — the point of "Same author
+   first". The own page is built without the selected blocks, and another
+   source's copy of a selected page is not opened.
+9. **Research profiles live in `AppSettings`** (`researchProfiles`,
+   `activeResearchProfileId`), absent until the first save, so the work
+   backup carries them as settings and no store was added.
+10. **Explain stays on Claude**: three tool requests (search terms, the
+    explanation with its picks, the passages' prose). `WEB_SEARCH_TOOL`
+    stays: translation's "external lookup" uses it. Old cards keep and show
+    their web sources.
+11. **Footnote attribution covers Shamela's pages.** Your imported books keep
+    no footnotes (the crawl drops them; spike: none in the five exports), so
+    their pages have none to attribute.
+12. **Passage numbers are the model's.** A passage keeps its place in the
+    model's list, so a dropped pick leaves a gap the card names ("[1] has no
+    passage") rather than renumbering the rest under the wrong markers.
+13. **No caller gives Shamela book ids yet.** The source sends
+    `find_scoped` with `book_ids` when asked, but the only "known book" in a
+    run today is a printed citation's, and those resolve only against your
+    own books, so a cited book you do not hold has no id to scope by. A
+    same-author profile scopes by author name instead.
+
+Open for the owner:
+
+- **The staging Worker.** The order says to deploy the route to staging
+  only, but there is no staging proxy: `scripts/stage.mjs` points staging
+  builds at the production Worker (`hashiya-proxy`). Nothing was deployed.
+  Either deploy `proxy/worker.js` from this branch yourself, or say whether a
+  separate staging proxy should be made.
+- **A turath parser in check V.** The order asked V to run "both parsers"
+  over the recordings; with turath out there is one. turath's recordings stay
+  in `fixtures/sources/turath/` for when it is added.
+
+## Explain with turath, 2026-12-01
+
+The owner's order "Add turath to Explain" (branch `claude/explain-turath`).
+
+**The owner's decision:** use api.turath.io through our Worker **without
+asking Nuqayah first**. Its CORS allows only app.turath.io and it publishes no
+terms, so this goes against its stated choice, and it may block us at any
+time. If turath objects or blocks the Worker, stop using it. Keep use small
+and polite. (This replaces "turath.io is left out for now" above. A request to
+Nuqayah was drafted and not sent: `local-data/results/turath-permission-request.md`.)
+
+As ordered: the `/turath-api` route in the Worker, the dev proxy and
+`WebHttpClient`, GET only, no Cookie, Origin or Referer, a User-Agent naming
+the app and the repository; at most two requests a second, no prefetching or
+background fetching, pages and book indexes in memory for the session only, no
+store and no `DB_VERSION` change; a 429 or 5xx retried once after its
+`Retry-After`, then handed to Shamela with a note on the card. `TurathSource`
+(`retrieval/library/turath.ts`): search with book, author and category filters
+and stemming left on; pages split at the footnote line, the footnotes the
+editor's; the honorific ligatures written out before folding and display; the
+printed-page index; the quote check; references to shamela.ws, credited to
+turath. Order: your books, turath, Shamela. Book files are not used.
+
+Decided by the implementing session, within that, so the owner can object:
+
+1. **"An exact match was expected"** is read as: a search term of three words
+   or more that stands word for word in the selected phrase or the text
+   around it. turath counting no page for it beyond the selected pages
+   themselves means it has nothing more to show, and Shamela is asked too,
+   with a note ("found no page beyond the selection for «…»"). This is read
+   from turath's own count per term and the pages of its first results, taken
+   before its hits are cut to the limit (the review of ef859fb: a later term
+   kept one hit, which could be the selected page). A phrase unique to the
+   selected page, as a sharḥ's own wording often is, therefore asks Shamela.
+   A term the selection does not quote expects nothing: if turath finds
+   nothing for it, Shamela is not asked.
+2. **Which profile is descriptive.** Only *Ḥanafī fiqh* is marked: a ruling,
+   its evidence and the madhhab's terms are asked from several angles in
+   words the books need not share. A descriptive profile asks Shamela first,
+   and turath takes over if Shamela fails. *Same author first*, *Ḥadīth
+   commentary* and *Language* look for wording as written, where turath is
+   strongest (stemming finds a root's forms, which Shamela's search did not in
+   the spike). Settings has a "Descriptive or conceptual questions" box per
+   profile.
+3. **Your own books are always searched,** wherever a profile lists them; the
+   takeover rule applies to the online sources only. An online source that
+   drops out while opening its pages hands over too: the next online source
+   is searched then and opens its share (the review of ef859fb). A source says it is
+   local (`local`) and what it suits (`suitedTo`), so `research.ts` still
+   names no source.
+4. **A 5xx is a new error kind, `temporary`**, given the same one retry as a
+   429. Only turath raises it; Shamela's 5xx stays "unreachable", handed over
+   at once, as before.
+5. **Profiles already saved are not changed.** The seeds list turath; a
+   profile you saved keeps its own list, with turath offered as "(not used)"
+   to tick. Your settings were not migrated, since they are your choices.
+6. **An author scope on turath** needs turath's author id, which only its
+   record of the selected book gives (`/book?id=`, a few hundred bytes, kept
+   for the session). A selected book turath does not hold has no author scope
+   there; the category scope follows.
+7. **`checkQuote` is built and checked but not called.** Every passage is
+   already sliced from the page turath sent and checked word for word; asking
+   turath again would be a request a passage for no new signal.
+8. **The ligature list** (`HONORIFIC_LIGATURES`, `lib/arabic.ts`) is exactly
+   the eighteen honorific ligatures turath's 9260 file uses, two more than the
+   list Explain had (﵎ تبارك وتعالى, ﵏ رحمهم الله). With it, every page of that
+   file the import has text for matches the import (check V). Three pages the
+   import left empty are FOUND_ISSUES 152.
+9. **The Worker's own answers are named as the Worker's.** A deployed Worker
+   without the route answers 404 "No route for …": read as "the deployed
+   proxy has no /turath-api route yet", not as "turath does not have this
+   book", and not kept for the session. Its origin refusal (403) and its
+   "could not reach" (502, its own 25 s upstream timeout included) are said
+   to be the proxy's; that 502 hands over to the next source at once rather
+   than taking a 5xx's one retry, since turath never answered it.
+10. **The printed-citation notes** now name the sources asked ("No page with
+   that volume and page number in your books or turath.io"), and "nothing was
+   found" names only the sources searched, since Shamela is often not asked.
+
+Open for the owner:
+
+- **The staging Worker** (again). The order says to deploy the Worker to
+  staging only, but there is still no staging proxy: `scripts/stage.mjs`
+  points staging builds at the production Worker (`hashiya-proxy`), and the
+  deployed Worker predates both `/shamela-mcp` and `/turath-api` (it answers
+  "This proxy forwards GET requests only."). Nothing was deployed. A staging
+  Worker would be a second Worker (`[env.staging]` in `wrangler.toml`, its own
+  name and KV binding) and `stage.mjs` pointed at it.
+- **turath's own books.** turath also holds books of its own, with ids
+  outside Shamela's (2000011 on its home page). A hit from one would link to a
+  shamela.ws page that does not exist. None was met in the spike; nothing
+  filters them.
+
 ## Questions from fix batch 2, 2026-11-30
 
 The batch's order: stop on an issue that is something other than its entry
@@ -839,3 +1027,72 @@ says or needs the owner's decision, write it here, and carry on. Numbers are
   onboarding--claude, reader-retranslate, and since 89a124b the two Offline
   translation captures) and the missing ones need a container
   `--write-manifest`, which this PC cannot make.
+
+## sunnah.com safety fixes, 2026-12-01
+
+The owner's order (key obtained; sunnah.com's terms by email): 116 for the
+sunnah.com route, the rate limits, the monthly refresh. Readings taken where
+the order left a choice, for the owner to confirm or change:
+
+- **Five a second is a wait, not a skip.** The order says that at the cap
+  sunnah.com is skipped for the day and never queued; that is read as the
+  daily cap. A sixth request in one second waits for the oldest of five to
+  be a second old (under a second, inside the same lookup); nothing is kept
+  for later. Skipping it would lose English on any card citing three ḥadīth
+  with two collections each.
+- **The day is UTC.** sunnah.com does not say whose day; not measured.
+- **The count is per device**, in localStorage, carried by the whole-tablet
+  transfer like every `shamela-reader.` entry. 4,500 leaves 500 for other
+  devices and the harness, which spend from the same key unseen.
+- **A refused record's note is on the card only when the card ends without
+  English.** Where a later citation or the imported dataset gives English,
+  the refusal is only in the retrieval log. A refused record stays in the
+  cache: it is sunnah.com's ḥadīth at that number, only not the one quoted.
+- **An agreeing record's Arabic still replaces the book's on a card**, as
+  before; whether a record fetched by number should replace the book's
+  Arabic at all is the open half of 116.
+- **A stale record that cannot be refreshed is still shown** (offline, no
+  key, at the cap, or the fetch failed): the refresh happens on the next use
+  that can make it. Without a key, a record past 30 days is never refreshed;
+  whether it should then be hidden is the owner's call.
+
+## The proxy in code, with a staging copy, 2026-12-02
+
+The owner's order "PROXY WORKER: put it in code, with a staging copy" (branch
+`claude/proxy-config`). No route in `proxy/worker.js` changed.
+
+As ordered: `proxy/wrangler.toml` holds production (`hashiya-proxy`) and
+`[env.staging]` (`hashiya-proxy-staging`), `ALLOWED_ORIGINS` in `[vars]`,
+`keep_vars = true`, a fixed `compatibility_date`; `npm run proxy:stage` and
+`npm run proxy:deploy` (which names its target and asks); every proxy command
+passes `--config proxy/wrangler.toml`; `npm run stage` builds against the
+staging proxy unless given `--production-proxy`. The staging proxy was
+deployed and smoke-tested; production was not touched.
+
+Found and decided by the implementing session, so the owner can object:
+
+1. **Production's origins were five, not four.** Its live version
+   (2026-11-18, read with `wrangler versions view`) allowed
+   `https://hashiya-staging.khacha329.workers.dev` besides the four this file
+   listed; all five are kept.
+2. **The staging site lives at `khacha329.workers.dev`.** This account's
+   subdomain is khacha329 (wrangler prints it); the staging site answers only
+   there, and `hashiya-staging.khacha.workers.dev`, the origin the order
+   named, answers Cloudflare error 1042. The staging proxy allows both
+   spellings; `stage.mjs` now names khacha329 for the site and both proxies
+   (production's still answers on both).
+3. **Staging has its own transfer storage**, a new KV namespace
+   `TRANSFERS_STAGING` (`80df435ad5444b01b57efd5978d917c3`), bound as
+   `TRANSFERS`: environments do not inherit bindings, and sharing
+   production's would put staging's pieces in production's storage.
+4. **`keep_vars` is top-level only.** wrangler refuses it inside an
+   environment ("Unexpected fields"), so the one top-level line covers both.
+5. **`proxy:deploy` has no flag to skip its question** and refuses without a
+   terminal; production deploys are a person's act. Its refusal path was not
+   run here (the session's permissions do not run a production deploy
+   command at all), only read.
+6. **The staging site's deploy names its config too.** `stage.mjs` now
+   passes `--config staging/wrangler.toml`, so neither Worker's deploy
+   depends on the folder it runs in.
+7. **`check.ps1` fails two checks on production and staging alike**
+   (FOUND_ISSUES 153); the routes themselves answered in the smoke test.

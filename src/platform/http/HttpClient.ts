@@ -11,6 +11,12 @@ export interface HttpResponse {
   status: number;
   ok: boolean;
   body: string;
+  /**
+   * The response's headers, lowercase. Read by turath.io's source for a
+   * limit's Retry-After (retrieval/library/turath.ts); optional so a
+   * scripted client in the checks may leave it out.
+   */
+  headers?: Record<string, string>;
 }
 
 export interface HttpRequestOptions {
@@ -20,6 +26,14 @@ export interface HttpRequestOptions {
 
 export interface HttpClient {
   get(url: string, options?: HttpRequestOptions): Promise<HttpResponse>;
+  /**
+   * A POST with a string body. Added for Shamela's MCP server
+   * (retrieval/library/shamelaMcp.ts), which speaks JSON-RPC over POST and is
+   * the one upstream that needs it; every other caller only reads. The
+   * response's headers are returned too, since an MCP server may hand back a
+   * session id in one.
+   */
+  post(url: string, body: string, options?: HttpRequestOptions): Promise<HttpResponse & { headers: Record<string, string> }>;
 }
 
 export class HttpError extends Error {

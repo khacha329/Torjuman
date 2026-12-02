@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Block, Card, ProviderId, TranslationCard } from '../../types';
+import type { Block, Card, ExplanationCard, ProviderId, TranslationCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import { useReadOnly } from '../../app/readOnly';
 import { toArabicNumerals } from '../../lib/arabic';
@@ -57,6 +57,8 @@ export function CardPanel({
   onPickHadith,
   quick,
   cardShown = 0,
+  onRetryExplanation,
+  explanationStages,
 }: {
   /**
    * Translation cards and note cards together. The panel sorts, scopes and
@@ -103,6 +105,10 @@ export function CardPanel({
    * (ReaderScreen): the Quick tab is left for the cards on each.
    */
   cardShown?: number;
+  /** Run a failed explanation again (useExplanations `retry`). */
+  onRetryExplanation?: (card: ExplanationCard) => void;
+  /** What an explanation in progress is doing, by card id. */
+  explanationStages?: Record<string, string>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
@@ -221,8 +227,10 @@ export function CardPanel({
                 <ExplanationCardView
                   card={card}
                   isActive={card.id === activeCardId}
+                  stage={explanationStages?.[card.id]}
                   onFocus={() => onFocusCard(card)}
                   onToggleCollapse={() => onToggleCollapse(card)}
+                  onRetry={onRetryExplanation ? () => onRetryExplanation(card) : undefined}
                   onDelete={() => onDelete(card)}
                 />
               ) : card.kind === 'sharh' ? (

@@ -1,0 +1,102 @@
+import type { Block, TranslatedSegment } from '../../types';
+import { normalize } from '../../lib/arabic';
+import { detectEntities } from '../../quran/detectEntities';
+import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
+import { quotedSpeechIn } from '../../retrieval/modelWording';
+import { segmentSelection } from './segmentSelection';
+
+// The scripture rule, applied to a passage Explain quotes.
+//
+// Here, beside segmentSelection, rather than with Explain in translation/:
+// the translation core may not import this directory, which imports it back
+// (`npm run layers` reports the pair as a cycle). translation/explain.ts is
+// handed `cutPassage` by the reader and knows only the shape it returns.
+//
+// A quoted passage is cut by `segmentSelection` before anything is
+// translated, exactly as a selection is on the on-device path: a verse comes
+// out with the bundled muṣḥaf's English, a ḥadīth with the "no verified
+// translation" note, and only the prose between them is ever handed to a
+// model. The passage is not a block of an imported book, so it is made one
+// here, and verses are found in it by the same detector the importer runs.
+//
+// One step further than a selection: a passage from another book has no
+// ḥadīth entities (no numbering, no matn blocks), so a ḥadīth it quotes
+// inside the commentary's own marks for speech, ((…)) or «…», would reach
+// the model as prose. Every such quotation of three words or more is cut out
+// too and shown in Arabic with a note, never translated. It may be a
+// scholar's words rather than a ḥadīth; it is treated as one, since a
+// ḥadīth translated by the model is the failure the rule exists to prevent
+// (DECISIONS, "Explain via library sources").
+
+export const QUOTED_SPEECH_NOTE =
+  'Quoted speech, possibly a ḥadīth: no verified translation is available for it here, so none is given.';
+
+/** A passage cut for translation: finished segments, and the prose slots a model may translate. */
+export interface PassagePieces {
+  segments: TranslatedSegment[];
+  /** Index into `segments` and the Arabic of each prose piece awaiting English. */
+  prose: { slot: number; text: string }[];
+}
+
+/** Cut a quoted passage: verses and ḥadīth finished, prose left for the model. */
+export async function cutPassage(arabic: string): Promise<PassagePieces> {
+  const [quran, english] = await Promise.all([loadQuranIndex(), loadQuranEnglish()]);
+  const block: Block = {
+    id: 'explain:b0',
+    bookId: 'explain',
+    pageId: 'explain:p0',
+    order: 0,
+    type: 'body',
+    text: arabic,
+    normalized: normalize(arabic),
+    contentHash: '',
+    hadithNumber: null,
+    tocNodeId: null,
+    spans: [],
+    anchor: null,
+  };
+  const entities = detectEntities('explain', [block], { quran, hadithCollection: null });
+  const cut = segmentSelection({
+    blocks: [block],
+    entities,
+    startBlockId: block.id,
+    startOffset: 0,
+    endBlockId: block.id,
+    endOffset: arabic.length,
+    quran,
+    english,
+    // A passage from another book names no ḥadīth reference the app could
+    // look up, so every ḥadīth in it carries the no-offline-source note.
+    hadithLookup: () => null,
+  });
+  return withoutQuotedSpeech(cut);
+}
+
+/**
+ * The quotations in the prose cut out as ḥadīth pieces with
+ * QUOTED_SPEECH_NOTE, and the prose slots renumbered. Exported for check V.
+ */
+export function withoutQuotedSpeech(cut: PassagePieces): PassagePieces {
+  const proseSlots = new Set(cut.prose.map((piece) => piece.slot));
+  const segments: TranslatedSegment[] = [];
+  const prose: PassagePieces['prose'] = [];
+  cut.segments.forEach((segment, index) => {
+    if (!proseSlots.has(index)) {
+      segments.push(segment);
+      return;
+    }
+    let at = 0;
+    const pushProse = (text: string) => {
+      if (text.trim() === '') return;
+      prose.push({ slot: segments.length, text });
+      segments.push({ ...segment, arabic: text, english: '' });
+    };
+    for (const quote of quotedSpeechIn(segment.arabic)) {
+      pushProse(segment.arabic.slice(at, quote.start));
+      segments.push({ type: 'hadith', arabic: segment.arabic.slice(quote.start, quote.end), english: '', note: QUOTED_SPEECH_NOTE });
+      at = quote.end;
+    }
+    pushProse(segment.arabic.slice(at));
+  });
+  return { segments, prose };
+}

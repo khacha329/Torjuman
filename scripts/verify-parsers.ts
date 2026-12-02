@@ -11,6 +11,7 @@
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
@@ -4972,21 +4973,23 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
   const env = { ALLOWED_ORIGINS: ALLOWED };
   const PROXY = 'https://hashiya-proxy.test.workers.dev';
 
-  let sent: { target: string; headers: Record<string, string> } | null = null;
+  let sent: { target: string; method: string; body: unknown; headers: Record<string, string> } | null = null;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (target: string, init: RequestInit) => {
     sent = {
       target: String(target),
+      method: init.method ?? 'GET',
+      body: init.body,
       headers: Object.fromEntries(new Headers(init.headers).entries()),
     };
     return new Response('<html>مرحبا</html>', {
       status: 200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'sess=leak' },
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'sess=leak', 'Mcp-Session-Id': 'session-1', 'Retry-After': '5' },
     });
   }) as typeof globalThis.fetch;
 
-  const call = (path: string, headers: Record<string, string> = { Origin: ALLOWED }, method = 'GET') =>
-    proxyWorker.fetch(new Request(PROXY + path, { method, headers }), env);
+  const call = (path: string, headers: Record<string, string> = { Origin: ALLOWED }, method = 'GET', body?: string) =>
+    proxyWorker.fetch(new Request(PROXY + path, { method, headers, body }), env);
 
   try {
     // Every proxy-only upstream the client knows about must have a route, or
@@ -4996,7 +4999,8 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     };
     for (const [origin, prefix, needsProxy] of PROXIED_ORIGINS) {
       if (!needsProxy && origin !== 'https://api.quran.com') continue;
-      const response = await call(`${prefix}/probe`);
+      // Shamela's MCP server speaks only POST; every other upstream only GET.
+      const response = await call(`${prefix}/probe`, { Origin: ALLOWED }, prefix === '/shamela-mcp' ? 'POST' : 'GET');
       if (origin === 'https://api.sunnah.com') {
         // Deliberately absent: enabling it would route a sunnah.com API key
         // through the Worker. See the comment in proxy/worker.js.
@@ -5054,6 +5058,46 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     check('preflight is answered', response.status, 204);
     response = await call('/shamela/book/1', { Origin: ALLOWED }, 'POST');
     check('POST is refused — this forwards reads only', response.status, 405);
+
+    // Shamela's MCP server (Explain): POST only, the JSON-RPC body passed on,
+    // three MCP headers forwarded, the browser's Origin never (the server
+    // refuses any request that has one), its session id readable by the page.
+    const rpc = '{"jsonrpc":"2.0","id":1,"method":"tools/call"}';
+    response = await call('/shamela-mcp/', {
+      Origin: ALLOWED,
+      'Content-Type': 'application/json',
+      'MCP-Protocol-Version': '2025-06-18',
+      'Mcp-Session-Id': 'abc',
+      Cookie: 'session=secret',
+    }, 'POST', rpc);
+    check('/shamela-mcp forwards the POST and its body to mcp.shamela.ws', [sent?.method, sent?.body, sent?.target], ['POST', rpc, 'https://mcp.shamela.ws/']);
+    check('  with Content-Type and the two MCP headers', [sent?.headers['content-type'], sent?.headers['mcp-protocol-version'], sent?.headers['mcp-session-id']], ['application/json', '2025-06-18', 'abc']);
+    check('  and never the Origin or a Cookie', [sent?.headers.origin, sent?.headers.cookie], [undefined, undefined]);
+    check('  the session id and Retry-After are passed back and exposed to the page', [response.headers.get('Mcp-Session-Id'), response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], ['session-1', '5', 'Mcp-Session-Id, Retry-After']);
+    response = await call('/shamela/book/1');
+    check('  other routes pass neither back', [response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], [null, null]);
+    response = await call('/shamela-mcp/', { Origin: ALLOWED });
+    check('  a GET on it is refused', response.status, 405);
+    response = await call('/shamela-mcp/', { Origin: ALLOWED, 'Content-Type': 'application/json' }, 'POST', 'x'.repeat(70 * 1024));
+    check('  a body over 64 KB is refused', response.status, 413);
+    response = await call('/shamela-mcp/', { Origin: ALLOWED }, 'OPTIONS');
+    check('  its preflight allows POST and the MCP headers', [response.headers.get('Access-Control-Allow-Methods')?.includes('POST'), /MCP-Protocol-Version/.test(response.headers.get('Access-Control-Allow-Headers') ?? '')], [true, true]);
+
+    // turath.io (Explain), reached without its maker's say-so: GET only,
+    // nothing of the caller's but Accept, a User-Agent naming the app, and
+    // its Retry-After readable for the one retry (DECISIONS, "Explain with turath").
+    response = await call('/turath-api/search?q=%D8%A7%D9%84%D8%A5%D8%AE%D9%84%D8%A7%D8%B5&ver=3', {
+      Origin: ALLOWED,
+      Accept: 'application/json',
+      Cookie: 'session=secret',
+      Referer: `${ALLOWED}/Torjuman/`,
+    });
+    check('/turath-api forwards the GET, its Arabic query verbatim, to api.turath.io', [sent?.method, sent?.target], ['GET', 'https://api.turath.io/search?q=%D8%A7%D9%84%D8%A5%D8%AE%D9%84%D8%A7%D8%B5&ver=3']);
+    check('  naming the app and its repository in the User-Agent, never as a browser', sent?.headers['user-agent'], 'Hashiya/1.0 (Arabic study app; +https://github.com/khacha329/Torjuman)');
+    check('  and never the Origin, a Cookie or the Referer', [sent?.headers.origin, sent?.headers.cookie, sent?.headers.referer, sent?.headers.accept], [undefined, undefined, undefined, 'application/json']);
+    check('  Retry-After is passed back and exposed; no Set-Cookie', [response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers'), response.headers.get('Set-Cookie')], ['5', 'Retry-After', null]);
+    response = await call('/turath-api/search', { Origin: ALLOWED, 'Content-Type': 'application/json' }, 'POST', '{}');
+    check('  a POST on it is refused', response.status, 405);
 
     globalThis.fetch = (async () => {
       throw new Error('connect ETIMEDOUT');
@@ -6191,6 +6235,196 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       ))[0].note;
     check('a Mālik miss says the English comes only from the import', await cardNote('Muwaṭṭaʾ Mālik 5'), HADITH_IMPORT_ONLY);
     check('  a Bukhārī miss still asks for the key', await cardNote('Ṣaḥīḥ al-Bukhārī 1'), HADITH_NEEDS_KEY);
+  }
+
+  // sunnah.com: the confirmation (FOUND_ISSUES 116), the app's request
+  // counters and the monthly refresh. Synthetic Arabic and a fake key; the
+  // HTTP client is a fake that counts what it is asked, so nothing leaves.
+  {
+    const {
+      fetchHadith,
+      sunnahRecordAgrees,
+      sunnahRefusedNote,
+      sunnahRecordIsStale,
+      SUNNAH_CAP_NOTE,
+    } = await import('../src/retrieval/sunnah');
+    const { SunnahLimiter, SUNNAH_COUNT_ENTRY, SUNNAH_PER_DAY, utcDay } = await import('../src/retrieval/sunnahLimits');
+    const { enrichSegments, HADITH_UNAVAILABLE } = await import('../src/retrieval/enrich');
+    const { lookupHadith } = await import('../src/retrieval/HadithSource');
+    const { retrievalRecords, clearRetrievalLog } = await import('../src/services/retrievalLog');
+
+    const matnA = 'كتب الطالب درسه في الصباح ثم ذهب إلى المسجد مع أخيه الكبير وصلى هناك';
+    const matnB = 'زرع الفلاح القمح في الحقل الواسع وسقاه من ماء النهر حتى نضج';
+    const payload = (arabic: string, english: string) =>
+      JSON.stringify({ hadith: [{ lang: 'ar', body: arabic }, { lang: 'en', body: english, grades: [] }] });
+
+    // The test itself.
+    check('116: a record whose Arabic holds the book\'s matn agrees', sunnahRecordAgrees({ arabic: `حدثنا فلان قال ${matnA} والله أعلم` }, matnA), true);
+    check('116: another ḥadīth\'s Arabic does not', sunnahRecordAgrees({ arabic: matnB }, matnA), false);
+    check('116: a quotation under four words never agrees here (no neighbours to rule out a formula)', sunnahRecordAgrees({ arabic: matnA }, 'كتب الطالب درسه'), false);
+    check('116: a record with no Arabic cannot agree', sunnahRecordAgrees({ arabic: '' }, matnA), false);
+
+    // Through the card. The fake answers by number: 1 is matnB (the wrong
+    // ḥadīth for the segment), 2 is matnA.
+    const memory = () => {
+      const rows = new Map<string, unknown>();
+      return {
+        rows,
+        async getHadith(reference: string) { return rows.get(reference); },
+        async putHadith(record: { reference: string }) { rows.set(record.reference, record); },
+        async listQulResources() { return []; },
+      };
+    };
+    const asked: string[] = [];
+    const http = {
+      async get(url: string, options?: { headers?: Record<string, string> }) {
+        asked.push(`${url} ${options?.headers?.['X-API-Key'] === 'fake-key' ? 'key' : 'no key'}`);
+        const n = /\/hadiths\/(\d+)$/.exec(url)?.[1];
+        if (n === '1') return { ok: true, status: 200, body: payload(matnB, 'English of the other ḥadīth') };
+        if (n === '2') return { ok: true, status: 200, body: payload(`حدثنا فلان ${matnA}`, 'English of this ḥadīth') };
+        return { ok: false, status: 404, body: '' };
+      },
+    };
+    const card = async (reference: string, storage = memory(), sunnahApiKey = 'fake-key') =>
+      (await enrichSegments(
+        [{ type: 'hadith', arabic: matnA, english: '', reference }] as never,
+        { http: http as never, storage: storage as never, quran: {} as never, sunnahApiKey },
+      ))[0];
+
+    clearRetrievalLog();
+    const refusedCard = await card('Ṣaḥīḥ al-Bukhārī 1');
+    check('116: a record that does not agree is dropped: no English, no source, the book\'s Arabic kept',
+      [refusedCard.english, refusedCard.source, refusedCard.arabic], ['', undefined, matnA]);
+    check('116:   the card says why, in place of the general "not retrieved" note', refusedCard.note, sunnahRefusedNote('bukhari:1'));
+    check('116:   and the retrieval log has it, with the shingle count',
+      retrievalRecords().map((r) => [r.outcome, r.summary, r.detail[0]]).filter(([, summary]) => String(summary).startsWith('sunnah.com')),
+      [['no-match', "sunnah.com's bukhari:1, fetched by its cited number, does not agree with the text, so its English is not shown.", ['agreement', '0 of 10 four-word shingles']]]);
+    const keptCard = await card('Ṣaḥīḥ al-Bukhārī 2');
+    check('116: a record that agrees is shown as before', [keptCard.english, keptCard.source, keptCard.reference], ['English of this ḥadīth', 'sunnah.com', 'bukhari:2']);
+    const secondCard = await card('Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ al-Bukhārī 2');
+    check('116: a refused first citation lets the second be tried, and the agreeing one is shown with no refusal note',
+      [secondCard.english, secondCard.reference, secondCard.note], ['English of this ḥadīth', 'bukhari:2', undefined]);
+    const missCard = await card('Ṣaḥīḥ al-Bukhārī 3');
+    check('116: a number sunnah.com has nothing for still gets the general note', missCard.note, HADITH_UNAVAILABLE);
+    // A record cached before this check existed is held to it too, with no request.
+    const old = memory();
+    old.rows.set('bukhari:1', { reference: 'bukhari:1', collection: 'bukhari', number: '1', arabic: matnB, english: 'English of the other ḥadīth', grade: null, sourceUrl: null, fetchedAt: Date.now() });
+    asked.length = 0;
+    const cachedCard = await card('Ṣaḥīḥ al-Bukhārī 1', old);
+    check('116: a cached record that does not agree is refused the same way, without a request', [cachedCard.english, cachedCard.note, asked.length], ['', sunnahRefusedNote('bukhari:1'), 0]);
+    // The tap sheet, offline, from that cache.
+    const sheet = await lookupHadith({} as never, old as never, { reference: 'bukhari:1', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: false });
+    check('116: the sheet drops it too: no English, the book\'s Arabic, and the reason',
+      [sheet.record?.english, sheet.record?.arabic, sheet.sunnahNote], ['', matnA, sunnahRefusedNote('bukhari:1')]);
+    const sheetKept = await lookupHadith({} as never, old as never, { reference: 'bukhari:1', arabicText: matnB }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: false });
+    check('116:   and shows it where the book quotes that ḥadīth', [sheetKept.record?.english, sheetKept.sunnahNote], ['English of the other ḥadīth', undefined]);
+    check('116:   the cache keeps the record either way (it is sunnah.com\'s ḥadīth at that number)', old.rows.has('bukhari:1'), true);
+
+    // The counters, on a store and clock of their own.
+    const store = () => {
+      const values = new Map<string, string>();
+      return { values, get: (key: string) => values.get(key) ?? null, set: (key: string, value: string) => void values.set(key, value) };
+    };
+    let clock = Date.UTC(2026, 11, 1, 12, 0, 0);
+    const waits: number[] = [];
+    const daily = store();
+    daily.set(SUNNAH_COUNT_ENTRY, JSON.stringify({ day: utcDay(clock), count: SUNNAH_PER_DAY - 1 }));
+    const limiter = new SunnahLimiter(daily, () => clock, async (ms) => void waits.push(ms));
+    check('counters: the daily cap is 4,500 (sunnah.com allows 5,000)', SUNNAH_PER_DAY, 4_500);
+    check('counters: the last request of the day is let through and counted before it is sent',
+      [await limiter.take(), JSON.parse(daily.get(SUNNAH_COUNT_ENTRY)!)], [true, { day: '2026-12-01', count: 4_500 }]);
+    check('counters: at the cap nothing is let through, and the count does not grow', [await limiter.take(), limiter.capReached(), JSON.parse(daily.get(SUNNAH_COUNT_ENTRY)!).count], [false, true, 4_500]);
+    clock = Date.UTC(2026, 11, 2, 0, 0, 1);
+    check('counters: the next UTC day starts again from nothing', [limiter.capReached(), await limiter.take(), JSON.parse(daily.get(SUNNAH_COUNT_ENTRY)!)], [false, true, { day: '2026-12-02', count: 1 }]);
+    const unreadable = store();
+    unreadable.set(SUNNAH_COUNT_ENTRY, 'not json');
+    check('counters: an unreadable entry counts as none', new SunnahLimiter(unreadable, () => clock).countToday(), 0);
+
+    // Five a second: seven at once, the sixth and seventh wait for a second.
+    const burstWaits: number[] = [];
+    const burst = new SunnahLimiter(store(), () => clock, async (ms) => void burstWaits.push(ms));
+    const sent = await Promise.all(Array.from({ length: 7 }, () => burst.take()));
+    check('counters: seven requests in the same instant: all sent (none queued for later), two after a one-second pause',
+      [sent.every(Boolean), burstWaits], [true, [1_000, 1_000]]);
+    clock += 500;
+    burstWaits.length = 0;
+    await burst.take();
+    check('counters:   and one half a second later waits until the first five are a second old', burstWaits, [500]);
+
+    // At the cap, the card is not sent to sunnah.com and says why. The app's
+    // own limiter reads localStorage, so a stand-in holds today's count.
+    const today = utcDay(Date.now());
+    const stand = new Map<string, string>([[SUNNAH_COUNT_ENTRY, JSON.stringify({ day: today, count: SUNNAH_PER_DAY })]]);
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (key: string) => stand.get(key) ?? null,
+      setItem: (key: string, value: string) => void stand.set(key, value),
+    };
+    asked.length = 0;
+    const cappedCard = await card('Ṣaḥīḥ al-Bukhārī 2');
+    check('counters: at the cap the card sends nothing and says sunnah.com will be asked tomorrow',
+      [asked.length, cappedCard.english, cappedCard.note], [0, '', SUNNAH_CAP_NOTE]);
+    const cappedMalik = await card('Muwaṭṭaʾ Mālik 5');
+    check('counters:   a Mālik citation, never asked of sunnah.com, does not blame the cap', cappedMalik.note?.includes(SUNNAH_CAP_NOTE) ?? false, false);
+    const cappedNoKey = await card('Ṣaḥīḥ al-Bukhārī 2', memory(), '');
+    check('counters:   nor a card with no key', cappedNoKey.note?.includes(SUNNAH_CAP_NOTE) ?? false, false);
+    stand.set(SUNNAH_COUNT_ENTRY, JSON.stringify({ day: today, count: 10 }));
+    asked.length = 0;
+    await card('Ṣaḥīḥ al-Bukhārī 2');
+    check('counters: under the cap the request goes, with the key in its header, and is counted', [asked, JSON.parse(stand.get(SUNNAH_COUNT_ENTRY)!).count],
+      [['https://api.sunnah.com/v1/collections/bukhari/hadiths/2 key'], 11]);
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+
+    // The refresh: 30 days.
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    check('refresh: 29 days is fresh, 31 is stale', [sunnahRecordIsStale({ fetchedAt: now - 29 * day }, now), sunnahRecordIsStale({ fetchedAt: now - 31 * day }, now)], [false, true]);
+    const aged = (days: number) => {
+      const s = memory();
+      s.rows.set('bukhari:2', {
+        reference: 'bukhari:2', collection: 'bukhari', number: '2', arabic: matnA, english: 'Old English', grade: null,
+        sourceUrl: 'https://sunnah.com/bukhari:2', fetchedAt: now - days * day, sourceId: 'sunnah',
+        gradings: [{ grade: 'صحيح' }], narrator: 'فلان',
+      });
+      return s;
+    };
+    const free = () => new SunnahLimiter(store(), () => now, async () => {});
+    asked.length = 0;
+    const fresh = await fetchHadith(http as never, aged(29) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: free() });
+    check('refresh: a record under 30 days old is shown from the cache, no request', [fresh?.english, asked.length], ['Old English', 0]);
+    const staleStore = aged(31);
+    const refreshed = await fetchHadith(http as never, staleStore as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: free() });
+    const kept = staleStore.rows.get('bukhari:2') as { english: string; fetchedAt: number; gradings?: unknown; narrator?: string };
+    check('refresh: one over 30 days, in use online, is fetched again and saved, keeping dorar\'s gradings and narrator',
+      [refreshed?.english, asked.length, kept.english, kept.fetchedAt >= now, kept.gradings, kept.narrator],
+      ['English of this ḥadīth', 1, 'English of this ḥadīth', true, [{ grade: 'صحيح' }], 'فلان']);
+    asked.length = 0;
+    const offline = await fetchHadith(http as never, aged(31) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { online: false, limiter: free() });
+    check('refresh: offline, the stale record is shown as it is, nothing sent', [offline?.english, asked.length], ['Old English', 0]);
+    const noKey = await fetchHadith(http as never, aged(31) as never, { collection: 'bukhari', number: '2' }, '', { limiter: free() });
+    check('refresh: with no key, likewise', [noKey?.english, asked.length], ['Old English', 0]);
+    const full = store();
+    full.set(SUNNAH_COUNT_ENTRY, JSON.stringify({ day: utcDay(now), count: SUNNAH_PER_DAY }));
+    const atCap = await fetchHadith(http as never, aged(31) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: new SunnahLimiter(full, () => now) });
+    check('refresh: at the daily cap, likewise', [atCap?.english, asked.length], ['Old English', 0]);
+    const failing = { async get() { asked.push('failed'); return { ok: false, status: 503, body: '' }; } };
+    const failed = await fetchHadith(failing as never, aged(31) as never, { collection: 'bukhari', number: '2' }, 'fake-key', { limiter: free() });
+    check('refresh: a refresh that fails keeps the cached record', [failed?.english, asked], ['Old English', ['failed']]);
+    // Through the sheet: a stale record that has its gradings is refreshed
+    // from sunnah.com and dorar is not asked again.
+    asked.length = 0;
+    const sheetStore = aged(31);
+    const sheetFresh = await lookupHadith(http as never, sheetStore as never, { reference: 'bukhari:2', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: true });
+    check('refresh: the sheet refreshes a stale record in use, asking sunnah.com only',
+      [sheetFresh.record?.english, asked.map((line) => line.split(' ')[0])], ['English of this ḥadīth', ['https://api.sunnah.com/v1/collections/bukhari/hadiths/2']]);
+    asked.length = 0;
+    const sheetCached = await lookupHadith(http as never, aged(10) as never, { reference: 'bukhari:2', arabicText: matnA }, { sunnahApiKey: 'fake-key', preferred: 'sunnah', online: true });
+    check('refresh:   and a fresh one from the cache with no request', [sheetCached.record?.english, asked.length], ['Old English', 0]);
+    // Nothing in the background. What this can check: neither sunnah.ts nor
+    // the limiter sets a timer of its own (the limiter's pause goes through
+    // lib/delay, inside a lookup). That fetchHadith's only callers are the
+    // card and the sheet was checked by reading, not here.
+    expect('refresh: no timer in sunnah.ts or sunnahLimits.ts that could fetch in the background',
+      !/setInterval|setTimeout/.test(readFileSync('src/retrieval/sunnah.ts', 'utf8') + readFileSync('src/retrieval/sunnahLimits.ts', 'utf8')));
   }
 
   // End to end through lookupHadith, offline: the imported English comes back
@@ -7597,6 +7831,694 @@ console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lec
       (await ask(reply({ error: { code: 400, message: 'Bad request.', status: 'INVALID_ARGUMENT' } }, 400))).error,
       (await ask(reply({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] }, finishReason: 'STOP' }] }))).error],
     ['stopped', 'api', 'parse']);
+}
+
+// ------------------------------------------- Explain via library sources
+
+// Explain's library sources (src/retrieval/library/) and the steps around the
+// model's picks (translation/explain.ts). The Shamela parsers run over the
+// source spike's recorded responses in fixtures/sources/shamela-mcp/ (gitignored,
+// like every fixture: book text stays out of the repository, so no sentence of
+// a book is written in this file; the quotations below are read from the
+// recordings' own requests or are invented). turath.io's parsers run over its
+// recordings further down ("Explain: turath.io").
+{
+  console.log('\n=== Explain: Shamela MCP parsers over the recorded responses ===');
+  const { parseRpcBody, toolPayload, parseSearch, parseOpened, parseShamelaCitation, ShamelaMcpSource } = await import(
+    '../src/retrieval/library/shamelaMcp'
+  );
+  const { LibrarySourceError } = await import('../src/retrieval/library/LibrarySource');
+  const { SHAMELA_CATEGORIES } = await import('../src/retrieval/library/categories');
+  const { quoteWords, wordsWithin } = await import('../src/retrieval/library/quoteCheck');
+
+  const MCP = join(FIXTURES, 'sources', 'shamela-mcp');
+  if (!existsSync(MCP)) {
+    console.log('  (no fixtures/sources/shamela-mcp — skipping the recorded-response checks; see local-data/results/sources.md)');
+  } else {
+    const recorded = readdirSync(MCP)
+      .filter((name) => name.endsWith('.meta.json'))
+      .map((name) => {
+        const meta = JSON.parse(readFileSync(join(MCP, name), 'utf8')) as { requestBody?: string; status?: number };
+        const request = meta.requestBody ? (JSON.parse(meta.requestBody) as { method?: string; params?: { name?: string; arguments?: Record<string, unknown> } }) : null;
+        const bodyName = name.replace(/\.meta\.json$/, '.json');
+        return { name: bodyName, meta, request, body: existsSync(join(MCP, bodyName)) ? readFileSync(join(MCP, bodyName), 'utf8') : null };
+      });
+    const calls = recorded.filter((entry) => entry.request?.method === 'tools/call' && entry.body !== null && entry.meta.status === 200);
+    expect('the recordings hold tool calls', calls.length >= 15, `(${calls.length})`);
+
+    let readable = 0;
+    const failures: string[] = [];
+    for (const call of calls) {
+      try {
+        const payload = toolPayload(parseRpcBody(call.body!));
+        const tool = call.request!.params!.name!;
+        if (tool === 'shamela_open' || tool === 'shamela_open_many') {
+          const pages = parseOpened(payload);
+          if (pages.length === 0) throw new Error('no page');
+          if (pages.some((page) => !(page.ref.bookId > 0 && page.ref.pageId > 0))) throw new Error('a page without ids');
+        } else {
+          const result = parseSearch(payload);
+          if (result.hits.some((hit) => !(hit.ref.bookId > 0 && hit.ref.pageId > 0))) throw new Error('a hit without ids');
+        }
+        readable++;
+      } catch (error) {
+        failures.push(`${call.name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    expect('every recorded tool call parses (search → hits with ids, open → pages with ids)', readable === calls.length, failures.join('; ') || `(${readable}/${calls.length})`);
+
+    const byName = (name: string) => calls.find((call) => call.name === name);
+    const payloadOf = (name: string) => toolPayload(parseRpcBody(byName(name)!.body!));
+
+    // open_many over 9260 pages 8, 30 and 1201: body text, and the printed
+    // place from the citation, which matches the import's own record of 9260
+    // (checked against page-9260-30.html below).
+    const opened = parseOpened(payloadOf('10-open_many-9260-8-30-1201.json'));
+    check('open_many 9260: three pages, in the order asked', opened.map((page) => page.ref.pageId), [8, 30, 1201]);
+    check('  page 30 cited ج١ ص٣٥, linked to shamela.ws', [opened[1].ref.volume, opened[1].ref.printPage, opened[1].ref.url, opened[1].ref.sourceId],
+      [1, 35, 'https://shamela.ws/book/9260/30', 'shamela-mcp']);
+    check('  no footnotes asked in that recording, so none known', opened.map((page) => page.footnotes), [null, null, null]);
+    const quoteA = String(byName('40-quote-a-exact.json')!.request!.params!.arguments!.query);
+    expect('  page 30 holds the spike\'s exact quotation (a), word for word after folding', wordsWithin(quoteWords(quoteA), quoteWords(opened[1].body)));
+    const variantB = String(byName('40-quote-b-variant.json')!.request!.params!.arguments!.query);
+    expect('  and its spelling variant (b): على→علي, أن→ان, shadda, tanwīn order', wordsWithin(quoteWords(variantB), quoteWords(opened[1].body)));
+
+    const footnotesOnly = parseOpened(payloadOf('11-open-9260-30-footnotes.json'));
+    check('open of 9260/30 field footnotes: the page, its footnotes empty (Shamela says it has none)', [footnotesOnly.length, footnotesOnly[0]?.footnotes], [1, '']);
+
+    const scopedExact = parseSearch(payloadOf('40-quote-a-exact.json'));
+    check('find_scoped (a): the top hit is 9260/30, its title and author from the result', [scopedExact.hits[0]?.ref.bookId, scopedExact.hits[0]?.ref.pageId, scopedExact.hits[0]?.ref.author !== ''], [9260, 30, true]);
+    const scopedAbsent = parseSearch(payloadOf('40-quote-d-absent.json'));
+    expect('find_scoped (d), an invented sentence: still ranked pages and no absence note — a hit proves nothing', scopedAbsent.hits.length > 0 && scopedAbsent.emptyNote === undefined, `(${scopedAbsent.hits.length} hits)`);
+    const scopedNone = parseSearch(payloadOf('31-scoped-9260-footnotes-probe.json'));
+    expect('find_scoped with nothing in scope: no hits, and the server\'s own note kept', scopedNone.hits.length === 0 && /does not establish/.test(scopedNone.emptyNote ?? ''), `(${scopedNone.emptyNote})`);
+    const fnHit = parseOpened(payloadOf('40-quote-c-footnote-fn.json').evidence as Record<string, unknown>);
+    check('find_scoped field footnotes (c): its evidence page is 1673/1179, cited ج٢ ص١٠٠', [fnHit[0]?.ref.bookId, fnHit[0]?.ref.pageId, fnHit[0]?.ref.volume, fnHit[0]?.ref.printPage], [1673, 1179, 2, 100]);
+    check('  that evidence is the footnotes, not the body', [fnHit[0]?.footnotes !== null && fnHit[0]?.footnotes !== '', fnHit[0]?.body], [true, '']);
+    for (const name of ['50-h2h-2-hadith.json', '50-h2h-6-hanafi.json']) {
+      const found = parseSearch(payloadOf(name));
+      expect(`shamela_find ${name}: both layers read, every hit with a book and a page`, found.hits.length >= 20, `(${found.hits.length})`);
+    }
+
+    // Every citation in the recordings is one of the two printed forms.
+    const markdowns = [...new Set(calls.flatMap((call) => [...call.body!.matchAll(/"markdown":\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string)))];
+    const unread = markdowns.filter((markdown) => parseShamelaCitation(markdown)?.printPage == null);
+    expect('every recorded citation gives a printed page', markdowns.length > 50 && unread.length === 0, `(${markdowns.length} citations; unread: ${unread.slice(0, 2).join(' | ')})`);
+
+    // The category table against the one the tool schema carries.
+    const tools = JSON.parse(readFileSync(join(MCP, '03-tools-list.json'), 'utf8')) as { result: { tools: { name: string; inputSchema: { properties: Record<string, { description?: string }> } }[] } };
+    const listed = tools.result.tools.find((tool) => tool.name === 'shamela_find')!.inputSchema.properties.category_ids.description ?? '';
+    const schemaCategories = Object.fromEntries([...listed.matchAll(/^(\d+): (.+)$/gm)].map((m) => [Number(m[1]), m[2].trim()]));
+    check('SHAMELA_CATEGORIES is the tool schema\'s list, id for id and name for name', SHAMELA_CATEGORIES, schemaCategories);
+
+    // The wire: a scripted HttpClient plays the recorded replies, so the
+    // source's own requests and its 429 handling run as in the app.
+    const sent: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+    const replay = (answers: { status: number; body: string; headers?: Record<string, string> }[]) => ({
+      get: async () => { throw new Error('GET is not used'); },
+      post: async (url: string, body: string, options: { headers?: Record<string, string> } = {}) => {
+        sent.push({ url, body: JSON.parse(body) as Record<string, unknown>, headers: options.headers ?? {} });
+        const next = answers.shift() ?? { status: 500, body: '' };
+        return { status: next.status, ok: next.status >= 200 && next.status < 300, body: next.body, headers: next.headers ?? {} };
+      },
+    });
+    const init = { status: 200, body: readFileSync(join(MCP, '01-initialize.json'), 'utf8') };
+    const accepted = { status: 202, body: '' };
+    sent.length = 0;
+    const source = new ShamelaMcpSource(replay([init, accepted, { status: 200, body: byName('40-quote-a-exact.json')!.body! }]));
+    const searched = await source.search({ terms: [quoteA], bookIds: [9260], limit: 3 });
+    check('a search with a known book: handshake, then shamela_find_scoped with book_ids', sent.map((request) => (request.body.params as { name?: string } | undefined)?.name ?? request.body.method),
+      ['initialize', 'notifications/initialized', 'shamela_find_scoped']);
+    check('  sent to mcp.shamela.ws with the protocol version and no Origin', [sent[2].url, sent[2].headers['MCP-Protocol-Version'], 'Origin' in sent[2].headers, (sent[2].body.params as { arguments: Record<string, unknown> }).arguments.book_ids],
+      ['https://mcp.shamela.ws/', '2025-06-18', false, [9260]]);
+    check('  and read: 9260/30 first', [searched.hits[0]?.ref.bookId, searched.hits[0]?.ref.pageId], [9260, 30]);
+    sent.length = 0;
+    const libraryWide = new ShamelaMcpSource(replay([init, accepted, { status: 200, body: byName('50-h2h-6-hanafi.json')!.body! }]));
+    await libraryWide.search({ terms: ['الاستحسان'], categoryIds: [14], limit: 4 });
+    check('a search with no book or author: shamela_find, the category a priority', [(sent[2].body.params as { name: string }).name, (sent[2].body.params as { arguments: Record<string, unknown> }).arguments.category_ids], ['shamela_find', [14]]);
+    let limited: unknown = null;
+    try {
+      await new ShamelaMcpSource(replay([{ status: 429, body: '', headers: { 'retry-after': '3' } }])).search({ terms: ['x y z'], limit: 1 });
+    } catch (error) {
+      limited = error;
+    }
+    check('HTTP 429 is a rate limit, with the wait it asked for', [limited instanceof LibrarySourceError, (limited as InstanceType<typeof LibrarySourceError>)?.kind, (limited as InstanceType<typeof LibrarySourceError>)?.retryAfterSeconds], [true, 'rate-limited', 3]);
+    const sse = parseRpcBody('event: message\ndata: {"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"{\\"results\\":[]}"}]}}\n\n');
+    check('an SSE reply is read as well as JSON (no real one was recorded)', toolPayload(sse), { results: [] });
+    check('citation forms: (١/ ٣٥), (ص ٩٠), and automatic numbering is no printed page',
+      [parseShamelaCitation('[ك (١/ ٣٥)](https://shamela.ws/book/1/2)')?.printPage, parseShamelaCitation('[ك (ص ٩٠)](https://shamela.ws/book/1/2)')?.volume,
+        parseShamelaCitation('[ك (ص ٩٠)](https://shamela.ws/book/1/2)')?.printPage, parseShamelaCitation('[ك (بترقيم الشاملة آليا)](https://shamela.ws/book/1/2)')?.printPage],
+      [35, null, 90, null]);
+  }
+
+  console.log('\n=== Explain: book and page ids, merging, the printed citation ===');
+  const { mergeHits } = await import('../src/retrieval/library/merge');
+  const { OwnBooksSource, authorName } = await import('../src/retrieval/library/ownBooks');
+  const { findPrintedCitations } = await import('../src/retrieval/library/printedCitation');
+
+  // The import's own record of 9260 page 30 is Shamela's citation of it: same
+  // book id, same page id, same ج/ص. That is the whole of the id mapping.
+  const page30 = parsePage(read('page-9260-30.html'), 9260);
+  check('import: 9260 page 30 is ج١ ص٣٥, as Shamela\'s MCP cites it', [page30?.volume, page30?.printPage], [1, 35]);
+
+  const book9260 = { id: 'shamela-9260', shamelaId: 9260, title: 'شرح رياض الصالحين', author: 'محمد بن صالح بن محمد العثيمين (ت ١٤٢١هـ)', category: 'شروح الحديث', role: 'reading', importStatus: 'complete' };
+  const book1673 = { id: 'shamela-1673', shamelaId: 1673, title: 'فتح الباري بشرح البخاري - ط السلفية', author: 'ابن حجر العسقلاني', category: 'شروح الحديث', role: 'reference', importStatus: 'complete' };
+  const invented = 'هذه جملة مصنوعة للفحص وحده. وفيها كلمة الإحسان مرة واحدة: والإحسان أن تعبد الله كأنك تراه.';
+  const fakeStorage = {
+    listBooks: async () => [book9260, book1673],
+    listPageMeta: async (bookId: string) => (bookId === 'shamela-9260' ? [{ pageIndex: 30, volume: 1, printPage: 35 }] : [{ pageIndex: 495, volume: 1, printPage: 9 }, { pageIndex: 1179, volume: 2, printPage: 100 }]),
+    searchBlocks: async (bookId: string, term: string) =>
+      bookId === 'shamela-9260' && normalize(invented).includes(term) ? [{ block: { id: 'shamela-9260:b1', pageId: 'shamela-9260:p30', text: invented, normalized: normalize(invented) }, matchStart: 0, matchLength: term.length }] : [],
+    listBlocksForPage: async (pageId: string) => (pageId === 'shamela-9260:p30' ? [{ text: invented, order: 1 }] : pageId === 'shamela-1673:p495' ? [{ text: 'صفحة مصنوعة.', order: 1 }] : []),
+  };
+  const own = new OwnBooksSource(fakeStorage as never);
+  const ownHits = (await own.search({ terms: ['الإحسان'], limit: 4 })).hits;
+  check('own books: a hit is Shamela\'s book and page, its ج/ص from the import, its local book named', ownHits.map((hit) => [hit.ref.bookId, hit.ref.pageId, hit.ref.volume, hit.ref.printPage, hit.ref.url, hit.ref.localBookId]),
+    [[9260, 30, 1, 35, 'https://shamela.ws/book/9260/30', 'shamela-9260']]);
+  const shamelaHit = { ref: { ...ownHits[0].ref, sourceId: 'shamela-mcp' as const, localBookId: undefined }, snippet: '' };
+  const otherHit = { ref: { ...shamelaHit.ref, pageId: 31, url: 'https://shamela.ws/book/9260/31' }, snippet: '' };
+  const merged = mergeHits([ownHits, [shamelaHit, otherHit]]);
+  check('merging: 9260/30 from both sources is kept once, as the own-books hit; 9260/31 stays', merged.map((hit) => `${hit.ref.sourceId} ${hit.ref.bookId}/${hit.ref.pageId}`),
+    ['own-books 9260/30', 'shamela-mcp 9260/31']);
+  check('  a page already taken (a cited page) is not taken again', mergeHits([[shamelaHit]], ['9260/30']).length, 0);
+  check('own books by author: «… (ت ١٤٢١هـ)» stripped, and the same author found by part of the name', [authorName(book9260.author), (await own.search({ terms: ['الإحسان'], authorNames: ['العثيمين'], limit: 4 })).hits.length], ['محمد بن صالح بن محمد العثيمين', 1]);
+  check('  a category id filters own books by their category name (7 شروح الحديث in, 14 out)', [(await own.search({ terms: ['الإحسان'], categoryIds: [7], limit: 4 })).hits.length, (await own.search({ terms: ['الإحسان'], categoryIds: [14], limit: 4 })).hits.length], [1, 0]);
+
+  const cited = findPrintedCitations('قال الحافظ في فتح الباري (١/ ٩): كذا. وانظر المغني (٣/ ٤٥).', [book1673 as never]);
+  check('printed citations: an imported book by its short title, and another book left unnamed', cited.map((c) => [c.bookId, c.volume, c.printPage]), [[1673, 1, 9], [null, 3, 45]]);
+  check('  a verse range and a bare ḥadīth number are not citations', findPrintedCitations('قال تعالى (التوبة: ١٢٠/١٢١) وفي الحديث ٢/٢٤١ كذا', [book1673 as never]).length, 0);
+  check('  resolved from the import\'s page records: فتح الباري ١/٩ is page 495', (await own.resolvePrintedPage(1673, 1, 9))?.pageId, 495);
+  check('  a ج/ص the copy does not have resolves to nothing', await own.resolvePrintedPage(1673, 9, 999), null);
+
+  console.log('\n=== Explain: the quote check, footnotes, and references from the source only ===');
+  const { checkQuote, pageUnits, quoteWords: words } = await import('../src/retrieval/library/quoteCheck');
+  const { explainTexts, passagesFromPicks, passagesWithoutModel, withProseEnglish } = await import('../src/translation/explain');
+
+  const pageText = 'الجملة الأولى في الصفحة. والجملة الثانية فيها كلام عن الصبر وأقسامه: صبر على الطاعة؛ وصبر عن المعصية.\nوالثالثة سطر جديد.';
+  const units = pageUnits(pageText);
+  check('sentences are offsets into the page as fetched; the page is not altered', units.map((unit) => pageText.slice(unit.start, unit.end)),
+    ['الجملة الأولى في الصفحة.', 'والجملة الثانية فيها كلام عن الصبر وأقسامه:', 'صبر على الطاعة؛ وصبر عن المعصية.', 'والثالثة سطر جديد.']);
+  check('  a slice is the page\'s own characters', checkQuote(pageText, units, { first: 2, last: 3, words: 'كلام عن الصبر وأقسامه' }), { ok: true, arabic: pageText.slice(units[1].start, units[2].end) });
+  check('  the model\'s words with other harakāt and ligatures still match', checkQuote(pageText, units, { first: 3, last: 3, words: 'صَبْرٌ عَلَى الطَّاعَةِ' }).ok, true);
+  check('  words that are not in the named sentences: dropped', checkQuote(pageText, units, { first: 1, last: 1, words: 'كلام عن الصبر' }), { ok: false, reason: 'not-verbatim' });
+  check('  a near-miss (one word changed): dropped', checkQuote(pageText, units, { first: 2, last: 2, words: 'كلام عن الشكر وأقسامه' }), { ok: false, reason: 'not-verbatim' });
+  check('  sentences the page does not have: dropped', checkQuote(pageText, units, { first: 4, last: 9, words: 'سطر جديد هنا' }), { ok: false, reason: 'out-of-range' });
+  check('ﷺ and «صلى الله عليه وسلم» fold alike', words('قال ﷺ: إنما'), words('قال صلى الله عليه وسلم إنما'));
+
+  const sourceRef = { sourceId: 'shamela-mcp' as const, bookId: 1673, pageId: 1179, bookTitle: 'فتح الباري', author: 'ابن حجر العسقلاني', volume: 2, printPage: 100, url: 'https://shamela.ws/book/1673/1179', field: 'body' as const };
+  const notePage = { ref: sourceRef, body: 'متن مصنوع للفحص في هذه الصفحة. وفيه جملة ثانية للمؤلف نفسه.', footnotes: '(١) تعليق مصنوع للمحقق على هذا الموضع. ولا ينسب إلى المؤلف.' };
+  const texts = explainTexts([notePage]);
+  check('a page with footnotes is two texts: body T1, footnotes T2', texts.map((text) => [text.id, text.field]), [['T1', 'body'], ['T2', 'footnotes']]);
+  const picks = passagesFromPicks(texts, [
+    { text: 'T2', first: 1, last: 1, words: 'تعليق مصنوع للمحقق' },
+    { text: 'T1', first: 2, last: 2, words: 'جملة ثانية للمؤلف' },
+    // The model trying to write a reference: extra fields, a text it was not given, a page it did not open.
+    { text: 'T1', first: 1, last: 1, words: 'متن مصنوع للفحص', book: 'كتاب آخر', author: 'مؤلف آخر', volume: 9, page: 999, url: 'https://example.com' },
+    { text: 'T9', first: 1, last: 1, words: 'متن مصنوع للفحص' },
+    { text: 'T1', first: 1, last: 1, words: 'كلام لا يوجد في الصفحة أصلا' },
+  ]);
+  check('footnote attribution: a footnote passage is the editor\'s, its field footnotes', [picks.passages[0].speaker, picks.passages[0].ref.field], ['editor', 'footnotes']);
+  check('  a body passage is the author\'s', [picks.passages[1].speaker, picks.passages[1].ref.field], ['author', 'body']);
+  check('no reference from model output: every kept passage\'s reference is the page\'s, field aside', picks.passages.map((passage) => ({ ...passage.ref, field: 'body' })), [sourceRef, sourceRef, sourceRef]);
+  check('  a text the model was not given, and words not on the page, are dropped and counted', [picks.passages.length, picks.dropped], [3, 2]);
+  check('without a model, the sentence holding a term, with the page\'s own reference', passagesWithoutModel([notePage], ['جملة ثانية']).map((p) => [p.arabic, p.ref.url]), [['وفيه جملة ثانية للمؤلف نفسه.', sourceRef.url]]);
+  check('prose English goes into prose slots only', withProseEnglish({ segments: [{ type: 'quran', arabic: 'آية', english: 'V', source: 'quran.com' }, { type: 'prose', arabic: 'نثر', english: '' }], prose: [{ slot: 1, text: 'نثر' }] }, ['P']).map((s) => [s.type, s.english, s.source]),
+    [['quran', 'V', 'quran.com'], ['prose', 'P', 'model']]);
+
+  console.log('\n=== Explain: the scripture cut of a quoted passage ===');
+  {
+    const { cutPassage, QUOTED_SPEECH_NOTE } = await import('../src/translation/offline/passageCut');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      const name = String(url).split('/').pop()!;
+      const path = join(process.cwd(), 'public', 'quran', name);
+      return existsSync(path) ? new Response(readFileSync(path)) : new Response(null, { status: 404 });
+    }) as typeof globalThis.fetch;
+    try {
+      // An invented sentence, a verse (Q 2:255's opening), and quoted speech.
+      const cut = await cutPassage('قال الشارح كلاما مصنوعا: قال تعالى: (اللَّهُ لا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ) ثم روى ((كلام منقول بين علامتي القول هنا)) وختم.');
+      const kinds = cut.segments.map((segment) => segment.type);
+      // Part of 2:255, so the segment is a verse part: the book's words, no
+      // English, the whole verse kept behind its toggle (FOUND_ISSUES 132).
+      expect('the verse is cut out as scripture (here a part of 2:255), never given to the model', cut.segments.some((s) => s.type === 'quran' && (s.english !== '' || s.partOf === '2:255')) && !cut.prose.some((p) => p.text.includes('الْقَيُّومُ')), `(${kinds.join(', ')})`);
+      expect('quoted speech ((…)) is cut out as a ḥadīth piece with its note, never given to the model', cut.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !cut.prose.some((p) => p.text.includes('علامتي')), `(${kinds.join(', ')})`);
+      expect('the prose around them is what remains for the model', cut.prose.length >= 2 && cut.prose.every((p) => cut.segments[p.slot].type === 'prose'), `(${cut.prose.length} prose pieces)`);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  console.log('\n=== Explain: rate-limit handover between sources ===');
+  const { gatherSources } = await import('../src/retrieval/library/research');
+  const profile = { id: 'p', name: 'p', sources: ['shamela-mcp', 'own-books'] as ('own-books' | 'shamela-mcp')[], categoryIds: [], sameAuthor: false, includeDictionaries: false, focus: '', output: '' };
+  const limitedSource = (failures: number) => {
+    let calls = 0;
+    return {
+      id: 'shamela-mcp' as const,
+      label: 'Shamela',
+      get calls() { return calls; },
+      search: async () => {
+        calls++;
+        if (calls <= failures) throw new LibrarySourceErrorClass('shamela-mcp', 'rate-limited', 'limited', 4);
+        return { hits: [shamelaHit] };
+      },
+      openPages: async () => [{ ref: shamelaHit.ref, body: 'صفحة مصنوعة من شاملة.', footnotes: '' }],
+    };
+  };
+  const { LibrarySourceError: LibrarySourceErrorClass } = await import('../src/retrieval/library/LibrarySource');
+  const waits: number[] = [];
+  const twice = limitedSource(2);
+  const handed = await gatherSources({ profile, sources: new Map<'own-books' | 'shamela-mcp', never>([['shamela-mcp', twice as never], ['own-books', own as never]]), terms: ['الإحسان'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
+  check('limited twice: one retry after the wait it asked for (4 s), then left', [twice.calls, waits], [2, [4000]]);
+  check('  the card says so, and names the source that carried on', handed.notes, ['Shamela limited requests while searching; retried once, then continued with your books.']);
+  check('  and the next source\'s page is there', handed.pages.map((page) => `${page.ref.sourceId} ${page.ref.bookId}/${page.ref.pageId}`), ['own-books 9260/30']);
+  const after = limitedSource(2);
+  const ownFirst = await gatherSources({ profile: { ...profile, sources: ['own-books', 'shamela-mcp'] }, sources: new Map<'own-books' | 'shamela-mcp', never>([['shamela-mcp', after as never], ['own-books', own as never]]), terms: ['الإحسان'], author: null, citations: [], wait: async () => undefined });
+  check('  limited after your books were searched: the card rests on what they found, and says so', [ownFirst.notes, ownFirst.pages.map((page) => page.ref.sourceId)],
+    [['Shamela limited requests while searching; retried once, then the card rests on what your books had found.'], ['own-books']]);
+  waits.length = 0;
+  const once = limitedSource(1);
+  const recovered = await gatherSources({ profile, sources: new Map<'own-books' | 'shamela-mcp', never>([['shamela-mcp', once as never], ['own-books', own as never]]), terms: ['الإحسان'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
+  check('limited once: the retry answers, no note, no handover', [once.calls, recovered.notes], [2, []]);
+  check('  Shamela\'s copy of 9260/30 was found first in this order, so the own-books copy is not opened again', recovered.pages.map((page) => `${page.ref.sourceId} ${page.ref.bookId}/${page.ref.pageId}`), ['shamela-mcp 9260/30']);
+
+  // After the review of ccb6f26.
+  const scripted = (plan: { search: (number | null)[]; open: (number | null)[] }) => {
+    // Each entry: null answers, a number is a 429 asking that many seconds.
+    const counts = { search: 0, open: 0 };
+    const step = (list: (number | null)[], at: number) => {
+      const seconds = list[at];
+      if (seconds !== null && seconds !== undefined) throw new LibrarySourceErrorClass('shamela-mcp', 'rate-limited', 'limited', seconds);
+    };
+    return {
+      id: 'shamela-mcp' as const,
+      label: 'Shamela',
+      counts,
+      search: async () => {
+        step(plan.search, counts.search++);
+        return { hits: [shamelaHit] };
+      },
+      openPages: async () => {
+        step(plan.open, counts.open++);
+        return [{ ref: shamelaHit.ref, body: 'صفحة مصنوعة من شاملة.', footnotes: '' }];
+      },
+    };
+  };
+  const shamelaOnly = { ...profile, sources: ['shamela-mcp'] as ('own-books' | 'shamela-mcp')[] };
+  waits.length = 0;
+  const longWait = scripted({ search: [60], open: [] });
+  const tooLong = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', longWait as never]]), terms: ['x'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
+  check('a limit asking for longer than Explain waits (60 s) is not retried', [longWait.counts.search, waits, tooLong.notes],
+    [1, [], ['Shamela limited requests while searching and asked to wait 60 s, longer than Explain waits; not retried, so no other source in this profile was left to ask.']]);
+  waits.length = 0;
+  const twiceOver = scripted({ search: [3, null], open: [3] });
+  const perSource = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', twiceOver as never]]), terms: ['x'], author: null, citations: [], wait: async (ms) => void waits.push(ms) });
+  check('one retry per source per Explain: limited on the search (retried) and again on opening (not retried)', [twiceOver.counts, waits, perSource.notes, perSource.pages.length],
+    [{ search: 2, open: 1 }, [3000], ['Shamela limited requests again while opening pages; its one retry was already used, so no other source in this profile was left to ask.'], 0]);
+
+  const selectedOut = await gatherSources({
+    profile,
+    sources: new Map<'own-books' | 'shamela-mcp', never>([['shamela-mcp', limitedSource(0) as never], ['own-books', own as never]]),
+    terms: ['الإحسان'], author: null, citations: [], selectedPages: ['9260/30'],
+  });
+  check('the selected page: Shamela\'s copy is not opened, your books\' copy (built without the selected blocks) is', selectedOut.pages.map((page) => `${page.ref.sourceId} ${page.ref.bookId}/${page.ref.pageId}`), ['own-books 9260/30']);
+
+  const noResolver = await gatherSources({ profile: shamelaOnly, sources: new Map([['shamela-mcp', scripted({ search: [], open: [] }) as never]]), terms: ['x'], author: null, citations: [{ text: 'فتح الباري (١/ ٩)', bookTitle: 'فتح الباري', bookId: 1673, volume: 1, printPage: 9 }] });
+  check('a citation where no source in the profile can resolve a printed page says so', noResolver.citations[0].note, 'No source in this research profile can look up a printed page.');
+
+  const ambiguous = new OwnBooksSource({ ...fakeStorage, listPageMeta: async () => [{ pageIndex: 5, volume: 1, printPage: 9 }, { pageIndex: 400, volume: 2, printPage: 9 }] } as never);
+  check('a citation with no volume, whose page is in two volumes, resolves to nothing rather than a guess', [await ambiguous.resolvePrintedPage(1673, null, 9), (await ambiguous.resolvePrintedPage(1673, 2, 9))?.pageId], [null, 400]);
+
+  const unpunctuated = 'كلمة '.repeat(2_000).trim();
+  const longUnits = pageUnits(unpunctuated);
+  check('a page with no punctuation is still cut into sentences of at most 400 characters, covering it all', [longUnits.every((unit) => unit.end - unit.start <= 400), longUnits.map((unit) => unpunctuated.slice(unit.start, unit.end)).join(' ') === unpunctuated], [true, true]);
+
+  const numbered = passagesFromPicks(texts, [
+    { text: 'T1', first: 1, last: 1, words: 'كلام لا يوجد في الصفحة أصلا' },
+    { text: 'T1', first: 2, last: 2, words: 'جملة ثانية للمؤلف' },
+  ]);
+  check('a dropped first pick: the kept passage keeps its number [2], so the explanation\'s markers still point right', [numbered.passages.map((p) => p.number), numbered.dropped], [[2], 1]);
+}
+
+// ------------------------------------------------------ Explain: turath.io
+
+// turath.io as Explain's precise online source (the owner's order "Add turath
+// to Explain", 2026-12-01). Its parsers run over the source spike's recorded
+// responses in fixtures/sources/turath/ (gitignored, like every fixture: no
+// sentence of a book is written in this file; quotations are read from the
+// recordings' own requests or are invented). The honorific ligature list is
+// held against turath's book file of 9260 in the same folder, and, where the
+// owner's export of that book is in local-data/, every page of the file
+// against what the import made of it.
+{
+  console.log('\n=== Explain: turath.io parsers over the recorded responses ===');
+  const turath = await import('../src/retrieval/library/turath');
+  const { TurathSource, forgetTurathSession, splitFootnotes, printedPageId } = turath;
+  const { HONORIFIC_LIGATURES, expandHonorifics } = await import('../src/lib/arabic');
+  const { quoteWords, wordsWithin } = await import('../src/retrieval/library/quoteCheck');
+  const { LibrarySourceError } = await import('../src/retrieval/library/LibrarySource');
+  const { gatherSources } = await import('../src/retrieval/library/research');
+  const { explainTexts, passagesFromPicks } = await import('../src/translation/explain');
+
+  // The pure splits and the ligatures, which need no recording.
+  check('the footnote line splits a page: the text before, the notes after', splitFootnotes('متن الصفحة.\n_________\n(^١) تعليق.'), { body: 'متن الصفحة.', footnotes: '(^١) تعليق.' });
+  check('  a page with no line has no footnotes (turath carries them in the page)', splitFootnotes('متن بلا حواش.'), { body: 'متن بلا حواش.', footnotes: '' });
+  check('ligatures written out, spaced from the letters around them', expandHonorifics('قال النبيﷺ: إنما. وعن عمر﵁قال'), 'قال النبي صلى الله عليه وسلم: إنما. وعن عمر رضي الله عنه قال');
+  check('  and nothing else touched', expandHonorifics('نص بلا رموز ﴿آية﴾ «قول»'), 'نص بلا رموز ﴿آية﴾ «قول»');
+
+  const TURATH = join(FIXTURES, 'sources', 'turath');
+  if (!existsSync(TURATH)) {
+    console.log('  (no fixtures/sources/turath — skipping the recorded-response checks; see local-data/results/sources.md)');
+  } else {
+    const json = (name: string) => JSON.parse(readFileSync(join(TURATH, name), 'utf8')) as unknown;
+    const metaOf = (name: string) => JSON.parse(readFileSync(join(TURATH, name.replace(/\.json$/, '.meta.json')), 'utf8')) as { url: string };
+
+    // Pages. The spike's copy of 9260/30 came back from its OPTIONS probe, which turath answered as a GET.
+    const page30 = turath.parsePage(9260, json('cors-preflight-localhost.json'))!;
+    check('/page 9260/30: Shamela\'s ids, ج١ ص٣٥, a shamela.ws link, credited to turath', [page30.ref.bookId, page30.ref.pageId, page30.ref.volume, page30.ref.printPage, page30.ref.url, page30.ref.sourceId],
+      [9260, 30, 1, 35, 'https://shamela.ws/book/9260/30', 'turath']);
+    check('  its book and author from the page\'s own meta, no footnotes', [page30.ref.bookTitle !== '', page30.ref.author !== '', page30.footnotes], [true, true, '']);
+    const pageFiles = readdirSync(TURATH).filter((name) => /^page-\d+-\d+\.json$/.test(name));
+    const pageFailures: string[] = [];
+    for (const name of pageFiles) {
+      const [, book, page] = /^page-(\d+)-(\d+)\.json$/.exec(name)!;
+      const parsed = turath.parsePage(Number(book), json(name));
+      if (!parsed) pageFailures.push(`${name}: no page`);
+      else if (parsed.ref.bookId !== Number(book) || parsed.ref.pageId !== Number(page)) pageFailures.push(`${name}: ids ${parsed.ref.bookId}/${parsed.ref.pageId}`);
+      else if (/[<>]/.test(parsed.body + parsed.footnotes) || /[﵀-﵏ﷺ-﷿]/.test(parsed.body + parsed.footnotes)) pageFailures.push(`${name}: markup or a ligature left`);
+    }
+    expect('every recorded /page parses: its own ids, no markup, no ligature left', pageFiles.length >= 6 && pageFailures.length === 0, pageFailures.join('; ') || `(${pageFiles.length} pages)`);
+
+    // Body and footnotes: Ibn Bāz's note on فتح الباري ٢/١٠٠, the spike's quotation (c).
+    const footnoted = turath.parsePage(1673, json('page-1673-1179.json'))!;
+    const quoteC = new URL(metaOf('search-quote-c-footnote.json').url).searchParams.get('q')!;
+    check('1673/1179: the footnotes split off, starting at their marker (^١)', [footnoted.footnotes!.startsWith('(^١)'), footnoted.ref.volume, footnoted.ref.printPage], [true, 2, 100]);
+    check('  quotation (c) is in the footnotes and not in the body', [wordsWithin(quoteWords(quoteC), quoteWords(footnoted.footnotes!)), wordsWithin(quoteWords(quoteC), quoteWords(footnoted.body))], [true, false]);
+    const fnText = explainTexts([footnoted]);
+    const fnUnits = fnText.find((text) => text.id === 'T2')!;
+    const fnUnit = fnUnits.units.findIndex((unit) => wordsWithin(quoteWords(quoteC), quoteWords(fnUnits.text.slice(unit.start, unit.end)))) + 1;
+    const fnPick = passagesFromPicks(fnText, [{ text: 'T2', first: fnUnit, last: fnUnit, words: quoteC }]);
+    check('  a passage from those footnotes is the editor\'s, never the author\'s', [fnPick.passages[0]?.speaker, fnPick.passages[0]?.ref.field, fnPick.passages[0]?.ref.sourceId], ['editor', 'footnotes', 'turath']);
+
+    // Searches.
+    const searchFiles = readdirSync(TURATH).filter((name) => /^(search-quote-|h2h-).*\.json$/.test(name) && !name.endsWith('.meta.json'));
+    const searchFailures: string[] = [];
+    for (const name of searchFiles) {
+      try {
+        const raw = json(name) as { data: unknown[] };
+        const result = turath.parseSearch(raw, 'x');
+        if (result.hits.length !== raw.data.length) throw new Error(`${result.hits.length} of ${raw.data.length} hits read`);
+        if (result.hits.some((hit) => !(hit.ref.bookId > 0 && hit.ref.pageId > 0) || hit.term !== 'x' || /<\/?em>/.test(hit.snippet))) throw new Error('a hit without ids, term, or with markup');
+      } catch (error) {
+        searchFailures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    expect('every recorded /search parses: every hit with ids, the term, a plain snippet', searchFiles.length >= 10 && searchFailures.length === 0, searchFailures.join('; ') || `(${searchFiles.length} searches)`);
+    const exact = turath.parseSearch(json('search-quote-a-exact.json'));
+    const absent = turath.parseSearch(json('search-quote-d-absent.json'));
+    check('quotation (a), exact: counted once, on 9260/30', [exact.count, exact.hits.map((hit) => `${hit.ref.bookId}/${hit.ref.pageId}`)], [1, ['9260/30']]);
+    check('  (d), invented: counted zero — turath can say a phrase is absent', [absent.count, absent.hits.length], [0, 0]);
+    const hanafi = json('h2h-6-hanafi.json') as { data: { cat_id: number }[] };
+    expect('cat=14 (الفقه الحنفي) is a strict filter: every hit is category 14', hanafi.data.length > 0 && hanafi.data.every((hit) => hit.cat_id === 14), `(${hanafi.data.length} hits)`);
+
+    // The printed-page index.
+    const index1673 = turath.parseBook(json('book-1673-indexes.json'))!;
+    const index1711 = turath.parseBook(json('book-1711-indexes.json'))!;
+    const index9260 = turath.parseBook(json('book-9260-indexes.json'))!;
+    check('printed page: فتح الباري ١/٩ → 495, شرح النووي ١٣/٥٣ → 2863, 9260 ١/٣٥ → 30', [printedPageId(index1673, 1, 9), printedPageId(index1711, 13, 53), printedPageId(index9260, 1, 35)], [495, 2863, 30]);
+    check('  a ج/ص the book does not have, and a page with no volume in a book of six, resolve to nothing', [printedPageId(index9260, 1, 9999), printedPageId(index9260, null, 35)], [null, null]);
+    check('  the book\'s author id, for an author scope (9260: 57)', [index9260.authorId, turath.parseBook(json('book-9260.json'))?.authorId], [57, 57]);
+
+    // The ligature list against the book file, then the file against the import.
+    const bookFile = json('file-books-v3-9260.json') as { pages: { text: string }[] };
+    const used = new Set<string>();
+    for (const page of bookFile.pages) for (const char of page.text.match(/[﵀-﵏ﷰ-﷿]/g) ?? []) used.add(char);
+    const listed = HONORIFIC_LIGATURES.map(([ligature]) => ligature);
+    check('HONORIFIC_LIGATURES is exactly the honorific ligatures turath\'s 9260 file uses', [...listed].sort(), [...used].sort());
+
+    const LOCAL = join(process.cwd(), 'local-data');
+    const exportName = existsSync(LOCAL) ? readdirSync(LOCAL).find((name) => name.startsWith('9260 - ') && name.endsWith('.gz')) : undefined;
+    if (!exportName) {
+      console.log('  (no export of 9260 in local-data — skipping the page-by-page comparison with the import)');
+    } else {
+      const records = gunzipSync(readFileSync(join(LOCAL, exportName))).toString('utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as { kind: string; g?: string; x?: string });
+      const byPage = new Map<number, string[]>();
+      for (const record of records) {
+        if (record.kind !== 'block' || !record.g || record.x === undefined) continue;
+        const page = Number(record.g.split(':p')[1]);
+        byPage.set(page, [...(byPage.get(page) ?? []), record.x]);
+      }
+      const differing: string[] = [];
+      const emptyInImport: number[] = [];
+      for (const [index, page] of bookFile.pages.entries()) {
+        const pageId = index + 1;
+        const theirs = quoteWords(turath.turathPlainText(page.text));
+        const ours = quoteWords((byPage.get(pageId) ?? []).join('\n'));
+        if (theirs.join(' ') === ours.join(' ')) continue;
+        if (ours.length === 0) {
+          emptyInImport.push(pageId);
+          continue;
+        }
+        let at = 0;
+        while (at < theirs.length && theirs[at] === ours[at]) at++;
+        differing.push(`${pageId} (turath «${theirs.slice(at, at + 4).join(' ')}» / import «${ours.slice(at, at + 4).join(' ')}»)`);
+      }
+      expect(`every page of turath's 9260 file that the import has text for matches it, once its ligatures are written out (${bookFile.pages.length} pages)`, differing.length === 0,
+        differing.length ? `(${differing.length} differ: ${differing.slice(0, 8).join('; ')})` : '');
+      check('  the pages turath has and the import left empty: 2442–2444 (FOUND_ISSUES 152, the import\'s gap)', emptyInImport, [2442, 2443, 2444]);
+    }
+
+    // The wire: a scripted client answers from the recordings, so the
+    // source's own requests, pace, memory and errors run as in the app.
+    console.log('\n=== Explain: turath.io requests, pace, session memory, errors ===');
+    const sent: { url: URL; headers: Record<string, string> }[] = [];
+    const answers: { status: number; body: string; headers?: Record<string, string> }[] = [];
+    const fromRecording = (url: URL): string | null => {
+      const params = url.searchParams;
+      if (url.pathname === '/book') return `book-${params.get('id')}${params.get('include') === 'indexes' ? '-indexes' : ''}.json`;
+      if (url.pathname === '/page') {
+        const name = `page-${params.get('book_id')}-${params.get('pg')}.json`;
+        return name === 'page-9260-30.json' ? 'cors-preflight-localhost.json' : name;
+      }
+      return null;
+    };
+    const client = {
+      get: async (address: string, options: { headers?: Record<string, string> } = {}) => {
+        const url = new URL(address);
+        sent.push({ url, headers: options.headers ?? {} });
+        // Scripted answers are for searches; books and pages come from the recordings.
+        const next = url.pathname === '/search' ? answers.shift() : undefined;
+        if (next) return { status: next.status, ok: next.status >= 200 && next.status < 300, body: next.body, headers: next.headers ?? {} };
+        const name = fromRecording(url);
+        if (name && existsSync(join(TURATH, name))) return { status: 200, ok: true, body: readFileSync(join(TURATH, name), 'utf8'), headers: {} };
+        return { status: 404, ok: false, body: '', headers: {} };
+      },
+      post: async () => { throw new Error('POST is not used'); },
+    };
+    let clock = 0;
+    const sleeps: number[] = [];
+    const fakeClock = { now: () => clock, sleep: async (ms: number) => { sleeps.push(ms); clock += ms; } };
+    const sentAt: number[] = [];
+    const timed = { ...client, get: async (address: string, options?: { headers?: Record<string, string> }) => { sentAt.push(clock); return client.get(address, options); } };
+
+    forgetTurathSession();
+    const source = new TurathSource(timed as never, fakeClock);
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'search-quote-a-exact.json'), 'utf8') });
+    const scoped = await source.search({ terms: ['إنما الأعمال'], authorNames: ['محمد بن صالح بن محمد العثيمين'], authorOfBookId: 9260, categoryIds: [7], limit: 4 });
+    check('an author scope: the book\'s record first (its author id), then /search with author, cat, ver=3', sent.map((request) => `${request.url.pathname}?${[...request.url.searchParams.keys()].sort().join(',')}`),
+      ['/book?id,ver', '/search?author,cat,q,ver']);
+    check('  author=57, cat=7, sent to api.turath.io with Accept only: no Origin, no Cookie', [sent[1].url.origin, sent[1].url.searchParams.get('author'), sent[1].url.searchParams.get('cat'), Object.keys(sent[1].headers)],
+      ['https://api.turath.io', '57', '7', ['Accept']]);
+    check('  the hit carries the term that found it', scoped.hits[0]?.term, 'إنما الأعمال');
+    check('two requests a second at most: the second waited 500 ms after the first', [sentAt, sleeps], [[0, 500], [500]]);
+
+    sent.length = 0;
+    const opened = await source.openPages([{ bookId: 9260, pageId: 30 }, { bookId: 9260, pageId: 30 }]);
+    const cited = await source.resolvePrintedPage(1673, 1, 9);
+    const citedAgain = await source.resolvePrintedPage(1673, 1, 9);
+    await source.openPages([{ bookId: 1673, pageId: 495 }]);
+    check('session memory: a page opened twice, a printed page resolved twice and then opened — one request each', sent.map((request) => request.url.pathname), ['/page', '/book', '/page']);
+    check('  the cited page is فتح الباري ١/٩ = 495, its reference from the page turath sent', [opened.length, cited?.pageId, cited?.volume, cited?.printPage, cited?.sourceId, citedAgain?.pageId], [2, 495, 1, 9, 'turath', 495]);
+
+    sent.length = 0;
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'search-quote-d-absent.json'), 'utf8') });
+    const notFound = await source.checkQuote({ bookId: 9260, pageId: 30 }, 'وهذا القول لا يعرف له أصل');
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'search-quote-c-footnote.json'), 'utf8') });
+    const foundInNote = await source.checkQuote({ bookId: 1673, pageId: 1179 }, quoteC);
+    check('checkQuote: count 0 is not found; a hit is confirmed on the page itself, footnotes included', [notFound, foundInNote], ['not-found', 'found']);
+    check('  and asks with the book as its filter', sent[0].url.searchParams.get('book'), '9260');
+
+    const failing = async (status: number, headers: Record<string, string> = {}) => {
+      answers.push({ status, body: '', headers });
+      try {
+        await source.search({ terms: ['كلمة'], limit: 1 });
+        return null;
+      } catch (error) {
+        return error instanceof LibrarySourceError ? [error.kind, error.retryAfterSeconds] : String(error);
+      }
+    };
+    // After the review of ef859fb: a second term after the first filled the
+    // limit keeps one hit, but its count and all its first pages come back.
+    answers.push({ status: 200, body: readFileSync(join(TURATH, 'h2h-2-hadith.json'), 'utf8') }, { status: 200, body: readFileSync(join(TURATH, 'search-quote-a-exact.json'), 'utf8') });
+    const twoTerms = await source.search({ terms: ['إنما الأعمال بالنيات', 'فيجب على طلبة العلم'], limit: 8 });
+    check('counts per term, taken before the hits are cut to the limit', [twoTerms.hits.length, twoTerms.counts?.map((entry) => [entry.count > 1000, entry.pages.length])], [9, [[true, 20], [false, 1]]]);
+    check('  the second term\'s page is 9260/30', twoTerms.counts?.[1].pages, ['9260/30']);
+
+    // The Worker's own answers: no route yet, this origin refused, or a plain turath 404.
+    const noRoute = JSON.stringify({ error: 'No route for /turath-api/book. This proxy serves only: /shamela-mcp, /shamela, /dorar, /quran-api.' }, null, 2);
+    const refusedOrigin = JSON.stringify({ error: "Origin https://x.example is not in this proxy's ALLOWED_ORIGINS. Set that variable to the origin the app is served from." });
+    const withAnswer = async (status: number, body: string, run: () => Promise<unknown>) => {
+      const realGet = client.get;
+      client.get = async (address: string, options: { headers?: Record<string, string> } = {}) => {
+        sent.push({ url: new URL(address), headers: options.headers ?? {} });
+        return { status, ok: false, body, headers: {} };
+      };
+      try {
+        return { value: await run() };
+      } catch (error) {
+        return error instanceof LibrarySourceError ? [error.kind, error.message] : String(error);
+      } finally {
+        client.get = realGet;
+      }
+    };
+    sent.length = 0;
+    check('a Worker without the route: named as such, not as "turath lacks this book"', await withAnswer(404, noRoute, () => source.resolvePrintedPage(4321, 1, 1)),
+      ['unreachable', 'the deployed proxy has no /turath-api route yet (redeploy proxy/worker.js)']);
+    await withAnswer(404, noRoute, () => source.resolvePrintedPage(4321, 1, 1));
+    check('  and not kept: the next Explain asks again', sent.filter((request) => request.url.pathname === '/book').length, 2);
+    check('  the Worker refusing this site\'s origin is a refusal, said to be the proxy\'s', await withAnswer(403, refusedOrigin, () => source.search({ terms: ['كلمة'], limit: 1 })),
+      ['refused', `the proxy: ${JSON.parse(refusedOrigin).error}`]);
+    check('  a 404 from turath itself is still "it does not have that book"', await withAnswer(404, '', () => source.resolvePrintedPage(4322, 1, 1)), { value: null });
+
+    check('HTTP 429 and 5xx carry their Retry-After for the one retry; 403 is a refusal', [await failing(429, { 'retry-after': '3' }), await failing(503), await failing(503, { 'retry-after': '2' }), await failing(403)],
+      [['rate-limited', 3], ['temporary', null], ['temporary', 2], ['refused', null]]);
+    forgetTurathSession();
+
+    // References from the source only: a turath page through the model's picks.
+    const turathTexts = explainTexts([page30]);
+    const quoteA = new URL(metaOf('search-quote-a-exact.json').url).searchParams.get('q')!;
+    const unitOf = turathTexts[0].units.findIndex((unit) => wordsWithin(quoteWords(quoteA), quoteWords(turathTexts[0].text.slice(unit.start, unit.end)))) + 1;
+    const smuggled = passagesFromPicks(turathTexts, [
+      { text: 'T1', first: unitOf, last: unitOf, words: quoteA, book_id: 1, page_id: 2, url: 'https://example.com/x', source: 'shamela-mcp', author: 'مؤلف آخر' },
+    ]);
+    check('no reference from model output: a turath passage\'s reference is the page\'s, whatever the pick adds', [smuggled.passages.length, smuggled.passages[0]?.ref], [1, page30.ref]);
+  }
+
+  console.log('\n=== Explain: the order — your books, turath, Shamela — and the handover ===');
+  type Id = 'own-books' | 'turath' | 'shamela-mcp';
+  const refFor = (sourceId: Id, pageId: number) => ({ sourceId, bookId: 9260, pageId, bookTitle: 'ك', author: 'م', volume: 1, printPage: pageId, url: `https://shamela.ws/book/9260/${pageId}`, field: 'body' as const });
+  const fake = (id: Id, options: { local?: boolean; suitedTo?: 'exact' | 'descriptive'; pageId: number; fails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; openFails?: (['rate-limited' | 'temporary' | 'refused', number | null] | null)[]; hits?: (terms: string[]) => { pageId: number; term?: string }[]; counts?: { term: string; count: number; pages: string[] }[] }) => {
+    const state = { searches: 0, opens: 0 };
+    return {
+      id,
+      label: { 'own-books': 'your books', turath: 'turath.io', 'shamela-mcp': 'Shamela' }[id],
+      ...(options.local ? { local: true } : {}),
+      ...(options.suitedTo ? { suitedTo: options.suitedTo } : {}),
+      state,
+      search: async (query: { terms: string[] }) => {
+        const failure = (options.fails ?? [])[state.searches++];
+        if (failure) throw new LibrarySourceError(id, failure[0], failure[0] === 'temporary' ? 'HTTP 503' : 'no', failure[1]);
+        const hits = options.hits ? options.hits(query.terms) : [{ pageId: options.pageId }];
+        return {
+          hits: hits.map((hit) => ({ ref: refFor(id, hit.pageId), snippet: '', ...(hit.term ? { term: hit.term } : {}) })),
+          ...(options.counts ? { counts: options.counts } : {}),
+        };
+      },
+      openPages: async (pages: { pageId: number }[]) => {
+        const failure = (options.openFails ?? [])[state.opens++];
+        if (failure) throw new LibrarySourceError(id, failure[0], failure[0] === 'temporary' ? 'HTTP 503' : 'no', failure[1]);
+        return pages.map((page) => ({ ref: refFor(id, page.pageId), body: 'صفحة مصنوعة للفحص.', footnotes: '' }));
+      },
+    };
+  };
+  const seeded = { id: 'p', name: 'p', sources: ['own-books', 'turath', 'shamela-mcp'] as Id[], categoryIds: [], sameAuthor: false, includeDictionaries: false, focus: '', output: '' };
+  const run = async (profile: typeof seeded & { descriptive?: boolean }, sources: ReturnType<typeof fake>[], extra: Record<string, unknown> = {}) => {
+    const waited: number[] = [];
+    const outcome = await gatherSources({ profile, sources: new Map(sources.map((source) => [source.id, source])) as never, terms: ['الإخلاص'], author: null, citations: [], wait: async (ms) => void waited.push(ms), ...extra });
+    return { ...outcome, waited, opened: outcome.pages.map((page) => `${page.ref.sourceId} ${page.ref.pageId}`) };
+  };
+  const trio = (turathOptions: Partial<Parameters<typeof fake>[1]> = {}, shamelaOptions: Partial<Parameters<typeof fake>[1]> = {}) =>
+    [fake('own-books', { local: true, pageId: 10 }), fake('turath', { suitedTo: 'exact', pageId: 20, ...turathOptions }), fake('shamela-mcp', { suitedTo: 'descriptive', pageId: 30, ...shamelaOptions })];
+
+  let [mine, precise, ranked] = trio();
+  let outcome = await run(seeded, [mine, precise, ranked]);
+  check('the seeded order: your books and turath searched; Shamela not asked while turath answers', [mine.state.searches, precise.state.searches, ranked.state.searches, outcome.opened, outcome.notes], [1, 1, 0, ['own-books 10', 'turath 20'], []]);
+
+  [mine, precise, ranked] = trio({ fails: [['rate-limited', 1], ['rate-limited', 1]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath limited twice: one retry after its Retry-After (1 s), then Shamela takes over, and the card says so', [outcome.waited, ranked.state.searches, outcome.opened, outcome.notes],
+    [[1000], 1, ['own-books 10', 'shamela-mcp 30'], ['Turath.io limited requests while searching; retried once, then continued with Shamela.']]);
+
+  [mine, precise, ranked] = trio({ fails: [['temporary', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath 5xx once: retried after the default 2 s, answered; Shamela not asked, no note', [outcome.waited, ranked.state.searches, outcome.notes], [[2000], 0, []]);
+
+  [mine, precise, ranked] = trio({ fails: [['temporary', null], ['temporary', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath 5xx twice: Shamela takes over, and the card says turath failed', [ranked.state.searches, outcome.notes], [1, ['Turath.io failed (HTTP 503) while searching; retried once, then continued with Shamela.']]);
+
+  [mine, precise, ranked] = trio({ fails: [['refused', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath refusing (a 403, as a block would be): no retry, Shamela at once', [outcome.waited, ranked.state.searches, outcome.notes], [[], 1, ['Turath.io failed while searching (no); continued with Shamela.']]);
+
+  const quoting = 'قال المؤلف: إنما الأعمال بالنيات وإنما لكل امرئ ما نوى';
+  [mine, precise, ranked] = trio({ hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }] });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['إنما الأعمال بالنيات', 'النية'], selection: quoting, selectedPages: ['9260/40'] });
+  check('a phrase the selection quotes, found by turath only on the selected page: Shamela is asked too, and the card says why', [ranked.state.searches, outcome.notes],
+    [1, ['Turath.io found no page beyond the selection for «إنما الأعمال بالنيات», which the selection quotes, so Shamela was asked too.']]);
+  // After the review of ef859fb: an earlier term filled the limit, so turath
+  // kept one hit for the quoted phrase, the selected page; its count says it
+  // has the phrase on four more pages, so Shamela is not asked.
+  [mine, precise, ranked] = trio({
+    hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }],
+    counts: [{ term: 'النية', count: 300, pages: ['9260/20'] }, { term: 'إنما الأعمال بالنيات', count: 5, pages: ['9260/40', '9260/41', '9260/42', '9260/43', '9260/44'] }],
+  });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['النية', 'إنما الأعمال بالنيات'], selection: quoting, selectedPages: ['9260/40'] });
+  check('  the phrase\'s one kept hit is the selected page, but turath counted it on four more: Shamela not asked', [ranked.state.searches, outcome.notes], [0, []]);
+  [mine, precise, ranked] = trio({
+    hits: () => [{ pageId: 20, term: 'النية' }, { pageId: 40, term: 'إنما الأعمال بالنيات' }],
+    counts: [{ term: 'النية', count: 300, pages: ['9260/20'] }, { term: 'إنما الأعمال بالنيات', count: 1, pages: ['9260/40'] }],
+  });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['النية', 'إنما الأعمال بالنيات'], selection: quoting, selectedPages: ['9260/40'] });
+  check('  counted only on the selected page: Shamela is asked', [ranked.state.searches, outcome.notes.length], [1, 1]);
+  [mine, precise, ranked] = trio({ hits: () => [{ pageId: 20, term: 'إنما الأعمال بالنيات' }] });
+  outcome = await run(seeded, [mine, precise, ranked], { terms: ['إنما الأعمال بالنيات', 'النية'], selection: quoting });
+  check('  found elsewhere: Shamela not asked; a term the selection does not quote (النية) expects nothing', [ranked.state.searches, outcome.notes], [0, []]);
+  [mine, precise, ranked] = trio({ hits: () => [] });
+  const empty = [fake('own-books', { local: true, pageId: 10, hits: () => [] }), precise, ranked];
+  outcome = await run(seeded, empty, { terms: ['كلمة لا توجد'] });
+  check('  nothing anywhere for an unquoted term: Shamela not asked, and the note names only what was searched', [ranked.state.searches, outcome.notes], [0, ['Nothing was found in your books or turath.io for these search terms.']]);
+
+  [mine, precise, ranked] = trio();
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('a descriptive profile: Shamela asked first, turath not while Shamela answers', [precise.state.searches, ranked.state.searches, outcome.opened], [0, 1, ['own-books 10', 'shamela-mcp 30']]);
+  [mine, precise, ranked] = trio({}, { fails: [['refused', null]] });
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('  Shamela failing there: turath takes over', [precise.state.searches, outcome.opened, outcome.notes], [1, ['own-books 10', 'turath 20'], ['Shamela failed while searching (no); continued with turath.io.']]);
+
+  // After the review of ef859fb: a source that drops out while opening its
+  // pages hands over too: the next online source is searched then, and opens.
+  [mine, precise, ranked] = trio({ openFails: [['rate-limited', 1], ['rate-limited', 1]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('turath limited twice while opening pages: Shamela searched then and its page opened, and the card says so', [outcome.waited, ranked.state.searches, outcome.opened, outcome.notes],
+    [[1000], 1, ['own-books 10', 'shamela-mcp 30'], ['Turath.io limited requests while opening pages; retried once, then continued with Shamela.']]);
+  [mine, precise, ranked] = trio({}, { openFails: [['refused', null]] });
+  outcome = await run({ ...seeded, descriptive: true }, [mine, precise, ranked]);
+  check('  and a descriptive profile\'s Shamela failing to open: turath searched and opened', [precise.state.searches, outcome.opened, outcome.notes],
+    [1, ['own-books 10', 'turath 20'], ['Shamela failed while opening pages (no); continued with turath.io.']]);
+  [mine, precise, ranked] = trio({ openFails: [['refused', null]] }, { openFails: [['refused', null]] });
+  outcome = await run(seeded, [mine, precise, ranked]);
+  check('  both failing to open: your books\' page stands, and each failure is on the card', [outcome.opened, outcome.notes],
+    [['own-books 10'], ['Turath.io failed while opening pages (no); continued with Shamela.', 'Shamela failed while opening pages (no); the card rests on what your books had found.']]);
+
+  [mine, precise, ranked] = trio();
+  outcome = await run({ ...seeded, sources: ['turath', 'shamela-mcp', 'own-books'] }, [mine, precise, ranked]);
+  check('your books are searched wherever the profile lists them', [mine.state.searches, outcome.opened], [1, ['turath 20', 'own-books 10']]);
+
+  const { SEEDED_RESEARCH_PROFILES, LIBRARY_SOURCE_IDS } = await import('../src/retrieval/library/researchProfiles');
+  check('the seeded profiles all list your books, turath, Shamela; only Ḥanafī fiqh is descriptive', SEEDED_RESEARCH_PROFILES.map((profile) => [profile.name, profile.sources, profile.descriptive === true]),
+    [['Same author first', ['own-books', 'turath', 'shamela-mcp'], false], ['Ḥadīth commentary', ['own-books', 'turath', 'shamela-mcp'], false], ['Language', ['own-books', 'turath', 'shamela-mcp'], false], ['Ḥanafī fiqh', ['own-books', 'turath', 'shamela-mcp'], true]]);
+  check('  and turath is offered to profiles already saved', LIBRARY_SOURCE_IDS, ['own-books', 'turath', 'shamela-mcp']);
 }
 
 // ------------------------------------------------------------------ done
