@@ -111,6 +111,20 @@ body {
   line-height: var(--reader-line-height, 2.1);
 }
 
+/* An honorific ligature in a book imported from turath.io (﵀ ﷺ …), shown as
+   its words. Block.text keeps the one character (ingest/turathBook.ts), and a
+   selection's offsets count the characters in the page (ui/reader/
+   BlockText.tsx), so the character stays in the DOM, drawn at no size, and
+   the words are drawn by ::before, which no selection or copy picks up.
+   Fonts on Android lack most of these signs (added in Unicode 14); the words
+   also read the way the Shamela text of the same book prints them. */
+.honorific::before {
+  content: attr(data-words);
+}
+.honorific-sign {
+  font-size: 0;
+}
+
 /* Native selection, deliberately. Browser bidi selection is mature and a custom
    implementation would handle RTL worse — and on Android the selection is never
    cleared, so its own highlight is what the user sees. */

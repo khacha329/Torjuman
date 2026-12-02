@@ -22,6 +22,9 @@ export const TYPE_CLASS: Record<BlockType, string> = {
   sharh: 'my-4',
   poetry: 'my-6 text-center whitespace-pre-line',
   body: 'my-4',
+  // turath's footnotes, under the page's text: small and quiet, like a
+  // takhrīj, with a rule above so they read as notes and not as text.
+  footnote: 'my-2 border-t border-rule/60 pt-2 text-[0.8em] text-muted',
 };
 
 /**
@@ -41,6 +44,7 @@ export const TYPE_CHROME: Record<BlockType, number> = {
   sharh: 32, // my-4
   poetry: 48, // my-6
   body: 32, // my-4
+  footnote: 25, // my-2 + pt-2 + the 1px border-t
 };
 
 /**

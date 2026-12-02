@@ -34,6 +34,13 @@ export interface HttpClient {
    * session id in one.
    */
   post(url: string, body: string, options?: HttpRequestOptions): Promise<HttpResponse & { headers: Record<string, string> }>;
+  /**
+   * A HEAD: whether something is there, without its body. Added for the fast
+   * import, which asks whether turath.io has a book's file (6.8 MB for 9260)
+   * before offering it (ingest/turathImport.ts `turathHasBook`, asked by
+   * the Add book screen). `body` is ''.
+   */
+  head(url: string, options?: HttpRequestOptions): Promise<HttpResponse>;
 }
 
 export class HttpError extends Error {

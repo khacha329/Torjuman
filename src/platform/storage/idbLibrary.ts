@@ -277,6 +277,13 @@ export async function putPage(handle: () => IDBPDatabase<Schema>, page: Page): P
   await handle().put('pages', page);
 }
 
+export async function putPages(handle: () => IDBPDatabase<Schema>, pages: Page[]): Promise<void> {
+  if (pages.length === 0) return;
+  const tx = handle().transaction('pages', 'readwrite');
+  await Promise.all(pages.map((page) => tx.store.put(page)));
+  await tx.done;
+}
+
 export async function getPage(
   handle: () => IDBPDatabase<Schema>,
   bookId: string,

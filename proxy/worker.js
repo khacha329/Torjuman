@@ -109,6 +109,10 @@ const ROUTES = [
     origin: 'https://shamela.ws',
     send: { 'User-Agent': BROWSER_UA },
     forward: [],
+    // The crawl's rate limiter holds every request until a 429's Retry-After
+    // has passed (src/ingest/rateLimiter.ts); the page cannot read it unless
+    // it is exposed.
+    expose: ['Retry-After'],
   },
   {
     prefix: '/dorar',

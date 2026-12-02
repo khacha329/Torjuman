@@ -204,6 +204,14 @@ export function LibraryScreen() {
   };
 
   const resume = async (book: Book) => {
+    // Books import one at a time; `start` would return 'busy' and do nothing
+    // (FOUND_ISSUES 142). Say so instead of opening a screen for another book.
+    if (crawler.isRunning) {
+      setError(
+        `Another book is importing now, and books import one at a time. Resume "${book.title}" when it finishes or is paused.`,
+      );
+      return;
+    }
     navigate({ name: 'import' });
     void crawler.start(book.id);
   };

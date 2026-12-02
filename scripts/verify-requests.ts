@@ -1208,6 +1208,10 @@ const OWN_ONLY: ResearchProfile = { ...profileNamed('Ḥadīth commentary'), id:
 
 /** The HttpClient the app hands its online sources, minus the proxy: Q records what reaches the wire. */
 const directHttp = {
+  // HttpClient.head is the fast import's alone; no Sources call sends one.
+  head: async () => {
+    throw new Error('no HEAD in check Q');
+  },
   // turath.io's source reads with GET; Shamela's MCP server only POSTs.
   get: async (url: string, options: { headers?: Record<string, string> } = {}) => {
     const response = await fetch(url, { method: 'GET', headers: options.headers });

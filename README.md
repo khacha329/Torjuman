@@ -1918,6 +1918,98 @@ screenshots into `.verify/library/`)
 and by check D (the two stores through both upgrade branches, every backup and
 transfer path, and the share adapter).
 
+## Importing a book
+
+### The crawl: download and parse apart, four pages a second at most
+
+A Shamela book is crawled page by page (`ingest/crawler.ts`). Until December
+2026 that was one request at a time with a fixed 300–500 ms pause after each,
+and four IndexedDB transactions a page: about one page a second, so an hour for
+the 3,784 pages of 9260. Measured on the owner's PC through the dev proxy, the
+129 pages of 11244 took **207 s** that way and take **38 s** now, with the same
+page rows (volume, printed page, stored HTML), the same 594 blocks (id, type,
+text, ḥadīth number, contents node, spans and anchor compared) and the same
+156 entities.
+
+- **Two stages, run together.** Stage 1 downloads through the `HttpClient`
+  and hands each page's raw HTML on; stage 2 parses it into the page row and
+  its blocks (`parseDownloadedPage`, no network, no storage) while the next
+  pages are on the wire. They are apart because the Android build will move
+  the download into a native background service that runs with the app
+  closed; only stage 1 changes then.
+- **The pace** (`ingest/rateLimiter.ts`, the owner's numbers): at most three
+  requests in flight and four a second. A 429, a 5xx or a timeout (30 s)
+  halves the rate at once, once per episode; a Retry-After holds every new
+  request until it has passed (five minutes at most); the rate climbs back
+  half a page a second per fifty clean pages. Retry-After reaches the page
+  only because the proxy's `/shamela` route exposes it (`proxy/worker.js`;
+  deploy it before the tag that ships this). Shamela is a free scholarly
+  library: the crawl must not hammer it, and it listens when it is told.
+- **Writes in batches**: blocks, then pages, then the crawl state and the book
+  row, every twenty pages or five seconds, and always at a pause, at the end,
+  and when something fails. The stored pages are still the progress record, so
+  a reload loses at most one batch, fetched again on resume. A pause lets the
+  requests already out finish and writes them, so resuming fetches no page
+  twice (check V, "Crawl: two stages…").
+- **One crawl at a time**, claimed before the first await (FOUND_ISSUES 143);
+  `start` returns `'busy'` when another book is crawling, and a catalog batch
+  waits for the crawler instead of reporting the book done (142).
+- **The screen is kept on** during a crawl (`platform/device/wakeLock.ts`): the lock
+  is asked for when a crawl starts, given back at a pause, the end or a
+  failure, and asked for again whenever the page becomes visible, since the
+  browser drops it whenever the app is hidden. The import screen says the app
+  must stay open: a crawl runs only in the page.
+
+### Fast import from turath.io, for a book not in the library yet
+
+turath.io serves each book as one JSON file (`files.turath.io/books-v3/<id>.json`,
+6.8 MB for 9260), with Shamela's own book and page ids, and the file host is open
+to any origin, so the app fetches it directly — no Worker route. When Add book
+finds that turath has the book (a HEAD request), **Fast import from turath.io**
+is the default button and the Shamela crawl the second; measured on the owner's
+PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
+
+- **One text per book.** `Block.text` is turath's exactly: its honorific
+  ligatures (﵀ ﷺ …), «…» for ((…)), its tanwīn order. So a turath book's
+  selections and translation cache keys differ from a Shamela copy's, and the
+  fast import is **refused, with the reason, for a book already in the
+  library**: its cards and marks are anchored to its Shamela text. The book
+  records where its text came from (`Book.source`, shown on its Library card;
+  absent on older books, which are Shamela's), and Resume continues a turath
+  book from turath, never by crawling its gaps from Shamela. A whole-tablet or
+  per-book transfer carries the field with the book row.
+- **The ligatures are written out only where text is shown and searched.** In
+  the reader each sign stays in the page, drawn at no size, and its words are
+  CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
+  `BlockText.tsx`), so the text content still equals `Block.text` character for
+  character and selection offsets are untouched; Android's fonts lack most of
+  these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
+  with them expanded (`blockSearchText`), contents titles are expanded at
+  import, and search snippets expand them.
+- **Conversion** (`ingest/turathBook.ts`): keys decoded (single diacritics
+  U+064B–U+065F standing for turath's field names), headings → contents, each
+  line → a paragraph, a title `<span>` covering a line → a heading, verses in
+  ﴿﴾, or in parentheses followed by a sūra citation or densely vowelled (the
+  Shamela parser's test, applied here to every parenthesis) → verse runs, «…» → quoted
+  speech, and the lines after the `_________` rule → `footnote` blocks (a new
+  block type, small and ruled off under the text). Structure detection reads
+  the ligature forms of «رضي الله عنه» and the ṣalāh, as does the narrator
+  finder. Block ids, order and contents nodes are formed exactly as the crawl
+  forms them.
+- **Nothing is written until the whole file is converted.** When turath has no
+  file, cannot be reached, or sends something unreadable, the book is crawled
+  from Shamela instead and the panel says why.
+- **What it loses against the crawl**, measured over all of 9260
+  (`local-data/results/turath-import.md`, `npm run measure:turath-import`):
+  Shamela's bold lead-ins and paragraph anchors, and about 1% of block types
+  (98.8% agree); the same pages, contents and text otherwise, and nearly the
+  same verses and ḥadīth found.
+- **Both tablets on this version before moving a turath book.** No index
+  reads `Book.source` and `footnote` is a value, so neither needed a schema
+  change — and so the whole-tablet transfer's same-schema guard does not stop
+  an older app from taking a turath book, whose footnote blocks it cannot lay
+  out.
+
 ## The book catalog
 
 First run offers a **Suggested library**: a short list of recommended works with

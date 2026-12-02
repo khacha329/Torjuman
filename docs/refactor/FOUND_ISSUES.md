@@ -2290,6 +2290,15 @@ text changed (onboarding, onboarding--claude, reader-retranslate, and, since
 89a124b, settings--offline-translation and settings--offline-downloading)
 also need a container `--write-manifest`.
 
+**Faster import (2026-12-02).** The crawl panel's text changed, so
+`import-crawling.html` was re-hashed at both sizes (the DOM reproduces on
+this PC), and `import-crawling.png` at both sizes joins the screenshots owed
+to a `--write-manifest` run in the container. So, for the Library card's new
+Source row, do `library.html` (re-hashed; with the two Source rows taken out
+it hashes to main's record) and `library.png`. On this PC, clean `main`
+(`9980fd5`) matched 194 of 386 files and the branch matched the same files
+but those two DOM captures.
+
 ## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane B2. The Retranslate menu's "Same provider and
@@ -5743,7 +5752,7 @@ small, chosen in Offline translation below. Choose a service above to run it
 in the cloud instead." The same probe then read both. With the switch off
 nothing changes: the running profile is Gemini's, as before.
 
-## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading)
+## 142. A catalog batch's book started while another crawl runs is reported done and never crawled (2026-11-30, by reading; fixed in faster import, 2026-12-02)
 
 Found while fixing 81, its mirror. `CatalogImportBatch` creates each book and
 then awaits `crawler.start(book.id)`, which returns at once if the crawler
@@ -5757,7 +5766,14 @@ way while another book crawls. Not measured. Pre-existing. A fix could have
 the batch wait for the crawler to be free, or a crawl queue in `Crawler`
 (DECISIONS, fix batch 2, 81). Left unfixed.
 
-## 143. Two crawls can start together in the gap before `Crawler.start` says it is running (2026-11-30, by reading)
+**Fixed (faster import, 2026-12-02).** `start` now resolves with how it
+ended, `'busy'` when another crawl was running, and `whenIdle()` resolves
+when none is. The batch waits for the crawler and starts again, saying so on
+its row, and reads its outcome from `start` instead of `crawler.current`;
+"Stop now" pauses only the batch's own book. The Library's Resume import says
+another book is importing instead of opening a screen for it. Check V, "142".
+
+## 143. Two crawls can start together in the gap before `Crawler.start` says it is running (2026-11-30, by reading; fixed in faster import, 2026-12-02)
 
 Found by the review of fix batch 2. `Crawler.start` returns at once when
 `running` is set, but sets it only after four IndexedDB reads (`getBook`,
@@ -5769,6 +5785,9 @@ while a batch's next book is in those reads, Add book sees nothing running
 and its Import can start a second crawl. A few milliseconds; not measured.
 Pre-existing. A fix would set `running` before the first await and clear it
 if the reads fail. Left unfixed.
+
+**Fixed (faster import, 2026-12-02)** as suggested: `running` is set before
+the first await and cleared in `finally`. Check V, "143".
 
 ## 144. The work backup's Send through the proxy has no guard against a tap before its render (2026-11-30, by reading; fixed in fix batch 4, 2026-12-02)
 
@@ -6442,3 +6461,106 @@ and no Tirmidhī's «وفي الباب عن …», which may be a true overrun a
 the matcher goes. Each is reported as commentary after a quotation, on a
 card that already failed to find the ḥadīth (the note says it may be why).
 Left unfixed.
+
+## 178. Deleting a book while it imports lets the crawl write it back (2026-12-02, found by the review of faster import step 1)
+
+`StorageAdapter.deleteBook` does not stop a crawl of that book. The crawler
+keeps writing pages, blocks, its crawl state and the book row, and the book
+row it writes is the copy read at the start when the stored one is gone
+(`putBookRow` in ingest/crawler.ts), so the deleted book comes back with
+whatever pages arrive. Not new: the old crawler wrote `{...book}` every page.
+Not measured. A fix would have the Library pause (or refuse to delete) a book
+that is crawling, or the crawler stop when its book row is gone. The fast
+import from turath has the same gap (its `putBookRow` too), noted by the
+review of step 2.
+
+## 179. Add book's Import and the crawl panel's Resume and Retry ignore a busy crawler (2026-12-02, found by the review of faster import step 1)
+
+`ImportScreen`'s `confirm` checks `crawler.isRunning` and then starts, and
+the crawl panel's Resume and Retry failed pages call `start` and
+`retryFailed` without reading their outcome. Since step 1 both return
+'busy' instead of doing nothing silently, but these callers still drop it,
+so a tap in the narrow window after another crawl claims the crawler does
+nothing visible (the shape of FOUND_ISSUES 81). Not new. Not measured.
+
+## 180. Offline, three downloaders mark pages failed three times as fast (2026-12-02, found by the review of faster import step 1)
+
+A request that gets no answer at all (offline) is neither clean nor a
+throttle to the rate limiter, and is retried three times like any failure.
+With three requests in flight, losing the connection now turns pages into
+failed pages about three times as fast as the one-at-a-time crawl did, each
+then needing "Retry failed pages". Not new in kind. A fix could pause the
+crawl when the browser reports offline (app/ has an online state).
+
+## 181. A progress listener that throws ends one downloader, and `start` returns while the rest still write (2026-12-02, found by the review of faster import step 1)
+
+If a subscriber to the crawler's progress throws, the downloader that
+emitted rejects, `Promise.all` in `Crawler.crawl` rejects early, and the
+parser and the other downloaders go on writing after `start` has returned.
+No listener in the app throws. Left as it is; a fix would call listeners
+inside a try.
+
+## 182. Outside the reader's text, a turath book's honorific signs are shown as the signs (2026-12-02, by reading)
+
+The fast import keeps turath's honorific ligatures (﵀ ﷺ …) in `Block.text`
+and writes them out as words only in the reader's blocks (`BlockText`), the
+search snippets and the contents. Everything else that shows a passage's
+Arabic copies it from the blocks unchanged: a translation card's segments,
+a note card's and a quick translation's source text, the ḥadīth sheet's
+fallback text, Explain's passages. Those show the signs themselves, which
+the interface font on Windows draws as empty boxes (seen in the dev
+server); whether the tablet's fonts have them is not known. Only books
+imported from turath.io; a Shamela book has none. Left as it is: a fix
+passes each of those through `expandHonorifics` for display (none of them
+is offset-mapped), and changes check U's captures only where a turath book
+is shown, which none is today.
+
+Search has the same gap the other way (found by the review of step 2): a
+search for «رضي الله عنه» finds a turath block through its index, but
+`findInDisplayText(block.text, …)` looks for the words in text that holds
+the sign, so neither the result nor the reader highlights anything.
+
+## 183. Resuming a turath book rewrites every page from whatever turath serves then (2026-12-02, found by the review of faster import step 2)
+
+A turath import paused or stopped part-way is resumed by downloading the
+whole file again and writing all of its pages over the stored ones
+(`Crawler.turathInto`). Nothing compares turath's build date or version with
+the first download, and nothing deletes a page's old blocks first. If turath
+rebuilt the book in between, pages already read and annotated get new text
+under their cards, and a page that now has fewer paragraphs keeps the extra
+old ones. Unlikely (9260's file was built in February), and a whole import
+takes seconds, so a pause part-way is rare. A fix would keep the file's
+`date_built` on the book and refuse a resume against a different build.
+
+## 184. The turath converter calls any well-vowelled parenthesis a verse (2026-12-02, found by the review of faster import step 2)
+
+`scriptureSpans` (ingest/turathBook.ts) marks a parenthesis as Qurʾān when a
+sūra citation follows it or its harakāt density is above 0.12 — the Shamela
+parser's test, but there applied only to runs Shamela had styled, and
+written for 9260, where the Qurʾān is fully vowelled and the ḥadīth is not.
+In a fully vowelled ḥadīth or matn book, a vowelled lemma («قوله:
+(فَلْيَصْبِرْ)») would be styled as a verse. Entity detection does not read
+spans, so verses and ḥadīth found are not affected; the styling and
+`isEntirelyQuran` are. Measured on 9260 only (verse spans 2,527 crawled,
+3,750 turath, which also marks its ﴿﴾ quotations). Also from that review:
+a «…» around a ﴿…﴾ keeps only the quotation when spans are flattened, and
+`isEntirelyQuran` (shamela/structure.ts) adds up overlapping spans' lengths.
+Rare: 94 title runs inside a line in 9260.
+
+## 185. The import reaches into Sources for one helper (2026-12-02, found by the review of faster import step 2)
+
+`ingest/turathBook.ts` imports `splitFootnotes` from
+`retrieval/library/turath.ts`, the Sources module, which adds an
+ingest → retrieval edge to the layer graph for a four-line function. No rule
+forbids it and there is no cycle. A later change could move the function
+lower (lib/ or a turath parsing module) so both import it from there.
+
+## 186. The isnād stripper and the ḥadīth text's honorifics do not read turath's ligatures (2026-12-02, found by the review of the faster import's second merge)
+
+Structure detection and the narrator finder read «رضي الله عنه» and the
+ṣalāh written as one sign (﵁ ﷺ …), as turath.io prints them. The isnād
+closer in `retrieval/sharh.ts` and the `HONORIFICS` in
+`retrieval/hadithText.ts` do not, so in a book imported from turath, cutting
+the isnād off a matn excerpt («عن أبي هريرة ﵁ قال:») probably keeps it.
+Inferred by reading, not run. Only turath books; a Shamela book has none.
+A fix adds the ligatures beside the words in both, as structure.ts does.
