@@ -41,7 +41,7 @@ import {
   withGlossaryPass,
   withoutStream,
 } from './translationSteps';
-import { translateOnCloud } from './cloudTranslation';
+import { NOTHING_BILLED, translateOnCloud } from './cloudTranslation';
 
 // Orchestrates one translation: pick the provider the profile pins → cache
 // check → provider call → scripture retrieval → persist.
@@ -111,16 +111,22 @@ function withOfflineRequest(previous: SessionStats): SessionStats {
 
 // `result` is a finished translation's, or a failed one's billed usage and
 // cost (TranslationError.usage, FOUND_ISSUES 64): either was a request paid.
+// `requests` is how many HTTP requests to add under the provider: one for a
+// request counted with its result, none for a translation whose requests were
+// counted one by one as they were answered (FOUND_ISSUES 100), so a retry or
+// a model the fallback asked is in the line, and the result adds only what
+// it billed.
 function withCloudRequest(
   previous: SessionStats,
   useProviderId: ProviderId,
   result: Pick<TranslationResult, 'usage' | 'costUsd'>,
+  requests = 1,
 ): SessionStats {
   return {
-    requests: previous.requests + 1,
+    requests: previous.requests + requests,
     requestsByProvider: {
       ...previous.requestsByProvider,
-      [useProviderId]: previous.requestsByProvider[useProviderId] + 1,
+      [useProviderId]: previous.requestsByProvider[useProviderId] + requests,
     },
     costUsd: previous.costUsd + (result.costUsd ?? 0),
     cacheReadTokens: previous.cacheReadTokens + result.usage.cacheReadTokens,
@@ -607,6 +613,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           passage: { selected, before, after, known },
           replacesSegments: replaces?.segments ?? [],
           onChunk: (partial) => setStreaming((previous) => ({ ...previous, [card.id]: partial })),
+          // Each request as it is answered, so the line also counts the
+          // requests of a translation that then fails (FOUND_ISSUES 100).
+          onRequest: (sentTo) =>
+            setStats((previous) => withCloudRequest(previous, sentTo, NOTHING_BILLED)),
           onAnswered: (provided) => {
             answered = provided;
           },
@@ -617,7 +627,9 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         upsert(finished);
         await dropSuperseded(finished, replaces);
 
-        setStats((previous) => withCloudRequest(previous, outcome.providerId, result));
+        // Its requests were counted as they were answered (onRequest): only
+        // what the answer billed is added here.
+        setStats((previous) => withCloudRequest(previous, outcome.providerId, result, 0));
         // Each excerpt request is a request of its own, under its provider.
         for (const request of excerptRequests) {
           setStats((previous) => withCloudRequest(previous, request.providerId, request));
@@ -641,11 +653,12 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           : failedOnly;
         await storage.putCard(failed);
         upsert(failed);
-        // A failure that was billed (FOUND_ISSUES 64) counts in the session
-        // totals, under the provider that billed it.
+        // A failure that was billed (FOUND_ISSUES 64) adds what it billed to
+        // the session totals, under the provider that billed it. Its requests
+        // were counted as they were answered (FOUND_ISSUES 100).
         if (failed.usage && failed.providerId !== 'offline') {
           const billed = { usage: failed.usage, costUsd: failed.costUsd ?? null };
-          setStats((previous) => withCloudRequest(previous, failed.providerId, billed));
+          setStats((previous) => withCloudRequest(previous, failed.providerId, billed, 0));
         }
         return failed;
       } finally {
@@ -941,10 +954,13 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
    * A request made outside `translate` counted in the session totals: Reading
    * mode's quick translations (useQuickTranslations), which share this line
    * so the session shows one cost, not two (docs/plans/lecture-mode.md, D11).
+   * `requests` is how many HTTP requests it adds: one by default, none for a
+   * result whose requests were counted as they were answered (with
+   * NOTHING_BILLED, FOUND_ISSUES 100).
    */
   const countRequest = useCallback(
-    (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) =>
-      setStats((previous) => withCloudRequest(previous, providerId, result)),
+    (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>, requests = 1) =>
+      setStats((previous) => withCloudRequest(previous, providerId, result, requests)),
     [],
   );
 

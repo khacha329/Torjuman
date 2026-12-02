@@ -13,6 +13,7 @@
     "share:add": "node scripts/share-add.mjs",
     "typecheck": "tsc -b --noEmit",
     "layers": "node scripts/check-layers.mjs",
+    "docs:map": "node scripts/docs-map.mjs",
     "verify": "vite build --ssr scripts/verify-parsers.ts --outDir .verify --logLevel warn && node .verify/verify-parsers.js",
     "report:hadith-json": "vite build --ssr scripts/report-hadith-json.ts --outDir .verify/hadith --logLevel warn && node .verify/hadith/report-hadith-json.js",
     "measure:short-quote": "vite build --ssr scripts/measure-short-quote.ts --outDir .verify/short-quote --logLevel warn && node .verify/short-quote/measure-short-quote.js",

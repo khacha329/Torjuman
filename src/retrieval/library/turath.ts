@@ -1,4 +1,4 @@
-import type { HttpClient } from '../../platform/http/HttpClient';
+import { isProxyUnavailable, type HttpClient } from '../../platform/http/HttpClient';
 import type { SourceRef } from '../../types';
 import { expandHonorifics } from '../../lib/arabic';
 import {
@@ -394,7 +394,7 @@ export class TurathSource implements LibrarySource {
     try {
       response = await this.http.get(`${API}${path}`, { headers: { Accept: 'application/json' } });
     } catch (error) {
-      if (error instanceof Error && error.name === 'ProxyUnavailableError') {
+      if (isProxyUnavailable(error)) {
         throw new LibrarySourceError(
           'turath',
           'unreachable',

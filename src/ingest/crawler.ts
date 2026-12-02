@@ -4,7 +4,7 @@ import { NO_KEEP_AWAKE, type KeepAwake } from '../platform/wakeLock';
 import { pageUrl } from '../shamela/urls';
 import { regenerateEntities } from '../quran/entityService';
 import { buildRootIndex } from '../dictionary/dictionaryService';
-import { createBookFromPreview, parseDownloadedPage, TocIndex, type BookPreview } from './importer';
+import { createBookFromPreview, getForImport, parseDownloadedPage, TocIndex, type BookPreview } from './importer';
 import { convertTurathBook, downloadTurathBook, turathRefusal, type ConvertedBook } from './turathImport';
 import { RateLimiter, realClock, retryAfterMs, SHAMELA_PACE, type PaceClock, type PaceSettings } from './rateLimiter';
 import type { Block, Book, Page } from '../types';
@@ -323,7 +323,9 @@ export class Crawler {
       const timer = setTimeout(() => timeout.abort(), this.requestTimeoutMs);
       let response;
       try {
-        response = await this.http.get(pageUrl(book.shamelaId, job.pageIndex), { signal: timeout.signal });
+        // Through getForImport: a build without the proxy says so in the
+        // import's words (FOUND_ISSUES 147).
+        response = await getForImport(this.http, pageUrl(book.shamelaId, job.pageIndex), { signal: timeout.signal });
       } catch (error) {
         const timedOut = timeout.signal.aborted;
         limiter.release(ticket, timedOut ? { kind: 'throttled', retryAfterMs: null } : { kind: 'neutral' });

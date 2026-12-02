@@ -97,6 +97,8 @@ export interface SuggestRun {
   /** The paragraph around it. */
   context: string;
   profile: ResearchProfile;
+  /** Told when Gemini answers the request, for the reader's session line (FOUND_ISSUES 159). */
+  onRequest?: () => void;
 }
 
 export interface SuggestResult {
@@ -111,7 +113,7 @@ export async function suggestTerms(run: SuggestRun): Promise<SuggestResult> {
   const user =
     `<phrase>\n${run.selection}\n</phrase>\n\n<surrounding_text>\n${run.context}\n</surrounding_text>\n\n` +
     `<what_to_look_for>\n${run.profile.focus}\n</what_to_look_for>\n\nWrite the search phrases.`;
-  const answer = await askGemini(run.apiKey, model, SUGGEST_SYSTEM, user, SUGGEST_SCHEMA, SUGGEST_MAX_OUTPUT_TOKENS);
+  const answer = await askGemini(run.apiKey, model, SUGGEST_SYSTEM, user, SUGGEST_SCHEMA, SUGGEST_MAX_OUTPUT_TOKENS, run.onRequest);
   const terms = (Array.isArray(answer.fields.terms) ? answer.fields.terms : [])
     .filter((term): term is string => typeof term === 'string' && term.trim() !== '')
     .map((term) => term.trim())
@@ -155,6 +157,8 @@ export interface TranslateQuoteRun {
   identifyHadith?: (segments: TranslatedSegment[]) => Promise<TranslatedSegment[]>;
   /** No connection: a quote with prose says so and sends nothing. */
   offline?: boolean;
+  /** Told when Gemini answers the request, for the reader's session line (FOUND_ISSUES 159). */
+  onRequest?: () => void;
 }
 
 /**
@@ -188,6 +192,7 @@ export async function translateQuote(run: TranslateQuoteRun): Promise<QuoteTrans
       user,
       TRANSLATE_SCHEMA,
       translateMaxTokens(pieces.prose.map((piece) => piece.text).join('\n'), model),
+      run.onRequest,
     );
     const usage = answer.usage;
     const english = Array.isArray(answer.fields.translations)
@@ -268,6 +273,7 @@ async function askGemini(
   user: string,
   schema: unknown,
   maxOutputTokens: number,
+  onRequest?: () => void,
 ): Promise<{ fields: Record<string, unknown>; raw: string; usage: TranslationUsage }> {
   let response: Response;
   try {
@@ -280,6 +286,9 @@ async function askGemini(
   } catch {
     throw new TranslationError('network', 'Could not reach the Gemini API. Check the network connection.', { condition: 'unreachable' });
   }
+  // Answered, whatever the status: a request Gemini received, counted in the
+  // reader's session line as a translation's are (FOUND_ISSUES 100, 159).
+  onRequest?.();
   if (!response.ok) throw await geminiHttpError(response, model);
   let payload: {
     candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];

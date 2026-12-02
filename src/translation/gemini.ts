@@ -7,7 +7,7 @@ import { TranslationError } from './TranslationProvider';
 // of an error response. Translation (providers/GeminiProvider.ts), QUL
 // compile (qul/compile.ts) and Reading mode's machine vowelling
 // (translation/tashkil.ts) keep their own parsing and their own retry policy:
-// translation retries a 429 up to MAX_RETRIES, compile and vowelling do not. Until
+// translation retries a 429 up to GEMINI_MAX_RETRIES (models.ts), compile and vowelling do not. Until
 // FOUND_ISSUES 11 compile also had its own status checks and never read the
 // error body, so a bad key, which Gemini reports as a 400, came out as `api`.
 // The provider's key check is a GET and stays its own.

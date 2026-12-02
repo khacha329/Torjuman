@@ -8,7 +8,7 @@ import { TranslationError, type TranslationResult } from '../../translation/Tran
 import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { glossaryHashOf } from '../../translation/prompt';
 import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
-import { translateOnCloud } from './cloudTranslation';
+import { NOTHING_BILLED, translateOnCloud } from './cloudTranslation';
 import { aheadBlocks, aheadCount } from './translateAhead';
 import { mayRequestVowels } from '../../translation/cardVowelling';
 import {
@@ -82,8 +82,16 @@ export interface UseQuickTranslationsInput {
    * switch to Study is not vowelled (the final review).
    */
   inReadingMode: boolean;
-  /** The translator's session totals, which quick requests share (D11). */
-  countRequest: (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) => void;
+  /**
+   * The translator's session totals, which quick requests share (D11).
+   * `requests` defaults to one; a quick translation counts its requests as
+   * they are answered and then its result with none (FOUND_ISSUES 100).
+   */
+  countRequest: (
+    providerId: ProviderId,
+    result: Pick<TranslationResult, 'usage' | 'costUsd'>,
+    requests?: number,
+  ) => void;
 }
 
 export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, countRequest }: UseQuickTranslationsInput) {
@@ -308,6 +316,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
           // ḥadīth included, which the finished view never shows (the step 5
           // review). The paragraph says "Translating…" until then.
           onChunk: () => undefined,
+          // Each request as it is answered, retries and fallback models
+          // included, as a card's are (FOUND_ISSUES 100).
+          onRequest: (sentTo) => countRequest(sentTo, NOTHING_BILLED),
           onAnswered: (provided) => {
             answered = provided;
           },
@@ -315,7 +326,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         await storage.putQuickTranslation(finished);
         upsert(finished);
         await dropSuperseded(finished, replaces);
-        countRequest(outcome.providerId, outcome.result);
+        countRequest(outcome.providerId, outcome.result, 0);
         for (const request of excerptRequests) countRequest(request.providerId, request);
         failingRef.current = false;
         return finished;
@@ -338,7 +349,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
         }
         upsert(failed);
         if (failed.usage) {
-          countRequest(failed.providerId, { usage: failed.usage, costUsd: failed.costUsd ?? null });
+          countRequest(failed.providerId, { usage: failed.usage, costUsd: failed.costUsd ?? null }, 0);
         }
         failingRef.current = true;
         return failed;

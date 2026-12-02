@@ -283,9 +283,11 @@ before):
   search it and "Copy English" does not copy it, open or closed. The button
   is 44 px high and needs no hover. Whether it is open is kept by the card,
   and for a card opened from a margin marker by the popover above its panel,
-  because opening it can turn a popover into the bottom sheet, which draws
-  the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
-  from the verified English it already holds for the whole ḥadīth. The
+  because opening it can turn a popover into the bottom sheet, which until
+  fix batch 4 drew the card afresh (FOUND_ISSUES 84); the state stayed in
+  the popover when that was fixed, so the toggle does not depend on how the
+  panel draws. On device the cut keeps the same field, from the verified
+  English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
 - **Only a confident match opens the whole ḥadīth.** The text search
   sometimes names a part after a different ḥadīth (ten of 3,466 choices on
@@ -746,8 +748,9 @@ Backups are split accordingly, because one monolithic file is impractical —
   the only place a published chapter's key is kept), compiled QUL views (which
   bind again only where the same QUL resource ids exist: the same tablet, a
   whole-tablet transfer, or a seeded resource), how the library is arranged
-  (pins, the manual order, folders; see *Arranging the library*), and
-  settings — every store in
+  (pins, the manual order, folders; see *Arranging the library*), the ḥadīth
+  confirmed per passage, Reading mode's quick translations, and settings —
+  every store in
   `WORK_STORES` (`platform/storage/idbBackup.ts`) plus the settings row. A
   share record outlives its book on purpose: removing a book leaves the
   chapters published from it working, and listed under `Settings → Published
@@ -874,7 +877,10 @@ call's input matches the schema; it cannot guarantee the call happens. So every
 such path falls back to parsing JSON out of the reply's text before giving up —
 a reply that has been paid for is never thrown away.
 
-**Dig deeper runs as two passes.** Pass 1 searches and reasons in prose with
+**Translation with external lookup runs as two passes.** A profile with
+"Allow external lookup on every request" (`allowExternalLookup`) sends Claude
+translations this way; it was once the per-card "dig deeper" toggle, which
+Explain replaced (FOUND_ISSUES 36, 56). Pass 1, the research pass, searches and reasons in prose with
 `tool_choice: auto`; pass 2 turns those notes into segments with the tool and no
 search. Pass 2 is short in and short out. The split was needed when the tool was
 forced, since that prevented search entirely; with `auto` one pass would now
@@ -2008,7 +2014,7 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
 
 First run offers a **Suggested library**: a short list of recommended works with
 their Shamela IDs already looked up, grouped by purpose — *Texts to study*,
-*Dictionaries*, *Reference for Explain*. Recommended entries are pre-selected,
+*Dictionaries*, *Reference for Sources*. Recommended entries are pre-selected,
 everything is optional, it is skippable, and it is reachable afterwards from
 Settings → Add from catalog.
 
@@ -2177,8 +2183,9 @@ verification reads those files and stays a local gate. Run it before pushing.
 ## What is deliberately not built
 
 Per the spec's non-goals: highlights, notes, PDF, OCR, external scholarly lookup
-beyond the per-card "dig deeper" toggle, multi-user support, document export, and
-full-book batch translation.
+beyond a profile's external lookup and Sources and Explain, multi-user support,
+document export, and full-book batch translation. (This named the per-card "dig
+deeper" toggle until fix batch 4; Explain replaced it: FOUND_ISSUES 56.)
 
 `TranslationCard` extends a shared `CardBase` carrying the anchor fields, and the
 card panel sorts and renders against those rather than against translation

@@ -5,6 +5,7 @@ import { secrets } from '../../services/secrets';
 import { coverageOf } from '../../translation/coverage';
 import { reportNetworkSuccess } from '../../app/useOnline';
 import { translateWithFallback, type FallbackOutcome } from '../../translation/providers/fallback';
+import type { TranslationResult } from '../../translation/TranslationProvider';
 import { arabicForCoverage, enrichSegments } from '../../retrieval/enrich';
 import { excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
 import { hadithScopeFor } from './hadithScope';
@@ -51,12 +52,29 @@ export interface CloudTranslationInput {
   replacesSegments: TranslationCard['segments'];
   onChunk: (partial: string) => void;
   /**
+   * Each HTTP request the translation sent, as it is answered, under the
+   * provider it went to: retries and every model the fallback asked included
+   * (FOUND_ISSUES 100). The caller counts requests here, not one per
+   * translation, and only the usage and cost from the outcome.
+   */
+  onRequest: (providerId: CloudProviderId) => void;
+  /**
    * The provider's answer, as soon as there is one: if enrichment or storing
    * the card then fails, the caller's failed card keeps that paid reply
    * (FOUND_ISSUES 55).
    */
   onAnswered: (outcome: FallbackOutcome) => void;
 }
+
+/**
+ * What a request counted as it is answered adds to the session totals
+ * besides itself: nothing yet. Its usage and cost come with the result
+ * (FOUND_ISSUES 100).
+ */
+export const NOTHING_BILLED: Pick<TranslationResult, 'usage' | 'costUsd'> = {
+  usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+  costUsd: null,
+};
 
 export interface CloudTranslationOutput {
   finished: TranslationCard;
@@ -83,6 +101,7 @@ export async function translateOnCloud({
   passage,
   replacesSegments,
   onChunk,
+  onRequest,
   onAnswered,
 }: CloudTranslationInput): Promise<CloudTranslationOutput> {
   const { selected, before, after, known } = passage;
@@ -106,6 +125,7 @@ export async function translateOnCloud({
     keyFor: (id) => (id === useProviderId ? apiKey : secrets.getProviderKey(id)),
     crossProvider,
     onChunk,
+    onRequest,
   });
   onAnswered(outcome);
   reportNetworkSuccess();

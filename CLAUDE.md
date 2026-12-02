@@ -13,7 +13,8 @@ tablet does not work.
 `README.md` is the design record: every non-obvious decision has a section
 there, and the code comments say *why* at length. Read the README section for
 the area before changing it. `docs/refactor/` holds the restructure plan and
-its progress log.
+its progress log. `docs/STATUS.md` says where every feature stands, and
+`docs/ARCHITECTURE.md` draws the layers and the main flows.
 
 ## Commands
 
@@ -25,6 +26,7 @@ its progress log.
 | `npm run verify:selection` | Playwright: touch selection across scrolling, 3 profiles | anywhere (Chromium is in the cloud container) |
 | `npm run verify:reader` | Playwright: every scroll-dependent reader feature | anywhere |
 | `npm run layers` | import graph by directory, cycles, layer rules (`-- --check` to fail on a break) | anywhere |
+| `npm run docs:map` | rewrite the layer map in `docs/ARCHITECTURE.md` from the imports (`-- --check` to fail when stale, as the deploy workflow does; `-- --issues` to count open FOUND_ISSUES) | anywhere |
 | `node scripts/compare-bundles.mjs <a> <b>` | are two copies of `dist/assets` the same JS, build time and chunk hashes masked | anywhere |
 | `npm run verify:markup` | Playwright: DOM and screenshots of every screen showing a shared UI piece, against `docs/refactor/phase2/markup.sha256` (~2 min) | anywhere |
 | `npm run verify:requests` | every request the provider call sites send, retries and mapped errors, with fake keys and canned responses, against `docs/refactor/phase3/requests.json` (~1 s) | anywhere |
@@ -86,8 +88,15 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 - **A refactor commit changes structure only.** A bug found while moving code
   is written in `docs/refactor/FOUND_ISSUES.md` and left; it is fixed later in
   its own change, if the owner wants.
+- **The project docs move with the code.** A PR that adds, changes, finishes
+  or parks a feature moves its row in `docs/STATUS.md` (and adds one for a
+  new feature). A PR that changes a flow in `docs/ARCHITECTURE.md` updates
+  that diagram. A PR that changes imports runs `npm run docs:map`. A
+  scheduled session (07:00, 14:00, 19:00, and whenever the owner asks for a
+  sync) opens or updates a "docs: status sync" PR for what a PR missed.
 - Before pushing: typecheck, build, the Playwright checks the change can
-  affect, `npm run layers`, and the `torjuman-reviewer` agent on the commit.
+  affect, `npm run layers`, `npm run docs:map -- --check`, and the
+  `torjuman-reviewer` agent on the commit.
   Never start the next step until the review is in.
 - Say plainly what was verified by running, what by reading, and what was not
   checked (above all: what only the tablet can show).
@@ -168,7 +177,8 @@ src/
                        ProgressBar, SettingsSection — import the directory
                        (`../kit`, or `./kit` from top-level `ui`)
 proxy/                 Cloudflare Worker: CORS proxy + transfer relay (KV)
-scripts/               verify-*.{ts,mjs}, check-layers.mjs, build tools
+scripts/               verify-*.{ts,mjs}, check-layers.mjs and docs-map.mjs
+                       (both read importGraph.mjs), build tools
 ```
 
 `npm run layers` prints the real dependency graph; trust it over this map.

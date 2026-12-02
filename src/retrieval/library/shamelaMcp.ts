@@ -1,4 +1,4 @@
-import type { HttpClient } from '../../platform/http/HttpClient';
+import { isProxyUnavailable, type HttpClient } from '../../platform/http/HttpClient';
 import type { SourceRef } from '../../types';
 import { parseArabicNumber } from '../../lib/arabic';
 import {
@@ -401,9 +401,9 @@ export class ShamelaMcpSource implements LibrarySource {
       response = await this.http.post(ENDPOINT, JSON.stringify(message), { headers });
     } catch (error) {
       // A build made without the Worker (platform/http's ProxyUnavailableError,
-      // told by its name: its own message is about importing books), or the
-      // network.
-      if (error instanceof Error && error.name === 'ProxyUnavailableError') {
+      // told by its name: its own message names the host only, and until
+      // FOUND_ISSUES 147 was about importing books), or the network.
+      if (isProxyUnavailable(error)) {
         throw new LibrarySourceError(
           'shamela-mcp',
           'unreachable',

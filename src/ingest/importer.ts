@@ -1,4 +1,4 @@
-import type { HttpClient } from '../platform/http/HttpClient';
+import { isProxyUnavailable, type HttpClient, type HttpRequestOptions, type HttpResponse } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book, Page, TocNode } from '../types';
 import { parseBookPage, parseTocBranch, type ParsedTocNode } from '../shamela/parseBook';
@@ -47,6 +47,33 @@ export function guessRole(
 }
 
 /**
+ * The import's own wording for a build made without the proxy: shamela.ws
+ * cannot be read here, and a book is imported on a desktop and moved across.
+ * The advice belongs to the import alone; the HTTP client's message names
+ * only the host and why, since every other caller (a ḥadīth grading, a
+ * library source) had been told about importing books too (FOUND_ISSUES 147).
+ * Any other error is returned as it was.
+ */
+export function withImportAdvice(error: unknown): unknown {
+  if (!isProxyUnavailable(error)) return error;
+  return new Error(
+    'Shamela cannot be reached from this build: shamela.ws sends no CORS headers, so a ' +
+      'browser needs a proxy in front of it, and this build was made without one. Either ' +
+      'deploy proxy/worker.js and set the PROXY_URL repository variable, or import on a ' +
+      'desktop with "npm run dev" and move the book across with Library transfer.',
+  );
+}
+
+/** A GET to shamela.ws for the import, a build without the proxy refused in the import's words. */
+export async function getForImport(http: HttpClient, url: string, options?: HttpRequestOptions): Promise<HttpResponse> {
+  try {
+    return await http.get(url, options);
+  } catch (error) {
+    throw withImportAdvice(error);
+  }
+}
+
+/**
  * Step 2–3 of the add-book flow: fetch the landing page for metadata and the
  * TOC, plus page 1 for the page count.
  *
@@ -57,7 +84,7 @@ export async function fetchBookPreview(
   http: HttpClient,
   shamelaId: number,
 ): Promise<BookPreview> {
-  const landing = await http.get(bookUrl(shamelaId));
+  const landing = await getForImport(http, bookUrl(shamelaId));
   if (!landing.ok) {
     throw new Error(
       landing.status === 404
@@ -80,14 +107,14 @@ export async function fetchBookPreview(
   for (const branch of parsed.collapsedBranches) {
     const parent = toc.find((node) => node.key === branch.parentKey);
     if (!parent) continue;
-    const response = await http.get(tocChildrenUrl(shamelaId, branch.titleId));
+    const response = await getForImport(http, tocChildrenUrl(shamelaId, branch.titleId));
     if (!response.ok) continue;
     toc.push(...parseTocBranch(response.body, shamelaId, parent.key, parent.depth, toc.length));
     await delay(350);
   }
   toc.sort((a, b) => a.pageIndex - b.pageIndex || a.order - b.order);
 
-  const firstPage = await http.get(pageUrl(shamelaId, 1));
+  const firstPage = await getForImport(http, pageUrl(shamelaId, 1));
   const page = firstPage.ok ? parsePage(firstPage.body, shamelaId) : null;
 
   return {

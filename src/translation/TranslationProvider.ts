@@ -206,9 +206,19 @@ export interface TranslationProvider {
    */
   validateKey(key: string, models?: readonly string[]): Promise<KeyCheck>;
 
+  /**
+   * `onRequest` is called once for every HTTP request the translation sent
+   * that the service answered, with any status: each retry of a rate limit or
+   * an overload, the retry after a reply cut off at its token limit, each part
+   * of a split, and the Anthropic SDK's own retries. A request that never
+   * reached the service (no network) is not counted. The reader's session line
+   * counts requests with it (FOUND_ISSUES 100): counting one per translation
+   * left out every retry, and on Gemini's free tier requests are the budget.
+   */
   translate(
     request: TranslationRequest,
     key: string,
     onChunk?: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<TranslationResult>;
 }

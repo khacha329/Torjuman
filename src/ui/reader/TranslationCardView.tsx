@@ -20,7 +20,7 @@ import { useApp } from '../../app/AppContext';
 import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
-import { modelWordingLabel } from '../../retrieval/modelWording';
+import { copiedEnglish, modelWordingLabel } from '../../retrieval/modelWording';
 import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from '../../retrieval/hadithChoices';
 import { excerptText, hadithExcerptChosenBy, hadithExcerptLabel, shownExcerpt } from '../../retrieval/excerptUnits';
 import { shownVowels, vowellingLabel } from '../../translation/cardVowelling';
@@ -113,9 +113,16 @@ export function TranslationCardView({
   // out, open or closed (FOUND_ISSUES 128), as the panel's filter leaves it
   // out (`filterCards`). A part's verified excerpt, which the card shows
   // inline, is copied with its label, «Excerpt from …: …» (FOUND_ISSUES 138,
-  // the owner's decision 4), and found by the filter likewise.
+  // the owner's decision 4), and found by the filter likewise. The model's
+  // wording of a verse or ḥadīth is copied with a mark in text, the same words
+  // the card marks (`copiedEnglish`): it used to read on the clipboard as any
+  // other English (FOUND_ISSUES 134).
   const englishText = card.segments
-    .map((segment) => segment.english || excerptText(segment))
+    .map((segment) => {
+      if (!segment.english) return excerptText(segment);
+      const wording = wordingOf(segment);
+      return copiedEnglish(segment.english, wording.marks, wording.spans);
+    })
     .filter(Boolean)
     .join('\n\n');
 
@@ -208,9 +215,18 @@ export function TranslationCardView({
         <div className="rounded-md border border-rule bg-parchment p-3">
           <Spinner label="Translating…" />
           {streamingText && (
-            <pre className="mt-2 max-h-40 overflow-auto text-[11px] leading-snug whitespace-pre-wrap text-muted">
-              {streamingText.slice(-800)}
-            </pre>
+            <>
+              {/* The reply as it arrives, before verses and ḥadīth are found
+                  and verified: its English may hold the model's own wording
+                  of scripture, which nothing marks yet, so the preview says
+                  so (FOUND_ISSUES 134). */}
+              <p className="mt-2 text-[10px] text-muted italic">
+                The model's reply as it arrives, unchecked. Verses and ḥadīth are verified and marked when it is done.
+              </p>
+              <pre className="mt-1 max-h-40 overflow-auto text-[11px] leading-snug whitespace-pre-wrap text-muted">
+                {streamingText.slice(-800)}
+              </pre>
+            </>
           )}
         </div>
       )}
@@ -1123,9 +1139,11 @@ export interface WholeHadithOpen {
  * (`TranslationCardView` calls this when it is given none). The card popover
  * keeps it above its `AnchoredPanel` instead (CardPopover.tsx): opening the
  * whole ḥadīth makes the card longer, a popover that can no longer show half
- * of its content becomes the bottom sheet, and that change remounts the card
- * (FOUND_ISSUES 84), so state kept inside the card would be lost at the very
- * tap that set it, and the sheet would come up with the ḥadīth closed again.
+ * of its content becomes the bottom sheet, and until fix batch 4 that change
+ * remounted the card (FOUND_ISSUES 84), so state kept inside the card was
+ * lost at the very tap that set it, and the sheet came up with the ḥadīth
+ * closed again. The change keeps the card mounted now; the state stays above
+ * the panel all the same, so the toggle does not depend on it.
  */
 export function useWholeHadithOpen(): WholeHadithOpen {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
@@ -1254,15 +1272,21 @@ export function SegmentView({
           className="arabic mb-2 text-[17px] leading-loose"
           style={{
             ['--reader-line-height' as string]: '2.0',
-            // A vowelled segment is drawn in the reader's font, Amiri behind
-            // it: a verse's vowelling is the muṣḥaf's Uthmānī text (ٱ, small
-            // high letters, pause signs), which the system font stack drew as
-            // empty boxes (FOUND_ISSUES 38, fixed then for ArabicVerse only).
-            // Room above it too: the muṣḥaf's high pause signs reached up
-            // into the segment's label line in check U's 600×960 capture.
-            ...(vowelled ? { fontFamily: `'${fontFamily}', 'Amiri', serif`, paddingTop: '0.35em' } : {}),
+            // Every segment's Arabic is drawn in the reader's font, Amiri
+            // behind it, as the blocks, the Qurʾān sheet's verse and Reading
+            // mode's quick translations are. The `arabic` class sets no
+            // family, and the system font stack drew the muṣḥaf's Uthmānī
+            // marks (ٱ, small high letters, pause signs) as empty boxes
+            // (FOUND_ISSUES 38). Only a vowelled segment had the font, from
+            // vowelling on cards; the printed Arabic of every card was in
+            // the system stack (FOUND_ISSUES 161).
+            fontFamily: `'${fontFamily}', 'Amiri', serif`,
+            // Room above a vowelled segment: the muṣḥaf's high pause signs
+            // reached up into the segment's label line in check U's 600×960
+            // capture.
+            ...(vowelled ? { paddingTop: '0.35em' } : {}),
           }}
-          // Only when vowelled, so a card's markup is otherwise unchanged (check U).
+          // The attribute only when vowelled, so it marks the vowelled segments alone.
           {...(vowelled ? { 'data-vowelled': vowelled.source } : {})}
         >
           {vowelled ? vowelled.text : segment.arabic}

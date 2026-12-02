@@ -241,6 +241,8 @@ interface Active {
   waits: number[];
   warnings: string[];
   unexpected: number;
+  /** Requests the stub answered with a response (not a thrown fetch), by provider. */
+  answered: Record<'anthropic' | 'gemini', number>;
 }
 
 let active: Active | null = null;
@@ -332,6 +334,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const next = 'answer' in queued ? queued.answer(recorded) : queued;
   if ('throws' in next) throw new TypeError(next.throws);
+  if (url.startsWith(ANTHROPIC_ORIGIN)) scenario.answered.anthropic++;
+  else if (url.startsWith(GEMINI_ORIGIN)) scenario.answered.gemini++;
   return makeResponse(next);
 }) as typeof fetch;
 
@@ -426,6 +430,14 @@ const record: Entry[] = [];
 
 interface Context {
   progress: (partial: string) => void;
+  /**
+   * The translate call's `onRequest` (FOUND_ISSUES 100), by provider. A
+   * scenario that passes it has its count compared with the responses the
+   * stub gave each host: every answered request counted once, under its
+   * provider, and none that never reached a host. Asserted, not recorded, so
+   * the record is unchanged.
+   */
+  onRequest: (providerId: 'anthropic' | 'gemini') => void;
 }
 
 function containsFakeKey(text: string): boolean {
@@ -440,13 +452,32 @@ async function scenario(
   extra?: () => Record<string, unknown>,
 ): Promise<void> {
   const progress: string[] = [];
-  const scenarioState: Active = { id, queue: [...queue], requests: [], waits: [], warnings: [], unexpected: 0 };
+  const scenarioState: Active = {
+    id,
+    queue: [...queue],
+    requests: [],
+    waits: [],
+    warnings: [],
+    unexpected: 0,
+    answered: { anthropic: 0, gemini: 0 },
+  };
+  const counted = { anthropic: 0, gemini: 0 };
+  let counting = false;
   active = scenarioState;
   let outcome: Record<string, unknown>;
   let guard: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
-      run({ progress: (partial) => void progress.push(partial) }),
+      run({
+        progress: (partial) => void progress.push(partial),
+        // Read once by the call that passes it on: reading it is what marks
+        // the scenario as one whose count is compared, so a call that then
+        // counts nothing fails rather than passing unchecked.
+        get onRequest() {
+          counting = true;
+          return (providerId: 'anthropic' | 'gemini') => void counted[providerId]++;
+        },
+      }),
       new Promise((_, reject) => {
         guard = realSetTimeout(() => reject(new Error('Check Q: scenario did not finish in 20 s')), 20_000);
       }),
@@ -468,6 +499,14 @@ async function scenario(
     progress: { count: progress.length, last: progress.at(-1) ?? null },
     ...(extra ? extra() : {}),
   };
+  // A scenario whose call was given onRequest: its counts are the responses
+  // each host gave.
+  if (counting && (counted.anthropic !== scenarioState.answered.anthropic || counted.gemini !== scenarioState.answered.gemini)) {
+    harnessFail(
+      id,
+      `onRequest counted ${JSON.stringify(counted)}, the hosts answered ${JSON.stringify(scenarioState.answered)}`,
+    );
+  }
   if (scenarioState.warnings.length > 0) entry.warnings = scenarioState.warnings;
   if (scenarioState.queue.length > 0) entry.unusedResponses = scenarioState.queue.length;
   if (scenarioState.unexpected > 0) entry.unexpectedRequests = scenarioState.unexpected;
@@ -800,8 +839,10 @@ const gemini = registry.providerFor('gemini');
 
 const SONNET = models.CLAUDE_SONNET_5_5;
 const OPUS = models.CLAUDE_OPUS_5_5;
-const translateAnthropic = (request: TranslationRequest) => (context: Context) =>
-  anthropic.translate(request, ANTHROPIC_KEY, context.progress);
+const translateAnthropic = (request: TranslationRequest) => (context: Context) => {
+  const counted = context.onRequest;
+  return anthropic.translate(request, ANTHROPIC_KEY, context.progress, () => counted('anthropic'));
+};
 
 await scenario('anthropic.translate.tool-call', [emitTool(SONNET)], translateAnthropic(studyCircleRequest(SONNET)));
 await scenario('anthropic.translate.opus-effort', [emitTool(OPUS)], translateAnthropic(translationRequest({ model: OPUS })));
@@ -906,8 +947,10 @@ await scenario('anthropic.validateKey.529', times(3, () => anthropicError(529, R
 // --------------------------------------------------- Gemini: translate
 
 const GEMINI_MODEL = models.GEMINI_DEFAULT_MODEL;
-const translateGemini = (request: TranslationRequest) => (context: Context) =>
-  gemini.translate(request, GEMINI_KEY, context.progress);
+const translateGemini = (request: TranslationRequest) => (context: Context) => {
+  const counted = context.onRequest;
+  return gemini.translate(request, GEMINI_KEY, context.progress, () => counted('gemini'));
+};
 const geminiRequest = (overrides: Partial<TranslationRequest> = {}) =>
   translationRequest({ model: GEMINI_MODEL, ...overrides });
 
@@ -1097,6 +1140,23 @@ await scenario(
   [openBracket('RECITATION'), piecesOk(HALF), ...times(4, () => ({ ...geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED'), headers: { 'content-type': 'application/json', 'retry-after': '0' } }))],
   translateGemini(stopsRequest()),
 );
+// FOUND_ISSUES 101: the first half after a RECITATION split fails before any
+// whole segment came back. A rate limit is an error the fallback chain steps
+// over, so, as before 101, no text is put on it (the review of 101: text on
+// it would stop the chain asking the next model).
+await scenario(
+  'gemini.translate.recitation-then-first-half-429',
+  [openBracket('RECITATION'), ...times(4, () => ({ ...geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED'), headers: { 'content-type': 'application/json', 'retry-after': '0' } }))],
+  translateGemini(stopsRequest()),
+);
+// The same with an error the chain does not act on (a request refused as
+// invalid): the RECITATION reply's text stays on the error, so the failed
+// card shows it (FOUND_ISSUES 101).
+await scenario(
+  'gemini.translate.recitation-then-first-half-400',
+  [openBracket('RECITATION'), geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT')],
+  translateGemini(stopsRequest()),
+);
 
 // ------------------------------------------------- Gemini: validateKey
 
@@ -1134,7 +1194,6 @@ await scenario('gemini.validateKey.fetch-throws', [CONNECTION_FAILURE], validate
 // here as explain.*; the search half of those scenarios is sources.* now, and
 // the explanation half explain.*.
 
-const SHAMELA_MCP = 'https://mcp.shamela.ws/';
 const { ShamelaMcpSource } = await import('../src/retrieval/library/shamelaMcp');
 const { SEEDED_RESEARCH_PROFILES } = await import('../src/retrieval/library/researchProfiles');
 const { gatherSources } = await import('../src/retrieval/library/research');
@@ -1149,6 +1208,10 @@ const OWN_ONLY: ResearchProfile = { ...profileNamed('Ḥadīth commentary'), id:
 
 /** The HttpClient the app hands its online sources, minus the proxy: Q records what reaches the wire. */
 const directHttp = {
+  // HttpClient.head is the fast import's alone; no Sources call sends one.
+  head: async () => {
+    throw new Error('no HEAD in check Q');
+  },
   // turath.io's source reads with GET; Shamela's MCP server only POSTs.
   get: async (url: string, options: { headers?: Record<string, string> } = {}) => {
     const response = await fetch(url, { method: 'GET', headers: options.headers });
@@ -1333,11 +1396,15 @@ const geminiJsonReply = (json: string, usage = { promptTokenCount: 412, candidat
 await scenario(
   'sources.suggest-terms',
   [geminiJsonReply(JSON.stringify({ terms: ['المثال القصير', 'معنى المثال', 'المثال هو'] }))],
-  () => suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary') }),
+  (context) => {
+    const counted = context.onRequest;
+    return suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary'), onRequest: () => counted('gemini') });
+  },
 );
-await scenario('sources.suggest-terms.401', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], () =>
-  suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary') }),
-);
+await scenario('sources.suggest-terms.401', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], (context) => {
+  const counted = context.onRequest;
+  return suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary'), onRequest: () => counted('gemini') });
+});
 
 // "Translate" on one quote: the cut first (a stub here: a verse, then prose),
 // and only the prose sent, in one Gemini Flash-Lite request.
@@ -1349,7 +1416,10 @@ const cutWithVerse = async (arabic: string): Promise<PassagePieces> => ({
   ],
   prose: [{ slot: 1, text: arabic }],
 });
-const translateOne = () => translateQuote({ apiKey: GEMINI_KEY, arabic: 'وفيها معنى المثال القصير مشروحا بكلام مصنوع.', cut: cutWithVerse });
+const translateOne = (context: Context) => {
+  const counted = context.onRequest;
+  return translateQuote({ apiKey: GEMINI_KEY, arabic: 'وفيها معنى المثال القصير مشروحا بكلام مصنوع.', cut: cutWithVerse, onRequest: () => counted('gemini') });
+};
 await scenario('sources.translate-quote', [geminiJsonReply(JSON.stringify({ translations: ['And in it, the meaning of the short example, explained in made-up words.'] }), { promptTokenCount: 236, candidatesTokenCount: 27 })], translateOne);
 await scenario('sources.translate-quote.503', [geminiError(503, 'The model is overloaded.', 'UNAVAILABLE')], translateOne);
 {
@@ -1380,8 +1450,17 @@ const tool = (model: string, name: string, json: string, usage?: CannedUsage) =>
 const explainTool = (model = SONNET, json = EXPLANATION_JSON, usage?: CannedUsage) => tool(model, 'emit_explanation', json, usage);
 const explain =
   (options: { model?: string; quotes?: SourceQuote[] } = {}) =>
-  () =>
-    explainQuotes({ apiKey: ANTHROPIC_KEY, model: options.model ?? SONNET, selection: 'مثال قصير', quotes: options.quotes ?? QUOTES, profile: profileNamed('Ḥadīth commentary') });
+  (context: Context) => {
+    const counted = context.onRequest;
+    return explainQuotes({
+      apiKey: ANTHROPIC_KEY,
+      model: options.model ?? SONNET,
+      selection: 'مثال قصير',
+      quotes: options.quotes ?? QUOTES,
+      profile: profileNamed('Ḥadīth commentary'),
+      onRequest: () => counted('anthropic'),
+    });
+  };
 
 await scenario('explain.tool-call', [explainTool()], explain());
 await scenario('explain.opus', [explainTool(OPUS)], explain({ model: OPUS }));
@@ -1999,6 +2078,7 @@ const translateChain =
       keyFor: (id) => (keys.includes(id) ? (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY) : ''),
       crossProvider: cross,
       onChunk: context.progress,
+      onRequest: context.onRequest,
     });
 const allBusyGemini = () => times(4 * 3, gemini503);
 
@@ -2021,6 +2101,7 @@ await scenario('fallback.gemini.all-busy-then-haiku-without-lookup', [...allBusy
     keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
     crossProvider: true,
     onChunk: context.progress,
+    onRequest: context.onRequest,
   }),
 );
 // A fallback model that answers with an error of its own: the error names it.
@@ -2031,6 +2112,38 @@ await scenario(
 );
 // Not an overload: no fallback at all.
 await scenario('fallback.gemini.401-no-fallback', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], translateChain('gemini', FLASH_LITE_3_5));
+// FOUND_ISSUES 101: an overload of the first half after a RECITATION split.
+// No text is put on a busy model's error, so the fallback asks the next model,
+// as before 101 (the review of 101).
+await scenario(
+  'fallback.gemini.recitation-then-first-half-busy',
+  [openBracket('RECITATION'), ...times(3, gemini503), geminiOk()],
+  (context) =>
+    translateWithFallback({
+      request: translationRequest({ model: FLASH_LITE_3_5, targetText: STOPS_TARGET }),
+      providerId: 'gemini',
+      keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
+      crossProvider: true,
+      onChunk: context.progress,
+      onRequest: context.onRequest,
+    }),
+);
+// The review of 155: a RECITATION reply with no text, then the first half
+// busy. Nothing came back to keep, so the error carries neither raw text nor
+// usage, and the fallback asks the next model, as before 101 and 155.
+await scenario(
+  'fallback.gemini.empty-recitation-then-first-half-busy',
+  [geminiStream([{ text: '', finishReason: 'RECITATION', usage: { prompt: 320, candidates: 0 } }]), ...times(3, gemini503), geminiOk()],
+  (context) =>
+    translateWithFallback({
+      request: translationRequest({ model: FLASH_LITE_3_5, targetText: STOPS_TARGET }),
+      providerId: 'gemini',
+      keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
+      crossProvider: true,
+      onChunk: context.progress,
+      onRequest: context.onRequest,
+    }),
+);
 await scenario('fallback.gemini.retired-profile-model-no-fallback', [geminiRetired('gemini-2.5-flash')], translateChain('gemini', 'gemini-2.5-flash'));
 
 await scenario('fallback.anthropic.529-then-haiku', [...claude529(), emitTool(HAIKU)], translateChain('anthropic', SONNET));
@@ -2076,6 +2189,7 @@ await scenario('fallback.anthropic.research-then-529-no-fallback', researchThen5
     keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
     crossProvider: true,
     onChunk: context.progress,
+    onRequest: context.onRequest,
   }),
 );
 

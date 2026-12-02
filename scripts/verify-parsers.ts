@@ -1712,7 +1712,7 @@ check(
 check('it covers every āyah', englishBundle.ayat.length, 6236);
 expect(
   'and 2:255 reads correctly',
-  quranEnglish.at(quran.flatIndexOf(2, 255))?.startsWith('Allah! There is no deity save Him'),
+  quranEnglish.at(quran.flatIndexOf(2, 255))?.startsWith('Allah! There is no deity save Him') === true,
   '',
 );
 expect(
@@ -4340,7 +4340,7 @@ console.log('\n=== Taqrīb entries parse out of the body (Amendment 17 Part 3) =
   const graded = parseTaqribEntry('١٢٣- فلان بن فلان الكوفي ثقة حافظ من الثالثة مات سنة عشر');
   check('a qualified grading is read whole', graded?.profile.ibnHajar?.value, 'ثقة حافظ');
   check('  the ṭabaqa comes with it', graded?.profile.generation?.value, 'الثالثة');
-  expect('  and the death clause', graded?.profile.death?.value.startsWith('مات سنة'), '');
+  expect('  and the death clause', graded?.profile.death?.value.startsWith('مات سنة') === true, '');
   check('  with the nisba as the known-as', graded?.profile.knownAs?.value, 'الكوفي');
 
   const silent = parseTaqribEntry('١٢٤- فلان بن فلان');
@@ -4393,7 +4393,7 @@ console.log('\n=== Itqan shards convert, and merge with Taqrīb (Amendment 17 Pa
 
   // "-" means the file has no value. Printing it would claim the source
   // addressed the question and had nothing to say, which is a different claim.
-  check('  a "-" placeholder is absent, not a value', profile.laqab ?? profile.knownAs, null);
+  check('  a "-" placeholder is absent, not a value', profile.knownAs, null);
   check('  and so is a "-" death', profile.death, null);
 
   // The card's «حكم ابن حجر» row must be Ibn Ḥajar's, not an aggregate that
@@ -4989,7 +4989,9 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
   const env = { ALLOWED_ORIGINS: ALLOWED };
   const PROXY = 'https://hashiya-proxy.test.workers.dev';
 
-  let sent: { target: string; method: string; body: unknown; headers: Record<string, string> } | null = null;
+  // Declared through a cast: a plain `= null` lets TypeScript narrow it to
+  // null for good, since it cannot see the stubbed fetch below assign it.
+  let sent = null as { target: string; method: string; body: unknown; headers: Record<string, string> } | null;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (target: string, init: RequestInit) => {
     sent = {
@@ -5637,6 +5639,9 @@ console.log('\n=== Shared views ===');
   // -- the read-only adapter
 
   const shareStorage = new ShareStorageAdapter(bundle, ownStorage);
+  // The app holds it as a StorageAdapter, whose writes take arguments; the
+  // class's own signatures drop the ones it ignores.
+  const shareAsAdapter: import('../src/platform/storage/StorageAdapter').StorageAdapter = shareStorage;
 
   check('the shared book is readable', (await shareStorage.getBook(BOOK))?.title, 'شرح رياض الصالحين');
   check('an unrelated book is not', await shareStorage.getBook('shamela-1'), undefined);
@@ -5670,15 +5675,15 @@ console.log('\n=== Shared views ===');
 
   // The acceptance criterion, stated as a test: nothing a visitor does while
   // reading a shared chapter can write that chapter into their own library.
-  await shareStorage.putBook({} as never);
-  await shareStorage.putBlocks([] as never);
-  await shareStorage.putCard({} as never);
-  await shareStorage.putExplanationCard({} as never);
-  await shareStorage.putMarks([] as never);
-  await shareStorage.putEntities([] as never);
-  await shareStorage.putReadingPosition({} as never);
-  await shareStorage.putHadith({} as never);
-  await shareStorage.putNarratorProfiles([] as never);
+  await shareAsAdapter.putBook({} as never);
+  await shareAsAdapter.putBlocks([] as never);
+  await shareAsAdapter.putCard({} as never);
+  await shareAsAdapter.putExplanationCard({} as never);
+  await shareAsAdapter.putMarks([] as never);
+  await shareAsAdapter.putEntities([] as never);
+  await shareAsAdapter.putReadingPosition({} as never);
+  await shareAsAdapter.putHadith({} as never);
+  await shareAsAdapter.putNarratorProfiles([] as never);
   check('no write reaches the visitor’s own database', ownWrites, 0);
 
   let exportRefused = '';
@@ -5742,6 +5747,7 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
       keys: () => [...items.keys()],
       get: (key: string) => items.get(key) ?? null,
       set: (key: string, value: string) => void items.set(key, value),
+      remove: (key: string) => void items.delete(key),
       items,
     };
   }
@@ -5765,6 +5771,7 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
     'shamela-reader.onboarded': '1',
     'shamela-reader.catalogOffered': '1',
     'shamela-reader.anthropic-api-key': 'sk-ant-test',
+    'shamela-reader.reading-mode.book-1': 'reading',
     'someone-else.flag': 'x',
   });
 
@@ -5792,7 +5799,12 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
   expect('  and measures the unpacked size', summary.uncompressedBytes > withKeys.size, '');
 
   // Pass 2 replaces the tablet with an exact copy.
-  const targetLocal = makeLocal({ 'shamela-reader.gemini-api-key': 'only-here' });
+  // A book in Reading mode on this tablet that the sender had in Study,
+  // where Study is the entry's absence (FOUND_ISSUES 156).
+  const targetLocal = makeLocal({
+    'shamela-reader.gemini-api-key': 'only-here',
+    'shamela-reader.reading-mode.old-book': 'reading',
+  });
   await restoreDevice(withKeys, target.storage, { local: targetLocal });
   expect(
     'the receiving tablet becomes an exact copy',
@@ -5805,6 +5817,8 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
   check('  the API key comes across when asked for', targetLocal.items.get('shamela-reader.anthropic-api-key'), 'sk-ant-test');
   check('  a key only on this tablet is kept', targetLocal.items.get('shamela-reader.gemini-api-key'), 'only-here');
   check('  another app’s storage is not copied', targetLocal.items.has('someone-else.flag'), false);
+  check('  a book the sender read in Reading mode comes across in it', targetLocal.items.get('shamela-reader.reading-mode.book-1'), 'reading');
+  check('  a book in Reading mode only on this tablet goes back to Study', targetLocal.items.has('shamela-reader.reading-mode.old-book'), false);
 
   const keyless = makeLocal({});
   const fresh = makeDevice(11, { books: [], pages: [], blocks: [], qulEntries: [], narratorProfiles: [], glossary: [], cards: [] });
@@ -5920,7 +5934,7 @@ console.log('\n=== Moving a tablet through the proxy instead of a saved file ===
       },
       async get(key: string) {
         const found = store.get(key);
-        return found ? new Response(found.bytes).body : null;
+        return found ? new Response(found.bytes as Uint8Array<ArrayBuffer>).body : null;
       },
       async delete(key: string) {
         store.delete(key);
@@ -6066,7 +6080,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
   const stored = [0, 1, 2, 3].map((i) => ({
     id: `v:p1:${i}`,
     text: `الفقرة ${i} من الكتاب`,
-  })) as unknown as Parameters<typeof readSelection>[0];
+  })) as unknown as NonNullable<Parameters<typeof readSelection>[0]>;
 
   // Only the two endpoints are mounted, as when the blocks between them have
   // scrolled out of the virtualized range: 1 and 2 are not in the DOM at all.
@@ -7485,7 +7499,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     [woven[1].reference, woven[1].english, woven[1].partOf ?? null, woven[1].arabic === quran.textOf(2, 286)], ['2:286', 'English of 2:286', null, true]);
 
   // ---- 133: the model's English for scripture left in its prose is marked.
-  const { quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
+  const { copiedEnglish, quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
   const wovenProse = `${lead}(${A})${middle}`;
   const bracketed: Segment = { ...prose(wovenProse), english: 'A test commentary, He said: (Allah does not burden a soul beyond its capacity), and in it is a statement, then He said:' };
   const [markedProse] = await enrichSegments([bracketed, verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')], depsFor(text, placed));
@@ -7500,6 +7514,16 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('133: the same verse rendered without brackets: no span is guessed, the whole English is marked',
     [wholeMarked.modelWording?.map((m) => [m.kind, m.name, m.where, m.span ?? null]), modelWordingLabel(wholeMarked.modelWording ?? [])],
     [[['quran', '2:286', 'below', null]], "Dashed line: this English is the model's and may hold its own wording of 2:286; verified translation below."]);
+  // "Copy English" (FOUND_ISSUES 134): the clipboard keeps no italics and no
+  // dashed line, so the same words are marked in text.
+  check('134: Copy English marks a found rendering between asterisks, with the label after it',
+    copiedEnglish(bracketed.english, markedProse.modelWording ?? [], verseSpan ? [verseSpan] : []),
+    "A test commentary, He said: *(Allah does not burden a soul beyond its capacity)*, and in it is a statement, then He said:\n[Between asterisks: the model's wording of 2:286; verified translation below.]");
+  check('  and, where no span was found, says the whole English is the model’s',
+    copiedEnglish(unbracketed.english, (wholeMarked.modelWording ?? []).map(({ span: _span, ...mark }) => mark), []),
+    "A test commentary, He said that Allah does not burden a soul beyond its capacity, and in it is a statement.\n[This English is the model's and may hold its own wording of 2:286; verified translation below.]");
+  check('  and leaves an English with no marks as it is',
+    copiedEnglish('Plain English.', [], []), 'Plain English.');
   const [noVerse] = await enrichSegments([unbracketed], depsFor(text, placed, ['2:286']));
   check('  a woven verse that could not be fetched: marked, with no verified translation',
     noVerse.modelWording?.map((m) => [m.name, m.where]), [['2:286', 'none']]);
@@ -8227,6 +8251,10 @@ console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowe
     // source's own requests and its 429 handling run as in the app.
     const sent: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
     const replay = (answers: { status: number; body: string; headers?: Record<string, string> }[]) => ({
+      // HttpClient.head (the fast import's question to turath.io); MCP never sends one.
+      head: async () => {
+        throw new Error('no HEAD in this check');
+      },
       get: async () => { throw new Error('GET is not used'); },
       post: async (url: string, body: string, options: { headers?: Record<string, string> } = {}) => {
         sent.push({ url, body: JSON.parse(body) as Record<string, unknown>, headers: options.headers ?? {} });
@@ -9209,7 +9237,8 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
   }
 
   /** A Shamela stand-in: counts every request by page, and lets a test step in before it answers. */
-  function makeHttp(before?: (page: number, count: number) => Promise<{ status: number; headers?: Record<string, string> } | void> | void) {
+  type Override = { status: number; headers?: Record<string, string> };
+  function makeHttp(before?: (page: number, count: number) => Promise<Override | void> | Override | void) {
     const requests = new Map<number, number>();
     let total = 0;
     let inFlight = 0;
@@ -9293,7 +9322,7 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
     }
     const kept = new Set(storage.pages.keys());
     check('a write that fails (a full disk) fails the crawl with its error', [thrown, crawler.current!.status, crawler.isRunning], ['QuotaExceededError (simulated)', 'failed', false]);
-    check('  having stopped asking for pages: far fewer than the book were requested', http.total < PAGES, true, `(${http.total})`);
+    expect('  having stopped asking for pages: far fewer than the book were requested', http.total < PAGES, `(${http.total})`);
     const second = await crawler.start(BOOK_ID);
     const refetched = [...http.requests.entries()].filter(([, n]) => n > 1).map(([page]) => page);
     check('  resumed: complete, and only pages that never landed were fetched again', [second, storage.pages.size, refetched.length > 0 && refetched.every((page) => !kept.has(`${BOOK_ID}:p${page}`))], ['complete', PAGES, true]);
@@ -9494,7 +9523,7 @@ console.log('\n=== turath converter over the recorded 9260 file ===');
   if (existsSync(join(TURATH, 'page-1673-1179.json'))) {
     const recorded = JSON.parse(readFileSync(join(TURATH, 'page-1673-1179.json'), 'utf8'));
     const converted = turathPage(
-      { id: 'shamela-1673', structureProfile: 'hadith-commentary', volumeStarts: [] },
+      { id: 'shamela-1673', structureProfile: 'hadith-commentary' },
       1179,
       { text: recorded.text, vol: '2', page: 100 },
       new TocIndex([]),

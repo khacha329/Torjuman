@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { newId } from '../../lib/id';
 import { DEFAULT_PROFILE_ID } from '../../translation/profiles';
-import { providerFor, modelsFor } from '../../translation/providers/registry';
+import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
+import { OFFLINE_PROVIDER_ID, providerFor, modelsFor } from '../../translation/providers/registry';
 import type { TranslationProfile } from '../../types';
 import { Button, Field, inputClass, SettingsSection } from '../kit';
 
@@ -158,11 +159,24 @@ export function ProfileEditor() {
         {saved && <span className="text-xs text-muted">Saved.</span>}
       </div>
 
+      {/* An on-device profile (Experimental features on) is named as such:
+          `providerFor` and `modelsFor` fall back to the default cloud
+          provider for any id that is not a cloud one, so it read "runs on
+          Gemini — opus-mt-ar-en" (FOUND_ISSUES 141). */}
       <p className="mt-4 text-xs text-muted">
         This profile runs on{' '}
-        <strong>{providerFor(runningProfile.providerId).displayName}</strong> —{' '}
-        {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)
-          ?.label ?? runningProfile.model}
+        {runningProfile.providerId === OFFLINE_PROVIDER_ID ? (
+          <>
+            <strong>this device</strong> —{' '}
+            {OFFLINE_MODELS.find((m) => m.id === runningProfile.model)?.label ?? runningProfile.model}
+          </>
+        ) : (
+          <>
+            <strong>{providerFor(runningProfile.providerId).displayName}</strong> —{' '}
+            {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)
+              ?.label ?? runningProfile.model}
+          </>
+        )}
         {runningProfile !== activeProfile && ' (it is set to on-device, which is switched off)'}
         . Change that in the Translation section at the top of this page.
       </p>

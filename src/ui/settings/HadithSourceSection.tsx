@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { useKeyChanges } from '../../app/useKeyChanges';
 import { secrets } from '../../services/secrets';
-import { probeDorar } from '../../retrieval/dorar';
+import { DORAR_NEEDS_PROXY, probeDorar } from '../../retrieval/dorar';
+import { isProxyUnavailable } from '../../platform/http/HttpClient';
 import { HADITH_SOURCES } from '../../retrieval/HadithSource';
 import { Button, SettingsSection } from '../kit';
 
@@ -39,8 +40,12 @@ export function HadithSourceSection() {
         `HTTP ${result.status} · ${result.hits} record(s) parsed\n\n${result.body}`,
       );
     } catch (caught) {
+      // In a build without the proxy, the test's own reason, not the HTTP
+      // client's message (FOUND_ISSUES 147).
       setProbe(
-        `The request did not complete: ${caught instanceof Error ? caught.message : String(caught)}`,
+        isProxyUnavailable(caught)
+          ? DORAR_NEEDS_PROXY
+          : `The request did not complete: ${caught instanceof Error ? caught.message : String(caught)}`,
       );
     } finally {
       setBusy(false);
