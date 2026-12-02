@@ -16,7 +16,7 @@ import { isIncomplete } from '../../translation/coverage';
 import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
 import { useApp } from '../../app/AppContext';
-import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
+import { importedAttribution } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { modelWordingLabel } from '../../retrieval/modelWording';
@@ -835,7 +835,7 @@ function WholeHadith({
       showLabel="Show the full ḥadīth"
       hideLabel="Hide the full ḥadīth"
       heading={wholeHadithLabel(hadith)}
-      attribution={whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+      attribution={whole.source === 'hadith-json' ? importedAttribution(whole.fromDump) : whole.source}
       sentence={WHOLE_HADITH_FOUND_IN}
       english={whole.english}
       open={open}
@@ -1026,7 +1026,7 @@ function HadithChoices({
               <BidiText>{`${wholeHadithLabel(shown.name)}: ${hadithPickedLabel(pickedBy(picked))}`}</BidiText>
             </span>
             <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
-              {shown.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : shown.source}
+              {shown.source === 'hadith-json' ? importedAttribution(shown.fromDump) : shown.source}
             </span>
           </div>
           <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
@@ -1053,14 +1053,14 @@ function HadithChoices({
  * chose the sentences and wrote none of them. Nothing here is a control: the
  * toggle under the note is unchanged.
  */
-function HadithExcerptView({ label, english, model }: { label: string; english: string; model: string }) {
+function HadithExcerptView({ label, english, model, fromDump }: { label: string; english: string; model: string; fromDump?: true }) {
   return (
     <div className="mb-2" data-hadith-excerpt="">
       <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
         <span className="font-medium">
           <BidiText>{label}</BidiText>
         </span>
-        <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">{HADITH_JSON_ATTRIBUTION}</span>
+        <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">{importedAttribution(fromDump)}</span>
       </div>
       <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
         <BidiText>{english}</BidiText>
@@ -1187,7 +1187,7 @@ function SegmentView({
           {segment.reference && <span>{segment.reference}</span>}
           {segment.source && segment.source !== 'model' && (
             <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">
-              {segment.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : segment.source}
+              {segment.source === 'hadith-json' ? importedAttribution(segment.fromDump) : segment.source}
             </span>
           )}
         </div>
@@ -1209,6 +1209,7 @@ function SegmentView({
           label={excerpt.picked && picked !== undefined ? `${hadithExcerptLabel(excerpt.name)}: ${hadithPickedLabel(pickedBy(picked))}` : hadithExcerptLabel(excerpt.name)}
           english={excerpt.excerpt.english}
           model={excerpt.excerpt.model}
+          fromDump={excerpt.fromDump}
         />
       )}
 

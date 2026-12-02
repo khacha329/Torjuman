@@ -14,7 +14,17 @@ import { sunnahLimiter } from './sunnahLimits';
 import { hadithChoicesFor } from './hadithChoices';
 import { searchDorar, type DorarDiagnostics } from './dorar';
 import { narratorIn } from './narrator';
-import { composeEnglish, entryCitable, findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection, hadithNumberingOf } from './hadithJson';
+import {
+  composeEnglish,
+  findLocalHadith,
+  fromSunnahDump,
+  HADITH_JSON_ATTRIBUTION,
+  hadithCitation,
+  hadithJsonCollection,
+  hadithNumberingOf,
+  type HadithCitation,
+} from './hadithJson';
+import type { HadithJsonEntry } from '../types';
 import { loadHadithIndexes, searchHadithText, type IndexProgress } from './hadithTextIndex';
 import { numberHintFor, type NumberHint } from './hadithText';
 import { findShortQuote, shortQuoteIsPart, shortQuotePhrase, textMatchIsPart } from './hadithShortQuote';
@@ -193,12 +203,7 @@ export async function lookupHadith(
     ? await findLocalHadith(storage, query.reference, query.arabicText)
     : null;
   let local: LocalEnglish | null = byReference
-    ? {
-        english: byReference.english,
-        collection: byReference.collection,
-        citable: byReference.citable,
-        number: byReference.entry.number,
-      }
+    ? localEnglish(byReference.collection, byReference.entry, byReference.english)
     : null;
   let text: TextLookup | undefined;
   if (!local && query.reference) {
@@ -351,8 +356,27 @@ interface LocalEnglish {
   english: string;
   collection: string;
   citable: boolean;
-  /** The dataset's position: shown or linked only where `citable`. */
+  /** The dataset's position: never shown as a citation. */
   number: number;
+  /** `hadithCitation`: the number shown and linked; null when not `citable` (plan step 4). */
+  citation: HadithCitation | null;
+  /** From a file converted from sunnah.com's dump: its attribution, and its grade where it gives one. */
+  fromDump?: true;
+  sunnahGrade?: string;
+}
+
+/** The imported English of one entry, as the sheet and the device take it. */
+function localEnglish(collection: string, entry: HadithJsonEntry, english: string): LocalEnglish {
+  const citation = hadithCitation(collection, entry);
+  return {
+    english,
+    collection,
+    citable: citation !== null,
+    number: entry.number,
+    citation,
+    ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}),
+    ...(fromSunnahDump(entry) && entry.grade ? { sunnahGrade: entry.grade } : {}),
+  };
 }
 
 /**
@@ -414,12 +438,8 @@ export async function lookupByText(
     const partial = entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, arabicText);
     const choices = partial && !result.confident ? hadithChoicesFor(result, result.entries) : [];
     return {
-      local: {
-        english,
-        collection,
-        citable: entry !== undefined && entryCitable(collection, entry),
-        number: chosen.number,
-      },
+      // `entry` is set: `english` was read from it.
+      local: localEnglish(collection, entry!, english),
       text: {
         status: 'matched',
         collection,
@@ -472,12 +492,7 @@ async function shortFromSearch(
     if (english !== '') {
       return {
         found: {
-          local: {
-            english,
-            collection,
-            citable: entryCitable(collection, result.entry),
-            number: result.entry.number,
-          },
+          local: localEnglish(collection, result.entry, english),
           // Three to five words are a part of nearly every ḥadīth they are
           // found in; measured, because on device a part shows no English
           // (FOUND_ISSUES 115) and a matn can be that short.
@@ -534,19 +549,21 @@ function withLocalEnglish(
   return {
     reference: record?.reference ?? query.reference,
     collection: record?.collection ?? parsed?.collection ?? local.collection,
-    number: record?.number ?? parsed?.number ?? (local.citable ? String(local.number) : ''),
+    number: record?.number ?? parsed?.number ?? local.citation?.number ?? '',
     arabic: record?.arabic ?? '',
     english: local.english,
     grade: record?.grade ?? null,
     // No link built from a number that is only the dataset's own position: on
     // sunnah.com it would open a different ḥadīth (an entry `entryCitable`
     // refuses).
-    sourceUrl: local.citable
-      ? `https://sunnah.com/${local.collection}:${local.number}`
-      : (record?.sourceUrl ?? null),
+    // An introduction row, or a number of a form the app does not read, is
+    // named but has no page to link (`hadithCitation`).
+    sourceUrl: local.citation ? local.citation.url : (record?.sourceUrl ?? null),
     fetchedAt: record?.fetchedAt ?? Date.now(),
     sourceId: 'hadith-json',
     gradings: record?.gradings,
     narrator: record?.narrator,
+    ...(local.fromDump ? { fromDump: true as const } : {}),
+    ...(local.sunnahGrade ? { sunnahGrade: local.sunnahGrade } : {}),
   };
 }

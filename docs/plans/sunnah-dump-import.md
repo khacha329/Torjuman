@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–3 done; step 4 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–4 done; step 5 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -250,6 +250,35 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
 - **B:** the main chunk grows 3.0 KB (1,019,630 → 1,022,631 bytes, after the review's fixes), over the ±2 KB line. It is the numbering helpers, `chooseAmong` and the hint's landing; there is no new chunk.
 - **Checks:** V 1463/1463 (8 new); H 407/407 (25 new, «sunnah step 3»: a synthetic Muslim laid out as the converter writes it, with an introduction, chains, a paired row and a repeated number, so no cited number is its position); D and P identical to their records; L holds.
 
+#### Step 4's decisions (2026-12-02)
+
+- **How an entry is cited** (`hadithCitation`). The forms were checked on sunnah.com in the browser on 2026-12-02:
+  - «8 a» is cited «8a» and linked `muslim:8a`; the page is «Sahih Muslim 8a».
+  - «5208, 5209» is cited **«5208, 5209»** and linked `bukhari:5208`. That is how the page names and links it. **This departs from Design 4**, which had «5208» alone: a reader who cited 5209 should find it in the name.
+  - «Introduction 9» is named and **not linked**. The site addresses its introduction by narration count (`muslim/introduction/8` is «Introduction 9»), which the dump does not give.
+  - A number of a form `citedNumberKeys` does not read is printed as given and not linked. There are none in the 2026-06 dump. This settles step 3's open note.
+  - A hadith-json Riyāḍ or Forty entry is cited by its position, as before. `entryCitable` is now `hadithCitation(…) !== null`.
+- **Every printed number switched**, as step 3 listed them:
+  - the card's reference (`muslim:8a`), part names, `describeCandidate`, and `hadithChoiceFor`'s name;
+  - the sheet's `sourceUrl` and the device's names (`localEnglish` in HadithSource.ts).
+  - The sheet's record keeps the book's own number where the query had one (a parsed reference wins, as before), and the sheet shows neither that number nor the link today.
+- **`HadithChoice.at`** holds the position of a candidate whose name carries a number other than its position («Ṣaḥīḥ Muslim 8a» is one of several positions under 8). `choiceEntry` reads it, so the excerpt still finds its entry. `position` keeps its meaning: the shown position of an entry that is not citable.
+- **Attribution.** English from the dump is attributed «sunnah.com (data dump)» (`SUNNAH_DUMP_ATTRIBUTION`, `importedAttribution`). An optional `fromDump` on the segment, its `wholeHadith`, a choice, the sheet's record and the device's `VerifiedHadith` carries it.
+  - It is set where an entry's English is taken: `identified()` (every card path that shows imported English passes through it), `hadithChoiceFor`, and `localEnglish`. `fromSunnahDump(entry)` is `urn` present, which every dump entry has and no hadith-json entry does.
+  - It is an optional field on stored shapes, with no schema change (D identical). A card made before this, an older build, or a copy that drops unknown fields shows «via hadith-json».
+- **Grade** (Q5):
+  - The card's note gains «Grade (sunnah.com): Sahih.», added in `identified()`.
+  - The sheet shows the same line from `HadithRecord.sunnahGrade`. That is not `grade`, which holds dorar's grading when there is exactly one.
+  - Neither offered candidates nor the on-device cut show it.
+- **modelWording's `hadithName`** reads «muslim:8a», «…:5208, 5209» and «…:Introduction 9», and shows the number for a `fromDump` segment. The slug pattern is unchanged (`[a-z-]`), so a Forty reference still shows as it stands, as before.
+- **Left for step 6:** the Settings text (HadithJsonResources.tsx) that names the hadith-json attribution.
+- **Left for step 5:** `excerptKey`.
+- **B:** the main chunk grows 1.5 KB (1,022,631 → 1,024,155 bytes).
+- **Checks:**
+  - V 1472/1472 (9 new) and H 416/416 (9 new, «sunnah step 4», on step 3's synthetic Muslim, with a grade on «8 b»).
+  - D and P identical to their records; L holds.
+  - U: every DOM capture matches its record. The PNGs fail as always on this PC, which is the known renderer difference.
+
 ### 7. Settings
 
 Ḥadīth English lists each collection with its source and date: «sunnah.com dump, 2026-06-17» or «hadith-json». Past 30 days it says that sunnah.com's terms ask for a fresh copy monthly, and how to make one: download in the browser, run the converter on the PC, import here. Nothing is fetched. The tablet gets the files as it does today: file import, or the whole-tablet transfer.
@@ -265,7 +294,7 @@ None new. The converter is a script. The `num:` rows and `numbersCitable` stay i
 | 1 | The converter, and the measurement against hadith-json and the API (Design 1, 6). No app change. | `scripts/sunnah-dump-convert.mjs`, `scripts/sunnah-dump-text.mjs` (its text functions, shared with the measurement), `scripts/measure-sunnah-dump.ts` (`npm run measure:sunnah-dump`) |
 | 2 | The reader and import accept a dump file; `numbering` and `sourceUpdatedAt` on the resource; the `num:` rows (Design 2, 3's index); the newest import of a collection is used. | `retrieval/hadithJson.ts`, `retrieval/hadithJsonImport.ts`, `types/qul.ts`; `hadithResourceFor` at excerptUnits.ts, hadithShortQuote.ts, hadithTextIndex.ts and `ui/settings/HadithJsonResources.tsx` |
 | 3 | Cited numbers through `num:`; `numbersCitable(resource)` and, where the entry is in hand, `entryCitable` at 24 of the 28 sites (the rest stay on the registry, two of them until steps 4 and 5: step 3's decisions); 135's mapping kept for position imports (Design 3). | hadithJson.ts, enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, hadithText.ts |
-| 4 | Names, links, grades (Design 4). | hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, modelWording.ts, excerptUnits.ts (`choiceEntry`), the card's note |
+| 4 | Names, links, grades (Design 4). | hadithJson.ts, hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, TranslationCardView.tsx, modelWording.ts, excerptUnits.ts (`choiceEntry`, `shownExcerpt`), useTranslator.ts, segmentSelection.ts, types (entities, retrieval) |
 | 5 | Confirmations across a re-import; `urn`; `excerptKey` (Design 5); `hadithInPassage` and hadithJsonReport.ts through the numbering (step 3's decisions). | hadithJsonImport.ts, hadithChoices.ts, excerptUnits.ts, translationSteps.ts, hadithJsonReport.ts, idbWork.ts if a helper is needed |
 | 6 | Settings: source and age (Design 7). | `ui/settings/HadithJsonResources.tsx` |
 | 7 | The harness on converted files; before/after; README, DECISIONS, FOUND_ISSUES. | `scripts/repro.mjs`, docs |

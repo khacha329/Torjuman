@@ -6557,6 +6557,32 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('step 3: position numbering is the number itself, ±10', [POSITION_NUMBERING.positionsOf(8), POSITION_NUMBERING.positionsOf(0), POSITION_NUMBERING.landing(8)], [[8], [], { at: 8, from: -2, to: 18 }]);
   }
 
+  // Step 4: names, links and attribution (plan Design 4; forms checked on sunnah.com 2026-12-02).
+  {
+    const { hadithCitation, entryCitable, importedAttribution, sunnahGradeLine, fromSunnahDump } = await import('../src/retrieval/hadithJson');
+    const { choiceEntry } = await import('../src/retrieval/excerptUnits');
+    const cite = (slug: string, sunnahNumber?: string, number = 7) => hadithCitation(slug, { number, ...(sunnahNumber !== undefined ? { sunnahNumber } : {}) });
+    check('step 4: a lettered number is cited «8a» and linked muslim:8a', cite('muslim', '8 a'), { number: '8a', url: 'https://sunnah.com/muslim:8a' });
+    check('step 4: a paired row is cited «5208, 5209», linked by its first', cite('bukhari', '5208, 5209'), { number: '5208, 5209', url: 'https://sunnah.com/bukhari:5208' });
+    check('step 4: an introduction row is named and not linked (the site counts narrations there)', cite('muslim', 'Introduction 9'), { number: 'Introduction 9', url: null });
+    check('step 4: a number of a form not read is printed as given and not linked', cite('nasai', '12-13'), { number: '12-13', url: null });
+    check('step 4: a hadith-json Riyāḍ entry is cited by its position, as before; a hadith-json Bukhārī entry not at all',
+      [cite('riyadussalihin', undefined, 412), cite('bukhari', undefined, 412)], [{ number: '412', url: 'https://sunnah.com/riyadussalihin:412' }, null]);
+    check('step 4: entryCitable is hadithCitation’s answer', [entryCitable('muslim', { number: 1, sunnahNumber: '8 a' }), entryCitable('nasai', { number: 1 })], [true, false]);
+    check('step 4: English from the dump is attributed to it; hadith-json’s as before',
+      [importedAttribution(true), importedAttribution(undefined), fromSunnahDump({ urn: 5 }), fromSunnahDump({})],
+      ['sunnah.com (data dump)', 'sunnah.com (via hadith-json)', true, false]);
+    check('step 4: sunnah.com’s grade is attributed', sunnahGradeLine('Sahih'), 'Grade (sunnah.com): Sahih');
+    check('step 4: a candidate named «Ṣaḥīḥ Muslim 8a» is found by its `at`; the older forms as before',
+      [
+        choiceEntry({ name: 'Ṣaḥīḥ Muslim 8a', at: 29, source: 'hadith-json' }),
+        choiceEntry({ name: 'Riyāḍ aṣ-Ṣāliḥīn 580', source: 'hadith-json' }),
+        choiceEntry({ name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 740, source: 'hadith-json' }),
+        choiceEntry({ name: 'Ṣaḥīḥ Muslim 8a', source: 'hadith-json' }),
+      ],
+      [{ collection: 'muslim', number: 29 }, { collection: 'riyadussalihin', number: 580 }, { collection: 'bukhari', number: 740 }, null]);
+  }
+
   // End to end through lookupHadith, offline: the imported English comes back
   // under the book's own Arabic, attributed, and is NOT written to the cache.
   {

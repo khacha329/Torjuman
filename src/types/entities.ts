@@ -115,6 +115,20 @@ export interface HadithChoice {
   english: string;
   source: 'hadith-json' | 'sunnah.com';
   /**
+   * `source` 'hadith-json' from a file converted from sunnah.com's dump: the
+   * attribution says «sunnah.com (data dump)» (plan step 4). Absent for
+   * hadith-json's own files and on every choice made before it.
+   */
+  fromDump?: true;
+  /**
+   * The entry's position in that import, for a candidate named by sunnah.com's
+   * number («Ṣaḥīḥ Muslim 8a», plan step 4): never shown; it is how the
+   * excerpt finds the entry (`choiceEntry`), since «8a» is one of several
+   * positions under 8. `position` stays for what it was: the shown position of
+   * an entry whose number is not citable.
+   */
+  at?: number;
+  /**
    * The sentences of `english` that hold the quoted words, fetched when the
    * reader picks this candidate (FOUND_ISSUES 138). Still the dataset's
    * words: a model chose which of them, never wrote any.
@@ -193,12 +207,15 @@ export interface TranslatedSegment {
   source?:
     | 'quran.com'
     | 'sunnah.com'
-    // The user's imported hadith-json English; shown as "sunnah.com (via hadith-json)".
+    // The user's imported hadith-json English; shown as "sunnah.com (via
+    // hadith-json)", or "sunnah.com (data dump)" with `fromDump`.
     | 'hadith-json'
     | 'model'
     | 'offline'
     | 'takhrij-table'
     | 'dorar.net';
+  /** `source` 'hadith-json' from a file converted from sunnah.com's dump (plan step 4); see `HadithChoice.fromDump`. */
+  fromDump?: true;
   reference?: string; // "2:255" or "Riyad as-Salihin 1"
   note?: string; // e.g. "Poem summarized rather than translated"
   /**
@@ -242,7 +259,7 @@ export interface TranslatedSegment {
    * Never a model's. Absent when that ḥadīth has no English, and on every
    * card made before this (no toggle until it is retranslated).
    */
-  wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com' };
+  wholeHadith?: { english: string; source: 'hadith-json' | 'sunnah.com'; fromDump?: true };
   /**
    * Beside `wholeHadith`, and only there: the sentences of that English that
    * render the quoted words, shown inline under the part as «Excerpt from …»

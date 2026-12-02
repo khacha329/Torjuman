@@ -15,7 +15,7 @@ import {
 } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
 import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
-import { findLocalHadith } from '../../retrieval/hadithJson';
+import { findLocalHadith, fromSunnahDump } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { sunnahRecordAgrees, sunnahRefusedNote } from '../../retrieval/sunnah';
@@ -271,11 +271,12 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       // or a text match under QUOTED_IN_PART_BELOW of the matn). The cut
       // shows the English only under the whole ḥadīth (FOUND_ISSUES 115).
       const found = (
-        local: { english: string; collection: string; citable: boolean; number: number },
+        local: { english: string; collection: string; citable: boolean; citation: { number: string } | null; fromDump?: true },
         text: TextLookup,
       ) => ({
         english: local.english,
-        name: hadithNameForPart(local.collection, local.number, local.citable),
+        name: hadithNameForPart(local.collection, local.citation?.number, local.citable),
+        ...(local.fromDump ? { fromDump: true as const } : {}),
         entityIsPart: text.status === 'matched' && text.partial,
         // A text match the search could not stand behind (FOUND_ISSUES 125).
         ...(text.status === 'matched' && text.choices ? { choices: text.choices } : {}),
@@ -310,7 +311,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           if (byNumber) {
             const local = {
               english: byNumber.english,
-              name: hadithNameForPart(byNumber.collection, byNumber.entry.number, byNumber.citable),
+              name: hadithNameForPart(byNumber.collection, byNumber.citation?.number, byNumber.citable),
+              ...(fromSunnahDump(byNumber.entry) ? { fromDump: true as const } : {}),
               // Three words confirmed at their number are a part of that
               // ḥadīth. A longer matn confirmed by shingles is not measured
               // against the dataset's and counts as whole (FOUND_ISSUES 116).

@@ -276,12 +276,16 @@ export function hadithExcerptChosenBy(model: string): string {
 /**
  * The entry a candidate names, from its name and position as
  * `hadithChoiceFor` made them («Riyāḍ aṣ-Ṣāliḥīn 580»; «a ḥadīth of Ṣaḥīḥ
- * al-Bukhārī» at position N in the file). Null for a candidate from
- * sunnah.com (on device), which has no imported entry to cut.
+ * al-Bukhārī» at position N in the file; «Ṣaḥīḥ Muslim 8a» with its position
+ * in `at`, plan step 4). Null for a candidate from sunnah.com (on device),
+ * which has no imported entry to cut.
  */
-export function choiceEntry(choice: Pick<HadithChoice, 'name' | 'position' | 'source'>): { collection: string; number: number } | null {
+export function choiceEntry(choice: Pick<HadithChoice, 'name' | 'position' | 'source' | 'at'>): { collection: string; number: number } | null {
   if (choice.source !== 'hadith-json') return null;
   for (const collection of HADITH_JSON_COLLECTIONS) {
+    if (choice.at !== undefined && choice.name.startsWith(`${collection.displayName} `)) {
+      return { collection: collection.slug, number: choice.at };
+    }
     if (choice.position !== undefined && choice.name === `a ḥadīth of ${collection.displayName}`) {
       return { collection: collection.slug, number: choice.position };
     }
@@ -305,16 +309,18 @@ export async function readHadithEntry(storage: StorageAdapter, collection: strin
  * the English it was cut from, so a card edited elsewhere never shows words
  * that are not the published English.
  */
-export function shownExcerpt(segment: TranslatedSegment): { excerpt: HadithExcerpt; name: string; picked: boolean } | null {
+export function shownExcerpt(
+  segment: TranslatedSegment,
+): { excerpt: HadithExcerpt; name: string; picked: boolean; fromDump?: true } | null {
   if (segment.type !== 'hadith' || segment.english.trim() !== '' || segment.partOf === undefined) return null;
   const own = segment.hadithExcerpt;
   if (own && segment.wholeHadith && segment.wholeHadith.english.includes(own.english) && own.english !== '') {
-    return { excerpt: own, name: segment.partOf, picked: false };
+    return { excerpt: own, name: segment.partOf, picked: false, ...(segment.wholeHadith.fromDump ? { fromDump: true as const } : {}) };
   }
   const picked = segment.hadithPicked === undefined ? undefined : segment.hadithChoices?.[segment.hadithPicked];
   const theirs = picked?.excerpt;
   if (picked && theirs && theirs.english !== '' && picked.english.includes(theirs.english)) {
-    return { excerpt: theirs, name: picked.name, picked: true };
+    return { excerpt: theirs, name: picked.name, picked: true, ...(picked.fromDump ? { fromDump: true as const } : {}) };
   }
   return null;
 }

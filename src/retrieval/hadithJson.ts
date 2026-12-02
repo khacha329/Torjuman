@@ -405,12 +405,78 @@ export function numbersCitable(slug: string, resource?: Pick<QulResource, 'numbe
  * that do not, Q11), so it is asked of the entry rather than of its import.
  * An entry carries `sunnahNumber` only from such an import (`dumpFields`).
  */
-export function entryCitable(slug: string, entry: Pick<HadithJsonEntry, 'sunnahNumber'>): boolean {
-  return entry.sunnahNumber !== undefined || (hadithJsonCollection(slug)?.citableNumbers ?? false);
+export function entryCitable(slug: string, entry: Pick<HadithJsonEntry, 'number' | 'sunnahNumber'>): boolean {
+  return hadithCitation(slug, entry) !== null;
+}
+
+/** How an entry is cited: the number as printed, and its sunnah.com page where one can be built. */
+export interface HadithCitation {
+  /** «8a», «5208, 5209», «Introduction 9», «412». */
+  number: string;
+  url: string | null;
+}
+
+/**
+ * The citation of one entry (plan step 4), or null where its number may not
+ * be cited (`numbersCitable`). An entry of a sunnah.com import is cited as
+ * sunnah.com cites it, which was checked on the site on 2026-12-02:
+ * - «8 a» is «8a», at `muslim:8a` (the page is «Sahih Muslim 8a»);
+ * - «5208, 5209» is «5208, 5209», at `bukhari:5208`, as the page names and
+ *   links it. Not «5208» alone, as Design 4 had it: a reader who cited 5209
+ *   should see it in the name;
+ * - «Introduction 9» is named so and not linked: the site addresses its
+ *   introduction by narration count (`muslim/introduction/8` is «Introduction
+ *   9»), which the dump does not give;
+ * - a number of a form `citedNumberKeys` does not read is printed as given
+ *   and not linked (none in the 2026-06 dump).
+ * Any other citable entry (Riyāḍ, the Forty from hadith-json) is cited by its
+ * position, which is its number, as before.
+ */
+export function hadithCitation(slug: string, entry: Pick<HadithJsonEntry, 'number' | 'sunnahNumber'>): HadithCitation | null {
+  const given = entry.sunnahNumber;
+  if (given !== undefined) {
+    const intro = /^introduction\s+(\d+)$/i.exec(given);
+    if (intro) return { number: `Introduction ${Number(intro[1])}`, url: null };
+    const parts = given.split(',').map((part) => /^\s*(\d+)\s*([a-z]?)\s*$/i.exec(part));
+    if (parts.length > 0 && parts.every((part) => part !== null)) {
+      const cited = (parts as RegExpExecArray[]).map((part) => `${Number(part[1])}${part[2].toLowerCase()}`);
+      return { number: cited.join(', '), url: `https://sunnah.com/${slug}:${cited[0]}` };
+    }
+    return { number: given, url: null };
+  }
+  return hadithJsonCollection(slug)?.citableNumbers
+    ? { number: String(entry.number), url: `https://sunnah.com/${slug}:${entry.number}` }
+    : null;
+}
+
+/**
+ * Whether an entry came from a file converted from sunnah.com's dump: every
+ * such entry carries its `urn` (`dumpFieldsValid`), and no hadith-json entry
+ * does. Its English is then attributed to the dump, not to hadith-json.
+ */
+export function fromSunnahDump(entry: Pick<HadithJsonEntry, 'urn'>): boolean {
+  return entry.urn !== undefined;
 }
 
 /** The attribution shown under the English. */
 export const HADITH_JSON_ATTRIBUTION = 'sunnah.com (via hadith-json)';
+
+/** The attribution for English from a file converted from sunnah.com's dump (plan step 4). */
+export const SUNNAH_DUMP_ATTRIBUTION = 'sunnah.com (data dump)';
+
+/** The attribution of imported English: the dump's or hadith-json's. */
+export function importedAttribution(fromDump: boolean | undefined): string {
+  return fromDump ? SUNNAH_DUMP_ATTRIBUTION : HADITH_JSON_ATTRIBUTION;
+}
+
+/**
+ * sunnah.com's grade of an entry of its dump, as the card's note and the
+ * sheet give it: attributed, beside dorar's gradings, never judged by the
+ * app (owner's answer to Q5).
+ */
+export function sunnahGradeLine(grade: string): string {
+  return `Grade (sunnah.com): ${grade}`;
+}
 
 // ------------------------------------------------------------------ reading
 
@@ -1085,6 +1151,8 @@ export interface LocalHadith extends HadithMatch {
    * or the model said it was.
    */
   citable: boolean;
+  /** `hadithCitation`: the number to print and link; null when not `citable`. */
+  citation: HadithCitation | null;
   resource: QulResource;
   english: string;
 }
@@ -1129,5 +1197,6 @@ export async function findLocalHadith(
   if (!match) return null;
   const english = composeEnglish(match.entry);
   if (english === '') return null;
-  return { ...match, collection: slug, citable: entryCitable(slug, match.entry), resource, english };
+  const citation = hadithCitation(slug, match.entry);
+  return { ...match, collection: slug, citable: citation !== null, citation, resource, english };
 }

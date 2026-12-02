@@ -1,6 +1,6 @@
 import type { HadithChoice, HadithConfirmation, HadithJsonEntry, TranslatedSegment } from '../types';
 import { letterFold } from '../lib/arabic';
-import { BOOK_NUMBER, composeEnglish, entryCitable, hadithJsonCollection, numbersCitable } from './hadithJson';
+import { BOOK_NUMBER, composeEnglish, fromSunnahDump, hadithCitation, hadithJsonCollection, numbersCitable } from './hadithJson';
 import { stripApparatus } from './sharh';
 import { foldForMatch, type TextCandidate, type TextMatchResult } from './hadithText';
 
@@ -127,10 +127,13 @@ export function hadithChoiceFor(
 ): HadithChoice | null {
   const english = composeEnglish(entry);
   if (english.trim() === '') return null;
-  const citable = entryCitable(collection, entry);
+  // Named as the entry is cited (`hadithCitation`, plan step 4): «Ṣaḥīḥ
+  // Muslim 8a» carries its position in `at`, for the excerpt to find it.
+  const citation = hadithCitation(collection, entry);
   return {
-    name: hadithNameForPart(collection, entry.number, citable),
-    ...(citable ? {} : { position: entry.number }),
+    name: hadithNameForPart(collection, citation?.number, citation !== null),
+    ...(citation ? (citation.number !== String(entry.number) ? { at: entry.number } : {}) : { position: entry.number }),
+    ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}),
     words: choiceWords(entry.arabic, matchEnd),
     english,
     source: 'hadith-json',

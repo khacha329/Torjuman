@@ -18,7 +18,9 @@ import {
   agreement,
   BOOK_NUMBER,
   composeEnglish,
-  entryCitable,
+  fromSunnahDump,
+  hadithCitation,
+  sunnahGradeLine,
   findLocalHadith,
   HADITH_JSON_COLLECTIONS,
   hadithJsonCollection,
@@ -681,9 +683,25 @@ export async function enrichSegments(
 /** The ḥadīth each segment was identified as, set where the card path stands behind a match. */
 const identifiedAs = new WeakMap<TranslatedSegment, { collection: string; entry: HadithJsonEntry }>();
 
+/**
+ * Mark a segment as identified as `entry`. An entry of a file converted from
+ * sunnah.com's dump also gives the segment its attribution (`fromDump`, on
+ * the English it shows and on the whole ḥadīth behind a part's toggle) and
+ * sunnah.com's grade in the note (plan step 4). Every card path that shows
+ * imported English passes through here.
+ */
 function identified(segment: TranslatedSegment, collection: string, entry: HadithJsonEntry): TranslatedSegment {
-  identifiedAs.set(segment, { collection, entry });
-  return segment;
+  let out = segment;
+  if (fromSunnahDump(entry)) {
+    out = {
+      ...segment,
+      ...(segment.source === 'hadith-json' ? { fromDump: true as const } : {}),
+      ...(segment.wholeHadith?.source === 'hadith-json' ? { wholeHadith: { ...segment.wholeHadith, fromDump: true as const } } : {}),
+      note: joinNotes(segment.note, entry.grade ? `${sunnahGradeLine(entry.grade)}.` : undefined),
+    };
+  }
+  identifiedAs.set(out, { collection, entry });
+  return out;
 }
 
 /**
@@ -776,8 +794,9 @@ async function identifyFromContext(
     if (english === '') continue;
 
     const collection = hadithJsonCollection(place.collection);
-    const citable = entryCitable(place.collection, place.entry);
-    const name = hadithNameForPart(place.collection, place.entry.number, citable);
+    const citation = hadithCitation(place.collection, place.entry);
+    const citable = citation !== null;
+    const name = hadithNameForPart(place.collection, citation?.number, citable);
     // Labelled as the text and short-quotation paths label a match (review of
     // 9ef2b04): the number where it is citable; the model's citation only
     // where it names this collection within NEIGHBOUR_WINDOW of the entry,
@@ -793,7 +812,7 @@ async function identifyFromContext(
       (ref) => ref.collection === place.collection && nearCited(numbering, Number(ref.number), place.entry.number),
     );
     const reference = citable
-      ? `${place.collection}:${place.entry.number}`
+      ? `${place.collection}:${citation.number}`
       : citedNear
         ? input.reference
         : (collection?.displayName ?? place.collection);
@@ -1181,7 +1200,7 @@ async function enrichHadith(
       // (`entryCitable`: Riyāḍ, the Forty, or an entry of a sunnah.com
       // import); elsewhere the dataset's position is not (or not proven to
       // be) the standard number.
-      const reference = local.citable ? `${local.collection}:${local.entry.number}` : segment.reference;
+      const reference = local.citation ? `${local.collection}:${local.citation.number}` : segment.reference;
       // Three words confirmed at the cited number (`shortQuoteHolds`) are a
       // part of that ḥadīth like any other short quotation, so no English
       // (FOUND_ISSUES 115). A longer quotation confirmed by shingles is not
@@ -1204,7 +1223,7 @@ async function enrichHadith(
             segment,
             reference,
             [segment.note],
-            hadithNameForPart(local.collection, local.entry.number, local.citable),
+            hadithNameForPart(local.collection, local.citation?.number, local.citable),
             local.english,
           ),
           local.collection,
@@ -1330,11 +1349,12 @@ function priorityOrder(scope: string | null | undefined, imported: ReadonlySet<s
   return out;
 }
 
-/** A candidate as a person would name it: the number only where its entry's number is citable (`entryCitable`). */
-function describeCandidate(slug: string, number: number, entry: HadithJsonEntry | undefined): string {
+/** A candidate as a person would name it: with its number only where the entry's number is citable (`hadithCitation`). */
+function describeCandidate(slug: string, entry: HadithJsonEntry | undefined): string {
   const collection = hadithJsonCollection(slug);
   if (!collection) return slug;
-  return entry && entryCitable(slug, entry) ? `${collection.displayName} ${number}` : collection.displayName;
+  const citation = entry ? hadithCitation(slug, entry) : null;
+  return citation ? `${collection.displayName} ${citation.number}` : collection.displayName;
 }
 
 /**
@@ -1417,7 +1437,7 @@ async function enrichHadithByText(
 
     if (result.ambiguous) {
       const named = result.contenders.map((candidate) =>
-        describeCandidate(candidate.collection, candidate.number, result.entries.get(`${candidate.collection}:${candidate.number}`)),
+        describeCandidate(candidate.collection, result.entries.get(`${candidate.collection}:${candidate.number}`)),
       );
       recordRetrieval({
         kind: 'hadith',
@@ -1469,7 +1489,8 @@ async function enrichHadithByText(
     }
 
     const collection = hadithJsonCollection(chosen.collection);
-    const citable = entry !== undefined && entryCitable(chosen.collection, entry);
+    const citation = entry ? hadithCitation(chosen.collection, entry) : null;
+    const citable = citation !== null;
     // The whole family, repetitions included: Bukhārī repeats a ḥadīth under
     // many numbers, and a citation of any of them is a citation of this one
     // (review of 07b207b).
@@ -1477,7 +1498,7 @@ async function enrichHadithByText(
     const notes: (string | undefined)[] = [segment.note];
     let reference: string | undefined;
     if (citable) {
-      reference = `${chosen.collection}:${chosen.number}`;
+      reference = `${chosen.collection}:${citation.number}`;
     } else if (
       segment.reference &&
       references.some((ref) =>
@@ -1558,7 +1579,7 @@ async function enrichHadithByText(
     if (choices) return uncertainPartOfHadith(segment, [segment.note], choices);
     if (part && entry) {
       return identified(
-        partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, chosen.number, citable), english),
+        partOfHadith(segment, reference, notes, hadithNameForPart(chosen.collection, citation?.number, citable), english),
         chosen.collection,
         entry,
       );
@@ -1658,10 +1679,11 @@ async function enrichHadithByShortQuote(
     // where it is citable; the model's citation where a member of the family
     // lies within NEIGHBOUR_WINDOW of it; otherwise the collection's name.
     const notes: (string | undefined)[] = [segment.note];
-    const citable = entryCitable(ref.collection, result.entry);
+    const citation = hadithCitation(ref.collection, result.entry);
+    const citable = citation !== null;
     let reference: string | undefined;
     if (citable) {
-      reference = `${ref.collection}:${result.entry.number}`;
+      reference = `${ref.collection}:${citation.number}`;
     } else if (segment.reference && result.family.some((n) => nearCited(numbering, cited, n))) {
       reference = segment.reference;
     } else {
@@ -1721,7 +1743,7 @@ async function enrichHadithByShortQuote(
         ? uncertainPartOfHadith(segment, [segment.note], [shortChoice])
         : identified(
             part
-              ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, result.entry.number, citable), english)
+              ? partOfHadith(segment, reference, notes, hadithNameForPart(ref.collection, citation?.number, citable), english)
               : { ...segment, english, source: 'hadith-json', reference, note: joinNotes(...notes) },
             ref.collection,
             result.entry,

@@ -6,7 +6,7 @@ import { secrets } from '../../services/secrets';
 import { useOnline } from '../../app/useOnline';
 import { BidiText } from '../../components/BidiText';
 import { lookupHadith, type TextLookup } from '../../retrieval/HadithSource';
-import { HADITH_JSON_ATTRIBUTION, hadithJsonCollection } from '../../retrieval/hadithJson';
+import { hadithJsonCollection, importedAttribution, sunnahGradeLine } from '../../retrieval/hadithJson';
 import type { IndexProgress } from '../../retrieval/hadithTextIndex';
 import { hadithScopeFor } from './hadithScope';
 import { HADITH_QUOTED_IN_PART } from '../../retrieval/enrich';
@@ -309,7 +309,7 @@ export function HadithSheet({
             <BidiText>{record.english}</BidiText>
           </p>
           <p className="mt-2 text-[10px] text-muted">
-            {record.sourceId === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : 'sunnah.com'}
+            {record.sourceId === 'hadith-json' ? importedAttribution(record.fromDump) : 'sunnah.com'}
             {text?.status === 'matched' && (
               <>
                 {' · '}
@@ -318,6 +318,9 @@ export function HadithSheet({
               </>
             )}
           </p>
+          {/* sunnah.com's own grade, from its dump: attributed, beside dorar's
+              gradings above, never judged by the app (plan step 4, Q5). */}
+          {record.sunnahGrade && <p className="mt-1 text-[10px] text-muted">{sunnahGradeLine(record.sunnahGrade)}</p>}
           {text?.status === 'matched' && (text.partial || text.repetitions > 0) && (
             <p className="mt-1 text-[10px] text-muted">
               {text.partial && `${HADITH_QUOTED_IN_PART} `}
