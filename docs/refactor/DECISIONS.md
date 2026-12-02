@@ -1389,3 +1389,89 @@ can be reversed in its own change. D-numbers are the plan's.
   through the real reader (only the prose sent, the verse from the muṣḥaf,
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
+
+## Questions from fix batch 4, 2026-12-02
+
+Four choices this batch made or left that you may want otherwise. Numbers
+are `FOUND_ISSUES.md` section numbers.
+
+- **156, second half: a deleted book's reading mode.** The restore half of
+  156 is fixed (a whole-tablet restore replaces this tablet's reading modes
+  with the sender's). The other half, that deleting a book leaves its
+  `shamela-reader.reading-mode.<bookId>` entry so the book imported again
+  under the same id opens in Reading mode, is left for you, because the
+  Library already does the opposite on purpose for the book's place:
+  `BookPlacement` outlives `deleteBook` so that a book deleted and imported
+  afresh comes back pinned, in its folder and in its place (types/library.ts,
+  check L's "deleted and imported again keeping its place").
+  - (a) **Keep it, as the placement is kept** (recommended). Deleting and
+    importing a book again is how a book is refreshed; it then opens as it
+    was read. The entry is a few bytes. Nothing to build; FOUND_ISSUES 156
+    is closed as decided.
+  - (b) Forget it on delete. Both delete sites (LibraryScreen, Reference
+    works) remove the entry, so a book imported again opens in Study, like
+    any new book. Small: a helper beside `READING_MODE_PREFIX` in
+    lib/localKeys.ts, called at the two sites, and a check in V.
+- **104. Check U's PNG lines for the sections it now captures whole.** U
+  now lets a Settings section, or a whole tab panel, that is taller than
+  Settings' scrolling area spill onto the page for its screenshot, so the
+  PNG shows all of it instead of stopping at the area's bottom edge
+  (FOUND_ISSUES 104). On this PC that changes 18 PNGs and nothing else
+  (all 193 `.html` and the other 175 PNGs byte-identical between a dump of
+  main and one of the branch, both made here): at 960x600
+  settings--api-keys, settings--glossary--open, settings--glossary--search,
+  settings--hadith-source, settings--reading, settings--translation-profiles,
+  settings--translation-profiles--claude, settings--what-works-offline; and
+  settings-proxy-tab-about, -data, -library, -reading and -translation at
+  both sizes. Six of them have a line in `docs/refactor/phase2/markup.sha256`
+  (960x600 settings--api-keys, settings--hadith-source, settings--reading,
+  settings--translation-profiles, settings--translation-profiles--claude and
+  settings--what-works-offline; at 600x960 those six fit and do not change);
+  the twelve others have none (left out by earlier lanes). The record's PNG lines were
+  written in the Linux container and none of these matched on this PC before
+  the change either (item 98), so a hash written here would be this PC's
+  renderer, not the record's. The manifest was therefore **not** edited.
+  Options:
+  1. A container `--write-manifest` (with item 98's list), then keep only
+     the PNG lines this change moves, checking the others are unchanged
+     there too.
+  2. Write this PC's hashes for those six lines now, knowing they fail in
+     the container as all PNG lines fail here.
+  *Recommended*: 1. Which captures change in the container may differ at
+  the margin: the rule is "taller than the scrolling area's visible height",
+  and with Linux's font metrics a section within a few pixels of it (600x960
+  settings--translation-profiles: 853 CSS px against about 856) may land on
+  the other side.
+- **100. The session line says "requests", not "translations".** Since the
+  fix, the line counts every HTTP request a translation sent (each retry, each
+  model the fallback asked), so one translation can be four or thirteen
+  requests, and "4 translations" for one would be wrong. The options:
+  1. **"N requests"** for the total, as now. *Recommended*: it is what the
+     number is, and D11 already counted a vowelling as one. An on-device
+     translation, which sends no request, still adds one to the total.
+  2. Keep "N translations" as a count of translations (one per card, quick
+     row or vowelling, as before), and count requests only in the
+     per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
+     instead of one, and a failed translation would have to decide which it
+     adds to.
+- **101. Should a busy or rate-limited half keep the earlier text?** Since
+  the fix, a part after a RECITATION split that fails before any whole
+  segment came back keeps the earlier replies' text on its error, but only
+  when the error is not one the fallback chain acts on (busy, not offered
+  to the key, rate-limited, refused key). The chain reads any text on an
+  error as output it must not throw away (`providers/fallback.ts`), so with
+  the text there a busy first half ended in a failed card showing `[ {`,
+  where before another model translated the passage; the review of 101
+  narrowed the fix so that never happens. The text of a busy or
+  rate-limited half is therefore still dropped, as before. One effect that
+  stays: a failed Gemini card that now keeps such text (after a 400, say) is
+  kept when the passage is translated again by a new selection or Translate
+  all, as any failed card with raw text is (`dropSuperseded`); Retry or
+  Retranslate on the card itself still replaces it. The options:
+  1. **As now** (recommended for now): nothing the chain does changes; a
+     failed half keeps its text only where the card fails anyway.
+  2. **Only paid text stops the chain**: a free provider's (Gemini's) text
+     and usage ride on every such error and are dropped when another model
+     answers, so the card keeps the text when no model answers. A rule in
+     `fallback.ts` by `isFree`: a change to the chain you set, for a
+     fragment rarely worth reading, so it is yours to ask for.

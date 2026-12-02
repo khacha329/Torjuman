@@ -6,13 +6,18 @@
 // model's storage line, and the model's file list (on screen and in This
 // build's copied report). The gigabyte step came with them (the owner's
 // choice, 2026-11-26): a tablet's free space, in the space message, would
-// otherwise read like "52345.6 MB". QUL resources and Ḥadīth English still
-// write theirs in two-decimal megabytes (FOUND_ISSUES 106).
-
+// otherwise read like "52345.6 MB". QUL resources and Ḥadīth English, which
+// wrote theirs in two-decimal megabytes, use it since FOUND_ISSUES 106.
+//
+// Each unit is chosen after rounding, not before: chosen from the raw count,
+// 1023.5 KB and up read "1024 KB" and 1023.95 MB and up "1024.0 MB" until
+// the next unit began (FOUND_ISSUES 106, measured).
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const kilobytes = (bytes / 1024).toFixed(0);
+  if (Number(kilobytes) < 1024) return `${kilobytes} KB`;
+  const megabytes = (bytes / (1024 * 1024)).toFixed(1);
+  if (Number(megabytes) < 1024) return `${megabytes} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 

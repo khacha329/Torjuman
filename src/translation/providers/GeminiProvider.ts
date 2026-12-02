@@ -10,6 +10,7 @@ import type { TranslatedSegment, TranslationErrorKind, TranslationUsage } from '
 import {
   GEMINI_BASE,
   GEMINI_DEFAULT_MODEL,
+  GEMINI_MAX_RETRIES,
   GEMINI_MODELS,
   MAX_TOKENS_CEILING,
   maxTokensFor,
@@ -50,8 +51,6 @@ import {
 //     more reliable of the two mechanisms, and the JSON discipline on the
 //     Anthropic side comes from the prompt only because that path also has to
 //     survive the web-search tool being switched on.
-
-const MAX_RETRIES = 3;
 
 /** The longest `retry-after` a 429 retry waits for (the owner's 60 s, DECISIONS, lane B2). */
 const MAX_RETRY_AFTER_SECONDS = 60;
@@ -186,6 +185,7 @@ export class GeminiProvider implements TranslationProvider {
     request: TranslationRequest,
     key: string,
     onChunk?: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<TranslationResult> {
     const text = request.targetText;
     const usage: TranslationUsage = {
@@ -211,6 +211,27 @@ export class GeminiProvider implements TranslationProvider {
       incomplete: { stopReason, message, untranslatedFrom },
     });
 
+    // An error thrown after any reply came back carries the tokens those
+    // replies used, as a Claude failure carries what it billed (FOUND_ISSUES
+    // 64): the failed card and the session totals then count them. Gemini's
+    // failures had none, so a reply cut off at its limit twice added nothing
+    // to "This session" (FOUND_ISSUES 155). Free tier: no cost, only usage.
+    //
+    // Only an error that keeps text of the replies (raw) carries their usage.
+    // Usage on an error means "something was paid for here" to the rest of the
+    // app: the fallback neither starts on such an error nor steps over it
+    // (providers/fallback.ts), and a later translation of the passage keeps a
+    // failed card that has it (`dropSuperseded`). An error with raw text was
+    // already treated so; one without (a blocked prompt, a RECITATION reply
+    // with no text and then a busy half) was not, and usage alone must not
+    // change that: the review of 155 found it stopped the fallback where
+    // nothing was paid and nothing is shown. Such an error's requests are
+    // still counted (FOUND_ISSUES 100); its few tokens are not.
+    const withSpent = (error: TranslationError): TranslationError =>
+      error.usage || !error.raw || usage.inputTokens + usage.outputTokens + usage.cacheReadTokens === 0
+        ? error
+        : error.with({ usage: { ...usage } });
+
     while (queue.length > 0) {
       const part = queue.shift()!;
       const partRequest = partRequestFor(request, part);
@@ -219,8 +240,12 @@ export class GeminiProvider implements TranslationProvider {
 
       let reply: GeminiReply;
       try {
-        reply = await this.stream(partRequest, units, key, (streamed) =>
-          onChunk?.(earlier ? `${earlier}\n${streamed}` : streamed),
+        reply = await this.stream(
+          partRequest,
+          units,
+          key,
+          (streamed) => onChunk?.(earlier ? `${earlier}\n${streamed}` : streamed),
+          onRequest,
         );
       } catch (caught) {
         // A connection dropped mid-reply still delivered whatever came before
@@ -232,13 +257,34 @@ export class GeminiProvider implements TranslationProvider {
           if (segments.length > 0) {
             return partial('none', caught.message, resumeOffset(text, part, read));
           }
-          throw caught;
+          // Every part's text so far, not only this one's (FOUND_ISSUES 101).
+          throw withSpent(caught.with({ raw: raws.join('\n') }));
         }
         // A later part that fails (a rate limit after the split, say) costs
         // the parts before it nothing. No stop reason: no reply ended, so the
         // card must not say "the stream ended without one".
         if (segments.length > 0 && caught instanceof TranslationError) {
           return partial(caught.stopReason, caught.message, part.start);
+        }
+        // A part after a RECITATION split that fails before any whole
+        // segment came back: the replies before it are still on the error,
+        // as raw, so the failed card shows them. They were dropped until
+        // FOUND_ISSUES 101.
+        //
+        // Not on an error the fallback chain acts on: a busy model, one not
+        // offered to the key, a rate limit, a refused key. The chain reads
+        // any text on an error as output it must not throw away
+        // (providers/fallback.ts), so with it a busy first half no longer
+        // let another model answer the whole passage, and a later model in
+        // the chain was no longer stepped over: a failed card where there
+        // used to be a translation (found in fix batch 4's review of 101).
+        // Those errors go on as they did before 101; whether a free reply's
+        // text should ride along without stopping the chain is the owner's
+        // question (DECISIONS, "Questions from fix batch 4").
+        if (raws.length > 0 && caught instanceof TranslationError && !actsOnChain(caught)) {
+          throw withSpent(
+            caught.with({ raw: [...raws, caught.raw ?? ''].filter((text) => text !== '').join('\n') || null }),
+          );
         }
         throw caught;
       }
@@ -254,7 +300,7 @@ export class GeminiProvider implements TranslationProvider {
       if (reply.blockReason) {
         const message = `Gemini declined to translate this passage (${reply.blockReason}).`;
         if (segments.length > 0) return partial(reply.blockReason, message, part.start);
-        throw new TranslationError('refusal', message, { raw: raw || null });
+        throw withSpent(new TranslationError('refusal', message, { raw: raw || null }));
       }
 
       const read = readReply(partRequest.targetText, units, reply.text);
@@ -293,10 +339,12 @@ export class GeminiProvider implements TranslationProvider {
       if (segments.length > 0) {
         return partial(reply.finishReason ?? 'none', stop.message, resumeAt);
       }
-      throw new TranslationError(stop.kind, stop.message, {
-        raw,
-        stopReason: stop.kind === 'parse' ? null : (reply.finishReason ?? 'none'),
-      });
+      throw withSpent(
+        new TranslationError(stop.kind, stop.message, {
+          raw,
+          stopReason: stop.kind === 'parse' ? null : (reply.finishReason ?? 'none'),
+        }),
+      );
     }
 
     return {
@@ -318,6 +366,7 @@ export class GeminiProvider implements TranslationProvider {
     units: SourceUnit[],
     key: string,
     onChunk: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<GeminiReply> {
     const url = geminiModelUrl(request.model, 'streamGenerateContent?alt=sse');
 
@@ -333,8 +382,17 @@ export class GeminiProvider implements TranslationProvider {
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
     };
+    // A reply cut off at MAX_TOKENS used its tokens before the retry asked
+    // again: they are added here, since each reply's chunks report that
+    // reply's totals only and the retry's overwrote them (FOUND_ISSUES 155).
+    const earlierAttempts: TranslationUsage = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    };
 
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= GEMINI_MAX_RETRIES; attempt++) {
       const body = {
         systemInstruction: {
           // The schema below enforces the shape, so the prose instruction to
@@ -367,6 +425,11 @@ export class GeminiProvider implements TranslationProvider {
           { condition: 'unreachable' },
         );
       }
+      // Answered, whatever the status: a request Gemini received counts
+      // against the free tier's budget, the retries of a 429 or a 503 and the
+      // retry after MAX_TOKENS included (FOUND_ISSUES 100). One that never
+      // reached it, above, does not.
+      onRequest?.();
 
       if ((response.status === 503 || response.status === 500) && serverRetries < SERVER_RETRIES) {
         await delay(serverRetryWaitMs(serverRetries));
@@ -390,7 +453,7 @@ export class GeminiProvider implements TranslationProvider {
             { retryAfterSeconds: retryAfter },
           );
         }
-        if (attempt < MAX_RETRIES) {
+        if (attempt < GEMINI_MAX_RETRIES) {
           // Exponential backoff: 2s, 4s, 8s — or whatever the API asked for.
           const waitMs = retryAfter !== null ? retryAfter * 1000 : 2000 * 2 ** attempt;
           await delay(waitMs);
@@ -483,6 +546,10 @@ export class GeminiProvider implements TranslationProvider {
         budget = Math.min(budget * 2, MAX_TOKENS_CEILING);
         text = '';
         finishReason = undefined;
+        for (const field of ['inputTokens', 'outputTokens', 'cacheReadTokens'] as const) {
+          earlierAttempts[field] += usage[field];
+          usage[field] = 0;
+        }
         attempt--; // The retry is for length, not for rate limiting.
         continue;
       }
@@ -490,7 +557,18 @@ export class GeminiProvider implements TranslationProvider {
       break;
     }
 
-    return { text, finishReason, blockReason, usage, budget };
+    return {
+      text,
+      finishReason,
+      blockReason,
+      usage: {
+        inputTokens: earlierAttempts.inputTokens + usage.inputTokens,
+        outputTokens: earlierAttempts.outputTokens + usage.outputTokens,
+        cacheReadTokens: earlierAttempts.cacheReadTokens + usage.cacheReadTokens,
+        cacheWriteTokens: usage.cacheWriteTokens,
+      },
+      budget,
+    };
   }
 }
 
@@ -643,4 +721,18 @@ function describeStop(
     };
   }
   return GEMINI_FINISH_REASONS[reason] ?? unknownFinishReason(reason);
+}
+
+/**
+ * Whether the fallback chain starts on, or steps over, this error
+ * (`whyPassed` and the chain's start in providers/fallback.ts): text put on
+ * it would change that (FOUND_ISSUES 101).
+ */
+function actsOnChain(error: TranslationError): boolean {
+  return (
+    error.condition === 'overloaded' ||
+    error.condition === 'model-unavailable' ||
+    error.kind === 'rate-limit' ||
+    error.kind === 'auth'
+  );
 }

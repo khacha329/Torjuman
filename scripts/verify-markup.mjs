@@ -203,12 +203,13 @@
 //   - (3b) the top of the retranslate menu in reader-retranslate.png: the menu
 //     opens upward inside the panel's scroll box, which clips it; the .html
 //     has all of it;
-//   - (3b, found by its deliberate-edit proof) the "This profile runs on …"
-//     line in 960x600/settings--translation-profiles--claude.png: the section
-//     is taller than the landscape viewport and the element screenshot comes
-//     out with the sticky top bar over its top and its last lines cut off, as
-//     the 2a capture settings--translation-profiles.png does; the .html, and
-//     the 600x960 screenshot, have the line;
+//   - (3b, found by its deliberate-edit proof; captured since fix batch 4,
+//     FOUND_ISSUES 104) the "This profile runs on …" line in
+//     960x600/settings--translation-profiles--claude.png: the section is
+//     taller than Settings' scrolling area, and its element screenshot came
+//     out cut off at that area's bottom edge, as the 2a capture
+//     settings--translation-profiles.png did. SETTINGS_UNCLIPPED now lets
+//     such a section spill onto the page for its screenshot;
 //   - (5a) the rail's Dictionary action enabled, and the dictionary sheet with
 //     an entry: no dictionary book is seeded — the double-tap path belongs to
 //     check R (plan Design §1.2), and reader-rail shows the action disabled;
@@ -953,11 +954,41 @@ async function capture(page, dir, name, element = null, shot = element, style = 
   writeFileSync(join(dir, `${name}.html`), html);
   const options = { path: join(dir, `${name}.png`), animations: 'disabled', mask: maskLocators(page), caret: 'hide' };
   if (style) options.style = style;
+  else if (shot && (await tallerThanSettingsScroll(shot))) options.style = SETTINGS_UNCLIPPED;
   if (shot) await shot.screenshot(options);
   else await page.screenshot(options);
   captured++;
 }
 let captured = 0;
+
+/**
+ * Screenshot style for an element screenshot: Settings' scrolling area (the
+ * box around the tab panels) stops scrolling, so its content spills onto the
+ * page and the page scrolls instead. A section, or a whole tab panel, taller
+ * than the visible part of that box came out clipped at the box's bottom edge
+ * (FOUND_ISSUES 104: at 960×600 Translation profiles stopped under its
+ * system prompt), because Playwright scrolls the document to take an
+ * element bigger than the viewport and cannot scroll an inner box. The page
+ * itself is untouched — Playwright adds the style for the screenshot alone —
+ * so the .html is as before. Headless Chromium hides scrollbars, so the box's
+ * width does not change when it stops scrolling.
+ *
+ * Only for an element taller than the box's visible height, the ones that
+ * were clipped (tallerThanSettingsScroll). Text inside a scrolling box is
+ * anti-aliased differently from text on the page, so applied to every
+ * element screenshot this changed the pixels of every Settings capture,
+ * the ones that fit included (measured on the Windows PC: 67 PNGs, the same
+ * sizes, the text's edges different).
+ */
+const SETTINGS_UNCLIPPED = 'div:has(> [data-settings-tab]) { overflow: visible !important; }';
+
+/** Whether `element` sits in Settings' scrolling area and is taller than its visible part. */
+function tallerThanSettingsScroll(element) {
+  return element.evaluate((node) => {
+    const box = node.closest('div:has(> [data-settings-tab])');
+    return box !== null && node.getBoundingClientRect().height > box.clientHeight;
+  });
+}
 
 /** Each settings section, named by its h2 text. */
 function slugOf(text) {

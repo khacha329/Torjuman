@@ -28,8 +28,8 @@
 // al-Ikhlāṣ 112:1–2 copied from the committed public/quran/uthmani.json, so
 // that verse detection has something to find.
 //
-// Not type-checked by `tsc -b` (scripts/ is outside both tsconfig projects),
-// like verify-requests.ts; Vite strips the types. Rows are written loosely as
+// Type-checked by `tsc -b` through tsconfig.scripts.json, like every
+// scripts/*.ts (FOUND_ISSUES 88); Vite strips the types. Rows are written loosely as
 // `Row` and handed to the adapter `as never`: the adapter stores whatever it is
 // given, and a row shaped exactly like the domain type would add nothing the
 // check can see.
@@ -38,6 +38,7 @@ import { IdbStorageAdapter } from '../src/platform/storage/IdbStorageAdapter';
 import { exportBook, importBookFile } from '../src/library/transfer';
 import { exportDevice, inspectDeviceFile, restoreDevice } from '../src/library/deviceTransfer';
 import { ShareStorageAdapter } from '../src/share/ShareStorageAdapter';
+import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import { letterFold, normalize } from '../src/lib/arabic';
 import { BOOK_STORES } from '../src/platform/storage/idbSchema';
 
@@ -1379,7 +1380,11 @@ const phases: Record<string, Phase> = {
       tocNodes: [], cards: [], explanations: [], sharh: [], marks: [], entities: [],
       resolved: { narrators: [], hadiths: [] },
     };
-    const s = new ShareStorageAdapter(bundle as never, own);
+    // Held as the app holds it, a StorageAdapter: the class's own signatures
+    // drop the arguments it ignores, and these calls pass them as the app does.
+    // The four bulk calls at the end pass none, so they go through the class.
+    const share = new ShareStorageAdapter(bundle as never, own);
+    const s: StorageAdapter = share;
     await record.snapshot('before');
     const r = (name: keyof typeof rows, i = 0) => rows[name][i] as never;
     const ignored: [string, () => unknown][] = [
@@ -1466,11 +1471,11 @@ const phases: Record<string, Phase> = {
     for (const [label, call] of reads) await record.step(label, call);
     await record.step('schemaVersion (delegated)', () => s.schemaVersion);
     await record.step('exportWork', () => s.exportWork());
-    await record.step('importWork', () => s.importWork());
+    await record.step('importWork', () => share.importWork());
     await record.step('listStoreNames', () => s.listStoreNames());
-    await record.step('countStoreRows', () => s.countStoreRows());
-    await record.step('readStoreRows', () => s.readStoreRows());
-    await record.step('putStoreRows', () => s.putStoreRows());
+    await record.step('countStoreRows', () => share.countStoreRows());
+    await record.step('readStoreRows', () => share.readStoreRows());
+    await record.step('putStoreRows', () => share.putStoreRows());
     await record.step('clearAllStores', () => s.clearAllStores());
     return record.result();
   },

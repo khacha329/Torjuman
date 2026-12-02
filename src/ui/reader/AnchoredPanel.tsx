@@ -75,9 +75,12 @@ export function AnchoredPanel({
   // MIN_SHOWN_FRACTION of the popover's content on both sides of the anchor,
   // and stays set while the panel is open: a sheet is not placed, so nothing
   // would turn it back, and a panel that changed between popover and sheet
-  // as the page scrolled would jump under the finger. The change remounts
-  // the panel's children (the two branches are different trees), so state
-  // inside them is lost: FOUND_ISSUES 84.
+  // as the page scrolled would jump under the finger. Popover and sheet are
+  // one tree with different classes, so the change keeps the panel's
+  // children mounted with their state. They used to be two trees, and the
+  // change remounted the children (FOUND_ISSUES 84): the card popover, whose
+  // card grows into the sheet when its whole ḥadīth or a candidate is
+  // opened, keeps that state out of the card for that reason (128, 125).
   const [tooTight, setTooTight] = useState(false);
   const asSheet = useLayoutMode() === 'sheet' || preferSheet || tooTight;
 
@@ -217,16 +220,24 @@ export function AnchoredPanel({
     let frame = 0;
     let last: DOMRect | null = null;
     const watch = () => {
-      if (anchor.isConnected) {
-        const rect = anchor.getBoundingClientRect();
-        if (
-          last !== null &&
-          (rect.top !== last.top || rect.left !== last.left || rect.bottom !== last.bottom || rect.right !== last.right)
-        ) {
-          reposition();
-        }
-        last = rect;
+      // An anchor taken out of the page with no scroll (the virtualizer
+      // dropping its row after a re-measure, say) closes the popover here.
+      // Only `reposition` used to notice, and nothing runs it without a
+      // scroll, a resize or a change of size, so the popover stayed open over
+      // nothing until the next scroll (FOUND_ISSUES 83). No further frame is
+      // asked for: the owner unmounts the panel on close.
+      if (!anchor.isConnected) {
+        onCloseRef.current();
+        return;
       }
+      const rect = anchor.getBoundingClientRect();
+      if (
+        last !== null &&
+        (rect.top !== last.top || rect.left !== last.left || rect.bottom !== last.bottom || rect.right !== last.right)
+      ) {
+        reposition();
+      }
+      last = rect;
       frame = requestAnimationFrame(watch);
     };
     frame = requestAnimationFrame(watch);
@@ -282,54 +293,55 @@ export function AnchoredPanel({
     </div>
   );
 
-  if (asSheet) {
-    return (
-      <>
+  // One tree for the popover and the sheet, element for element, so that
+  // turning from one into the other (tooTight, above) changes classes and
+  // keeps the children mounted (FOUND_ISSUES 84). The backdrop and the drag
+  // handle are `false` in the popover, which keeps their places in the tree.
+  return (
+    <>
+      {asSheet && (
         <button
           className="fixed inset-0 z-40 cursor-default bg-black/10"
           onClick={onClose}
           aria-hidden
         />
-        <div
-          ref={panelRef}
-          dir="ltr"
-          role="dialog"
-          className="ltr-isolate fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col rounded-t-xl border-t border-rule bg-white shadow-2xl"
-        >
-          {/* A drag handle is the obvious dismiss affordance on a touchscreen,
-              and a sheet can go near-full-height without covering the anchor. */}
+      )}
+      <div
+        ref={panelRef}
+        dir="ltr"
+        role="dialog"
+        className={
+          asSheet
+            ? 'ltr-isolate fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col rounded-t-xl border-t border-rule bg-white shadow-2xl'
+            : 'ltr-isolate fixed z-50 flex flex-col overflow-hidden rounded-lg border border-rule bg-white shadow-xl'
+        }
+        style={
+          asSheet
+            ? undefined
+            : {
+                left: position?.left ?? -9999,
+                top: position?.top ?? -9999,
+                width: POPOVER_WIDTH,
+                maxHeight: position?.maxHeight ?? undefined,
+                visibility: position ? 'visible' : 'hidden',
+              }
+        }
+      >
+        {/* A drag handle is the obvious dismiss affordance on a touchscreen,
+            and a sheet can go near-full-height without covering the anchor. */}
+        {asSheet && (
           <div className="flex justify-center pt-2 pb-1">
             <span className="h-1 w-10 rounded-full bg-rule" aria-hidden />
           </div>
-          {header}
-          <div className="panel-body flex-1">{children}</div>
-          {footer && <div className="shrink-0 border-t border-rule px-3 py-2">{footer}</div>}
+        )}
+        {header}
+        {/* min-h-0 lets the body shrink below its content, and so scroll, when
+            the popover's height is capped (FOUND_ISSUES 47). */}
+        <div ref={bodyRef} className={asSheet ? 'panel-body flex-1' : 'panel-body min-h-0 flex-1'}>
+          <div ref={contentRef}>{children}</div>
         </div>
-      </>
-    );
-  }
-
-  return (
-    <div
-      ref={panelRef}
-      dir="ltr"
-      role="dialog"
-      className="ltr-isolate fixed z-50 flex flex-col overflow-hidden rounded-lg border border-rule bg-white shadow-xl"
-      style={{
-        left: position?.left ?? -9999,
-        top: position?.top ?? -9999,
-        width: POPOVER_WIDTH,
-        maxHeight: position?.maxHeight ?? undefined,
-        visibility: position ? 'visible' : 'hidden',
-      }}
-    >
-      {header}
-      {/* min-h-0 lets the body shrink below its content, and so scroll, when
-          the popover's height is capped (FOUND_ISSUES 47). */}
-      <div ref={bodyRef} className="panel-body min-h-0 flex-1">
-        <div ref={contentRef}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-rule px-3 py-2">{footer}</div>}
       </div>
-      {footer && <div className="shrink-0 border-t border-rule px-3 py-2">{footer}</div>}
-    </div>
+    </>
   );
 }

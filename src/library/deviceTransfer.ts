@@ -1,6 +1,7 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { API_KEY_STORAGE_KEYS } from '../services/secrets';
 import { formatBytes } from '../lib/format';
+import { READING_MODE_PREFIX } from '../lib/localKeys';
 import { canGunzip, canGzip, gunzipStream, gzipStream } from '../lib/gzip';
 
 // Moving everything on one tablet to another, as one file.
@@ -77,6 +78,7 @@ export interface LocalStore {
   keys(): string[];
   get(key: string): string | null;
   set(key: string, value: string): void;
+  remove(key: string): void;
 }
 
 export const browserLocalStore: LocalStore = {
@@ -100,6 +102,13 @@ export const browserLocalStore: LocalStore = {
       localStorage.setItem(key, value);
     } catch {
       // Private browsing or blocked site data. The database still restored.
+    }
+  },
+  remove: (key) => {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // As for `set`.
     }
   },
 };
@@ -330,8 +339,11 @@ export async function inspectDeviceFile(
  *
  * Only after `inspectDeviceFile` has accepted the same file and the user has
  * confirmed. localStorage entries from the file are written over this
- * tablet's; nothing else in localStorage is removed, so a key entered only on
- * this tablet survives a file that was sent without keys.
+ * tablet's, so a key entered only on this tablet survives a file that was
+ * sent without keys. The one exception is the books' reading modes: Study is
+ * an entry's absence, so a book in Reading mode here that the sender read in
+ * Study stayed in Reading mode (FOUND_ISSUES 156). This tablet's reading-mode
+ * entries are removed with its database, and the file's are written after.
  */
 export async function restoreDevice(
   file: Blob,
@@ -350,6 +362,9 @@ export async function restoreDevice(
       const header = parseHeader(line, storage.schemaVersion);
       total = totalOf(header.counts);
       await storage.clearAllStores();
+      for (const key of local.keys()) {
+        if (key.startsWith(READING_MODE_PREFIX)) local.remove(key);
+      }
       cleared = true;
       continue;
     }
