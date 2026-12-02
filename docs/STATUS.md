@@ -17,7 +17,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Open found issues | Maintenance | — | 27 open; notable 149–152, 162, 165, 168–177 (168–177 from fix batch 3's reviews) |
+| Open found issues | Maintenance | — | 33 open; notable 149–152, 162, 165, 168–177, 178–185 (168–177 from fix batch 3's reviews, 178–185 from the faster import's) |
 
 ## Merged, next release
 
