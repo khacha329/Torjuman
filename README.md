@@ -1922,7 +1922,7 @@ transfer path, and the share adapter).
 
 First run offers a **Suggested library**: a short list of recommended works with
 their Shamela IDs already looked up, grouped by purpose — *Texts to study*,
-*Dictionaries*, *Reference for Explain*. Recommended entries are pre-selected,
+*Dictionaries*, *Reference for Sources*. Recommended entries are pre-selected,
 everything is optional, it is skippable, and it is reachable afterwards from
 Settings → Add from catalog.
 

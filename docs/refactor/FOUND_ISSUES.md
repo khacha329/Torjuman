@@ -5585,7 +5585,7 @@ change, since the new notices (no Gemini key for Suggest terms, no Anthropic
 key for Explain, offline) have nowhere else to go: `useSources`' notice now
 has the translator's bar beside it in `ReaderScreen`.
 
-## 158. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading)
+## 158. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Since the split, reference works are what a Sources card quotes, and Explain
 reads only those quotes. The catalog still names the group "Reference for
@@ -5593,6 +5593,22 @@ Explain" (`public/catalog.json`, written by `scripts/build-catalog.ts`). It is
 a published file the app also fetches from GitHub, and the group name is the
 key entries are grouped by, so renaming it was left to the owner rather than
 made in passing. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02), at the owner's word in the batch's
+order.** Checked by reading that the group is only a display label and the
+key `groupEntries` groups by in the order the file declares: nothing stores
+it or compares it to a fixed string, so a tablet that fetches the new file
+from GitHub simply shows the new heading. The group is now "Reference for
+Sources". In `public/catalog.json` the two entries' `group` (Fatḥ al-Bārī,
+1673; an-Nawawī on Muslim, 1711), Fatḥ al-Bārī's description ("searched and
+quoted by Sources, and read by Explain, rather than read through", where it
+said "searched and cited by Explain") and `updatedAt` (2026-12-02); in
+`scripts/build-catalog.ts` the same two `group` values and the same
+description, so a rebuild writes the same file. Edited by hand, not by
+`npm run catalog` (which reads every book's page from Shamela through the
+dev server and would also move page counts). README's *The book catalog*
+and `groupEntries`'s comment name the new group. Check V's catalog checks
+pass.
 
 ## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading)
 

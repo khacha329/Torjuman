@@ -93,7 +93,7 @@ export function clearCatalogCache(): void {
 /**
  * Group entries for display, preserving the order the catalog declares.
  *
- * Grouped by purpose — Texts to study, Dictionaries, Reference for Explain —
+ * Grouped by purpose — Texts to study, Dictionaries, Reference for Sources —
  * rather than by Shamela's own taxonomy, because the question at first run is
  * "what is this for", not "how does Shamela file it".
  */
