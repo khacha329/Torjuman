@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { HADITH_JSON_ATTRIBUTION, HADITH_JSON_COLLECTIONS, HadithJsonFormatError } from '../../retrieval/hadithJson';
+import { HADITH_JSON_ATTRIBUTION, HADITH_JSON_COLLECTIONS, HadithJsonFormatError, hadithResourceFor } from '../../retrieval/hadithJson';
 import {
   commitHadithJsonImport,
   inspectHadithJsonFile,
@@ -120,7 +120,7 @@ export function HadithJsonResources() {
   const measurable = books
     .map((book) => {
       const slug = book.hadithCollection ?? hadithCollectionFor(book.title);
-      const resource = resources.find((r) => r.collection === slug);
+      const resource = slug ? hadithResourceFor(resources, slug) : undefined;
       return slug && resource ? { book, resource } : null;
     })
     .filter((item): item is { book: Book; resource: QulResource } => item !== null);

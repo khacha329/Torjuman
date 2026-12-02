@@ -2,7 +2,7 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithJsonEntry, QulEntry } from '../types';
 import { letterFold } from '../lib/arabic';
 import { delay } from '../lib/delay';
-import { BOOK_NUMBER, SHORT_QUOTE_MAX_RAW_WORDS, SHORT_QUOTE_WORDS, citedWindowFor, numberBreaksTies } from './hadithJson';
+import { BOOK_NUMBER, SHORT_QUOTE_MAX_RAW_WORDS, SHORT_QUOTE_WORDS, citedWindowFor, hadithResourceFor, numberBreaksTies } from './hadithJson';
 import { MAX_POSTINGS, MIN_RUN_WORDS, QUOTED_IN_PART_BELOW, foldForMatch, isnadEnd, sameFamily } from './hadithText';
 import { stripApparatus, stripTakhrij } from './sharh';
 
@@ -350,7 +350,7 @@ export async function findShortQuote(
 ): Promise<ShortQuoteSearch> {
   const started = performance.now();
   const resources = await storage.listQulResources();
-  const resource = resources.find((r) => r.kind === 'hadith-json' && r.collection === collection);
+  const resource = hadithResourceFor(resources, collection);
   const done = (result: ShortQuoteResult, rowsRead: number): ShortQuoteSearch => ({
     result,
     rowsRead,

@@ -1,6 +1,6 @@
 import type { HadithChoice, HadithExcerpt, HadithJsonEntry, TranslatedSegment } from '../types';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import { BOOK_NUMBER, HADITH_JSON_COLLECTIONS } from './hadithJson';
+import { BOOK_NUMBER, HADITH_JSON_COLLECTIONS, hadithResourceFor } from './hadithJson';
 import { stripApparatus } from './sharh';
 import { foldForMatch, isnadEnd } from './hadithText';
 
@@ -293,7 +293,7 @@ export function choiceEntry(choice: Pick<HadithChoice, 'name' | 'position' | 'so
 
 /** One imported entry by its collection and number, or null. */
 export async function readHadithEntry(storage: StorageAdapter, collection: string, number: number): Promise<HadithJsonEntry | null> {
-  const resource = (await storage.listQulResources()).find((r) => r.kind === 'hadith-json' && r.collection === collection);
+  const resource = hadithResourceFor(await storage.listQulResources(), collection);
   if (!resource) return null;
   const row = await storage.getQulEntry(resource.id, `${collection}:${number}`);
   return row?.value.t === 'hadith-json' ? row.value : null;

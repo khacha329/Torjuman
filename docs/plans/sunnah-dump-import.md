@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Step 1 done; step 2 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1 and 2 done; step 3 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -203,6 +203,20 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
   - Qurʾān references such as «[2:125]» (Ibn Mājah).
 - **API requests in step 1:** 8 for book names (`--fetch-books`), and 2 more on 2026-12-02 by hand from this session (Bukhārī 9, Nasāʾī 3966), to see the live text. All were sent with the key, to api.sunnah.com only.
 
+#### Step 2's decisions (2026-12-02, after the `torjuman-storage` review of its design)
+
+- **No DB_VERSION change.** New optional fields on stored objects and a new value kind in the existing `qulEntries` store touch no key path or index (trap 6). Check D came out identical to its record, version 13, no re-baseline.
+- **The `num:` row** (`HadithNumbers`, `v: 1`, key `num:<slug>`) is written beside the rows and the index, before the resource row, and **outside `entries`**. So `entryCount` stays the number of ḥadīth rows, which the readers that build `slug:1` … `slug:N` need. It is built from the positions the reader gives the entries, never read from the file.
+  - It is derived data. Step 3 must treat a missing row, or one of another `v`, by rebuilding it from the entries' `sunnahNumber` or falling back to position numbering, and never fail.
+- **Refused until step 5 (NEW):** a converted file for Bukhārī, Muslim, Tirmidhī, Abū Dāwūd, Nasāʾī or Ibn Mājah. Importing one reorders the positions that the owner's `hadithConfirmations` and reused excerpts name, and carrying them across is step 5. The refusal says so. Riyāḍ and the Forty are accepted, since their positions are their numbers in both datasets. Step 5 removes the refusal.
+- **The newest import of a collection is used** (`hadithResourceFor`, by `importedAt`), at the five places that picked one: hadithJson.ts, excerptUnits.ts, hadithShortQuote.ts, hadithTextIndex.ts and Settings. Before this they took the first by name. A sunnah.com import («… — sunnah.com (dump of …)») sorts after the hadith-json one it replaces, so a tab killed during the replacement would have left the old copy in use for good.
+- **The reader refuses** a converted file whose sunnah.com fields are of the wrong kind, whose `urn` is missing or shared by two rows (step 5 matches confirmations by it), or whose `matnSpan` runs past the text.
+  - The map's values cannot fall outside 1…N, because they are the positions themselves.
+  - A row with no number (Nasāʾī's 2) is allowed (Q11) and counted in the inspection's details.
+- **No `sunnahLength` field.** The dump's counts equal the registry's `length` for every converted collection. The converter checks its own expected counts.
+- **Between builds:** an older build (main) given a tablet with a sunnah.com Riyāḍ or Forty reads it as hadith-json by position, which is the same numbering for those two. The whole-tablet transfer does not refuse it, since the schema version is unchanged. The work backup, the per-book transfer and shared chapters do not carry `qulResources`/`qulEntries`.
+- **B:** the main chunk grows 3.0 KB (1,016,600 → 1,019,630 bytes), over the ±2 KB line. It is the reader's checks and messages; there is no new chunk.
+
 ### 7. Settings
 
 Ḥadīth English lists each collection with its source and date: «sunnah.com dump, 2026-06-17» or «hadith-json». Past 30 days it says that sunnah.com's terms ask for a fresh copy monthly, and how to make one: download in the browser, run the converter on the PC, import here. Nothing is fetched. The tablet gets the files as it does today: file import, or the whole-tablet transfer.
@@ -232,7 +246,7 @@ Per step: **T**, **B**, **L**, and the reviewer (**X**).
 | Step | Checks |
 |---|---|
 | 1 | The measurement script's report, read by the owner. No app check applies. |
-| 2 | **V**: new section, a synthetic dump-shaped file (no real text) imported, inspected and refused for the right reasons. **D**: the resource row's new fields, re-baselined if a scenario writes them; DB version unchanged. |
+| 2 | **V**: new section, a synthetic dump-shaped file (no real text) imported, inspected and refused for the right reasons. **D**: unchanged, version 13, no re-baseline (no scenario writes the new fields; storage review). |
 | 3 | **V** and **H**: cited numbers resolved through `num:` (lettered, paired, «Introduction n»), the neighbour window in sunnah.com numbers, and 135's path unchanged for a position import. Existing H cases unchanged in what they assert. |
 | 4 | **V**: names and links; **P**, identical (no sunnah.com English in its canned responses, so expected unchanged; re-recorded only if the sheet's markup moves); **U**: the sheet capture's `.html` line if the grade line shows there. |
 | 5 | **D**: a scenario with confirmations before and after a re-import, kept and dropped; **V**: `confirmedChoice` by `urn`, an old row unconfirmed. |

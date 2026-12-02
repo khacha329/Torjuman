@@ -6427,6 +6427,93 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       !/setInterval|setTimeout/.test(readFileSync('src/retrieval/sunnah.ts', 'utf8') + readFileSync('src/retrieval/sunnahLimits.ts', 'utf8')));
   }
 
+  // A file converted from sunnah.com's dump (docs/plans/sunnah-dump-import.md,
+  // step 2): read with its numbers, the `num:` row written beside the ḥadīth,
+  // refused for the reordered collections until step 5, and the newest import
+  // of a collection chosen. Synthetic rows only.
+  {
+    const { readHadithJson, hadithResourceFor, citedNumberKeys, hadithNumbersKey, HadithJsonFormatError: FormatError } = await import('../src/retrieval/hadithJson');
+    const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+    const sunnahFile = (english: string, arabic: string, count: number, row: (i: number) => Record<string, unknown>, metadata: Record<string, unknown> = {}) => ({
+      id: 1,
+      metadata: { id: 1, length: count, arabic: { title: arabic }, english: { title: english }, source: 'sunnah.com HadithTable dump', dumpUpdated: '2026-06-17 10:00:00', honorifics: 'normalize', ...metadata },
+      chapters: [{ id: 1, english: 'Book 1' }, { id: 2, english: 'Book 2' }],
+      hadiths: Array.from({ length: count }, (_, i) => ({
+        idInBook: i + 1, chapterId: i < 20 ? 1 : 2, arabic: `نص تجريبي رقم ${i + 1} للاختبار فقط`,
+        english: { narrator: '', text: `Synthetic text ${i + 1}.` }, urn: 1000 + i, ...row(i),
+      })),
+    });
+    // The Forty's 42: 1–39 plain, «40 a» and «40 b», and one with no number.
+    const forty = sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({
+      ...(i < 39 ? { sunnahNumber: String(i + 1) } : i === 39 ? { sunnahNumber: '40 a' } : i === 40 ? { sunnahNumber: '40 b' } : {}),
+      ...(i === 0 ? { grade: 'Sahih', matnSpan: [[4, 9]] } : {}),
+    }));
+    const reading = readHadithJson(forty, 'nawawi40.json');
+    check('step 2: a converted Forty is read as sunnah.com\'s, named so, its numbers kept on the entries',
+      [reading.name, reading.entries[0].value.sunnahNumber, reading.entries[0].value.urn, reading.entries[0].value.grade, reading.entries[0].value.matnSpan, reading.entries[41].value.sunnahNumber],
+      ['Nawawī’s Forty (with the two extra) — sunnah.com (dump of 2026-06-17)', '1', 1000, 'Sahih', [[4, 9]], undefined]);
+    check('step 2:   the cited-number map is built from the positions, lettered narrations under their number',
+      [reading.sunnah?.numbers.map['1'], reading.sunnah?.numbers.map['40'], reading.sunnah?.numbers.map['41'], Object.keys(reading.sunnah?.numbers.map ?? {}).length, reading.sunnah?.numbers.v],
+      [[1], [40, 41], undefined, 40, 1]);
+    check('step 2:   and the dump\'s date and honorific mode go with it',
+      [reading.sunnah?.sourceUpdatedAt, reading.sunnah?.honorifics], ['2026-06-17 10:00:00', 'normalize']);
+    check('step 2: cited-number keys: lettered, paired, introduction, plain',
+      [citedNumberKeys('8 a'), citedNumberKeys('5208, 5209'), citedNumberKeys('Introduction 92'), citedNumberKeys('6116'), citedNumberKeys('')],
+      [['8'], ['5208', '5209'], ['introduction:92'], ['6116'], []]);
+
+    const refusal = (file: unknown, name: string) => {
+      try { readHadithJson(file, name); return 'accepted'; } catch (error) { return error instanceof FormatError ? error.message.slice(0, 60) : String(error); }
+    };
+    check('step 2: a converted Bukhārī is refused until confirmations are carried across (step 5)',
+      refusal(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json')
+        .startsWith("This is sunnah.com's Ṣaḥīḥ al-Bukhārī, converted from its d"),
+      true);
+    const damaged = (change: (file: ReturnType<typeof sunnahFile>) => void) => {
+      const file = sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }));
+      change(file);
+      return refusal(file, 'nawawi40.json');
+    };
+    check('step 2: a field of the wrong kind, a missing urn, a span past the text or two rows with one urn are refused',
+      [
+        damaged((f) => { f.hadiths[3].sunnahNumber = 4; }),
+        damaged((f) => { delete (f.hadiths[3] as Record<string, unknown>).urn; }),
+        damaged((f) => { (f.hadiths[3] as Record<string, unknown>).matnSpan = [[0, 999]]; }),
+        damaged((f) => { f.hadiths[3].urn = 1000; }),
+      ].map((message) => message.slice(0, 22)),
+      ['Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Two ḥadīth in this fil']);
+    const plain = readHadithJson({ ...forty, metadata: { ...forty.metadata, source: undefined } }, 'nawawi40.json');
+    check('step 2: a hadith-json file (no source) is read as before: no sunnah numbers, none copied',
+      [plain.sunnah, plain.name, plain.entries[0].value.sunnahNumber], [undefined, 'Nawawī’s Forty (with the two extra) — hadith-json', undefined]);
+
+    // The import: rows, the index, the `num:` row outside entryCount, the resource fields.
+    const rows = new Map<string, { key: string; value: { t?: string } }>();
+    const resources: Record<string, unknown>[] = [];
+    const memory = {
+      async putQulEntries(list: { id: string; key: string; value: { t?: string } }[]) { for (const row of list) rows.set(row.id, row); },
+      async putQulResource(resource: Record<string, unknown>) { resources.push(resource); },
+      async listQulResources() { return resources as never; },
+      async deleteQulResource(id: string) { for (const key of [...rows.keys()]) if (key.startsWith(`${id}|`)) rows.delete(key); const at = resources.findIndex((r) => r.id === id); if (at !== -1) resources.splice(at, 1); },
+    };
+    const committed = await commitHadithJsonImport(memory as never, { ...reading, fileName: 'nawawi40.json', byteSize: 1 });
+    const numbersRow = rows.get(`${committed.id}|${hadithNumbersKey('nawawi40')}`);
+    const kinds = [...rows.values()].reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.value.t ?? '?']: (sum[row.value.t ?? '?'] ?? 0) + 1 }), {});
+    check('step 2: the import writes the num: row beside the ḥadīth and the index, outside entryCount',
+      [numbersRow?.key, numbersRow?.value.t, committed.entryCount, kinds['hadith-json'], kinds['hadith-numbers']],
+      ['num:nawawi40', 'hadith-numbers', 42, 42, 1]);
+    check('step 2:   and marks the resource as sunnah-numbered, with the dump\'s date and honorific mode',
+      [committed.numbering, committed.sourceUpdatedAt, committed.honorifics], ['sunnah', '2026-06-17 10:00:00', 'normalize']);
+    const again = await commitHadithJsonImport(memory as never, { ...plain, fileName: 'nawawi40.json', byteSize: 1 });
+    check('step 2: a hadith-json import replacing it has no numbering, and the old num: row goes with the old resource',
+      [again.numbering, again.sourceUpdatedAt, resources.length, rows.has(`${committed.id}|num:nawawi40`)], [undefined, undefined, 1, false]);
+
+    const pick = hadithResourceFor([
+      { id: 'old', kind: 'hadith-json', collection: 'bukhari', name: 'Ṣaḥīḥ al-Bukhārī — hadith-json', importedAt: 1 },
+      { id: 'new', kind: 'hadith-json', collection: 'bukhari', name: 'Ṣaḥīḥ al-Bukhārī — sunnah.com', importedAt: 2 },
+      { id: 'tafsir', kind: 'tafsir', collection: 'bukhari', name: 'A', importedAt: 3 },
+    ] as never, 'bukhari');
+    check('step 2: of two imports of one collection, the newest is used, whatever their names', pick?.id, 'new');
+  }
+
   // End to end through lookupHadith, offline: the imported English comes back
   // under the book's own Arabic, attributed, and is NOT written to the cache.
   {

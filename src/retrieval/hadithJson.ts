@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { HadithJsonEntry, QulEntry, QulResource } from '../types';
+import type { HadithJsonEntry, HadithNumbers, QulEntry, QulResource } from '../types';
 import { letterFold, normalize } from '../lib/arabic';
 import { COMMENTARY_CATEGORY, matnShingles, stripApparatus } from './sharh';
 
@@ -399,6 +399,16 @@ export interface HadithJsonReading {
   collection: HadithJsonCollection;
   name: string;
   entries: HadithJsonDraftEntry[];
+  /**
+   * A file converted from sunnah.com's dump: its numbering, the dump's date
+   * and honorific mode for the resource row, and the `num:` row's map built
+   * from the entries' final positions. Absent for a hadith-json file.
+   */
+  sunnah?: {
+    sourceUpdatedAt: string;
+    honorifics: 'normalize' | 'keep';
+    numbers: HadithNumbers;
+  };
   /** Facts about what was read, so the user confirms against the real thing. */
   details: string[];
   sample: string;
@@ -409,6 +419,68 @@ interface RawHadith {
   chapterId: number;
   arabic: string;
   english: { narrator: string; text: string };
+  sunnahNumber?: unknown;
+  urn?: unknown;
+  grade?: unknown;
+  matnSpan?: unknown;
+}
+
+/** What scripts/sunnah-dump-convert.mjs writes in `metadata.source`. */
+export const SUNNAH_DUMP_SOURCE = 'sunnah.com HadithTable dump';
+
+/** The `num:` row's current version (`HadithNumbers.v`). */
+export const HADITH_NUMBERS_VERSION = 1;
+
+/**
+ * The `num:` row's key. A resource's keys have three shapes that cannot
+ * meet: `<slug>:<n>` (a ḥadīth), `idx:<slug>:<part>` (the text index,
+ * hadithTextIndex.ts) and `num:<slug>`; no registry slug is `idx` or `num`.
+ */
+export function hadithNumbersKey(slug: string): string {
+  return `num:${slug}`;
+}
+
+/**
+ * The cited numbers one of sunnah.com's numbers answers to, as `num:` map
+ * keys: «8 a» → «8»; «5208, 5209» → «5208», «5209»; «Introduction 92» →
+ * «introduction:92»; «6116» → «6116». Empty for a number of another shape.
+ */
+export function citedNumberKeys(sunnahNumber: string): string[] {
+  const intro = /^introduction\s+(\d+)/i.exec(sunnahNumber.trim());
+  if (intro) return [`introduction:${Number(intro[1])}`];
+  const keys: string[] = [];
+  for (const part of sunnahNumber.split(',')) {
+    const lead = /^\s*(\d+)\s*[a-z]?\s*$/i.exec(part);
+    if (lead && !keys.includes(String(Number(lead[1])))) keys.push(String(Number(lead[1])));
+  }
+  return keys;
+}
+
+/**
+ * Collections whose dump file is refused for now. Converting them reorders
+ * the positions (`HadithChoice.position`) that the owner's confirmations
+ * (`hadithConfirmations`) and reused excerpts point at, and carrying those
+ * across a re-import is plan step 5. Until it lands, a dump file is accepted
+ * only for Riyāḍ and the Forty, whose positions are their numbers in both
+ * datasets (measured in step 1). Step 5 removes this.
+ */
+const SUNNAH_DUMP_ALLOWED: ReadonlySet<string> = new Set(['riyadussalihin', 'nawawi40']);
+
+/**
+ * The imported resource for a collection: the newest by `importedAt` when
+ * there are two. There are two only in the moment of a replacement (the new
+ * one is written before the old is deleted), or for good when the tab was
+ * killed in that moment; the newest is the one the owner chose last. Before
+ * this, readers took the first by name, which a sunnah.com import
+ * («… — sunnah.com») loses to the hadith-json one it replaced.
+ */
+export function hadithResourceFor(resources: readonly QulResource[], slug: string): QulResource | undefined {
+  let best: QulResource | undefined;
+  for (const resource of resources) {
+    if (resource.kind !== 'hadith-json' || resource.collection !== slug) continue;
+    if (!best || resource.importedAt > best.importedAt) best = resource;
+  }
+  return best;
 }
 
 interface RawBook {
@@ -488,6 +560,29 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
     );
   }
 
+  const dump = (book.metadata as { source?: unknown }).source === SUNNAH_DUMP_SOURCE;
+  if (dump) {
+    if (!SUNNAH_DUMP_ALLOWED.has(collection.slug)) {
+      throw new HadithJsonFormatError(
+        `This is sunnah.com's ${collection.displayName}, converted from its dump. It cannot be imported yet: ` +
+          'it numbers the collection in a different order from hadith-json, and the confirmations you have made ' +
+          'would then point at other ḥadīth until they are carried across (the next steps of this change). ' +
+          'Riyāḍ aṣ-Ṣāliḥīn and the Forty can be imported now.',
+      );
+    }
+    const wrong = hadiths.findIndex((hadith) => !dumpFieldsValid(hadith));
+    if (wrong !== -1) {
+      throw new HadithJsonFormatError(
+        `Hadith ${wrong + 1} of ${hadiths.length} has a sunnah.com field of the wrong kind (sunnahNumber, urn, grade or matnSpan); ` +
+          'the file is not what scripts/sunnah-dump-convert.mjs writes.',
+      );
+    }
+    const urns = new Set(hadiths.map((hadith) => hadith.urn));
+    if (urns.size !== hadiths.length) {
+      throw new HadithJsonFormatError('Two ḥadīth in this file share one sunnah.com id (urn); the file is damaged.');
+    }
+  }
+
   const chapterNames = new Map((book.chapters ?? []).map((chapter) => [chapter.id, chapter.english ?? '']));
 
   // Chapter id, then idInBook within it. See the header for why not idInBook.
@@ -508,6 +603,7 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
         narrator: hadith.english.narrator,
         text: hadith.english.text,
         arabic: hadith.arabic,
+        ...(dump ? dumpFields(hadith) : {}),
       },
     };
   });
@@ -525,12 +621,75 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
   if (empty > 0) details.push(`${empty} have no English text and will show none.`);
 
   const first = entries[0].value;
+  if (!dump) {
+    return {
+      collection,
+      name: `${collection.displayName} — hadith-json`,
+      entries,
+      details,
+      sample: `${first.number}. ${composeEnglish(first)}`.slice(0, 240),
+    };
+  }
+
+  // The `num:` map, from the positions just given (never from the file).
+  const map: Record<string, number[]> = {};
+  let unnumbered = 0;
+  for (const { value } of entries) {
+    const keys = value.sunnahNumber ? citedNumberKeys(value.sunnahNumber) : [];
+    if (keys.length === 0) unnumbered++;
+    for (const key of keys) (map[key] ??= []).push(value.number);
+  }
+  const metadata = book.metadata as { dumpUpdated?: unknown; honorifics?: unknown };
+  const sourceUpdatedAt = typeof metadata.dumpUpdated === 'string' ? metadata.dumpUpdated : '';
+  const honorifics = metadata.honorifics === 'keep' ? 'keep' : 'normalize';
+  const day = sourceUpdatedAt.slice(0, 10);
   return {
     collection,
-    name: `${collection.displayName} — hadith-json`,
+    name: `${collection.displayName} — sunnah.com${day ? ` (dump of ${day})` : ''}`,
     entries,
-    details,
-    sample: `${first.number}. ${composeEnglish(first)}`.slice(0, 240),
+    details: [
+      `${entries.length} ḥadīth in sunnah.com's own numbering, from its data dump${day ? ` (newest change ${day})` : ''}.`,
+      `${Object.keys(map).length} cited numbers${unnumbered ? `; ${unnumbered} ḥadīth have no number and are found by their text only` : ''}.`,
+      honorifics === 'normalize'
+        ? 'The honorific after a title of the Prophet is written «(ﷺ)», as the converter normalised it.'
+        : 'The honorific is written as the dump has it.',
+    ],
+    sample: `${first.sunnahNumber ?? first.number}. ${composeEnglish(first)}`.slice(0, 240),
+    sunnah: {
+      sourceUpdatedAt,
+      honorifics,
+      numbers: { t: 'hadith-numbers', v: HADITH_NUMBERS_VERSION, collection: collection.slug, map },
+    },
+  };
+}
+
+function isWholeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+/** The optional sunnah.com fields of a converted file's row, each of the right kind if present; `urn` required. */
+function dumpFieldsValid(hadith: RawHadith): boolean {
+  if (hadith.sunnahNumber !== undefined && typeof hadith.sunnahNumber !== 'string') return false;
+  if (!isWholeNumber(hadith.urn)) return false;
+  if (hadith.grade !== undefined && typeof hadith.grade !== 'string') return false;
+  if (hadith.matnSpan !== undefined) {
+    if (!Array.isArray(hadith.matnSpan)) return false;
+    for (const span of hadith.matnSpan as unknown[]) {
+      if (!Array.isArray(span) || span.length !== 2) return false;
+      const [start, end] = span as unknown[];
+      if (!isWholeNumber(start) || !isWholeNumber(end) || start >= end || end > hadith.arabic.length) return false;
+    }
+  }
+  return true;
+}
+
+/** The sunnah.com fields copied onto an entry (validated by `dumpFieldsValid`). */
+function dumpFields(hadith: RawHadith): Partial<HadithJsonEntry> {
+  return {
+    ...(typeof hadith.sunnahNumber === 'string' && hadith.sunnahNumber.trim() !== '' ? { sunnahNumber: hadith.sunnahNumber.trim() } : {}),
+    urn: hadith.urn as number,
+    ...(typeof hadith.grade === 'string' && hadith.grade.trim() !== '' ? { grade: hadith.grade.trim() } : {}),
+    ...(Array.isArray(hadith.matnSpan) && hadith.matnSpan.length ? { matnSpan: hadith.matnSpan as [number, number][] } : {}),
   };
 }
 
@@ -726,8 +885,7 @@ export async function findLocalHadith(
   const slug = parsed[1];
   const number = Number(parsed[2]);
 
-  const resources = await storage.listQulResources();
-  const resource = resources.find((r) => r.kind === 'hadith-json' && r.collection === slug);
+  const resource = hadithResourceFor(await storage.listQulResources(), slug);
   if (!resource) return null;
 
   const keys: string[] = [];

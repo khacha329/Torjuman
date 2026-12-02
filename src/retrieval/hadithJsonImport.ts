@@ -1,7 +1,7 @@
 import { newId } from '../lib/id';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { QulResource } from '../types';
-import { HadithJsonFormatError, readHadithJson, type HadithJsonReading } from './hadithJson';
+import { HadithJsonFormatError, hadithNumbersKey, readHadithJson, type HadithJsonReading } from './hadithJson';
 import { writeHadithIndex, type IndexProgress } from './hadithTextIndex';
 
 // Importing a hadith-json file: inspect, then commit.
@@ -69,6 +69,14 @@ export async function commitHadithJsonImport(
       inspection.entries.map((entry) => entry.value),
       onProgress,
     );
+    // A sunnah.com file's cited-number map, written like the index: beside
+    // the rows, before the resource row, and outside `entries`, so
+    // `entryCount` stays the number of ḥadīth rows (readers build the keys
+    // `slug:1` … `slug:N` from it).
+    if (inspection.sunnah) {
+      const key = hadithNumbersKey(inspection.collection.slug);
+      await storage.putQulEntries([{ id: `${id}|${key}`, resourceId: id, key, value: inspection.sunnah.numbers }]);
+    }
   } catch (error) {
     await storage.deleteQulResource(id);
     throw error;
@@ -84,6 +92,9 @@ export async function commitHadithJsonImport(
     format: 'json',
     importedAt: Date.now(),
     collection: inspection.collection.slug,
+    ...(inspection.sunnah
+      ? { numbering: 'sunnah' as const, sourceUpdatedAt: inspection.sunnah.sourceUpdatedAt, honorifics: inspection.sunnah.honorifics }
+      : {}),
   };
   await storage.putQulResource(resource);
 
