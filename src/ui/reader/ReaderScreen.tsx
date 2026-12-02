@@ -676,7 +676,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           // A card under the row's key: kept, or the same translation made in
           // Study on that model (D8) — either way already a card.
           isKept: (row: TranslationCard) =>
-            translator.cards.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete'),
+            // Not a partial card: the cache does not serve one, and Keep does
+            // not count one as kept (useTranslator.keep).
+            translator.cards.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial),
           isStale: quick.isStale,
           onKeep: (row: TranslationCard) => void translator.keep(row),
           onDelete: (row: TranslationCard) => void quick.remove(row),

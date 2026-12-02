@@ -53,7 +53,13 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
     <div className="card-scroll flex-1 space-y-2 overflow-auto p-3" data-quick-list>
       {sorted.map((row) => {
         const kept = isKept(row);
-        const marks = row.segments.flatMap((segment) => (isModelWritten(segment) ? (segment.modelWording ?? []) : []));
+        // Without their spans: the row marks whole segments, so its label is
+        // the cautious one a card gives a whole-segment mark ("this English is
+        // the model's and may hold its own wording of …"), not the one that
+        // says exactly which words are the model's (the step 7 review).
+        const marks = row.segments.flatMap((segment) =>
+          isModelWritten(segment) ? (segment.modelWording ?? []).map(({ span: _span, ...mark }) => mark) : [],
+        );
         return (
           <article
             key={row.id}
@@ -106,9 +112,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
                   })}
                 </p>
                 {marks.length > 0 && (
-                  <p className="mt-1 text-[11px] text-muted">
-                    <span className="italic">Marked:</span> {modelWordingLabel(marks)}
-                  </p>
+                  <p className="mt-1 text-[11px] text-muted">{modelWordingLabel(marks)}</p>
                 )}
               </>
             )}

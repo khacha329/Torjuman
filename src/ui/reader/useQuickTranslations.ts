@@ -484,16 +484,21 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         rowKeysRef.current = new Set(next.map((existing) => existing.cacheKey));
         return next;
       });
-      // Its paragraph closes: open, it would show nothing, and the next tap
-      // would only close it.
-      setOpen((was) => {
-        if (!was.has(row.startBlockId)) return was;
-        const next = new Set(was);
-        next.delete(row.startBlockId);
-        return next;
-      });
+      // Its paragraph closes if this was what it showed and no other row
+      // under the same key is left: open, it would show nothing, and the next
+      // tap would only close it. A stale row's delete leaves the paragraph as
+      // it is (it shows today's row).
+      const shownHere = !isStale(row) && !rowsRef.current.some((existing) => existing.id !== row.id && existing.cacheKey === row.cacheKey);
+      if (shownHere) {
+        setOpen((was) => {
+          if (!was.has(row.startBlockId)) return was;
+          const next = new Set(was);
+          next.delete(row.startBlockId);
+          return next;
+        });
+      }
     },
-    [storage],
+    [isStale, storage],
   );
 
   /** Stop a run ahead before its next request (switching to Study). */
