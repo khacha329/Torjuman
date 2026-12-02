@@ -89,7 +89,9 @@ export const HONORIFIC_TOKEN =
 
 /**
  * Names after which «(ﷺ)» is wrong: the other prophets and the angels, as the
- * dump's English spells them. For the measurement's count, which must be 0.
+ * dump's English spells them. `normalize` uses it to leave a title in
+ * apposition to one of them alone (`APPOSED`), and the measurement to count
+ * «(ﷺ)» after one of them, which must be 0.
  */
 export const NOT_THE_PROPHET = String.raw`\b(?:Moses|Musa|Ibrahim|Abraham|Gabriel|Jibril|Jibreel|Jesus|'Isa|Isa|son of Mary|David|Dawud|Dawood|Adam|Noah|Nuh|Joseph|Yusuf|Solomon|Sulaiman|Sulayman|Jonah|Yunus|Aaron|Harun|Lot|Lut|Ishmael|Isma'il|Ismail|Isaac|Ishaq|Jacob|Ya'qub|Yaqub|Zakariya|Zechariah|Yahya|John|Idris|Hud|Salih|Shu'aib|Shuaib|Ayyub|Job|Elias|Ilyas|Al-Khidr|Khidr|Michael|Mika'il)(?:['’]s)?`;
 
@@ -101,18 +103,19 @@ export const NOT_THE_PROPHET = String.raw`\b(?:Moses|Musa|Ibrahim|Abraham|Gabrie
 const PROPHET_TITLE = String.raw`\b(?:Prophet|Messenger|Apostle|Muhammad|(?:Messenger|Apostle) of All(?:a|aa)h)(?:['’]s)?`;
 
 /**
- * A token after a title of the Prophet, at most two punctuation marks between
- * («Allah's Apostle. (may peace…)», «Apostle' (PBUH)»): the only ones
- * `normalize` turns into «(ﷺ)».
- */
-/**
  * A title standing in apposition to another prophet: «David, the Messenger of
- * Allah», «Moses, Allah's Messenger». The title is his there, not the
- * Prophet's, so nothing after it becomes «(ﷺ)» (the review of b495157 found
- * one of each).
+ * Allah», «Moses, Allah's Messenger», «Harun the Prophet». The title is his
+ * there, not the Prophet's, so nothing after it becomes «(ﷺ)» (the review of
+ * b495157 found the first two).
  */
 const APPOSED = String.raw`${NOT_THE_PROPHET},?\s+(?:the\s+|Allah\s?['’]?\s?s\s+)?`;
 
+/**
+ * A token after a title of the Prophet, at most two punctuation marks between
+ * («Allah's Apostle. (may peace…)», «Apostle' (PBUH)»), and not after a title
+ * in apposition to another prophet (`APPOSED`): the only ones `normalize`
+ * turns into «(ﷺ)».
+ */
 const TOKEN_AFTER_TITLE = new RegExp(
   String.raw`(?<!${APPOSED}${PROPHET_TITLE}\s*[^\w\s(]{0,2})(?<=${PROPHET_TITLE}\s*[^\w\s(]{0,2})` + HONORIFIC_TOKEN.source,
   'gi',
