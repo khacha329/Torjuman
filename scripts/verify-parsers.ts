@@ -7310,6 +7310,24 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
       .filter((e) => e.type === 'quran').some((e) => e.reference.includes('3:191')), false);
   check('  and only the verses the words quote are shown',
     shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
+  // FOUND_ISSUES 140: 820 āyāt end with U+200F, which the fold kept, so a
+  // quotation across the end of one stopped there. 2:7 is one of them.
+  const versesIn = (text: string) =>
+    detectEntities('v140', [{ id: 'v140:0', order: 0, type: 'body', text }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').map((e) => `${e.reference} ${e.matchQuality}`);
+  check('140: a quotation across the end of an āyah closed by U+200F is one entity, its first words kept',
+    versesIn('قال: (ولهم عذاب عظيم ومن الناس من يقول آمنا بالله) وهذا'), ['2:7-2:8 exact']);
+  check('  and «إن الله على كل شيء قدير» run into 2:21 the same',
+    versesIn('قال: (إن الله على كل شيء قدير يا أيها الناس اعبدوا ربكم الذي خلقكم) وهذا'), ['2:20-2:21 exact']);
+  // Ties are compared on the whole words both sides keep: a letter of the
+  // book's next or previous word that agrees with part of a muṣḥaf word does
+  // not make one of several equal quotations the only one.
+  check('140: «وما للظالمين من أنصار» (2:270, 3:192, 5:72) with a «ل» after it is still a tie',
+    versesIn('وقال تعالى (وَمَا لِلظَّالِمِينَ مِنْ أَنْصَارٍ) لكن هذا'), ['2:270 partial']);
+  check('  so is the basmala before a word whose «ا» completes 27:31’s «ألا» (1:1 or 27:30)',
+    versesIn('بسم الله الرحمن الرحيم المقدمة'), ['1:1 partial']);
+  check('  and «الحمد لله رب العالمين» after «قال», whose «ل» agrees with 39:75’s «وقيل»',
+    versesIn('قال: الحمد لله رب العالمين وهذا'), ['1:2 partial']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
   check('a model’s range wider than the words is cut to them in the same way',
     shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);

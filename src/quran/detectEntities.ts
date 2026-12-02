@@ -141,12 +141,19 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
 
   const folded = words.map((word) => word.foldedStart);
   const foldedText = rebuildFolded(words);
+  // Where each book word starts and ends in `foldedText`: `locate` compares
+  // its candidates by the whole words both sides keep (`keptLength`).
+  const bookWordEdges = new Uint8Array(foldedText.length + 1);
+  for (const word of words) {
+    bookWordEdges[word.foldedStart] = 1;
+    bookWordEdges[word.foldedStart + word.foldedLength] = 1;
+  }
 
   const found: Candidate[] = [];
   let wordIndex = 0;
 
   while (wordIndex < words.length) {
-    const run = quran.locate(foldedText, folded[wordIndex]);
+    const run = quran.locate(foldedText, folded[wordIndex], bookWordEdges);
     if (!run) {
       wordIndex++;
       continue;

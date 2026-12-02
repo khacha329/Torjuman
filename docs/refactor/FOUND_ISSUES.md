@@ -5252,6 +5252,42 @@ that must each reach four words. Not measured. Pre-existing. A fix would
 drop U+200F in the fold (on both sides, and the word ends 130 added after
 a word's last letter would then be the only ones needed). Left unfixed.
 
+**Fixed (fix batch 3, 2026-12-02).** Reproduced first with the detector
+on synthetic quotations: «ولهم عذاب عظيم ومن الناس من يقول آمنا بالله»
+across 2:7–2:8 came out as 2:8 alone, its first three words lost, and
+«إن الله على كل شيء قدير يا أيها الناس اعبدوا …» as 2:20 (partial) and
+2:21. `quranFold` (`lib/arabic.ts`) now deletes U+200F, on both sides; each
+is now one entity. Dropping the mark alone made ties worse, which the same
+change fixes: `locate` (`quran/quranIndex.ts`) now compares candidates by
+the letters that stand in whole words on both sides (`keptLength`; the book's
+word edges come from `scanWindow`), not by every letter that agrees. A
+letter of the book's next or previous word that agrees with part of a
+muṣḥaf word had made one of several equal quotations the only one, and
+the mark had been hiding some of those: «وما للظالمين من أنصار» (2:270,
+3:192, 5:72) became 5:72 exact by the «ل» of 5:73, the basmala before
+«المقدمة» became 27:30 exact (27:31's «ألا» folds to «ل»), «الحمد لله رب
+العالمين» after «قال» became 39:75 exact by the «ل» of «وقيل». The run
+itself still keeps a start inside a word (139), and the four-word and
+eleven-letter floors are unchanged.
+
+Measured on book 9260 (every block, the bundled muṣḥaf): 6,740 verse and
+ḥadīth entities before, 6,626 after. 41 groups of adjacent āyāt split at
+the mark are now one entity (83:7–83:11, 62:2–62:3, 81:19–81:20 where 69:40
+was a tie, 79:13–79:14 for a quotation 37:19 had been named for); 123 stock
+phrases called exact because the mark hid their other occurrences are now
+ties (partial), e.g. «إن الله على كل شيء قدير», «كونوا قردة خاسئين» (2:65,
+7:166); 47 entities are gone, read one by one: phrases that were never a
+quotation («رضي الله عنها: ما» as 58:22, «في سبيل الله إلا» as 9:19,
+«قال الحمد لله الذي» as 17:111, «لأن كثيرا من الناس» as 14:36), and a few
+real but unplaceable ones that only reached the eleven-letter floor with a
+neighbour's letter («{يا أيها الذين آمنوا}», 10 letters folded); the rest
+move between partials. Over the comparison's 181 cards and the backup's 180
+(enrichment replayed, the ten hadith-json files in memory) two cards show
+something different, both better: 83:7–83:9 now shown verified where only
+83:10–83:11 were, and «سحر مستمر» shown as part of 54:2 instead of under
+54:3. `npm run repro:compare -- verses` passes, with those two rows changed.
+Check V pins it (five checks; three fail on the code before).
+
 ## 141. Settings names an on-device profile's provider as Gemini (2026-11-30, measured)
 
 Found while checking the fix that parked the on-device translator. With

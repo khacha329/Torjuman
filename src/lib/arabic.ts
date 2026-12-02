@@ -160,9 +160,20 @@ const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
 const DECOMPOSED_SEAT =
   /[\u064A\u0648\u0649][\u064B-\u0653\u0656-\u065F\u0670\u06D6-\u06ED]*\u0654/g;
 
+/**
+ * The right-to-left mark, deleted on both sides. 820 \u0101y\u0101t of the bundled
+ * mu\u1E63\u1E25af end with an invisible U+200F after an open tanw\u012Bn; book text never
+ * has one. Kept by the fold, it stood in the corpus between those \u0101y\u0101t and
+ * the next, so a quotation running across such an \u0101yah's end stopped at it
+ * and was found, if at all, as two runs that must each reach four words
+ * (FOUND_ISSUES 140): \u00AB\u0648\u0644\u0647\u0645 \u0639\u0630\u0627\u0628 \u0639\u0638\u064A\u0645 \u0648\u0645\u0646 \u0627\u0644\u0646\u0627\u0633 \u2026\u00BB across 2:7\u20132:8 lost its
+ * first three words.
+ */
+const RTL_MARK = /\u200F/g;
+
 export function quranFold(input: string): string {
   let folded = normalize(
-    input.replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
+    input.replace(RTL_MARK, '').replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
   )
     // Alef and the standalone hamza carry no information that survives the
     // difference between the two orthographies, so both go. ءَامَنُوا in the

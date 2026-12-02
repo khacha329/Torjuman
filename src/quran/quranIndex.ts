@@ -124,6 +124,8 @@ export class QuranIndex {
   private readonly anchors = new Map<string, number[]>();
   /** 1 at each corpus position where a word of the muṣḥaf ends. */
   private readonly wordEnds: Uint8Array;
+  /** 1 at each corpus position where a word of the muṣḥaf starts. */
+  private readonly wordStarts: Uint8Array;
   /**
    * Every word of the muṣḥaf as written, with its folded span in `corpus`, in
    * order: what `vowelledQuote` maps a matched run back onto. A sign written
@@ -162,11 +164,13 @@ export class QuranIndex {
     // without scanning the corpus.
     let position = 0;
     this.wordEnds = new Uint8Array(this.corpus.length + 1);
+    this.wordStarts = new Uint8Array(this.corpus.length + 1);
     for (const ayah of this.ayat) {
       for (const word of ayah.split(/\s+/)) {
         const folded = quranFold(word);
         if (word !== '') this.words.push({ from: position, to: position + folded.length, text: word });
         if (folded.length === 0) continue;
+        this.wordStarts[position] = 1;
         const key = this.corpus.slice(position, position + ANCHOR_CHARS);
         if (key.length === ANCHOR_CHARS) {
           const bucket = this.anchors.get(key);
@@ -175,7 +179,9 @@ export class QuranIndex {
         }
         // A word ends after its last letter as well as after the fold: 820 āyāt
         // of the bundled muṣḥaf end with an invisible U+200F after an open
-        // tanwīn, which the fold keeps, and a quotation ends on the letters.
+        // tanwīn, which the fold kept, and a quotation ends on the letters.
+        // Since FOUND_ISSUES 140 the fold drops that mark, so the two ends are
+        // one place; the first is kept for any other trailing non-letter.
         this.wordEnds[position + folded.replace(TRAILING_NON_LETTERS, '').length] = 1;
         position += folded.length;
         this.wordEnds[position] = 1;
@@ -208,6 +214,13 @@ export class QuranIndex {
     let end = Math.min(corpusTo, this.wordEnds.length - 1);
     while (end > 0 && this.wordEnds[end] === 0) end--;
     return end;
+  }
+
+  /** The first start of a muṣḥaf word at or after `corpusFrom`. */
+  wholeWordStart(corpusFrom: number): number {
+    let start = Math.max(0, corpusFrom);
+    while (start < this.corpus.length && this.wordStarts[start] === 0) start++;
+    return start;
   }
 
   get ayahCount(): number {
@@ -311,7 +324,7 @@ export class QuranIndex {
    * citation like (التوبة: ١٢٣) is excluded with no special case, because it is
    * a reference rather than verse text and simply is not in the corpus.
    */
-  locate(folded: string, anchorAt: number): LocatedRun | null {
+  locate(folded: string, anchorAt: number, bookWordEdges?: Uint8Array): LocatedRun | null {
     const key = folded.slice(anchorAt, anchorAt + ANCHOR_CHARS);
     if (key.length < ANCHOR_CHARS) return null;
 
@@ -321,6 +334,7 @@ export class QuranIndex {
     let best: LocatedRun | null = null;
     let bestLength = 0;
     let tiedAtBest = 0;
+    let bestRaw = 0;
 
     for (const position of candidates) {
       let forwardQuery = anchorAt;
@@ -345,9 +359,12 @@ export class QuranIndex {
         backCorpus--;
       }
 
-      const length = forwardQuery - backQuery;
+      // Compared by what the caller will keep (`keptLength`), not by the
+      // letters that agree. See there.
+      const length = this.keptLength(backQuery, forwardQuery, backCorpus, forwardCorpus, bookWordEdges);
       if (length > bestLength) {
         bestLength = length;
+        bestRaw = forwardQuery - backQuery;
         tiedAtBest = 1;
         best = {
           queryFrom: backQuery,
@@ -361,11 +378,63 @@ export class QuranIndex {
       }
     }
 
-    if (!best || bestLength < MIN_MATCH_LENGTH) return null;
+    // The floor is on the run as found, letters inside a word included: what
+    // the caller then keeps is rounded and counted in words (MIN_MATCH_WORDS).
+    if (!best || bestRaw < MIN_MATCH_LENGTH) return null;
     // The same wording occurring in more than one place is real but ambiguous:
     // a formula repeated across sūrahs. Report the first and say so.
     best.ambiguous = tiedAtBest > 1;
     return best;
+  }
+
+  /**
+   * The letters of a run that stand in whole words on both sides: its end
+   * moved back, and its start forward, until each falls at the edge of a
+   * muṣḥaf word and of a book word (`bookWordEdges`: 1 at each folded
+   * position where a book word starts or ends; absent, only the muṣḥaf's
+   * words count). Query and corpus move together, as they agree letter for
+   * letter inside the run.
+   *
+   * What `locate` compares candidates by. The run as found can reach a
+   * letter or two into a word on either side: the book's next word agreeing
+   * with the opening of the muṣḥaf's next one, or its previous word with the
+   * end of the muṣḥaf's previous one. The caller keeps neither (the end is
+   * rounded to whole words, `wholeWordEnd`, FOUND_ISSUES 130, then to the
+   * book's words), and such letters must not make one of several equal
+   * quotations the longest. «وما للظالمين من أنصار» ends 2:270, 3:192 and
+   * 5:72 alike; once the fold stopped keeping U+200F at their ends
+   * (FOUND_ISSUES 140) the book's «ل» after it ran into 5:73's «لقد», and a
+   * book's «قال» before «الحمد لله رب العالمين» agrees with the «ل» of 39:75's
+   * «وَقِيلَ», so 5:72 and 39:75 were each reported alone, as exact, where
+   * several āyāt tie. The book's side matters as well as the muṣḥaf's: 27:31
+   * opens with «أَلَّا», which folds to the one letter «ل», so the «ا» of any
+   * book word after a basmala completes a whole muṣḥaf word, and 27:30 beat
+   * 1:1 on a word the book does not have.
+   *
+   * The start is rounded here and nowhere else: the run itself keeps a start
+   * inside a word, which is how a quotation that leaves off «و» is found.
+   */
+  private keptLength(
+    queryFrom: number,
+    queryTo: number,
+    corpusFrom: number,
+    corpusTo: number,
+    bookWordEdges: Uint8Array | undefined,
+  ): number {
+    const atBookEdge = (q: number) => !bookWordEdges || bookWordEdges[q] === 1;
+    let end = queryTo;
+    let endCorpus = corpusTo;
+    while (end > queryFrom && (!atBookEdge(end) || this.wordEnds[endCorpus] !== 1)) {
+      end--;
+      endCorpus--;
+    }
+    let start = queryFrom;
+    let startCorpus = corpusFrom;
+    while (start < end && (!atBookEdge(start) || this.wordStarts[startCorpus] !== 1)) {
+      start++;
+      startCorpus++;
+    }
+    return end - start;
   }
 
   /** Turn a matched corpus span into a reference, label, and muṣḥaf text. */
