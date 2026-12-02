@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **draft, awaiting the owner's approval and answers to the questions at the end**
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"): every recommendation below is the answer.** Step 1 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Nothing here is started.
@@ -213,4 +213,16 @@ The tablet (**M**): import the converted files, open a Muslim and a Bukhārī �
 
 ## Owner's answers
 
-(none yet)
+2026-12-02, "Accept all eleven": every recommendation stands.
+
+1. Convert Bukhārī, Muslim, Tirmidhī, Abū Dāwūd, Nasāʾī, Ibn Mājah, Riyāḍ and the Forty; no extra collections for now.
+2. Mālik and ad-Dārimī stay on hadith-json, position-numbered, not citable.
+3. For the six main books from the dump, the cited number comes first (then its neighbours), always confirmed by text; 135's tie-break rule stays only for position-numbered imports.
+4. «Muslim 8» takes 8 a–e as candidates; shown and linked as «Ṣaḥīḥ Muslim 8a», `muslim:8a`.
+5. sunnah.com's grade is shown on the card and the sheet, attributed, beside dorar's.
+6. Book names from the API, once per collection, by the converter only.
+7. Honorifics rendered as the site renders them, checked against hadith-json.
+8. Old confirmations migrated by text at the re-import; unpaired ones dropped and counted.
+9. `matnSpan` stored now, unused.
+10. Aḥmad stays on hadith-json until its 15 unmatched entries are looked at.
+11. Nasāʾī's 2 rows with no number are kept, with no `sunnahNumber`.
