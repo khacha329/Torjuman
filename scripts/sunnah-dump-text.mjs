@@ -138,8 +138,14 @@ export const NOT_THE_PROPHET = String.raw`\b(?:Moses|Musa|Ibrahim|Abraham|Gabrie
 /**
  * The English as text, with the narrator line taken off where the dump itself
  * separates it: a first paragraph of its own, ending in «:» («Narrated Abu
- * Huraira:»). The 200-character cap keeps a first paragraph that is the
- * ḥadīth itself, ending on a colon before a quotation, in the text. Where the
+ * Huraira:»). A first paragraph that is the ḥadīth itself, ending on a colon
+ * before a quotation («… then he recited:»), stays in the text. Two tests
+ * keep it there: a narrator line holds no quotation mark (one just before
+ * its colon, «Narrated Hakim bin Hizam":», is allowed), and it is at most
+ * 200 characters. Measured on the dump: real narrator lines are at most 196
+ * (the Forty's «On the authority of …»), and before the quotation-mark test,
+ * Riyāḍ 1712 became a narrator line under --honorifics normalize alone,
+ * because «(ﷺ)» is three characters shorter than «(PBUH)». Where the
  * dump runs the narrator into the text (most of Muslim, Riyāḍ), it stays
  * there: hadith-json split those from the site's page layout, which the dump
  * does not carry, and no rule on «reported:» reproduces it.
@@ -151,7 +157,8 @@ export function cleanEnglish(html, mode) {
     .map((part) => decode(part.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim())
     .map((part) => (mode === 'normalize' ? normalizeHonorifics(part) : part))
     .filter(Boolean);
-  if (paragraphs.length > 1 && paragraphs[0].endsWith(':') && paragraphs[0].length <= 200) {
+  const first = paragraphs[0] ?? '';
+  if (paragraphs.length > 1 && first.endsWith(':') && first.length <= 200 && !/["“”]/.test(first.slice(0, -2))) {
     return { narrator: paragraphs[0], text: paragraphs.slice(1).join(' ') };
   }
   return { narrator: '', text: paragraphs.join(' ') };
