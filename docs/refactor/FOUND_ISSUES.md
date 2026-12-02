@@ -1776,11 +1776,7 @@ compile's busy state alone barely changes. Found by the review of lane A2's
 
 **Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe page: a
 popover at 960×600 whose child keeps an id in its state, then grown until no
-side of the anchor could show half of it. (The CompileTab case above cannot
-happen: the Qurʾān sheet sets `preferSheet` on every tab but Translation, so
-CompileTab only ever mounts in a sheet. The case that did happen is the card
-popover's card, whose whole-ḥadīth and candidate state 128 and 125 had
-already moved above the panel for this reason.) It became the sheet and the child
+side of the anchor could show half of it. The probe's popover became the sheet and the child
 unmounted and mounted again with a new id. The popover and the sheet are now
 one tree, element for element, with different classes (the backdrop and the
 drag handle are `false` in the popover, keeping their places), so the flip
@@ -1788,6 +1784,12 @@ keeps the children mounted; the same probe then kept the child's id. The
 sheet's body gains the plain `<div>` the popover already wrapped its content
 in (`contentRef`), so check U's captures of a sheet change in their DOM, not
 their look.
+
+The CompileTab case above cannot happen: the Qurʾān sheet sets `preferSheet`
+on every tab but Translation, so CompileTab only ever mounts in a sheet. The
+case that did happen is the card popover's card, whose whole-ḥadīth toggle
+(128, kept in `CardPopover`) and candidate pick (125, stored on the card)
+had already been kept out of the card for this reason.
 
 Lane A2's two new entries were numbered 76 and 77 on its branch. Lane C,
 merged first, took 76–82, so they were renumbered 83 and 84 when main was
@@ -1810,7 +1812,8 @@ depends on it for
 synthetic book opened with the `entities` index's `getAll` made to throw.
 The reader showed the text with nothing marked, no notice, and the console
 an uncaught page error. The load now has a rejection handler: it logs a
-warning and shows a bar above the reader's other notices, "Verses, ḥadīth
+warning and shows a bar below the "still importing" line and above the
+Sources, Reading mode and translator notices, "Verses, ḥadīth
 and names could not be marked in this book (…)", with Try again, which runs
 the load once more, and Dismiss. `entitiesLoaded` stays false on a failure,
 so machine vowelling still waits for the scripture to be known. The same
@@ -2193,7 +2196,9 @@ for a QUL resource. Both sections are on Settings' Library tab, which its
 right tab either way. Pre-existing. Left unfixed.
 
 **Fixed (fix batch 4, 2026-12-02).** Checked by reading: `MissingResource`
-has one caller, the Qurʾān sheet's QUL tabs, and QUL files are imported only
+has one caller, the Qurʾān sheet's Translation tab when no QUL resource is
+installed (its docstring, which said "when a tab exists but the resource
+behind it is not installed", now says so too), and QUL files are imported only
 in `QulResources`, whose heading is "QUL resources". The text now says
 "Settings → Library → QUL resources". Text only; the button is unchanged.
 

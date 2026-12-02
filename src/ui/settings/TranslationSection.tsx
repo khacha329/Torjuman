@@ -107,32 +107,32 @@ export function TranslationSection() {
           Offline translation below. Choose a service above to run it in the cloud instead.
         </p>
       ) : (
-      <div className="mt-4">
-        <Field label="Model">
-          <select
-            className={inputClass}
-            value={runningProfile.model}
-            // The provider is saved with the model, so choosing a model for a
-            // parked on-device profile moves it to the provider that runs it.
-            onChange={(event) =>
-              void saveProfile({
-                ...activeProfile,
-                providerId: runningProfile.providerId,
-                model: event.target.value,
-              })
-            }
-          >
-            {modelsFor(runningProfile.providerId).map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <p className="mt-1 text-xs text-muted">
-          {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)?.note}
-        </p>
-      </div>
+        <div className="mt-4">
+          <Field label="Model">
+            <select
+              className={inputClass}
+              value={runningProfile.model}
+              // The provider is saved with the model, so choosing a model for a
+              // parked on-device profile moves it to the provider that runs it.
+              onChange={(event) =>
+                void saveProfile({
+                  ...activeProfile,
+                  providerId: runningProfile.providerId,
+                  model: event.target.value,
+                })
+              }
+            >
+              {modelsFor(runningProfile.providerId).map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="mt-1 text-xs text-muted">
+            {modelsFor(runningProfile.providerId).find((m) => m.id === runningProfile.model)?.note}
+          </p>
+        </div>
       )}
 
       {/* Lane B2. Within a provider the fallback always runs; this is only

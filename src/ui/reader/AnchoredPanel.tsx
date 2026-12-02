@@ -80,7 +80,7 @@ export function AnchoredPanel({
   // children mounted with their state. They used to be two trees, and the
   // change remounted the children (FOUND_ISSUES 84): the card popover, whose
   // card grows into the sheet when its whole ḥadīth or a candidate is
-  // opened, keeps that state above this panel for that reason (128, 125).
+  // opened, keeps that state out of the card for that reason (128, 125).
   const [tooTight, setTooTight] = useState(false);
   const asSheet = useLayoutMode() === 'sheet' || preferSheet || tooTight;
 

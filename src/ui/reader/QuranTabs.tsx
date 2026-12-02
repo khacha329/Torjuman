@@ -215,7 +215,10 @@ export function SurahTab({ surah }: { surah: SurahInfoResult }) {
   );
 }
 
-/** The list shown when a tab exists but the resource behind it is not installed. */
+/**
+ * The hint the Qurʾān sheet's Translation tab shows when no QUL resource is
+ * installed at all, so the other tabs are not offered.
+ */
 export function MissingResource({
   what,
   onOpenSettings,
