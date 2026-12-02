@@ -5007,7 +5007,7 @@ Recorded, not fixed (LANES rule 1).
   (`copiedEnglish` in `retrieval/modelWording.ts`). An English with no marks
   is copied as before. Check V's 133 group has three new checks on it,
   which pass (1,605 of 1,605); `modelWordingLabel`'s own checks are
-  unchanged. Asterisks are a choice of mine, not the owner's: they are what
+  unchanged. Asterisks are the batch's choice, not the owner's: they are what
   a plain-text reader takes for italics, the screen's mark. An English that
   already holds asterisks of its own (a model's markdown) would make them
   ambiguous; none was seen.
