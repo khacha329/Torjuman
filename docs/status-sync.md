@@ -1,9 +1,15 @@
-# Daily status sync: the job
+# Status sync: the job
 
 The scheduled task **"Torjuman status sync"** (Claude desktop app → Scheduled,
-daily in the evening, on the owner's PC) starts a fresh session that
-reads this file from `origin/main` and does what it says. Change the job by
-changing this file in a PR. The task's own prompt only points here.
+on the owner's PC) starts a fresh session that reads this file from
+`origin/main` and does what it says. It runs at 07:00, 14:00 and 19:00 local
+time, and whenever the owner asks a session for a sync. The schedule lives in
+the app, not here: if the two disagree, the app's is what runs. Change the job
+by changing this file in a PR. The task's own prompt only points here.
+
+Runs share one PR: a run that finds a "docs: status sync" PR still open,
+whatever its date, adds to it (Setup, step 2) and retitles it with today's
+date.
 
 You keep `docs/STATUS.md` and the layer map in `docs/ARCHITECTURE.md` true.
 Sessions are meant to move their own rows in their PRs (CLAUDE.md, Working
@@ -65,7 +71,8 @@ For each source, note what `docs/STATUS.md` says and what is true now.
   summary.
 - Otherwise run `npm run docs:map -- --check` and `npm run layers -- --check`,
   commit ("docs: status sync <YYYY-MM-DD>"), push the branch, and open (or
-  update) the PR titled **"docs: status sync <YYYY-MM-DD>"**. Its body lists
+  update) the PR titled **"docs: status sync <YYYY-MM-DD>"**, today's date
+  (an older open sync PR you built on is retitled, `gh pr edit --title`). Its body lists
   each change and why, with the evidence (tag, PR, commit, section), and
   anything you were unsure of.
 - **Never merge the PR. Never push a tag. Never touch `main` directly.**
