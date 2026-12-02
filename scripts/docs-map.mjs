@@ -8,7 +8,7 @@
 //
 // The diagram is drawn from the same import graph `npm run layers` checks
 // (importGraph.mjs), so the picture and the rules cannot disagree. A map drawn
-// by hand went stale the first week the old whiteboard existed; this one is
+// by hand goes stale with the first import nobody redraws; this one is
 // regenerated, and the deploy workflow runs `--check` beside the layer check,
 // so a tag whose map is out of date is not released.
 //
@@ -42,7 +42,7 @@ const LAYERS = [
     name: '2 · domain',
     pattern: /^(shamela|ingest|dictionary|quran|biography|retrieval|qul|translation(\/.*)?|library|share|catalog)$/,
   },
-  { id: 'L1', name: '1 · platform, services, components', pattern: /^(platform\/.*|services|components)$/ },
+  { id: 'L1', name: '1 · platform, services, components (UI only)', pattern: /^(platform\/.*|services|components)$/ },
   { id: 'L0', name: '0 · types, lib', pattern: /^(types|lib)$/ },
 ];
 const UNPLACED = { id: 'LX', name: 'not placed (add to LAYERS in scripts/docs-map.mjs)' };

@@ -31,7 +31,7 @@ function walk(dir, out = []) {
  * `types` like any directory; the `types.ts` case below is for running this
  * script on commits from before that step.
  */
-export function unitOf(file) {
+function unitOf(file) {
   const parts = relative(ROOT, file).split(sep);
   if (parts.length === 1) return parts[0] === 'types.ts' ? 'types' : '(root)';
   if (SPLIT.has(parts[0]) && parts.length > 2) return `${parts[0]}/${parts[1]}`;

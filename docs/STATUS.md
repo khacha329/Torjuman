@@ -16,7 +16,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Step 3 of [the plan](https://github.com/khacha329/Torjuman/blob/claude/sunnah-dump-import/docs/plans/sunnah-dump-import.md) once pushed; session idle since 2 Dec 11:46 |
+| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
 | Open found issues | Maintenance | — | 48 open; notable 147, 149–152, 156, 160, 161 |
 
 ## Merged, next release
@@ -55,7 +55,7 @@ library sources", "Explain with turath") were settled by
 | Free Sources card + paid Explain (one Claude request, labelled unverified) | Sources & Explain | v0.6.33 ([#43](https://github.com/khacha329/Torjuman/pull/43)) | FOUND_ISSUES 157–159 |
 | Explain from library sources: your books → turath → Shamela | Sources & Explain | v0.6.32 ([#38](https://github.com/khacha329/Torjuman/pull/38), [#40](https://github.com/khacha329/Torjuman/pull/40)) | Replaced web search |
 | Proxy deployed from code, with a staging copy; turath and Shamela MCP routes | Sources & Explain | v0.6.32 ([#41](https://github.com/khacha329/Torjuman/pull/41)) | FOUND_ISSUES 153 |
-| sunnah.com key: answers checked against the text, rate caps, monthly refresh | Ḥadīth | v0.6.32 ([#39](https://github.com/khacha329/Torjuman/pull/39)) | Key in Settings; 149–151 open |
+| sunnah.com key: answers checked against the text, rate caps, monthly refresh | Ḥadīth | v0.6.32 ([#39](https://github.com/khacha329/Torjuman/pull/39)) | Key in Settings; the Worker's `/sunnah` route is off by default, so it answers through the dev proxy only; 149–151 open |
 | Ḥadīth numbering, verified excerpts, picker when unsure | Ḥadīth | v0.6.30 ([#35](https://github.com/khacha329/Torjuman/pull/35)) | |
 | Verified ḥadīth English from hadith-json | Ḥadīth | v0.6.16 ([#16](https://github.com/khacha329/Torjuman/pull/16)) | Personal use; the files are never committed |
 | dorar.net gradings and narrators | Ḥadīth | ≤ v0.4.0 | |
@@ -65,7 +65,7 @@ library sources", "Explain with turath") were settled by
 | Work backup, book transfer | Library | ≤ v0.4.0 | 77–81 fixed in v0.6.31 |
 | Whole-tablet transfer; Send through the proxy | Library | v0.6.6; relay v0.6.9 | Both tablets on the same version |
 | Shared chapters (read-only links) | Library | v0.6.0 | Republishing mints a new link |
-| Tablet layout, touch selection, selection rail | Reader | v0.6.11–v0.6.14, lanes A/A2 | |
+| Tablet layout, touch selection, selection rail | Reader | v0.6.13, v0.6.14, lanes A/A2 | |
 | Reading marks; card panel (Visible / Section / All) | Reader | ≤ v0.6.15 | |
 | Settings in tabs, collapsible glossary | Reader | v0.6.29 ([#30](https://github.com/khacha329/Torjuman/pull/30)) | |
 | Dictionary: al-Miṣbāḥ al-Munīr, roots, Meaning | Reader | ≤ v0.4.0 | |
@@ -141,8 +141,8 @@ Each tag deploys to GitHub Pages. Newest first.
 | v0.6.16 | 2026-11-20 | hadith-json as a ḥadīth source ([#16](https://github.com/khacha329/Torjuman/pull/16)) |
 | v0.6.15 | 2026-11-18 | The restructure (phases 0–5) and lanes A, B ([#8](https://github.com/khacha329/Torjuman/pull/8)–[#15](https://github.com/khacha329/Torjuman/pull/15)) |
 | v0.6.14 | 2026-11-04 | The page scrolls, so touch selections can span screens |
-| v0.6.11–v0.6.13 | 2026-11-02/03 | Card panel beside the text; selection survives scrolling |
-| v0.6.9, v0.6.10 | 2026-11-02 | Tablet transfer through the proxy |
+| v0.6.13 | 2026-11-03 | Card panel beside the text; selection survives scrolling |
+| v0.6.9–v0.6.12 | 2026-11-02 | Tablet transfer through the proxy; all four tag the same commit |
 | v0.6.8 | 2026-11-02 | 0-byte downloads in DuckDuckGo fixed |
 | v0.6.6, v0.6.7 | 2026-11-02 | Whole-tablet transfer; Claude 5.5 models |
 | v0.6.0–v0.6.5 | 2026-09-28/29 | Shared chapter links, and fixes to them |

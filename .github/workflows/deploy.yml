@@ -80,8 +80,9 @@ jobs:
 
       # The layer map in docs/ARCHITECTURE.md is written from the same imports
       # (scripts/docs-map.mjs). A tag whose map no longer matches them stops
-      # here, so the released code and its drawn architecture never disagree.
-      # The fix is  and a commit.
+      # here, so a released layer map always matches the released imports (the
+      # hand-drawn flows are kept by review, not by this step). The fix is
+      # `npm run docs:map` and a commit.
       - name: Check the architecture map is current
         run: npm run docs:map -- --check
 

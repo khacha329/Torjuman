@@ -20,15 +20,19 @@ each feature stands is in [STATUS.md](STATUS.md).
 > - **A key goes only to its own provider.** Keys live behind
 >   `services/secrets.ts`, never in settings, backups, logs or URLs (the one
 >   exception: whole-tablet transfer with "Include my API keys" ticked).
-> - **Layers import only downward**: ui → app → domain → platform, services,
->   components → types, lib. `npm run layers -- --check` fails otherwise, and
->   the deploy workflow runs it.
+> - **Layers import only downward**: ui → app → domain → platform, services
+>   → types, lib; shared `components` are imported by the UI alone.
+>   `npm run layers -- --check` fails otherwise (docs/refactor/layers.json),
+>   and the deploy workflow runs it.
 
 ## Outside services
 
 Every request to a site without CORS goes through the Cloudflare Worker
 (`proxy/worker.js`, its `ROUTES`); the three lists of proxied routes must agree
 (CLAUDE.md, trap 11). Model APIs are called directly with the user's key.
+The `/sunnah` route is commented out in the Worker on purpose (README,
+proxy/README.md): sunnah.com answers through the Vite dev proxy only, unless
+the owner turns the route on.
 
 ```mermaid
 flowchart LR
@@ -45,13 +49,14 @@ flowchart LR
     r4["/dorar"]
     r5["/quran-api"]
     r6["/transfer/ (KV, one hour)"]
+    r7["/sunnah (off by default)"]
   end
   http --> r1 --> s1["shamela.ws"]
   http --> r2 --> s2["mcp.shamela.ws"]
   http --> r3 --> s3["turath.io API"]
   http --> r4 --> s4["dorar.net"]
   http --> r5 --> s5["quran.com API"]
-  http --> s6["api.sunnah.com (key)"]
+  http -.-> r7 -.-> s6["api.sunnah.com (key)"]
   llm --> s7["Anthropic API (key)"]
   llm --> s8["Gemini API (key)"]
   relay --> r6
@@ -81,12 +86,12 @@ flowchart TD
   sel --> key --> hit
   hit -- "hit" --> show["Card shown"]
   hit -- "miss" --> load --> cloud --> prov --> enrich --> excerpt --> gloss --> store --> show
-  prov -. "every provider failed" .-> failed["failedCard, stored with any paid reply<br/>translationSteps.ts"]
+  cloud -. "a provider, enrichment or the store failed" .-> failed["failedCard, keeping any paid reply<br/>translationSteps.ts, useTranslator.ts"]
 ```
 
 ### 2. Reading mode: tap a paragraph
 
-A tap in Reading mode asks the cheaper model (Flash-Lite) for a quick
+A tap in Reading mode asks the cheaper Gemini default (Flash-Lite) for a quick
 translation, stores it apart from cards, and translates ahead. Machine
 vowelling is shown only when its letters are the paragraph's own.
 
@@ -94,16 +99,17 @@ vowelling is shown only when its letters are the paragraph's own.
 flowchart TD
   tap["Tap a paragraph: useSingleTap<br/>ui/reader/readingTap.ts, readingMode.ts"]
   cached{"getQuickTranslationByCacheKey,<br/>then getCardByCacheKey<br/>ui/reader/useQuickTranslations.ts"}
-  cloud["translateOnCloud on QUICK_TRANSLATION_MODEL<br/>(Gemini 3.5 Flash-Lite, translation/models.ts)<br/>same steps as flow 1"]
+  cloud["translateOnCloud on QUICK_TRANSLATION_MODEL<br/>(= GEMINI_DEFAULT_MODEL, translation/models.ts)<br/>same steps as flow 1"]
   quick["storage.putQuickTranslation: quickTranslations store"]
   view["Quick tab: QuickTranslationView, QuickList"]
-  ahead["translateAheadOf: aheadBlocks, aheadCount<br/>ui/reader/translateAhead.ts"]
+  ahead["translateAheadOf (useQuickTranslations.ts)<br/>aheadBlocks, aheadCount: ui/reader/translateAhead.ts"]
   keep["Keep as card: cardFromQuick + vowelsFromQuick<br/>translationSteps.ts, translation/cardVowelling.ts"]
   cards["storage.putCard: cards store"]
   tap --> cached
   cached -- "found" --> view
+  view -- "complete" --> ahead
   cached -- "not found" --> cloud --> quick --> view
-  quick --> ahead --> cloud
+  ahead --> cloud
   view --> keep --> cards
   subgraph vowels["Machine vowelling (Experimental features, Machine vowelling, Show vowelling)"]
     pieces["tashkilEligible, tashkilPieces: scripture left as printed<br/>translation/tashkil.ts"]
@@ -192,10 +198,16 @@ flowchart TD
   put["storage.putHadith"]
   sheet["HadithSheet, or the card's segment<br/>ui/reader/HadithSheet.tsx, retrieval/enrich.ts"]
   ref --> look --> cache
-  cache --> local --> short --> text
+  cache -- "stored, graded (or offline)" --> agree
+  cache -- "not yet" --> local
+  local -- "not found" --> short -- "not found" --> text
+  local -- "found" --> sunnah
+  short -- "found" --> sunnah
   text --> sunnah
-  sunnah -- "Arabic disagrees" --> refused["English refused, noted"]
-  sunnah --> dorar --> put --> sheet
+  sunnah --> dorar --> put --> agree
+  agree{"sunnahRecordAgrees with the book's matn?"}
+  agree -- "yes" --> sheet
+  agree -- "no" --> refused["sunnah.com English refused, noted"]
 ```
 
 ### 6. Data and devices
@@ -206,7 +218,7 @@ file or through the Worker's relay; a chapter can be shared read-only.
 ```mermaid
 flowchart LR
   subgraph idb["IndexedDB, DB_VERSION 14 (platform/storage/idbSchema.ts, STORES)"]
-    book["Per book (BOOK_STORES): books, tocNodes, pages, blocks,<br/>entities, marks, cards, quickTranslations, …"]
+    book["books, and per book (BOOK_STORES): tocNodes, pages, blocks,<br/>entities, marks, cards, quickTranslations, …"]
     work["Work (WORK_STORES): cards, explanationCards, sharhCards,<br/>marks, glossary, profiles, positions, …"]
     ref["Caches: quranVerses, hadiths, qulEntries, …"]
   end
@@ -246,7 +258,7 @@ flowchart TB
   L4["4 · ui"]
   L3["3 · app"]
   L2["2 · domain"]
-  L1["1 · platform, services, components"]
+  L1["1 · platform, services, components (UI only)"]
   L0["0 · types, lib"]
   L1 --> L0
   L2 --> L0
@@ -292,7 +304,7 @@ flowchart TB
     translation_offline["translation/offline"]
     translation_providers["translation/providers"]
   end
-  subgraph L1["1 · platform, services, components"]
+  subgraph L1["1 · platform, services, components (UI only)"]
     components["components"]
     platform_http["platform/http"]
     platform_storage["platform/storage"]

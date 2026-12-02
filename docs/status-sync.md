@@ -1,7 +1,7 @@
 # Daily status sync: the job
 
 The scheduled task **"Torjuman status sync"** (Claude desktop app → Scheduled,
-daily at 20:00 Helsinki time, on the owner's PC) starts a fresh session that
+daily in the evening, on the owner's PC) starts a fresh session that
 reads this file from `origin/main` and does what it says. Change the job by
 changing this file in a PR. The task's own prompt only points here.
 
