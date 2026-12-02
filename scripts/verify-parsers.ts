@@ -7298,14 +7298,14 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // عمران», before an āyah that begins with it.
   // 3:185, whose next āyah begins with «ل» («لَتُبۡلَوُنَّ»), as «آل» folds;
   // detected whole, as one entity. (3:190 was the first case written: its
-  // opening is also 2:164's, and detection splits it in two, on main as
-  // here — FOUND_ISSUES 145 — so it is checked below for 130's part only.)
+  // opening is also 2:164's, and detection split it in two until
+  // FOUND_ISSUES 145, checked after 140's below; here for 130's part only.)
   const imran = 'قال تعالى: (كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ وَإِنَّمَا تُوَفَّوْنَ أُجُورَكُمْ يَوْمَ الْقِيَامَةِ فَمَنْ زُحْزِحَ عَنِ النَّارِ وَأُدْخِلَ الْجَنَّةَ فَقَدْ فَازَ وَمَا الْحَيَاةُ الدُّنْيَا إِلَّا مَتَاعُ الْغُرُورِ) (آل عمران: ١٨٥)';
   check('nor does «(آل عمران» after 3:185',
     detectEntities('v130', [{ id: 'v130:0', order: 0, type: 'body', text: imran }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').map((e) => e.reference), ['3:185']);
   const imran190 = 'قال تعالى: (إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي الْأَلْبَابِ) (آل عمران: ١٩٠)';
-  check('  nor after 3:190, which no reference takes into 3:191 (its split with 2:164 is 145)',
+  check('  nor after 3:190, which no reference takes into 3:191',
     detectEntities('v130', [{ id: 'v130:1', order: 0, type: 'body', text: imran190 }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').some((e) => e.reference.includes('3:191')), false);
   check('  and only the verses the words quote are shown',
@@ -7328,6 +7328,18 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     versesIn('بسم الله الرحمن الرحيم المقدمة'), ['1:1 partial']);
   check('  and «الحمد لله رب العالمين» after «قال», whose «ل» agrees with 39:75’s «وقيل»',
     versesIn('قال: الحمد لله رب العالمين وهذا'), ['1:2 partial']);
+  // FOUND_ISSUES 145: the book's «اللَّيْلِ» has two lāms, the muṣḥaf's one,
+  // so the run stopped there, and the opening before it, which 2:164 shares,
+  // was named after 2:164. Two runs one book word apart, one quotation in
+  // the muṣḥaf with that word spelled within two letters, are joined.
+  check('145: all of 3:190 quoted is one entity, 3:190, not 2:164 and the rest',
+    versesIn(imran190), ['3:190 exact']);
+  check('  unvowelled, in braces, the same',
+    versesIn('{إن في خلق السماوات والأرض واختلاف الليل والنهار لآيات لأولي الألباب}'), ['3:190 exact']);
+  check('  and all of 2:164 to «البحر», split at the same word, is one entity, 2:164',
+    versesIn('(إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ وَالْفُلْكِ الَّتِي تَجْرِي فِي الْبَحْرِ)'), ['2:164 exact']);
+  check('  a book word between two quotations, not the muṣḥaf’s word spelled otherwise, does not join them',
+    versesIn('إن في خلق السماوات والأرض واختلاف وهذا والنهار لآيات لأولي الألباب'), ['2:164 partial', '3:190 exact']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
   check('a model’s range wider than the words is cut to them in the same way',
     shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);

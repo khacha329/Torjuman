@@ -5351,6 +5351,29 @@ Pre-existing. A fix could try, for a run that ends before the quotation
 does, whether another occurrence of the same opening runs on further. Left
 unfixed.
 
+**Fixed (fix batch 3, 2026-12-02); the cause was not the tie alone.**
+Reproduced with the detector, bracketed and vowelled, and bare: 2:164
+(partial) and 3:190. The run stops at «اللَّيْلِ», which the book writes
+with two lāms and the muṣḥaf («ٱلَّيۡلِ») with one; the fold does not join
+the two, so the scan starts again after that word, and the opening before
+it ties between 2:164 and 3:190 and takes the first. Quoting all of 2:164
+split at the same word. Now `locate` reports every tied run (`ties`), and
+`joinAcrossOneWord` (`quran/detectEntities.ts`) joins two runs one book word
+apart when one place of the first (it, or an āyah it ties with) ends one
+muṣḥaf word before a place of the second begins, and that muṣḥaf word is
+within two letters of the book's word (`QuranIndex.oneWordBetween`); more
+than one such pairing is still a tie. A book's own word between two
+quotations does not join them (check V has one: «وهذا» in the gap).
+Measured on book 9260 after 140: 68 groups change. 57 are one quotation
+split at one word spelled otherwise, now one entity of the same āyah
+(«امرئ», «إيتاء», «الليل», «الربا», «فقالت» for «قالت», «نفسه» for
+«نفس»); in nine more the whole of 3:190 (or 3:190–3:191) was 2:164 for its
+opening and is now 3:190; one 2:134 phrase joined and still a tie. On
+cards (181 + 180, enrichment replayed): no segment changes; three cards'
+placed verses become the one quotation. The verse check passes, unchanged
+from 140. Check V pins it (four checks; three fail on 140's code: the
+fourth, the book word in the gap, passes on both).
+
 ## 146. Explain skipped the author's other uses of the phrase as "the passage itself" (2026-12-01, measured)
 
 Found while building check P's Explain scenario for the library sources. The

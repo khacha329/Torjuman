@@ -37,6 +37,12 @@ export interface LocatedRun {
   corpusFrom: number;
   corpusTo: number;
   ambiguous: boolean;
+  /**
+   * Every run as long as this one by `keptLength`, this one first: the other
+   * places the same words stand when `ambiguous`. Read by detectEntities to
+   * join a quotation split by one word of other spelling (FOUND_ISSUES 145).
+   */
+  ties: { queryFrom: number; queryTo: number; corpusFrom: number; corpusTo: number }[];
 }
 
 export interface QuranMatch {
@@ -216,6 +222,18 @@ export class QuranIndex {
     return end;
   }
 
+  /**
+   * The fold of the one muṣḥaf word that lies between `corpusTo` (the end of
+   * a word) and `corpusFrom` (the start of the next), or null when they are
+   * not the two edges of exactly one word.
+   */
+  oneWordBetween(corpusTo: number, corpusFrom: number): string | null {
+    if (corpusFrom <= corpusTo || corpusFrom > this.corpus.length) return null;
+    if (this.wordStarts[corpusTo] !== 1 || this.wordEnds[corpusFrom] !== 1) return null;
+    for (let at = corpusTo + 1; at < corpusFrom; at++) if (this.wordStarts[at] === 1) return null;
+    return this.corpus.slice(corpusTo, corpusFrom);
+  }
+
   /** The first start of a muṣḥaf word at or after `corpusFrom`. */
   wholeWordStart(corpusFrom: number): number {
     let start = Math.max(0, corpusFrom);
@@ -366,15 +384,11 @@ export class QuranIndex {
         bestLength = length;
         bestRaw = forwardQuery - backQuery;
         tiedAtBest = 1;
-        best = {
-          queryFrom: backQuery,
-          queryTo: forwardQuery,
-          corpusFrom: backCorpus,
-          corpusTo: forwardCorpus,
-          ambiguous: false,
-        };
+        const run = { queryFrom: backQuery, queryTo: forwardQuery, corpusFrom: backCorpus, corpusTo: forwardCorpus };
+        best = { ...run, ambiguous: false, ties: [run] };
       } else if (length === bestLength) {
         tiedAtBest++;
+        best?.ties.push({ queryFrom: backQuery, queryTo: forwardQuery, corpusFrom: backCorpus, corpusTo: forwardCorpus });
       }
     }
 

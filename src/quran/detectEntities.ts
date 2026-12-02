@@ -133,6 +133,8 @@ interface Candidate {
   corpusFrom: number;
   corpusTo: number;
   ambiguous: boolean;
+  /** Where these words stand in the corpus: this run's place, and each āyah it ties with. */
+  places: { corpusFrom: number; corpusTo: number }[];
 }
 
 /** Scan one window of words for every verse it contains. */
@@ -193,12 +195,22 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
       // word of the book; the muṣḥaf rounding above is what drops it.)
       const keptFrom = words[startWord].foldedStart;
       const keptTo = words[endWord - 1].foldedStart + words[endWord - 1].foldedLength;
+      // The same words' place in each āyah they tie with, measured the same
+      // way, where a tie keeps exactly these book words (FOUND_ISSUES 145).
+      const places: { corpusFrom: number; corpusTo: number }[] = [];
+      for (const tie of run.ties) {
+        const tieTo = quran.wholeWordEnd(tie.corpusTo);
+        const tieQueryTo = tie.queryTo - (tie.corpusTo - tieTo);
+        if (keptFrom < tie.queryFrom || keptTo > tieQueryTo) continue;
+        places.push({ corpusFrom: tie.corpusFrom + (keptFrom - tie.queryFrom), corpusTo: tieTo - (tieQueryTo - keptTo) });
+      }
       found.push({
         startWord,
         endWord,
         corpusFrom: runFrom + (keptFrom - queryFrom),
         corpusTo: runTo - (queryTo - keptTo),
         ambiguous: run.ambiguous,
+        places,
       });
       wordIndex = Math.max(endWord, wordIndex + 1);
     } else {
@@ -206,7 +218,70 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
     }
   }
 
-  return longestNonOverlapping(found);
+  return longestNonOverlapping(joinAcrossOneWord(found, words, quran));
+}
+
+/**
+ * Two runs one book word apart that are one quotation in the muṣḥaf, joined.
+ *
+ * A book's spelling of one word can differ from the muṣḥaf's in a way the
+ * fold does not cover: «اللَّيْلِ» with two lāms against the muṣḥaf's «ٱلَّيۡلِ»
+ * with one. The run stops at that word and the scan starts again after it,
+ * so a whole quotation of 3:190, «إن في خلق السماوات والأرض واختلاف الليل
+ * والنهار لآيات لأولي الألباب», came out as two entities, and the first, whose
+ * words 2:164 opens with too, was named after 2:164, the first of the tie:
+ * the āyah the whole quotation belongs to was never asked about
+ * (FOUND_ISSUES 145).
+ *
+ * So for each run followed, after exactly one book word, by another: if one
+ * of the first run's places (it and every āyah it ties with) ends exactly
+ * one muṣḥaf word before one of the second run's places begins, and that
+ * muṣḥaf word is spelled within two letters of the book's word, the two are
+ * one quotation of that place. More than one such pairing is still a tie.
+ * Only one word, only where the muṣḥaf has one word there, and only a near
+ * spelling: a book's own word between two quotations does not join them.
+ */
+function joinAcrossOneWord(found: Candidate[], words: Word[], quran: QuranIndex): Candidate[] {
+  const out: Candidate[] = [];
+  for (const candidate of found) {
+    const previous = out[out.length - 1];
+    if (previous && candidate.startWord - previous.endWord === 1) {
+      const between = words[previous.endWord].folded;
+      const pairs: { from: number; to: number }[] = [];
+      for (const left of previous.places) {
+        for (const right of candidate.places) {
+          const word = quran.oneWordBetween(left.corpusTo, right.corpusFrom);
+          if (word !== null && editDistance(word, between) <= 2) pairs.push({ from: left.corpusFrom, to: right.corpusTo });
+        }
+      }
+      if (pairs.length > 0) {
+        out[out.length - 1] = {
+          startWord: previous.startWord,
+          endWord: candidate.endWord,
+          corpusFrom: pairs[0].from,
+          corpusTo: pairs[0].to,
+          ambiguous: pairs.length > 1,
+          places: pairs.map((pair) => ({ corpusFrom: pair.from, corpusTo: pair.to })),
+        };
+        continue;
+      }
+    }
+    out.push(candidate);
+  }
+  return out;
+}
+
+/** Letters to change, add or remove to turn one folded word into the other. */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
 }
 
 function rebuildFolded(words: Word[]): string {
