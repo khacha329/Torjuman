@@ -2005,6 +2005,16 @@ isnād rule strips it through «النووي:», so what is left is reported as 
 run on, and the takhrīj is quoted as commentary. Pre-existing; 75 widens it
 to the vowelled forms of the same phrases. Not measured. Left unfixed.
 
+**Fixed (fix batch 3, 2026-12-02).** Reproduced first in check V with the
+entry's two examples: «… ». وفي الباب عن النبي قال: الحديث» was not reported
+(null), and «متفق عليه من حديث أبي هريرة …، وقال النووي: …» was reported as
+commentary. `hadithQuotationOverrun` now folds the tail as printed, without
+`stripApparatus`; `isQuotedTail` already accepts a tail that opens with a
+takhrīj or a closing formula, so every tail V's list accepted before is
+still accepted. A takhrīj followed by commentary is still accepted whole (a
+miss, never a false alarm, as before). V 1615/1615 (the two new checks fail
+before), H 387/387.
+
 ## 94. A stored matn entity short of its block, with a cached ḥadīth, shows the tail twice (2026-11-26, by reading)
 
 Found by the review of lane B3's fix to 73. Since 71, the part of a matn

@@ -1,5 +1,4 @@
 import { letterFold } from '../lib/arabic';
-import { stripApparatus } from './sharh';
 
 // Why a ḥadīth segment's verified English was not found, when the reason is
 // in the segment itself: it holds commentary after the quotation.
@@ -77,7 +76,16 @@ export function hadithQuotationOverrun(arabic: string): string | null {
   if ((arabic.match(/"/g) ?? []).length >= 2) last = Math.max(last, arabic.lastIndexOf('"'));
   if (last === -1) return null;
   const rest = arabic.slice(last + 1).replace(/\[[^\]]*\]/g, ' ');
-  const folded = letterFold(stripApparatus(rest));
+  // Folded as it is, not through `stripApparatus`: that is for a matn or a
+  // ḥadīth segment's quotation, never for sharḥ prose
+  // (docs/plans/hadith-text-matching.md, Design 1), and this is the
+  // commentary after the quotation. Its isnād rule read «وفي الباب عن النبي
+  // قال: الحديث» as a chain ending at «قال:» and left «الحديث», a tail that
+  // is accepted, so the overrun was missed; and it stripped «متفق عليه من
+  // حديث أبي هريرة …، وقال النووي: …» through the colon, so a takhrīj was
+  // reported as commentary (FOUND_ISSUES 93). `isQuotedTail` already accepts
+  // a tail that opens with a takhrīj or a closing formula.
+  const folded = letterFold(rest);
   if (folded === '' || isQuotedTail(folded)) return null;
   const words = rest
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')

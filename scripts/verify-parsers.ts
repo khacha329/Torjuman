@@ -6869,6 +6869,16 @@ console.log('\nGemini: source pieces, partial replies, the rest of a passage');
     check(`not flagged: ${tail}`, hadithQuotationOverrun(tail), null);
   }
 
+  // FOUND_ISSUES 93: the commentary after the closing mark is read as it is,
+  // not through `stripApparatus`, which is for a matn and not for sharḥ
+  // prose. Its isnād rule took «… قال:» for a chain and left «الحديث»,
+  // which hid the overrun; and it stripped «متفق عليه … وقال النووي:» to what
+  // follows the colon, which reported a takhrīj as commentary.
+  check('93: words that open like a chain after the quotation are still caught',
+    hadithQuotationOverrun('«متن للتجربة». وفي الباب عن النبي قال: الحديث'), 'وفي الباب عن النبي قال: الحديث');
+  check('93: a takhrīj naming a companion, then another scholar, is not reported as commentary',
+    hadithQuotationOverrun('«متن للتجربة» متفق عليه من حديث أبي هريرة رضي الله عنه، وقال النووي: صحيح'), null);
+
   const unpaired = 'قال: "متن بلا إغلاق ثم كلام بعده.';
   check(
     'an unpaired plain quote still leaves pieces that join back verbatim',
