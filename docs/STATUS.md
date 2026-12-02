@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **29** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **35** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
