@@ -5396,6 +5396,16 @@ which no other heading in the book does: a possible lead, not checked. The
 cause was not looked for: whether the crawl, the parser or that export lost
 them is open. Check V pins the three pages, so a fix shows there. Left unfixed.
 
+**Cause found (fix batch 3, 2026-12-02): shamela.ws serves the three pages
+empty.** Fetched again, `/book/9260/2442`–`2444` each have a `div.nass`
+with one `<p>` holding only the paragraph's copy button; the app's
+`parsePage` on those responses gives the right ids and ج/ص and no blocks,
+which is what the import stored. Neither the parser nor the crawl lost
+anything. turath.io's `/page` and the desktop Shamela library both have the
+text. Re-importing does not help while shamela.ws serves them so. Filling
+them needs a second source for book text: options and a recommendation in
+DECISIONS, "Fix batch 3", 152. **Not fixed; needs the owner's decision.**
+
 ## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured)
 
 Found while smoke-testing the new staging proxy. `check.ps1` reports dorar

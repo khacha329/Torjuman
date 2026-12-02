@@ -1389,3 +1389,47 @@ can be reversed in its own change. D-numbers are the plan's.
   through the real reader (only the prose sent, the verse from the muṣḥaf,
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
+
+## Fix batch 3 (scripture and detection), 2026-12-02 — awaiting the owner's word
+
+### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
+
+**What was found.** Neither the parser nor the crawl lost these pages.
+shamela.ws itself serves `/book/9260/2442`, `/2443` and `/2444` with an
+empty text container: the `div.nass` holds one `<p>` with the paragraph's
+copy button and no text (fetched 2026-12-02; 2441 and 2445 beside them have
+their text). The app's `parsePage`, run on those three responses, returns
+the right page ids, ج٤ ص٥٨٤–٥٨٦ and no blocks, exactly what the import
+stored. The text exists elsewhere: turath.io's `/page?book_id=9260&pg=2442`
+returns the bāb heading «باب استحباب طلب الرفقة … يطيعونه/٠» and ḥadīth
+958–961, and so does the desktop Shamela library's copy of the book. The
+heading's «/٠» is the only thing the three pages share that no other page
+does; it is likely what breaks shamela.ws's rendering, but that is the
+site's side and was not tested.
+
+**Do books already on the tablet need these pages re-imported?** A
+re-import would not help today: it would fetch the same empty pages. Until
+one of the options below is built, the three pages stay empty on the tablet
+whatever the owner does in the app.
+
+**Options.**
+
+1. **Fill an empty page from turath.io during the crawl** (recommended).
+   When a page's `div.nass` parses to no blocks, ask turath's `/page` for
+   the same Shamela page id (turath numbers 9260's pages as Shamela does;
+   check V compares all 3,784 and they match), turn its text into blocks
+   with the same rules the parser uses for a `<p>`, and store them. The
+   proxy route to turath already exists (Explain uses it). A page filled
+   this way is marked as turath's in the page record, so a later change can
+   show it. For books already imported, a "Fill empty pages" action on the
+   book's menu runs the same thing over the book's pages with no blocks,
+   without a full re-import; for 9260 that is three requests.
+   Cost: a new path that writes book text from a second site; a crawl
+   that meets an empty page sends one more request.
+2. **Report empty pages, fill nothing.** The crawl panel and the Library
+   card say "3 pages came back empty from shamela.ws" with their ج/ص, so the
+   owner knows where the gap is and reads it in the desktop library.
+3. **Leave it.** Three pages out of 3,784; check V already pins them.
+
+Nothing was built. Check V's line «the pages turath has and the import left
+empty: 2442–2444» stays as it is and still describes the import.
