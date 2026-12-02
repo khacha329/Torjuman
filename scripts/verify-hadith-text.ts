@@ -2410,6 +2410,13 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   const bareAlif = `عن ${name} ان رسول الله قال: ${matn}`;
   expect('75: a bare «ان رسول الله» is left as before 75 (no variant folding)', strip(bareAlif) === bareAlif, strip(bareAlif));
 
+  // FOUND_ISSUES 96: «رضى» and «النبى» with alif maqṣūra, as 33 matn blocks
+  // of the owner's 9260 print «رضى الله عنه», open an isnād as «رضي» and
+  // «النبي» do. The hamza is not folded: no matn block of his books prints a
+  // bare «ان رسول الله» or «انه قال», and the check above keeps it so.
+  expect('96: «رضى الله عنه قال:» closes the isnād', strip(`عن ${name} رضى الله عنه قال: ${matn}`) === matn, strip(`عن ${name} رضى الله عنه قال: ${matn}`));
+  expect('96: …and «عن النبى … قال:»', strip(`عن ${name} عن النبى ${name} قال: ${matn}`) === matn, strip(`عن ${name} عن النبى ${name} قال: ${matn}`));
+
   // A letter is one character and its marks, read one way only. A window
   // that let `.` take a mark too had more ways to divide a vowelled run the
   // longer it ran, and on 400 vowelled letters with no closer it ran past a

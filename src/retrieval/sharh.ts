@@ -147,6 +147,19 @@ const letters = (excluded: string, max: number) =>
   `(?:[^${DISPLAY_MARK_CLASS}${excluded}]${MARKS}){0,${max}}?`;
 
 /**
+ * `printed(written)` with its last letter, a yāʾ, also matched as alif
+ * maqṣūra: «رضى», «النبى» for «رضي», «النبي». 33 matn blocks of the owner's
+ * book 9260 print «رضى الله عنه», and the isnād was kept in their shingles
+ * (FOUND_ISSUES 96). Only this one letter, only at the end of these words:
+ * folding every variant, the hamza too, made «أن رسول الله» match the «ان» of
+ * «كان رسول الله» (review of 6e195fd), and no matn block of the owner's books
+ * prints a bare «ان رسول الله» or «انه قال».
+ */
+function maqsura(written: string): string {
+  return `${printed(written.slice(0, -1))}[يى]${MARKS}`;
+}
+
+/**
  * The isnād runs to its closer; the matn starts after it. Only the closer
  * that ends the match, «أنه قال», needed an edge, since only it decides where
  * the cut falls. The phrases that open the isnād are unanchored, as they were
@@ -157,8 +170,8 @@ const ISNAD_CLOSER = new RegExp(
   // Marks before the first letter too, which `.` used to step over.
   `^${MARKS}` +
     letters('', 160) +
-    `(?:${printed('رضي الله عنه')}(?:${printed('ما')}|${printed('م')}|${printed('ا')})?` +
-    `|${printed('أن رسول الله')}|${printed('عن النبي')})` +
+    `(?:${maqsura('رضي')}\\s+${printed('الله عنه')}(?:${printed('ما')}|${printed('م')}|${printed('ا')})?` +
+    `|${printed('أن رسول الله')}|${maqsura('عن النبي')})` +
     letters(':؛.', 40) +
     `(?:${printed('قال')}\\s*[:؛]|${printed('قالت')}\\s*[:؛]` +
     `|${printed('أن')}(?:${printed('ه')})?\\s+${printed('قال')}${WORD_END}|:)`,

@@ -2081,6 +2081,21 @@ tried in 75 and made «أن
 رسول الله» match the «ان» of «كان». A narrower fold could not: ى→ي alone, or a
 hamza fold only at a word's start. Not measured. Pre-existing. Left unfixed.
 
+**Fixed in part (fix batch 3, 2026-12-02): alif maqṣūra only.** Measured
+first on the owner's book exports: in 9260, 33 matn blocks print «رضى الله
+عنه» with alif maqṣūra; no matn block of any of his seven books prints a
+bare «ان رسول الله», «انه قال», «النبى» or «اخرجه». Reproduced in check H
+(«رضى الله عنه قال:» and «عن النبى … قال:» kept their isnād). `maqsura`
+(`retrieval/sharh.ts`) lets the last yāʾ of «رضي» and «النبي» be written ى
+in `ISNAD_CLOSER`; nothing else is folded, so H's «a bare ان رسول الله is
+left as before 75» stands. On the 9260 matn blocks that print «رضى» (41 by
+the broader count used): the isnād now comes off (their stripped text
+shorter by 11 to 223 characters), and each is identified as before, by
+text (`searchHadithText`) and by number (`findLocalHadith`). Cards (181 +
+180, enrichment replayed): no change. The hamza is left for the owner: it
+would need an anchored form, and his books do not print it. H 393/393 (two
+new, failing before), V 1616/1616.
+
 Lane B3 wrote 85–96 as 76–87 on its branch and renumbered them after lanes C
 and A2 merged their 76–84 (+9: 76→85 … 87→96). Its commit messages before the
 renumbering use the old numbers.
