@@ -1868,7 +1868,7 @@ the cases were written; their statuses, 'none-near' and 'common', never
 read the field, so the cases still mean what they say) and
 `scripts/verify-parsers.ts` has 27. Lane B3 adds none to either. Left unfixed.
 
-## 89. The display-text pattern does not allow every mark `normalize` removes (2026-11-26, by reading)
+## 89. The display-text pattern does not allow every mark `normalize` removes (2026-11-26, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found while fixing 75. `normalize` (`lib/arabic.ts`) removes U+0610–U+061A
 (the small high signs, honorific signs among them) and U+08D3–U+08FF (Arabic
@@ -1919,7 +1919,7 @@ Khattab’s translation ship with the app» is still wrong with the switch off
 (Pickthall is what ships) and is left as it is with the rest of this entry.
 With the switch on, this entry holds exactly as written.
 
-## 91. A whitespace-only ḥadīth piece becomes a segment (2026-11-26, by reading)
+## 91. A whitespace-only ḥadīth piece becomes a segment (2026-11-26, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found by the review of lane B3's fix to 71. `pushProse` drops a span that is
 only whitespace; `pushEntity` does not. The parser trims a block and
@@ -1990,7 +1990,7 @@ Q and P both passed there, identical to their records. An existing CRLF
 checkout keeps its files until they are written again; the file's header
 says how to convert one. U's part is 98.
 
-## 93. The overrun check strips apparatus from sharḥ prose (2026-11-26, by reading)
+## 93. The overrun check strips apparatus from sharḥ prose (2026-11-26, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found by the review of lane B3's fix to 75. `hadithQuotationOverrun`
 (`retrieval/quotationOverrun.ts` ~80) runs `stripApparatus` over the
@@ -2026,10 +2026,10 @@ such as «رواية» or «فاخرج», a miss at worst. A first version strip
 from every tail and so reported «في رواية …»; «ف» is now stripped only
 before such a verb. «فمتفق عليه», which the strip also cleared, is still
 reported (rare). V pins all five forms. A takhrīj followed by commentary is
-still accepted whole (a miss, never a false alarm, as before). V 1621/1621,
-H 387/387 at the review fix.
+still accepted whole (a miss, never a false alarm, as before). V 1621/1621
+at the review fix; H, which does not test this function, unchanged.
 
-## 94. A stored matn entity short of its block, with a cached ḥadīth, shows the tail twice (2026-11-26, by reading)
+## 94. A stored matn entity short of its block, with a cached ḥadīth, shows the tail twice (2026-11-26, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found by the review of lane B3's fix to 73. Since 71, the part of a matn
 block that a stored ḥadīth entity does not cover is a ḥadīth piece of its
@@ -2056,7 +2056,7 @@ entity's own offsets still decide whether the selection holds it whole.
 Only the on-device cut has pieces (Sources' quotes have no matn blocks).
 H 391/391 (two new for 94, failing before), V passes.
 
-## 95. A verse that starts with a stored ḥadīth entity and runs past it drops the ḥadīth (2026-11-26, by reading)
+## 95. A verse that starts with a stored ḥadīth entity and runs past it drops the ḥadīth (2026-11-26, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found by the review of lane B3's record for 71 (b1a0d20). In
 `segmentSelection`, a verse whose share starts at the same offset as a ḥadīth
@@ -2075,7 +2075,7 @@ block can no longer outrun it. Reproduced first in check H (a verse from
 the short entity's start past its end: no ḥadīth segment); now the ḥadīth
 is on the card, whole, and none of the matn is offered.
 
-## 96. A book printed without hamza or with alif maqṣūra keeps its isnād in the shingles (2026-11-26, by reading)
+## 96. A book printed without hamza or with alif maqṣūra keeps its isnād in the shingles (2026-11-26, by reading; fixed in part in fix batch 3, 2026-12-02)
 
 Found by the review of lane B3's fix to 75. `stripApparatus` matches its
 formulae letter for letter (75 adds marks, deliberately no letter variants),
@@ -3136,7 +3136,7 @@ Bukhārī or Muslim. The on-device hook's own part (`useTranslator`, where the s
 become `entityIsPart`) is typechecked and read, not run; H runs the cut and
 the searches it is built from.
 
-## 116. A ḥadīth confirmed only by its number is not measured as whole or part (2026-11-28, by reading)
+## 116. A ḥadīth confirmed only by its number is not measured as whole or part (2026-11-28, by reading; the rest needs the owner, fix batch 3)
 
 Found while fixing 115. Three routes still show a whole ḥadīth's verified
 English whatever share of it the segment holds, because nothing on them
@@ -3207,6 +3207,12 @@ record's Arabic still replaces the segment's on a card, so a quotation of
 four words and more that agrees is shown as the whole ḥadīth in both
 languages, as the hadith-json shingle route shows its whole English; the
 other routes in the list above are unchanged.
+
+**The rest needs the owner (fix batch 3, 2026-12-02).** Each remaining
+route trades one error for another (the short-route fallback suggested
+above is what 115's first version did and dropped: it takes the English
+from a genuinely short matn with a long chain). Options and a
+recommendation in DECISIONS, "Fix batch 3", 116. Nothing changed.
 
 ## 117. Two ḥadīth entities with one reference share one on-device lookup (2026-11-28, by reading; parked 2026-11-30)
 
@@ -4077,7 +4083,7 @@ cards the 29 are all right choices by reading: the cost of eight words.
 - **Any book but the Riyāḍ sharḥ**, and the cost of the citation test's extra
   read (21 rows per Riyāḍ or Forty citation on a part) on the tablet.
 
-## 126. A verse reference printed inside a quoted ḥadīth keeps it from being found (2026-11-28, measured)
+## 126. A verse reference printed inside a quoted ḥadīth keeps it from being found (2026-11-28, measured; fixed in fix batch 3, 2026-12-02)
 
 Found with 124. **Recorded, not fixed**; a rule was measured and is ready.
 
@@ -5306,7 +5312,7 @@ lose one stored excerpt and its cost (asked again at the next pick), as the
 card's other writers can; and a card with a confident part is stored up to
 20 s later than before.
 
-## 139. A verse quotation's start can reach back into the āyah before it (2026-11-30, measured)
+## 139. A verse quotation's start can reach back into the āyah before it (2026-11-30, measured; fixed in fix batch 3, 2026-12-02)
 
 Found while fixing 130. `locate` extends a run letter by letter both ways
 from its anchor, and the corpus runs one āyah into the next with no space,
@@ -5336,7 +5342,7 @@ all better. Cards (181 + 180): no segment changes; the one card with this
 passage places 89:7–89:10. Stored entities change only at Re-detect
 (Settings) or a re-import, as for 129 and 130.
 
-## 140. A quotation that runs across the end of an āyah closed by U+200F is split (2026-11-30, by reading)
+## 140. A quotation that runs across the end of an āyah closed by U+200F is split (2026-11-30, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found by the review of fix batch 2. 820 āyāt of the bundled muṣḥaf end with
 an invisible U+200F after an open tanwīn, and `quranFold` keeps it; book
@@ -5451,7 +5457,7 @@ dispatched in one task) still starts a second upload under another code.
 79 added the ref to the whole-tablet copy and was measured there; this copy
 was not measured. Left unfixed: not one of the batch's issues.
 
-## 145. A whole quotation of an āyah whose opening another āyah shares is split between the two (2026-11-30, measured)
+## 145. A whole quotation of an āyah whose opening another āyah shares is split between the two (2026-11-30, measured; fixed in fix batch 3, 2026-12-02)
 
 Found by the last review of fix batch 2. «(إِنَّ فِي خَلْقِ السَّمَاوَاتِ
 وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي
@@ -5477,13 +5483,16 @@ split at the same word. Now `locate` reports every tied run (`ties`), and
 `joinAcrossOneWord` (`quran/detectEntities.ts`) joins two runs one book word
 apart when one place of the first (it, or an āyah it ties with) ends one
 muṣḥaf word before a place of the second begins, and that muṣḥaf word is
-within two letters of the book's word (`QuranIndex.oneWordBetween`); more
+within two letters of the book's word (`QuranIndex.oneWordBetween` finds
+the word, `nearSpelling` compares); more
 than one such pairing is still a tie. A book's own word between two
-quotations does not join them (check V has one: «وهذا» in the gap). Letters
-are counted after the fold, which drops every alif and hamza: two words of
-at most two such letters always join (check V: «في» for 2:255's «من»), a
-three-letter one when a letter agrees in place; the review of this fix
-asked about it and it is the owner's call (DECISIONS, fix batch 3, 145). Measured on
+quotations joins them only when it is within two letters of the muṣḥaf's
+word (`nearSpelling`; check V has «وهذا», three letters from «ليل»).
+Letters are counted after the fold, which drops every alif and hamza: two
+words of at most two such letters always join (check V: «في» for 2:255's
+«من»); any other pair joins when one becomes the other by changing, adding
+or removing at most two letters. The review of this fix asked about it and
+it is the owner's call (DECISIONS, fix batch 3, 145). Measured on
 book 9260 after 140: 68 groups change. 57 are one quotation
 split at one word spelled otherwise, now one entity of the same āyah
 («امرئ», «إيتاء», «الليل», «الربا», «فقالت» for «قالت», «نفسه» for
@@ -5522,7 +5531,7 @@ the same. Shamela's source gives its own wording for this case
 (`retrieval/library/shamelaMcp.ts`); the others still pass the message on
 where they show it. Pre-existing. Left unfixed.
 
-## 148. A passage's scripture cut misses a ḥadīth outside the book's marks for speech (2026-12-01, by reading)
+## 148. A passage's scripture cut misses a ḥadīth outside the book's marks for speech (2026-12-01, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found by the review of Explain via library sources. A passage Explain quotes
 from another book has no ḥadīth entities, so `withoutQuotedSpeech`
@@ -5597,7 +5606,7 @@ cached before the fixes had `fetchedAt` reset by the dorar merge, so their
 first refresh may come up to a month late (once). Left unfixed: the order
 asked for the cache.
 
-## 152. The import of 9260 kept no blocks on pages 2442–2444 (2026-12-01, measured)
+## 152. The import of 9260 kept no blocks on pages 2442–2444 (2026-12-01, measured; cause found in fix batch 3: shamela.ws; needs the owner)
 
 Found by check V's comparison of turath.io's book file of 9260 with the
 owner's export of the same book (`local-data/9260 - شرح رياض الصالحين.hashiya
@@ -5708,7 +5717,7 @@ D11 in place the line is now inconsistent: it undercounts a session that used
 Sources. Left unfixed: a fix passes `countRequest` into `useSources` and counts
 each of the three where it sends.
 
-## 160. A ḥadīth identified by its text far from its cited number is never vowelled on its card (2026-12-02, by reading)
+## 160. A ḥadīth identified by its text far from its cited number is never vowelled on its card (2026-12-02, by reading; fixed in fix batch 3, 2026-12-02)
 
 Found while building vowelling on cards (docs/plans/reading-vowels.md D4).
 The card does not store which imported hadith-json entry a ḥadīth segment
@@ -5752,3 +5761,106 @@ Amiri behind it (the muṣḥaf's text is shown there), but the printed Arabic
 of every card, as before, does not. Not new, and not seen to fail on the
 tablet. Left as it is: a fix sets the same font on every segment's Arabic,
 which changes every card capture in check U.
+
+## 162. `Block.id`'s comment gives a shape the importer does not make (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 152. `src/types/book.ts` documents
+`Block.id` as `` `${bookId}:b${monotonicCounter}` — IMMUTABLE ``, but
+`blockIdFor` (`ingest/importer.ts`) makes `${bookId}:p${pageIndex}:${indexWithinPage}`,
+which is what every stored block carries and what a restored work backup
+binds to after a re-import. Comment drift only. Left as it is.
+
+## 163. 126's rule leaves out the other forms of a printed verse reference (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 126. `withoutVerseReferences`
+(`retrieval/hadithText.ts`) removes only «(name: n)» with up to three
+digits. `shamela/quranRefs.ts` (`CITATION`) documents three more forms in
+book 9260 itself: «[الزمر: ٥٣]» in square brackets, «(الحج: من الآية٣٧)», and
+pairs or ranges «(الشعراء: ٢١٨/٢١٩)». A quotation broken by one of them still
+fails as 126's did. Reusing `CITATION` would add a retrieval → shamela edge
+retrieval does not have today. The number route (`matnShingles`/`agreement`)
+and `hadithShortQuote.ts` do not get the rule at all. Not measured. Left
+unfixed.
+
+## 164. README places `quranFold` in the wrong file and lists an old fold (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 140. README (the section on verse
+detection) says `quranFold` is in `src/quran/quranIndex.ts`; it has been in
+`lib/arabic.ts` since 119 (quranIndex re-exports it). The same section lists
+what the fold removes and was not updated for 129, 130, 139 or 140 (the
+seated hamza written apart, U+200F). Docs only. Left as it is.
+
+## 165. One pair of `ORTHOGRAPHIC_WAW` can never match (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 140. `quranFold` removes every alif
+before it applies `ORTHOGRAPHIC_WAW` (`lib/arabic.ts`), so the pair
+`['ربوا', 'ربو']` is looked for in text that no longer has the alif.
+Harmless (the pair does nothing); whether «الربا» against «ٱلرِّبَوٰاْ» needs
+it at all was not measured (fix batch 3's 145 measured «الربا» joined as a
+one-word variant). Left as it is.
+
+## 166. `vowelledQuote`'s comment names the wrong entry for a quotation that leaves off «وَ» (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 139. The comment on `vowelledQuote`
+(`quran/quranIndex.ts`) calls a run that starts inside a word because the
+book left off «وَ» "FOUND_ISSUES 139's case". 139 is the opposite case, a
+start that reaches back into the previous āyah's last word; the «وَ» trade is
+in DECISIONS, "Questions from fix batch 2". Comment only. Left as it is.
+
+## 167. Three other rules read «رضي» and «النبي» with yāʾ only (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 96, which let `ISNAD_CLOSER` read ى for
+the last yāʾ of «رضي» and «النبي». `COMPANION_FORMULA` and
+`PROPHETIC_FORMULA` in `shamela/structure.ts` (which decide that an
+unnumbered paragraph is a matn at import) and `CLOSERS` in
+`retrieval/narrator.ts` (the narrator span the detector and the ḥadīth sheet
+read) still require ي, on raw block text. 33 matn blocks of the owner's
+9260 print «رضى الله عنه»; whether any unnumbered paragraph was typed
+otherwise because of it, or any narrator left unmarked, was not measured.
+Left unfixed.
+
+## 168. A quotation with a footnote marker is speech to one rule and a citation to the other (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 148. Since 148, `quotedSpeechIn`
+(`retrieval/modelWording.ts`) reads «(١)» inside «…» or ((…)) as a footnote
+marker, so such a quotation becomes a target of `markModelWording`; but
+`quotationGroups`, which finds the matching quotation in the English, still
+refuses any quotation with a digit. `locateRenderings` then returns null and
+every mark on that segment loses its span, a verse's exact mark included:
+the whole English is drawn as the model's (the designed fallback, so
+nothing is claimed that is not true). Not seen on the 181 + 180 replayed
+cards. A fix reads the marker the same way in `quotationGroups`. Left
+unfixed.
+
+## 169. The passage cut's prophetic-speech rule misses common printings (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 148. `PROPHETIC_SPEECH`
+(`translation/offline/passageCut.ts`) needs the honorific, an optional
+«قال»/«يقول», then the colon. Shamela's common «- صلى الله عليه وسلم -:» and
+«(صلى الله عليه وسلم):» put a dash or a bracket between, and «عليه السلام»
+and «صلى الله عليه وعلى آله وسلم» are not covered; a footnote marker early in
+the speech ends the span, often under three words. Each cuts less, never
+more: such speech reaches the model as prose, as before 148. Not measured
+on real Sources quotes. Left unfixed.
+
+## 170. Two edges of 148's footnote marker (2026-12-02, by reading)
+
+Found by the review of fix batch 3's 148. (a) `FOOTNOTE_MARKER` also takes a
+parenthesised citation number inside «…» («رواه البخاري في صحيحه (٥٢)»), so
+such a quotation is now speech: cut out of a Sources quote (safe), or marked
+on a card as a quoted report. (b) A ((…)) that holds a marker, a citation
+digit and an inner «…» of three words or more is matched whole and refused
+for the digit, so the inner quotation goes to the model as prose; before
+148 the outer match failed and the inner one was cut out. The same already
+happened before 148 for a ((…)) with a citation digit and no marker. Rare;
+not seen. Left unfixed.
+
+## 171. The overrun check's tail starts still miss a few forms (2026-12-02, by reading)
+
+Found by the reviews of fix batch 3's 93. `QUOTED_TAIL_STARTS`
+(`retrieval/quotationOverrun.ts`) has no «روياه», no grading on its own
+(«صحيح», «حسن»), no «فمتفق عليه» (which `stripApparatus` cleared before 93),
+and no Tirmidhī's «وفي الباب عن …», which may be a true overrun as far as
+the matcher goes. Each is reported as commentary after a quotation, on a
+card that already failed to find the ḥadīth (the note says it may be why).
+Left unfixed.
