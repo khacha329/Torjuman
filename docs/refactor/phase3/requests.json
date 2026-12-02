@@ -12371,10 +12371,16 @@
           "class": "TranslationError",
           "name": "TranslationError",
           "kind": "stopped",
-          "message": "Gemini stopped the reply (RECITATION).",
+          "message": "Gemini stopped because the reply reproduced a known text too closely (RECITATION). Classical books trigger this.",
           "retryAfterSeconds": null,
           "raw": null,
-          "stopReason": "RECITATION"
+          "stopReason": "RECITATION",
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
         }
       },
       "progress": {
@@ -12402,10 +12408,16 @@
           "class": "TranslationError",
           "name": "TranslationError",
           "kind": "truncated",
-          "message": "Gemini stopped the reply (MAX_TOKENS).",
+          "message": "Gemini stopped at its token limit (MAX_TOKENS).",
           "retryAfterSeconds": null,
           "raw": null,
-          "stopReason": "MAX_TOKENS"
+          "stopReason": "MAX_TOKENS",
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
         }
       },
       "progress": {

@@ -82,7 +82,8 @@
 // deletes a row. A fifth (step 8) turns on machine vowelling: one vowelling
 // request after a tapped paragraph's translation, accepted (shown, stored) or
 // discarded (a letter changed: the reason, nothing stored); none for a matn;
-// and only the prose around a marked verse sent, the verse kept as printed.
+// only the prose around a marked verse sent, the verse kept as printed; and
+// none once its own switch is off.
 // Every other group runs with Experimental features off and records no
 // vowelling request. VERIFY_ONLY=<text> runs the groups whose name holds it
 // and compares nothing.
@@ -1410,6 +1411,19 @@ async function lectureVowellingGroup(scenario, { page, nextLoad }) {
     await untilQuick(page, 'block 13 vowelled', vowelled(12));
     const row = (await quickRowsOf(page)).find((entry) => entry.startBlockId === blockId(12));
     if (!row.vowelling.text.endsWith(VERSE)) throw new Error('the verse is not as printed in the vowelling');
+  });
+
+  await scenario('vowel-switch-off', 'Machine vowelling switched off (Experimental features still on) and the reader reloaded: block 8 tapped asks for its quick translation and nothing more', async (p) => {
+    await patchSettings(page, { machineVowelling: false });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+    await sleep(500);
+    await tapParagraph(page, 7);
+    const translation = await p.request('the quick translation');
+    await translation.respond(quickReply(7, 'Lecture: the eighth paragraph, not vowelled'));
+    await untilQuick(page, 'block 8', (rows) => rows.some((row) => row.startBlockId === blockId(7) && row.status === 'complete'));
+    await p.noRequest('no vowelling with the switch off');
   });
 }
 

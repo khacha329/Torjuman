@@ -12,7 +12,7 @@ import { TranslationError } from './TranslationProvider';
 // error body, so a bad key, which Gemini reports as a 400, came out as `api`.
 // The provider's key check is a GET and stays its own.
 // Restructure Phase 3 step 3i gave it one home; check Q
-// (scripts/verify-requests.ts) shows both send what they sent before.
+// (scripts/verify-requests.ts) records what each of the three sends.
 
 /** `${GEMINI_BASE}/models/<model>:<method>`, the model name URL-encoded. */
 export function geminiModelUrl(model: string, method: string): string {

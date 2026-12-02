@@ -261,8 +261,9 @@ export const TASHKIL_MODEL = GEMINI_DEFAULT_MODEL;
  * a word roughly doubles in characters, and Arabic runs at about one token
  * per two to three characters; four tokens per input character leaves room
  * for the JSON around the pieces. Floor 1,024, ceiling 8,192: a paragraph
- * longer than that is cut off and rejected by the letter check, never shown
- * part-vowelled. An estimate, not measured on the owner's books.
+ * longer than that is cut off (MAX_TOKENS), and a reply cut off is discarded,
+ * never shown part-vowelled. An estimate, not measured on the owner's books,
+ * and it does not allow for thinking tokens, if the model spends any.
  */
 export function tashkilMaxOutputTokens(chars: number): number {
   return Math.min(8192, Math.max(1024, Math.ceil(chars * 4)));

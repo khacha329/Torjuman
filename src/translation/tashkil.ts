@@ -1,7 +1,14 @@
-import { harakatByLetter, withoutHarakat } from '../lib/arabic';
+import { harakatByLetter, vowelsIn, withoutHarakat } from '../lib/arabic';
 import type { BlockType, TranslationUsage } from '../types';
 import { TASHKIL_MODEL, tashkilMaxOutputTokens } from './models';
-import { geminiHttpError, geminiModelUrl, postGemini, readRetryAfter } from './gemini';
+import {
+  GEMINI_FINISH_REASONS,
+  geminiHttpError,
+  geminiModelUrl,
+  postGemini,
+  readRetryAfter,
+  unknownFinishReason,
+} from './gemini';
 import { TranslationError } from './TranslationProvider';
 
 // Lecture mode's machine vowelling (tashkīl): a paragraph shown again with
@@ -15,18 +22,25 @@ import { TranslationError } from './TranslationProvider';
 //     on the paragraph's quick row (`QuickTranslation.vowelling`) and checked
 //     against the paragraph again before it is shown.
 //   * Commentary prose only. A block that is a verse or a ḥadīth matn is not
-//     vowelled at all, and inside any other block the verses and ḥadīth the
-//     reader marked (their entity ranges) are cut out before anything is
-//     sent: the model sees only the prose around them, and the scripture
-//     pieces come back into the paragraph exactly as the book prints them.
-//     Names are not cut: a name is prose.
-//   * Letters untouched. The result is accepted only if, with every haraka
-//     taken away, its letters are the paragraph's own letters (NFC, nothing
-//     folded — `withoutHarakat`), and every haraka the paragraph already had
-//     is still on its letter (the owner's Q4, run as recommended). Anything
-//     else — a letter changed, a hamza added or dropped, a tatweel, a word
-//     lost, a reply cut off — and the whole vowelling is discarded and the
-//     paragraph shown plain, with the reason (D12: all or nothing).
+//     vowelled at all, and inside any other block the verses and ḥadīth are
+//     cut out before anything is sent: the reader's marked ones (their entity
+//     ranges, once the book's entities have loaded — not before), and the
+//     verse text and quoted prophetic speech the book's own markup prints
+//     (`spans` of kind 'quran' and 'quote'). The model sees only the prose
+//     around them, and the scripture pieces come back into the paragraph
+//     exactly as the book prints them; a stored vowelling is shown only while
+//     every one of them is still in it as printed. Names are not cut: a name
+//     is prose.
+//   * Letters untouched. The result is accepted only if, with its harakāt
+//     taken away (HARAKAT in lib/arabic.ts: tanwīn, fatḥa, ḍamma, kasra,
+//     shadda, sukūn, the dagger alif — no other mark), its letters are the
+//     paragraph's own letters (NFC, nothing folded — `withoutHarakat`); every
+//     haraka the paragraph already had is still on its letter (the owner's
+//     Q4, run as recommended); and no letter carries two vowels. Anything
+//     else — a letter changed, a hamza or an honorific sign added, a
+//     tatweel, a word lost, a reply cut off — and the whole vowelling is
+//     discarded and the paragraph shown plain, with the reason (D12: all or
+//     nothing).
 
 /** A block that is scripture is never vowelled. */
 export function tashkilEligible(type: BlockType): boolean {
@@ -106,15 +120,27 @@ export function checkTashkil(original: string, vowelled: string): TashkilCheck {
   }
   const before = harakatByLetter(original);
   const after = harakatByLetter(vowelled);
-  // Same letters, so the same number of units in the same order.
+  // Same letters, so the same units in the same order; checked, not assumed.
+  if (before.length !== after.length) return { ok: false, reason: 'its letters are not the paragraph’s own' };
   for (let index = 0; index < before.length; index++) {
     for (const mark of before[index]!.marks) {
       if (!after[index]!.marks.includes(mark)) {
         return { ok: false, reason: 'it removes or changes harakāt the paragraph already has' };
       }
     }
+    if (vowelsIn(after[index]!.marks) > 1) return { ok: false, reason: 'it gives a letter two vowels' };
   }
   return { ok: true };
+}
+
+/**
+ * Whether a vowelling still holds each scripture piece of the paragraph as
+ * it now stands exactly as printed: checked before a stored vowelling is
+ * shown, so one made before a verse was marked in the paragraph (or with a
+ * verse the model vowelled) is not.
+ */
+export function scriptureKept(vowelled: string, pieces: readonly TashkilPiece[]): boolean {
+  return pieces.every((piece) => !piece.scripture || vowelled.includes(piece.text));
 }
 
 const SYSTEM = `You add full Arabic vowel marks (tashkīl) to classical Arabic prose.
@@ -134,9 +160,11 @@ export interface TashkilResult {
  * Ask Gemini to vowel the prose pieces: one non-streamed `generateContent`
  * through the one Gemini POST (gemini.ts), its JSON shape enforced by a
  * schema. No retry and no fallback model. Errors come back as
- * TranslationError, mapped as every Gemini call's are; a reply Gemini stopped
- * (RECITATION, SAFETY, a token limit …) or could not shape is an error too,
- * so the paragraph is shown plain with the reason.
+ * TranslationError: an HTTP error mapped by gemini.ts's `geminiHttpError`, a
+ * stopped reply (RECITATION, SAFETY, a token limit …) named from its
+ * GEMINI_FINISH_REASONS table and carrying the usage billed for it, and a
+ * reply that is not the list asked for as a parse error — so the paragraph is
+ * shown plain with the reason.
  */
 export async function requestTashkil({
   apiKey,
@@ -183,10 +211,21 @@ export async function requestTashkil({
   }
   const candidate = payload.candidates?.[0];
   const finish = candidate?.finishReason ?? 'none';
+  const billed = payload.usageMetadata;
+  const usageOf = (): TranslationUsage => ({
+    inputTokens: billed?.promptTokenCount ?? 0,
+    outputTokens: billed?.candidatesTokenCount ?? 0,
+    cacheReadTokens: billed?.cachedContentTokenCount ?? 0,
+    cacheWriteTokens: 0,
+  });
   if (finish !== 'STOP') {
-    throw new TranslationError(finish === 'MAX_TOKENS' ? 'truncated' : 'stopped', `Gemini stopped the reply (${finish}).`, {
-      stopReason: finish,
-    });
+    // Named as every Gemini reply's finish reason is (gemini.ts), and with
+    // the usage Gemini billed for the stopped reply, so it is counted.
+    const named =
+      finish === 'MAX_TOKENS'
+        ? { kind: 'truncated' as const, message: 'Gemini stopped at its token limit (MAX_TOKENS).' }
+        : (GEMINI_FINISH_REASONS[finish] ?? unknownFinishReason(finish));
+    throw new TranslationError(named.kind, named.message, { stopReason: finish, ...(billed ? { usage: usageOf() } : {}) });
   }
   const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? '').join('');
   let parsed: unknown;
@@ -198,15 +237,5 @@ export async function requestTashkil({
   if (!Array.isArray(parsed) || !parsed.every((entry) => typeof entry === 'string')) {
     throw new TranslationError('parse', 'Gemini’s reply is not the list of pieces asked for.');
   }
-  const usage = payload.usageMetadata ?? {};
-  return {
-    texts: parsed,
-    usage: {
-      inputTokens: usage.promptTokenCount ?? 0,
-      outputTokens: usage.candidatesTokenCount ?? 0,
-      cacheReadTokens: usage.cachedContentTokenCount ?? 0,
-      cacheWriteTokens: 0,
-    },
-    model,
-  };
+  return { texts: parsed, usage: usageOf(), model };
 }

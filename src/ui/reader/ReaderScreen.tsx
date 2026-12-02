@@ -157,6 +157,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     anchor: HTMLElement;
   } | null>(null);
   const [entities, setEntities] = useState<Entity[]>([]);
+  // Whether `entities` is the book's, not the empty list it starts as: machine
+  // vowelling waits for it (useQuickTranslations).
+  const [entitiesLoaded, setEntitiesLoaded] = useState(false);
   const [entitySheet, setEntitySheet] = useState<{
     entity: Entity;
     anchor: HTMLElement;
@@ -211,6 +214,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     bookId,
     blocks,
     entities,
+    entitiesLoaded,
     countRequest: translator.countRequest,
   });
   const singleTap = useSingleTap();
@@ -346,7 +350,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     let cancelled = false;
     const load = readOnly ? storage.listEntities(book.id) : ensureEntities(storage, book);
     void load.then((found) => {
-      if (!cancelled) setEntities(found);
+      if (cancelled) return;
+      setEntities(found);
+      setEntitiesLoaded(true);
     });
     return () => {
       cancelled = true;

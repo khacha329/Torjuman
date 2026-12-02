@@ -13,6 +13,7 @@ import { aheadBlocks, aheadCount } from './translateAhead';
 import {
   checkTashkil,
   requestTashkil,
+  scriptureKept,
   tashkilAssemble,
   tashkilEligible,
   tashkilPieces,
@@ -67,11 +68,17 @@ export interface UseQuickTranslationsInput {
   bookId: string;
   blocks: Block[];
   entities: Entity[];
+  /**
+   * The book's entities have loaded. Until then `entities` is empty whether
+   * or not the book has any, and machine vowelling waits: it must know where
+   * the verses and ḥadīth are before it sends anything (the step 8 review).
+   */
+  entitiesLoaded: boolean;
   /** The translator's session totals, which quick requests share (D11). */
   countRequest: (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) => void;
 }
 
-export function useQuickTranslations({ bookId, blocks, entities, countRequest }: UseQuickTranslationsInput) {
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, countRequest }: UseQuickTranslationsInput) {
   const { storage, http, activeProfile, glossary, settings } = useApp();
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -467,14 +474,19 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   const vowelingRef = useRef(new Set<string>());
 
   /**
-   * The verses and ḥadīth the reader's book has marked in `block`, as offsets
-   * in its text: what machine vowelling leaves as printed. An entity that
-   * starts or ends in another block covers this one from or to its edge.
+   * The verses and ḥadīth in `block`, as offsets in its text: what machine
+   * vowelling leaves as printed. The reader's marked ones — an entity that
+   * starts or ends in another block covers this one from or to its edge — and
+   * the verse text and quoted prophetic speech the book's markup prints
+   * (`spans` of kind 'quran' and 'quote'), so a verse the detector did not
+   * resolve is not sent either.
    */
   const scriptureIn = useCallback(
     (block: Block) => {
       const orderOf = new Map(blocks.map((entry) => [entry.id, entry.order]));
-      const ranges: { start: number; end: number }[] = [];
+      const ranges: { start: number; end: number }[] = block.spans
+        .filter((span) => span.kind === 'quran' || span.kind === 'quote')
+        .map((span) => ({ start: span.start, end: span.end }));
       for (const entity of entities) {
         if (entity.type !== 'quran' && entity.type !== 'hadith') continue;
         const first = orderOf.get(entity.startBlockId);
@@ -491,6 +503,17 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   );
 
   /**
+   * Whether a stored vowelling may be shown for `block` as it is now: its
+   * letters are still the paragraph's own, and each verse and ḥadīth in the
+   * paragraph is still in it exactly as printed.
+   */
+  const vowellingShows = useCallback(
+    (text: string, block: Block) =>
+      checkTashkil(block.text, text).ok && scriptureKept(text, tashkilPieces(block.text, scriptureIn(block))),
+    [scriptureIn],
+  );
+
+  /**
    * Vowel an open paragraph's quick translation row, once: only a complete
    * row of a block that is not scripture, with no vowelling that still checks
    * against the paragraph, and only with a Gemini key. The prose is sent; the
@@ -498,8 +521,8 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
    */
   const vowel = useCallback(
     async (row: QuickTranslation, block: Block) => {
-      if (!vowellingOn || !tashkilEligible(block.type) || row.status !== 'complete') return;
-      if (row.vowelling && checkTashkil(block.text, row.vowelling.text).ok) return;
+      if (!vowellingOn || !entitiesLoaded || !tashkilEligible(block.type) || row.status !== 'complete') return;
+      if (row.vowelling && vowellingShows(row.vowelling.text, block)) return;
       if (vowelingRef.current.has(row.id) || vowelNotes.has(row.id)) return;
       const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
       if (!apiKey) return;
@@ -541,13 +564,17 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
           return map;
         });
       } catch (caught) {
+        // A stopped reply Gemini billed is counted, as a failed card's is.
+        if (caught instanceof TranslationError && caught.usage) {
+          countRequest(QUICK_TRANSLATION_PROVIDER, { usage: caught.usage, costUsd: null });
+        }
         discard(caught instanceof Error ? caught.message.replace(/\.\s*$/, '') : 'the request failed');
       } finally {
         vowelingRef.current.delete(row.id);
         endActivity();
       }
     },
-    [countRequest, scriptureIn, storage, upsert, vowelNotes, vowellingOn],
+    [countRequest, entitiesLoaded, scriptureIn, storage, upsert, vowelNotes, vowellingOn, vowellingShows],
   );
 
   // An open paragraph whose quick translation is complete is vowelled, while
@@ -578,7 +605,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
       let vowelling: InlineQuick['vowelling'];
       if (vowellingOn && tashkilEligible(block.type) && quickRow) {
         const note = vowelNotes.get(quickRow.id);
-        if (quickRow.vowelling && checkTashkil(block.text, quickRow.vowelling.text).ok) {
+        if (quickRow.vowelling && vowellingShows(quickRow.vowelling.text, block)) {
           vowelling = { kind: 'shown', text: quickRow.vowelling.text, model: quickRow.vowelling.model };
         } else if (note) {
           vowelling = note;
@@ -592,7 +619,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
       });
     }
     return shown;
-  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingOn]);
+  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingOn, vowellingShows]);
 
   /** A quick row is stale when today's key for its paragraph is another. */
   const isStale = useCallback(

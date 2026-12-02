@@ -7540,6 +7540,15 @@ console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lec
   check('  accept: the paragraph\'s own haraka kept, more added', ok('عِلم', 'عِلْمٌ'), true);
   check('  the reason is given', checkTashkil(plain, 'قَالَ').ok === false && /letters/.test((checkTashkil(plain, 'قَالَ') as { reason: string }).reason), true);
   check('withoutHarakat folds nothing but the marks', withoutHarakat('أَحْمَدُ ـ رَحْمَةٌ  عَلَى'), 'أحمد ـ رحمة على');
+  // From the step 8 review: only harakāt may be added. Every other mark the
+  // DIACRITICS class holds is a character the model would have written.
+  check('reject: an honorific sign added after a name (U+0613)', ok('قال عمر', 'قَالَ عُمَرُؓ'), false);
+  check('  reject: ۞ added (U+06DE)', ok('قال', '۞ قَالَ'), false);
+  check('  reject: a combining hamza on alif maqṣūra, which NFC does not compose', ok('على', 'عَلَىٔ'), false);
+  check('  reject: a Qurʾānic pause mark added (U+06D6)', ok('قال', 'قَالَۖ'), false);
+  check('  reject: a letter given two vowels', ok('قال', 'قَِالَ'), false);
+  check('  accept: the dagger alif, as vowelled print writes هٰذا', ok('هذا الكتاب', 'هٰذَا الكِتَابُ'), true);
+  check('  a haraka with no letter before it: no exception, the letters compared', ok('قال', 'َقَالَ'), true);
 
   // Skip-scripture: a verse inside commentary is cut out, never sent, and
   // comes back as printed; a block that is a verse or a matn is not vowelled.
@@ -7554,6 +7563,9 @@ console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lec
   const assembled = tashkilAssemble(pieces, ['قَالَ تَعَالَى:', 'ثُمَّ بَيَّنَ المَعْنَى']);
   check('  reassembled: the verse exactly as printed, the prose vowelled, the spaces kept', [assembled?.includes(verse), assembled?.startsWith('قَالَ تَعَالَى: ﴿'), assembled !== null && ok(sharh, assembled)], [true, true, true]);
   check('  a reply with another number of pieces is not assembled', tashkilAssemble(pieces, ['قَالَ تَعَالَى:']), null);
+  const { scriptureKept } = await import('../src/translation/tashkil');
+  check('  shown only while every verse is still in it as printed: a stored vowelling with the verse, and one with the verse vowelled',
+    [assembled !== null && scriptureKept(assembled, pieces), scriptureKept(assembled!.replace(verse, verse.replace('ٱللَّهِ', 'ٱللَّهِۚ')), pieces)], [true, false]);
   check('  overlapping and unordered ranges still join back to the paragraph', tashkilPieces('ابجدهوز', [{ start: 3, end: 6 }, { start: 1, end: 4 }]).map((piece) => piece.text).join(''), 'ابجدهوز');
 
   // The request, against canned replies (no network): a schema-shaped list
