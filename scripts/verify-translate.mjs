@@ -1214,6 +1214,32 @@ async function lectureAheadGroup(scenario, { page, context }) {
       await context.setOffline(false);
     }
   });
+
+  // From the step 6 review: what stops a run ahead that a tap would start
+  // once its own request is answered, and a paragraph tapped while it waits
+  // ahead.
+  await scenario('ahead-study-stops', 'block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Lecture after', async (p) => {
+    await tapParagraph(page, 8);
+    const held = await p.request('the tapped paragraph');
+    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await held.respond(reply(8));
+    await untilQuick(page, 'block 9', rowFor(8));
+    await p.noRequest('nothing ahead from Study');
+    await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+    await sleep(300);
+  });
+
+  await scenario('ahead-no-duplicate', 'block 9 tapped closed and open again: block 10 is asked ahead and held; block 11 tapped meanwhile is asked once, by the tap; when block 10 is answered the run passes over block 11 (its request is out), and after block 11 nothing (block 12 has its row)', async (p) => {
+    await tapParagraph(page, 8);
+    await tapParagraph(page, 8);
+    const ahead = await p.request('ahead 1');
+    const aheadTarget = /<target>([\s\S]*?)<\/target>/.exec(ahead.described.body?.contents?.[0]?.parts?.[0]?.text ?? '')?.[1] ?? '';
+    if (!aheadTarget.includes(TEXTS[9].split(/[:،]/)[0])) throw new Error('ahead 1 is not for block 10');
+    await tapParagraph(page, 10);
+    await expect(p, 10, 'the tapped paragraph, asked once');
+    await ahead.respond(reply(9));
+    await untilQuick(page, 'blocks 10 and 11', (rows) => rowFor(9)(rows) && rowFor(10)(rows));
+  });
 }
 
 /** Lecture mode with no Gemini key: a notice, and nothing asked (D15). */

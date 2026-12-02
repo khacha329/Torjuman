@@ -43,12 +43,17 @@ import {
 //
 // Translate ahead (Design 7, D7): once a tapped paragraph's translation is
 // there, the next `settings.translateAhead` paragraphs of its chapter
-// (translateAhead.ts) are asked for one at a time, in the background, and
-// stored, not opened. Never while the app is offline, and never while a
-// quick request is failing: the last one ended in a failure, until one
-// succeeds. A new tap starts a new run and the old one stops before its next
-// request (the one in flight finishes). Each request is counted in the
-// session line like a tap's.
+// (translateAhead.ts) are asked for in the background, and stored, not
+// opened. One request ahead at a time, across runs too. Never while the app is
+// offline, and never while a quick request is failing: the last one ended in a
+// failure, until one succeeds. Every tap that opens a paragraph takes a run id
+// at once, before its own request; a later opening tap, switching to Study
+// (`stopAhead`) and leaving the book each invalidate it, so a run they
+// overtake never starts, or stops before its next request (the one in flight
+// finishes). Each paragraph is checked again just before it is asked for, and
+// `run` never sends a second request for a key already in flight, so a
+// paragraph the reader taps while it waits ahead is asked for once. Each
+// request is counted in the session line like a tap's.
 
 export interface UseQuickTranslationsInput {
   bookId: string;
@@ -81,8 +86,21 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   }, [rows]);
   /** The last quick request ended in a failure: nothing ahead until one succeeds. */
   const failingRef = useRef(false);
-  /** Bumped by every tap that opens a paragraph; a run ahead stops when it moves. */
+  /**
+   * The current run ahead's id: bumped by every tap that opens a paragraph,
+   * by `stopAhead` and on leaving the book. A run whose id is no longer this
+   * one does not start, or stops before its next request.
+   */
   const aheadRunRef = useRef(0);
+  /** The keys with a request out now, so none is asked for twice at once. */
+  const inFlightRef = useRef(new Set<string>());
+  /**
+   * The keys with a row, kept as each row is set, not after a render as
+   * `rowsRef` is: a run ahead reads it between awaits.
+   */
+  const rowKeysRef = useRef(new Set<string>());
+  /** The run ahead's request out now, if any: the next one waits for it. */
+  const lastAheadRef = useRef<Promise<unknown>>(Promise.resolve());
   // Leaving the book stops a run ahead too: its requests are for a book no
   // longer on screen.
   useEffect(
@@ -97,7 +115,9 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
     void storage
       .listQuickTranslations(bookId)
       .then((stored) => {
-        if (live) setRows(stored);
+        if (!live) return;
+        for (const row of stored) rowKeysRef.current.add(row.cacheKey);
+        setRows(stored);
       })
       .catch(() => undefined);
     return () => {
@@ -111,6 +131,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   );
 
   const upsert = useCallback((row: QuickTranslation) => {
+    rowKeysRef.current.add(row.cacheKey);
     setRows((previous) => {
       const index = previous.findIndex((existing) => existing.id === row.id);
       if (index === -1) return [...previous, row];
@@ -180,8 +201,9 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   /**
    * Translate one paragraph quickly. Resolves to what is now shown for it
    * (a stored row, a served card, a failed row), or null when nothing was
-   * asked (no Gemini key: `toggle` checks first, so only a Retry whose key
-   * has since been removed lands here).
+   * asked: no Gemini key (`toggle` checks first, so only a Retry or a run
+   * ahead whose key has since been removed lands here), or a request for the
+   * same key already out (its loading row is what is shown).
    */
   const run = useCallback(
     async (
@@ -213,6 +235,10 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
           return card;
         }
       }
+      // Checked after the awaits above, and taken before the next one: a tap
+      // and a run ahead reaching the same paragraph send one request.
+      if (inFlightRef.current.has(cacheKey)) return null;
+      inFlightRef.current.add(cacheKey);
 
       const passage = passageFor(blocks, entities, anchor);
       const loading: QuickTranslation = loadingCard({
@@ -293,6 +319,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         failingRef.current = true;
         return failed;
       } finally {
+        inFlightRef.current.delete(cacheKey);
         endActivity();
       }
     },
@@ -320,27 +347,42 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   const keyForRef = useRef(keyFor);
   keyForRef.current = keyFor;
 
+  const servedRef = useRef(served);
+  servedRef.current = served;
+
   /**
-   * Translate ahead of `from`: the paragraphs translateAhead.ts names, one at
-   * a time. A paragraph with any row under today's key — translated, in
-   * flight, or failed (a failure is the reader's to retry, not the
-   * background's) — or a card served for it, is passed over.
+   * Translate ahead of `from`, as run `runId`: the paragraphs translateAhead.ts
+   * names, one request at a time. A paragraph with any row under today's key
+   * — translated, failed (a failure is the reader's to retry, not the
+   * background's) — or a request out for it, or a card served for it, is
+   * passed over, checked again just before each request.
    */
   const translateAheadOf = useCallback(
-    async (from: Block) => {
-      const runId = ++aheadRunRef.current;
+    async (from: Block, runId: number) => {
       const count = aheadCount(settings.translateAhead);
       if (count === 0) return;
       const done = (block: Block) => {
         const key = keyForRef.current(block);
-        return rowsRef.current.some((row) => row.cacheKey === key) || served.has(key);
+        return rowKeysRef.current.has(key) || inFlightRef.current.has(key) || servedRef.current.has(key);
       };
+      const stopped = () =>
+        aheadRunRef.current !== runId ||
+        !isOnlineNow() ||
+        failingRef.current ||
+        // A key removed since the tap: nothing to ask with, and no notice
+        // from the background.
+        !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
       for (const block of aheadBlocks(blocks, from.id, count, done)) {
-        if (aheadRunRef.current !== runId || !isOnlineNow() || failingRef.current) return;
-        await runRef.current(block);
+        // One request ahead at a time, whichever run sent the last one.
+        await lastAheadRef.current.catch(() => undefined);
+        if (stopped()) return;
+        if (done(block)) continue;
+        const request = runRef.current(block);
+        lastAheadRef.current = request;
+        await request;
       }
     },
-    [blocks, served, settings.translateAhead],
+    [blocks, settings.translateAhead],
   );
 
   /**
@@ -367,13 +409,17 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         return;
       }
       setOpen((was) => new Set(was).add(block.id));
+      // The run ahead's id is taken now, before this paragraph's own request:
+      // a mode switch, leaving the book or another tap while that request is
+      // out means no run ahead starts from it.
+      const runId = ++aheadRunRef.current;
       const shown = shownFor(block);
       if (shown) {
-        if (shown.status === 'complete') void translateAheadOf(block);
+        if (shown.status === 'complete') void translateAheadOf(block, runId);
         return;
       }
       void run(block).then((result) => {
-        if (result?.status === 'complete') void translateAheadOf(block);
+        if (result?.status === 'complete') void translateAheadOf(block, runId);
       });
     },
     [open, run, shownFor, translateAheadOf],
