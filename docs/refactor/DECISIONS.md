@@ -1408,24 +1408,20 @@ may want otherwise. Numbers are `FOUND_ISSUES.md` section numbers.
      per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
      instead of one, and a failed translation would have to decide which it
      adds to.
-- **101. Does a Gemini reply's text stop the fallback?** Since the fix, a
-  part after a RECITATION split that fails before any whole segment came
-  back keeps the earlier replies' text on its error. The fallback starts
-  only on an overload with nothing on it (`providers/fallback.ts`: "an
-  overload in the middle of a Claude reply has billed tokens"), so a busy
-  first half now ends in a failed card showing that text (`[ {`, a fragment
-  with no whole segment) and Retry, where before another model answered the
-  whole passage. The same text also keeps a later model in the chain from
-  being stepped over when it is busy, rate-limited or refuses the key: its
-  error becomes the card's. A RECITATION reply with no text at all leaves
-  nothing on the error, and the fallback runs as before (155's review made
-  sure usage alone does not stop it). The options:
-  1. **As now**: any raw text stops the fallback, on both providers. A
-     Retry asks the profile's model again, and a busy one then falls back.
-  2. **Only paid text stops it**: a free provider's (Gemini's) raw text, and the
-     usage that comes with it since 155, are dropped when another model answers, so the
-     reader gets a translation.
-     A rule in `fallback.ts` by `isFree`, a behaviour change of its own.
-     *Recommended*: the text a RECITATION fragment holds is rarely worth a
-     failed card, and nothing was paid for it; but it changes the chain
-     the owner set, so it waits for his word.
+- **101. Should a busy or rate-limited half keep the earlier text?** Since
+  the fix, a part after a RECITATION split that fails before any whole
+  segment came back keeps the earlier replies' text on its error, but only
+  when the error is not one the fallback chain acts on (busy, not offered
+  to the key, rate-limited, refused key). The chain reads any text on an
+  error as output it must not throw away (`providers/fallback.ts`), so with
+  the text there a busy first half ended in a failed card showing `[ {`,
+  where before another model translated the passage; the review of 101
+  narrowed the fix so that never happens. The text of a busy or
+  rate-limited half is therefore still dropped, as before. The options:
+  1. **As now** (recommended for now): nothing the chain does changes; a
+     failed half keeps its text only where the card fails anyway.
+  2. **Only paid text stops the chain**: a free provider's (Gemini's) text
+     and usage ride on every such error and are dropped when another model
+     answers, so the card keeps the text when no model answers. A rule in
+     `fallback.ts` by `isFree`: a change to the chain you set, for a
+     fragment rarely worth reading, so it is yours to ask for.

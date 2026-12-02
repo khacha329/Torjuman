@@ -269,11 +269,19 @@ export class GeminiProvider implements TranslationProvider {
         // A part after a RECITATION split that fails before any whole
         // segment came back: the replies before it are still on the error,
         // as raw, so the failed card shows them. They were dropped until
-        // FOUND_ISSUES 101. With raw text on it, an overload here no longer
-        // starts the fallback (providers/fallback.ts asks another model only
-        // when nothing came back), so the card fails with Retry instead; see
-        // DECISIONS, "Questions from fix batch 4".
-        if (raws.length > 0 && caught instanceof TranslationError) {
+        // FOUND_ISSUES 101.
+        //
+        // Not on an error the fallback chain acts on: a busy model, one not
+        // offered to the key, a rate limit, a refused key. The chain reads
+        // any text on an error as output it must not throw away
+        // (providers/fallback.ts), so with it a busy first half no longer
+        // let another model answer the whole passage, and a later model in
+        // the chain was no longer stepped over: a failed card where there
+        // used to be a translation (found in fix batch 4's review of 101).
+        // Those errors go on as they did before 101; whether a free reply's
+        // text should ride along without stopping the chain is the owner's
+        // question (DECISIONS, "Questions from fix batch 4").
+        if (raws.length > 0 && caught instanceof TranslationError && !actsOnChain(caught)) {
           throw withSpent(
             caught.with({ raw: [...raws, caught.raw ?? ''].filter((text) => text !== '').join('\n') || null }),
           );
@@ -713,4 +721,18 @@ function describeStop(
     };
   }
   return GEMINI_FINISH_REASONS[reason] ?? unknownFinishReason(reason);
+}
+
+/**
+ * Whether the fallback chain starts on, or steps over, this error
+ * (`whyPassed` and the chain's start in providers/fallback.ts): text put on
+ * it would change that (FOUND_ISSUES 101).
+ */
+function actsOnChain(error: TranslationError): boolean {
+  return (
+    error.condition === 'overloaded' ||
+    error.condition === 'model-unavailable' ||
+    error.kind === 'rate-limit' ||
+    error.kind === 'auth'
+  );
 }

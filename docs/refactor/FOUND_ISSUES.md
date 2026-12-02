@@ -2239,6 +2239,25 @@ the fallback, as Claude's paid text does, is the owner's to say (DECISIONS,
 "Questions from fix batch 4"). Q re-recorded for the two new scenarios
 only; every other entry is unchanged.
 
+**Narrowed in the review of 101 (fix batch 4).** As first fixed, a busy
+first half after the split ended in a failed card where, before, another
+model translated the passage: a worse outcome for the reader, for a
+fragment like `[ {`. And a model further down the chain that hit the same
+case was no longer stepped over when busy, rate-limited, not offered or
+refused the key. The earlier parts' text now goes on the error only when
+the error is not one the chain acts on (`actsOnChain` in
+`GeminiProvider.ts`, the same four conditions as `whyPassed` and the
+chain's start in `providers/fallback.ts`). So the rate limit and the
+overload above behave exactly as before 101 (no raw; the overload falls
+back, and Flash 3.8 answers), and a failure the chain does not act on keeps
+the text: a new scenario, `gemini.translate.recitation-then-first-half-400`
+(a request refused as invalid after the split), gives raw `[ {` with its
+usage (155). The connection-drop branch is unchanged from the fix: its
+error already carried raw text, so the chain already stopped there. Q
+re-recorded for these three entries only. The text of a busy or
+rate-limited half is therefore still lost; keeping it without stopping the
+chain is option 2 of the owner's question.
+
 ## 102. A profile moved off a retired model misses the cache for passages already translated (2026-11-26, by reading)
 
 Found by the review of lane B2, as a consequence of its migration, for the
