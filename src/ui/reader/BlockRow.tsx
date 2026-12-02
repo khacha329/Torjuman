@@ -9,6 +9,8 @@ import { isDivider } from '../../shamela/structure';
 import { BlockText } from './BlockText';
 import type { CardMarker } from './cardLayout';
 import { TYPE_CLASS } from './blockLayout';
+import { QuickTranslationView } from './QuickTranslationView';
+import type { InlineQuick } from './useQuickTranslations';
 
 // One block of the reader: its paragraph and the margin furniture around it,
 // which BlockList renders for each virtual item. `MarginTarget` (the skip and
@@ -44,6 +46,8 @@ export const BlockRow = memo(function BlockRow({
   onMarginHold,
   onMarkerClick,
   onBlockClick,
+  quick,
+  onQuickRetry,
 }: {
   index: number;
   block: Block;
@@ -66,6 +70,9 @@ export const BlockRow = memo(function BlockRow({
   onMarginHold?: (block: Block, anchor: HTMLElement) => void;
   onMarkerClick: (marker: CardMarker, anchor: HTMLElement) => void;
   onBlockClick: (event: React.MouseEvent<HTMLParagraphElement>) => void;
+  /** Reading mode: the paragraph's quick translation, when it is open. */
+  quick?: InlineQuick;
+  onQuickRetry: (row: InlineQuick['row']) => void;
 }) {
   return (
     <div
@@ -147,6 +154,11 @@ export const BlockRow = memo(function BlockRow({
         >
           <BlockText block={block} entities={entities} marks={marks} highlight={highlight} />
         </p>
+
+        {/* Reading mode's quick translation, under the paragraph and outside
+            it, so it is never part of a block offset. Inside the measured
+            row: opening it re-measures the row, and the rows below move. */}
+        {quick && <QuickTranslationView quick={quick} onRetry={onQuickRetry} />}
       </div>
     </div>
   );

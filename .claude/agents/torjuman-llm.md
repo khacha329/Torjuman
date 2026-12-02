@@ -5,7 +5,7 @@ description: Specialist for Torjuman's LLM layer — translation providers (Anth
 
 You work on the LLM layer of Ḥāshiya (the Torjuman repository). Read
 `CLAUDE.md` first — the Never list and traps 4 and 5 are yours — then the
-README sections "Structured output", "Explain", "Offline operation" and
+README sections "Structured output", "Sources and Explain", "Offline operation" and
 whatever the task touches.
 
 ## Facts come from the source, never memory

@@ -1,4 +1,4 @@
-import type { HttpClient } from '../../platform/http/HttpClient';
+import { isProxyUnavailable, type HttpClient } from '../../platform/http/HttpClient';
 import type { SourceRef } from '../../types';
 import { expandHonorifics } from '../../lib/arabic';
 import {
@@ -15,8 +15,8 @@ import {
 import { pageKey } from './merge';
 import { quoteWords, wordsWithin } from './quoteCheck';
 
-// turath.io's search API (api.turath.io, `ver=3`) as a LibrarySource: Explain's
-// precise outside source, asked after the user's own books and before
+// turath.io's search API (api.turath.io, `ver=3`) as a LibrarySource: the
+// precise outside source a Sources search asks, asked after the user's own books and before
 // Shamela's MCP server.
 //
 // Used without its maker's say-so. Its CORS answers only https://app.turath.io
@@ -25,8 +25,8 @@ import { quoteWords, wordsWithin } from './quoteCheck';
 // route anyway, and to stop if turath objects or blocks it (DECISIONS,
 // "Explain with turath"). So this source is deliberately gentle:
 //
-// - at most two requests a second, across every Explain in the tab
-//   (`pace`), and only when an Explain asks: nothing is prefetched and
+// - at most two requests a second, across every search in the tab
+//   (`pace`), and only when a search the user confirmed asks: nothing is prefetched and
 //   nothing runs in the background;
 // - each page opened and each book's record and printed-page index kept in
 //   memory for the rest of the session, so none is asked for twice (no
@@ -46,7 +46,7 @@ const API = 'https://api.turath.io';
 const VERSION = '3';
 /** Two requests a second at most: the owner's order. */
 const MIN_GAP_MS = 500;
-/** turath returns twenty hits a page of results; Explain never asks for a second page. */
+/** turath returns twenty hits a page of results; a Sources search never asks for a second page. */
 const HITS_PER_REQUEST = 20;
 
 // ---------------------------------------------------------------------------
@@ -177,7 +177,7 @@ export function parseSearch(payload: unknown, term?: string): { count: number; h
   return { count: Number.isFinite(count) ? count : hits.length, hits };
 }
 
-/** What Explain needs from a book's record: its author's id and its printed-page index. */
+/** What a Sources search needs from a book's record: its author's id and its printed-page index. */
 export interface TurathBookIndex {
   authorId: number | null;
   volumes: string[];
@@ -215,7 +215,7 @@ export function printedPageId(index: TurathBookIndex, volume: number | null, pri
 
 // ---------------------------------------------------------------------------
 // The pace and the session's memory, shared by every TurathSource in the tab
-// (useExplanations makes one per Explain).
+// (useSources makes one per search).
 // ---------------------------------------------------------------------------
 
 let lastRequestAt = Number.NEGATIVE_INFINITY;
@@ -223,7 +223,7 @@ let queue: Promise<void> = Promise.resolve();
 
 /**
  * Wait for the next free slot: requests leave at least MIN_GAP_MS apart, one
- * after another, however many Explains ask at once.
+ * after another, however many searches ask at once.
  */
 function pace(now: () => number, sleep: (ms: number) => Promise<void>): Promise<void> {
   const turn = queue.then(async () => {
@@ -341,7 +341,7 @@ export class TurathSource implements LibrarySource {
    * turath's count for the quotation in the page's book: 0 is 'not-found'. A
    * hit is confirmed here, word for word after folding, against the page
    * itself (body and footnotes); a quotation turath counts somewhere in the
-   * book but not on this page is 'unknown'. Explain does not call it: every
+   * book but not on this page is 'unknown'. Sources does not call it: every
    * passage is already sliced from the page and checked
    * (types/research.ts, `sourceCheck`).
    */
@@ -368,7 +368,7 @@ export class TurathSource implements LibrarySource {
   /**
    * A book's record, with its printed-page index when `withIndex`; the
    * record alone (a few hundred bytes) serves an author scope. Kept for the
-   * session; a failed read is not kept, so the next Explain asks again.
+   * session; a failed read is not kept, so the next search asks again.
    */
   private book(bookId: number, withIndex: boolean): Promise<TurathBookIndex | null> {
     const key = `${bookId}${withIndex ? '+indexes' : ''}`;
@@ -394,7 +394,7 @@ export class TurathSource implements LibrarySource {
     try {
       response = await this.http.get(`${API}${path}`, { headers: { Accept: 'application/json' } });
     } catch (error) {
-      if (error instanceof Error && error.name === 'ProxyUnavailableError') {
+      if (isProxyUnavailable(error)) {
         throw new LibrarySourceError(
           'turath',
           'unreachable',

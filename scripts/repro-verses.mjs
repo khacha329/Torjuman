@@ -52,7 +52,7 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readBookFile } from './repro-lib.mjs';
+import { asSent, readBookFile } from './repro-lib.mjs';
 
 /**
  * The issues whose assertions hold on this commit: each is added by the
@@ -72,21 +72,6 @@ const EXPLAINED = new Map([
 /** This file's own part: a verse of which the words hold at most this share. */
 const PART_AT_MOST = 0.7;
 
-/** A text that was UTF-8 read as windows-1252, as it was sent; the text unchanged where it is not one. */
-const CP1252 = new TextDecoder('windows-1252');
-const BYTE_OF = new Map(Array.from({ length: 256 }, (_, byte) => [CP1252.decode(new Uint8Array([byte])), byte]));
-function asRecorded(text) {
-  const bytes = [];
-  for (const c of text) {
-    if (!BYTE_OF.has(c)) return text;
-    bytes.push(BYTE_OF.get(c));
-  }
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
-  } catch {
-    return text;
-  }
-}
 
 const WORD = /[\u0621-\u064A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0671]+/g;
 
@@ -258,11 +243,13 @@ export async function checkVerses({ server, dataDir, data, outDir }) {
   for (const file of files) {
     const saved = JSON.parse(readFileSync(join(outDir, file), 'utf8'));
     const raw = JSON.parse(readFileSync(join(outDir, file.replace('.json', '.raw.json')), 'utf8'))[0];
-    // The recorded reply is UTF-8 read as windows-1252 (every one of the 290
-    // files decodes back cleanly): the model's English came back as «â€”»
-    // for «—». Only its Arabic was read until 133, which is rebuilt from the
-    // passage's pieces; 133 reads its English and its quotation marks.
-    raw.response = asRecorded(raw.response);
+    // A reply recorded before fix batch 4 is UTF-8 read as windows-1252
+    // (every one of the 290 files decodes back cleanly): the model's English
+    // came back as «â€”» for «—». Only its Arabic was read until 133, which is
+    // rebuilt from the passage's pieces; 133 reads its English and its
+    // quotation marks. One recorded since (`decoded`) is stored as it was
+    // sent (FOUND_ISSUES 134).
+    if (!raw.decoded) raw.response = asSent(raw.response);
     const card = saved.result.card;
     const cardId = saved.case.card;
     const text = card.sourceText;

@@ -10,7 +10,7 @@
 # tester is pointed at and which never touches the Pages site.
 #
 #   Pages    https://khacha329.github.io/Torjuman/   the last v* tag
-#   staging  https://hashiya-staging.khacha.workers.dev   whatever you last staged
+#   staging  https://hashiya-staging.khacha329.workers.dev   whatever you last staged
 #
 # It is a Worker with no script — just static assets — which is why there is no
 # `main` key here. Same account and same wrangler login as the proxy next door.

@@ -94,7 +94,7 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       <Collapsible>
         <ProfileEditor />
       </Collapsible>
-      {/* Folded by default: Explain's profiles are set once and then chosen
+      {/* Folded by default: the research profiles are set once and then chosen
           between, and the section is long. */}
       <Collapsible defaultOpen={false}>
         <ResearchProfilesSection />

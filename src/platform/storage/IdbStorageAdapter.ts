@@ -8,7 +8,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   SharhCard,
   GlossaryEntry,
   Mark,
@@ -19,6 +19,7 @@ import type {
   QulCompilation,
   QulEntry,
   QulResource,
+  QuickTranslation,
   QuranVerse,
   ReadingPosition,
   ShareRecord,
@@ -70,6 +71,7 @@ import {
   putDictionaryEntries,
   putEntities,
   putPage,
+  putPages,
   putTocNodes,
   searchBlocks,
   searchBlocksLoose,
@@ -104,6 +106,7 @@ import {
   deleteLibraryFolder,
   deleteMarks,
   deleteProfile,
+  deleteQuickTranslation,
   deleteShareRecord,
   deleteSharhCard,
   getCardByCacheKey,
@@ -112,6 +115,7 @@ import {
   rewriteHadithConfirmations,
   type HadithConfirmationChange,
   getProfile,
+  getQuickTranslationByCacheKey,
   getReadingPosition,
   getSettings,
   getWordGloss,
@@ -122,6 +126,7 @@ import {
   listLibraryFolders,
   listMarks,
   listProfiles,
+  listQuickTranslations,
   listShareRecords,
   listSharhCards,
   listWordGlosses,
@@ -133,6 +138,7 @@ import {
   putLibraryFolder,
   putMarks,
   putProfile,
+  putQuickTranslation,
   putReadingPosition,
   putSettings,
   putShareRecord,
@@ -228,6 +234,10 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async putPage(page: Page): Promise<void> {
     return putPage(this.lazyHandle, page);
+  }
+
+  async putPages(pages: Page[]): Promise<void> {
+    return putPages(this.lazyHandle, pages);
   }
 
   async getPage(bookId: string, pageIndex: number): Promise<Page | undefined> {
@@ -478,11 +488,11 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   // --------------------------------------------- explanations and glosses
 
-  async putExplanationCard(card: ExplanationCard): Promise<void> {
+  async putExplanationCard(card: ResearchCard): Promise<void> {
     return putExplanationCard(this.lazyHandle, card);
   }
 
-  async listExplanationCards(bookId: string): Promise<ExplanationCard[]> {
+  async listExplanationCards(bookId: string): Promise<ResearchCard[]> {
     return listExplanationCards(this.lazyHandle, bookId);
   }
 
@@ -590,6 +600,24 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async rewriteHadithConfirmations(changes: readonly HadithConfirmationChange[]): Promise<{ written: number; skipped: number }> {
     return rewriteHadithConfirmations(this.lazyHandle, changes);
+  }
+
+  // ------------------------------------------------ Reading mode's quick translations
+
+  async putQuickTranslation(row: QuickTranslation): Promise<void> {
+    return putQuickTranslation(this.lazyHandle, row);
+  }
+
+  async listQuickTranslations(bookId: string): Promise<QuickTranslation[]> {
+    return listQuickTranslations(this.lazyHandle, bookId);
+  }
+
+  async getQuickTranslationByCacheKey(cacheKey: string): Promise<QuickTranslation | undefined> {
+    return getQuickTranslationByCacheKey(this.lazyHandle, cacheKey);
+  }
+
+  async deleteQuickTranslation(id: string): Promise<void> {
+    return deleteQuickTranslation(this.lazyHandle, id);
   }
 
   // ------------------------------------------------------ device transfer

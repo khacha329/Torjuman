@@ -105,6 +105,7 @@ const BOOK_WORK_STORES = [
   'explanationCards',
   'sharhCards',
   'hadithConfirmations',
+  'quickTranslations',
 ] as const;
 
 true satisfies SameUnion<
@@ -274,6 +275,13 @@ export async function listTocNodes(
 
 export async function putPage(handle: () => IDBPDatabase<Schema>, page: Page): Promise<void> {
   await handle().put('pages', page);
+}
+
+export async function putPages(handle: () => IDBPDatabase<Schema>, pages: Page[]): Promise<void> {
+  if (pages.length === 0) return;
+  const tx = handle().transaction('pages', 'readwrite');
+  await Promise.all(pages.map((page) => tx.store.put(page)));
+  await tx.done;
 }
 
 export async function getPage(

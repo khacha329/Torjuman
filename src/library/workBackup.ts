@@ -64,7 +64,12 @@ export async function readWorkBackup(file: Blob): Promise<WorkBundle | null> {
 /** The bundle's fields worth naming, in the order a reader thinks of them. */
 const COUNTED: [field: keyof WorkBundle, one: string, many: string][] = [
   ['cards', 'translation card', 'translation cards'],
-  ['explanationCards', 'explanation', 'explanations'],
+  // Reading mode's paragraph translations (version 14): the file carries them,
+  // so the export names them, beside the cards they are kept apart from. The
+  // restore's "Restored N card(s)" leaves them out; they are not cards.
+  ['quickTranslations', 'quick translation', 'quick translations'],
+  // Sources cards, and the Explain cards made before them: one store.
+  ['explanationCards', 'sources or explanation card', 'sources and explanation cards'],
   ['sharhCards', 'commentary card', 'commentary cards'],
   ['marks', 'mark or note', 'marks and notes'],
   ['glossary', 'glossary entry', 'glossary entries'],

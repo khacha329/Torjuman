@@ -24,7 +24,7 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
   // dorar.net answers with JSONP rather than CORS headers, and 403s anything
   // that does not look like a browser. Proxy-only.
   ['https://dorar.net', '/dorar', true],
-  // Shamela's hosted MCP server, for Explain (retrieval/library/shamelaMcp.ts).
+  // Shamela's hosted MCP server, for Sources (retrieval/library/shamelaMcp.ts).
   // Proxy-only, and not for CORS alone: it answers any request that carries an
   // Origin header with 403 "Invalid Origin header" (MCP's DNS-rebinding guard,
   // measured by the source spike on the preflight and the POST alike), and a
@@ -33,10 +33,10 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
   // never claims it here; vite.config.ts lists '/shamela-mcp' before
   // '/shamela' for the same reason, since its proxy matches by prefix.
   ['https://mcp.shamela.ws', '/shamela-mcp', true],
-  // turath.io's search API, for Explain (retrieval/library/turath.ts).
+  // turath.io's search API, for Sources (retrieval/library/turath.ts).
   // Proxy-only: it sends CORS headers to https://app.turath.io alone
   // (measured by the source spike), so a browser elsewhere cannot read it.
-  // Its book files on files.turath.io are open to any origin, but Explain
+  // Its book files on files.turath.io are open to any origin, but Sources
   // does not use them.
   ['https://api.turath.io', '/turath-api', true],
 ];
@@ -58,6 +58,16 @@ export const PROXIED_ORIGINS: [origin: string, prefix: string, needsProxy: boole
  * So the impossible request is refused with the reason. Importing a book stays
  * a desktop-with-dev-server operation, and books reach the phone through
  * Library transfer, which is what that feature is for.
+ *
+ * The message says only what was refused and why, not what to do about it:
+ * the advice depends on the request. It used to end with the import's advice
+ * ("import on a desktop … Library transfer") whatever the request was for, so
+ * a ḥadīth grading looked up on dorar.net told the reader about importing
+ * books (FOUND_ISSUES 147). Each caller that shows it gives its own wording:
+ * the import (ingest/importer.ts `withImportAdvice`) keeps that advice;
+ * dorar.net's grading lookup and its Settings test, Shamela's MCP server and
+ * turath.io name their own request. `isProxyUnavailable` (HttpClient.ts)
+ * tells it apart.
  * ---------------------------------------------------------------------------
  */
 export class ProxyUnavailableError extends Error {
@@ -65,11 +75,9 @@ export class ProxyUnavailableError extends Error {
 
   constructor(origin: string) {
     super(
-      `${origin} cannot be reached from this deployment. It sends no CORS headers, ` +
-        `so a browser needs a proxy in front of it, and this build was made without ` +
-        `one. Either deploy proxy/worker.js and set the PROXY_URL repository ` +
-        `variable, or import on a desktop with "npm run dev" and move the book ` +
-        `across with Library transfer.`,
+      `${origin} cannot be reached from this build: it sends no CORS headers, so a ` +
+        `browser needs a proxy in front of it (proxy/worker.js), and this build was ` +
+        `made without one.`,
     );
     this.name = 'ProxyUnavailableError';
     this.origin = origin;
@@ -122,6 +130,16 @@ export class WebHttpClient implements HttpClient {
       body: await response.text(),
       headers: headersOf(response),
     };
+  }
+
+  async head(url: string, options: HttpRequestOptions = {}): Promise<HttpResponse> {
+    const response = await fetch(proxiedTarget(url), {
+      method: 'HEAD',
+      signal: options.signal,
+      headers: options.headers,
+      redirect: 'follow',
+    });
+    return { status: response.status, ok: response.ok, body: '', headers: headersOf(response) };
   }
 
   async post(

@@ -105,8 +105,12 @@ export function excerptMaxTokens(model: string): number {
 export const GEMINI_EXCERPT_MAX_OUTPUT_TOKENS = 4000;
 
 /**
- * Explain runs on Claude even when the active profile is on Gemini, since it
- * relies on Anthropic's web-search tool. This is the model it uses then.
+ * Explain runs on Claude even when the active profile is on Gemini: its one
+ * request (translation/explain.ts) is written for Claude's tool use, and the
+ * owner's order of 2026-12-02 keeps the paid reading on Claude. This is the
+ * model it uses when the profile's model is not a Claude one. (It once said
+ * the reason was Anthropic's web-search tool; Explain stopped searching the
+ * web on 2026-12-01.)
  */
 export const ANTHROPIC_EXPLAIN_FALLBACK_MODEL = CLAUDE_SONNET_5_5;
 
@@ -187,6 +191,31 @@ export function outputConfigFor(model: string): { effort: Effort } | undefined {
   return effort ? { effort } : undefined;
 }
 
+// ------------------------------------------------------- Call parameters
+//
+// The call parameters that were still written inline at their call sites
+// (FOUND_ISSUES 4 and the last paragraph of 11), moved here with their values
+// unchanged so every request is the request it was (check Q's record, not
+// re-recorded). They carried no comment of their own where they were.
+
+/** QUL compile's output limit, the same on both branches (qul/compile.ts: Claude's `max_tokens`, Gemini's `maxOutputTokens`). */
+export const COMPILE_MAX_TOKENS = 4000;
+
+/** The translation's research pass (translation with external lookup, providers/AnthropicProvider.ts): `max_tokens` of each turn. */
+export const RESEARCH_MAX_TOKENS = 8000;
+
+/** The most turns the research pass takes when Claude pauses (`pause_turn`) between searches. */
+export const MAX_RESEARCH_TURNS = 4;
+
+/** The web-search tool's `max_uses` (anthropic.ts WEB_SEARCH_TOOL): at most five searches per request. */
+export const WEB_SEARCH_MAX_USES = 5;
+
+/**
+ * How many times a Gemini translation retries a 429 (providers/GeminiProvider.ts):
+ * four requests at most, waiting 2 s, 4 s and 8 s, or what the API asked for.
+ */
+export const GEMINI_MAX_RETRIES = 3;
+
 // ------------------------------------------------------------------- Gemini
 
 // The four Gemini models the API's model page lists as stable for text
@@ -236,6 +265,51 @@ export const GEMINI_MODELS: ModelOption[] = [
 
 /** The owner's choice: the one that works on the owner's key (2026-11-26). */
 export const GEMINI_DEFAULT_MODEL = GEMINI_3_5_FLASH_LITE;
+
+/**
+ * What a Sources card asks of a model, other than Claude's explanation:
+ * "Suggest terms" (one to four Arabic search phrases) and a quote's prose
+ * translated. Always Gemini Flash-Lite, the default above, whatever the
+ * active profile (the owner's order "Split Explain into a free Sources and a
+ * paid Explain", 2026-12-02): both are small, asked for one at a time, and
+ * free on Gemini's free tier, which keeps Sources free.
+ */
+export const SOURCES_PROVIDER_ID = 'gemini' as const;
+export const SOURCES_GEMINI_MODEL = GEMINI_DEFAULT_MODEL;
+
+/**
+ * Reading mode's quick translation of a tapped paragraph: always Gemini, on
+ * its default model, whatever the active profile's provider (the owner's
+ * spec, 2026-12-01: "Gemini Flash-Lite (the default from models.ts)"). A
+ * quick translation is the card pipeline on a cheaper model, not a weaker
+ * rule: the profile's prompt and glossary, the fallback chain and the
+ * cross-provider switch all apply (ui/reader/useQuickTranslations.ts).
+ */
+export const QUICK_TRANSLATION_PROVIDER = 'gemini' as const;
+export const QUICK_TRANSLATION_MODEL = GEMINI_DEFAULT_MODEL;
+
+/**
+ * Machine vowelling (translation/tashkil.ts): Gemini on its default model,
+ * like a quick translation, one request per Reading mode paragraph or per
+ * press of a card's Vowels (translation/cardVowelling.ts), no fallback
+ * chain — a vowelling that does not come is plain text, not a failure worth
+ * a paid model.
+ */
+export const TASHKIL_PROVIDER = 'gemini' as const;
+export const TASHKIL_MODEL = GEMINI_DEFAULT_MODEL;
+
+/**
+ * The output allowance for vowelling `chars` characters of Arabic. Vowelled,
+ * a word roughly doubles in characters, and Arabic runs at about one token
+ * per two to three characters; four tokens per input character leaves room
+ * for the JSON around the pieces. Floor 1,024, ceiling 8,192: a paragraph
+ * longer than that is cut off (MAX_TOKENS), and a reply cut off is discarded,
+ * never shown part-vowelled. An estimate, not measured on the owner's books,
+ * and it does not allow for thinking tokens, if the model spends any.
+ */
+export function tashkilMaxOutputTokens(chars: number): number {
+  return Math.min(8192, Math.max(1024, Math.ceil(chars * 4)));
+}
 
 /** Labels for Gemini models no longer offered, so their cards still name them. */
 export const SUPERSEDED_GEMINI_MODELS: ModelOption[] = [
@@ -307,7 +381,7 @@ export const CACHE_WRITE_MULTIPLIER = 2.0;
 /**
  * USD estimate from the token counts the API reported.
  *
- * `usage` can be the sum of several requests (dig deeper, Explain). A model
+ * `usage` can be the sum of several requests (translation with external lookup, Explain). A model
  * with long-context pricing is priced at the higher rate when the summed prompt
  * crosses its threshold, which is exact for one request and an upper bound for
  * several. Only Haiku 5.5 has such a tier, at 100,000 prompt tokens.
@@ -389,7 +463,8 @@ export function maxTokensFor(targetText: string, multiplier = 4, model?: string)
  * 190 cards with usage ran away (the 82, the 105 and three on Gemini): the
  * most any generated was 12,608, over two requests.
  *
- * The same room is given to Explain's structuring pass (FOUND_ISSUES 114),
+ * The same room is given to Explain's request (FOUND_ISSUES 114; its
+ * structuring pass until 2026-12-02),
  * which is the one other request sized from an answer's allowance: see
  * `explainStructureMaxTokens`.
  *
@@ -428,10 +503,13 @@ export function translateMaxTokens(targetText: string, model: string): number {
 }
 
 /**
- * max_tokens for Explain's second pass: six tokens for each estimated token of
- * the phrase (floor 2,048), and the room for thinking translation has. A
+ * max_tokens for Explain's one request: six tokens for each estimated token of
+ * the selection (floor 2,048), and the room for thinking translation has. A
  * request cut off at this limit is retried once at the model's ceiling
- * (explain.ts).
+ * (explain.ts). Until 2026-12-02 Explain made three requests and this sized
+ * the second, the explanation with its picked passages; the explanation is
+ * what the one request writes now, so the sizing and the history below carry
+ * over.
  *
  * Until FOUND_ISSUES 114 this was the 2,048 floor on every model but Opus
  * 5.5, which alone had a floor of 16,000 (`EXPLAIN_STRUCTURE_FLOOR`, gone: the

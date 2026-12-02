@@ -22,8 +22,13 @@ const HADITH_NUMBER = /^\s*([٠-٩0-9]+)\s*(?:\/\s*([٠-٩0-9]+)\s*)?[-ـ–—]
 
 /** "وعن أبي هريرة رضي الله عنه قال" / "عن ابن عمر رضي الله عنهما". */
 const NARRATOR_OPENING = /^\s*(?:و?عن|وعنه)\s+\S/u;
-const COMPANION_FORMULA = /رضي\s+الله\s+عنه/u;
-const PROPHETIC_FORMULA = /(?:قال|سمعت)\s+(?:رسول\s+الله|النبي)\s+صلى\s+الله\s+عليه\s+وسلم/u;
+
+// Each of these two also takes the one-character ligature turath.io writes for the words
+// (﵁ ﵂ ﵃ ﵄ ﵅ for رضي الله عنه/عنها/عنهم/عنهما/عنهن, ﷺ ﵌ for the ṣalāh on the
+// Prophet; ingest/turathBook.ts). Shamela's text has none, so a crawled book
+// is classified as before.
+const COMPANION_FORMULA = /رضي\s+الله\s+عنه|[﵁﵂﵃﵄﵅]/u;
+const PROPHETIC_FORMULA = /(?:قال|سمعت)\s+(?:رسول\s+الله|النبي)(?:\s+صلى\s+الله\s+عليه\s+وسلم|\s*[ﷺ﵌])/u;
 
 /** "وفي رواية لمسلم:" / "وفي لفظ:" / "وزاد البخاري:" — a variant wording. */
 const VARIANT_NARRATION = /^\s*(?:وفي\s+رواية|وفي\s+لفظ|وزاد|وفي\s+حديث)/u;

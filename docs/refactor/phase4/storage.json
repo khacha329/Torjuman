@@ -4,7 +4,7 @@
   "scenarios": {
     "bundle/fresh": {
       "schema": {
-        "version": 13,
+        "version": 14,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -24,6 +24,7 @@
           {"name":"pages","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookPage","keyPath":["bookId","pageIndex"],"unique":false,"multiEntry":false}]},
           {"name":"positions","keyPath":"bookId","autoIncrement":false,"indexes":[]},
           {"name":"profiles","keyPath":"id","autoIncrement":false,"indexes":[]},
+          {"name":"quickTranslations","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byCacheKey","keyPath":"cacheKey","unique":false,"multiEntry":false}]},
           {"name":"qulCompilations","keyPath":"cacheKey","autoIncrement":false,"indexes":[]},
           {"name":"qulEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byResource","keyPath":"resourceId","unique":false,"multiEntry":false},{"name":"byResourceKey","keyPath":["resourceId","key"],"unique":false,"multiEntry":false}]},
           {"name":"qulResources","keyPath":"id","autoIncrement":false,"indexes":[]},
@@ -38,17 +39,18 @@
       "pageErrors": [],
       "consoleErrors": []
     },
-    "bundle/upgrade-v1base": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v7": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v8": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v9": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v10": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v11": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v12": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/reopen-v13": {"schema":{"version":13,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v1base": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v7": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v8": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v9": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v10": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v11": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v12": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v13": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/reopen-v14": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
     "harness/fresh": {
       "schema": {
-        "version": 13,
+        "version": 14,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -68,6 +70,7 @@
           {"name":"pages","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookPage","keyPath":["bookId","pageIndex"],"unique":false,"multiEntry":false}]},
           {"name":"positions","keyPath":"bookId","autoIncrement":false,"indexes":[]},
           {"name":"profiles","keyPath":"id","autoIncrement":false,"indexes":[]},
+          {"name":"quickTranslations","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byCacheKey","keyPath":"cacheKey","unique":false,"multiEntry":false}]},
           {"name":"qulCompilations","keyPath":"cacheKey","autoIncrement":false,"indexes":[]},
           {"name":"qulEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byResource","keyPath":"resourceId","unique":false,"multiEntry":false},{"name":"byResourceKey","keyPath":["resourceId","key"],"unique":false,"multiEntry":false}]},
           {"name":"qulResources","keyPath":"id","autoIncrement":false,"indexes":[]},
@@ -79,7 +82,7 @@
           {"name":"wordGlosses","keyPath":"word","autoIncrement":false,"indexes":[]}
         ]
       },
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [],
@@ -99,6 +102,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -112,8 +116,8 @@
       "localStorage": []
     },
     "harness/upgrade-v1base": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -160,6 +164,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -181,8 +186,8 @@
       "localStorage": []
     },
     "harness/upgrade-v7": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -235,6 +240,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -265,8 +271,8 @@
       "localStorage": []
     },
     "harness/upgrade-v8": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -321,6 +327,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -351,8 +358,8 @@
       "localStorage": []
     },
     "harness/upgrade-v9": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -407,6 +414,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -439,8 +447,8 @@
       "localStorage": []
     },
     "harness/upgrade-v10": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -498,6 +506,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -530,8 +539,8 @@
       "localStorage": []
     },
     "harness/upgrade-v11": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -589,6 +598,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -623,8 +633,8 @@
       "localStorage": []
     },
     "harness/upgrade-v12": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -686,6 +696,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -719,9 +730,110 @@
       },
       "localStorage": []
     },
-    "harness/reopen-v13": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+    "harness/upgrade-v13": {
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "rows": {
+        "biographyEntries": [
+          {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
+        ],
+        "blocks": [
+          {"id":"shamela-990001:p1:0","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":0,"type":"body","text":"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.","normalized":"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p1:1","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":1,"type":"body","text":"الطهارة شرط الصلاة في هذا المثال.","normalized":"الطهاره شرط الصلاه في هذا المثال.","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p2:2","bookId":"shamela-990001","pageId":"shamela-990001:p2","order":2,"type":"body","text":"باب آخر من النص التجريبي.","normalized":"باب اخر من النص التجريبي.","contentHash":"hash-2","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+        ],
+        "bookPlacements": [
+          {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+          {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+          {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+        ],
+        "books": [
+          {"id":"shamela-990001","shamelaId":990001,"title":"كتاب المثال","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"},
+          {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+        ],
+        "cards": [
+          {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+          {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+        ],
+        "crawlStates": [
+          {"bookId":"shamela-990001","status":"complete","nextPage":3,"failedPages":[],"updatedAt":1772000000000}
+        ],
+        "dictionaryEntries": [
+          {"id":"dict-b1","bookId":"shamela-990002","root":"كتب","rootDisplay":"كتب","pageIndex":1,"volume":1,"printPage":11}
+        ],
+        "entities": [],
+        "explanationCards": [
+          {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+        ],
+        "glossary": [
+          {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+          {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+        ],
+        "hadithConfirmations": [
+          {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+          {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+        ],
+        "hadiths": [
+          {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+        ],
+        "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+        "marks": [
+          {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+        ],
+        "narratorProfiles": [
+          {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
+          {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
+        ],
+        "pages": [
+          {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":1,"printPage":12,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
+        ],
+        "positions": [
+          {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+          {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+        ],
+        "profiles": [
+          {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+        ],
+        "quickTranslations": [],
+        "qulCompilations": [
+          {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+        ],
+        "qulEntries": [
+          {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+          {"id":"qul-d1|112:2","resourceId":"qul-d1","key":"112:2","value":{"text":"تفسير آخر"}}
+        ],
+        "qulResources": [
+          {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000}
+        ],
+        "quranVerses": [
+          {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+        ],
+        "settings": [
+          {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+        ],
+        "shareRecords": [
+          {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+        ],
+        "sharhCards": [
+          {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+        ],
+        "tocNodes": [
+          {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
+          {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الباب الثاني","pageIndex":2,"order":1,"depth":0},
+          {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0}
+        ],
+        "wordGlosses": [
+          {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+        ]
+      },
+      "localStorage": []
+    },
+    "harness/reopen-v14": {
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -788,6 +900,10 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [
+          {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+          {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+        ],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -822,8 +938,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulResources": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -881,6 +997,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -911,8 +1028,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulEntries": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -970,6 +1087,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -999,8 +1117,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulCompilations": {
-      "schema": {"version":13,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":13}]],
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1058,6 +1176,7 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [
           {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
@@ -1099,6 +1218,7 @@
         ["putTocNodes",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listTocNodes",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putPage",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["putPages",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["getPage",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listFetchedPageIndices",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listPageMeta",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1189,9 +1309,13 @@
         ["deleteHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["listHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["rewriteHadithConfirmations",{"value":{"written":0,"skipped":0}}],
+        ["putQuickTranslation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["listQuickTranslations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["getQuickTranslationByCacheKey",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["deleteQuickTranslation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["exportWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["importWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
-        ["schemaVersion",{"value":13}],
+        ["schemaVersion",{"value":14}],
         ["listStoreNames",{"threw":"Error: StorageAdapter.init() has not been awaited"}],
         ["countStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["readStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1199,12 +1323,12 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 96,
+      "methodsCovered": 101,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
     "family/books": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBook A",{"value":"(undefined)"}],
@@ -1275,6 +1399,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1288,7 +1413,7 @@
       "localStorage": []
     },
     "family/toc": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putTocNodes",{"value":"(undefined)"}],
@@ -1322,6 +1447,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1339,7 +1465,7 @@
       "localStorage": []
     },
     "family/pages": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putPage shamela-990001 p3",{"value":"(undefined)"}],
@@ -1374,7 +1500,23 @@
           }
         ],
         ["countPages A",{"value":3}],
-        ["countPages B",{"value":1}]
+        ["countPages B",{"value":1}],
+        ["putPages([])",{"value":"(undefined)"}],
+        ["putPages A p4, p5 and p1 again",{"value":"(undefined)"}],
+        ["listFetchedPageIndices A after putPages",{"value":[1,2,3,4,5]}],
+        [
+          "listPageMeta A after putPages",
+          {
+            "value": [
+              {"pageIndex":1,"volume":1,"printPage":10},
+              {"pageIndex":2,"volume":null,"printPage":null},
+              {"pageIndex":3,"volume":2,"printPage":5},
+              {"pageIndex":4,"volume":2,"printPage":6},
+              {"pageIndex":5,"volume":2,"printPage":7}
+            ]
+          }
+        ],
+        ["countPages A after putPages",{"value":5}]
       ],
       "rows": {
         "biographyEntries": [],
@@ -1393,13 +1535,16 @@
         "marks": [],
         "narratorProfiles": [],
         "pages": [
-          {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":9,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":10,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
           {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":null,"printPage":null,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
           {"id":"shamela-990001:p3","bookId":"shamela-990001","pageIndex":3,"volume":2,"printPage":5,"rawHtml":"<p>صفحة 3</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p4","bookId":"shamela-990001","pageIndex":4,"volume":2,"printPage":6,"rawHtml":"<p>صفحة 4</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p5","bookId":"shamela-990001","pageIndex":5,"volume":2,"printPage":7,"rawHtml":"<p>صفحة 5</p>","fetchedAt":1772000000000},
           {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":1,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
         ],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1413,7 +1558,7 @@
       "localStorage": []
     },
     "family/blocks": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBlocks([])",{"value":"(undefined)"}],
@@ -1537,6 +1682,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1550,7 +1696,7 @@
       "localStorage": []
     },
     "family/entities-dictionary": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putEntities([])",{"value":"(undefined)"}],
@@ -1663,6 +1809,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1676,7 +1823,7 @@
       "localStorage": []
     },
     "family/marks": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putMarks([])",{"value":"(undefined)"}],
@@ -1736,6 +1883,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1749,7 +1897,7 @@
       "localStorage": []
     },
     "family/cards": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCard a1",{"value":"(undefined)"}],
@@ -1877,6 +2025,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1890,7 +2039,7 @@
       "localStorage": []
     },
     "family/profiles": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putProfile",{"value":"(undefined)"}],
@@ -1948,6 +2097,7 @@
         "profiles": [
           {"id":"profile-c","name":"Another","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -1961,7 +2111,7 @@
       "localStorage": []
     },
     "family/glossary": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putGlossaryEntry gloss-b",{"value":"(undefined)"}],
@@ -2010,6 +2160,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2023,7 +2174,7 @@
       "localStorage": []
     },
     "family/retrieval-cache": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQuranVerse",{"value":"(undefined)"}],
@@ -2079,6 +2230,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2094,7 +2246,7 @@
       "localStorage": []
     },
     "family/qul": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQulResource zeta",{"value":"(undefined)"}],
@@ -2166,6 +2318,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -2183,7 +2336,7 @@
       "localStorage": []
     },
     "family/biography": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBiographyEntries",{"value":"(undefined)"}],
@@ -2237,6 +2390,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2250,7 +2404,7 @@
       "localStorage": []
     },
     "family/crawl-position-settings": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCrawlState",{"value":"(undefined)"}],
@@ -2314,6 +2468,7 @@
         "pages": [],
         "positions": [{"bookId":"shamela-990001","blockOrder":12,"updatedAt":1772000000000}],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2329,7 +2484,7 @@
       "localStorage": []
     },
     "family/explanation-sharh": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putExplanationCard a1",{"value":"(undefined)"}],
@@ -2378,6 +2533,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2393,7 +2549,7 @@
       "localStorage": []
     },
     "family/narrators": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putNarratorProfiles([])",{"value":"(undefined)"}],
@@ -2472,6 +2628,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2485,7 +2642,7 @@
       "localStorage": []
     },
     "family/share-records": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putShareRecord share-1",{"value":"(undefined)"}],
@@ -2531,6 +2688,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2547,7 +2705,7 @@
       "localStorage": []
     },
     "family/word-glosses": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putWordGloss",{"value":"(undefined)"}],
@@ -2597,6 +2755,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2613,7 +2772,7 @@
       "localStorage": []
     },
     "family/library-arrangement": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listBookPlacements (empty)",{"value":[]}],
@@ -2711,6 +2870,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2724,7 +2884,7 @@
       "localStorage": []
     },
     "family/hadith-confirmations": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["getHadithConfirmations A (empty)",{"value":[]}],
@@ -2824,6 +2984,180 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
+        "qulCompilations": [],
+        "qulEntries": [],
+        "qulResources": [],
+        "quranVerses": [],
+        "settings": [],
+        "shareRecords": [],
+        "sharhCards": [],
+        "tocNodes": [],
+        "wordGlosses": []
+      },
+      "localStorage": []
+    },
+    "family/quick-translations": {
+      "schema": {"version":14,"stores":"as today"},
+      "steps": [
+        ["init",{"value":"(undefined)"}],
+        ["listQuickTranslations A (empty)",{"value":[]}],
+        ["putQuickTranslation a1 (with a vowelling)",{"value":"(undefined)"}],
+        ["putQuickTranslation a2",{"value":"(undefined)"}],
+        ["putQuickTranslation b1",{"value":"(undefined)"}],
+        [
+          "listQuickTranslations A (key order)",
+          {
+            "value": [
+              {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+              {"id":"quick-a2","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a2","status":"complete"}
+            ]
+          }
+        ],
+        [
+          "getQuickTranslationByCacheKey quick-cache-a1 (the vowelling kept)",
+          {
+            "value": {
+              "id": "quick-a1",
+              "bookId": "shamela-990001",
+              "kind": "translation",
+              "startBlockId": "shamela-990001:p1:1",
+              "startOffset": 0,
+              "endBlockId": "shamela-990001:p1:1",
+              "endOffset": 12,
+              "createdAt": 1772000000000,
+              "collapsed": false,
+              "sourceText": "نص فقرة كاملة",
+              "segments": [{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],
+              "profileId": "profile-d",
+              "promptVersion": 1,
+              "glossaryHash": "g",
+              "providerId": "gemini",
+              "model": "synthetic-quick-model",
+              "cacheKey": "quick-cache-a1",
+              "status": "complete",
+              "vowelling": {
+                "text": "الطَّهَارَةُ شَرْطُ الصَّلَاةِ",
+                "model": "synthetic-vowelling-model",
+                "createdAt": 1772000000003
+              }
+            }
+          }
+        ],
+        ["getQuickTranslationByCacheKey missing",{"value":"(undefined)"}],
+        ["putQuickTranslation four rows under quick-cache-x",{"value":"(undefined)"}],
+        [
+          "getQuickTranslationByCacheKey quick-cache-x (the newer finished)",
+          {
+            "value": {
+              "id": "quick-x2",
+              "bookId": "shamela-990001",
+              "kind": "translation",
+              "startBlockId": "shamela-990001:p1:1",
+              "startOffset": 0,
+              "endBlockId": "shamela-990001:p1:1",
+              "endOffset": 12,
+              "createdAt": 1772000000009,
+              "collapsed": false,
+              "sourceText": "نص فقرة كاملة",
+              "segments": [{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],
+              "profileId": "profile-d",
+              "promptVersion": 1,
+              "glossaryHash": "g",
+              "providerId": "gemini",
+              "model": "synthetic-quick-model",
+              "cacheKey": "quick-cache-x",
+              "status": "complete"
+            }
+          }
+        ],
+        ["putQuickTranslation y1 (failed only)",{"value":"(undefined)"}],
+        ["getQuickTranslationByCacheKey quick-cache-y (a failed row is no hit)",{"value":"(undefined)"}],
+        ["putCard card-shared (cache-shared)",{"value":"(undefined)"}],
+        ["getQuickTranslationByCacheKey cache-shared (a card is not a quick row)",{"value":"(undefined)"}],
+        ["getCardByCacheKey quick-cache-a2 (a quick row is not a card)",{"value":"(undefined)"}],
+        [
+          "listCards A (no quick row among them)",
+          {
+            "value": [
+              {"id":"card-shared","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-shared","status":"complete"}
+            ]
+          }
+        ],
+        ["deleteQuickTranslation x2",{"value":"(undefined)"}],
+        [
+          "getQuickTranslationByCacheKey quick-cache-x (the older finished, now the only one)",
+          {
+            "value": {
+              "id": "quick-x1",
+              "bookId": "shamela-990001",
+              "kind": "translation",
+              "startBlockId": "shamela-990001:p1:1",
+              "startOffset": 0,
+              "endBlockId": "shamela-990001:p1:1",
+              "endOffset": 12,
+              "createdAt": 1772000000001,
+              "collapsed": false,
+              "sourceText": "نص فقرة كاملة",
+              "segments": [{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],
+              "profileId": "profile-d",
+              "promptVersion": 1,
+              "glossaryHash": "g",
+              "providerId": "gemini",
+              "model": "synthetic-quick-model",
+              "cacheKey": "quick-cache-x",
+              "status": "complete"
+            }
+          }
+        ],
+        ["deleteQuickTranslation missing",{"value":"(undefined)"}],
+        [
+          "listQuickTranslations A",
+          {
+            "value": [
+              {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+              {"id":"quick-a2","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a2","status":"complete"},
+              {"id":"quick-x1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000001,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-x","status":"complete"},
+              {"id":"quick-x3","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000020,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-x","status":"error","error":"Synthetic failure.","errorKind":"network"},
+              {"id":"quick-x4","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000030,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-x","status":"complete","partial":{"message":"Synthetic: the reply stopped.","untranslatedFrom":6}},
+              {"id":"quick-y1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-y","status":"error","error":"Synthetic failure.","errorKind":"network"}
+            ]
+          }
+        ],
+        ["listQuickTranslations missing book",{"value":[]}],
+        ["deleteBook A",{"value":"(undefined)"}],
+        ["listQuickTranslations A after deleteBook",{"value":[]}],
+        [
+          "listQuickTranslations B after deleteBook A",
+          {
+            "value": [
+              {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+            ]
+          }
+        ]
+      ],
+      "rows": {
+        "biographyEntries": [],
+        "blocks": [],
+        "bookPlacements": [],
+        "books": [],
+        "cards": [],
+        "crawlStates": [],
+        "dictionaryEntries": [],
+        "entities": [],
+        "explanationCards": [],
+        "glossary": [],
+        "hadithConfirmations": [],
+        "hadiths": [],
+        "libraryFolders": [],
+        "marks": [],
+        "narratorProfiles": [],
+        "pages": [],
+        "positions": [],
+        "profiles": [],
+        "quickTranslations": [
+          {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+        ],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -2837,7 +3171,7 @@
       "localStorage": []
     },
     "family/raw-store-io": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         [
@@ -2862,6 +3196,7 @@
               "pages",
               "positions",
               "profiles",
+              "quickTranslations",
               "qulCompilations",
               "qulEntries",
               "qulResources",
@@ -3006,6 +3341,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -3057,6 +3396,7 @@
         "pages": [],
         "positions": [],
         "profiles": [],
+        "quickTranslations": [],
         "qulCompilations": [],
         "qulEntries": [],
         "qulResources": [],
@@ -3070,7 +3410,7 @@
       "localStorage": []
     },
     "delete-book": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["countBlocks A",{"value":4097}],
@@ -3254,6 +3594,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -3346,6 +3690,9 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -3427,6 +3774,9 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [
+          {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+        ],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
         ],
@@ -3460,14 +3810,14 @@
     },
     "work-backup": {
       "export": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "exportWork",
             {
               "value": {
-                "version": 13,
+                "version": 14,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [
                   {"shamelaId":990001,"bookId":"shamela-990001","title":"كتاب المثال"},
@@ -3522,6 +3872,10 @@
                   {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
                   {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
                 ],
+                "quickTranslations": [
+                  {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+                  {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+                ],
                 "settings": {
                   "providerId": "gemini",
                   "activeProfileId": "profile-d",
@@ -3541,7 +3895,7 @@
             }
           ]
         ],
-        "file": {"bytes":4927,"sha256":"0b1917ad0a7599ceb803dbba7aa164f2b3ca9901ff23e808d89ef77f2cb8306c"},
+        "file": {"bytes":6113,"sha256":"3660daae34616db8abdcf3bd323b45000b401d60a2f2b923a3b32f7b86c97d2d"},
         "rows": {
           "biographyEntries": [
             {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -3608,6 +3962,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -3648,7 +4006,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3724,6 +4082,10 @@
           ],
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
           ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -3754,7 +4116,7 @@
         ]
       },
       "import-without-shareRecords": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3830,6 +4192,10 @@
           ],
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
           ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -3858,7 +4224,7 @@
         ]
       },
       "import-without-qulCompilations": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -3935,6 +4301,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],
@@ -3962,7 +4332,7 @@
         ]
       },
       "import-without-library-arrangement": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4035,6 +4405,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -4064,7 +4438,7 @@
         ]
       },
       "import-without-hadithConfirmations": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4138,6 +4512,117 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
+          "qulCompilations": [
+            {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+          ],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [
+            {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+          ],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [
+            {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+          ],
+          "tocNodes": [],
+          "wordGlosses": [
+            {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+          ]
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      },
+      "import-without-quickTranslations": {
+        "schema": {"version":14,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "importWork",
+            {
+              "value": {
+                "restoredCards": 4,
+                "restoredMarks": 1,
+                "missingBooks": [{"shamelaId":990001,"title":"كتاب المثال"},{"shamelaId":990002,"title":"كتاب التراجم"}]
+              }
+            }
+          ],
+          [
+            "getSettings",
+            {
+              "value": {
+                "providerId": "gemini",
+                "activeProfileId": "profile-d",
+                "fontFamily": "Amiri",
+                "fontSize": 22,
+                "lineHeight": 1.9,
+                "panelWidth": 380,
+                "panelCollapsed": false,
+                "panelPosition": "right",
+                "panelScope": "visible",
+                "quranTranslationId": 20,
+                "quranTranslationName": "Synthetic",
+                "hadithSourceId": "sunnah",
+                "compileEnabled": false
+              }
+            }
+          ]
+        ],
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [
+            {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+            {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+            {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+          ],
+          "books": [],
+          "cards": [
+            {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+            {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+          ],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [
+            {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+          ],
+          "glossary": [
+            {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+            {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
+          "hadiths": [
+            {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+          ],
+          "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+          "marks": [
+            {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [
+            {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+            {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+          ],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -4167,7 +4652,7 @@
         ]
       },
       "import-missing-books": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4246,6 +4731,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -4275,7 +4764,7 @@
         ]
       },
       "import-over-existing": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4353,6 +4842,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -4384,7 +4877,7 @@
     },
     "book-transfer": {
       "export": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["exportBook shamela-990001",{"value":{"type":""}}],
@@ -4490,6 +4983,10 @@
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
           ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
           ],
@@ -4533,7 +5030,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4650,6 +5147,7 @@
           ],
           "positions": [],
           "profiles": [],
+          "quickTranslations": [],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],
@@ -4669,7 +5167,7 @@
         "localStorage": []
       },
       "import-conflict": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4800,6 +5298,9 @@
             ],
             "positions": [{"bookId":"shamela-990001","blockOrder":2,"updatedAt":1772000000000}],
             "profiles": [],
+            "quickTranslations": [
+              {"id":"quick-kept","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-kept","status":"complete"}
+            ],
             "qulCompilations": [],
             "qulEntries": [],
             "qulResources": [],
@@ -4855,6 +5356,9 @@
             ],
             "positions": [{"bookId":"shamela-990001","blockOrder":2,"updatedAt":1772000000000}],
             "profiles": [],
+            "quickTranslations": [
+              {"id":"quick-kept","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-kept","status":"complete"}
+            ],
             "qulCompilations": [],
             "qulEntries": [],
             "qulResources": [],
@@ -4910,6 +5414,9 @@
             ],
             "positions": [{"bookId":"shamela-990001","blockOrder":2,"updatedAt":1772000000000}],
             "profiles": [],
+            "quickTranslations": [
+              {"id":"quick-kept","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-kept","status":"complete"}
+            ],
             "qulCompilations": [],
             "qulEntries": [],
             "qulResources": [],
@@ -4971,6 +5478,9 @@
           ],
           "positions": [{"bookId":"shamela-990001","blockOrder":2,"updatedAt":1772000000000}],
           "profiles": [],
+          "quickTranslations": [
+            {"id":"quick-kept","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-kept","status":"complete"}
+          ],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],
@@ -4989,7 +5499,7 @@
         "localStorage": []
       },
       "import-one-block-short": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5020,6 +5530,7 @@
           "pages": [],
           "positions": [],
           "profiles": [],
+          "quickTranslations": [],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],
@@ -5035,7 +5546,7 @@
     },
     "device-transfer": {
       "export": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5050,10 +5561,10 @@
         "files": {
           "without-keys": {
             "type": "application/gzip",
-            "bytes": 10611,
-            "sha256": "15d88d5dc6a36da9f785f61bb208b4e55389bb9d4dab8b262d285eeb570a2af6",
+            "bytes": 11850,
+            "sha256": "8e83bbd2d03f079e7f259b59d493d42c074b8c3e06fb842c06692fd12a15f1ce",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":13,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":14,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -5072,6 +5583,7 @@
               "{\"kind\":\"rows\",\"store\":\"pages\",\"rows\":[{\"id\":\"shamela-990001:p1\",\"bookId\":\"shamela-990001\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990001:p2\",\"bookId\":\"shamela-990001\",\"pageIndex\":2,\"volume\":1,\"printPage\":12,\"rawHtml\":\"<p>صفحة 2</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990002:p1\",\"bookId\":\"shamela-990002\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"positions\",\"rows\":[{\"bookId\":\"shamela-990001\",\"blockOrder\":1,\"updatedAt\":1772000000000},{\"bookId\":\"shamela-990002\",\"blockOrder\":0,\"updatedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"profiles\",\"rows\":[{\"id\":\"profile-d\",\"name\":\"Synthetic profile\",\"systemPrompt\":\"Translate.\",\"providerId\":\"gemini\",\"model\":\"synthetic-model\"}]}",
+              "{\"kind\":\"rows\",\"store\":\"quickTranslations\",\"rows\":[{\"id\":\"quick-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"translation\",\"startBlockId\":\"shamela-990001:p1:1\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:1\",\"endOffset\":12,\"createdAt\":1772000000000,\"collapsed\":false,\"sourceText\":\"نص فقرة كاملة\",\"segments\":[{\"type\":\"prose\",\"arabic\":\"\",\"english\":\"A short synthetic text.\",\"source\":\"model\"}],\"profileId\":\"profile-d\",\"promptVersion\":1,\"glossaryHash\":\"g\",\"providerId\":\"gemini\",\"model\":\"synthetic-quick-model\",\"cacheKey\":\"quick-cache-a1\",\"status\":\"complete\",\"vowelling\":{\"text\":\"الطَّهَارَةُ شَرْطُ الصَّلَاةِ\",\"model\":\"synthetic-vowelling-model\",\"createdAt\":1772000000003}},{\"id\":\"quick-b1\",\"bookId\":\"shamela-990002\",\"kind\":\"translation\",\"startBlockId\":\"shamela-990002:p1:1\",\"startOffset\":0,\"endBlockId\":\"shamela-990002:p1:1\",\"endOffset\":12,\"createdAt\":1772000000000,\"collapsed\":false,\"sourceText\":\"نص فقرة كاملة\",\"segments\":[{\"type\":\"prose\",\"arabic\":\"\",\"english\":\"A short synthetic text.\",\"source\":\"model\"}],\"profileId\":\"profile-d\",\"promptVersion\":1,\"glossaryHash\":\"g\",\"providerId\":\"gemini\",\"model\":\"synthetic-quick-model\",\"cacheKey\":\"quick-cache-b1\",\"status\":\"complete\"}]}",
               "{\"kind\":\"rows\",\"store\":\"qulCompilations\",\"rows\":[{\"cacheKey\":\"compile-d1\",\"ayahKey\":\"112:1\",\"resourceIds\":[\"qul-d1\"],\"providerId\":\"gemini\",\"model\":\"synthetic-model\",\"text\":\"A synthetic compiled view.\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul-d1|112:1\",\"resourceId\":\"qul-d1\",\"key\":\"112:1\",\"value\":{\"text\":\"تفسير تجريبي\"}},{\"id\":\"qul-d1|112:2\",\"resourceId\":\"qul-d1\",\"key\":\"112:2\",\"value\":{\"text\":\"تفسير آخر\"}}]}",
               "{\"kind\":\"rows\",\"store\":\"qulResources\",\"rows\":[{\"id\":\"qul-d1\",\"kind\":\"tafsir\",\"name\":\"Synthetic tafsir\",\"fileName\":\"synthetic.json\",\"byteSize\":100,\"entryCount\":2,\"format\":\"json\",\"importedAt\":1772000000000}]}",
@@ -5082,16 +5594,16 @@
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\"}}",
-              "{\"kind\":\"end\",\"rows\":43}",
+              "{\"kind\":\"end\",\"rows\":45}",
               ""
             ]
           },
           "with-keys": {
             "type": "application/gzip",
-            "bytes": 10803,
-            "sha256": "8a061e7334f863bf64aa8152c1838f736329ef1d8247a7310d3f75ee210e9453",
+            "bytes": 12042,
+            "sha256": "245e8565d1ae4dab98284f6b16af55c20e9d6271a8936614ce5c5f0849f1a978",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":13,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":14,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -5110,6 +5622,7 @@
               "{\"kind\":\"rows\",\"store\":\"pages\",\"rows\":[{\"id\":\"shamela-990001:p1\",\"bookId\":\"shamela-990001\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990001:p2\",\"bookId\":\"shamela-990001\",\"pageIndex\":2,\"volume\":1,\"printPage\":12,\"rawHtml\":\"<p>صفحة 2</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990002:p1\",\"bookId\":\"shamela-990002\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"positions\",\"rows\":[{\"bookId\":\"shamela-990001\",\"blockOrder\":1,\"updatedAt\":1772000000000},{\"bookId\":\"shamela-990002\",\"blockOrder\":0,\"updatedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"profiles\",\"rows\":[{\"id\":\"profile-d\",\"name\":\"Synthetic profile\",\"systemPrompt\":\"Translate.\",\"providerId\":\"gemini\",\"model\":\"synthetic-model\"}]}",
+              "{\"kind\":\"rows\",\"store\":\"quickTranslations\",\"rows\":[{\"id\":\"quick-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"translation\",\"startBlockId\":\"shamela-990001:p1:1\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:1\",\"endOffset\":12,\"createdAt\":1772000000000,\"collapsed\":false,\"sourceText\":\"نص فقرة كاملة\",\"segments\":[{\"type\":\"prose\",\"arabic\":\"\",\"english\":\"A short synthetic text.\",\"source\":\"model\"}],\"profileId\":\"profile-d\",\"promptVersion\":1,\"glossaryHash\":\"g\",\"providerId\":\"gemini\",\"model\":\"synthetic-quick-model\",\"cacheKey\":\"quick-cache-a1\",\"status\":\"complete\",\"vowelling\":{\"text\":\"الطَّهَارَةُ شَرْطُ الصَّلَاةِ\",\"model\":\"synthetic-vowelling-model\",\"createdAt\":1772000000003}},{\"id\":\"quick-b1\",\"bookId\":\"shamela-990002\",\"kind\":\"translation\",\"startBlockId\":\"shamela-990002:p1:1\",\"startOffset\":0,\"endBlockId\":\"shamela-990002:p1:1\",\"endOffset\":12,\"createdAt\":1772000000000,\"collapsed\":false,\"sourceText\":\"نص فقرة كاملة\",\"segments\":[{\"type\":\"prose\",\"arabic\":\"\",\"english\":\"A short synthetic text.\",\"source\":\"model\"}],\"profileId\":\"profile-d\",\"promptVersion\":1,\"glossaryHash\":\"g\",\"providerId\":\"gemini\",\"model\":\"synthetic-quick-model\",\"cacheKey\":\"quick-cache-b1\",\"status\":\"complete\"}]}",
               "{\"kind\":\"rows\",\"store\":\"qulCompilations\",\"rows\":[{\"cacheKey\":\"compile-d1\",\"ayahKey\":\"112:1\",\"resourceIds\":[\"qul-d1\"],\"providerId\":\"gemini\",\"model\":\"synthetic-model\",\"text\":\"A synthetic compiled view.\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul-d1|112:1\",\"resourceId\":\"qul-d1\",\"key\":\"112:1\",\"value\":{\"text\":\"تفسير تجريبي\"}},{\"id\":\"qul-d1|112:2\",\"resourceId\":\"qul-d1\",\"key\":\"112:2\",\"value\":{\"text\":\"تفسير آخر\"}}]}",
               "{\"kind\":\"rows\",\"store\":\"qulResources\",\"rows\":[{\"id\":\"qul-d1\",\"kind\":\"tafsir\",\"name\":\"Synthetic tafsir\",\"fileName\":\"synthetic.json\",\"byteSize\":100,\"entryCount\":2,\"format\":\"json\",\"importedAt\":1772000000000}]}",
@@ -5120,16 +5633,16 @@
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\",\"shamela-reader.gemini-api-key\":\"AIza-d-check-not-a-real-key\",\"shamela-reader.anthropic-api-key\":\"sk-ant-d-check-not-a-real-key\",\"shamela-reader.sunnah-api-key\":\"sunnah-d-check-not-a-real-key\"}}",
-              "{\"kind\":\"end\",\"rows\":43}",
+              "{\"kind\":\"end\",\"rows\":45}",
               ""
             ]
           }
         },
         "progress": {
-          "count": 58,
+          "count": 60,
           "first": "without-keys counting 0/1 Counting what to send…",
-          "last": "with-keys done 43/43 Ready to send.",
-          "sha256": "224170b47ff15fc408151a622d3c45913cd4ec2b410fc03a5e80c20ef86fd318"
+          "last": "with-keys done 45/45 Ready to send.",
+          "sha256": "e82ac2e6b2620f5717881c68c0f8c9e094e49f289cb89afb178bd9448a3f19d9"
         },
         "rows": {
           "biographyEntries": [
@@ -5196,6 +5709,10 @@
           ],
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
           ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -5237,7 +5754,7 @@
         ]
       },
       "restore-without-keys": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5264,6 +5781,7 @@
                   "pages": 3,
                   "positions": 2,
                   "profiles": 1,
+                  "quickTranslations": 2,
                   "qulCompilations": 1,
                   "qulEntries": 2,
                   "qulResources": 1,
@@ -5274,9 +5792,9 @@
                   "tocNodes": 3,
                   "wordGlosses": 1
                 },
-                "totalRows": 43,
+                "totalRows": 45,
                 "includesApiKeys": false,
-                "uncompressedBytes": 10611
+                "uncompressedBytes": 11850
               }
             }
           ],
@@ -5291,10 +5809,10 @@
           ]
         ],
         "progress": {
-          "count": 55,
-          "first": "checking 1/43 Checking the file — 1 records read…",
-          "last": "done 43/43 Done.",
-          "sha256": "ed0f73b21de10eabdb1c8b908e43641d660e724f443b3ef7f491fba15c7f06bf"
+          "count": 57,
+          "first": "checking 1/45 Checking the file — 1 records read…",
+          "last": "done 45/45 Done.",
+          "sha256": "64736f9aeaac40df530a5648ce17696022bc779c86be2dd8de2339730df087dc"
         },
         "rows": {
           "biographyEntries": [
@@ -5361,6 +5879,10 @@
           ],
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
           ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -5401,7 +5923,7 @@
         ]
       },
       "restore-with-keys": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5428,6 +5950,7 @@
                   "pages": 3,
                   "positions": 2,
                   "profiles": 1,
+                  "quickTranslations": 2,
                   "qulCompilations": 1,
                   "qulEntries": 2,
                   "qulResources": 1,
@@ -5438,9 +5961,9 @@
                   "tocNodes": 3,
                   "wordGlosses": 1
                 },
-                "totalRows": 43,
+                "totalRows": 45,
                 "includesApiKeys": true,
-                "uncompressedBytes": 10803
+                "uncompressedBytes": 12042
               }
             }
           ],
@@ -5455,10 +5978,10 @@
           ]
         ],
         "progress": {
-          "count": 55,
-          "first": "checking 1/43 Checking the file — 1 records read…",
-          "last": "done 43/43 Done.",
-          "sha256": "ed0f73b21de10eabdb1c8b908e43641d660e724f443b3ef7f491fba15c7f06bf"
+          "count": 57,
+          "first": "checking 1/45 Checking the file — 1 records read…",
+          "last": "done 45/45 Done.",
+          "sha256": "64736f9aeaac40df530a5648ce17696022bc779c86be2dd8de2339730df087dc"
         },
         "rows": {
           "biographyEntries": [
@@ -5525,6 +6048,10 @@
           ],
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
           ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -5567,13 +6094,13 @@
         ]
       },
       "refusals": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "inspectDeviceFile, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 13 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 14 here). Update both to the latest version, then send the file again."
             }
           ],
           [
@@ -5585,7 +6112,7 @@
           [
             "inspectDeviceFile, cut short",
             {
-              "rejected": "Error: The file is incomplete: 42 of 43 records arrived. It was probably cut short while being sent. Send it again from the other tablet."
+              "rejected": "Error: The file is incomplete: 44 of 45 records arrived. It was probably cut short while being sent. Send it again from the other tablet."
             }
           ],
           [
@@ -5599,7 +6126,7 @@
           [
             "restoreDevice, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 13 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 14 here). Update both to the latest version, then send the file again."
             }
           ]
         ],
@@ -5632,6 +6159,7 @@
           "pages": [],
           "positions": [],
           "profiles": [],
+          "quickTranslations": [],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],
@@ -5650,7 +6178,7 @@
       }
     },
     "share-adapter": {
-      "schema": {"version":13,"stores":"as today"},
+      "schema": {"version":14,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["ignored: putBook",{"value":"(undefined)"}],
@@ -5659,6 +6187,7 @@
         ["ignored: adoptStagedBook",{"value":"(undefined)"}],
         ["ignored: putTocNodes",{"value":"(undefined)"}],
         ["ignored: putPage",{"value":"(undefined)"}],
+        ["ignored: putPages",{"value":"(undefined)"}],
         ["ignored: putBlocks",{"value":"(undefined)"}],
         ["ignored: deleteBlocksForPage",{"value":"(undefined)"}],
         ["ignored: putEntities",{"value":"(undefined)"}],
@@ -5694,6 +6223,8 @@
         ["ignored: putHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: deleteHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: rewriteHadithConfirmations",{"value":{"written":0,"skipped":0}}],
+        ["ignored: putQuickTranslation",{"value":"(undefined)"}],
+        ["ignored: deleteQuickTranslation",{"value":"(undefined)"}],
         ["ignored: putReadingPosition",{"value":"(undefined)"}],
         ["ignored: putCrawlState",{"value":"(undefined)"}],
         ["through: putSettings",{"value":"(undefined)"}],
@@ -5894,7 +6425,13 @@
         ["bundle: getHadithConfirmations shared book (none)",{"value":[]}],
         ["bundle: getHadithConfirmations A (none; the visitor has one)",{"value":[]}],
         ["bundle: listHadithConfirmations (none; the visitor has one)",{"value":[]}],
-        ["schemaVersion (delegated)",{"value":13}],
+        ["bundle: listQuickTranslations shared book (none)",{"value":[]}],
+        ["bundle: listQuickTranslations A (none; the visitor has one)",{"value":[]}],
+        [
+          "bundle: getQuickTranslationByCacheKey (always a miss; the visitor has the row)",
+          {"value":"(undefined)"}
+        ],
+        ["schemaVersion (delegated)",{"value":14}],
         ["exportWork",{"rejected":"Error: A shared chapter cannot be exported."}],
         ["importWork",{"rejected":"Error: Work cannot be restored into a shared chapter."}],
         ["listStoreNames",{"threw":"Error: A shared chapter cannot be transferred."}],
@@ -5969,6 +6506,10 @@
           ],
           "profiles": [
             {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
           ],
           "qulCompilations": [
             {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -6069,6 +6610,10 @@
         "profiles": [
           {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
         ],
+        "quickTranslations": [
+          {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+          {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+        ],
         "qulCompilations": [
           {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000},
           {"cacheKey":"compile-share","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
@@ -6106,7 +6651,7 @@
     },
     "hadith-carry": {
       "carry": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6179,7 +6724,7 @@
             "exportWork",
             {
               "value": {
-                "version": 13,
+                "version": 14,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [],
                 "cards": [],
@@ -6203,6 +6748,7 @@
                   {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
                   {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
                 ],
+                "quickTranslations": [],
                 "settings": null
               }
             }
@@ -6210,7 +6756,7 @@
           ["imports removed",{"value":[]}]
         ],
         "carriedTextsAgree": true,
-        "file": {"bytes":1384,"sha256":"b19c93f98de6a227f502c1eb18e3f37d234e156d3a53fb5cb149fa6cfe26f1dd"},
+        "file": {"bytes":1407,"sha256":"ca0a689353b9871309ef2eac034e0f4c7f69d1ba68e40fea12edd74d6e1c8896"},
         "rows": {
           "biographyEntries": [],
           "blocks": [],
@@ -6236,6 +6782,7 @@
           "pages": [],
           "positions": [],
           "profiles": [],
+          "quickTranslations": [],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],
@@ -6249,7 +6796,7 @@
         "localStorage": []
       },
       "restore": {
-        "schema": {"version":13,"stores":"as today"},
+        "schema": {"version":14,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["importWork",{"value":{"restoredCards":0,"restoredMarks":0,"missingBooks":[]}}],
@@ -6291,6 +6838,7 @@
           "pages": [],
           "positions": [],
           "profiles": [],
+          "quickTranslations": [],
           "qulCompilations": [],
           "qulEntries": [],
           "qulResources": [],

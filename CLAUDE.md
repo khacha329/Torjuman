@@ -13,7 +13,8 @@ tablet does not work.
 `README.md` is the design record: every non-obvious decision has a section
 there, and the code comments say *why* at length. Read the README section for
 the area before changing it. `docs/refactor/` holds the restructure plan and
-its progress log.
+its progress log. `docs/STATUS.md` says where every feature stands, and
+`docs/ARCHITECTURE.md` draws the layers and the main flows.
 
 ## Commands
 
@@ -25,13 +26,16 @@ its progress log.
 | `npm run verify:selection` | Playwright: touch selection across scrolling, 3 profiles | anywhere (Chromium is in the cloud container) |
 | `npm run verify:reader` | Playwright: every scroll-dependent reader feature | anywhere |
 | `npm run layers` | import graph by directory, cycles, layer rules (`-- --check` to fail on a break) | anywhere |
+| `npm run docs:map` | rewrite the layer map in `docs/ARCHITECTURE.md` from the imports (`-- --check` to fail when stale, as the deploy workflow does; `-- --issues` to count open FOUND_ISSUES) | anywhere |
 | `node scripts/compare-bundles.mjs <a> <b>` | are two copies of `dist/assets` the same JS, build time and chunk hashes masked | anywhere |
 | `npm run verify:markup` | Playwright: DOM and screenshots of every screen showing a shared UI piece, against `docs/refactor/phase2/markup.sha256` (~2 min) | anywhere |
 | `npm run verify:requests` | every request the provider call sites send, retries and mapped errors, with fake keys and canned responses, against `docs/refactor/phase3/requests.json` (~1 s) | anywhere |
 | `npm run verify:storage` | Playwright: the IndexedDB schema after a fresh install and every upgrade, and the rows after every storage method, backup and transfer path, against `docs/refactor/phase4/storage.json` (~20 s) | anywhere |
 | `npm run verify:translate` | Playwright: the translate pipeline through the real reader (selection → Translate, cache hit, retranslate, stale card, errors, batch, no key, Claude with cost and web search, on device) with canned Gemini and Anthropic responses and fake keys, against `docs/refactor/phase5/translate.json` (~70 s) | anywhere |
 | `npm run verify:library` | Playwright: the Library's pins, Move up / Move down (buttons and long press), folders, and a book deleted and imported again keeping its place, on both tablet sizes and a desktop; screenshots into `.verify/library/` (~40 s) | anywhere |
-| `npm run stage` | a build on Cloudflare staging, to try on the tablet before tagging | owner's PC |
+| `npm run stage` | a build on Cloudflare staging, against the staging proxy, to try on the tablet before tagging (`-- --production-proxy` for production's) | owner's PC |
+| `npm run proxy:stage` | deploy `proxy/worker.js` to the staging proxy, `hashiya-proxy-staging` | owner's PC (or a session the owner tells to) |
+| `npm run proxy:deploy` | deploy it to production, `hashiya-proxy`; asks first. At release: this, check, then tag | the owner only |
 
 In the cloud container `npm run verify` fails at once on the missing
 `fixtures/`; that is expected. Say so, and ask the owner to run it when the
@@ -84,8 +88,15 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 - **A refactor commit changes structure only.** A bug found while moving code
   is written in `docs/refactor/FOUND_ISSUES.md` and left; it is fixed later in
   its own change, if the owner wants.
+- **The project docs move with the code.** A PR that adds, changes, finishes
+  or parks a feature moves its row in `docs/STATUS.md` (and adds one for a
+  new feature). A PR that changes a flow in `docs/ARCHITECTURE.md` updates
+  that diagram. A PR that changes imports runs `npm run docs:map`. A
+  scheduled session (07:00, 14:00, 19:00, and whenever the owner asks for a
+  sync) opens or updates a "docs: status sync" PR for what a PR missed.
 - Before pushing: typecheck, build, the Playwright checks the change can
-  affect, `npm run layers`, and the `torjuman-reviewer` agent on the commit.
+  affect, `npm run layers`, `npm run docs:map -- --check`, and the
+  `torjuman-reviewer` agent on the commit.
   Never start the next step until the review is in.
 - Say plainly what was verified by running, what by reading, and what was not
   checked (above all: what only the tablet can show).
@@ -97,7 +108,7 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 | `torjuman-planner` | Turning a feature request into a written plan in `docs/plans/` — files, extension points, risks, checks, questions for the owner. Read-only on code. |
 | `torjuman-reviewer` | Adversarial review of a commit or PR against these rules and the plan. Read-only. Fixed verdict format. Run on every commit before the next step. |
 | `torjuman-verifier` | Running the gates (typecheck, build, Playwright, layers) and reporting exact results, so long output stays out of the main context. Changes nothing. |
-| `torjuman-llm` | Anything touching providers, models, prompts, schemas, cache keys, Explain/gloss, offline translation. |
+| `torjuman-llm` | Anything touching providers, models, prompts, schemas, cache keys, Sources/Explain/gloss, offline translation. |
 | `torjuman-reader` | Anything touching the reader: scrolling, virtualization, selection, the card panel, layout modes, popovers, marks. |
 | `torjuman-storage` | IndexedDB schema and migrations, the storage adapters, backups, book/tablet transfer, the relay, shares. |
 
@@ -126,15 +137,19 @@ src/
                        (formatBytes, percentOf), gzip
   components/          BidiText
   shamela/             HTML parsers for shamela.ws pages
-  ingest/              book import + resumable crawler
+  ingest/              book import: the resumable two-stage crawler and its rate
+                       limiter, and the fast import from turath.io (turathBook,
+                       turathImport)
   dictionary/          roots and the root index
   quran/               verse/ḥadīth detection, bundled muṣḥaf index
   biography/           narrator names, rijāl profiles (itqan, taqrīb)
   retrieval/           quran.com, sunnah.com, dorar.net, sharḥ, enrichment
   qul/                 Qurʾān Universal Library resources (seed, read, compile)
   translation/         provider contract, models, profiles, prompt, schema,
-                       parsing, Explain, gloss; anthropic (the one SDK
-                       client, error mappings), gemini (the one POST)
+                       parsing, Explain, Sources' Gemini calls, gloss, tashkil
+                       (machine vowelling), cardVowelling (a card's Vowels:
+                       muṣḥaf, ḥadīth source, machine); anthropic (the one
+                       SDK client, error mappings), gemini (the one POST)
     providers/         AnthropicProvider, GeminiProvider, the registry
     offline/           on-device model (transformers.js)
   library/             per-book transfer, whole-tablet transfer, relay, share target,
@@ -152,13 +167,18 @@ src/
                        BlockList with BlockRow and blockLayout (TYPE_CHROME,
                        settleOn); EntitySheet dispatching to QuranSheet
                        (with CompileTab) and HadithSheet; useTranslator with
-                       translationSteps
+                       translationSteps and cloudTranslation (translateOnCloud,
+                       shared with Reading mode); Reading mode: readingMode,
+                       readingTap, useQuickTranslations, translateAhead,
+                       QuickTranslationView, QuickList; useCardVowels (a
+                       card's Vowels control)
     settings/          SettingsScreen (the list), one file per section
     kit/               shared pieces: Button, Field, TopBar, Spinner, …,
                        ProgressBar, SettingsSection — import the directory
                        (`../kit`, or `./kit` from top-level `ui`)
 proxy/                 Cloudflare Worker: CORS proxy + transfer relay (KV)
-scripts/               verify-*.{ts,mjs}, check-layers.mjs, build tools
+scripts/               verify-*.{ts,mjs}, check-layers.mjs and docs-map.mjs
+                       (both read importGraph.mjs), build tools
 ```
 
 `npm run layers` prints the real dependency graph; trust it over this map.
@@ -247,8 +267,10 @@ Things that have already gone wrong once. Most have a README section; 5, 6,
     from `GITHUB_REPOSITORY` in `vite.config.ts`.
 11. **Proxy routes are listed in three places** that must agree:
     `PROXIED_ORIGINS` in `platform/http/WebHttpClient.ts`, the dev proxy in
-    `vite.config.ts`, and `ROUTES` in `proxy/worker.js`. The Worker is
-    deployed by the owner with `wrangler` from the branch that has the change.
+    `vite.config.ts`, and `ROUTES` in `proxy/worker.js`. A Worker change goes to
+    staging with `npm run proxy:stage` (`npm run stage` builds against it);
+    production gets it from the owner with `npm run proxy:deploy`, before the
+    tag. Config: `proxy/wrangler.toml` (proxy/README.md).
 12. **GitHub Pages deploys sometimes sit "queued"** on GitHub's side. Not a
     code problem; the owner force-cancels and re-runs.
 

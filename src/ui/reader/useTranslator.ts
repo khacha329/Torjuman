@@ -1,26 +1,23 @@
+import { useCardVowels } from './useCardVowels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { beginActivity } from '../../services/activity';
-import { coverageOf } from '../../translation/coverage';
 import { useApp } from '../../app/AppContext';
 import { secrets } from '../../services/secrets';
 import { recordRetrieval } from '../../services/retrievalLog';
 import { newId } from '../../lib/id';
-import type { Block, Entity, HadithConfirmation, ProviderId, TranslationCard } from '../../types';
+import type { Block, Entity, HadithConfirmation, ProviderId, QuickTranslation, SegmentVowelling, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
 import { providerFor, runnableProvider } from '../../translation/providers/registry';
-import {
-  translateWithFallback,
-  type FallbackOutcome,
-} from '../../translation/providers/fallback';
+import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
-import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
-import { findLocalHadith, fromSunnahDump, hadithResourceFor } from '../../retrieval/hadithJson';
+import { hadithNameForPart } from '../../retrieval/enrich';
+import { findLocalHadith, fromSunnahDump } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { sunnahRecordAgrees, sunnahRefusedNote } from '../../retrieval/sunnah';
 import { hadithPassageKey, withHadithConfirmations } from '../../retrieval/hadithChoices';
-import { excerptForChoice, excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
+import { excerptForChoice, excerptProviderFor } from '../../translation/hadithExcerpt';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { entityText } from '../../quran/entityService';
 import {
@@ -33,18 +30,18 @@ import { blocksInRange, type SelectionAnchor } from './selection';
 import { hadithScopeFor } from './hadithScope';
 import {
   cacheAnchorFor,
+  cardFromQuick,
   failedCard,
   isEntryCard,
   loadingCard,
   passageFor,
   remainderAnchor,
   samePassage,
-  hadithInPassage,
   standalonePassage,
-  translationRequestFor,
   withGlossaryPass,
   withoutStream,
 } from './translationSteps';
+import { NOTHING_BILLED, translateOnCloud } from './cloudTranslation';
 
 // Orchestrates one translation: pick the provider the profile pins → cache
 // check → provider call → scripture retrieval → persist.
@@ -114,16 +111,22 @@ function withOfflineRequest(previous: SessionStats): SessionStats {
 
 // `result` is a finished translation's, or a failed one's billed usage and
 // cost (TranslationError.usage, FOUND_ISSUES 64): either was a request paid.
+// `requests` is how many HTTP requests to add under the provider: one for a
+// request counted with its result, none for a translation whose requests were
+// counted one by one as they were answered (FOUND_ISSUES 100), so a retry or
+// a model the fallback asked is in the line, and the result adds only what
+// it billed.
 function withCloudRequest(
   previous: SessionStats,
   useProviderId: ProviderId,
   result: Pick<TranslationResult, 'usage' | 'costUsd'>,
+  requests = 1,
 ): SessionStats {
   return {
-    requests: previous.requests + 1,
+    requests: previous.requests + requests,
     requestsByProvider: {
       ...previous.requestsByProvider,
-      [useProviderId]: previous.requestsByProvider[useProviderId] + 1,
+      [useProviderId]: previous.requestsByProvider[useProviderId] + requests,
     },
     costUsd: previous.costUsd + (result.costUsd ?? 0),
     cacheReadTokens: previous.cacheReadTokens + result.usage.cacheReadTokens,
@@ -131,14 +134,14 @@ function withCloudRequest(
   };
 }
 
-export function useTranslator(bookId: string, blocks: Block[], entities: Entity[] = []) {
+export function useTranslator(bookId: string, blocks: Block[], entities: Entity[] = [], entitiesLoaded = true) {
   const { storage, http, activeProfile, glossary, settings, refreshGlossary } = useApp();
 
   const [cards, setCards] = useState<TranslationCard[]>([]);
   const [streaming, setStreaming] = useState<Record<string, string>>({});
   // How many translations are in flight, not one flag: with a manual
   // Translate during a batch, or a retranslate during either, the first to
-  // finish cleared the flag and the rail's Translate and Explain came back
+  // finish cleared the flag and the rail's Translate (and, then, Explain) came back
   // while the other was still running (FOUND_ISSUES 29).
   const [inFlight, setInFlight] = useState(0);
   const busy = inFlight > 0;
@@ -589,145 +592,48 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           return finished;
         }
 
-        // The profile's model first; if it is busy, the next one in the
-        // fallback chain (providers/fallback.ts), and the card records which
-        // answered. Its cache key stays the one asked for, so selecting the
-        // passage again serves this card (the owner's answer, 2026-11-26).
-        const outcome = await translateWithFallback({
-          request: translationRequestFor({
-            anchor,
-            before,
-            after,
-            selected,
-            activeProfile,
-            glossary,
-            useModel,
-            known,
-          }),
-          providerId: useProviderId,
-          keyFor: (id) => (id === useProviderId ? apiKey : secrets.getProviderKey(id)),
+        // The provider's answer and everything done to it before it is a card
+        // (cloudTranslation.ts), shared with Reading mode's quick translations.
+        const { finished, outcome, excerptRequests } = await translateOnCloud({
+          anchor,
+          standalone,
+          card,
+          blocks,
+          bookId,
+          activeProfile,
+          glossary,
+          useProviderId,
+          useModel,
+          apiKey,
           crossProvider: settings.crossProviderFallback,
-          onChunk: (partial) => setStreaming((previous) => ({ ...previous, [card.id]: partial })),
-        });
-        answered = outcome;
-        reportNetworkSuccess();
-        const result = outcome.result;
-
-        // Read per translation, not held: a book is one IndexedDB get, and
-        // nothing about the scope is stored (hadithScope.ts).
-        // A failed read means no scope, never a failed card.
-        const hadithScope = await storage
-          .getBook(bookId)
-          .then((book) => (book ? hadithScopeFor(book) : null))
-          .catch(() => null);
-
-        // The verses and ḥadīth filled in from their sources
-        // (retrieval/enrich.ts), each verse segment the verse under its own
-        // words.
-        const segments = await enrichSegments(result.segments, {
-          http,
-          storage,
           quran: {
             translationId: settings.quranTranslationId,
             translationName: settings.quranTranslationName,
           },
-          sunnahApiKey: secrets.getSunnahKey(),
-          // The selection's text and the verses detected in it, so each
-          // verse segment is given the verse under its own words
-          // (FOUND_ISSUES 119).
-          sourceText: anchor.sourceText,
-          knownVerses: known.verses,
-          hadithScope,
-          // The numbered ḥadīth the passage holds or comments on, where a
-          // short quotation nothing else identified is looked for
-          // (FOUND_ISSUES 136). None for a passage translated on its own.
-          knownHadith: standalone
-            ? []
-            : hadithInPassage(
-                blocks,
-                anchor,
-                hadithScope,
-                // The scope's import numbering (plan step 5); a failed read is a hadith-json import's answer.
-                hadithScope
-                  ? hadithResourceFor(await storage.listQulResources().catch(() => []), hadithScope)?.numbering
-                  : undefined,
-              ),
+          http,
+          storage,
+          passage: { selected, before, after, known },
+          replacesSegments: replaces?.segments ?? [],
+          onChunk: (partial) => setStreaming((previous) => ({ ...previous, [card.id]: partial })),
+          // Each request as it is answered, so the line also counts the
+          // requests of a translation that then fails (FOUND_ISSUES 100).
+          onRequest: (sentTo) =>
+            setStats((previous) => withCloudRequest(previous, sentTo, NOTHING_BILLED)),
+          onAnswered: (provided) => {
+            answered = provided;
+          },
         });
-
-        // Measured after enrichment (FOUND_ISSUES 122), against the Arabic
-        // that was sent. A well-formed answer that quietly stopped half way
-        // through the passage is indistinguishable from a complete one at
-        // every other layer. Until 122 it was measured on the model's
-        // segments, before a verse's text replaced the words under it, so a
-        // card that lost words there still said 100 %. A ḥadīth's segment and
-        // a verse shown after the prose that quotes it are measured as the
-        // passage has them (`arabicForCoverage`).
-        const coverage = coverageOf(anchor.sourceText, arabicForCoverage(result.segments, segments));
-
-        // Each confident part's verified excerpt (FOUND_ISSUES 138): the
-        // sentences of its ḥadīth's published English that render the quoted
-        // words, chosen by a model as two numbers and checked by the app
-        // (translation/hadithExcerpt.ts). After enrichment, whose rule that
-        // nothing there reaches a model stands; on its answer, whose parts
-        // know their entries. A retranslation keeps the excerpts the card it
-        // replaces had for the same words. Anything that goes wrong leaves the
-        // parts as they were: the card is never failed for it.
-        let excerpts: Awaited<ReturnType<typeof withHadithExcerpts>> = { segments, requests: [], outcomes: [] };
-        try {
-          excerpts = await withHadithExcerpts(
-            segments,
-            excerptProviderFor(
-              { anthropic: secrets.getProviderKey('anthropic'), gemini: secrets.getProviderKey('gemini') },
-              { providerId: outcome.providerId, model: outcome.model },
-            ),
-            replaces?.segments ?? [],
-          );
-        } catch {
-          // The parts as enrichment left them.
-        }
-        // The excerpts' cost is the card's too (the owner's decision 5): a
-        // Claude excerpt under a Gemini card gives that card a cost.
-        const excerptCost = excerpts.requests.reduce((sum, request) => sum + (request.costUsd ?? 0), 0);
-        const priced = excerpts.requests.some((request) => request.costUsd !== null);
-
-        // The glossary, applied by the app to the model's own segments once
-        // the verses and ḥadīth are in (translation/glossaryPass.ts): the
-        // last step before the card is stored, for every provider.
-        const finished: TranslationCard = withGlossaryPass({
-          ...card,
-          providerId: outcome.providerId,
-          model: outcome.model,
-          ...(outcome.fallback ? { fallback: outcome.fallback } : {}),
-          status: 'complete',
-          usedExternalLookup: result.searched === true,
-          usage: result.usage,
-          costUsd: priced ? (result.costUsd ?? 0) + excerptCost : result.costUsd,
-          coverage: coverage.ratio,
-          reachedEnd: coverage.reachedEnd,
-          // The reply stopped part-way: what came back whole is the card's
-          // segments, and the card says why the rest is missing and offers to
-          // translate it.
-          ...(result.incomplete
-            ? {
-                ...(result.incomplete.stopReason !== null
-                  ? { stopReason: result.incomplete.stopReason }
-                  : {}),
-                partial: {
-                  message: result.incomplete.message,
-                  untranslatedFrom: result.incomplete.untranslatedFrom,
-                },
-              }
-            : {}),
-          segments: excerpts.segments,
-        }, glossary);
+        const result = outcome.result;
 
         await storage.putCard(finished);
         upsert(finished);
         await dropSuperseded(finished, replaces);
 
-        setStats((previous) => withCloudRequest(previous, outcome.providerId, result));
+        // Its requests were counted as they were answered (onRequest): only
+        // what the answer billed is added here.
+        setStats((previous) => withCloudRequest(previous, outcome.providerId, result, 0));
         // Each excerpt request is a request of its own, under its provider.
-        for (const request of excerpts.requests) {
+        for (const request of excerptRequests) {
           setStats((previous) => withCloudRequest(previous, request.providerId, request));
         }
 
@@ -749,11 +655,12 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           : failedOnly;
         await storage.putCard(failed);
         upsert(failed);
-        // A failure that was billed (FOUND_ISSUES 64) counts in the session
-        // totals, under the provider that billed it.
+        // A failure that was billed (FOUND_ISSUES 64) adds what it billed to
+        // the session totals, under the provider that billed it. Its requests
+        // were counted as they were answered (FOUND_ISSUES 100).
         if (failed.usage && failed.providerId !== 'offline') {
           const billed = { usage: failed.usage, costUsd: failed.costUsd ?? null };
-          setStats((previous) => withCloudRequest(previous, failed.providerId, billed));
+          setStats((previous) => withCloudRequest(previous, failed.providerId, billed, 0));
         }
         return failed;
       } finally {
@@ -1003,6 +910,68 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     [cards, storage],
   );
 
+  /**
+   * Reading mode's "Keep as card": a complete quick translation stored as a
+   * card (`cardFromQuick`), shown in the panel at once. Nothing is asked of a
+   * model; the quick row stays.
+   */
+  // The rows being kept now, by key: a second tap before the first is stored
+  // keeps nothing more (the plan's R8).
+  const keepingRef = useRef(new Set<string>());
+  const keep = useCallback(
+    async (row: QuickTranslation) => {
+      if (row.status !== 'complete' || keepingRef.current.has(row.cacheKey)) return null;
+      // Already a card under the key (kept before, or made in Study): nothing
+      // to add.
+      if (cardsRef.current.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial)) return null;
+      keepingRef.current.add(row.cacheKey);
+      try {
+        const card = cardFromQuick(row);
+        await storage.putCard(card);
+        upsert(card);
+        return card;
+      } finally {
+        keepingRef.current.delete(row.cacheKey);
+      }
+    },
+    [storage, upsert],
+  );
+
+  /**
+   * A card's vowelling stored on it (docs/plans/reading-vowels.md D2): the
+   * card as stored now, with `vowels` replaced. A card deleted or replaced
+   * meanwhile is left alone, and an empty list leaves no field behind.
+   */
+  const saveVowels = useCallback(
+    async (card: TranslationCard, vowels: SegmentVowelling[]) => {
+      const stored = cardsRef.current.find((existing) => existing.id === card.id);
+      if (!stored) return;
+      const { vowels: _was, ...rest } = stored;
+      const next: TranslationCard = vowels.length > 0 ? { ...rest, vowels } : rest;
+      upsert(next);
+      await storage.putCard(next);
+    },
+    [storage, upsert],
+  );
+
+  /**
+   * A request made outside `translate` counted in the session totals: Reading
+   * mode's quick translations (useQuickTranslations), which share this line
+   * so the session shows one cost, not two (docs/plans/lecture-mode.md, D11).
+   * `requests` is how many HTTP requests it adds: one by default, none for a
+   * result whose requests were counted as they were answered (with
+   * NOTHING_BILLED, FOUND_ISSUES 100).
+   */
+  const countRequest = useCallback(
+    (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>, requests = 1) =>
+      setStats((previous) => withCloudRequest(previous, providerId, result, requests)),
+    [],
+  );
+
+  // Each card's Vowels control (docs/plans/reading-vowels.md D6), counted in
+  // the same session line as Reading mode's vowelling.
+  const vowelsFor = useCardVowels({ blocks, entities, entitiesLoaded, saveVowels, countRequest });
+
   const addGlossaryTerm = useCallback(
     async (arabic: string) => {
       const english = window.prompt(`English rendering for "${arabic}":`, '');
@@ -1036,5 +1005,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     setAllCollapsed,
     addGlossaryTerm,
     isStale,
+    countRequest,
+    keep,
+    vowelsFor,
   };
 }

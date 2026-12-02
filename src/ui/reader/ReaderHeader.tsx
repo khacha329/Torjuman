@@ -8,6 +8,7 @@ import { Button, LinkButton } from '../kit';
 import type { BlockListHandle } from './BlockList';
 import type { useReaderNavigation } from './useReaderNavigation';
 import type { useHeaderHeight } from './useHeaderHeight';
+import type { ReadingMode } from './readingMode';
 
 // The reader's sticky header: the way back to the library, the book and
 // section titles, the ج/ص of the visible block, the jump to a printed page,
@@ -36,6 +37,8 @@ export function ReaderHeader({
   sideBySide,
   updateSettings,
   settings,
+  readingMode,
+  setReadingMode,
 }: {
   headerRef: ReturnType<typeof useHeaderHeight>['headerRef'];
   readOnly: boolean;
@@ -56,6 +59,8 @@ export function ReaderHeader({
   sideBySide: boolean;
   updateSettings: ReturnType<typeof useApp>['updateSettings'];
   settings: ReturnType<typeof useApp>['settings'];
+  readingMode: ReadingMode;
+  setReadingMode: (mode: ReadingMode) => void;
 }) {
   return (
     <header
@@ -104,6 +109,10 @@ export function ReaderHeader({
         />
       )}
 
+      {/* Study or Reading, remembered per book (readingMode.ts). Not in a
+          shared view: a visitor has no key, and Reading mode only translates. */}
+      {!readOnly && <ReadingModeSwitch mode={readingMode} onChange={setReadingMode} />}
+
       <Button onClick={() => setShowToc(true)}>Contents</Button>
       <Button onClick={() => setShowSearch((value) => !value)}>Search</Button>
       {/* Publishing is the author's act and is never offered inside somebody
@@ -122,6 +131,45 @@ export function ReaderHeader({
         </Button>
       )}
     </header>
+  );
+}
+
+/**
+ * The book's reading mode, as two buttons side by side: which one is on must
+ * be readable at a glance in the middle of a lesson, which a single toggle
+ * labelled with the mode it would switch to is not.
+ */
+function ReadingModeSwitch({
+  mode,
+  onChange,
+}: {
+  mode: ReadingMode;
+  onChange: (mode: ReadingMode) => void;
+}) {
+  const options: [ReadingMode, string, string][] = [
+    ['study', 'Study', 'Select a passage to translate it into a card, and mark the text'],
+    ['reading', 'Reading', 'Tap a paragraph to see its quick translation under it'],
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="Study or Reading"
+      className="inline-flex shrink-0 overflow-hidden rounded-md border border-rule text-xs"
+    >
+      {options.map(([id, label, hint], index) => (
+        <button
+          key={id}
+          onClick={() => onChange(id)}
+          title={hint}
+          aria-pressed={mode === id}
+          className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
+            mode === id ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 

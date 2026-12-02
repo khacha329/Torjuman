@@ -19,10 +19,23 @@ one request per page fetched.
 
 ## Deploy it
 
+The Worker's whole configuration is `proxy/wrangler.toml`: production at the
+top level (`hashiya-proxy`) and a staging copy under `[env.staging]`
+(`hashiya-proxy-staging`). Deploy it with the npm scripts, from the
+repository root, never with a bare `wrangler deploy`: `staging/wrangler.toml`
+is the staging *site*, a different Worker, and a bare deploy reads whichever
+config the current folder holds. The scripts always pass
+`--config proxy/wrangler.toml` and the environment.
+
+| Command | What it deploys |
+| --- | --- |
+| `npm run proxy:stage` | `hashiya-proxy-staging`, at `https://hashiya-proxy-staging.khacha329.workers.dev` |
+| `npm run proxy:deploy` | `hashiya-proxy`, production. Prints the target and asks you to type its name first; refuses without a terminal |
+| `npm run stage` | the staging site, built against the **staging** proxy (`--production-proxy` to build against production) |
+
 **1. Install wrangler and log in.**
 
 ```bash
-cd proxy
 npm install --global wrangler
 wrangler login
 ```
@@ -30,21 +43,26 @@ wrangler login
 That opens a browser to authorise. If you have no Cloudflare account it offers
 to make one.
 
-**2. Check `ALLOWED_ORIGINS` in `wrangler.toml`.**
+**2. Check `ALLOWED_ORIGINS` in `proxy/wrangler.toml`.**
 
-It is pre-filled with `https://khacha329.github.io`. An origin is scheme + host
-with **no path** — the site lives at `https://khacha329.github.io/Torjuman/`,
-but its origin is just the host part. Getting this wrong is the most likely
-cause of a 403 from the Worker.
+Production's lists `https://khacha329.github.io`, the staging site under both
+spellings of the workers.dev subdomain, and two localhost ports; staging's
+lists the staging site only. It is not a secret, so it lives in `[vars]`, and
+`keep_vars = true` means a deploy never deletes a variable set by hand in the
+dashboard. An origin is scheme + host with **no path** — the site lives at
+`https://khacha329.github.io/Torjuman/`, but its origin is just the host
+part. Getting this wrong is the most likely cause of a 403 from the Worker.
 
-**3. Deploy.**
+**3. Deploy, staging first.**
 
 ```bash
-wrangler deploy
+npm run proxy:stage
+npm run proxy:deploy
 ```
 
-It prints the URL, of the form
-`https://hashiya-proxy.<your-subdomain>.workers.dev`. Copy it.
+Each prints its URL, of the form
+`https://<name>.<your-subdomain>.workers.dev` (this account's subdomain is
+`khacha329`). Copy production's.
 
 **4. Check it before wiring it in.**
 
@@ -87,16 +105,16 @@ is the indicator, so if it is still there, `PROXY_URL` did not arrive.
 It forwards **GET only** (the tablet-transfer relay below is the one route
 that stores anything), to **six hosts only** (shamela.ws, dorar.net,
 api.quran.com, mcp.shamela.ws, api.turath.io, and api.sunnah.com if you
-enable it). `/turath-api` is turath.io's search API for Explain, used
+enable it). `/turath-api` is turath.io's search API for Sources, used
 without its maker's say-so (its CORS answers only its own app): it forwards
 GET, sends a User-Agent naming this app and its repository, and exposes
-`Retry-After`; if turath objects or blocks the Worker, Explain stops using
+`Retry-After`; if turath objects or blocks the Worker, Sources stops using
 it (DECISIONS, "Explain with turath"). The one
-exception to GET is `/shamela-mcp`, Shamela's MCP server for Explain, which
+exception to GET is `/shamela-mcp`, Shamela's MCP server for Sources, which
 speaks JSON-RPC over POST: that route takes POST only, a body of at most
 64 KB, forwards `Content-Type`, `MCP-Protocol-Version` and `Mcp-Session-Id`,
 and never the page's `Origin` (the server refuses any request that carries
-one). Redeploy the Worker for Explain to reach Shamela from the tablet. The allowlist is the point:
+one). Redeploy the Worker for Sources to reach Shamela from the tablet. The allowlist is the point:
 the Worker URL is inside a public build, so anyone can read it, and an open
 forwarder backed by your quota is not a thing to publish.
 
@@ -142,20 +160,18 @@ id is a hash of it, and the AES-GCM key is derived from it in the browser.
 Pieces expire after **one hour** whether or not they are collected, and the
 receiving tablet deletes them as soon as it has restored.
 
-It needs a KV namespace — free tier, no card:
+It needs a KV namespace — free tier, no card — and the staging copy has its
+own, so staging never touches production's pieces:
 
 ```bash
-cd proxy
-npx wrangler kv namespace create TRANSFERS
+npx wrangler kv namespace create TRANSFERS --config proxy/wrangler.toml
+npx wrangler kv namespace create TRANSFERS_STAGING --config proxy/wrangler.toml
 ```
 
-That prints an `id`. The `[[kv_namespaces]]` block at the bottom of
-`wrangler.toml` holds this repository's; replace it with yours if you deploy
-your own Worker. Then redeploy:
-
-```bash
-npx wrangler deploy
-```
+Each prints an `id`. The `[[kv_namespaces]]` blocks in `proxy/wrangler.toml`
+hold this repository's (both bound as `TRANSFERS`, the name `worker.js`
+reads); replace them with yours if you deploy your own Worker. Then deploy
+again with `npm run proxy:stage` and `npm run proxy:deploy`.
 
 Without the binding, `/transfer/` answers "not set up on this proxy" and
 nothing else is affected. A transfer uses one KV write per 8 MB piece; the free tier allows
@@ -165,11 +181,47 @@ nothing else is affected. A transfer uses one KV write per 8 MB piece; the free 
 
 ## Changing it later
 
+A change to `worker.js` goes to staging first, is tried there, and reaches
+production at release:
+
 ```bash
-cd proxy
-wrangler deploy          # after editing worker.js
-wrangler tail            # live logs, while debugging — see the note above
-wrangler delete          # remove it entirely
+npm run proxy:stage      # hashiya-proxy-staging
+npm run stage            # the staging site, built against that proxy; try it on the tablet
+```
+
+`check.ps1` checks the staging proxy too, with the staging site's origin (the
+Pages origin is refused there on purpose: the released app must never lean on
+the staging proxy):
+
+```powershell
+.\proxy\check.ps1 -WorkerUrl https://hashiya-proxy-staging.khacha329.workers.dev -Origin https://hashiya-staging.khacha329.workers.dev
+```
+
+**At release, in this order:**
+
+1. `npm run proxy:deploy` — production gets the Worker the release needs.
+2. Check it: `.\proxy\check.ps1 -WorkerUrl https://hashiya-proxy.khacha329.workers.dev`,
+   and one request through each route the change touched, with the Pages
+   origin.
+3. Then push the `v*` tag. A build tagged before its Worker is deployed
+   reaches routes that are not there yet.
+
+**Rolling back.** Every deploy is a version, and wrangler puts the previous
+one back:
+
+```bash
+wrangler rollback --name hashiya-proxy            # production
+wrangler rollback --name hashiya-proxy-staging    # staging
+```
+
+`wrangler deployments list --name <name>` shows the versions to choose from;
+`wrangler rollback <version-id> --name <name>` goes to a particular one.
+
+Other commands, each naming the config:
+
+```bash
+wrangler tail --config proxy/wrangler.toml --env staging   # live logs, while debugging — see the note above
+wrangler delete --config proxy/wrangler.toml --env staging # remove the staging copy entirely
 ```
 
 Deleting the Worker without clearing `PROXY_URL` leaves a build pointing at a

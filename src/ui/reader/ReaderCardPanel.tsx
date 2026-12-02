@@ -3,9 +3,10 @@ import type { useApp } from '../../app/AppContext';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block, Card } from '../../types';
 import type { useMarks } from './useMarks';
-import type { useExplanations } from './useExplanations';
+import type { useSources } from './useSources';
 import type { useSharh } from './useSharh';
 import { CardPanel, type PanelScope } from './CardPanel';
+import type { QuickListProps } from './QuickList';
 import type { VisibleRange } from './cardLayout';
 import type { useTranslator } from './useTranslator';
 import type { useReaderNavigation } from './useReaderNavigation';
@@ -31,9 +32,11 @@ export function ReaderCardPanel({
   updateSettings,
   focusCard,
   marks,
-  explanations,
+  sources,
   sharh,
   editNote,
+  quick,
+  cardShown,
 }: {
   allCards: Card[];
   blocks: Block[];
@@ -49,9 +52,13 @@ export function ReaderCardPanel({
   updateSettings: ReturnType<typeof useApp>['updateSettings'];
   focusCard: ReturnType<typeof useReaderNavigation>['focusCard'];
   marks: ReturnType<typeof useMarks>;
-  explanations: ReturnType<typeof useExplanations>;
+  sources: ReturnType<typeof useSources>;
   sharh: ReturnType<typeof useSharh>;
   editNote: (card: Card) => Promise<void>;
+  /** Reading mode's Quick tab, where it is offered (CardPanel's `quick`). */
+  quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
+  /** Counts each time a card is made active (ReaderScreen). */
+  cardShown: number;
 }) {
   return (
     <CardPanel
@@ -71,14 +78,14 @@ export function ReaderCardPanel({
       onFocusCard={focusCard}
       onToggleCollapse={(card) => {
         if (card.kind === 'note') void marks.setCollapsed(card.markId, !card.collapsed);
-        else if (card.kind === 'explanation') void explanations.setCollapsed(card, !card.collapsed);
+        else if (card.kind === 'explanation' || card.kind === 'sources') void sources.setCollapsed(card, !card.collapsed);
         else if (card.kind === 'sharh') void sharh.setCollapsed(card, !card.collapsed);
         else void translator.setCollapsed(card, !card.collapsed);
       }}
       onCollapseAll={(collapsed) => {
         void translator.setAllCollapsed(collapsed);
         for (const card of marks.noteCards) void marks.setCollapsed(card.markId, collapsed);
-        for (const card of explanations.cards) void explanations.setCollapsed(card, collapsed);
+        for (const card of sources.cards) void sources.setCollapsed(card, collapsed);
         for (const card of sharh.cards) void sharh.setCollapsed(card, collapsed);
       }}
       onRetranslate={(card, options) => void translator.retranslate(card, options)}
@@ -86,15 +93,30 @@ export function ReaderCardPanel({
       onTranslateRest={(card) => void translator.translateRest(card)}
       onDelete={(card) => {
         if (card.kind === 'note') void marks.removeMark(card.markId);
-        else if (card.kind === 'explanation') void explanations.remove(card);
+        else if (card.kind === 'explanation' || card.kind === 'sources') void sources.remove(card);
         else if (card.kind === 'sharh') void sharh.remove(card);
         else void translator.remove(card);
       }}
       onEditNote={(card) => void editNote(card)}
       onAddGlossaryTerm={(term) => void translator.addGlossaryTerm(term)}
       onPickHadith={(card, segment, pick) => void translator.setHadithPick(card, segment, pick)}
-      onRetryExplanation={readOnly ? undefined : (card) => void explanations.retry(card)}
-      explanationStages={explanations.stages}
+      vowelsFor={readOnly ? undefined : translator.vowelsFor}
+      sourcesActions={
+        readOnly
+          ? undefined
+          : (card) => ({
+              onQueryChange: (query) => sources.setQuery(card, query),
+              onSearch: () => void sources.search(card),
+              onSuggest: () => void sources.suggest(card),
+              onSearchAgain: () => void sources.searchAgain(card),
+              onTranslate: (number) => void sources.translate(card, number),
+              onExplain: () => void sources.explain(card),
+              onRetryExplanation: (explanation) => void sources.retryExplanation(card, explanation),
+            })
+      }
+      sourcesStages={sources.stages}
+      quick={quick}
+      cardShown={cardShown}
     />
   );
 }

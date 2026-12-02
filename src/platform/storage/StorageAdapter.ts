@@ -7,7 +7,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   SharhCard,
   GlossaryEntry,
   LibraryFolder,
@@ -19,6 +19,7 @@ import type {
   QulCompilation,
   QulEntry,
   QulResource,
+  QuickTranslation,
   QuranVerse,
   ReadingPosition,
   ShareRecord,
@@ -54,7 +55,7 @@ export interface WorkBundle {
   /** Shamela IDs of the books this work refers to, so gaps can be reported. */
   referencedBooks: { shamelaId: number; bookId: string; title: string }[];
   cards: TranslationCard[];
-  explanationCards: ExplanationCard[];
+  explanationCards: ResearchCard[];
   sharhCards: SharhCard[];
   marks: Mark[];
   glossary: GlossaryEntry[];
@@ -109,6 +110,14 @@ export interface WorkBundle {
    * tablet. Absent on a bundle written before version 13, hence optional.
    */
   hadithConfirmations?: HadithConfirmation[];
+  /**
+   * Reading mode's quick translations (version 14). Paid for like cards, and
+   * the paragraph's machine vowelling exists nowhere else, so they travel as
+   * the owner's work; keyed by block id like cards, so they bind to a book
+   * imported afresh on the new tablet. Absent on a bundle written before
+   * version 14, hence optional. Not counted among the restored cards.
+   */
+  quickTranslations?: QuickTranslation[];
   settings: AppSettings | null;
 }
 
@@ -188,6 +197,12 @@ export interface StorageAdapter {
 
   // Pages
   putPage(page: Page): Promise<void>;
+  /**
+   * Several pages in one transaction: a crawl writes in batches of about
+   * twenty (ingest/crawler.ts), and one transaction a page was most of what a
+   * page cost once the pause between requests went.
+   */
+  putPages(pages: Page[]): Promise<void>;
   getPage(bookId: string, pageIndex: number): Promise<Page | undefined>;
   /** Page indices already stored, ascending. Used to find crawl gaps. */
   listFetchedPageIndices(bookId: string): Promise<number[]>;
@@ -286,9 +301,9 @@ export interface StorageAdapter {
   putSettings(settings: AppSettings): Promise<void>;
   getSettings(): Promise<AppSettings | undefined>;
 
-  // Explanation cards
-  putExplanationCard(card: ExplanationCard): Promise<void>;
-  listExplanationCards(bookId: string): Promise<ExplanationCard[]>;
+  // Sources cards, and the Explain cards made before them: one store, both kinds.
+  putExplanationCard(card: ResearchCard): Promise<void>;
+  listExplanationCards(bookId: string): Promise<ResearchCard[]>;
   deleteExplanationCard(id: string): Promise<void>;
 
   // Retrieved commentary, anchored in the book being read.
@@ -341,6 +356,14 @@ export interface StorageAdapter {
   rewriteHadithConfirmations(
     changes: readonly { key: string; expected: HadithConfirmation; next: HadithConfirmation | null }[],
   ): Promise<{ written: number; skipped: number }>;
+
+  // Reading mode's quick translations — card-shaped rows in their own store,
+  // never among the cards (see QuickTranslation).
+  putQuickTranslation(row: QuickTranslation): Promise<void>;
+  listQuickTranslations(bookId: string): Promise<QuickTranslation[]>;
+  /** As `getCardByCacheKey`: the newest finished, not partial, row under this key. */
+  getQuickTranslationByCacheKey(cacheKey: string): Promise<QuickTranslation | undefined>;
+  deleteQuickTranslation(id: string): Promise<void>;
 
   // Work backup — user work only, never book content and never API keys
   exportWork(): Promise<WorkBundle>;

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
 import { secrets } from '../../services/secrets';
@@ -7,7 +16,7 @@ import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block, Book, Card, Entity, TocNode, TranslationCard } from '../../types';
 import { useMarks } from './useMarks';
-import { useExplanations } from './useExplanations';
+import { useSources } from './useSources';
 import { ensureBiographyIndexes } from '../../biography/service';
 import { ensureNarratorSources } from '../../biography/narratorService';
 import { isSingleWord } from '../../dictionary/roots';
@@ -36,9 +45,13 @@ import { SearchPanel, type SearchResult } from './SearchPanel';
 import {
   peekSelection,
   readSelection,
+  wordAtPoint,
   type SelectionAnchor,
   type SelectionPeek,
 } from './selection';
+import { useReadingMode, type ReadingMode } from './readingMode';
+import { useQuickTranslations } from './useQuickTranslations';
+import { useSingleTap } from './readingTap';
 import { useDebounced } from './useAnimatedList';
 import { useTranslator } from './useTranslator';
 import {
@@ -86,6 +99,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   // True only inside a shared view. Everything it gates is a control that
   // spends money, needs a key, or writes to a library the viewer does not own.
   const readOnly = useReadOnly();
+  // Study or Reading, per book; always Study in a shared view (readingMode.ts).
+  const [readingMode, storeReadingMode] = useReadingMode(bookId, readOnly);
+  const inReadingMode = readingMode === 'reading';
   // Beside the text or a bottom sheet — decided by whether both fit, not by
   // device class, and switched live on rotation. See src/ui/useLayoutMode.ts.
   const sideBySide = useLayoutMode() === 'beside';
@@ -115,7 +131,15 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   } | null>(null);
   /** Whether any biographical work is imported, so the rail can say so. */
   const [biographyAvailable, setBiographyAvailable] = useState(false);
-  const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [activeCardId, setActiveCardIdState] = useState<string | null>(null);
+  // How many times a card has been made active, the one already active
+  // included: the card panel leaves its Quick tab for the cards on each
+  // (CardPanel's `cardShown`), which an unchanged id alone would not tell it.
+  const [cardShown, setCardShown] = useState(0);
+  const setActiveCardId = useCallback<Dispatch<SetStateAction<string | null>>>((next) => {
+    setActiveCardIdState(next);
+    setCardShown((count) => count + 1);
+  }, []);
   const [visibleBlock, setVisibleBlock] = useState<Block | null>(null);
   const [middleBlock, setMiddleBlock] = useState<Block | null>(null);
   const [whollyInView, setWhollyInView] = useState<{ first: number; last: number } | null>(null);
@@ -133,6 +157,13 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     anchor: HTMLElement;
   } | null>(null);
   const [entities, setEntities] = useState<Entity[]>([]);
+  // Whether `entities` is the book's, not the empty list it starts as: machine
+  // vowelling waits for it (useQuickTranslations).
+  const [entitiesLoaded, setEntitiesLoaded] = useState(false);
+  // A failed entity load, said in a bar with Try again (FOUND_ISSUES 85).
+  // `entityAttempt` is bumped by Try again to run the load once more.
+  const [entityLoadError, setEntityLoadError] = useState<string | null>(null);
+  const [entityAttempt, setEntityAttempt] = useState(0);
   const [entitySheet, setEntitySheet] = useState<{
     entity: Entity;
     anchor: HTMLElement;
@@ -176,11 +207,24 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   /** The chapter or bāb the reader is inside, for the Section scope. */
   const sectionNodeId = visibleBlock?.tocNodeId ?? null;
 
-  const translator = useTranslator(bookId, blocks, entities);
+  const translator = useTranslator(bookId, blocks, entities, entitiesLoaded);
   const marks = useMarks(bookId, blocks);
-  const explanations = useExplanations(bookId, blocks);
+  // Its Suggest terms, Translate and Explain requests are counted in the
+  // translator's session line too (FOUND_ISSUES 159).
+  const sources = useSources(bookId, blocks, translator.countRequest);
   const sharh = useSharh(bookId, blocks);
   const batch = useBatchTranslate(translator.translate);
+  // Reading mode's quick translations, counted in the translator's session
+  // totals (docs/plans/lecture-mode.md).
+  const quick = useQuickTranslations({
+    bookId,
+    blocks,
+    entities,
+    entitiesLoaded,
+    inReadingMode,
+    countRequest: translator.countRequest,
+  });
+  const singleTap = useSingleTap();
 
   /**
    * A batch that has been costed but not started.
@@ -220,8 +264,8 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   /** Every card kind shares the panel, and the anchor fields order them. */
   const allCards = useMemo<Card[]>(
-    () => [...translator.cards, ...marks.noteCards, ...explanations.cards, ...sharh.cards],
-    [translator.cards, marks.noteCards, explanations.cards, sharh.cards],
+    () => [...translator.cards, ...marks.noteCards, ...sources.cards, ...sharh.cards],
+    [translator.cards, marks.noteCards, sources.cards, sharh.cards],
   );
 
   const editNote = useCallback(
@@ -312,13 +356,29 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     if (!book || blocks.length === 0) return;
     let cancelled = false;
     const load = readOnly ? storage.listEntities(book.id) : ensureEntities(storage, book);
-    void load.then((found) => {
-      if (!cancelled) setEntities(found);
-    });
+    // A rejected load used to go unhandled: the reader kept `entities` as
+    // they were, on first open `[]`, so no verse, ḥadīth or name was marked
+    // or tappable, nothing said why, and only reopening the book tried again
+    // (FOUND_ISSUES 85). It is now said in a bar with Try again.
+    // `entitiesLoaded` stays false, so machine vowelling, which must know
+    // where the scripture is, still waits.
+    load.then(
+      (found) => {
+        if (cancelled) return;
+        setEntities(found);
+        setEntitiesLoaded(true);
+        setEntityLoadError(null);
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        console.warn("Loading the book's verses, ḥadīth and names failed", error);
+        setEntityLoadError(error instanceof Error ? error.message : String(error));
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [storage, book, blocks.length, readOnly]);
+  }, [storage, book, blocks.length, readOnly, entityAttempt]);
 
   const entitiesByBlock = useMemo(
     () => markableByBlock(entities, blocks),
@@ -403,12 +463,22 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
    * No new gesture is introduced: selecting a word on double-click is already
    * native browser behaviour, so this hooks the resulting selection rather than
    * reimplementing word detection.
+   *
+   * Except in Reading mode, where nothing can be selected (index.css,
+   * `.reader-reading-mode`) and the word is found from where the finger landed
+   * instead (`wordAtPoint`, docs/plans/lecture-mode.md D6).
    */
   useEffect(() => {
     const onDoubleClick = (event: MouseEvent) => {
       if (!dictionary) return;
       const target = event.target as HTMLElement | null;
       if (!target?.closest?.('[data-block-id]')) return;
+
+      if (inReadingMode) {
+        const found = wordAtPoint(blocks, event.clientX, event.clientY);
+        if (found && isSingleWord(found.word)) lookUpWord(found.word, found.element);
+        return;
+      }
 
       const found = readSelection(blocks);
       if (!found || !isSingleWord(found.sourceText)) return;
@@ -432,7 +502,36 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
     document.addEventListener('dblclick', onDoubleClick);
     return () => document.removeEventListener('dblclick', onDoubleClick);
-  }, [blocks, dictionary, lookUpWord]);
+  }, [blocks, dictionary, inReadingMode, lookUpWord]);
+
+  /**
+   * Switching to Reading mode drops any selection, so its rail and handles do not
+   * outlive the mode that allowed them.
+   */
+  const setReadingMode = useCallback(
+    (mode: ReadingMode) => {
+      if (mode === 'reading') {
+        // The margin menu too: marking is off in Reading mode.
+        setMarginMenu(null);
+        window.getSelection()?.removeAllRanges();
+        setSelection({
+          active: false,
+          singleWord: false,
+          shortSelection: false,
+          text: '',
+          centerY: null,
+        });
+      }
+      // A paragraph or entity tap still waiting for its 300 ms is dropped:
+      // it belongs to the mode being left. So is translating ahead, a run
+      // under way or one a tap still in flight would start: Study asks for
+      // nothing in the background.
+      singleTap.cancel();
+      if (mode === 'study') quick.stopAhead();
+      storeReadingMode(mode);
+    },
+    [quick.stopAhead, singleTap, storeReadingMode],
+  );
 
   const runTranslate = useCallback(
     async (anchor: SelectionAnchor) => {
@@ -595,6 +694,25 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const activeTocNodeId = visibleBlock?.tocNodeId ?? null;
   const activeTocTitle = tocNodes.find((node) => node.id === activeTocNodeId)?.title;
 
+  // The Quick tab: in Reading mode, and in Study wherever the book has quick
+  // translations to keep; never in a shared chapter (D10).
+  const quickPanel =
+    !readOnly && (inReadingMode || quick.rows.length > 0)
+      ? {
+          rows: quick.rows,
+          // A card under the row's key: kept, or the same translation made in
+          // Study on that model (D8) — either way already a card.
+          isKept: (row: TranslationCard) =>
+            // Not a partial card: the cache does not serve one, and Keep does
+            // not count one as kept (useTranslator.keep).
+            translator.cards.some((card) => card.cacheKey === row.cacheKey && card.status === 'complete' && !card.partial),
+          isStale: quick.isStale,
+          onKeep: (row: TranslationCard) => void translator.keep(row),
+          onDelete: (row: TranslationCard) => void quick.remove(row),
+          onFocus: (row: TranslationCard) => jumpToBlock(row.startBlockId),
+        }
+      : undefined;
+
   const cardPanel = (
     <ReaderCardPanel
       allCards={allCards}
@@ -611,9 +729,11 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       updateSettings={updateSettings}
       focusCard={focusCard}
       marks={marks}
-      explanations={explanations}
+      sources={sources}
       sharh={sharh}
       editNote={editNote}
+      quick={quickPanel}
+      cardShown={cardShown}
     />
   );
 
@@ -649,12 +769,53 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         sideBySide={sideBySide}
         updateSettings={updateSettings}
         settings={settings}
+        readingMode={readingMode}
+        setReadingMode={setReadingMode}
       />
 
       {book.importStatus !== 'complete' && (
         <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
           This book is still importing — {book.fetchedPages.toLocaleString()} of{' '}
           {book.totalPages.toLocaleString()} pages are available so far.
+        </p>
+      )}
+
+      {entityLoadError && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          Verses, ḥadīth and names could not be marked in this book ({entityLoadError}).
+          <button
+            onClick={() => {
+              setEntityLoadError(null);
+              setEntityAttempt((attempt) => attempt + 1);
+            }}
+            className="ml-auto rounded px-1.5 hover:bg-amber-100"
+          >
+            Try again
+          </button>
+          <button onClick={() => setEntityLoadError(null)} className="rounded px-1.5 hover:bg-amber-100">
+            Dismiss
+          </button>
+        </p>
+      )}
+
+      {sources.notice && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          {sources.notice}
+          <button onClick={() => sources.setNotice(null)} className="ml-auto rounded px-1.5 hover:bg-amber-100">
+            Dismiss
+          </button>
+        </p>
+      )}
+
+      {inReadingMode && quick.notice && (
+        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+          {quick.notice}
+          <button
+            onClick={() => quick.setNotice(null)}
+            className="ml-auto rounded px-1.5 hover:bg-rule"
+          >
+            Dismiss
+          </button>
         </p>
       )}
 
@@ -689,7 +850,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           aria-hidden
         />
 
-        <div className="min-w-0 flex-1">
+        <div className={inReadingMode ? 'min-w-0 flex-1 reader-reading-mode' : 'min-w-0 flex-1'}>
           {blocks.length === 0 ? (
             <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted">
               No text has been imported for this book yet.
@@ -705,30 +866,45 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               markers={markers}
               entitiesByBlock={entitiesByBlock}
               onEntityTap={(entity, anchorElement) => {
-                // A name opens the biographical lookup rather than the
-                // verse/ḥadīth sheet — both kinds of it. `label` is the name as
-                // the book printed it; `reference` is its folded form.
-                //
-                // The selection passed is the printed form deliberately: the
-                // lookup re-folds it, and the sheet's header shows the reader
-                // the words they actually tapped rather than a normalised
-                // string they never wrote.
-                if (entity.type === 'narrator' || entity.type === 'person') {
-                  setBiography({
-                    selection: entity.label ?? entity.reference,
-                    anchor: anchorElement,
-                  });
-                  return;
-                }
-                setEntitySheet({ entity, anchor: anchorElement });
+                // In Reading mode a tap waits to be sure it is not half of a
+                // double-tap, which opens the dictionary instead (readingTap.ts).
+                const openEntity = () => {
+                  // A name opens the biographical lookup rather than the
+                  // verse/ḥadīth sheet — both kinds of it. `label` is the name as
+                  // the book printed it; `reference` is its folded form.
+                  //
+                  // The selection passed is the printed form deliberately: the
+                  // lookup re-folds it, and the sheet's header shows the reader
+                  // the words they actually tapped rather than a normalised
+                  // string they never wrote.
+                  if (entity.type === 'narrator' || entity.type === 'person') {
+                    setBiography({
+                      selection: entity.label ?? entity.reference,
+                      anchor: anchorElement,
+                    });
+                    return;
+                  }
+                  setEntitySheet({ entity, anchor: anchorElement });
+                };
+                if (inReadingMode) singleTap.tap(`entity:${entity.id}`, openEntity);
+                else openEntity();
               }}
+              // Reading mode: a tap on a paragraph opens or closes its quick
+              // translation, once it is sure not to be half of a double-tap.
+              onParagraphTap={
+                inReadingMode ? (block) => singleTap.tap(`block:${block.id}`, () => quick.toggle(block)) : undefined
+              }
+              quickByBlock={inReadingMode ? quick.inline : undefined}
+              onQuickRetry={(row) => void quick.retry(row)}
               marksByBlock={marks.byBlock}
               // The author's marks still render in the margin; the margin just
               // stops being a control. Undefined rather than a no-op so the
-              // band also leaves the tab order — see MarginTarget.
-              onMarginTap={readOnly ? undefined : (block) => void marks.toggleBlockSkip(block)}
+              // band also leaves the tab order — see MarginTarget. Likewise in
+              // Reading mode, where marking is off: a tap near the margin
+              // while following a lesson must not mark a passage skip.
+              onMarginTap={readOnly || inReadingMode ? undefined : (block) => void marks.toggleBlockSkip(block)}
               onMarginHold={
-                readOnly
+                readOnly || inReadingMode
                   ? undefined
                   : (block, anchorElement) => setMarginMenu({ block, anchor: anchorElement })
               }
@@ -835,14 +1011,16 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       )}
 
       <ReaderSheets
-        selection={selection}
+        // No rail in Reading mode: nothing there can be selected, and a
+        // selection left from Study is dropped on the switch.
+        selection={inReadingMode ? { ...selection, active: false } : selection}
         translator={translator}
         dictionary={dictionary}
         biographyAvailable={biographyAvailable}
         withSelection={withSelection}
         setBiography={setBiography}
         runTranslate={runTranslate}
-        explanations={explanations}
+        sources={sources}
         setActiveCardId={setActiveCardId}
         setGloss={setGloss}
         lookUpWord={lookUpWord}

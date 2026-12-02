@@ -1,11 +1,13 @@
+import type { CardVowelsControl } from './useCardVowels';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Block, Card, ExplanationCard, ProviderId, TranslationCard } from '../../types';
+import type { Block, Card, ProviderId, SourcesCard, TranslationCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import { useReadOnly } from '../../app/readOnly';
 import { toArabicNumerals } from '../../lib/arabic';
 import { TranslationCardView } from './TranslationCardView';
 import { NoteCardView } from './NoteCardView';
 import { ExplanationCardView } from './ExplanationCardView';
+import { SourcesCardView, type SourcesCardActions } from './SourcesCardView';
 import { SharhCardView } from './SharhCardView';
 import {
   blockOrderIndex,
@@ -18,6 +20,7 @@ import {
 } from './cardLayout';
 import { useAnimatedList } from './useAnimatedList';
 import type { SessionStats } from './useTranslator';
+import { QuickList, type QuickListProps } from './QuickList';
 
 // The right-hand panel.
 //
@@ -54,8 +57,11 @@ export function CardPanel({
   onEditNote,
   onAddGlossaryTerm,
   onPickHadith,
-  onRetryExplanation,
-  explanationStages,
+  vowelsFor,
+  sourcesActions,
+  sourcesStages,
+  quick,
+  cardShown = 0,
 }: {
   /**
    * Translation cards and note cards together. The panel sorts, scopes and
@@ -91,13 +97,38 @@ export function CardPanel({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
-  /** Run a failed explanation again (useExplanations `retry`). */
-  onRetryExplanation?: (card: ExplanationCard) => void;
-  /** What an explanation in progress is doing, by card id. */
-  explanationStages?: Record<string, string>;
+  /** A translation card's Vowels control (useCardVowels); absent in a shared, read-only view. */
+  vowelsFor?: (card: TranslationCard) => CardVowelsControl;
+  /** A Sources card's controls (useSources); absent in a shared, read-only view. */
+  sourcesActions?: (card: SourcesCard) => SourcesCardActions;
+  /** What a Sources card is doing ("Searching the library…"), by card id. */
+  sourcesStages?: Record<string, string>;
+  /**
+   * Reading mode's quick translations, for the Quick tab. Absent where the
+   * tab is not offered: a shared chapter, and a book with no quick rows read
+   * in Study (docs/plans/lecture-mode.md, D10).
+   */
+  quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
+  /**
+   * Counts each time a card is made active, the one already active included
+   * (ReaderScreen): the Quick tab is left for the cards on each.
+   */
+  cardShown?: number;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
+  // The Quick tab is a fourth button beside the scopes, not a scope: nothing
+  // is saved, so Study's panel scope is never changed by it (D10). Held here,
+  // and shown only while `quick` is offered.
+  const [quickChosen, setQuickChosen] = useState(false);
+  const showQuick = quickChosen && quick !== undefined;
+  // A card made active — a translation just made or served, a marker or a
+  // popover's card, the one already active included — is shown: the panel
+  // leaves the Quick tab for the cards, and the effect below brings the card
+  // into view once the cards are rendered again.
+  useEffect(() => {
+    if (cardShown > 0) setQuickChosen(false);
+  }, [cardShown]);
 
   const orderOf = useMemo(() => blockOrderIndex(blocks), [blocks]);
 
@@ -132,12 +163,14 @@ export function CardPanel({
     };
   }, [blocks, pageMeta]);
 
-  // Bring the focused card into view when the text pane selects it.
+  // Bring the focused card into view when the text pane selects it. Again
+  // when the Quick tab gives way to the cards: the card list was not rendered
+  // while it was open, so the first try found nothing to scroll.
   useEffect(() => {
     if (!activeCardId || !containerRef.current) return;
     const element = containerRef.current.querySelector(`[data-card-id="${activeCardId}"]`);
     element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [activeCardId, visibleCards.length]);
+  }, [activeCardId, visibleCards.length, showQuick, cardShown]);
 
   const anyExpanded = visibleCards.some((card) => !card.collapsed);
   const hiddenByScope = cards.length - visibleCards.length;
@@ -146,16 +179,22 @@ export function CardPanel({
     <div dir="ltr" className="ltr-isolate flex h-full flex-col">
       <PanelHeader
         scope={scope}
-        onScopeChange={onScopeChange}
+        onScopeChange={(next) => {
+          setQuickChosen(false);
+          onScopeChange(next);
+        }}
         filter={filter}
         onFilterChange={setFilter}
         total={cards.length}
         showing={visibleCards.length}
         anyExpanded={anyExpanded}
         onCollapseAll={onCollapseAll}
+        quickTab={quick ? { chosen: showQuick, count: quick.rows.length, onChoose: () => setQuickChosen(true) } : undefined}
       />
 
-      {entries.length === 0 ? (
+      {showQuick && quick ? (
+        <QuickList {...quick} blocks={blocks} citationFor={citationFor} />
+      ) : entries.length === 0 ? (
         // Quiet, not blank. Scrolling past a stretch with no cards is the
         // normal case in Visible, not an error state.
         <div className="flex flex-1 items-center justify-center p-6 text-center">
@@ -189,14 +228,22 @@ export function CardPanel({
               data-card-id={card.id}
               className={state === 'out' ? 'card-leaving' : 'card-entering'}
             >
-              {card.kind === 'explanation' ? (
+              {card.kind === 'sources' ? (
+                <SourcesCardView
+                  card={card}
+                  isActive={card.id === activeCardId}
+                  stage={sourcesStages?.[card.id]}
+                  actions={sourcesActions?.(card)}
+                  onFocus={() => onFocusCard(card)}
+                  onToggleCollapse={() => onToggleCollapse(card)}
+                  onDelete={() => onDelete(card)}
+                />
+              ) : card.kind === 'explanation' ? (
                 <ExplanationCardView
                   card={card}
                   isActive={card.id === activeCardId}
-                  stage={explanationStages?.[card.id]}
                   onFocus={() => onFocusCard(card)}
                   onToggleCollapse={() => onToggleCollapse(card)}
-                  onRetry={onRetryExplanation ? () => onRetryExplanation(card) : undefined}
                   onDelete={() => onDelete(card)}
                 />
               ) : card.kind === 'sharh' ? (
@@ -233,6 +280,7 @@ export function CardPanel({
                   onDelete={() => onDelete(card)}
                   onAddGlossaryTerm={onAddGlossaryTerm}
                   onPickHadith={onPickHadith ? (segment, pick) => onPickHadith(card, segment, pick) : undefined}
+                  vowels={vowelsFor?.(card)}
                 />
               )}
             </div>
@@ -255,8 +303,9 @@ export function CardPanel({
 }
 
 /**
- * Pull each explanation up to sit directly beneath the translation it hangs
- * from, rather than wherever its own anchor happens to sort.
+ * Pull each Sources card and explanation up to sit directly beneath the
+ * translation it hangs from, rather than wherever its own anchor happens to
+ * sort.
  */
 function attachExplanations(sorted: Card[]): Card[] {
   const parents = new Set(sorted.map((card) => card.id));
@@ -264,7 +313,7 @@ function attachExplanations(sorted: Card[]): Card[] {
   const standalone: Card[] = [];
 
   for (const card of sorted) {
-    if (card.kind === 'explanation' && card.parentCardId && parents.has(card.parentCardId)) {
+    if ((card.kind === 'explanation' || card.kind === 'sources') && card.parentCardId && parents.has(card.parentCardId)) {
       const list = attached.get(card.parentCardId) ?? [];
       list.push(card);
       attached.set(card.parentCardId, list);
@@ -290,6 +339,7 @@ function PanelHeader({
   showing,
   anyExpanded,
   onCollapseAll,
+  quickTab,
 }: {
   scope: PanelScope;
   onScopeChange: (scope: PanelScope) => void;
@@ -299,7 +349,10 @@ function PanelHeader({
   showing: number;
   anyExpanded: boolean;
   onCollapseAll: (collapsed: boolean) => void;
+  /** The Quick tab, where it is offered. While it is chosen no scope is. */
+  quickTab?: { chosen: boolean; count: number; onChoose: () => void };
 }) {
+  const quickChosen = quickTab?.chosen === true;
   const tabs: [PanelScope, string, string][] = [
     ['visible', 'Visible', 'Cards anchored to what is on screen, following the reader as it scrolls'],
     ['section', 'Section', 'Every card in the chapter or bāb you are reading'],
@@ -315,21 +368,37 @@ function PanelHeader({
               key={id}
               onClick={() => onScopeChange(id)}
               title={hint}
-              aria-pressed={scope === id}
+              aria-pressed={scope === id && !quickChosen}
               className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
-                scope === id ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+                scope === id && !quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
               }`}
             >
               {label}
             </button>
           ))}
+          {quickTab && (
+            <button
+              onClick={quickTab.onChoose}
+              title="Reading mode's quick translations in this book, to keep as cards"
+              aria-pressed={quickChosen}
+              className={`border-l border-rule px-2 py-1 ${
+                quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+              }`}
+            >
+              Quick
+            </button>
+          )}
         </div>
 
         <span className="text-[11px] text-muted">
-          {scope === 'all' ? `${showing} of ${total}` : `${showing} here`}
+          {quickChosen && quickTab
+            ? `${quickTab.count} quick`
+            : scope === 'all'
+              ? `${showing} of ${total}`
+              : `${showing} here`}
         </span>
 
-        {total > 0 && (
+        {total > 0 && !quickChosen && (
           <button
             onClick={() => onCollapseAll(anyExpanded)}
             className="ml-auto rounded px-2 py-1 text-[11px] text-muted hover:bg-rule"
@@ -339,7 +408,7 @@ function PanelHeader({
         )}
       </div>
 
-      {scope === 'all' && total > 0 && (
+      {scope === 'all' && total > 0 && !quickChosen && (
         <input
           value={filter}
           onChange={(event) => onFilterChange(event.target.value)}
@@ -375,8 +444,11 @@ function SessionTotals({ stats }: { stats: SessionStats }) {
     <div className="no-select shrink-0 border-t border-rule bg-white/80 px-3 py-2 text-[11px] text-muted">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-ink">This session</span>
+        {/* Requests, not translations: since FOUND_ISSUES 100 a translation's
+            retries and every model its fallback asked are counted, so one
+            translation can be several. An on-device translation counts as one. */}
         <span>
-          {stats.requests} translation{stats.requests === 1 ? '' : 's'}
+          {stats.requests} request{stats.requests === 1 ? '' : 's'}
         </span>
         {paid > 0 && (
           <span title="Estimated from the token counts the API reported">

@@ -8,7 +8,7 @@ import type {
   CrawlState,
   DictionaryEntry,
   Entity,
-  ExplanationCard,
+  ResearchCard,
   SharhCard,
   GlossaryEntry,
   Mark,
@@ -19,6 +19,7 @@ import type {
   QulCompilation,
   QulEntry,
   QulResource,
+  QuickTranslation,
   QuranVerse,
   ReadingPosition,
   ShareRecord,
@@ -66,7 +67,12 @@ export const DB_NAME = 'shamela-reader';
 // survives a retranslation and serves every card over the same words. The
 // owner's work on a book, like marks and cards: indexed by book, cleared with it
 // and in the work backup — see HadithConfirmation.
-export const DB_VERSION = 13;
+// 14 adds quickTranslations: Reading mode's quick translations of whole
+// paragraphs, rows shaped exactly like translation cards and indexed the same
+// way (by book, by cache key), kept out of `cards` so they never crowd the card
+// panel or its cache. The owner's work on a book, like cards: cleared with it,
+// kept on a replacement, in the work backup — see QuickTranslation.
+export const DB_VERSION = 14;
 
 export interface Schema extends DBSchema {
   books: { key: string; value: Book };
@@ -101,9 +107,13 @@ export interface Schema extends DBSchema {
     value: TranslationCard;
     indexes: { byBook: string; byCacheKey: string };
   };
+  // Sources cards and the Explain cards made before them (ResearchCard): a
+  // Sources card is a new kind, not a new store, so no version bump (the
+  // owner's order of 2026-12-02: "Reuse the cards store if you can"). Its rows
+  // are keyed and indexed exactly as an explanation's.
   explanationCards: {
     key: string;
-    value: ExplanationCard;
+    value: ResearchCard;
     indexes: { byBook: string };
   };
   // Indexed by the book being READ, not the commentary quoted: a card is
@@ -117,6 +127,11 @@ export interface Schema extends DBSchema {
     key: string;
     value: HadithConfirmation;
     indexes: { byBook: string };
+  };
+  quickTranslations: {
+    key: string;
+    value: QuickTranslation;
+    indexes: { byBook: string; byCacheKey: string };
   };
   narratorProfiles: {
     key: string;
@@ -263,6 +278,19 @@ const TABLE = {
     onUpgrade: 'if-missing',
     perBook: true,
   },
+  // Reading mode's quick translations (version 14). Indexed as `cards` is,
+  // by book for the Quick tab and a delete, by cache key for the lookup a
+  // tap makes before it asks the model. Per book: work on a book's own
+  // blocks, cleared with it and kept when the book is replaced.
+  quickTranslations: {
+    keyPath: 'id',
+    indexes: [
+      { name: 'byBook', keyPath: 'bookId' },
+      { name: 'byCacheKey', keyPath: 'cacheKey' },
+    ],
+    onUpgrade: 'if-missing',
+    perBook: true,
+  },
   // Imported narrator profiles. `byNaming` is multiEntry over every form a
   // man is cited under, so a short mention in a commentary reaches a
   // profile filed under a twelve-word nasab in one indexed read.
@@ -346,9 +374,10 @@ export type BookStore = {
 }[StoreNames<Schema>];
 
 // `BookStore` was written out by hand until step 4l; this keeps it the same
-// names (eleven since version 13 added hadithConfirmations), so `purgeIndex`
-// still refuses any other store. It fails `tsc` if a flag is added or dropped
-// without this line changing with it.
+// names (eleven since version 13 added hadithConfirmations, twelve since
+// version 14 added quickTranslations), so `purgeIndex` still refuses any
+// other store. It fails `tsc` if a flag is added or dropped without this line
+// changing with it.
 true satisfies SameUnion<
   BookStore,
   | 'tocNodes'
@@ -361,6 +390,7 @@ true satisfies SameUnion<
   | 'explanationCards'
   | 'sharhCards'
   | 'hadithConfirmations'
+  | 'quickTranslations'
   | 'biographyEntries'
 >;
 

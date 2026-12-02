@@ -1055,3 +1055,628 @@ the order left a choice, for the owner to confirm or change:
   key, at the cap, or the fetch failed): the refresh happens on the next use
   that can make it. Without a key, a record past 30 days is never refreshed;
   whether it should then be hidden is the owner's call.
+
+## The proxy in code, with a staging copy, 2026-12-02
+
+The owner's order "PROXY WORKER: put it in code, with a staging copy" (branch
+`claude/proxy-config`). No route in `proxy/worker.js` changed.
+
+As ordered: `proxy/wrangler.toml` holds production (`hashiya-proxy`) and
+`[env.staging]` (`hashiya-proxy-staging`), `ALLOWED_ORIGINS` in `[vars]`,
+`keep_vars = true`, a fixed `compatibility_date`; `npm run proxy:stage` and
+`npm run proxy:deploy` (which names its target and asks); every proxy command
+passes `--config proxy/wrangler.toml`; `npm run stage` builds against the
+staging proxy unless given `--production-proxy`. The staging proxy was
+deployed and smoke-tested; production was not touched.
+
+Found and decided by the implementing session, so the owner can object:
+
+1. **Production's origins were five, not four.** Its live version
+   (2026-11-18, read with `wrangler versions view`) allowed
+   `https://hashiya-staging.khacha329.workers.dev` besides the four this file
+   listed; all five are kept.
+2. **The staging site lives at `khacha329.workers.dev`.** This account's
+   subdomain is khacha329 (wrangler prints it); the staging site answers only
+   there, and `hashiya-staging.khacha.workers.dev`, the origin the order
+   named, answers Cloudflare error 1042. The staging proxy allows both
+   spellings; `stage.mjs` now names khacha329 for the site and both proxies
+   (production's still answers on both).
+3. **Staging has its own transfer storage**, a new KV namespace
+   `TRANSFERS_STAGING` (`80df435ad5444b01b57efd5978d917c3`), bound as
+   `TRANSFERS`: environments do not inherit bindings, and sharing
+   production's would put staging's pieces in production's storage.
+4. **`keep_vars` is top-level only.** wrangler refuses it inside an
+   environment ("Unexpected fields"), so the one top-level line covers both.
+5. **`proxy:deploy` has no flag to skip its question** and refuses without a
+   terminal; production deploys are a person's act. Its refusal path was not
+   run here (the session's permissions do not run a production deploy
+   command at all), only read.
+6. **The staging site's deploy names its config too.** `stage.mjs` now
+   passes `--config staging/wrangler.toml`, so neither Worker's deploy
+   depends on the folder it runs in.
+7. **`check.ps1` fails two checks on production and staging alike**
+   (FOUND_ISSUES 153); the routes themselves answered in the smoke test.
+
+## Decided for Lecture mode, 2026-12-01 to 2026-12-02 — awaiting the owner's word
+
+The owner's request of 2026-12-01 (docs/plans/lecture-mode.md, Goal) asked for
+the feature and said to merge it to main when green. Where it left a choice,
+the session that built it chose as below, **on the owner's behalf, so the
+owner can object**; each can be reversed in its own change. D-numbers are the
+plan's Design decisions, Q-numbers its questions.
+
+- **D1 / Q1. A quick translation is the card's cloud pipeline, not
+  `segmentSelection`.** The spec said "segmentSelection cuts scripture before
+  translation"; in the code only the on-device path calls it. A cloud card
+  sends the passage whole and cuts scripture after the answer, in
+  `enrichSegments`: verses and ḥadīth replaced by their verified text or
+  "translation unavailable", the model's wording of scripture woven into
+  prose kept and marked (FOUND_ISSUES 133). Quick translations do exactly
+  that (`translateOnCloud`), so they follow the same rule as a card.
+  *Alternative*: pre-cut with `segmentSelection` and send only the prose — a
+  pipeline no card uses, on the parked on-device path.
+- **D2.** Quick translations are `TranslationCard`-shaped rows in their own
+  store, keyed by `cacheKeyFor` unchanged with the quick provider and model;
+  the active profile's prompt and glossary. *Alternative*: a seeded Lecture
+  profile.
+- **D3.** Study / Lecture is kept per book on this device in localStorage, in
+  the whole-tablet transfer, not in the work backup. *Alternative*: a field on
+  the `positions` row. (FOUND_ISSUES 156 is its one edge.)
+- **D4.** Which paragraphs are open is kept in memory only: after a reload
+  every paragraph is closed and rows are their estimated height (trap 7).
+- **D5.** A tap waits 300 ms, so a double-tap never opens and closes a
+  paragraph; entity taps go through the same wait in Lecture. The delay's feel
+  is the owner's to judge on the tablet.
+- **D6.** Selection is off by CSS in Lecture (the quick translation too), and
+  double-tap finds its word by measuring the text under the finger
+  (`wordAtPoint`, rect walk only, nearest line within half a line).
+- **D7.** Translate ahead starts from the last paragraph tapped open, one
+  request ahead at a time, within the table-of-contents node (or up to the
+  next heading). A paragraph tapped while its own request ahead is loading
+  stops that run, so the paragraphs after it wait for their own tap.
+  *Alternative*: start a run when that loading row completes.
+- **D8.** A card of the same paragraph on the same model is shown in place of
+  a quick translation, never copied.
+- **D9.** Keep as card copies the row; the quick row stays.
+- **D10.** The Quick tab is a fourth button, not a saved panel scope; offered
+  in Lecture and in Study where the book has quick rows; never in a shared
+  chapter. A card made active leaves it — also the card already active,
+  which in Study now scrolls the panel to that card again.
+- **D11.** Quick and vowelling requests count in the same session line (which
+  says "translations" for requests: a vowelling is counted as one).
+- **D12.** Machine vowelling is all or nothing per paragraph, stored on the
+  quick row only when accepted; a discarded one is kept in memory with its
+  reason and asked again after a reload.
+- **D13.** Both settings in Settings → Reading; Machine vowelling inside
+  Experimental features.
+- **D14.** The `quickTranslations` store, DB version 14: per book, kept when a
+  book is replaced, in the work backup and the whole-tablet transfer, never in
+  a shared chapter; not counted in "Restored N card(s)".
+- **D15.** No Gemini key: Lecture mode says so and asks nothing; it never
+  falls to the profile's provider.
+- **Q2.** The Quick tab has Delete (one tap, as a card's).
+- **Q3.** Requests ahead use the same fallback chain as a tap, the
+  cross-provider switch included, so a busy Gemini can hand one to Claude
+  Haiku (paid) when that switch is on.
+- **Q4.** Machine vowelling must keep every haraka the paragraph already has.
+- **As built: the inline view leaves out a prose segment's Arabic** (it is the
+  paragraph above); a verse, ḥadīth or poetry segment keeps its words.
+- **As built: a paragraph that is entirely a verse** is tapped for its sheet
+  (the tap lands on the verse), not for a quick translation.
+- **As built: what machine vowelling may add.** Only the harakāt — tanwīn,
+  fatḥa, ḍamma, kasra, shadda, sukūn — **and the dagger alif (U+0670)**, which
+  vowelled print writes in هٰذا and ذٰلك. Every other mark (honorific signs,
+  pause marks, ۞, a combining hamza NFC does not compose) counts as a letter
+  and fails the check, and so does a letter given two vowels by the model.
+  *Say if the dagger alif should be refused too.*
+- **As built: what machine vowelling leaves as printed.** Besides the marked
+  verses and ḥadīth (entity ranges), the book's own printed verse text and
+  quoted prophetic speech (block spans `quran` and `quote`), so a quoted lemma
+  in ((…)) is left unvowelled too. Nothing is vowelled before the book's
+  entities have loaded.
+- **For item 98's container `--write-manifest`.** This branch re-recorded
+  only `.html` lines on the owner's PC, so these PNG lines are out of date or
+  missing and need the container run as well: settings--reading,
+  settings-tab-reading, settings-proxy-tab-reading (the Reading section's two
+  new controls); settings--experimental-features, settings-tab-about,
+  settings-proxy-tab-about (the list's new line); reader-header, reader-page,
+  reader-page-cards (the Study / Lecture switch); and the new reader-lecture,
+  reader-lecture-vowelled and reader-quick-tab — each at 960x600 and 600x960.
+- **Where each check the owner asked for lives.** The per-book toggle, the
+  translate-ahead limits, Keep as card and the tashkīl letter check (accept,
+  reject, skip-scripture) are V sections in `scripts/verify-parsers.ts`. The
+  scripture cut in quick translations is check P (`lecture-scripture`,
+  `lecture-scripture-verse`: it needs the reader and enrichment, not a pure
+  function), and the quick cache's backup round-trip is check D (the work
+  backup's export and `import-fresh`, and `import-without-quickTranslations`).
+  P and D also cover the rest of what V cannot: translate ahead's stops, the
+  Quick tab, machine vowelling through the reader.
+- **What changed in Study.** The header's switch; the Quick tab where the book
+  has quick translations; and the card panel scrolling again to a card made
+  active that already was. Nothing else Study does changed (checks R, S, U, P
+  on Study's paths unchanged).
+
+## Sources and Explain, split, 2026-12-02
+
+The owner's order "Split Explain into a free Sources and a paid Explain"
+(branch `claude/sources-split`): "what is verified should be free, and what is
+the model's reading should be paid for on request and labelled as such."
+The rail's Explain is now **Sources**, a card of quotes the app cut from the
+pages the profile's sources returned; **Explain** is a button on that card,
+one Claude request over its quotes. The old three-request path (search terms,
+passages picked from whole pages, the passages' prose translated) is removed.
+
+As ordered: the search box prefilled from the selection and searched only on
+the user's confirmation; "Suggest terms" on Gemini Flash-Lite, phrases only;
+the search order and handover unchanged; quotes sliced verbatim and checked
+as before, referenced from the sources' fields, footnotes labelled, the
+shamela.ws link, a source's total where it gives one; "Translate" per quote on
+Gemini Flash-Lite with `segmentSelection` first; Explain on the profile's
+Claude model else Sonnet 5.5, citing [n], a [n] naming no quote removed and
+counted, labelled "Explanation (Claude's reading, unverified)" with its cost,
+a paid reply never discarded; paid controls hidden in a shared view.
+
+Read and decided by the implementing session, so the owner can object:
+
+1. **No new store and no version bump.** A Sources card is a new card kind
+   (`kind: 'sources'`) in the `explanationCards` store, beside the Explain
+   cards made before it (`ResearchCard`). Backup, tablet transfer and shares
+   carry it as they carry those rows. A shared Sources card has its
+   explanations' and its quotes' translations' cost, usage and raw reply
+   stripped, as every shared card's are.
+2. **The prefill rule:** the selection's first sentence, as plain letters
+   (harakāt, punctuation, brackets and honorific ligatures out; hamza and tāʾ
+   marbūṭa as written, since each source folds by its own rules), cut to six
+   words. Why six is in `sourceQuotes.ts` (`QUERY_MAX_WORDS`). One phrase per
+   line, at most four, searched as typed after the same cleaning.
+3. **Where a quote comes from.** For each phrase on each opened page: its
+   words in order, a page's word allowed a joined و ف ب ك ل (and li- over the
+   article: للنفس for النفس) that the phrase's word lacks; else all its words
+   in one sentence. The quote is that sentence, widened by one sentence each
+   side while under twelve words, at most two quotes from a page's body and two
+   from its footnotes. A page on which no phrase stands gets no quote and is
+   counted on the card ("N more pages came back … without holding them word
+   for word"): turath stems and Shamela ranks by meaning, and a quote at a
+   guess would put words on the card that were never found. The proclitic
+   allowance was added when the Q fixtures showed «ومعنى» missing «معنى»;
+   nothing else is folded («الحبس» is not «حبس»).
+4. **"The same pipeline as Lecture mode's quick translations."** Lecture mode
+   (merged into main as PR #42 while this was built) runs the translation card's whole
+   cloud pipeline on Gemini Flash-Lite, sending the passage whole and laying
+   verified English over the model's afterwards. A quote's translation keeps
+   the order's "segmentSelection first" instead: the quote is cut
+   (`passageCut.ts`), its ḥadīth pieces go through the card path's
+   enrichment (the text search over the imported collections, no sunnah.com
+   key and no scope), and only its prose is sent, in one request on the same
+   model. What is shared is the model, the cut and the enrichment, not the
+   request. One request, no retry; a failure says why on the quote and keeps
+   what came back.
+5. **"Unidentified ḥadīth"** covers both a ḥadīth the collections do not
+   recognise and speech a commentary quotes between ((…)) or «…», which the
+   cut treats as possibly a ḥadīth; its note says it may be a scholar's words.
+   A part of a recognised ḥadīth keeps the enrichment's note, which names it.
+6. **What Explain is sent:** the selection, the profile's focus and answer
+   shape, and the quotes, each with its number, book, author and whether it is
+   a footnote. Not the surrounding paragraph (the order said "the selection
+   plus the card's quotes"). Its tool's one field is the explanation; a title
+   or page written in its prose is forbidden by the prompt only, and not
+   detected.
+7. **Searching again** makes a new draft card beside the searched one: a card's
+   quote numbers never change, since its explanations cite them.
+8. **Cost.** Suggest terms and Translate are on Gemini, which `models.ts`
+   prices in requests (free tier), so their cost is shown as none. Explain is
+   one Claude request.
+9. **Old Explain cards** are shown as they were and can be deleted; their
+   Retry is gone, since the path that made them is.
+10. **The rail's Sources is absent in a shared view**, as Translate is: it
+    makes a card, and a shared view has no card list to add to.
+11. **Suggest terms sends the selection and its paragraph to Gemini as they
+    are**, verses and ḥadīth included. The order's "never sent to Gemini" is
+    about a quote's scripture, which Translate never sends; Suggest terms
+    writes Arabic search phrases only, never English, so no model's rendering
+    of scripture comes of it.
+12. **From the review of 6cc893c.** A search, a quote's translation and an
+    explanation are stored as 'loading' while out, so a closed tab left them
+    so for good; they are now read back settled (`settleInterrupted`, on load
+    and in a share). Offline, Translate says it needs a connection rather
+    than a key. An explanation that cost anything is kept beside its Retry. A
+    ḥadīth part the search could not choose for keeps a note naming the
+    candidates, since a Sources card draws no picker. "Search differently"
+    takes the active profile. `limitCitations` reads ranges and
+    Arabic-Indic digits. A verse or ḥadīth `segmentSelection` does not detect
+    is sent as prose, now to Gemini rather than Claude: not new, and not
+    closed here.
+
+## Decided for Reading mode and vowelling on cards, 2026-12-02 — awaiting the owner's word
+
+The owner's request of 2026-12-02 (docs/plans/reading-vowels.md, Goal), with
+its two additions (Keep as card carries the vowelling; Show vowelling), said
+to merge to main when green. Where it left a choice, the session that built
+it chose as below, **on the owner's behalf, so the owner can object**; each
+can be reversed in its own change. D-numbers are the plan's.
+
+- **D1. The saved mode is written `reading`, and `lecture` is still read as
+  Reading mode.** Not rewritten when read. *Alternative*: keep writing
+  `lecture` forever (an old app version reading a new tablet's entry would
+  then still see Lecture). Every identifier was renamed too (`'reading'`,
+  `inReadingMode`, `readingTap.ts`, `.reader-reading-mode`, the U captures
+  `reader-reading-mode*`, the P groups and scenario ids); the plan file
+  `lecture-mode.md` and the entries above keep the old name. Check P's
+  Reading mode groups still open the book from a `lecture` entry, so they
+  show the carry-over through the real reader; check V covers `reading`.
+- **D2. No new store, no DB version change.** A card's vowelling is a field
+  on the card, `TranslationCard.vowels` (one entry per segment, with its
+  source and the segment's Arabic it was made for). The DB stays at
+  version 14.
+- **D2. Only what is accepted is stored.** A segment left plain keeps its
+  reason for the session; a refused machine vowelling is asked again after a
+  reload, not on every press (as Reading mode's D12).
+- **D3. Verses show the muṣḥaf's own words** — its Uthmānī spelling and
+  small marks, not the book's letters with harakāt — for exactly the words
+  the card quotes: a word the book quotes without its «وَ» is cut to the
+  part quoted; where no clean cut exists, nothing is shown. Found inside the
+  segment's reference; without one, only when the words occur once in the
+  muṣḥaf. The letters are not compared with the card's (the orthographies
+  differ by design); the fold's match is the proof. *Say if the book's own
+  letters, vowelled from the muṣḥaf, are wanted instead.*
+- **D4. "Identical letters" for a ḥadīth means:** the card's matn, its
+  Arabic letters only (spaces, punctuation, digits, tatweel and marks left
+  out), is one unbroken run of the source's letters, each the same letter —
+  so a matn that is part of its source's text (the source has the isnād)
+  qualifies, and أ against ا does not. The harakāt are laid on the card's
+  own text (its spacing and punctuation), and a haraka the card already has
+  must be the source's too. If the run occurs twice in the source with
+  different vowels, nothing is chosen.
+- **D4. Where the source's Arabic comes from:** the sunnah.com record cached
+  when the card was made; the imported hadith-json entry that
+  `findLocalHadith` confirms near the segment's reference. Nothing is
+  fetched. A ḥadīth identified by text far from its cited number is left
+  plain (FOUND_ISSUES, new). **There is no sunnah.com dump import in the
+  app**; when there is, it is one more source in `hadithVowelSource`.
+- **D5. A card's prose is checked segment by segment**, not all or nothing:
+  a refused segment is plain with its reason and the others are kept.
+  Reading mode's paragraph stays all or nothing. Poetry counts as prose.
+- **D5. Scripture inside a card's prose** is cut by text: the verse and
+  ḥadīth ranges of the card's blocks (Reading mode's
+  `blockScriptureRanges`), clipped to the selection, found in each prose
+  segment, including a verse's part at a segment's start or end.
+- **D6. The Vowels button** is in the card's footer when Show vowelling is
+  on and the card is complete, and either new vowelling may be asked for or
+  the card has some stored (then it only shows or hides). A card with
+  stored vowelling opens with it shown. Shown or hidden per card is memory
+  only.
+- **D6. In a shared view** the visitor sees the stored vowelling (while
+  their Show vowelling is on, the default) and no button at all.
+- **D7. Keep as card** lays the paragraph's machine vowelling on each prose
+  segment whose letters it holds, labelled with the row's model. Reading
+  mode leaves verses and ḥadīth as printed, so there is no verse or ḥadīth
+  vowelling on a quick row to copy; the card vowels them from their sources
+  (no request) the first time Vowels is pressed.
+- **D8. Show vowelling (harakāt)** sits in Settings → Reading, outside
+  Experimental features. Off: no vowelling shown on cards or in Reading mode,
+  no Vowels button, nothing requested; nothing stored touched. Since it now
+  decides display, Reading mode shows a paragraph's stored vowelling while it
+  is on even with Machine vowelling off (before, turning Machine vowelling
+  off hid it).
+- **The vowelling switch's label** reads "Machine vowelling in Reading mode
+  and on cards". The owner said "behind the same Experimental features
+  switch"; the card's Vowels is put behind Machine vowelling too (which sits
+  inside Experimental features), so one switch turns all machine vowelling
+  on and off. That also gates the verse and ḥadīth vowelling, which needs no
+  model. *Say if Experimental features alone should offer Vowels, with
+  Machine vowelling deciding only the prose.*
+- **A segment left plain because of a failed request** (a 429, no
+  connection) is not asked again until a reload, just as a segment the check
+  refused is not (Reading mode's D12 does the same).
+- **For item 98's container `--write-manifest`.** This branch re-recorded
+  only `.html` lines on the owner's PC, so these PNG lines are out of date or
+  missing and need the container run as well, at 960x600 and 600x960: the
+  captures named in the Lecture mode entry above, under their new names
+  (reader-lecture and reader-lecture-vowelled are now reader-reading-mode
+  and reader-reading-mode-vowelled; reader-header, reader-page,
+  reader-page-cards and reader-quick-tab show the Study / Reading switch);
+  the Reading section's new Show vowelling (settings--reading,
+  settings-tab-reading, settings-proxy-tab-reading) and the Experimental
+  list's changed line (settings--experimental-features, settings-tab-about,
+  settings-proxy-tab-about); and the new reader-card-vowels.
+- **Where each check the owner asked for lives.** The rename's carry-over,
+  every vowelling source (verse; ḥadīth matched, part, sunnah.com,
+  mismatched, absent), prose accepted and refused, the backup round trip,
+  Keep as card and the display switch are V sections ("Vowelling on cards",
+  and "Reading mode: the mode, kept per book"); the shared view is in V's
+  "Shared views". Q records one card prose request
+  (`tashkil.gemini.card-prose`). P's group "Card vowelling" presses Vowels
+  through the real reader (only the prose sent, the verse from the muṣḥaf,
+  hide, Show vowelling off and on). U's reader-card-vowels draws the layer
+  and its labels.
+
+## Questions from fix batch 4, 2026-12-02
+
+Four choices this batch made or left that you may want otherwise. Numbers
+are `FOUND_ISSUES.md` section numbers.
+
+- **156, second half: a deleted book's reading mode.** The restore half of
+  156 is fixed (a whole-tablet restore replaces this tablet's reading modes
+  with the sender's). The other half, that deleting a book leaves its
+  `shamela-reader.reading-mode.<bookId>` entry so the book imported again
+  under the same id opens in Reading mode, is left for you, because the
+  Library already does the opposite on purpose for the book's place:
+  `BookPlacement` outlives `deleteBook` so that a book deleted and imported
+  afresh comes back pinned, in its folder and in its place (types/library.ts,
+  check L's "deleted and imported again keeping its place").
+  - (a) **Keep it, as the placement is kept** (recommended). Deleting and
+    importing a book again is how a book is refreshed; it then opens as it
+    was read. The entry is a few bytes. Nothing to build; FOUND_ISSUES 156
+    is closed as decided.
+  - (b) Forget it on delete. Both delete sites (LibraryScreen, Reference
+    works) remove the entry, so a book imported again opens in Study, like
+    any new book. Small: a helper beside `READING_MODE_PREFIX` in
+    lib/localKeys.ts, called at the two sites, and a check in V.
+- **104. Check U's PNG lines for the sections it now captures whole.** U
+  now lets a Settings section, or a whole tab panel, that is taller than
+  Settings' scrolling area spill onto the page for its screenshot, so the
+  PNG shows all of it instead of stopping at the area's bottom edge
+  (FOUND_ISSUES 104). On this PC that changes 18 PNGs and nothing else
+  (all 193 `.html` and the other 175 PNGs byte-identical between a dump of
+  main and one of the branch, both made here): at 960x600
+  settings--api-keys, settings--glossary--open, settings--glossary--search,
+  settings--hadith-source, settings--reading, settings--translation-profiles,
+  settings--translation-profiles--claude, settings--what-works-offline; and
+  settings-proxy-tab-about, -data, -library, -reading and -translation at
+  both sizes. Six of them have a line in `docs/refactor/phase2/markup.sha256`
+  (960x600 settings--api-keys, settings--hadith-source, settings--reading,
+  settings--translation-profiles, settings--translation-profiles--claude and
+  settings--what-works-offline; at 600x960 those six fit and do not change);
+  the twelve others have none (left out by earlier lanes). The record's PNG lines were
+  written in the Linux container and none of these matched on this PC before
+  the change either (item 98), so a hash written here would be this PC's
+  renderer, not the record's. The manifest was therefore **not** edited.
+  Options:
+  1. A container `--write-manifest` (with item 98's list), then keep only
+     the PNG lines this change moves, checking the others are unchanged
+     there too.
+  2. Write this PC's hashes for those six lines now, knowing they fail in
+     the container as all PNG lines fail here.
+  *Recommended*: 1. Which captures change in the container may differ at
+  the margin: the rule is "taller than the scrolling area's visible height",
+  and with Linux's font metrics a section within a few pixels of it (600x960
+  settings--translation-profiles: 853 CSS px against about 856) may land on
+  the other side.
+- **100. The session line says "requests", not "translations".** Since the
+  fix, the line counts every HTTP request a translation sent (each retry, each
+  model the fallback asked), so one translation can be four or thirteen
+  requests, and "4 translations" for one would be wrong. The options:
+  1. **"N requests"** for the total, as now. *Recommended*: it is what the
+     number is, and D11 already counted a vowelling as one. An on-device
+     translation, which sends no request, still adds one to the total.
+  2. Keep "N translations" as a count of translations (one per card, quick
+     row or vowelling, as before), and count requests only in the
+     per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
+     instead of one, and a failed translation would have to decide which it
+     adds to.
+- **101. Should a busy or rate-limited half keep the earlier text?** Since
+  the fix, a part after a RECITATION split that fails before any whole
+  segment came back keeps the earlier replies' text on its error, but only
+  when the error is not one the fallback chain acts on (busy, not offered
+  to the key, rate-limited, refused key). The chain reads any text on an
+  error as output it must not throw away (`providers/fallback.ts`), so with
+  the text there a busy first half ended in a failed card showing `[ {`,
+  where before another model translated the passage; the review of 101
+  narrowed the fix so that never happens. The text of a busy or
+  rate-limited half is therefore still dropped, as before. One effect that
+  stays: a failed Gemini card that now keeps such text (after a 400, say) is
+  kept when the passage is translated again by a new selection or Translate
+  all, as any failed card with raw text is (`dropSuperseded`); Retry or
+  Retranslate on the card itself still replaces it. The options:
+  1. **As now** (recommended for now): nothing the chain does changes; a
+     failed half keeps its text only where the card fails anyway.
+  2. **Only paid text stops the chain**: a free provider's (Gemini's) text
+     and usage ride on every such error and are dropped when another model
+     answers, so the card keeps the text when no model answers. A rule in
+     `fallback.ts` by `isFree`: a change to the chain you set, for a
+     fragment rarely worth reading, so it is yours to ask for.
+
+## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the questions below still stand
+
+### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
+
+**What was found.** Neither the parser nor the crawl lost these pages.
+shamela.ws serves `/book/9260/2442`, `/2443` and `/2444` with an empty text
+container: the `div.nass` holds one `<p>` with the paragraph's copy button
+and no text (fetched 2026-12-02; 2441 and 2445 beside them have their text).
+The app's `parsePage`, run on those three responses, returns the right page
+ids, ج٤ ص٥٨٤–٥٨٦ and no blocks, which is what the import stored. Shamela's
+database has the text: the same responses' `<meta name="description">`
+holds each page's opening words (for 2442, the bāb heading and «٩٥٨ - عن
+ابن …»). So it is the site's rendering of the page body that fails, not
+missing content. turath.io's `/page?book_id=9260&pg=2442` and the desktop
+Shamela library's copy also have it. The three empty pages are exactly the
+bāb whose title ends «/٠» (2442 opens it, 2445 opens the next), the only
+heading in the book that ends that way: a likely cause on the site's side,
+not tested.
+
+**Do books already on the tablet need these pages re-imported?** Today no
+re-import helps: shamela.ws would send the same empty pages. And Resume
+import and Retry failed never touch them even after the site is fixed: the
+crawler treats the set of stored pages as its progress and never fetches a
+stored page again (`ingest/crawler.ts`), and these were stored, not failed.
+Once shamela.ws serves them, only **deleting the book and importing it
+again** (or option 1's "Fetch this page again", if built) brings them in.
+Deleting a book deletes everything kept per book (cards, marks, Explain and
+sharḥ cards, ḥadīth confirmations, quick translations, the reading
+position: `deleteBook` in `platform/storage/idbLibrary.ts`). They can be
+kept: make a work backup first and restore it after the import. Block ids
+are made from the page and the block's place on it, so the restored work
+binds to the re-imported book (`importWork`).
+
+**Options.**
+
+1. **Report it to Shamela, and wait** (recommended). The text is in their
+   database, so the fix is theirs and the text then comes from the same
+   source as the rest of the book. Check V keeps pinning the three pages
+   against the owner's export in local-data/, so a fixed import shows there
+   once the book is imported again and a new export replaces that file. To
+   take the text in without deleting the book, a small "Fetch this page
+   again" action on a page with no blocks would fetch it from shamela.ws
+   once and store what comes back (one request per tap, no new source).
+2. **Fill an empty page from turath.io.** When a page's `div.nass` parses
+   to no blocks, ask turath's `/page` for the same page id, make blocks
+   from its text, store them, marked as turath's. The proxy route exists
+   (Explain uses it). **This changes the owner's turath terms** (DECISIONS,
+   "Explain with turath, 2026-12-01"): turath's pages were to be kept in
+   memory for the session only, never stored, with no background fetching;
+   this stores turath's text in IndexedDB for good and fetches during the
+   crawl. If turath later blocks the Worker, the text already filled stays
+   and the fallback stops. It would also fire on every page of any book that
+   parses to nothing, whether or not that page is meant to be blank, and
+   only 9260's page numbering is shown to be Shamela's on turath (check V
+   compares turath's book file for 9260, page by page: 3,781 match, these
+   three are the import's gap). As a crawl-time fallback it does nothing
+   for the 9260 already on the tablet, whose empty pages are stored and
+   never fetched again: that needs delete-and-import, or a "Fill empty
+   pages" action on the book that runs the fallback over its pages with no
+   blocks (three requests for 9260).
+3. **Leave it.** Three pages out of 3,784; check V already pins them.
+
+Nothing was built. Check V's line «the pages turath has and the import left
+empty: 2442–2444» stays as it is and still describes the import.
+
+### 145. How near must the book's word be to join two verse runs?
+
+Detection now joins two verse runs one book word apart when they are
+consecutive in the muṣḥaf around exactly one word and the book's word is
+at most two letters from the muṣḥaf's (`joinAcrossOneWord`). Letters are
+counted after the fold, which drops every alif and hamza («أن» is one
+letter, «لما» two, «وإتياء» three): two words of at most two such letters
+always join; a three-letter one joins when at least one letter agrees in
+place; a longer one must be within two letters. The review asked whether
+to require also that fewer than half the letters differ.
+
+Measured on book 9260: with that bound, four joins are lost, each a real
+quotation printed with one short word different («في» for 62:10's «مِن»,
+«أن» for 2:109's «لَوۡ», «وإتياء» in 24:37, «لما» in 2:134), and nothing
+wrong is joined without it. The joined entity takes the book's word into
+the tint and names the āyah from both sides.
+
+**Decided here, so the owner can object:** no extra bound (the four are
+kept). Say if a short word of the book's own should rather split the
+quotation.
+
+### 140. Which run decides the eleven-letter floor?
+
+Since 140, tied runs are compared by the letters in whole words on both
+sides. The floor (a run must reach eleven folded letters) is applied to
+the longest raw run among those that tie, which is what it was applied to
+before (review of 140: applied to the first tie's run, it made a phrase of
+ten letters depend on which āyah comes first in the muṣḥaf). The stricter
+choice, the floor on the whole-word length, would drop phrases such as «يا
+أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
+ties, named after the first āyah. **Decided here: the floor as before.**
+Say if the stricter floor is wanted.
+
+### 140. Short words at a verse run's edge: the comparison's two worse cases
+
+Found by comparing the batch's verse detection with its base on book 9260
+(FOUND_ISSUES 140, last paragraphs). Ties are now compared without a book
+word of two folded letters or fewer at a run's edge. That is any short
+word once alif and hamza are folded away, not only particles: «وما», «أن»,
+«فإن», «قال», but also «أملا», «أحد», «شيء», «أمر», «إله». It took every
+phrase of the commentary that the batch had named after one āyah, as
+exact, back to a tie, and about thirty more that the base itself called
+exact are gone or ties. Two things are still worse than the base, at the
+level of the reader's tint (no card shows anything different):
+
+1. **Thirteen stock phrases are newly detected, as ties** («في سبيل الله
+   أو», «في سبيل الله، وما», «بالله واليوم الآخر أن»): four words with a
+   short word at the edge, which reach the four-word floor. A partial tint
+   where there was none.
+2. **18:46 quoted from the start of a block**, whose last word «أملا» folds
+   to two letters, is now a tie with 19:76, which differs only in that word.
+
+**Options.** (a) Accept both. (b) Also apply the four-word floor to the
+core, so a run needs four words without its short edge words: removes the
+thirteen and most stock phrases like them, and loses real four-word
+quotations with a short word at the edge (not measured; the owner's open
+question on 130's floor is the same kind). (c) Count only one-letter words
+as short (fold of one letter): keeps 18:46 exact, and lets «وما», «فإن»
+(two letters) decide ties again.
+
+**Recommendation: (a) now, (b) measured as its own change** together with
+130's floor question. **The owner accepted (a) and the merge (2026-12-02,
+"Yes, merge").** (b) is still open.
+
+### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
+
+FOUND_ISSUES 116 lists the routes; the sunnah.com one was fixed on
+2026-12-01 (a record must agree with the book's matn). What is left needs
+a choice, not a fix, because each measure trades one error for another:
+
+1. **The three-word route at the cited number** (`shortQuoteHolds`): where
+   `isnadEnd` leaves three words or fewer of the entry, the share is 1 and
+   the three words show the whole English. The entry's suggested fix,
+   falling back to the whole entry's length on the short routes, is what
+   115's first version did and dropped: it calls a genuinely short matn
+   with a long chain («لا ضرر ولا ضرار», four words) a part, and takes its
+   English away.
+2. **The count of words** (`shareOfMatnByCount`) reads too high when a
+   model's segment holds commentary or an unstripped chain, and too low
+   when the book opens the ḥadīth with «أخرجه …».
+3. **`findLocalHadith` by shingles** asks how much of the book's words the
+   entry holds, not how much of the entry the book quotes.
+4. **On device**, a cached record or that shingle agreement for an entity
+   that is itself a quotation of part of the ḥadīth.
+5. **Riyāḍ: card and device disagree.** A card looks by text first and
+   called 142 of the owner's 458 low-coverage matn blocks parts (no
+   English); on device and on a tap the number route calls them whole.
+
+**Options.**
+
+- **A. Measure the share on every route by `textMatchIsPart`'s two tests**
+  (coverage of the matn and count of words), with the short routes keeping
+  their own floor. Consistent, and the card and device would agree; costs
+  English on blocks that print a ḥadīth shorter than the dataset (the 142).
+- **B. Leave the routes, make device and tap follow the card for Riyāḍ**,
+  so at least the two paths agree. Smaller; the routes' own errors stay.
+- **C. Leave all as it is**, documented.
+
+**Recommendation: A, measured first** on the owner's Riyāḍ sharḥ the way
+115 was (the 1,654 numbered matn blocks), with the 142 read by hand before
+anything is merged: whether a block that prints two thirds of the ḥadīth
+the dataset prints should show the whole English is the question the
+owner has to answer, and A makes that answer the same everywhere. Nothing
+was built in fix batch 3.
+
+### 128. The whole ḥadīth behind "Show the full ḥadīth": what is still open
+
+The toggle was built on 2026-11-28 (FOUND_ISSUES 128) and, since 125, is
+drawn only for a confident choice. The entry left these for the owner:
+
+1. **The whole ḥadīth's Arabic.** Only its English is shown and stored.
+   - a) Keep it so (today). The Arabic above is the book's words; a tap on
+     the ḥadīth in the page shows the whole of it in both languages.
+   - b) Store and show the dataset's Arabic under the English. About
+     doubles what each part adds to a card (chain included), and a shared
+     chapter carries it too.
+   - c) Show it without storing it: read from the imported collection when
+     the toggle opens (as Vowels does since 160). Nothing grows, but a card
+     opened where the collection is not imported shows English only.
+   **Recommendation: c**, falling back to (a) silently when the collection
+   is not there; it follows the rule that verified text is read from its
+   source, not copied into the card.
+2. **The number in the heading** for the eight collections whose dataset
+   positions are not the printed numbers. Today the heading names the
+   collection only. Options: keep that; or print the model's citation
+   («cited as 3358») beside it, labelled as the citation, not the dataset's.
+   **Recommendation: keep it**: 127 measured the gap (Tirmidhī +70, Muslim
+   ×2.5), and a number next to the dataset's English reads as its address.
+3. **Open or closed is not stored.** A card drawn afresh is closed (after a
+   reload, after turning the tablet). **Recommendation: leave it**; storing
+   it would write the card on every tap.
+4. **Cards made before 128 have no button** until retranslated. Options: a
+   one-off pass that fills `wholeHadith` on stored parts from the imported
+   collections (by their `partOf`, through the same search), or leave them.
+   **Recommendation: leave them**; a retranslation of the card gives the
+   button, and a pass that rewrites stored cards is a migration the owner
+   should ask for.
+
+Nothing was built.

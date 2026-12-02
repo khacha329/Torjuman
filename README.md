@@ -54,11 +54,11 @@ src/
   quran/             verse and ḥadīth detection, the bundled muṣḥaf index
   biography/         narrator names and rijāl profiles
   retrieval/         quran.com, sunnah.com, dorar.net, sharḥ, enrichment
-    library/         Explain's sources (own books, Shamela's MCP server),
-                     the research run, the quote check, research profiles
+    library/         Sources' libraries (own books, turath, Shamela's MCP server),
+                     the search, the quotes and their check, research profiles
   qul/               Qurʾān Universal Library resources
   translation/       provider contract, models, profiles, prompt, schema,
-                     parsing, Explain, word gloss
+                     parsing, Sources' Gemini calls, Explain, word gloss
     providers/       Anthropic, Gemini, and the registry of both
     offline/         the on-device model
   library/           moving a book or a whole tablet, the relay
@@ -283,9 +283,11 @@ before):
   search it and "Copy English" does not copy it, open or closed. The button
   is 44 px high and needs no hover. Whether it is open is kept by the card,
   and for a card opened from a margin marker by the popover above its panel,
-  because opening it can turn a popover into the bottom sheet, which draws
-  the card afresh (FOUND_ISSUES 84). On device the cut keeps the same field,
-  from the verified English it already holds for the whole ḥadīth. The
+  because opening it can turn a popover into the bottom sheet, which until
+  fix batch 4 drew the card afresh (FOUND_ISSUES 84); the state stayed in
+  the popover when that was fixed, so the toggle does not depend on how the
+  panel draws. On device the cut keeps the same field, from the verified
+  English it already holds for the whole ḥadīth. The
   owner's request of 2026-11-28 (FOUND_ISSUES 128).
 - **Only a confident match opens the whole ḥadīth.** The text search
   sometimes names a part after a different ḥadīth (ten of 3,466 choices on
@@ -563,7 +565,8 @@ provider's default model (`runnableProvider` in
 that provider's card; Retranslate on an old on-device card goes the same way.
 Turning the switch on brings everything back as it was, downloaded weights
 included. The switch is one general setting (`experimentalFeatures`), not an
-on-device one: lecture mode's tashkīl is to sit behind it too.
+on-device one: Reading mode's machine vowelling (tashkīl) sits behind it too
+(see "Reading mode").
 
 Without a network, then, nothing new is translated while the switch is off;
 everything else this section describes is unchanged.
@@ -745,8 +748,9 @@ Backups are split accordingly, because one monolithic file is impractical —
   the only place a published chapter's key is kept), compiled QUL views (which
   bind again only where the same QUL resource ids exist: the same tablet, a
   whole-tablet transfer, or a seeded resource), how the library is arranged
-  (pins, the manual order, folders; see *Arranging the library*), and
-  settings — every store in
+  (pins, the manual order, folders; see *Arranging the library*), the ḥadīth
+  confirmed per passage, Reading mode's quick translations, and settings —
+  every store in
   `WORK_STORES` (`platform/storage/idbBackup.ts`) plus the settings row. A
   share record outlives its book on purpose: removing a book leaves the
   chapters published from it working, and listed under `Settings → Published
@@ -873,7 +877,10 @@ call's input matches the schema; it cannot guarantee the call happens. So every
 such path falls back to parsing JSON out of the reply's text before giving up —
 a reply that has been paid for is never thrown away.
 
-**Dig deeper runs as two passes.** Pass 1 searches and reasons in prose with
+**Translation with external lookup runs as two passes.** A profile with
+"Allow external lookup on every request" (`allowExternalLookup`) sends Claude
+translations this way; it was once the per-card "dig deeper" toggle, which
+Explain replaced (FOUND_ISSUES 36, 56). Pass 1, the research pass, searches and reasons in prose with
 `tool_choice: auto`; pass 2 turns those notes into segments with the tool and no
 search. Pass 2 is short in and short out. The split was needed when the tool was
 forced, since that prevented search entirely; with `auto` one pass would now
@@ -901,7 +908,7 @@ cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
 translation's first limit is the answer's allowance plus room for thinking —
 16,000 tokens, or twice the answer's allowance where that is more
 (`translateMaxTokens` in `translation/models.ts`, with the measurements).
-Explain's requests have the same room and the same one retry at the
+Explain's request has the same room and the same one retry at the
 ceiling (`explainStructureMaxTokens`, FOUND_ISSUES 114): sized from a short
 phrase, its 2,048 was cut off on Sonnet 5.5 and the card failed as a parse
 error.
@@ -1051,38 +1058,52 @@ lookup this small. Structured via a strict tool, a few hundred output tokens,
 and cached by normalized word form, so a repeated word is free and works offline
 afterwards. Lookups never write to the glossary.
 
-## Explain
+## Sources and Explain
 
 "Dig deeper" used to re-translate a passage with web search, overwriting work
-the user already had. It is now **Explain**, on a text selection, and it answers
-a different question: not what the words say but what the phrase means as a
-concept.
+the user already had. It became **Explain**, on a text selection, answering a
+different question: not what the words say but what the phrase means as a
+concept. Since 2026-12-02 it is two things (the owner's order "Split Explain
+into a free Sources and a paid Explain"): *what is verified is free, and what
+is the model's reading is paid for on request and labelled as such.*
 
-It produces its own `ExplanationCard` attached beneath the translation it hangs
-from, and never modifies it.
+- **Sources** (free, no Claude) is the rail's button. It makes a
+  `SourcesCard`: the books' own words about the selection, each quote cut by
+  the app from a page a source returned and checked, with its reference from
+  the source.
+- **Explain** (paid, Claude) is a button on that card: one request, Claude's
+  reading of the card's quotes, citing them as [n], labelled **"Explanation
+  (Claude's reading, unverified)"** with its cost.
+
+A Sources card hangs beneath the translation it falls inside, like an
+explanation, and never modifies it. It is kept in the `explanationCards`
+store beside the Explain cards made before it, so it is backed up, moved and
+shared with no schema change and no new database version. Those older cards
+are shown as they were and can be deleted; they are no longer made or
+retried.
 
 ### Books, not the web
 
-Since 2026-12-01 Explain answers from books only. It used to research with
-Anthropic's server-side web search and offer the user's library alongside as
-excerpts; the owner replaced that, and Explain no longer searches the web at
-all (translation's own "external lookup" is a separate switch and unchanged).
-What it consults is set by the active **research profile** (Settings →
-Translation → Research profiles): which sources, in what order, what to look
-for, and the shape of the answer. Four are seeded — *Same author first*,
-*Ḥadīth commentary*, *Language*, *Ḥanafī fiqh* — and each is editable. They
-live in `AppSettings`, so the feature added no IndexedDB store and did not
-change the database version.
+Since 2026-12-01 everything here comes from books only. Explain used to
+research with Anthropic's server-side web search and offer the user's library
+alongside as excerpts; the owner replaced that, and nothing here searches the
+web (translation's own "external lookup" is a separate switch and unchanged).
+What a search consults is set by the active **research profile** (Settings →
+Translation → Research profiles): which sources, in what order, with which
+filters (book, author, category), and what Suggest terms and Explain are told
+to look for and how Explain shapes its answer. Four are seeded — *Same author
+first*, *Ḥadīth commentary*, *Language*, *Ḥanafī fiqh* — and each is editable.
+They live in `AppSettings`, so the feature added no IndexedDB store.
 
 The sources (`src/retrieval/library/`) share one interface, `LibrarySource`:
 search, open pages, and, where a source can, resolve a printed page or check a
-quotation. Explain walks the profile's list through that interface and names
+quotation. A search walks the profile's list through that interface and names
 no source, so another library is a class and an entry in the table:
 
 | Source | What it is | Search | Printed page | Quote check |
 | --- | --- | --- | --- | --- |
-| Your books | the imported books in IndexedDB; works offline | block search, the terms then their longest words | from the import's own ج/ص records | — |
-| turath.io | turath's search API (`api.turath.io`, `ver=3`), through the Worker's `/turath-api` route | `/search`, one request per term, with the profile's categories (`cat`, strict) and, for the same author, the author id from turath's record of the selected book; stemming left on; a hit count | `print_pg_to_pg` from `/book?include=indexes`, kept for the session | `/search` in the book: count 0 is not found, a hit confirmed on the page (not called by Explain) |
+| Your books | the imported books in IndexedDB; works offline | block search, the phrases then their longest words | from the import's own ج/ص records | — |
+| turath.io | turath's search API (`api.turath.io`, `ver=3`), through the Worker's `/turath-api` route | `/search`, one request per phrase, with the profile's categories (`cat`, strict) and, for the same author, the author id from turath's record of the selected book; stemming left on; a hit count | `print_pg_to_pg` from `/book?include=indexes`, kept for the session | `/search` in the book: count 0 is not found, a hit confirmed on the page (not called) |
 | Shamela | Shamela's hosted MCP server (`mcp.shamela.ws`), through the Worker | `shamela_find_scoped` on the author when the profile asks for the same author (and on book ids when a caller gives them; none does yet), otherwise `shamela_find` with the profile's categories as a priority | — (no tool for it) | — (none offered) |
 
 **turath.io is used without its maker's say-so.** Its API sends CORS headers
@@ -1090,14 +1111,14 @@ only to its own app and publishes no terms; the owner decided to use it through
 the Worker anyway, small and politely, and to stop if turath objects or blocks
 the Worker (DECISIONS, "Explain with turath"). So the Worker forwards GET only,
 none of the page's Origin, Referer or Cookie, with a User-Agent naming this app
-and its repository; the app sends at most two requests a second, only when an
-Explain asks, and keeps each page and book index it fetched in memory for the
-session (no store). Its text writes honorifics as ligatures (ﷺ, ﵀, ﵁ …),
-written out (`expandHonorifics`, `lib/arabic.ts`) before anything is shown or
-folded; footnotes follow a line of underscores and are split off as the
-editor's. A turath passage is credited "turath.io" and links to shamela.ws.
-turath's book files (`files.turath.io`) are not used; import stays on the
-Shamela crawl. The source spike that measured both services is in
+and its repository; the app sends at most two requests a second, only when a
+search the user confirmed asks, and keeps each page and book index it fetched
+in memory for the session (no store). Its text writes honorifics as ligatures
+(ﷺ, ﵀, ﵁ …), written out (`expandHonorifics`, `lib/arabic.ts`) before
+anything is shown or folded; footnotes follow a line of underscores and are
+split off as the editor's. A turath quote is credited "turath.io" and links to
+shamela.ws. turath's book files (`files.turath.io`) are not used; import stays
+on the Shamela crawl. The source spike that measured both services is in
 `local-data/results/sources.md` (gitignored), its recorded responses in
 `fixtures/sources/`.
 
@@ -1119,69 +1140,253 @@ mapping table is kept. A page two sources both find is kept once, as the
 earlier source's in the profile's order (own books first, so the reader's copy
 wins and Shamela is not asked to open it).
 
-### How one Explain runs
+### How a Sources card is made
 
-1. **Search terms.** The model writes one to four Arabic phrases for the
-   selection (`emit_search_terms`). The app runs the searches.
-2. **Pages.** Your books and the lead online source are searched (the others
+1. **The search box.** The card opens with an editable box, one phrase per
+   line (at most four), prefilled from the selection: its first sentence, as
+   plain letters (no harakāt, punctuation or brackets), cut to six words.
+   turath searches every word of a phrase, so a whole paragraph would find
+   nothing but itself; six words keep a short selection whole and give a long
+   one a start to edit (`queryFromSelection`, `retrieval/library/sourceQuotes.ts`,
+   says why in full). **Nothing is searched until the user taps Search.**
+2. **Suggest terms** (optional, a tap): Gemini Flash-Lite writes one to four
+   Arabic search phrases into the box, from the selection, its paragraph and
+   the profile's focus. That is all it writes; the user edits them and still
+   taps Search. It needs a Gemini key and a connection. The selection and its
+   paragraph go to Gemini as they are, verses and ḥadīth included (the
+   scripture rule is about what a model writes, and this writes search
+   phrases only, never English).
+3. **Pages.** Your books and the lead online source are searched (the others
    only on a handover, above) — a same-author scope first when the profile
    asks for one — and at most four pages a source are opened, body and
    footnotes. A "book vol/page" in the selection is resolved to its page (by
-   your books, then turath; Shamela cannot) and opened first.
-   A search snippet is never quoted; only opened pages are.
-3. **Explanation and passages.** The model gets the opened pages cut into
-   numbered sentences (`pageUnits`, offsets into the text as fetched) and
-   answers with the explanation and, for each passage it relies on, a text,
-   its first and last sentence, and the Arabic words it means
-   (`emit_explanation`). It is told never to write a title, page or link.
-4. **The quote check.** The app slices each passage from the fetched page
-   between those sentences and checks that the model's words stand in the
-   slice word for word, after `normalize`, the letter fold and the honorific
-   ligatures (ﷺ, ﵀, …) are folded — the same pattern as the verified ḥadīth
-   excerpt. A passage that fails, or names a text it was not given, is left
-   off and counted on the card. Fetched text and `Block.text` are never
-   altered. A passage's reference is the page's own fields — book, author,
-   ج/ص, page id, link — never anything the model wrote.
-5. **Translation.** Each passage goes through `segmentSelection` first
-   (`translation/offline/passageCut.ts`): a verse carries the bundled muṣḥaf's
-   English, a ḥadīth the "no verified translation" note, and speech quoted
-   between ((…)) or «…» is cut out the same way, since a ḥadīth quoted by
-   another book has no reference to look up. Only the prose between them is
-   translated (`emit_translations`), and the card marks it as the model's.
+   your books, then turath; Shamela cannot) and opened first. A search snippet
+   is never quoted; only opened pages are.
+4. **Quotes.** On each opened page the app finds each phrase — its words in
+   order, a page's word allowed a joined و ف ب ك ل the phrase's does not
+   («وحبس النفس» for «حبس النفس»), else all its words in one sentence — and
+   quotes the sentence that holds it, with the sentence before and after when
+   it is short. The slice is the page's own characters (`pageUnits` offsets
+   into the text as fetched) and passes the same check every quoted passage
+   has passed since Explain moved to library sources (`checkQuote`: after
+   `normalize`, the letter fold and the honorific ligatures, the slice is a
+   run of the page's words). A page on which no phrase stands word for word
+   gets no quote and is counted on the card: turath stems and Shamela ranks
+   by meaning, and a quote at a guess would put words on the card that were
+   never found. Quotes are numbered from 1 once, when the card is made.
+   Fetched text and `Block.text` are never altered. A quote's reference is the
+   page's own fields — book, author, ج/ص, page id, the shamela.ws link —
+   and where a source counts its hits (turath), the card shows its total.
 
-A passage from a page's footnotes is labelled as the editor's or a
+A quote from a page's footnotes is labelled as the editor's or a
 commentator's, never the author's. Shamela's results are read only through
-their fields; the instructions its server sends an LLM client are not passed
-to the model.
+their fields; the instructions its server sends an LLM client are not used.
+
+**Translate**, per quote, on a tap: the quote goes through `segmentSelection`
+first (`translation/offline/passageCut.ts`), so a verse carries the bundled
+muṣḥaf's English; a ḥadīth, including speech quoted between ((…)) or «…», is
+looked for by its text in the imported collections (the card path's
+enrichment) and carries their verified English when recognised whole, else its
+Arabic with the ḥadīth it is part of named in English («Ṣaḥīḥ al-Bukhārī 1»),
+else its Arabic labelled an unidentified ḥadīth. Only the prose between them
+is sent, to Gemini Flash-Lite in one request, and the card marks it as the
+model's. A quote that is scripture alone asks no model; one with prose and no
+Gemini key says so and sends nothing.
+
+### How Explain runs
+
+One Claude request: the selection, the profile's focus and answer shape, and
+the card's quotes, numbered as the card numbers them, each with its book,
+author, and whether it is a footnote. Claude's tool has one field, the
+explanation, so there is nowhere for a quotation or a reference of its own;
+it is told to cite quotes as [n] and never to quote a book or write a title,
+page or link. Every [n] that names no quote on the card is removed and
+counted (`limitCitations`, `translation/explain.ts`; a range or Arabic-Indic
+digits are read too), and when any was removed, the reply as it came is kept
+beside it. The model is the profile's Claude model, else Sonnet 5.5.
+
+**Nothing is thrown away.** The request's limit has room for thinking and a
+reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see
+"Claude's limit also holds its thinking"). A failure keeps what came back with
+the reason and a **Retry**; a retry of one that kept a reply, or cost
+anything, is a new explanation beside it, so neither is ever overwritten. A
+search, translation or explanation cut off by a closed tab is read back as
+cut off, with Search again, Translate or Retry, never as a spinner that
+cannot end (`settleInterrupted`).
 
 **Rate limits.** A source that limits requests (HTTP 429), or turath answering
-a 5xx, is retried once in an Explain, after the wait it asks for (the Worker
-passes `Retry-After` on for Shamela and turath), and if it limits again it is left for the rest of that
-Explain; the next source carries on, and the card says so. A source that asks
-for more than 10 s is not retried at all. A limit is never worked around. A
-source out of reach is handed over at once, also with a note.
+a 5xx, is retried once in a search, after the wait it asks for (the Worker
+passes `Retry-After` on for Shamela and turath), and if it limits again it is
+left for the rest of that search; the next source carries on, and the card
+says so. A source that asks for more than 10 s is not retried at all. A limit
+is never worked around. A source out of reach is handed over at once, also with
+a note.
 
 The selected passage is never its own evidence: your books' page is built
 without the selected blocks, and another source's copy of the selected page
-is not opened. A passage keeps the number the model gave it, so the
-explanation's [n] always points at the passage it meant; when the check drops
-one, the card names the marker left without a passage.
+is not opened.
 
-**Nothing is thrown away.** Each request's limit has room for thinking and a
-reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see
-"Claude's limit also holds its thinking"). A failure keeps every reply so far
-on the card with the reason and a **Retry**; a retry of a card that kept a
-reply is a new card beside it, so the kept reply is never overwritten. A
-translation that fails after the explanation was paid for leaves the card
-complete, its passages in Arabic with a note.
+**Offline, or with no keys**, Sources still searches your books and quotes
+them with their ج/ص — a first-class answer, not a consolation. Suggest terms,
+Translate and Explain need a connection and their key. A shared chapter shows
+Sources cards read-only, quotes, translations and explanations included, but
+never their cost, and offers none of the controls.
 
-**Offline, or no Anthropic key**, there is no model to write terms or an
-explanation: your books are searched with the phrase's own longest words and
-the sentence holding each is shown, cited to its ج/ص. A shared chapter never
-offers Explain (read-only).
+Cards made before 2026-12-01 keep their own-library excerpts and web sources,
+and those made between then and 2026-12-02 their passages, and still show
+them.
 
-Cards made before 2026-12-01 keep their own-library excerpts and web sources
-and still show them.
+## Reading mode
+
+A second way to read a book, for following a lesson live: tap a paragraph,
+read its quick translation under it, keep reading. Study mode — select,
+translate into a card, mark — is unchanged. Called Lecture mode until the
+owner renamed it on 2026-12-02 (`docs/plans/reading-vowels.md`, D1); the plan
+it was built from is `docs/plans/lecture-mode.md`. The header's **Study |
+Reading** switch is per book and remembered on this device
+(`shamela-reader.reading-mode.<bookId>` in localStorage, written `reading`;
+an entry written `lecture` before the rename still opens the book in Reading
+mode; it travels in a whole-tablet transfer, not in the work backup). A
+shared chapter is always read in Study and shows no switch: a visitor has no
+key.
+
+**Gestures.** In Reading mode nothing on the reading surface can be selected
+(`.reader-reading-mode` in `index.css`), so a long press brings up no handles and
+no system bar, and the margin is not a marking control (marks still show). A
+tap on a paragraph opens or closes its quick translation; it waits 300 ms
+first (`readingTap.ts`), so the two clicks of a double-tap never open and
+close it, and a double-tap still opens the dictionary — on the word found
+from where the finger landed (`wordAtPoint`), since there is no selection to
+read. A tap on a verse, ḥadīth or name still opens its sheet, through the
+same wait. A paragraph that is entirely a verse is therefore tapped for its
+sheet, which has the verse's own English.
+
+**The same pipeline as a card, a cheaper model.** A quick translation is the
+paragraph whole, translated by `translateOnCloud` (`ui/reader/cloudTranslation.ts`)
+— the card's own cloud half, moved out of `translate` so both run the same
+steps: the profile's prompt and glossary, the fallback chain and the
+cross-provider switch, the verses and ḥadīth replaced by their verified text
+or "translation unavailable" (`enrichSegments`), the model's wording of
+scripture inside prose marked, the verified excerpts, the glossary pass. Only
+the model (`QUICK_TRANSLATION_MODEL`, Gemini's default, Flash Lite 3.5) and
+the store differ. Cloud cards cut scripture *after* the answer, in
+enrichment; `segmentSelection`, which cuts it before, is the on-device
+path's, and a quick translation follows the cloud card (DECISIONS, "Decided
+for Lecture mode", D1). No Gemini key: a notice, and nothing falls to the
+profile's provider. A paid response is never discarded: a failure is stored
+with what came back and the reason, and shown under the paragraph with Retry.
+While it is in flight the paragraph says "Translating…" and nothing else —
+the stream is the model's raw reply.
+
+**Where they are kept.** In their own store, `quickTranslations` (DB version
+**14**), rows shaped like a card, keyed by `quickCacheKeyFor` — `cacheKeyFor`
+unchanged, with the quick provider and model in place of the profile's. So a
+card of the same paragraph on the same model is the same translation: shown
+for nothing, never copied. Per book, kept when a book is replaced, deleted
+with it, in the work backup (an older backup without them restores as
+before) and the whole-tablet transfer (which refuses a v13 file: update both
+tablets together), never in a shared chapter. Which paragraphs are open is
+memory only, so after a reload every row is its estimated height again
+(trap 7).
+
+**Translate ahead.** After a tap, the next N paragraphs of the chapter
+(Settings → Reading, 0–5, default 2; `translateAhead.ts`) are asked for in
+the background, one at a time, stored and not opened: within the same table
+of contents node, or up to the next heading where a block has none; empty
+blocks, dividers and headings not counted; a paragraph with any row under
+today's key, a request out, or a served card passed over. Never while
+offline, never while the last quick request failed (until one succeeds).
+Each opening tap takes the run's id at once, so another tap, switching to
+Study or leaving the book stops a run before its next request. Each request
+counts in the session line. A paragraph tapped while its own request ahead is
+loading stops that run: the paragraphs after it wait for their own tap.
+
+**The Quick tab.** A fourth button in the card panel, beside Visible, Section
+and All — not a saved scope. Offered in Reading mode, and in Study where the book
+has quick translations; never in a shared chapter. It lists them in book
+order with **Keep as card** (a copy into `cards`: a new id, open, the rest as
+it is, so the cache serves it to a Study selection of the paragraph on that
+model) and **Delete**. Prose whose English holds the model's wording of a
+verse or ḥadīth is marked, with a card's whole-segment label. A card made
+active leaves the tab for the cards, and the panel brings it into view —
+also when it is the card already active, which in Study now scrolls the
+panel to it again.
+
+**Machine vowelling (tashkīl)**, behind Experimental features and its own
+switch in Settings → Reading. An open paragraph's quick translation brings
+one more request: the paragraph's prose, vowelled by Gemini
+(`translation/tashkil.ts`). Display only — `Block.text` is never changed —
+and labelled "Machine vowelling — harakāt added by Gemini …, not the book's".
+Never a block that is a verse or a ḥadīth matn; in any other block the marked
+verses and ḥadīth (entity ranges, once the book's entities have loaded) and
+the book's own printed verse text and quoted prophetic speech (`spans`) are
+cut out and never sent, and come back as printed. Accepted only if, with its
+harakāt removed (fatḥa, ḍamma, kasra, sukūn, shadda, tanwīn, the dagger
+alif — no other mark), its letters are the paragraph's own (NFC; hamza
+seats, alif forms, tāʾ marbūṭa and tatweel not folded), every haraka the
+paragraph already had is kept, and no letter the model wrote on has two vowels; otherwise
+discarded, with the reason, and the paragraph shown plain. An accepted one is
+stored on the quick row and checked again, letters and scripture, before it
+is shown. A reply Gemini stops (RECITATION is likely on well-known texts) is
+discarded too. A failed quick row's error panel shows the raw reply, which
+may hold the model's wording of a verse — as a failed card's does.
+
+**Show vowelling (harakāt)**, in Settings → Reading and on by default,
+decides whether any vowelling is shown at all: off, a paragraph shows no
+vowelling and none is asked for (see "Vowelling on cards").
+
+## Vowelling on cards
+
+A translation card's Arabic shown again with harakāt, as a layer, behind the
+same switches as Reading mode's machine vowelling (Experimental features,
+then Machine vowelling in Settings → Reading). Plan:
+`docs/plans/reading-vowels.md`; code: `translation/cardVowelling.ts` and
+the card's control, `ui/reader/useCardVowels.ts`. The segments are never
+changed: what is accepted is stored beside them, on the card
+(`TranslationCard.vowels`, one entry per segment, with its source and the
+segment's Arabic it was made for, shown only while the segment still reads
+so). No new store and no DB version change: the field travels wherever the
+card does — the work backup, the tablet transfer, a shared chapter.
+
+**The Vowels button**, in the card's footer, fills what is missing and shows
+the layer; pressed again it hides it. A card with stored vowelling opens with
+it shown. Each segment gets its vowels from its own kind of source, and never
+another's:
+
+- **A verse**: the bundled muṣḥaf's own words for exactly the words the card
+  quotes (`QuranIndex.vowelledQuote`): the quotation, its brackets aside,
+  folded and found in the muṣḥaf (inside its reference, or only where it
+  occurs once), mapped back onto the muṣḥaf's words; a word quoted without
+  its «وَ» is cut to the part quoted. The text is the muṣḥaf's Uthmānī
+  spelling, labelled "Vowelled from the muṣḥaf". No request.
+- **A ḥadīth**: the Arabic of the source its English came from — the
+  sunnah.com record cached when the card was made, or the imported
+  hadith-json entry confirmed against the segment near its reference — laid
+  on the card's own letters (`transferHarakat` in `lib/arabic.ts`) only when
+  the matn's Arabic letters are one unbroken run of the source's, letter for
+  letter; a haraka the card already has must be the source's too. Labelled
+  with its source. Otherwise shown as printed, with the reason, and never
+  sent to a model. Nothing is fetched. (No sunnah.com dump import exists yet;
+  it would be one more source in `hadithVowelSource`.)
+- **Prose and poetry**: Reading mode's machine vowelling, one
+  `requestTashkil` per press for all the card's prose, with the verses and
+  ḥadīth the reader knows of in the card's blocks cut out first
+  (`blockScriptureRanges`, the same ranges Reading mode cuts, clipped to the
+  selection and found in each segment). Each segment is checked on its own
+  (`checkTashkil`) and kept or refused on its own. Not before the book's
+  entities have loaded, not without a Gemini key, not offline; counted in the
+  session line. A refused segment is not asked again until a reload.
+
+**Keep as card** lays the quick row's accepted machine vowelling on the new
+card's prose segments (`vowelsFromQuick`, the same letter-for-letter
+transfer), so the card shows it with no request.
+
+**In a shared chapter** the visitor sees the stored vowelling and no button.
+
+**Show vowelling (harakāt)** (`AppSettings.showVowelling`, Settings →
+Reading, on by default, not experimental): off, cards and Reading mode show
+the plain text, the Vowels button is gone and nothing is asked for; nothing
+stored is touched, and it all comes back when it is on.
 
 ## Selection actions
 
@@ -1713,11 +1918,103 @@ screenshots into `.verify/library/`)
 and by check D (the two stores through both upgrade branches, every backup and
 transfer path, and the share adapter).
 
+## Importing a book
+
+### The crawl: download and parse apart, four pages a second at most
+
+A Shamela book is crawled page by page (`ingest/crawler.ts`). Until December
+2026 that was one request at a time with a fixed 300–500 ms pause after each,
+and four IndexedDB transactions a page: about one page a second, so an hour for
+the 3,784 pages of 9260. Measured on the owner's PC through the dev proxy, the
+129 pages of 11244 took **207 s** that way and take **38 s** now, with the same
+page rows (volume, printed page, stored HTML), the same 594 blocks (id, type,
+text, ḥadīth number, contents node, spans and anchor compared) and the same
+156 entities.
+
+- **Two stages, run together.** Stage 1 downloads through the `HttpClient`
+  and hands each page's raw HTML on; stage 2 parses it into the page row and
+  its blocks (`parseDownloadedPage`, no network, no storage) while the next
+  pages are on the wire. They are apart because the Android build will move
+  the download into a native background service that runs with the app
+  closed; only stage 1 changes then.
+- **The pace** (`ingest/rateLimiter.ts`, the owner's numbers): at most three
+  requests in flight and four a second. A 429, a 5xx or a timeout (30 s)
+  halves the rate at once, once per episode; a Retry-After holds every new
+  request until it has passed (five minutes at most); the rate climbs back
+  half a page a second per fifty clean pages. Retry-After reaches the page
+  only because the proxy's `/shamela` route exposes it (`proxy/worker.js`;
+  deploy it before the tag that ships this). Shamela is a free scholarly
+  library: the crawl must not hammer it, and it listens when it is told.
+- **Writes in batches**: blocks, then pages, then the crawl state and the book
+  row, every twenty pages or five seconds, and always at a pause, at the end,
+  and when something fails. The stored pages are still the progress record, so
+  a reload loses at most one batch, fetched again on resume. A pause lets the
+  requests already out finish and writes them, so resuming fetches no page
+  twice (check V, "Crawl: two stages…").
+- **One crawl at a time**, claimed before the first await (FOUND_ISSUES 143);
+  `start` returns `'busy'` when another book is crawling, and a catalog batch
+  waits for the crawler instead of reporting the book done (142).
+- **The screen is kept on** during a crawl (`platform/device/wakeLock.ts`): the lock
+  is asked for when a crawl starts, given back at a pause, the end or a
+  failure, and asked for again whenever the page becomes visible, since the
+  browser drops it whenever the app is hidden. The import screen says the app
+  must stay open: a crawl runs only in the page.
+
+### Fast import from turath.io, for a book not in the library yet
+
+turath.io serves each book as one JSON file (`files.turath.io/books-v3/<id>.json`,
+6.8 MB for 9260), with Shamela's own book and page ids, and the file host is open
+to any origin, so the app fetches it directly — no Worker route. When Add book
+finds that turath has the book (a HEAD request), **Fast import from turath.io**
+is the default button and the Shamela crawl the second; measured on the owner's
+PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
+
+- **One text per book.** `Block.text` is turath's exactly: its honorific
+  ligatures (﵀ ﷺ …), «…» for ((…)), its tanwīn order. So a turath book's
+  selections and translation cache keys differ from a Shamela copy's, and the
+  fast import is **refused, with the reason, for a book already in the
+  library**: its cards and marks are anchored to its Shamela text. The book
+  records where its text came from (`Book.source`, shown on its Library card;
+  absent on older books, which are Shamela's), and Resume continues a turath
+  book from turath, never by crawling its gaps from Shamela. A whole-tablet or
+  per-book transfer carries the field with the book row.
+- **The ligatures are written out only where text is shown and searched.** In
+  the reader each sign stays in the page, drawn at no size, and its words are
+  CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
+  `BlockText.tsx`), so the text content still equals `Block.text` character for
+  character and selection offsets are untouched; Android's fonts lack most of
+  these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
+  with them expanded (`blockSearchText`), contents titles are expanded at
+  import, and search snippets expand them.
+- **Conversion** (`ingest/turathBook.ts`): keys decoded (single diacritics
+  U+064B–U+065F standing for turath's field names), headings → contents, each
+  line → a paragraph, a title `<span>` covering a line → a heading, verses in
+  ﴿﴾, or in parentheses followed by a sūra citation or densely vowelled (the
+  Shamela parser's test, applied here to every parenthesis) → verse runs, «…» → quoted
+  speech, and the lines after the `_________` rule → `footnote` blocks (a new
+  block type, small and ruled off under the text). Structure detection reads
+  the ligature forms of «رضي الله عنه» and the ṣalāh, as does the narrator
+  finder. Block ids, order and contents nodes are formed exactly as the crawl
+  forms them.
+- **Nothing is written until the whole file is converted.** When turath has no
+  file, cannot be reached, or sends something unreadable, the book is crawled
+  from Shamela instead and the panel says why.
+- **What it loses against the crawl**, measured over all of 9260
+  (`local-data/results/turath-import.md`, `npm run measure:turath-import`):
+  Shamela's bold lead-ins and paragraph anchors, and about 1% of block types
+  (98.8% agree); the same pages, contents and text otherwise, and nearly the
+  same verses and ḥadīth found.
+- **Both tablets on this version before moving a turath book.** No index
+  reads `Book.source` and `footnote` is a value, so neither needed a schema
+  change — and so the whole-tablet transfer's same-schema guard does not stop
+  an older app from taking a turath book, whose footnote blocks it cannot lay
+  out.
+
 ## The book catalog
 
 First run offers a **Suggested library**: a short list of recommended works with
 their Shamela IDs already looked up, grouped by purpose — *Texts to study*,
-*Dictionaries*, *Reference for Explain*. Recommended entries are pre-selected,
+*Dictionaries*, *Reference for Sources*. Recommended entries are pre-selected,
 everything is optional, it is skippable, and it is reachable afterwards from
 Settings → Add from catalog.
 
@@ -1839,10 +2136,11 @@ Hence two supported deployments, and `WebHttpClient` picks between them:
 
 `proxy/worker.js` is the deployed half — a Cloudflare Worker doing exactly what
 Vite's proxy does, with the same path prefixes so one client table serves both.
-Deploy it and set the `PROXY_URL` repository variable and importing works on the
-tablet; see [proxy/README.md](proxy/README.md). It forwards GET only, to an
+Deploy it (`npm run proxy:deploy`; a staging copy with `npm run proxy:stage`,
+which `npm run stage` builds against) and set the `PROXY_URL` repository
+variable, and importing works on the tablet; see [proxy/README.md](proxy/README.md). It forwards GET only, to an
 allowlist of hosts, and never logs — with one exception: `/shamela-mcp`, for
-Explain (see "Explain"), forwards POST and nothing else to
+Sources (see "Sources and Explain"), forwards POST and nothing else to
 `mcp.shamela.ws`, a JSON-RPC body of at most 64 KB, three MCP headers, and
 never the page's `Origin`, which that server refuses outright. In development
 the Vite proxy does the same, and lists `/shamela-mcp` before `/shamela`
@@ -1885,8 +2183,9 @@ verification reads those files and stays a local gate. Run it before pushing.
 ## What is deliberately not built
 
 Per the spec's non-goals: highlights, notes, PDF, OCR, external scholarly lookup
-beyond the per-card "dig deeper" toggle, multi-user support, document export, and
-full-book batch translation.
+beyond a profile's external lookup and Sources and Explain, multi-user support,
+document export, and full-book batch translation. (This named the per-card "dig
+deeper" toggle until fix batch 4; Explain replaced it: FOUND_ISSUES 56.)
 
 `TranslationCard` extends a shared `CardBase` carrying the anchor fields, and the
 card panel sorts and renders against those rather than against translation

@@ -74,6 +74,7 @@ const LABELS: Record<BlockType, string> = {
   sharh: 'commentary',
   poetry: 'poetry',
   body: 'prose',
+  footnote: 'an editor’s footnote',
 };
 
 export interface GlossRequest {

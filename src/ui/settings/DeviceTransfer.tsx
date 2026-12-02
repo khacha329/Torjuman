@@ -79,9 +79,9 @@ export function DeviceTransfer() {
     // only once `sendViaRelay` reported its first piece, after the code's id
     // and key are derived, and a second tap in that gap started a second
     // upload under another code (FOUND_ISSUES 79). So the buttons show busy
-    // from the tap, as the work backup's copy of this route does (that copy has
-    // no ref; FOUND_ISSUES 144), and a ref
-    // refuses a second tap that comes before that render does.
+    // from the tap, as the work backup's copy of this route does, and a ref
+    // refuses a second tap that comes before that render does (the work
+    // backup's copy has one too since FOUND_ISSUES 144).
     if (!file || relaying.current) return;
     relaying.current = true;
     setStatus(null);

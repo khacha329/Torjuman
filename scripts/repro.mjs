@@ -50,7 +50,7 @@
 //      under local-data/results/<time>/ (or the folder --out names), and
 //      prints pass or fail per case.
 //
-// Paid calls. Translate, Meaning and Explain call a provider. Every request to
+// Paid calls. Translate, Meaning and Explain (on a Sources card) call a provider. Every request to
 // a provider's host is counted as it leaves the browser, and the one past the
 // cap (PAID_CAP: 30, or --cap) is refused there, whatever the case that sent
 // it: one Translate can be several requests (a retry, a research turn, a
@@ -142,7 +142,7 @@ import { basename, join } from 'node:path';
 import { chromium } from 'playwright';
 import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
-  redactor, roleFit, secretStorageNames, sharedFolder, startVite,
+  asSent, redactor, roleFit, secretStorageNames, sharedFolder, startVite,
 } from './repro-lib.mjs';
 
 const args = process.argv.slice(2);
@@ -298,8 +298,11 @@ context.on('response', (response) => {
     response: null,
   };
   capture.push(exchange);
+  // Stored as the model sent it: Playwright reads Gemini's charset-less
+  // event stream as windows-1252, so the text is turned back (`asSent`), and
+  // `decoded` tells a reader not to do it again (FOUND_ISSUES 134).
   exchange.done = response.text().then(
-    (text) => { exchange.response = text; exchange.ms = Date.now() - exchange.startedAt; },
+    (text) => { exchange.response = asSent(text); exchange.decoded = true; exchange.ms = Date.now() - exchange.startedAt; },
     (error) => { exchange.response = `(the body could not be read: ${error.message})`; },
   );
 });
@@ -862,7 +865,7 @@ function judge(expected, result) {
       `the root shown is not ${expected.root}`);
   }
   if (expected.cites) {
-    const cited = (result.explanation?.localSources ?? []).map((source) => fold(source.bookTitle));
+    const cited = (result.explanation?.quotes ?? result.explanation?.localSources ?? []).map((source) => fold(source.ref?.bookTitle ?? source.bookTitle));
     for (const title of [expected.cites].flat()) need(cited.some((name) => name.includes(fold(title))), `it does not cite ${title}`);
   }
   if (expected.wholeSelection && result.selectedText !== undefined) {
@@ -955,7 +958,18 @@ function usageOf(exchange) {
         usage.cacheWriteTokens = message.usage?.cache_creation_input_tokens ?? usage.cacheWriteTokens;
         usage.outputTokens = message.usage?.output_tokens ?? usage.outputTokens;
       }
-      if (event.type === 'message_delta') usage.outputTokens = event.usage?.output_tokens ?? usage.outputTokens;
+      // message_delta's counts are the request's final ones, and win where it
+      // has them. On a reply that used the server's web search its input count
+      // is far larger than message_start's, because the search results the
+      // model read are input too (FOUND_ISSUES 131: 8,283 at the start and
+      // 49,572 to 101,261 at the end in the explain-again runs). The app's card
+      // prices the same final counts (the SDK's finalMessage, addUsage).
+      if (event.type === 'message_delta') {
+        usage.inputTokens = event.usage?.input_tokens ?? usage.inputTokens;
+        usage.cacheReadTokens = event.usage?.cache_read_input_tokens ?? usage.cacheReadTokens;
+        usage.cacheWriteTokens = event.usage?.cache_creation_input_tokens ?? usage.cacheWriteTokens;
+        usage.outputTokens = event.usage?.output_tokens ?? usage.outputTokens;
+      }
     }
     return { model, usage, costUsd: model ? models.costOf(model, usage) : null };
   }
@@ -1152,10 +1166,25 @@ async function runCase(entry) {
         result.notice = made.notice ?? null;
         if (range.card && result.card) result.comparison = compareCards(range.card, result.card);
       } else if (entry.kind === 'explain') {
+        // Since 2026-12-02: the rail's Sources makes a card, its Search runs
+        // the free search, and the card's Explain is the one paid request.
         const had = new Set((await rowsOf('explanationCards')).map((row) => row.id));
-        await railButton('Explain').click();
-        result.explanation = await waitFor('the explanation', async () =>
-          (await rowsOf('explanationCards')).find((row) => !had.has(row.id) && row.status !== 'loading') ?? null, 10 * 60_000, 1500);
+        await railButton('Sources').click();
+        const box = page.getByLabel(/Search for \(one phrase per line/);
+        await box.waitFor({ timeout: 20_000 });
+        await page.locator('[data-card-id]').filter({ has: box }).getByRole('button', { name: 'Search', exact: true }).click();
+        const searched = await waitFor('the search', async () =>
+          (await rowsOf('explanationCards')).find((row) => !had.has(row.id) && row.kind === 'sources' && row.status !== 'loading' && row.status !== 'draft') ?? null, 5 * 60_000, 1500);
+        if (searched.quotes?.length > 0) {
+          await page.locator(`[data-card-id="${searched.id}"]`).getByRole('button', { name: /^Explain/ }).click();
+          result.explanation = await waitFor('the explanation', async () => {
+            const row = (await rowsOf('explanationCards')).find((candidate) => candidate.id === searched.id);
+            const latest = row?.explanations?.at(-1);
+            return latest && latest.status !== 'loading' ? row : null;
+          }, 10 * 60_000, 1500);
+        } else {
+          result.explanation = searched;
+        }
       } else if (entry.kind === 'meaning') {
         await railButton('Meaning').click();
         result.sheet = await settledSheet(120_000);

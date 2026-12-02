@@ -28,8 +28,8 @@
 // al-Ikhlāṣ 112:1–2 copied from the committed public/quran/uthmani.json, so
 // that verse detection has something to find.
 //
-// Not type-checked by `tsc -b` (scripts/ is outside both tsconfig projects),
-// like verify-requests.ts; Vite strips the types. Rows are written loosely as
+// Type-checked by `tsc -b` through tsconfig.scripts.json, like every
+// scripts/*.ts (FOUND_ISSUES 88); Vite strips the types. Rows are written loosely as
 // `Row` and handed to the adapter `as never`: the adapter stores whatever it is
 // given, and a row shaped exactly like the domain type would add nothing the
 // check can see.
@@ -40,6 +40,7 @@ import { exportDevice, inspectDeviceFile, restoreDevice } from '../src/library/d
 import { ShareStorageAdapter } from '../src/share/ShareStorageAdapter';
 import { commitHadithJsonImport } from '../src/retrieval/hadithJsonImport';
 import { hadithJsonCollection } from '../src/retrieval/hadithJson';
+import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import { letterFold, normalize } from '../src/lib/arabic';
 import { BOOK_STORES } from '../src/platform/storage/idbSchema';
 
@@ -148,6 +149,20 @@ function card(id: string, bookId: string, cacheKey: string, createdAt = T0): Row
   };
 }
 
+/**
+ * A Reading mode quick translation (version 14): a translation card's row,
+ * anchored on a whole block as a paragraph tap anchors it, in its own store.
+ * `extra` adds a vowelling, or makes the row failed or partial.
+ */
+function quick(id: string, bookId: string, cacheKey: string, createdAt = T0, extra: Row = {}): Row {
+  return {
+    ...card(id, bookId, cacheKey, createdAt),
+    startBlockId: `${bookId}:p1:1`, endBlockId: `${bookId}:p1:1`, endOffset: 12,
+    sourceText: 'نص فقرة كاملة', model: 'synthetic-quick-model',
+    ...extra,
+  };
+}
+
 function mark(id: string, bookId: string, startBlockId = `${bookId}:p1:0`): Row {
   return {
     id, bookId, startBlockId, startOffset: 0, endBlockId: startBlockId, endOffset: 4,
@@ -212,7 +227,7 @@ const SETTINGS: Row = {
 };
 
 /**
- * One or two rows in each of the 27 stores — every store the whole-tablet
+ * One or two rows in each of the 28 stores — every store the whole-tablet
  * transfer moves, the backup reads, or an upgrade must keep. Keys are chosen
  * so key order differs from insertion order in the stores whose order a
  * method sorts.
@@ -295,6 +310,14 @@ export function syntheticRows(): Rows {
     hadithConfirmations: [
       confirmation(B, `${B}:p1:0`, 'ترجمه رجل', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 412),
       confirmation(A, `${A}:p1:1`, 'الطهاره شرط الصلاه', 'Riyāḍ aṣ-Ṣāliḥīn 580'),
+    ],
+    // Version 14. A quick translation in each book; A's carries an accepted
+    // machine vowelling, the field a card never has.
+    quickTranslations: [
+      quick('quick-a1', A, 'quick-cache-a1', T0, {
+        vowelling: { text: 'الطَّهَارَةُ شَرْطُ الصَّلَاةِ', model: 'synthetic-vowelling-model', createdAt: T0 + 3 },
+      }),
+      quick('quick-b1', B, 'quick-cache-b1'),
     ],
   };
 }
@@ -427,7 +450,7 @@ const ALL_STORES = Object.keys(syntheticRows());
 /** The stores a work backup carries (exportWork's fields, settings included). */
 const WORK_STORES = ['cards', 'explanationCards', 'sharhCards', 'marks', 'glossary', 'profiles', 'positions',
   'wordGlosses', 'quranVerses', 'hadiths', 'shareRecords', 'qulCompilations', 'bookPlacements', 'libraryFolders',
-  'hadithConfirmations', 'settings'];
+  'hadithConfirmations', 'quickTranslations', 'settings'];
 
 const phases: Record<string, Phase> = {
   // -------------------------------------------------- schema and upgrades
@@ -476,6 +499,7 @@ const phases: Record<string, Phase> = {
       ['putTocNodes', 'putTocNodes', () => s.putTocNodes(rows.tocNodes as never)],
       ['listTocNodes', 'listTocNodes', () => s.listTocNodes(A)],
       ['putPage', 'putPage', () => s.putPage(r('pages'))],
+      ['putPages', 'putPages', () => s.putPages([r('pages')])],
       ['getPage', 'getPage', () => s.getPage(A, 1)],
       ['listFetchedPageIndices', 'listFetchedPageIndices', () => s.listFetchedPageIndices(A)],
       ['listPageMeta', 'listPageMeta', () => s.listPageMeta(A)],
@@ -566,6 +590,10 @@ const phases: Record<string, Phase> = {
       ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['listHadithConfirmations', 'listHadithConfirmations', () => s.listHadithConfirmations()],
       ['rewriteHadithConfirmations', 'rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([])],
+      ['putQuickTranslation', 'putQuickTranslation', () => s.putQuickTranslation(r('quickTranslations'))],
+      ['listQuickTranslations', 'listQuickTranslations', () => s.listQuickTranslations(A)],
+      ['getQuickTranslationByCacheKey', 'getQuickTranslationByCacheKey', () => s.getQuickTranslationByCacheKey('quick-cache-a1')],
+      ['deleteQuickTranslation', 'deleteQuickTranslation', () => s.deleteQuickTranslation('quick-a1')],
       ['exportWork', 'exportWork', () => s.exportWork()],
       ['importWork', 'importWork', () => s.importWork({ cards: [] } as never)],
       ['schemaVersion', 'schemaVersion', () => s.schemaVersion],
@@ -634,6 +662,18 @@ const phases: Record<string, Phase> = {
     await record.step('listPageMeta A', () => s.listPageMeta(A));
     await record.step('countPages A', () => s.countPages(A));
     await record.step('countPages B', () => s.countPages(B));
+    // The crawl's batch write (ingest/crawler.ts), after the reads above so
+    // their record stands: an empty batch, then two new pages and one already
+    // stored, rewritten, in one call, and the reads that show it.
+    await record.step('putPages([])', () => s.putPages([]));
+    await record.step('putPages A p4, p5 and p1 again', () => s.putPages([
+      page(A, 4, { volume: 2, printPage: 6 }),
+      page(A, 5, { volume: 2, printPage: 7 }),
+      page(A, 1, { volume: 1, printPage: 10 }),
+    ] as never));
+    await record.step('listFetchedPageIndices A after putPages', () => s.listFetchedPageIndices(A));
+    await record.step('listPageMeta A after putPages', () => s.listPageMeta(A));
+    await record.step('countPages A after putPages', () => s.countPages(A));
     return record.result();
   },
 
@@ -975,7 +1015,7 @@ const phases: Record<string, Phase> = {
     await record.step('listHadithConfirmations (every book, key order)', () => s.listHadithConfirmations());
     const bRow = confirmation(B, `${B}:p1:0`, quote, 'Ṣaḥīḥ al-Bukhārī 1');
     const bPosition = confirmation(B, `${B}:p2:0`, 'قل هو الله احد', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 2899);
-    const goneA = { ...confirmation(A, `${A}:p1:1`, quote, 'Ṣaḥīḥ Muslim 1907'), confirmedAt: T0 + 5 };
+    const goneA: Row = { ...(confirmation(A, `${A}:p1:1`, quote, 'Ṣaḥīḥ Muslim 1907') as Row), confirmedAt: T0 + 5 };
     await record.step('rewriteHadithConfirmations: one renamed with its urn, one stale, one of a deleted book', () =>
       s.rewriteHadithConfirmations([
         { key: bRow.key as string, expected: bRow as never, next: { ...bRow, name: 'Ṣaḥīḥ al-Bukhārī 1', urn: 501 } as never },
@@ -985,6 +1025,68 @@ const phases: Record<string, Phase> = {
     await record.step('rewriteHadithConfirmations: a drop', () =>
       s.rewriteHadithConfirmations([{ key: bPosition.key as string, expected: bPosition as never, next: null }]));
     await record.step('listHadithConfirmations after the rewrites', () => s.listHadithConfirmations());
+    return record.result();
+  },
+
+  /**
+   * Reading mode's quick translations (version 14): rows put and read by book
+   * through the index; the cache lookup under the same rule as cards' — a
+   * failed row and a partial one under the key are never served, and of two
+   * finished rows the newer is, whatever their id order; a key held only by a
+   * card is a miss here, and a quick row is never served as a card (the two
+   * stores are apart); a delete, a missing id's delete resolving, and the rows
+   * `deleteBook` takes with its book, the other book's kept.
+   */
+  async 'family-quick-translations'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    await record.step('listQuickTranslations A (empty)', () => s.listQuickTranslations(A));
+    await record.step('putQuickTranslation a1 (with a vowelling)', () =>
+      s.putQuickTranslation(syntheticRows().quickTranslations[0] as never));
+    await record.step('putQuickTranslation a2', () => s.putQuickTranslation(quick('quick-a2', A, 'quick-cache-a2') as never));
+    await record.step('putQuickTranslation b1', () => s.putQuickTranslation(quick('quick-b1', B, 'quick-cache-b1') as never));
+    await record.step('listQuickTranslations A (key order)', () => s.listQuickTranslations(A));
+    await record.step('getQuickTranslationByCacheKey quick-cache-a1 (the vowelling kept)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-a1'));
+    await record.step('getQuickTranslationByCacheKey missing', () => s.getQuickTranslationByCacheKey('nope'));
+    // Under one key: a failed row and a partial one, each newer than the
+    // finished rows, neither served; two finished rows, the older with the
+    // lower id, which the index gives back first and which once won
+    // (FOUND_ISSUES 65), the newer served.
+    await record.step('putQuickTranslation four rows under quick-cache-x', async () => {
+      await s.putQuickTranslation(quick('quick-x1', A, 'quick-cache-x', T0 + 1) as never);
+      await s.putQuickTranslation(quick('quick-x2', A, 'quick-cache-x', T0 + 9) as never);
+      await s.putQuickTranslation(quick('quick-x3', A, 'quick-cache-x', T0 + 20, {
+        status: 'error', error: 'Synthetic failure.', errorKind: 'network', segments: [],
+      }) as never);
+      await s.putQuickTranslation(quick('quick-x4', A, 'quick-cache-x', T0 + 30, {
+        partial: { message: 'Synthetic: the reply stopped.', untranslatedFrom: 6 },
+      }) as never);
+    });
+    await record.step('getQuickTranslationByCacheKey quick-cache-x (the newer finished)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-x'));
+    await record.step('putQuickTranslation y1 (failed only)', () => s.putQuickTranslation(quick('quick-y1', A, 'quick-cache-y', T0, {
+      status: 'error', error: 'Synthetic failure.', errorKind: 'network', segments: [],
+    }) as never));
+    await record.step('getQuickTranslationByCacheKey quick-cache-y (a failed row is no hit)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-y'));
+    // The two stores are apart, both ways.
+    await record.step('putCard card-shared (cache-shared)', () => s.putCard(card('card-shared', A, 'cache-shared') as never));
+    await record.step('getQuickTranslationByCacheKey cache-shared (a card is not a quick row)', () =>
+      s.getQuickTranslationByCacheKey('cache-shared'));
+    await record.step('getCardByCacheKey quick-cache-a2 (a quick row is not a card)', () => s.getCardByCacheKey('quick-cache-a2'));
+    await record.step('listCards A (no quick row among them)', () => s.listCards(A));
+    await record.step('deleteQuickTranslation x2', () => s.deleteQuickTranslation('quick-x2'));
+    await record.step('getQuickTranslationByCacheKey quick-cache-x (the older finished, now the only one)', () =>
+      s.getQuickTranslationByCacheKey('quick-cache-x'));
+    await record.step('deleteQuickTranslation missing', () => s.deleteQuickTranslation('nope'));
+    await record.step('listQuickTranslations A', () => s.listQuickTranslations(A));
+    await record.step('listQuickTranslations missing book', () => s.listQuickTranslations('shamela-999999'));
+    // Per book, as cards are: deleting the book takes its rows.
+    await pageHelpers().put({ books: [book(A, 990001, 'كتاب المثال')] });
+    await record.step('deleteBook A', () => s.deleteBook(A));
+    await record.step('listQuickTranslations A after deleteBook', () => s.listQuickTranslations(A));
+    await record.step('listQuickTranslations B after deleteBook A', () => s.listQuickTranslations(B));
     return record.result();
   },
 
@@ -1121,6 +1223,8 @@ const phases: Record<string, Phase> = {
     }
     // A backup written before version 13 has no ḥadīth confirmations.
     if (input.dropHadithConfirmations) delete bundle.hadithConfirmations;
+    // A backup written before version 14 has no quick translations.
+    if (input.dropQuickTranslations) delete bundle.quickTranslations;
     if (input.extraReferencedBook) {
       (bundle.referencedBooks as unknown[]).push({ shamelaId: 990999, bookId: 'shamela-990999', title: 'كتاب غائب' });
     }
@@ -1191,6 +1295,9 @@ const phases: Record<string, Phase> = {
         bookPlacements: [{ shamelaId: 990001, pinned: true, position: 0, folderId: null, updatedAt: T0 }],
         // A confirmed ḥadīth on its text (version 13): work, kept as cards are.
         hadithConfirmations: [confirmation(A, `${A}:p1:0`, 'قل هو الله احد', 'Riyāḍ aṣ-Ṣāliḥīn 1')],
+        // A quick translation of one of its paragraphs (version 14): work,
+        // kept as cards are.
+        quickTranslations: [quick('quick-kept', A, 'quick-cache-kept')],
       });
       await record.snapshot('with the book');
       await run('importBookFile A, onConflict false', fileFrom(files[A].base64, `a.hashiya.gz`), false);
@@ -1352,7 +1459,7 @@ const phases: Record<string, Phase> = {
     const oldText = new Map(rows.map((row) => [row.key, text(row.position as number)]));
     record.extra.carriedTextsAgree = (carried ?? [])
       .filter((row) => row.urn !== undefined)
-      .every((row) => dump1.find((value) => value.urn === row.urn)?.arabic === oldText.get(row.key as string));
+      .every((row) => dump1.find((value) => (value as Row).urn === row.urn)?.arabic === oldText.get(row.key as string));
 
     await record.step('putHadithConfirmation an old card’s row (a hadith-json position, no urn)', () =>
       s.putHadithConfirmation(confirmation(A, `${A}:p2:0`, 'نص سادس', `a ḥadīth of ${tirmidhi}`, 3) as never));
@@ -1391,7 +1498,11 @@ const phases: Record<string, Phase> = {
       tocNodes: [], cards: [], explanations: [], sharh: [], marks: [], entities: [],
       resolved: { narrators: [], hadiths: [] },
     };
-    const s = new ShareStorageAdapter(bundle as never, own);
+    // Held as the app holds it, a StorageAdapter: the class's own signatures
+    // drop the arguments it ignores, and these calls pass them as the app does.
+    // The four bulk calls at the end pass none, so they go through the class.
+    const share = new ShareStorageAdapter(bundle as never, own);
+    const s: StorageAdapter = share;
     await record.snapshot('before');
     const r = (name: keyof typeof rows, i = 0) => rows[name][i] as never;
     const ignored: [string, () => unknown][] = [
@@ -1399,6 +1510,7 @@ const phases: Record<string, Phase> = {
       ['deleteStagedImports', () => s.deleteStagedImports()],
       ['adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', () => s.putTocNodes(rows.tocNodes as never)], ['putPage', () => s.putPage(r('pages'))],
+      ['putPages', () => s.putPages([r('pages')])],
       ['putBlocks', () => s.putBlocks(rows.blocks as never)], ['deleteBlocksForPage', () => s.deleteBlocksForPage(`${A}:p1`)],
       ['putEntities', () => s.putEntities(rows.entities as never)], ['clearEntities', () => s.clearEntities(A)],
       ['putMarks', () => s.putMarks([mark('mark-share', A)] as never)], ['deleteMarks', () => s.deleteMarks(['mark-a1'])],
@@ -1429,6 +1541,8 @@ const phases: Record<string, Phase> = {
       ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
       ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
       ['rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([{ key: `${A}|${A}:p1:1|الطهاره شرط الصلاه`, expected: r('hadithConfirmations'), next: null }] as never)],
+      ['putQuickTranslation', () => s.putQuickTranslation(quick('quick-share', 'shamela-990005', 'quick-cache-share') as never)],
+      ['deleteQuickTranslation', () => s.deleteQuickTranslation('quick-a1')],
       ['putReadingPosition', () => s.putReadingPosition({ bookId: 'shamela-990005', blockOrder: 0, updatedAt: 1 } as never)],
       ['putCrawlState', () => s.putCrawlState({ bookId: 'shamela-990005', status: 'idle', nextPage: 1, failedPages: [], updatedAt: 1 } as never)],
     ];
@@ -1470,15 +1584,19 @@ const phases: Record<string, Phase> = {
       ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
       ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
       ['bundle: listHadithConfirmations (none; the visitor has one)', () => s.listHadithConfirmations()],
+      ['bundle: listQuickTranslations shared book (none)', () => s.listQuickTranslations('shamela-990005')],
+      ['bundle: listQuickTranslations A (none; the visitor has one)', () => s.listQuickTranslations(A)],
+      ['bundle: getQuickTranslationByCacheKey (always a miss; the visitor has the row)', () =>
+        s.getQuickTranslationByCacheKey('quick-cache-a1')],
     ];
     for (const [label, call] of reads) await record.step(label, call);
     await record.step('schemaVersion (delegated)', () => s.schemaVersion);
     await record.step('exportWork', () => s.exportWork());
-    await record.step('importWork', () => s.importWork());
+    await record.step('importWork', () => share.importWork());
     await record.step('listStoreNames', () => s.listStoreNames());
-    await record.step('countStoreRows', () => s.countStoreRows());
-    await record.step('readStoreRows', () => s.readStoreRows());
-    await record.step('putStoreRows', () => s.putStoreRows());
+    await record.step('countStoreRows', () => share.countStoreRows());
+    await record.step('readStoreRows', () => share.readStoreRows());
+    await record.step('putStoreRows', () => share.putStoreRows());
     await record.step('clearAllStores', () => s.clearAllStores());
     return record.result();
   },

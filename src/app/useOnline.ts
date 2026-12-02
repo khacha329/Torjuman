@@ -20,7 +20,7 @@ import { useSyncExternalStore } from 'react';
 // What clears an assumption of offline: a cloud translation that gets any
 // response, the browser's own `online` event, or a reload (the assumption is
 // this module's state, never stored). Until one of them, whatever reads the
-// signal shows its offline state — Explain local-only, Meaning hidden, the
+// signal shows its offline state — Sources local-only, Meaning hidden, the
 // catalog's Import and the on-device model's download disabled — and those
 // screens offer no way back of their own: a cloud Translate in the reader is it.
 //

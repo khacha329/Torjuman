@@ -56,6 +56,26 @@ export function letterFold(input: string): string {
     .trim();
 }
 
+/**
+ * The letters of a text as a person would type them into a search box:
+ * harakāt and tatwīl removed, waṣla written as alif, and everything that is
+ * not an Arabic letter (punctuation, brackets, digits, honorific ligatures)
+ * turned to a space. Unlike `letterFold` it does not fold hamza, alif maqṣūra
+ * or tāʾ marbūṭa: the result is shown in an editable box and sent to the
+ * sources as written, and each source folds by its own rules (turath.io
+ * stems; Shamela matched توكل against تؤكل in the source spike). The
+ * honorific ligatures are expanded first, so ﷺ becomes its words.
+ */
+export function searchLetters(input: string): string {
+  return expandHonorifics(input)
+    .replace(DIACRITICS, '')
+    .replace(TATWEEL, '')
+    .replace(/ٱ/g, 'ا')
+    .replace(/[^ء-ي\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function normalize(input: string): string {
   return input
     .replace(DIACRITICS, '')
@@ -140,9 +160,20 @@ const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
 const DECOMPOSED_SEAT =
   /[\u064A\u0648\u0649][\u064B-\u0653\u0656-\u065F\u0670\u06D6-\u06ED]*\u0654/g;
 
+/**
+ * The right-to-left mark, deleted on both sides. 820 āyāt of the bundled
+ * muṣḥaf end with an invisible U+200F after an open tanwīn; book text never
+ * has one. Kept by the fold, it stood in the corpus between those āyāt and
+ * the next, so a quotation running across such an āyah's end stopped at it
+ * and was found, if at all, as two runs that must each reach four words
+ * (FOUND_ISSUES 140): «ولهم عذاب عظيم ومن الناس …» across 2:7–2:8 lost its
+ * first three words.
+ */
+const RTL_MARK = /\u200F/g;
+
 export function quranFold(input: string): string {
   let folded = normalize(
-    input.replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
+    input.replace(RTL_MARK, '').replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
   )
     // Alef and the standalone hamza carry no information that survives the
     // difference between the two orthographies, so both go. ءَامَنُوا in the
@@ -243,6 +274,133 @@ export function vocalisation(text: string): number {
   return (text.match(/[\u064B-\u0652]/g)?.length ?? 0) / letters;
 }
 
+/**
+ * The harakāt, and only them: tanwīn (U+064B–U+064D), fatḥa, ḍamma, kasra
+ * (U+064E–U+0650), shadda (U+0651), sukūn (U+0652), and the dagger alif
+ * (U+0670), which vowelled print writes in هٰذا and ذٰلك. What Reading mode's
+ * machine vowelling may add. Narrower than DIACRITICS on purpose (the step 8
+ * review): that class also holds the honorific signs (ؑ ؓ), the Qurʾānic
+ * pause marks and ۞ ۩, the small wāw and yāʾ, and the combining hamza and
+ * madda, and a vowelling that adds any of those has written something.
+ */
+const HARAKAT = /[\u064B-\u0652\u0670]/g;
+/** One haraka (no `g` flag), for testing a single character. */
+const HARAKA = /[\u064B-\u0652\u0670]/;
+/** The short vowels and sukūn: a letter carries one of them at most. */
+const VOWEL = /[\u064B-\u0650\u0652]/;
+
+/**
+ * A text's letters with its harakāt taken away, for Reading mode's machine
+ * vowelling check (translation/tashkil.ts): Unicode NFC first, so a hamza or
+ * madda written as a combining mark becomes the letter it composes (ا +
+ * U+0654 is أ; where nothing composes, as on ى, the mark stays and counts as
+ * a letter); then HARAKAT removed, and only those; then each run of
+ * whitespace made one space. Nothing else is folded — unlike `normalize`,
+ * tatweel, hamza seats, alif forms, alif maqṣūra and tāʾ marbūṭa stay as
+ * written, and every mark that is not a haraka is compared as a letter,
+ * because a vowelling that changes or adds any of them has changed the text,
+ * not vowelled it.
+ */
+export function withoutHarakat(text: string): string {
+  return text.normalize('NFC').replace(HARAKAT, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * A text as its letters, each with the harakāt written on it: NFC, whitespace
+ * runs as one space, each character that is not a haraka a unit and the
+ * harakāt after it its marks (a haraka with no letter before it is dropped, as
+ * `withoutHarakat` drops it, so the two count the same letters). What machine
+ * vowelling's second check compares: the marks the paragraph already has.
+ */
+export function harakatByLetter(text: string): { letter: string; marks: string }[] {
+  const units: { letter: string; marks: string }[] = [];
+  for (const char of text.normalize('NFC').replace(/\s+/g, ' ').trim()) {
+    const last = units[units.length - 1];
+    if (HARAKA.test(char)) {
+      if (last) last.marks += char;
+    } else {
+      units.push({ letter: char, marks: '' });
+    }
+  }
+  return units;
+}
+
+/** How many short vowels or sukūns a letter's marks hold: more than one is two readings at once. */
+export function vowelsIn(marks: string): number {
+  return [...marks].filter((mark) => VOWEL.test(mark)).length;
+}
+
+/**
+ * An Arabic letter, for comparing two copies of a text letter by letter: the
+ * hamza and the letters (U+0621–U+063A, U+0641–U+064A) and the extended
+ * letters (U+0671–U+06D3, ٱ among them). Not tatweel, not a digit, a space or
+ * punctuation, and not a mark: two copies of a ḥadīth punctuate and space it
+ * differently, and that is not a difference in its words.
+ */
+const ARABIC_LETTER = /[ء-غف-يٱ-ۓ]/;
+
+/** A text cut into units: a character and the harakāt written after it. */
+function harakatUnits(text: string): { char: string; marks: string }[] {
+  const units: { char: string; marks: string }[] = [];
+  for (const char of text.normalize('NFC')) {
+    const last = units[units.length - 1];
+    if (HARAKA.test(char) && last) last.marks += char;
+    else units.push({ char, marks: '' });
+  }
+  return units;
+}
+
+export type HarakatTransfer = { ok: true; text: string } | { ok: false; reason: string };
+
+/**
+ * `target` with the harakāt `source` writes on the same letters: a card's
+ * ḥadīth matn vowelled from the collection it was found in
+ * (translation/cardVowelling.ts, docs/plans/reading-vowels.md D4), a card's
+ * prose from its paragraph's machine vowelling (D7).
+ *
+ * Only when `target`'s letters (ARABIC_LETTER: no spaces, punctuation,
+ * digits, tatweel or marks) are one unbroken run of `source`'s, each the same
+ * letter — the comparison the owner asked for, "with harakāt stripped,
+ * identical" — and every haraka `target` already has is on the same letter
+ * in `source`. The result is `target` as it is written — its own spacing,
+ * punctuation and letters — with each letter's harakāt taken from `source`;
+ * nothing but harakāt (HARAKAT) is added. When the run occurs more than once
+ * in `source` and the occurrences are vowelled differently, nothing is
+ * chosen.
+ */
+export function transferHarakat(target: string, source: string): HarakatTransfer {
+  const into = harakatUnits(target);
+  const from = harakatUnits(source).filter((unit) => ARABIC_LETTER.test(unit.char));
+  const wanted = into.filter((unit) => ARABIC_LETTER.test(unit.char)).map((unit) => unit.char).join('');
+  if (wanted === '') return { ok: false, reason: 'it has no Arabic letters' };
+  const letters = from.map((unit) => unit.char).join('');
+  const at = letters.indexOf(wanted);
+  if (at === -1) return { ok: false, reason: 'its letters are not the source’s' };
+  // Another occurrence of the same letters that the source vowels otherwise:
+  // which one the card quotes cannot be told.
+  for (let again = letters.indexOf(wanted, at + 1); again !== -1; again = letters.indexOf(wanted, again + 1)) {
+    for (let k = 0; k < wanted.length; k++) {
+      if (from[at + k]!.marks !== from[again + k]!.marks) {
+        return { ok: false, reason: 'its letters stand more than once in the source, vowelled differently' };
+      }
+    }
+  }
+  let next = at;
+  let text = '';
+  for (const unit of into) {
+    if (!ARABIC_LETTER.test(unit.char)) {
+      text += unit.char + unit.marks;
+      continue;
+    }
+    const marks = from[next++]!.marks;
+    for (const mark of unit.marks) {
+      if (!marks.includes(mark)) return { ok: false, reason: 'it has harakāt the source does not' };
+    }
+    text += unit.char + marks;
+  }
+  return { ok: true, text };
+}
+
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 
 /** "٦٨١" → 681. Returns null if the string holds no digits. */
@@ -277,8 +435,17 @@ const VARIANTS: Record<string, string> = {
  * character outside the class followed by any marks in it, which can be read
  * only one way, so a failing match does not backtrack over the ways of
  * dividing a run of marks.
+ *
+ * Every mark `normalize` removes, and tatweel. Until FOUND_ISSUES 89 this left
+ * out U+0610–U+061A (the small high signs, the honorific signs among them)
+ * and U+08D3–U+08FF (Arabic Extended-A, where Ḥafṣ Uthmānī writes its open
+ * tanwīn), so a search hit whose text carried one was found in
+ * `Block.normalized` and not located in the display text, and such a mark
+ * inside a takhrīj or isnād formula kept `stripApparatus` from matching it.
+ * None of the owner's seven imported books holds one (measured 2026-12-02);
+ * a muṣḥaf text or another edition may.
  */
-export const DISPLAY_MARK_CLASS = '\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640';
+export const DISPLAY_MARK_CLASS = '\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u08D3-\\u08FF\\u0640';
 const MARKS = `[${DISPLAY_MARK_CLASS}]*`;
 
 /**
@@ -374,6 +541,50 @@ export const HONORIFIC_LIGATURES: readonly (readonly [string, string])[] = [
 
 const HONORIFIC_WORDS = new Map(HONORIFIC_LIGATURES);
 const HONORIFIC_CHARS = new RegExp(`[${HONORIFIC_LIGATURES.map(([ligature]) => ligature).join('')}]`, 'g');
+
+/**
+ * A block's search index (Block.normalized): `normalize` over the text with
+ * its honorific ligatures written out, so «رضي الله عنه» typed into search
+ * finds a book imported from turath.io, which writes ﵁. Shamela's text has
+ * no ligatures, so for a crawled book this is `normalize` exactly.
+ */
+export function blockSearchText(text: string): string {
+  return normalize(expandHonorifics(text));
+}
+
+/**
+ * `text` cut where it holds an honorific ligature: each piece is either plain
+ * text, or one ligature character with the words to show in its place (with
+ * the spaces `expandHonorifics` would put round them). For a display that
+ * must keep the text's own characters in the page — the reader's blocks,
+ * whose selection offsets count characters (ui/reader/BlockText.tsx) — while
+ * showing the words.
+ */
+export function honorificPieces(
+  text: string,
+  /**
+   * The characters either side of `text` in the whole, when `text` is one
+   * piece of a longer run (BlockText draws a block in segments): a ligature
+   * at a piece's edge is spaced by its real neighbour, so «هريرة» ending one
+   * segment and «﵁» opening the next still read «هريرة رضي الله عنه».
+   */
+  around: { before?: string; after?: string } = {},
+): { text: string; words?: string }[] {
+  const pieces: { text: string; words?: string }[] = [];
+  let last = 0;
+  for (const match of text.matchAll(HONORIFIC_CHARS)) {
+    const offset = match.index;
+    if (offset > last) pieces.push({ text: text.slice(last, offset) });
+    const previous = offset > 0 ? text[offset - 1] : around.before;
+    const before = previous !== undefined && !/\s/.test(previous) ? ' ' : '';
+    const next = text[offset + match[0].length] ?? around.after;
+    const after = next !== undefined && /[\p{L}\p{N}]/u.test(next) ? ' ' : '';
+    pieces.push({ text: match[0], words: before + (HONORIFIC_WORDS.get(match[0]) ?? match[0]) + after });
+    last = offset + match[0].length;
+  }
+  if (last < text.length) pieces.push({ text: text.slice(last) });
+  return pieces;
+}
 
 /**
  * `text` with every honorific ligature written out as its words, a space put

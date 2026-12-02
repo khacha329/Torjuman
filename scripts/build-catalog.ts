@@ -108,16 +108,16 @@ const SEEDS: Seed[] = [
     shamelaId: 1673,
     titleEn: 'Fatḥ al-Bārī — Ibn Ḥajar',
     role: 'reference',
-    group: 'Reference for Explain',
+    group: 'Reference for Sources',
     description:
-      'The standard commentary on al-Bukhārī. Large; imported to be searched and cited by Explain rather than read through.',
+      'The standard commentary on al-Bukhārī. Large; imported to be searched and quoted by Sources, and read by Explain, rather than read through.',
     recommended: false,
   },
   {
     shamelaId: 1711,
     titleEn: "An-Nawawī on Ṣaḥīḥ Muslim",
     role: 'reference',
-    group: 'Reference for Explain',
+    group: 'Reference for Sources',
     description:
       'The companion reference to Fatḥ al-Bārī, and by the author of Riyāḍ aṣ-Ṣāliḥīn itself.',
     recommended: false,

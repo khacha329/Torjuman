@@ -54,6 +54,8 @@ export function BackupSection() {
   const [relayProgress, setRelayProgress] = useState<RelayProgress | null>(null);
   const [relayCode, setRelayCode] = useState<string | null>(null);
   const workFileRef = useRef<HTMLInputElement>(null);
+  // Whether an upload has started, read at the tap (FOUND_ISSUES 144).
+  const relaying = useRef(false);
 
   // Making the file is its own tap, and each route another, as in the tablet
   // transfer: the share sheet opens only in direct response to a tap.
@@ -106,16 +108,22 @@ export function BackupSection() {
   };
 
   const relay = async () => {
-    if (!file) return;
-    setRelayCode(null);
     // Busy from the tap, not from the first piece: deriving the code's key
     // comes first, and a second tap in that gap would start a second upload.
+    // Busy is state, which disables the buttons only once React renders, so
+    // two taps dispatched in one task both reached here and sent the file
+    // twice, under two codes (FOUND_ISSUES 144, measured). A ref refuses the
+    // second, as the whole-tablet copy of this route has done since 79.
+    if (!file || relaying.current) return;
+    relaying.current = true;
+    setRelayCode(null);
     setRelayProgress({ done: 0, total: 1, message: 'Preparing to send…' });
     try {
       setRelayCode(await sendViaRelay(file, { onProgress: setRelayProgress }));
     } catch (caught) {
       setStatus(`Could not send it: ${messageOf(caught)}`);
     } finally {
+      relaying.current = false;
       setRelayProgress(null);
     }
   };
@@ -141,7 +149,12 @@ export function BackupSection() {
   return (
     <Section
       title="Work backup"
-      description="Your translation cards, explanations, marks, notes, glossary and profiles. Small and irreplaceable — export it regularly."
+      // Everything the user made or set, in the user's words; the caches
+      // (word glosses, verses, ḥadīth, compiled verse views) are left to
+      // README's *Work backup*,
+      // which lists every store (WORK_STORES). This was the short list until
+      // fix batch 4 (FOUND_ISSUES 82).
+      description="Your translation cards and quick translations, Sources and Explain cards, commentary cards, marks and notes, the ḥadīth you confirmed, the glossary, profiles, reading positions, your published chapters and their keys, how the library is arranged, and your settings. Small and irreplaceable — export it regularly."
     >
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={() => void exportWork()} disabled={busy}>

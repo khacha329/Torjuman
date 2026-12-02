@@ -81,6 +81,14 @@
 //     on-device ones.
 // None writes an API key: none of these states needs one.
 //
+// Added 2026-12-02 (Sources and Explain), as manifest lines after the others:
+//   - reader-sources: the card panel with two seeded Sources cards
+//     (seedSourcesCards) — a searched one with its numbered quotes, a footnote
+//     quote translated, the total a source gave, and Claude's explanation
+//     labelled as its reading with its cost; and a draft with its search box,
+//     Search and Suggest terms. Its .html lines were written on the owner's
+//     PC; its .png lines are owed to a container run (PNGs never match there).
+//
 // Added in Phase 5 step 5a (docs/refactor/plans/phase5-big-ui-files.md, Design
 // §1.1), on the old code, as manifest lines added beside the earlier ones, all
 // in the plain build, each in a fresh context seeded by seedReader (a verse, a
@@ -95,6 +103,21 @@
 //   - reader-page-cards: the same body with seedCards' five cards instead —
 //     the margin markers (CardMarkerDot) and translated-range strips, and at
 //     960 the panel holding the cards;
+//   - reader-reading-mode: the book in Reading mode with a fake Gemini key, block 0
+//     tapped and Gemini's host answered with one canned translation — the
+//     header's switch on Reading and the quick translation under the
+//     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
+//   - reader-reading-mode-vowelled: reader-reading-mode with machine vowelling on, its
+//     vowelling of block 0 (a canned answer the letter check accepts) above
+//     the English;
+//   - reader-card-vowels: a translation card with its vowelling stored
+//     (seedVowelCards, docs/plans/reading-vowels.md), Experimental features
+//     and Machine vowelling on: the Vowels button shown pressed (a card with
+//     stored vowelling opens with it shown; nothing is tapped), each vowelled
+//     segment's label (machine, muṣḥaf), the ḥadīth printed as it is;
+//   - reader-quick-tab: reader-reading-mode's page, the card panel's Quick tab chosen (at 600
+//     the cards sheet opened first): the quick translation listed with Keep
+//     as card and Delete (QuickList);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
 //     the edge tab and its count;
 //   - reader-sheet-open (600): the sheet handle tapped, with the five cards —
@@ -180,12 +203,13 @@
 //   - (3b) the top of the retranslate menu in reader-retranslate.png: the menu
 //     opens upward inside the panel's scroll box, which clips it; the .html
 //     has all of it;
-//   - (3b, found by its deliberate-edit proof) the "This profile runs on …"
-//     line in 960x600/settings--translation-profiles--claude.png: the section
-//     is taller than the landscape viewport and the element screenshot comes
-//     out with the sticky top bar over its top and its last lines cut off, as
-//     the 2a capture settings--translation-profiles.png does; the .html, and
-//     the 600x960 screenshot, have the line;
+//   - (3b, found by its deliberate-edit proof; captured since fix batch 4,
+//     FOUND_ISSUES 104) the "This profile runs on …" line in
+//     960x600/settings--translation-profiles--claude.png: the section is
+//     taller than Settings' scrolling area, and its element screenshot came
+//     out cut off at that area's bottom edge, as the 2a capture
+//     settings--translation-profiles.png did. SETTINGS_UNCLIPPED now lets
+//     such a section spill onto the page for its screenshot;
 //   - (5a) the rail's Dictionary action enabled, and the dictionary sheet with
 //     an entry: no dictionary book is seeded — the double-tap path belongs to
 //     check R (plan Design §1.2), and reader-rail shows the action disabled;
@@ -247,6 +271,10 @@ for (const name of CLEARED) delete process.env[name];
 // resolveVersion() reads npm_package_version, which `npm run` sets and plain
 // `node` does not; pinned so both ways of running produce the same "Version".
 const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+/** Copied from src/platform/storage/idbSchema.ts (an .mjs cannot import TypeScript), as check P does. */
+const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
+  readFileSync(join(ROOT, 'src/platform/storage/idbSchema.ts'), 'utf8'),
+)[1]);
 
 /**
  * The QUL files committed to the repository. public/qul/ is gitignored except
@@ -417,6 +445,77 @@ function seedCards() {
 }
 
 /**
+ * A translation card with its vowelling stored (docs/plans/reading-vowels.md),
+ * for reader-card-vowels: a prose segment vowelled by the model, a verse part
+ * from the muṣḥaf (2:255's opening, the bundled text's own words), and a
+ * ḥadīth with nothing stored, printed as it is — the labels the layer draws.
+ * Synthetic text, but for the verse.
+ */
+function seedVowelCards() {
+  const at = FIXED_NOW - 1_200_000;
+  const blockId = `${BOOK}:p1:0`;
+  const prose = 'قال الشارح في هذا الموضع كلاما حسنا';
+  const verse = '﴿الله لا إله إلا هو الحي القيوم﴾';
+  const matn = 'من صبر على العلم ناله ومن تركه فاته';
+  return [{
+    id: 'card-vowels', bookId: BOOK, kind: 'translation', startBlockId: blockId, startOffset: 0, endBlockId: blockId, endOffset: 40,
+    createdAt: at, collapsed: false, sourceText: `${prose} ${verse} ${matn}`,
+    segments: [
+      { type: 'prose', arabic: prose, english: 'The commentator said something good here.', source: 'model' },
+      { type: 'quran', arabic: verse, english: '', partOf: '2:255', note: 'Part of 2:255.' },
+      { type: 'hadith', arabic: matn, english: 'A placeholder English, not a real ḥadīth.', source: 'hadith-json', reference: 'riyadussalihin:9' },
+    ],
+    coverage: 1, reachedEnd: true, profileId: 'profile-study-circle', promptVersion: 1, glossaryHash: 'synthetic',
+    providerId: 'gemini', model: 'gemini-3.5-flash-lite', cacheKey: 'synthetic-vowels', status: 'complete',
+    usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: null,
+    vowels: [
+      { segment: 0, arabic: prose, text: 'قَالَ الشَّارِحُ فِي هَذَا المَوْضِعِ كَلَامًا حَسَنًا', source: 'machine', model: 'gemini-3.5-flash-lite', createdAt: at },
+      { segment: 1, arabic: verse, text: '﴿ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡحَيُّ ٱلۡقَيُّومُۚ﴾', source: 'mushaf', reference: '2:255', createdAt: at },
+    ],
+  }];
+}
+
+/**
+ * Two Sources cards (2026-12-02), for reader-sources: one searched, with a
+ * quote from a page body, a footnote quote translated (the prose the model's,
+ * marked so) and a paid explanation labelled as Claude's reading; and one
+ * draft, its search box prefilled. Synthetic text, invented book ids.
+ */
+function seedSourcesCards() {
+  const at = FIXED_NOW - 1_800_000;
+  const blockId = (index) => `${BOOK}:p1:${index}`;
+  const ref = (pageId, field) => ({
+    sourceId: field === 'footnotes' ? 'turath' : 'shamela-mcp', bookId: 90002, pageId, bookTitle: 'شرح تجريبي', author: 'شارح تجريبي',
+    volume: 2, printPage: 70, url: `https://shamela.ws/book/90002/${pageId}`, field,
+  });
+  return [
+    {
+      id: 'sources-1', kind: 'sources', bookId: BOOK, parentCardId: null, startBlockId: blockId(0), startOffset: 0, endBlockId: blockId(0), endOffset: 12,
+      createdAt: at, collapsed: false, selection: 'نص تجريبي', query: 'نص تجريبي\nمعنى النص', status: 'complete',
+      profileId: 'research-hadith-commentary', profileName: 'Ḥadīth commentary', terms: ['نص تجريبي', 'معنى النص'],
+      quotes: [
+        { number: 1, ref: ref(7, 'body'), arabic: 'وهذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي، ومعناه ظاهر.', speaker: 'author', term: 'نص تجريبي' },
+        {
+          number: 2, ref: ref(8, 'footnotes'), arabic: '(١) حاشية تجريبية للمحقق على معنى النص في هذا الموضع.', speaker: 'editor', term: 'معنى النص',
+          translation: { status: 'complete', model: 'gemini-3.5-flash-lite', costUsd: null, segments: [{ type: 'prose', arabic: '(١) حاشية تجريبية', english: '(1) A test note by the editor on the meaning of the text here.', source: 'model' }] },
+        },
+      ],
+      totals: [{ sourceId: 'turath', term: 'معنى النص', count: 62 }], pagesWithoutQuote: 1, sourceNotes: [],
+      explanations: [{
+        id: 'explanation-1', createdAt: at + 1, status: 'complete', providerId: 'anthropic', model: 'claude-sonnet-5-5', removedCitations: 1,
+        text: 'A placeholder explanation for the check: the commentary reads the text plainly [1], and the editor adds a note on its meaning [2].',
+        usage: { inputTokens: 1700, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: 0.0124,
+      }],
+    },
+    {
+      id: 'sources-2', kind: 'sources', bookId: BOOK, parentCardId: null, startBlockId: blockId(1), startOffset: 0, endBlockId: blockId(1), endOffset: 10,
+      createdAt: at + 2, collapsed: false, selection: 'الفقرة ٢: هذا نص', query: 'الفقرة هذا نص', status: 'draft',
+      profileId: 'research-hadith-commentary', profileName: 'Ḥadīth commentary', quotes: [],
+    },
+  ];
+}
+
+/**
  * The reader's own furniture (Phase 5 step 5a): a verse, a ḥadīth with its
  * commentary, a narrator, read marks and a cached gloss, written only into the
  * contexts that take them, like seedCards, so no earlier capture's database
@@ -575,7 +674,7 @@ function seedReader({ compile = false, sharh = null } = {}) {
  */
 const EXPERIMENTAL_ON = { experimentalFeatures: true };
 
-async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
+async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
     hasTouch: true,
@@ -610,6 +709,25 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         headers: { 'content-type': 'application/json', 'request-id': 'req_u_gloss' },
         body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
       });
+    }
+    // Reading mode's quick translation (reader-reading-mode): Gemini's host answered
+    // with one canned translation of the tapped paragraph, block 0, so the
+    // capture shows a finished translation under it. Synthetic English.
+    if (network.quickGemini && url.hostname === 'generativelanguage.googleapis.com') {
+      // Machine vowelling's request (reader-reading-mode-vowelled): each piece it
+      // sent, with a fatḥa after every letter, which the letter check accepts.
+      if (url.pathname.endsWith(':generateContent')) {
+        const pieces = JSON.parse(JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]');
+        const vowelled = pieces.map((piece) => piece.replace(/([ء-ي])/g, '$1َ'));
+        return route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(vowelled) }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 } }),
+        });
+      }
+      const text = JSON.stringify([{ type: 'prose', arabic: READER_BLOCK0, english: 'Paragraph 1: a quick translation written for check U, not from a real book.' }]);
+      const payload = { candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 60, totalTokenCount: 660 } };
+      return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(payload)}\r\n\r\n` });
     }
     if (MODEL_HOST.test(url.hostname)) {
       if (network.modelDownload) {
@@ -655,10 +773,19 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   if (network.glossAuthError) {
     await page.evaluate(() => localStorage.setItem('shamela-reader.anthropic-api-key', 'sk-ant-u-check-not-a-real-key'));
   }
+  // A fake Gemini key and the book in Reading mode, for reader-reading-mode only.
+  if (network.quickGemini) {
+    await page.evaluate((book) => {
+      localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-u-check-not-a-real-key');
+      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading');
+    }, BOOK);
+  }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
   const readerSeed = seed && reader ? seedReader(reader === true ? {} : reader) : null;
   if (seed) {
-    // The app creates its database on boot (DB_VERSION 13 since FOUND_ISSUES 137) and then seeds the
+    // The app creates its database on boot (at DB_VERSION, read from idbSchema.ts at the top of this file, so a
+    // schema bump no longer leaves this wait polling for the old version for 30 s: it did after
+    // v13, fixed by 312f30f, and again after v14) and then seeds the
     // bundled QUL resource, whose resource row is written last. Both are waited
     // for, so the reload below never interrupts a first-boot write — which the
     // app survives by design (qul/seed.ts redoes a half-written seed), but
@@ -667,9 +794,9 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     // an async predicate (a returned Promise is truthy), which is how the
     // first version of this wait silently waited for nothing.
     const seeded = () =>
-      page.evaluate(async () => {
+      page.evaluate(async (version) => {
         const known = await indexedDB.databases();
-        if (!known.some((db) => db.name === 'shamela-reader' && db.version === 13)) return false;
+        if (!known.some((db) => db.name === 'shamela-reader' && db.version === version)) return false;
         const db = await new Promise((resolve, reject) => {
           const request = indexedDB.open('shamela-reader');
           request.onsuccess = () => resolve(request.result);
@@ -685,7 +812,7 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         } finally {
           db.close();
         }
-      });
+      }, DB_VERSION);
     const deadline = Date.now() + 30_000;
     while (!(await seeded())) {
       if (Date.now() > deadline) throw new Error('the first boot did not finish seeding matching-ayah within 30 s');
@@ -710,6 +837,10 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
       ? readerSeed.rows
       : cards
         ? { ...seedRows(), cards: seedCards() }
+        : sources
+          ? { ...seedRows(), explanationCards: seedSourcesCards() }
+        : vowels
+          ? { ...seedRows(), cards: seedVowelCards() }
         : hadithJson
           ? { ...seedRows(), ...seedHadithJson() }
           : seedRows());
@@ -831,11 +962,41 @@ async function capture(page, dir, name, element = null, shot = element, style = 
   writeFileSync(join(dir, `${name}.html`), html);
   const options = { path: join(dir, `${name}.png`), animations: 'disabled', mask: maskLocators(page), caret: 'hide' };
   if (style) options.style = style;
+  else if (shot && (await tallerThanSettingsScroll(shot))) options.style = SETTINGS_UNCLIPPED;
   if (shot) await shot.screenshot(options);
   else await page.screenshot(options);
   captured++;
 }
 let captured = 0;
+
+/**
+ * Screenshot style for an element screenshot: Settings' scrolling area (the
+ * box around the tab panels) stops scrolling, so its content spills onto the
+ * page and the page scrolls instead. A section, or a whole tab panel, taller
+ * than the visible part of that box came out clipped at the box's bottom edge
+ * (FOUND_ISSUES 104: at 960×600 Translation profiles stopped under its
+ * system prompt), because Playwright scrolls the document to take an
+ * element bigger than the viewport and cannot scroll an inner box. The page
+ * itself is untouched — Playwright adds the style for the screenshot alone —
+ * so the .html is as before. Headless Chromium hides scrollbars, so the box's
+ * width does not change when it stops scrolling.
+ *
+ * Only for an element taller than the box's visible height, the ones that
+ * were clipped (tallerThanSettingsScroll). Text inside a scrolling box is
+ * anti-aliased differently from text on the page, so applied to every
+ * element screenshot this changed the pixels of every Settings capture,
+ * the ones that fit included (measured on the Windows PC: 67 PNGs, the same
+ * sizes, the text's edges different).
+ */
+const SETTINGS_UNCLIPPED = 'div:has(> [data-settings-tab]) { overflow: visible !important; }';
+
+/** Whether `element` sits in Settings' scrolling area and is taller than its visible part. */
+function tallerThanSettingsScroll(element) {
+  return element.evaluate((node) => {
+    const box = node.closest('div:has(> [data-settings-tab])');
+    return box !== null && node.getBoundingClientRect().height > box.clientHeight;
+  });
+}
 
 /** Each settings section, named by its h2 text. */
 function slugOf(text) {
@@ -1046,6 +1207,34 @@ async function plainCaptures(browser, base, profile, dir) {
   await capture(page, dir, 'reader-retranslate', cardPanel(page));
   await page.context().close();
 
+  // Sources cards (2026-12-02; seedSourcesCards): a searched card with its
+  // quotes, a translated footnote and Claude's explanation labelled as its
+  // reading, and a draft with its search box. Added after the others, in
+  // its own context, so no earlier capture's database changes.
+  page = await fresh({ sources: true });
+  await go(page, `#/read/${encodeURIComponent(BOOK)}`);
+  await page.locator('[data-block-id]').first().waitFor();
+  const sourcesHandle = page.getByRole('button', { name: /^▲ Cards/ });
+  if (await sourcesHandle.count()) await sourcesHandle.click();
+  await page.locator('[data-card-id="sources-2"]').waitFor();
+  await capture(page, dir, 'reader-sources', cardPanel(page));
+  await page.context().close();
+
+  // A card's vowelling (docs/plans/reading-vowels.md; seedVowelCards), with
+  // Experimental features and Machine vowelling on: the Vowels button
+  // shown pressed (nothing tapped: stored vowelling opens shown), the
+  // stored layer shown with each segment's label, the ḥadīth (nothing
+  // stored for it) printed as it is. Its own context, after the
+  // others, so no earlier capture's database changes.
+  page = await fresh({ vowels: true, settings: { experimentalFeatures: true, machineVowelling: true } });
+  await go(page, `#/read/${encodeURIComponent(BOOK)}`);
+  await page.locator('[data-block-id]').first().waitFor();
+  const vowelsHandle = page.getByRole('button', { name: /^▲ Cards/ });
+  if (await vowelsHandle.count()) await vowelsHandle.click();
+  await page.locator('[data-card-id="card-vowels"] [data-vowelled="mushaf"]').waitFor();
+  await capture(page, dir, 'reader-card-vowels', cardPanel(page));
+  await page.context().close();
+
   await readerCaptures(fresh, profile, dir);
 }
 
@@ -1062,6 +1251,9 @@ async function plainCaptures(browser, base, profile, dir) {
 const ONLY_THE_DIALOG =
   'body *:not([role="dialog"]):not([role="dialog"] *) { visibility: hidden !important; } ' +
   '[role="dialog"] { visibility: visible !important; }';
+
+/** The reader book's first paragraph (seedRows), which reader-reading-mode taps. */
+const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
 
 async function readerCaptures(fresh, profile, dir) {
   const beside = profile.name === '960x600';
@@ -1161,7 +1353,7 @@ async function readerCaptures(fresh, profile, dir) {
       },
       { id: `${BOOK}:p${Math.floor(index / 4) + 1}:${index}`, start, end },
     );
-  const block0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
+  const block0 = READER_BLOCK0;
   const word = (text) => [block0.indexOf(text), block0.indexOf(text) + text.length];
   const rail = (page) => page.getByRole('toolbar', { name: 'Actions for the selected text' });
   const untilRail = (page) =>
@@ -1174,6 +1366,65 @@ async function readerCaptures(fresh, profile, dir) {
   page = await open();
   await page.getByTitle('Passages marked to read').waitFor();
   await capture(page, dir, 'reader-page');
+  await page.context().close();
+
+  // Reading mode (docs/plans/lecture-mode.md): the header's switch on
+  // Reading, the margin no longer a control, and block 0 tapped — its quick
+  // translation under it, from a canned Gemini answer. The tap is a finger's,
+  // on the paragraph's fourth character, then the tap's 300 ms wait.
+  // Translate ahead 0: with it at its default, the paragraphs after block 0
+  // would be asked for too and the session line would read whatever had come
+  // back by the capture.
+  page = await open({ reader: true, network: { quickGemini: true }, settings: { translateAhead: 0 } });
+  await page.getByTitle('Passages marked to read').waitFor();
+  {
+    const point = await page.evaluate((id) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      walker.nextNode();
+      const range = document.createRange();
+      range.setStart(walker.currentNode, 3);
+      range.setEnd(walker.currentNode, 4);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, `${BOOK}:p1:0`);
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator('[data-quick-translation]').getByText('a quick translation written for check U').waitFor();
+  }
+  await capture(page, dir, 'reader-reading-mode');
+
+  // The card panel's Quick tab with that quick translation in it, at 960 in
+  // the panel beside the text, at 600 in the bottom sheet opened first.
+  if (!beside) await page.getByRole('button', { name: /^▲ Cards/ }).click();
+  await page.getByRole('button', { name: 'Quick', exact: true }).click();
+  await page.locator('[data-quick-row]').first().waitFor();
+  await capture(page, dir, 'reader-quick-tab');
+  await page.context().close();
+
+  // Machine vowelling on (Experimental features and its own switch): block 0
+  // tapped, its quick translation and then its vowelling — the paragraph with
+  // a fatḥa on every letter, under the label "Machine vowelling".
+  page = await open({
+    reader: true,
+    network: { quickGemini: true },
+    settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true },
+  });
+  await page.getByTitle('Passages marked to read').waitFor();
+  {
+    const point = await page.evaluate((id) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      walker.nextNode();
+      const range = document.createRange();
+      range.setStart(walker.currentNode, 3);
+      range.setEnd(walker.currentNode, 4);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, `${BOOK}:p1:0`);
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator('[data-machine-vowelling]').waitFor();
+  }
+  await capture(page, dir, 'reader-reading-mode-vowelled');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

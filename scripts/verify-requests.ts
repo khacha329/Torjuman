@@ -18,7 +18,7 @@
 //
 // How. Built by Vite's SSR build, like `npm run verify`, and run in Node. It
 // imports the real modules by path and calls them: the registry's two
-// providers (translate, validateKey), explainPhrase, glossWord, compileAyah,
+// providers (translate, validateKey), explainQuotes, glossWord, compileAyah,
 // and the pure functions in prompt, models, profiles, registry and secrets.
 // No browser, no build of the app, no fixtures, no network.
 //
@@ -241,6 +241,8 @@ interface Active {
   waits: number[];
   warnings: string[];
   unexpected: number;
+  /** Requests the stub answered with a response (not a thrown fetch), by provider. */
+  answered: Record<'anthropic' | 'gemini', number>;
 }
 
 let active: Active | null = null;
@@ -332,6 +334,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const next = 'answer' in queued ? queued.answer(recorded) : queued;
   if ('throws' in next) throw new TypeError(next.throws);
+  if (url.startsWith(ANTHROPIC_ORIGIN)) scenario.answered.anthropic++;
+  else if (url.startsWith(GEMINI_ORIGIN)) scenario.answered.gemini++;
   return makeResponse(next);
 }) as typeof fetch;
 
@@ -350,7 +354,7 @@ console.error = (...parts: unknown[]) => {
 
 const registry = await import('../src/translation/providers/registry');
 const { translateWithFallback, fallbackChain } = await import('../src/translation/providers/fallback');
-const { explainPhrase, explainModelFor } = await import('../src/translation/explain');
+const { explainQuotes, explainModelFor } = await import('../src/translation/explain');
 const { glossWord } = await import('../src/translation/gloss');
 const { compileAyah, compileCacheKey } = await import('../src/qul/compile');
 const { cacheKeyFor, glossaryHashOf } = await import('../src/translation/prompt');
@@ -426,6 +430,14 @@ const record: Entry[] = [];
 
 interface Context {
   progress: (partial: string) => void;
+  /**
+   * The translate call's `onRequest` (FOUND_ISSUES 100), by provider. A
+   * scenario that passes it has its count compared with the responses the
+   * stub gave each host: every answered request counted once, under its
+   * provider, and none that never reached a host. Asserted, not recorded, so
+   * the record is unchanged.
+   */
+  onRequest: (providerId: 'anthropic' | 'gemini') => void;
 }
 
 function containsFakeKey(text: string): boolean {
@@ -440,13 +452,32 @@ async function scenario(
   extra?: () => Record<string, unknown>,
 ): Promise<void> {
   const progress: string[] = [];
-  const scenarioState: Active = { id, queue: [...queue], requests: [], waits: [], warnings: [], unexpected: 0 };
+  const scenarioState: Active = {
+    id,
+    queue: [...queue],
+    requests: [],
+    waits: [],
+    warnings: [],
+    unexpected: 0,
+    answered: { anthropic: 0, gemini: 0 },
+  };
+  const counted = { anthropic: 0, gemini: 0 };
+  let counting = false;
   active = scenarioState;
   let outcome: Record<string, unknown>;
   let guard: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
-      run({ progress: (partial) => void progress.push(partial) }),
+      run({
+        progress: (partial) => void progress.push(partial),
+        // Read once by the call that passes it on: reading it is what marks
+        // the scenario as one whose count is compared, so a call that then
+        // counts nothing fails rather than passing unchecked.
+        get onRequest() {
+          counting = true;
+          return (providerId: 'anthropic' | 'gemini') => void counted[providerId]++;
+        },
+      }),
       new Promise((_, reject) => {
         guard = realSetTimeout(() => reject(new Error('Check Q: scenario did not finish in 20 s')), 20_000);
       }),
@@ -468,6 +499,14 @@ async function scenario(
     progress: { count: progress.length, last: progress.at(-1) ?? null },
     ...(extra ? extra() : {}),
   };
+  // A scenario whose call was given onRequest: its counts are the responses
+  // each host gave.
+  if (counting && (counted.anthropic !== scenarioState.answered.anthropic || counted.gemini !== scenarioState.answered.gemini)) {
+    harnessFail(
+      id,
+      `onRequest counted ${JSON.stringify(counted)}, the hosts answered ${JSON.stringify(scenarioState.answered)}`,
+    );
+  }
   if (scenarioState.warnings.length > 0) entry.warnings = scenarioState.warnings;
   if (scenarioState.queue.length > 0) entry.unusedResponses = scenarioState.queue.length;
   if (scenarioState.unexpected > 0) entry.unexpectedRequests = scenarioState.unexpected;
@@ -800,8 +839,10 @@ const gemini = registry.providerFor('gemini');
 
 const SONNET = models.CLAUDE_SONNET_5_5;
 const OPUS = models.CLAUDE_OPUS_5_5;
-const translateAnthropic = (request: TranslationRequest) => (context: Context) =>
-  anthropic.translate(request, ANTHROPIC_KEY, context.progress);
+const translateAnthropic = (request: TranslationRequest) => (context: Context) => {
+  const counted = context.onRequest;
+  return anthropic.translate(request, ANTHROPIC_KEY, context.progress, () => counted('anthropic'));
+};
 
 await scenario('anthropic.translate.tool-call', [emitTool(SONNET)], translateAnthropic(studyCircleRequest(SONNET)));
 await scenario('anthropic.translate.opus-effort', [emitTool(OPUS)], translateAnthropic(translationRequest({ model: OPUS })));
@@ -906,8 +947,10 @@ await scenario('anthropic.validateKey.529', times(3, () => anthropicError(529, R
 // --------------------------------------------------- Gemini: translate
 
 const GEMINI_MODEL = models.GEMINI_DEFAULT_MODEL;
-const translateGemini = (request: TranslationRequest) => (context: Context) =>
-  gemini.translate(request, GEMINI_KEY, context.progress);
+const translateGemini = (request: TranslationRequest) => (context: Context) => {
+  const counted = context.onRequest;
+  return gemini.translate(request, GEMINI_KEY, context.progress, () => counted('gemini'));
+};
 const geminiRequest = (overrides: Partial<TranslationRequest> = {}) =>
   translationRequest({ model: GEMINI_MODEL, ...overrides });
 
@@ -1097,6 +1140,23 @@ await scenario(
   [openBracket('RECITATION'), piecesOk(HALF), ...times(4, () => ({ ...geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED'), headers: { 'content-type': 'application/json', 'retry-after': '0' } }))],
   translateGemini(stopsRequest()),
 );
+// FOUND_ISSUES 101: the first half after a RECITATION split fails before any
+// whole segment came back. A rate limit is an error the fallback chain steps
+// over, so, as before 101, no text is put on it (the review of 101: text on
+// it would stop the chain asking the next model).
+await scenario(
+  'gemini.translate.recitation-then-first-half-429',
+  [openBracket('RECITATION'), ...times(4, () => ({ ...geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED'), headers: { 'content-type': 'application/json', 'retry-after': '0' } }))],
+  translateGemini(stopsRequest()),
+);
+// The same with an error the chain does not act on (a request refused as
+// invalid): the RECITATION reply's text stays on the error, so the failed
+// card shows it (FOUND_ISSUES 101).
+await scenario(
+  'gemini.translate.recitation-then-first-half-400',
+  [openBracket('RECITATION'), geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT')],
+  translateGemini(stopsRequest()),
+);
 
 // ------------------------------------------------- Gemini: validateKey
 
@@ -1114,31 +1174,44 @@ await scenario('gemini.validateKey.403', [geminiError(403, 'Permission denied.',
 await scenario('gemini.validateKey.500', [geminiError(500, 'Internal error.', 'INTERNAL')], validateGemini(GEMINI_KEY));
 await scenario('gemini.validateKey.fetch-throws', [CONNECTION_FAILURE], validateGemini(GEMINI_KEY));
 
-// ------------------------------------------------------------- Explain
+/// ------------------------------------------------------ Sources and Explain
 //
-// Explain from library sources (2026-12-01; translation/explain.ts): three
-// Claude requests — search terms, the explanation with its picked passages,
-// the passages' prose translated — and between them the requests Shamela's
-// MCP server is sent (retrieval/library/shamelaMcp.ts), recorded here like the
-// model's. Everything a source returns is synthetic: invented Arabic, invented
-// book ids (9000x), no book text. The user's own books are a stub source with
-// one page, since they send no request. Scripture is cut by a stub too
-// (`cutWhole`): the real cut needs the bundled muṣḥaf, and check V runs it.
+// Sources and Explain (the owner's order "Split Explain into a free Sources
+// and a paid Explain", 2026-12-02). A Sources search asks no model: it sends
+// only the requests the library sources are sent — Shamela's MCP server
+// (retrieval/library/shamelaMcp.ts) and turath.io (turath.ts) — and the
+// quotes are sliced by the app (sourceQuotes.ts). What it may ask of a model,
+// each only on a tap: Suggest terms and a quote's Translate, one Gemini
+// Flash-Lite request each (translation/sources.ts), and Explain, one Claude
+// request over the card's quotes (translation/explain.ts). Everything a
+// source returns is synthetic: invented Arabic, invented book ids (9000x), no
+// book text. The user's own books are a stub source with one page, since they
+// send no request. Scripture is cut by a stub too (`cutWithVerse`): the real
+// cut needs the bundled muṣḥaf, and check V runs it.
 //
-// The first three scenarios are the owner's Q for this change: one Explain per
-// seeded research profile except Language, every request recorded.
+// Until that order Explain made three Claude requests (search terms, the
+// explanation with its picked passages, the passages' translation), recorded
+// here as explain.*; the search half of those scenarios is sources.* now, and
+// the explanation half explain.*.
 
-const SHAMELA_MCP = 'https://mcp.shamela.ws/';
 const { ShamelaMcpSource } = await import('../src/retrieval/library/shamelaMcp');
 const { SEEDED_RESEARCH_PROFILES } = await import('../src/retrieval/library/researchProfiles');
+const { gatherSources } = await import('../src/retrieval/library/research');
+const { quotesFromPages } = await import('../src/retrieval/library/sourceQuotes');
+const { suggestTerms, translateQuote } = await import('../src/translation/sources');
 type ResearchProfile = import('../src/types').ResearchProfile;
+type SourceQuote = import('../src/types').SourceQuote;
 type LibrarySource = import('../src/retrieval/library/LibrarySource').LibrarySource;
-type PassagePieces = import('../src/translation/explain').PassagePieces;
+type PassagePieces = import('../src/translation/sources').PassagePieces;
 const profileNamed = (name: string): ResearchProfile => SEEDED_RESEARCH_PROFILES.find((profile) => profile.name === name)!;
 const OWN_ONLY: ResearchProfile = { ...profileNamed('Ḥadīth commentary'), id: 'q-own-only', name: 'Own books only', sources: ['own-books'] };
 
 /** The HttpClient the app hands its online sources, minus the proxy: Q records what reaches the wire. */
 const directHttp = {
+  // HttpClient.head is the fast import's alone; no Sources call sends one.
+  head: async () => {
+    throw new Error('no HEAD in check Q');
+  },
   // turath.io's source reads with GET; Shamela's MCP server only POSTs.
   get: async (url: string, options: { headers?: Record<string, string> } = {}) => {
     const response = await fetch(url, { method: 'GET', headers: options.headers });
@@ -1180,10 +1253,6 @@ const ownBooksStub = (found = true): LibrarySource => ({
   search: async () => ({ hits: found ? [{ ref: OWN_REF, snippet: '' }] : [] }),
   openPages: async () => (found ? [{ ref: OWN_REF, body: OWN_PAGE, footnotes: null }] : []),
 });
-const cutWhole = async (arabic: string): Promise<PassagePieces> => ({
-  segments: [{ type: 'prose', arabic, english: '' }],
-  prose: [{ slot: 0, text: arabic }],
-});
 
 /** A JSON-RPC answer to whichever request it meets, its id echoed. */
 const mcpResult = (result: unknown): Queued => ({
@@ -1217,132 +1286,28 @@ const MCP_OPEN = mcpTool({
 });
 const MCP_LIMITED: Canned = { status: 429, headers: { 'retry-after': '2' }, body: '' };
 
-const TERMS_JSON = JSON.stringify({ terms: ['مثال قصير', 'معنى المثال'] });
-/** T1 is the own page, T2 Shamela's body, T3 its footnotes. */
-const EXPLANATION_JSON = JSON.stringify({
-  explanation: 'A synthetic explanation for check Q [1], with the editor’s note [2].',
-  passages: [
-    { text: 'T1', first: 2, last: 2, words: 'معنى المثال القصير' },
-    { text: 'T3', first: 1, last: 1, words: 'حاشية مصنوعة للمحقق' },
-  ],
-});
-const OWN_EXPLANATION_JSON = JSON.stringify({
-  explanation: 'A synthetic explanation for check Q, from the own page [1].',
-  passages: [{ text: 'T1', first: 2, last: 2, words: 'معنى المثال القصير' }],
-});
-const tool = (model: string, name: string, json: string, usage?: CannedUsage) =>
-  anthropicStream({ model, blocks: [{ type: 'tool_use', id: `toolu_q_${name}`, name, deltas: pieces(json, 50) }], stop: 'tool_use', usage });
-const explainTerms = (model = SONNET, usage?: CannedUsage) => tool(model, 'emit_search_terms', TERMS_JSON, usage);
-const explainTool = (model = SONNET, json = EXPLANATION_JSON, usage?: CannedUsage) => tool(model, 'emit_explanation', json, usage);
-const explainTranslate = (count: number, model = SONNET, usage?: CannedUsage) =>
-  tool(model, 'emit_translations', JSON.stringify({ translations: Array.from({ length: count }, (_, i) => `Synthetic English ${i + 1}.`) }), usage);
+/** The phrases a user confirmed: the first stands on every synthetic page, the second on the own page only. */
+const TERMS = ['المثال القصير', 'معنى المثال'];
 
-const explain =
-  (options: { model?: string; profile?: ResearchProfile; shamela?: boolean; ownFound?: boolean } = {}) =>
-  (context: Context) => {
-    const sources = new Map<'own-books' | 'shamela-mcp', LibrarySource>([['own-books', ownBooksStub(options.ownFound ?? true)]]);
+/** A Sources search, as useSources runs it: the sources gathered, the quotes sliced. No model. */
+const search =
+  (options: { profile?: ResearchProfile; shamela?: boolean; ownFound?: boolean; turath?: boolean } = {}) =>
+  async () => {
+    const sources = new Map<'own-books' | 'turath' | 'shamela-mcp', LibrarySource>([['own-books', ownBooksStub(options.ownFound ?? true)]]);
+    if (options.turath) {
+      forgetTurathSession();
+      sources.set('turath', new TurathSource(directHttp, noWait));
+    }
     if (options.shamela) sources.set('shamela-mcp', new ShamelaMcpSource(directHttp));
-    return explainPhrase({
-      apiKey: ANTHROPIC_KEY,
-      model: options.model ?? SONNET,
-      phrase: 'مثال قصير',
-      context: TARGET,
-      profile: options.profile ?? OWN_ONLY,
-      sources,
-      author: 'مؤلف تجريبي',
-      citations: [],
-      cut: cutWhole,
-      onStage: context.progress,
-    });
+    const gathered = await gatherSources({ profile: options.profile ?? OWN_ONLY, sources, terms: TERMS, author: 'مؤلف تجريبي', citations: [] });
+    const { quotes, pagesWithoutQuote } = quotesFromPages(gathered.pages, TERMS);
+    return { quotes, pagesWithoutQuote, notes: gathered.notes, totals: gathered.totals };
   };
+const resultOf = (id: string) =>
+  (record.find((candidate) => candidate.id === id)?.outcome as {
+    result?: { quotes?: SourceQuote[]; notes?: string[]; totals?: { sourceId: string; term: string; count: number }[] };
+  } | undefined)?.result;
 
-// The owner's three: Same author first (find_scoped on the author, then the
-// library-wide find), Ḥadīth commentary (find, category 7), Ḥanafī fiqh
-// (find, category 14). Each: terms, Shamela's handshake and searches, one
-// open_many for the page's body and footnotes, the explanation, the
-// translation of the two passages' prose.
-await scenario(
-  'explain.profile.same-author',
-  [explainTerms(), MCP_INIT, MCP_ACCEPTED, MCP_SCOPED, MCP_FIND, MCP_OPEN, explainTool(), explainTranslate(2)],
-  explain({ profile: profileNamed('Same author first'), shamela: true }),
-);
-await scenario(
-  'explain.profile.hadith-commentary',
-  [explainTerms(), MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN, explainTool(), explainTranslate(2)],
-  explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
-);
-await scenario(
-  'explain.profile.hanafi-fiqh',
-  [explainTerms(OPUS), MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN, explainTool(OPUS), explainTranslate(2, OPUS)],
-  explain({ model: OPUS, profile: profileNamed('Ḥanafī fiqh'), shamela: true }),
-);
-/** Asserted, not only recorded: the passages, their references the sources', the footnote the editor's. */
-function expectPassages(id: string): void {
-  const entry = record.find((candidate) => candidate.id === id);
-  const result = (entry?.outcome as { result?: { passages?: { ref: Record<string, unknown>; speaker: string; segments: { english: string }[] }[] } } | undefined)?.result;
-  const passages = result?.passages ?? [];
-  if (passages.length !== 2) return harnessFail(id, `${passages.length} passages, 2 expected`);
-  if (JSON.stringify(passages[0].ref) !== JSON.stringify(OWN_REF)) harnessFail(id, 'the own passage\'s reference is not the source\'s');
-  if (passages[1].ref.url !== 'https://shamela.ws/book/90002/7' || passages[1].ref.field !== 'footnotes' || passages[1].speaker !== 'editor') {
-    harnessFail(id, 'the footnote passage is not the editor\'s, or its reference is not Shamela\'s');
-  }
-  if (passages.some((passage) => passage.segments[0]?.english === '')) harnessFail(id, 'a passage without its English');
-}
-for (const id of ['explain.profile.same-author', 'explain.profile.hadith-commentary', 'explain.profile.hanafi-fiqh']) expectPassages(id);
-
-// A model that writes references: the explanation answered as JSON text, its
-// passages carrying a book, an author, a volume, a page and a link of its own,
-// and one pointing at a text it was never given. The card's references are
-// the source's, and the stray pick is dropped and counted.
-await scenario(
-  'explain.model-writes-references',
-  [
-    explainTerms(),
-    anthropicStream({
-      model: SONNET,
-      blocks: [
-        {
-          type: 'text',
-          deltas: [
-            '```json\n',
-            JSON.stringify({
-              explanation: 'As «كتاب مزعوم ٣/ ٤٤» says [1].',
-              passages: [
-                { text: 'T1', first: 2, last: 2, words: 'معنى المثال القصير', book: 'كتاب مزعوم', author: 'مؤلف مزعوم', volume: 3, page: 44, url: 'https://example.com/fake' },
-                { text: 'T7', first: 1, last: 1, words: 'هذه صفحة مصنوعة' },
-              ],
-            }),
-            '\n```',
-          ],
-        },
-      ],
-      stop: 'end_turn',
-    }),
-    explainTranslate(1),
-  ],
-  explain(),
-);
-{
-  const entry = record.find((candidate) => candidate.id === 'explain.model-writes-references');
-  const result = (entry?.outcome as { result?: { passages?: { ref: unknown }[]; droppedQuotes?: number } } | undefined)?.result;
-  if (JSON.stringify(result?.passages?.map((passage) => passage.ref)) !== JSON.stringify([OWN_REF]) || result?.droppedQuotes !== 1) {
-    harnessFail('explain.model-writes-references', 'a reference came from the model, or the stray pick was kept');
-  }
-}
-
-// Shamela limiting: the one retry after the wait it asks for, then the card
-// says so and Explain goes on with the own page alone.
-await scenario(
-  'explain.shamela-rate-limited',
-  [explainTerms(), MCP_INIT, MCP_ACCEPTED, MCP_LIMITED, MCP_LIMITED, explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)],
-  explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
-);
-// Shamela out of reach: no retry, a note, the own page alone.
-await scenario(
-  'explain.shamela-unreachable',
-  [explainTerms(), CONNECTION_FAILURE, explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)],
-  explain({ profile: profileNamed('Ḥadīth commentary'), shamela: true }),
-);
 // turath.io (the owner's order "Add turath to Explain", 2026-12-01): the
 // seeded order asks it before Shamela. Its answers are synthetic like
 // Shamela's: invented Arabic, an invented book id (90003). Its source keeps
@@ -1366,88 +1331,176 @@ const TURATH_PAGE: Canned = {
 };
 const TURATH_LIMITED: Canned = { status: 429, headers: { 'retry-after': '1' }, body: '' };
 const TURATH_REF_URL = 'https://shamela.ws/book/90003/5';
-const explainWithTurath =
-  (options: { profile?: ResearchProfile } = {}) =>
-  (context: Context) => {
-    forgetTurathSession();
-    const sources = new Map<'own-books' | 'turath' | 'shamela-mcp', LibrarySource>([
-      ['own-books', ownBooksStub()],
-      ['turath', new TurathSource(directHttp, noWait)],
-      ['shamela-mcp', new ShamelaMcpSource(directHttp)],
-    ]);
-    return explainPhrase({
-      apiKey: ANTHROPIC_KEY,
-      model: SONNET,
-      phrase: 'مثال قصير',
-      context: TARGET,
-      profile: options.profile ?? profileNamed('Ḥadīth commentary'),
-      sources,
-      author: 'مؤلف تجريبي',
-      citations: [],
-      cut: cutWhole,
-      onStage: context.progress,
-    });
-  };
-// Ḥadīth commentary with all three: one search per term on turath (category
-// 7), its page opened with its footnotes, and Shamela never asked.
-await scenario(
-  'explain.turath',
-  [explainTerms(), TURATH_SEARCH, TURATH_SEARCH, TURATH_PAGE, explainTool(), explainTranslate(2)],
-  explainWithTurath(),
-);
+
+// The owner's three profiles: Same author first (find_scoped on the author,
+// then the library-wide find), Ḥadīth commentary (find, category 7), Ḥanafī
+// fiqh (find, category 14). Each: Shamela's handshake and searches, one
+// open_many for the page's body and footnotes. No model request.
+await scenario('sources.profile.same-author', [MCP_INIT, MCP_ACCEPTED, MCP_SCOPED, MCP_FIND, MCP_OPEN], search({ profile: profileNamed('Same author first'), shamela: true }));
+await scenario('sources.profile.hadith-commentary', [MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN], search({ profile: profileNamed('Ḥadīth commentary'), shamela: true }));
+await scenario('sources.profile.hanafi-fiqh', [MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN], search({ profile: profileNamed('Ḥanafī fiqh'), shamela: true }));
+/** Asserted, not only recorded: the quotes, their references the sources', the footnote the editor's. */
+function expectQuotes(id: string): void {
+  const quotes = resultOf(id)?.quotes ?? [];
+  if (quotes.length !== 3) return harnessFail(id, `${quotes.length} quotes, 3 expected`);
+  if (JSON.stringify(quotes[0].ref) !== JSON.stringify(OWN_REF)) harnessFail(id, 'the own quote\'s reference is not the source\'s');
+  if (quotes.map((quote) => quote.number).join() !== '1,2,3') harnessFail(id, 'the quotes are not numbered 1, 2, 3');
+  if (quotes[2].ref.url !== 'https://shamela.ws/book/90002/7' || quotes[2].ref.field !== 'footnotes' || quotes[2].speaker !== 'editor') {
+    harnessFail(id, 'the footnote quote is not the editor\'s, or its reference is not Shamela\'s');
+  }
+  if (quotes.some((quote) => quote.translation !== undefined)) harnessFail(id, 'a quote translated before anyone asked');
+}
+for (const id of ['sources.profile.same-author', 'sources.profile.hadith-commentary', 'sources.profile.hanafi-fiqh']) expectQuotes(id);
+
+// Shamela limiting: the one retry after the wait it asks for, then the card
+// says so and goes on with the own page alone.
+await scenario('sources.shamela-rate-limited', [MCP_INIT, MCP_ACCEPTED, MCP_LIMITED, MCP_LIMITED], search({ profile: profileNamed('Ḥadīth commentary'), shamela: true }));
+// Shamela out of reach: no retry, a note, the own page alone.
+await scenario('sources.shamela-unreachable', [CONNECTION_FAILURE], search({ profile: profileNamed('Ḥadīth commentary'), shamela: true }));
+// Ḥadīth commentary with all three: one search per phrase on turath
+// (category 7), its page opened with its footnotes, and Shamela never asked.
+await scenario('sources.turath', [TURATH_SEARCH, TURATH_SEARCH, TURATH_PAGE], search({ profile: profileNamed('Ḥadīth commentary'), turath: true, shamela: true }));
 // turath limiting twice: its one retry after the second it asks, then Shamela
 // takes over and the card says so.
 await scenario(
-  'explain.turath-limited-handover',
-  [explainTerms(), TURATH_LIMITED, TURATH_LIMITED, MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN, explainTool(), explainTranslate(2)],
-  explainWithTurath(),
+  'sources.turath-limited-handover',
+  [TURATH_LIMITED, TURATH_LIMITED, MCP_INIT, MCP_ACCEPTED, MCP_FIND, MCP_OPEN],
+  search({ profile: profileNamed('Ḥadīth commentary'), turath: true, shamela: true }),
 );
 {
-  const resultOf = (id: string) =>
-    (record.find((candidate) => candidate.id === id)?.outcome as {
-      result?: { passages?: { ref: Record<string, unknown>; speaker: string }[]; sourceNotes?: string[] };
-    } | undefined)?.result;
-  const turathRun = resultOf('explain.turath');
-  const turathNote = turathRun?.passages?.[1];
-  if (turathRun?.passages?.length !== 2 || turathNote?.ref.sourceId !== 'turath' || turathNote.ref.url !== TURATH_REF_URL || turathNote.ref.field !== 'footnotes' || turathNote.speaker !== 'editor') {
-    harnessFail('explain.turath', 'the turath footnote passage is not the editor\'s, credited to turath and linked to shamela.ws');
+  const turathRun = resultOf('sources.turath');
+  const turathNote = turathRun?.quotes?.find((quote) => quote.ref.sourceId === 'turath' && quote.ref.field === 'footnotes');
+  if (!turathNote || turathNote.ref.url !== TURATH_REF_URL || turathNote.speaker !== 'editor') {
+    harnessFail('sources.turath', 'no turath footnote quote that is the editor\'s, credited to turath and linked to shamela.ws');
   }
-  if ((turathRun?.sourceNotes ?? []).length !== 0) harnessFail('explain.turath', `notes where none were due: ${turathRun?.sourceNotes?.join(' | ')}`);
-  const handed = resultOf('explain.turath-limited-handover');
-  if (JSON.stringify(handed?.sourceNotes) !== JSON.stringify(['Turath.io limited requests while searching; retried once, then continued with Shamela.'])) {
-    harnessFail('explain.turath-limited-handover', `the card does not say turath was limited and Shamela took over: ${handed?.sourceNotes?.join(' | ')}`);
+  if ((turathRun?.notes ?? []).length !== 0) harnessFail('sources.turath', `notes where none were due: ${turathRun?.notes?.join(' | ')}`);
+  if (JSON.stringify(turathRun?.totals) !== JSON.stringify(TERMS.map((term) => ({ sourceId: 'turath', term, count: 1 })))) {
+    harnessFail('sources.turath', `turath's own counts are not the card's totals: ${JSON.stringify(turathRun?.totals)}`);
   }
-  if (handed?.passages?.[1]?.ref.sourceId !== 'shamela-mcp') harnessFail('explain.turath-limited-handover', 'the second passage is not Shamela\'s');
+  const handed = resultOf('sources.turath-limited-handover');
+  if (JSON.stringify(handed?.notes) !== JSON.stringify(['Turath.io limited requests while searching; retried once, then continued with Shamela.'])) {
+    harnessFail('sources.turath-limited-handover', `the card does not say turath was limited and Shamela took over: ${handed?.notes?.join(' | ')}`);
+  }
+  if (!handed?.quotes?.some((quote) => quote.ref.sourceId === 'shamela-mcp')) harnessFail('sources.turath-limited-handover', 'no quote from Shamela');
+}
+// Nothing found anywhere: no request, no quote.
+await scenario('sources.nothing-found', [], search({ ownFound: false }));
+
+// "Suggest terms": one Gemini Flash-Lite request, and the phrases it wrote.
+// The owner's Q for this change, with "Translate" and "Explain" below.
+const geminiJsonReply = (json: string, usage = { promptTokenCount: 412, candidatesTokenCount: 38 }): Canned => ({
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ candidates: [{ content: { parts: [{ text: json }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: usage }),
+});
+await scenario(
+  'sources.suggest-terms',
+  [geminiJsonReply(JSON.stringify({ terms: ['المثال القصير', 'معنى المثال', 'المثال هو'] }))],
+  (context) => {
+    const counted = context.onRequest;
+    return suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary'), onRequest: () => counted('gemini') });
+  },
+);
+await scenario('sources.suggest-terms.401', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], (context) => {
+  const counted = context.onRequest;
+  return suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary'), onRequest: () => counted('gemini') });
+});
+
+// "Translate" on one quote: the cut first (a stub here: a verse, then prose),
+// and only the prose sent, in one Gemini Flash-Lite request.
+const VERSE_IN_QUOTE = 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ';
+const cutWithVerse = async (arabic: string): Promise<PassagePieces> => ({
+  segments: [
+    { type: 'quran', arabic: VERSE_IN_QUOTE, english: 'Allah! There is no god except Him, the Ever-Living, All-Sustaining.', source: 'quran.com', reference: '2:255', note: 'English: Dr. Mustafa Khattab, The Clear Qurʾān (bundled).' },
+    { type: 'prose', arabic, english: '' },
+  ],
+  prose: [{ slot: 1, text: arabic }],
+});
+const translateOne = (context: Context) => {
+  const counted = context.onRequest;
+  return translateQuote({ apiKey: GEMINI_KEY, arabic: 'وفيها معنى المثال القصير مشروحا بكلام مصنوع.', cut: cutWithVerse, onRequest: () => counted('gemini') });
+};
+await scenario('sources.translate-quote', [geminiJsonReply(JSON.stringify({ translations: ['And in it, the meaning of the short example, explained in made-up words.'] }), { promptTokenCount: 236, candidatesTokenCount: 27 })], translateOne);
+await scenario('sources.translate-quote.503', [geminiError(503, 'The model is overloaded.', 'UNAVAILABLE')], translateOne);
+{
+  const entry = record.find((candidate) => candidate.id === 'sources.translate-quote');
+  const requests = (entry?.requests ?? []) as { body: string | null }[];
+  if (requests.length !== 1) harnessFail('sources.translate-quote', `${requests.length} requests, 1 expected`);
+  if ((requests[0]?.body ?? '').includes('الْقَيُّومُ')) harnessFail('sources.translate-quote', 'the verse was sent to Gemini');
+  const result = (entry?.outcome as { result?: { status?: string; segments?: { english: string; source?: string }[] } } | undefined)?.result;
+  if (result?.status !== 'complete' || result.segments?.[0].source !== 'quran.com' || result.segments?.[1].source !== 'model') {
+    harnessFail('sources.translate-quote', 'the verse is not the muṣḥaf\'s and the prose the model\'s');
+  }
 }
 
-// Nothing found anywhere: the terms are paid for and kept; no explanation is asked for.
-await scenario('explain.nothing-found', [explainTerms()], explain({ ownFound: false }));
+// "Explain": one Claude request, the selection and the card's quotes numbered.
+const QUOTES: SourceQuote[] = [
+  { number: 1, ref: OWN_REF, arabic: 'وفيها معنى المثال القصير مشروحا بكلام مصنوع.', speaker: 'author', term: TERMS[0] },
+  {
+    number: 2,
+    ref: { sourceId: 'shamela-mcp', bookId: 90002, pageId: 7, bookTitle: 'شرح تجريبي', author: 'شارح تجريبي', volume: 2, printPage: 70, url: 'https://shamela.ws/book/90002/7', field: 'footnotes' },
+    arabic: '(١) حاشية مصنوعة للمحقق على المثال القصير.',
+    speaker: 'editor',
+    term: TERMS[0],
+  },
+];
+const EXPLANATION_JSON = JSON.stringify({ explanation: 'A synthetic explanation for check Q [1], with the editor’s note [2].' });
+const tool = (model: string, name: string, json: string, usage?: CannedUsage) =>
+  anthropicStream({ model, blocks: [{ type: 'tool_use', id: `toolu_q_${name}`, name, deltas: pieces(json, 50) }], stop: 'tool_use', usage });
+const explainTool = (model = SONNET, json = EXPLANATION_JSON, usage?: CannedUsage) => tool(model, 'emit_explanation', json, usage);
+const explain =
+  (options: { model?: string; quotes?: SourceQuote[] } = {}) =>
+  (context: Context) => {
+    const counted = context.onRequest;
+    return explainQuotes({
+      apiKey: ANTHROPIC_KEY,
+      model: options.model ?? SONNET,
+      selection: 'مثال قصير',
+      quotes: options.quotes ?? QUOTES,
+      profile: profileNamed('Ḥadīth commentary'),
+      onRequest: () => counted('anthropic'),
+    });
+  };
 
-await scenario('explain.tool-call', [explainTerms(), explainTool(SONNET, OWN_EXPLANATION_JSON), explainTranslate(1)], explain());
+await scenario('explain.tool-call', [explainTool()], explain());
+await scenario('explain.opus', [explainTool(OPUS)], explain({ model: OPUS }));
+// A model that cites quotes the card does not have, and writes references of
+// its own beside the explanation, as JSON in text: the explanation alone is
+// read, and every [n] that names no quote is removed and counted.
 await scenario(
-  'explain.terms-in-text',
+  'explain.cites-missing-quotes',
   [
-    anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['```json\n', TERMS_JSON, '\n```'] }], stop: 'end_turn' }),
-    explainTool(SONNET, OWN_EXPLANATION_JSON),
-    explainTranslate(1),
+    anthropicStream({
+      model: SONNET,
+      blocks: [
+        {
+          type: 'text',
+          deltas: [
+            '```json\n',
+            JSON.stringify({
+              explanation: 'As the commentary says [1], and «كتاب مزعوم ٣/ ٤٤» [3], with the editor [2, 7].',
+              passages: [{ book: 'كتاب مزعوم', author: 'مؤلف مزعوم', volume: 3, page: 44, url: 'https://example.com/fake' }],
+            }),
+            '\n```',
+          ],
+        },
+      ],
+      stop: 'end_turn',
+    }),
   ],
   explain(),
 );
+{
+  const result = (record.find((candidate) => candidate.id === 'explain.cites-missing-quotes')?.outcome as { result?: { text?: string; removedCitations?: number } } | undefined)?.result;
+  if (result?.removedCitations !== 2 || /\[3\]|7\]/.test(result.text ?? '') || !/\[1\]/.test(result.text ?? '') || !/\[2\]/.test(result.text ?? '')) {
+    harnessFail('explain.cites-missing-quotes', `the [n] not on the card were not removed and counted: ${JSON.stringify(result)}`);
+  }
+}
+// No quotes on the card: nothing is sent.
+await scenario('explain.no-quotes', [], explain({ quotes: [] }));
 await scenario(
   'explain.neither',
-  [anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['No structure here.'] }], stop: 'end_turn' })],
-  explain(),
-);
-await scenario(
-  'explain.explanation-unreadable',
-  [explainTerms(), anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['An explanation ', 'in prose only.'] }], stop: 'end_turn' })],
-  explain(),
-);
-// The passages' translation fails after the explanation was paid for: the
-// card still completes, its passages in Arabic with a note saying why.
-await scenario(
-  'explain.translation-fails',
-  [explainTerms(), explainTool(SONNET, OWN_EXPLANATION_JSON), ...times(3, () => anthropicError(500, RETRY_MS))],
+  [anthropicStream({ model: SONNET, blocks: [{ type: 'text', deltas: ['An explanation ', 'in prose only.'] }], stop: 'end_turn' })],
   explain(),
 );
 await scenario('explain.401', [anthropicError(401)], explain());
@@ -1648,9 +1701,11 @@ await scenario(
 );
 await scenario(
   'explain.cache-usage',
-  // Each of the three requests with cache counts of its own, so keeping only
-  // the last request's counts would show.
-  [explainTerms(SONNET, TURN_USAGE[1]), explainTool(SONNET, OWN_EXPLANATION_JSON, STRUCTURE_USAGE), explainTranslate(1, SONNET, TURN_USAGE[0])],
+  // Explain's one request with cache counts of its own. (Until 2026-12-02 it
+  // was three requests, each with its own counts, so keeping only the last
+  // request's would show; the sum across two replies is still exercised by
+  // explain.thinks-past-the-first-limit.)
+  [explainTool(SONNET, EXPLANATION_JSON, STRUCTURE_USAGE)],
   explain(),
 );
 
@@ -1691,7 +1746,7 @@ await scenario(
   translateAnthropic(translationRequest()),
 );
 await scenario('anthropic.validateKey.body-drop', [dropped(keyCheckOk, 40)], validateAnthropic(ANTHROPIC_KEY));
-await scenario('explain.body-drop', [dropped(explainTerms(), 700)], explain());
+await scenario('explain.body-drop', [dropped(explainTool(), 700)], explain());
 await glossScenario('gloss.body-drop', [dropped(glossTool, 40)]);
 await scenario('compile.anthropic.body-drop', [dropped(compiledAnthropic, 40)], compile('anthropic', SONNET));
 await scenario('compile.gemini.body-drop', [dropped(compiledGemini(' A compiled account.'), 40)], compile('gemini', GEMINI_MODEL));
@@ -1873,25 +1928,22 @@ await scenario(
   translateAnthropic(translationRequest()),
 );
 await scenario(
-  'explain.terms-multi-text-blocks',
+  'explain.multi-text-blocks',
   [
     anthropicStream({
       model: SONNET,
       blocks: [
-        { type: 'text', deltas: ['The search phrases ', 'are these.'] },
-        { type: 'text', deltas: ['```json\n', TERMS_JSON, '\n```'] },
+        { type: 'text', deltas: ['The explanation ', 'is this.'] },
+        { type: 'text', deltas: ['```json\n', EXPLANATION_JSON, '\n```'] },
       ],
       stop: 'end_turn',
     }),
-    explainTool(SONNET, OWN_EXPLANATION_JSON),
-    explainTranslate(1),
   ],
   explain(),
 );
 await scenario(
   'explain.multi-text-blocks-neither',
   [
-    explainTerms(),
     anthropicStream({
       model: SONNET,
       blocks: [
@@ -1927,16 +1979,9 @@ await scenario(
   [researchTurn(SONNET, 0, 'end_turn', ABSENT_CACHE), emitToolWithUsage(SONNET, STRUCTURE_USAGE)],
   translateAnthropic(translationRequest({ allowExternalLookup: true })),
 );
-await scenario(
-  'explain.cache-usage-null-then-numbers',
-  [explainTerms(SONNET, NULL_CACHE), explainTool(SONNET, OWN_EXPLANATION_JSON, STRUCTURE_USAGE), explainTranslate(1, SONNET, STRUCTURE_USAGE)],
-  explain(),
-);
-await scenario(
-  'explain.cache-usage-numbers-then-absent',
-  [explainTerms(SONNET, TURN_USAGE[1]), explainTool(SONNET, OWN_EXPLANATION_JSON, ABSENT_CACHE), explainTranslate(1, SONNET, ABSENT_CACHE)],
-  explain(),
-);
+// Explain's one request, with its cache counts null and then left out.
+await scenario('explain.cache-usage-null', [explainTool(SONNET, EXPLANATION_JSON, NULL_CACHE)], explain());
+await scenario('explain.cache-usage-absent', [explainTool(SONNET, EXPLANATION_JSON, ABSENT_CACHE)], explain());
 
 // (3i) compile's Gemini call with a 200 whose body is not the JSON it expects:
 // empty, and an HTML page (a captive portal, say). Until FOUND_ISSUES 15.1
@@ -2033,6 +2078,7 @@ const translateChain =
       keyFor: (id) => (keys.includes(id) ? (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY) : ''),
       crossProvider: cross,
       onChunk: context.progress,
+      onRequest: context.onRequest,
     });
 const allBusyGemini = () => times(4 * 3, gemini503);
 
@@ -2055,6 +2101,7 @@ await scenario('fallback.gemini.all-busy-then-haiku-without-lookup', [...allBusy
     keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
     crossProvider: true,
     onChunk: context.progress,
+    onRequest: context.onRequest,
   }),
 );
 // A fallback model that answers with an error of its own: the error names it.
@@ -2065,6 +2112,38 @@ await scenario(
 );
 // Not an overload: no fallback at all.
 await scenario('fallback.gemini.401-no-fallback', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], translateChain('gemini', FLASH_LITE_3_5));
+// FOUND_ISSUES 101: an overload of the first half after a RECITATION split.
+// No text is put on a busy model's error, so the fallback asks the next model,
+// as before 101 (the review of 101).
+await scenario(
+  'fallback.gemini.recitation-then-first-half-busy',
+  [openBracket('RECITATION'), ...times(3, gemini503), geminiOk()],
+  (context) =>
+    translateWithFallback({
+      request: translationRequest({ model: FLASH_LITE_3_5, targetText: STOPS_TARGET }),
+      providerId: 'gemini',
+      keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
+      crossProvider: true,
+      onChunk: context.progress,
+      onRequest: context.onRequest,
+    }),
+);
+// The review of 155: a RECITATION reply with no text, then the first half
+// busy. Nothing came back to keep, so the error carries neither raw text nor
+// usage, and the fallback asks the next model, as before 101 and 155.
+await scenario(
+  'fallback.gemini.empty-recitation-then-first-half-busy',
+  [geminiStream([{ text: '', finishReason: 'RECITATION', usage: { prompt: 320, candidates: 0 } }]), ...times(3, gemini503), geminiOk()],
+  (context) =>
+    translateWithFallback({
+      request: translationRequest({ model: FLASH_LITE_3_5, targetText: STOPS_TARGET }),
+      providerId: 'gemini',
+      keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
+      crossProvider: true,
+      onChunk: context.progress,
+      onRequest: context.onRequest,
+    }),
+);
 await scenario('fallback.gemini.retired-profile-model-no-fallback', [geminiRetired('gemini-2.5-flash')], translateChain('gemini', 'gemini-2.5-flash'));
 
 await scenario('fallback.anthropic.529-then-haiku', [...claude529(), emitTool(HAIKU)], translateChain('anthropic', SONNET));
@@ -2110,6 +2189,7 @@ await scenario('fallback.anthropic.research-then-529-no-fallback', researchThen5
     keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
     crossProvider: true,
     onChunk: context.progress,
+    onRequest: context.onRequest,
   }),
 );
 
@@ -2236,7 +2316,8 @@ await scenario(
 );
 expectCard('anthropic.translate.long-selection-thinks-before-answering', 1);
 
-// FOUND_ISSUES 114: Explain's structuring pass, the same exposure. Its limit
+// FOUND_ISSUES 114: Explain's structuring pass, the same exposure (since
+// 2026-12-02 Explain's one request, which writes that same explanation). Its limit
 // was the 2,048 floor on every model but Opus 5.5, and the reproduction
 // harness measured it on Sonnet 5.5 (2026-11-29, one phrase, twice): the
 // reply cut off at exactly 2,048 tokens, 389 and 711 of them thinking and the
@@ -2245,14 +2326,14 @@ expectCard('anthropic.translate.long-selection-thinks-before-answering', 1);
 // the larger measured figure and answers in 2,000 tokens, more than the 1,659
 // the first failure had already written when it was cut off. A reply cut off
 // inside the answer sends none of it, as the measured ones did.
-const EXPLAIN_EMIT = { id: 'toolu_q_emit_explanation', name: 'emit_explanation', json: OWN_EXPLANATION_JSON, buffered: true };
+const EXPLAIN_EMIT = { id: 'toolu_q_emit_explanation', name: 'emit_explanation', json: EXPLANATION_JSON, buffered: true };
 
-/** Asserted, not only recorded: an explanation, in this many requests (the terms and the translation included). */
+/** Asserted, not only recorded: an explanation, in this many requests. */
 function expectExplanation(id: string, requests: number): void {
   const entry = record.find((candidate) => candidate.id === id);
-  const outcome = (entry?.outcome ?? {}) as { result?: { explanation?: string }; error?: { kind?: string; message?: string } };
+  const outcome = (entry?.outcome ?? {}) as { result?: { text?: string }; error?: { kind?: string; message?: string } };
   const sent = Array.isArray(entry?.requests) ? entry.requests.length : 0;
-  if (!outcome.result?.explanation) {
+  if (!outcome.result?.text) {
     harnessFail(id, `no explanation: ${outcome.error ? `${String(outcome.error.kind)}: ${String(outcome.error.message)}` : 'empty'}`);
   }
   if (sent !== requests) harnessFail(id, `${sent} request(s) sent, ${requests} expected`);
@@ -2260,32 +2341,32 @@ function expectExplanation(id: string, requests: number): void {
 
 await scenario(
   'explain.thinks-before-answering',
-  [explainTerms(), thinkingModel(SONNET, 711, 2_000, EXPLAIN_EMIT), explainTranslate(1)],
+  [thinkingModel(SONNET, 711, 2_000, EXPLAIN_EMIT)],
   explain(),
 );
-expectExplanation('explain.thinks-before-answering', 3);
+expectExplanation('explain.thinks-before-answering', 1);
 
 // A model that thinks past the first limit: that reply is cut off, and the one
 // retry, at the model's ceiling, must complete the explanation.
 await scenario(
   'explain.thinks-past-the-first-limit',
-  [explainTerms(), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), explainTranslate(1)],
+  [thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 40_000, 2_000, EXPLAIN_EMIT)],
   explain(),
 );
-expectExplanation('explain.thinks-past-the-first-limit', 4);
+expectExplanation('explain.thinks-past-the-first-limit', 2);
 
 // And past the ceiling too: no further request, and the card says it was cut
 // off, never that the reply could not be parsed.
 await scenario(
   'explain.cut-off-twice',
-  [explainTerms(), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT)],
+  [thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT), thinkingModel(SONNET, 200_000, 2_000, EXPLAIN_EMIT)],
   explain(),
 );
 {
   const entry = record.find((candidate) => candidate.id === 'explain.cut-off-twice');
   const error = (entry?.outcome as { error?: { kind?: string } } | undefined)?.error;
   if (error?.kind !== 'truncated') harnessFail('explain.cut-off-twice', `error kind ${String(error?.kind)}, truncated expected`);
-  if (!Array.isArray(entry?.requests) || entry.requests.length !== 3) harnessFail('explain.cut-off-twice', 'not three requests');
+  if (!Array.isArray(entry?.requests) || entry.requests.length !== 2) harnessFail('explain.cut-off-twice', 'not two requests');
 }
 
 values('values.fallbackChain', () => {
@@ -2381,6 +2462,53 @@ await scenario('excerpt.gemini.chosen', [excerptGemini('{"found": true, "first":
 await scenario('excerpt.gemini.safety', [excerptGemini('', 'SAFETY')], excerpt('gemini'));
 await scenario('excerpt.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], excerpt('gemini'));
 await scenario('excerpt.gemini.not-json', [{ status: 200, headers: { 'content-type': 'text/html' }, body: '<html>login</html>' }], excerpt('gemini'));
+
+// ------------------------------------- Reading mode's machine vowelling (tashkīl)
+//
+// translation/tashkil.ts's one call: a non-streamed generateContent with a
+// JSON-list schema, through gemini.ts's POST. Last among the call sites, so
+// every scenario above records what it did before (docs/plans/lecture-mode.md,
+// step 8).
+
+const { requestTashkil } = await import('../src/translation/tashkil');
+const tashkil = () => requestTashkil({ apiKey: GEMINI_KEY, texts: ['قال تعالى:', 'ثم بين المعنى'] });
+const tashkilReply = (text: string, finishReason = 'STOP'): Canned => ({
+  status: 200,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({
+    candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason }],
+    usageMetadata: { promptTokenCount: 180, candidatesTokenCount: 30, totalTokenCount: 210 },
+  }),
+});
+await scenario('tashkil.gemini.success', [tashkilReply('["قَالَ تَعَالَى:","ثُمَّ بَيَّنَ المَعْنَى"]')], tashkil);
+await scenario('tashkil.gemini.recitation', [tashkilReply('', 'RECITATION')], tashkil);
+await scenario('tashkil.gemini.max-tokens', [tashkilReply('["قَالَ', 'MAX_TOKENS')], tashkil);
+await scenario('tashkil.gemini.not-a-list', [tashkilReply('{"pieces":1}')], tashkil);
+await scenario('tashkil.gemini.400-key', [geminiError(400, 'API key not valid. Please pass a valid API key.', 'INVALID_ARGUMENT')], tashkil);
+await scenario('tashkil.gemini.403', [geminiError(403, 'Permission denied.', 'PERMISSION_DENIED')], tashkil);
+await scenario('tashkil.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], tashkil);
+await scenario('tashkil.gemini.503', [geminiError(503, 'The model is overloaded. Please try again later.', 'UNAVAILABLE')], tashkil);
+await scenario('tashkil.gemini.fetch-throws', [CONNECTION_FAILURE], tashkil);
+
+// A card's prose vowelled (docs/plans/reading-vowels.md D5): the same call,
+// the card's prose segments' pieces in one list. The card holds a verse
+// segment and a prose segment with that verse inside it, so the record shows
+// neither verse is in the request. Invented text, the verse from 2:255.
+const { prosePlans, vowelProse } = await import('../src/translation/cardVowelling');
+const cardSegments: import('../src/types').TranslatedSegment[] = [
+  { type: 'prose', arabic: 'قال الشارح في هذا الموضع كلاما حسنا', english: 'One.', source: 'model' },
+  { type: 'quran', arabic: '﴿الله لا إله إلا هو الحي القيوم﴾', english: '', partOf: '2:255' },
+  { type: 'prose', arabic: 'ثم ذكر قوله الله لا إله إلا هو الحي القيوم فبين معناه', english: 'Two.', source: 'model' },
+];
+await scenario(
+  'tashkil.gemini.card-prose',
+  [tashkilReply('["قَالَ الشَّارِحُ فِي هَذَا المَوْضِعِ كَلَامًا حَسَنًا","ثُمَّ ذَكَرَ قَوْلَهُ","فَبَيَّنَ مَعْنَاهُ"]')],
+  // The outcomes as a list: a Map records as {}.
+  async () => {
+    const { outcomes, usage } = await vowelProse(GEMINI_KEY, cardSegments, prosePlans(cardSegments, [0, 1, 2], ['الله لا إله إلا هو الحي القيوم']));
+    return { outcomes: [...outcomes], usage };
+  },
+);
 
 // --------------------------------------------------------- pure values
 

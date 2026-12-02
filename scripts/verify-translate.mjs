@@ -64,6 +64,31 @@
 // card has the two glosses added and one flag, the screen says so under the
 // segment, and the added glosses are asserted to be the marked ones.
 //
+// Five groups for Reading mode (docs/plans/lecture-mode.md, step 5) come next
+// to last, before Card vowelling (docs/plans/reading-vowels.md):
+// the book opened in Reading mode (its localStorage entry), translate ahead 0, and
+// a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
+// tap's quick translation, closed and reopened with no request, a matn whose
+// reply gives the verse and the ḥadīth model English (never shown,
+// as on a card), an HTTP 400 and a truncated reply under the paragraph with
+// Retry, the Retry, a busy Flash Lite answered by Flash 3.8, and no Gemini
+// key. Their scenarios alone also record the quickTranslations rows
+// (`quick`) and what each open paragraph says (`inline`), so every other
+// group's record is unchanged. A third group (step 6) translates ahead with the
+// setting at 2: each request in turn and the block it is for, the rows
+// already there passed over, the book's end, nothing ahead after a failure
+// until a success, and nothing while offline. A fourth (step 7) lists quick
+// translations in the card panel's Quick tab, keeps one as a card (the row's
+// copy), finds that card served from the cache to a Study selection, and
+// deletes a row. A fifth (step 8) turns on machine vowelling: one vowelling
+// request after a tapped paragraph's translation, accepted (shown, stored) or
+// discarded (a letter changed: the reason, nothing stored); none for a matn;
+// only the prose around a marked verse sent, the verse kept as printed; and
+// none once its own switch is off.
+// Every other group runs with Experimental features off and records no
+// vowelling request. VERIFY_ONLY=<text> runs the groups whose name holds it
+// and compares nothing.
+//
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
 // gives back the same text, otherwise the text itself); the `cards` store's
@@ -113,18 +138,20 @@
 // `addGlossaryTerm` (a window.prompt); the portrait sheet (S and R cover how
 // the reader opens it after a translation). And four things in the three
 // updaters Phase 5 step 5i3 moved, which no scenario can show, so 5i3's reviewer checked them
-// by reading: the offline branch's stats updater (`withOfflineRequest`,
-// useTranslator.ts:67-76 — both offline scenarios fail before it, and
+// by reading: the offline branch's stats updater (`withOfflineRequest` in
+// useTranslator.ts — both offline scenarios fail before it, and
 // translateProse always loads the model); the streaming entry's removal in
-// `finally` (`withoutStream`, translationSteps.ts:152-159 — the streaming
-// text renders only while a card is loading, and a fulfilled response
-// arrives at once); SessionStats.cacheWriteTokens (useTranslator.ts:91 —
-// summed, and read nowhere in src/ui); and the cost sum's accumulation in
-// the cloud stats updater (`previous.costUsd +`, `withCloudRequest`,
-// useTranslator.ts:78-93 — every Claude session line comes from one
-// translation after a fresh load, so a sum that dropped the previous total
-// would show the same figure). These were lines 263-270, 356-360, 330 and
-// 322-331 of useTranslator.ts when this check was written (Phase 5 step 5c).
+// `finally` (`withoutStream` in translationSteps.ts — the streaming text
+// renders only while a card is loading, and a fulfilled response arrives at
+// once); `SessionStats.cacheWriteTokens` (declared with `SessionStats` and
+// summed in `withCloudRequest`, both in useTranslator.ts, and read nowhere in
+// src/ui); and the cost sum's accumulation in the cloud stats updater
+// (`previous.costUsd +`, `withCloudRequest` in useTranslator.ts — every
+// Claude session line comes from one translation after a fresh load, so a
+// sum that dropped the previous total would show the same figure). They are
+// named, not given by line, because the lines move (FOUND_ISSUES 154); they
+// were lines 263-270, 356-360, 330 and 322-331 of useTranslator.ts when this
+// check was written (Phase 5 step 5c).
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -137,6 +164,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RECORD_PATH = join(ROOT, 'docs/refactor/phase5/translate.json');
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
+const ONLY = process.env.VERIFY_ONLY ?? '';
 const outFlag = args.indexOf('--out');
 const OUT = outFlag >= 0 ? resolve(args[outFlag + 1] ?? '') : null;
 if (outFlag >= 0 && !args[outFlag + 1]) {
@@ -575,6 +603,61 @@ async function untilCards(page, label, predicate) {
   }
 }
 
+/**
+ * A measured height at Chromium's layout precision, 1/64 px. A box's height
+ * is read from its top and bottom, each a float, and a 44 px toggle came out
+ * 43.99993896484375 px when the header's Study / Reading switch moved the card
+ * panel to another fractional place (lecture mode, step 5): below the layout
+ * unit, so not a toggle shorter than 44 px. One really 0.02 px short still
+ * reads under 44 here.
+ */
+const layoutPx = (px) => Math.round(px * 64) / 64;
+/** Reading mode's quick rows, in id order, as IndexedDB holds them. */
+const quickRowsOf = async (page) => {
+  const { quickTranslations } = await dumpDatabase(page, ['quickTranslations']);
+  return quickTranslations.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+};
+/** Each open quick translation under its paragraph: the block and what it says. */
+async function inlineOf(page) {
+  return within(15_000, 'reading the quick translations', page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-quick-translation]')).map((element) => ({
+      block: element.getAttribute('data-quick-translation'),
+      text: element.innerText.trim(),
+    }))));
+}
+async function untilQuick(page, label, predicate) {
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    const rows = await quickRowsOf(page);
+    if (predicate(rows)) return rows;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for the quick rows: ${label}`);
+    await sleep(100);
+  }
+}
+/**
+ * A tap on a paragraph, as a finger would make it, at a point of the
+ * paragraph's own box that is not on a verse or ḥadīth (a tap there opens its
+ * sheet instead). Then the tap's wait (READING_TAP_DELAY_MS, 300 ms) and a
+ * little more, so a request it starts has arrived and a toggle has rendered.
+ */
+async function tapParagraph(page, index) {
+  const element = page.locator(`[data-block-id="${blockId(index)}"]`);
+  await centre(page, element);
+  const point = await within(15_000, 'finding a point off the entities', element.evaluate((paragraph) => {
+    const box = paragraph.getBoundingClientRect();
+    for (let y = box.top + 4; y < box.bottom - 2; y += 6) {
+      for (let x = box.left + 4; x < box.right - 2; x += 10) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit === paragraph || (paragraph.contains(hit) && !hit.closest('[data-entity-id]'))) return { x, y };
+      }
+    }
+    return null;
+  }));
+  if (!point) throw new Error(`no point of block ${index} is off its entities`);
+  await page.touchscreen.tap(point.x, point.y);
+  await sleep(600);
+}
+
 /** What the screen says: the bars above the text, the panel, the session line, the rail. */
 async function screen(page) {
   return within(15_000, 'reading the screen', page.evaluate(() => {
@@ -659,7 +742,11 @@ async function centre(page, target) {
  * the key written (or not), the book opened. The model host's requests are
  * held in `pending` until a scenario answers them.
  */
-async function group(browser, base, name, { keys = ['gemini'], profile = null, settings = {}, sharh = false, quranCom = false, english = {} } = {}, run) {
+async function group(browser, base, name, { keys = ['gemini'], profile = null, settings = {}, sharh = false, quranCom = false, english = {}, local = [], quick = false } = {}, run) {
+  // VERIFY_ONLY=<text> runs just the groups whose name contains it, for
+  // trying one group while working on it. Such a run compares nothing and
+  // writes nothing (see the end of this file), so it cannot pass the gate.
+  if (ONLY && !name.includes(ONLY)) return null;
   console.log(`\n=== ${name} ===`);
   step(`${name}: opening a context`);
   const context = await within(60_000, `${name}: opening a context`, browser.newContext({
@@ -754,13 +841,17 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
         return held;
       },
       state: async (at) => { entry.states.push({ at, ...(await settledScreen(page)) }); },
+      inline: (at, shown) => { (entry.inlineStates ??= []).push({ at, shown }); },
       noRequest: (label) => noRequest(`${id}: ${label}`),
     };
     try {
       await body(ctx);
       await noRequest(`${id}: at its end`);
       entry.cards = await cardsOf(page);
+      // Reading mode's groups only, so every other group's record is as it was.
+      if (quick) entry.quick = await quickRowsOf(page);
       entry.screen = await settledScreen(page);
+      if (quick) entry.inline = await inlineOf(page);
     } catch (error) {
       harnessFail(`${name}: ${id}`, `did not run to its end: ${String(error?.message ?? error).split('\n')[0]}`);
       entry.error = 'did not run to its end';
@@ -777,7 +868,7 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
       localStorage.setItem('shamela-reader.onboarded', '1');
       localStorage.setItem('shamela-reader.catalogOffered', '1');
       for (const [entry, value] of entries) localStorage.setItem(entry, value);
-    }, keys.map((id) => [KEYS[id].entry, KEYS[id].value])));
+    }, [...keys.map((id) => [KEYS[id].entry, KEYS[id].value]), ...local]));
     // The first boot creates the database and seeds the bundled QUL
     // resources; both are waited for (as in U), so the reload below never cuts
     // a first-boot write short.
@@ -952,6 +1043,480 @@ const threeBlockAnswer = (english) => answer([
   prose(TEXTS[2].slice(0, TEXTS[2].indexOf('،')), 'The third: an explanation of what came before'),
 ], { cached: 0 });
 const blockAnswer = (index, english, usage) => answer([prose(TEXTS[index], english)], usage);
+
+// ------------------------------------------------------------------ Reading mode
+
+/**
+ * Reading mode's quick translation (docs/plans/lecture-mode.md, step 5): the
+ * reader opened in Reading mode (its localStorage entry), translate ahead 0 so
+ * each tap is one request. Recorded beside the usual fields: the
+ * quickTranslations rows and what each open paragraph shows under it.
+ */
+async function readingGroup(scenario, { page, nextLoad }) {
+  const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+
+  await scenario('reading-tap', 'Reading mode: block 1 tapped → one Flash-Lite request held, the paragraph showing "Translating…"; answered: the quick translation under the paragraph, a quickTranslations row, no card', async (p) => {
+    await tapParagraph(page, 0);
+    const held = await p.request('the quick translation');
+    await p.state('while the request is held');
+    p.inline('while the request is held', await inlineOf(page));
+    await held.respond(quickReply(0, 'Reading mode: the first paragraph, quickly'));
+    await untilQuick(page, 'the complete row', (rows) => rows.some((row) => row.status === 'complete'));
+  });
+
+  await scenario('reading-collapse', 'block 1 tapped again: its quick translation closes, no request', async (p) => {
+    await tapParagraph(page, 0);
+    await p.noRequest('a tap that closes');
+  });
+
+  await scenario('reading-reopen', 'block 1 tapped a third time: open again from the stored row, no request', async (p) => {
+    await tapParagraph(page, 0);
+    await p.noRequest('a stored row');
+  });
+
+  await scenario('reading-scripture', 'block 5 (a matn quoting a ḥadīth) tapped, the reply giving the ḥadīth model English: the ḥadīth segment shows no model English — enrichment\'s verified text or "translation unavailable", as on a card', async (p) => {
+    await tapParagraph(page, 4);
+    const held = await p.request('the matn');
+    const at = TEXTS[4].indexOf(HADITH_QUOTE);
+    await held.respond(answer([
+      prose(TEXTS[4].slice(0, at), 'From Abū Hurayra, who said:'),
+      { type: 'hadith', arabic: HADITH_QUOTE, english: 'MODEL WORDING OF THE HADITH, never shown', reference: 'riyadussalihin:1' },
+    ], { prompt: 700, candidates: 90 }));
+    await untilQuick(page, 'the matn row', (rows) => rows.some((row) => row.startBlockId === blockId(4) && row.status === 'complete'));
+    const shown = (await inlineOf(page)).find((entry) => entry.block === blockId(4))?.text ?? '';
+    if (shown.includes('MODEL WORDING')) throw new Error('the model\'s English of the ḥadīth is shown');
+  });
+
+  // A paragraph that is all verse is tapped for its sheet (the verse's own
+  // English is there), so the verse case is a paragraph of prose with the
+  // verse after it: block 13, written for this scenario (synthetic prose; the
+  // verse is the committed muṣḥaf's, as in every group), with no entity, as
+  // a verse the detector missed would be. The reader reloads to read it, which
+  // closes the open paragraphs (they are kept in memory only).
+  await scenario('reading-scripture-verse', 'block 13 (prose, then Ibrāhīm 2, written for this scenario) tapped, the reply giving the verse model English: the verse segment shows no model English — the verse’s own English or "translation unavailable", as on a card', async (p) => {
+    const at = FIXED_NOW - 86_400_000;
+    const prefix = 'فقرة تجريبية فيها آية بعد هذا الكلام: ';
+    await writeRows(page, {
+      pages: [{ id: `${BOOK}:p4`, bookId: BOOK, pageIndex: 4, volume: 1, printPage: 4, rawHtml: '', fetchedAt: at }],
+      blocks: [{
+        id: blockId(12), bookId: BOOK, pageId: `${BOOK}:p4`, order: 12, type: 'sharh', text: prefix + VERSE, normalized: prefix + VERSE,
+        contentHash: 'h12', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      }],
+    });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(12)}"]`).waitFor({ state: 'attached' }));
+    await sleep(500);
+    await tapParagraph(page, 12);
+    const held = await p.request('the paragraph with the verse');
+    await held.respond(answer([
+      prose(prefix, 'A synthetic sentence before a verse:'),
+      { type: 'quran', arabic: VERSE, english: 'MODEL WORDING OF THE VERSE, never shown', reference: '14:2' },
+    ], { prompt: 700, candidates: 90 }));
+    await untilQuick(page, 'the verse row', (rows) => rows.some((row) => row.startBlockId === blockId(12) && row.status === 'complete'));
+    const shown = (await inlineOf(page)).find((entry) => entry.block === blockId(12))?.text ?? '';
+    if (shown.includes('MODEL WORDING')) throw new Error('the model’s English of the verse is shown');
+    if (!shown.includes('Qurʾān')) throw new Error('the verse segment is not shown as a verse');
+  });
+
+  await scenario('reading-error-400', 'block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored', async (p) => {
+    await tapParagraph(page, 3);
+    const held = await p.request('the quick translation');
+    await held.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
+    await untilQuick(page, 'the failed row', (rows) => rows.some((row) => row.startBlockId === blockId(3) && row.status === 'error'));
+  });
+
+  const partial = JSON.stringify([prose(TEXTS[9], 'The tenth: a sentence whose answer is cut')]).slice(0, 40);
+  await scenario('reading-truncated', 'block 10 tapped, answered MAX_TOKENS twice: what came back shown, the reason, Retry; the raw reply stored (a paid response is never discarded)', async (p) => {
+    await tapParagraph(page, 9);
+    for (const [i, candidates] of [2048, 4096].entries()) {
+      const held = await p.request(`request ${i + 1}`);
+      await held.respond(geminiStream([{ text: partial, finishReason: 'MAX_TOKENS', usage: { prompt: 600, candidates } }]));
+    }
+    await untilQuick(page, 'the truncated row', (rows) => rows.some((row) => row.startBlockId === blockId(9) && row.status === 'error'));
+  });
+
+  await scenario('reading-retry', 'block 4\'s Retry: asked again, answered; the complete row replaces the failed one, which held nothing paid for', async (p) => {
+    const under = page.locator(`[data-quick-translation="${blockId(3)}"]`);
+    await centre(page, under);
+    await under.getByRole('button', { name: 'Retry' }).click();
+    const held = await p.request('the retry');
+    await held.respond(quickReply(3, 'Reading mode: the fourth paragraph, on a retry'));
+    await untilQuick(page, 'the retried row', (rows) => rows.filter((row) => row.startBlockId === blockId(3)).every((row) => row.status === 'complete'));
+  });
+
+  await scenario('reading-busy', 'block 3 tapped, Flash Lite 3.5 answering 503 three times (its two retries): Flash 3.8 answers, and the paragraph says so', async (p) => {
+    await tapParagraph(page, 2);
+    for (let i = 1; i <= 3; i++) {
+      const held = await p.request(`Flash Lite 3.5, try ${i}`);
+      await held.respond(geminiError(503, 'The model is overloaded. Please try again later.', 'UNAVAILABLE'));
+    }
+    const held = await p.request('Flash 3.8');
+    await held.respond(quickReply(2, 'Reading mode: the third paragraph, from the next model'));
+    await untilQuick(page, 'the fallback row', (rows) => rows.some((row) => row.startBlockId === blockId(2) && row.status === 'complete'));
+  });
+}
+
+/**
+ * Translate ahead (docs/plans/lecture-mode.md, step 6), with the setting at
+ * 2. The book's blocks have no toc node and no heading, so the chapter is the
+ * rest of the book; V pins the chapter's end. Each answer is a quick reply to
+ * the block the request names, read from the request's own text.
+ */
+async function readingAheadGroup(scenario, { page, context }) {
+  const reply = (index) => answer([prose(TEXTS[index], `Read ahead: paragraph ${index + 1}`)], { prompt: 610, candidates: 80 });
+  /** Answer the next request, which must be for block `index`. */
+  const expect = async (p, index, label) => {
+    const held = await p.request(label);
+    // The block the request is for is its <target>, sent as numbered pieces
+    // (the paragraphs around it are context): its first clause must be there.
+    const text = held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '';
+    const target = /<target>([\s\S]*?)<\/target>/.exec(text)?.[1] ?? '';
+    const clause = TEXTS[index].split(/[:،]/)[0];
+    if (!target.includes(clause)) throw new Error(`${label}: the request is not for block ${index + 1}`);
+    await held.respond(reply(index));
+  };
+  const rowFor = (index) => (rows) => rows.some((row) => row.startBlockId === blockId(index) && row.status === 'complete');
+
+  await scenario('ahead-tap', 'translate ahead 2: block 6 tapped → its request, then block 7\'s and block 8\'s in order, one at a time, stored and not opened; nothing more', async (p) => {
+    await tapParagraph(page, 5);
+    await expect(p, 5, 'the tapped paragraph');
+    await expect(p, 6, 'ahead 1');
+    await expect(p, 7, 'ahead 2');
+    await untilQuick(page, 'the rows ahead', rowFor(7));
+  });
+
+  await scenario('ahead-cached', 'block 5 tapped: its request; the two after it (blocks 6 and 7) already have rows, so nothing ahead', async (p) => {
+    await tapParagraph(page, 4);
+    await expect(p, 4, 'the tapped paragraph');
+    await untilQuick(page, 'block 5', rowFor(4));
+  });
+
+  await scenario('ahead-end', 'block 12, the book\'s last, tapped: its request; nothing after it to translate', async (p) => {
+    await tapParagraph(page, 11);
+    await expect(p, 11, 'the tapped paragraph');
+    await untilQuick(page, 'block 12', rowFor(11));
+  });
+
+  await scenario('ahead-failing', 'block 1 tapped, answered HTTP 400: the failure shown; nothing ahead', async (p) => {
+    await tapParagraph(page, 0);
+    const held = await p.request('the tapped paragraph');
+    await held.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
+    await untilQuick(page, 'the failed row', (rows) => rows.some((row) => row.startBlockId === blockId(0) && row.status === 'error'));
+  });
+
+  await scenario('ahead-while-failing', 'block 7 tapped while the last request failed: shown from its row, and nothing ahead (block 9 would be asked otherwise)', async (p) => {
+    await tapParagraph(page, 6);
+    await p.noRequest('nothing ahead while failing');
+  });
+
+  await scenario('ahead-recovers', 'block 3 tapped: its request succeeds, which ends the failing state, so block 4 is asked ahead (block 5 has its row)', async (p) => {
+    await tapParagraph(page, 2);
+    await expect(p, 2, 'the tapped paragraph');
+    await expect(p, 3, 'ahead 1');
+    await untilQuick(page, 'block 4', rowFor(3));
+  });
+
+  await scenario('ahead-offline', 'offline (the browser\'s network off): block 8 tapped, shown from its row; nothing ahead (blocks 9 and 10 would be asked otherwise); back online after', async (p) => {
+    await context.setOffline(true);
+    try {
+      await tapParagraph(page, 7);
+      await p.noRequest('nothing ahead while offline');
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
+  // From the step 6 review: what stops a run ahead that a tap would start
+  // once its own request is answered, and a paragraph tapped while it waits
+  // ahead.
+  await scenario('ahead-study-stops', 'block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading after', async (p) => {
+    await tapParagraph(page, 8);
+    const held = await p.request('the tapped paragraph');
+    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await held.respond(reply(8));
+    await untilQuick(page, 'block 9', rowFor(8));
+    await p.noRequest('nothing ahead from Study');
+    await page.getByRole('button', { name: 'Reading', exact: true }).click();
+    await sleep(300);
+  });
+
+  await scenario('ahead-no-duplicate', 'block 9 tapped closed and open again: block 10 is asked ahead and held; block 11 tapped meanwhile is asked once, by the tap, whose run id stops the run that would have asked it next; after block 11 nothing (block 12 has its row). (fab04a1 asked block 11 twice.)', async (p) => {
+    await tapParagraph(page, 8);
+    await tapParagraph(page, 8);
+    const ahead = await p.request('ahead 1');
+    const aheadTarget = /<target>([\s\S]*?)<\/target>/.exec(ahead.described.body?.contents?.[0]?.parts?.[0]?.text ?? '')?.[1] ?? '';
+    if (!aheadTarget.includes(TEXTS[9].split(/[:،]/)[0])) throw new Error('ahead 1 is not for block 10');
+    await tapParagraph(page, 10);
+    await expect(p, 10, 'the tapped paragraph, asked once');
+    await ahead.respond(reply(9));
+    await untilQuick(page, 'blocks 10 and 11', (rows) => rowFor(9)(rows) && rowFor(10)(rows));
+  });
+}
+
+/** The card panel's Quick tab: each row's text, as the panel shows it. */
+async function quickTabOf(page) {
+  return within(15_000, 'reading the Quick tab', page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-quick-row]')).map((element) => element.innerText.trim())));
+}
+
+/**
+ * The card panel's Quick tab and Keep as card (docs/plans/lecture-mode.md,
+ * step 7), translate ahead 0: two paragraphs translated quickly, listed in
+ * the Quick tab; one kept as a card, equal to its row but for a new id, open,
+ * and without vowelling; the same paragraph selected in Study is then served
+ * from the cache, no request (the default profile is on Flash Lite 3.5, the
+ * quick model, so the keys are one); a row deleted.
+ */
+async function readingQuickTabGroup(scenario, { page }) {
+  const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+  const tab = () => page.locator('aside').getByRole('button', { name: 'Quick', exact: true });
+
+  await scenario('quick-tab', 'blocks 1 and 3 tapped and answered; the panel\'s Quick tab tapped: both listed in book order, each with Keep as card and Delete', async (p) => {
+    for (const [index, english] of [[0, 'Reading mode: the first paragraph, for the Quick tab'], [2, 'Reading mode: the third paragraph, for the Quick tab']]) {
+      await tapParagraph(page, index);
+      const held = await p.request(`block ${index + 1}`);
+      await held.respond(quickReply(index, english));
+      await untilQuick(page, `block ${index + 1}`, (rows) => rows.some((row) => row.startBlockId === blockId(index) && row.status === 'complete'));
+    }
+    await tab().click();
+    await sleep(400);
+    p.inline('the Quick tab', await quickTabOf(page));
+  });
+
+  await scenario('quick-keep', 'block 1\'s Keep as card, tapped twice in quick succession: one card, the row\'s copy (a new id, open, no vowelling); the row says "Kept as card"; the quick row stays', async (p) => {
+    const row = page.locator('[data-quick-row]').filter({ hasText: 'the first paragraph, for the Quick tab' });
+    // Twice, before the first is stored (the plan's R8): still one card.
+    await row.getByRole('button', { name: 'Keep as card' }).dblclick();
+    await sleep(800);
+    const cards = await untilCards(page, 'the kept card', (rows) => rows.length === 1);
+    const quick = (await quickRowsOf(page)).find((entry) => entry.startBlockId === blockId(0));
+    const { id: _a, collapsed: _b, vowelling: _c, ...fromRow } = quick;
+    const { id, collapsed, ...fromCard } = cards[0];
+    if (id === quick.id || collapsed !== false || JSON.stringify(fromCard) !== JSON.stringify(fromRow)) throw new Error('the card is not the row\'s copy');
+    await row.getByText('Kept as card').waitFor();
+    p.inline('after Keep as card', await quickTabOf(page));
+  });
+
+  await scenario('quick-study-cache', 'Study tapped; block 1 selected whole → the rail\'s Translate: served from the kept card, no request', async (p) => {
+    await page.getByRole('button', { name: 'Study', exact: true }).click();
+    await sleep(300);
+    await select(page, ...wholeBlock(0));
+    await railTranslate(page).click();
+    await p.noRequest('the kept card is the cache');
+    // And the panel, which was on the Quick tab, shows the cards, the served
+    // one among them (the step 7 review).
+    const shown = await page.locator(`aside [data-card-id]`).count();
+    if (shown === 0) throw new Error('the panel did not leave the Quick tab for the served card');
+  });
+
+  await scenario('quick-delete', 'Reading tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {
+    await page.getByRole('button', { name: 'Reading', exact: true }).click();
+    await tab().click();
+    const row = page.locator('[data-quick-row]').filter({ hasText: 'the third paragraph, for the Quick tab' });
+    await row.getByRole('button', { name: 'Delete' }).click();
+    await untilQuick(page, 'the row deleted', (rows) => !rows.some((entry) => entry.startBlockId === blockId(2)));
+    await sleep(300);
+    p.inline('after Delete', await quickTabOf(page));
+  });
+}
+
+/**
+ * Machine vowelling (docs/plans/lecture-mode.md, step 8), with Experimental
+ * features and Machine vowelling on, translate ahead 0. After a tapped
+ * paragraph's quick translation, one vowelling request (generateContent, not
+ * the translation's stream) with the prose pieces as a JSON list. Its canned
+ * answer is built from the request itself: each piece with a fatḥa after
+ * every letter (accepted), or with a letter changed (discarded).
+ */
+async function readingVowellingGroup(scenario, { page, nextLoad }) {
+  const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+  const piecesOf = (held) => JSON.parse(held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '[]');
+  const isVowelling = (held) => /:generateContent$/.test(new URL(held.described.url).pathname);
+  const fatha = (text) => text.replace(/([\u0621-\u064A])/g, '$1\u064E');
+  const vowelReply = (texts) => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }], role: 'model' }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 },
+    }),
+  });
+  const vowelled = (index) => (rows) => rows.some((row) => row.startBlockId === blockId(index) && row.vowelling);
+
+  await scenario('vowel-accept', 'block 1 tapped: its quick translation, then one vowelling request with the paragraph as one piece; answered with harakāt added: shown under the label "Machine vowelling", stored on the quick row', async (p) => {
+    await tapParagraph(page, 0);
+    const translation = await p.request('the quick translation');
+    await translation.respond(quickReply(0, 'Reading mode: the first paragraph, vowelled'));
+    const held = await p.request('the vowelling');
+    if (!isVowelling(held)) throw new Error('the second request is not the vowelling');
+    const pieces = piecesOf(held);
+    if (JSON.stringify(pieces) !== JSON.stringify([TEXTS[0]])) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilQuick(page, 'the vowelling stored', vowelled(0));
+    await page.locator('[data-machine-vowelling]').first().waitFor();
+  });
+
+  await scenario('vowel-reject', 'block 3 tapped: its quick translation; the vowelling answered with a letter changed: discarded with the reason, nothing stored, the paragraph as printed', async (p) => {
+    await tapParagraph(page, 2);
+    const translation = await p.request('the quick translation');
+    await translation.respond(quickReply(2, 'Reading mode: the third paragraph'));
+    const held = await p.request('the vowelling');
+    const pieces = piecesOf(held);
+    await held.respond(vowelReply(pieces.map((text) => fatha(text).replace('ل', 'ر'))));
+    await page.getByText('Machine vowelling discarded').waitFor();
+    if (vowelled(2)(await quickRowsOf(page))) throw new Error('a discarded vowelling was stored');
+  });
+
+  await scenario('vowel-matn-block', 'block 5, a ḥadīth matn, tapped: its quick translation, and no vowelling request (a matn is never vowelled)', async (p) => {
+    await tapParagraph(page, 4);
+    const translation = await p.request('the quick translation');
+    const at = TEXTS[4].indexOf(HADITH_QUOTE);
+    await translation.respond(answer([
+      prose(TEXTS[4].slice(0, at), 'From Abū Hurayra, who said:'),
+      { type: 'hadith', arabic: HADITH_QUOTE, english: '', reference: 'riyadussalihin:1' },
+    ], { prompt: 700, candidates: 90 }));
+    await untilQuick(page, 'block 5', (rows) => rows.some((row) => row.startBlockId === blockId(4) && row.status === 'complete'));
+    await p.noRequest('no vowelling of a matn');
+  });
+
+  // Block 13, written here: commentary with a marked verse in it. Only the
+  // prose around the verse is sent; the verse comes back as printed.
+  await scenario('vowel-verse-cut', 'block 13 (commentary, then Ibrāhīm 2 marked as a verse; written for this scenario) tapped: the vowelling request holds only the prose before the verse; the vowelling shown keeps the verse exactly as printed', async (p) => {
+    const at = FIXED_NOW - 86_400_000;
+    const prefix = 'فقرة تجريبية فيها آية بعد هذا الكلام: ';
+    await writeRows(page, {
+      pages: [{ id: `${BOOK}:p4`, bookId: BOOK, pageIndex: 4, volume: 1, printPage: 4, rawHtml: '', fetchedAt: at }],
+      blocks: [{
+        id: blockId(12), bookId: BOOK, pageId: `${BOOK}:p4`, order: 12, type: 'sharh', text: prefix + VERSE, normalized: prefix + VERSE,
+        contentHash: 'h12', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      }],
+      entities: [{
+        id: 'entity-quran-13', bookId: BOOK, startBlockId: blockId(12), startOffset: prefix.length, endBlockId: blockId(12),
+        endOffset: prefix.length + VERSE.length, type: 'quran', matchQuality: 'exact', detectedAt: at,
+        reference: '14:2', label: 'إبراهيم 2', textUthmani: VERSE,
+      }],
+    });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(12)}"]`).waitFor({ state: 'attached' }));
+    await sleep(500);
+    await tapParagraph(page, 12);
+    const translation = await p.request('the quick translation');
+    await translation.respond(answer([
+      prose(prefix, 'A synthetic sentence before a verse:'),
+      { type: 'quran', arabic: VERSE, english: '', reference: '14:2' },
+    ], { prompt: 700, candidates: 90 }));
+    const held = await p.request('the vowelling');
+    const pieces = piecesOf(held);
+    if (JSON.stringify(pieces) !== JSON.stringify([prefix.trim()])) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilQuick(page, 'block 13 vowelled', vowelled(12));
+    const row = (await quickRowsOf(page)).find((entry) => entry.startBlockId === blockId(12));
+    if (!row.vowelling.text.endsWith(VERSE)) throw new Error('the verse is not as printed in the vowelling');
+  });
+
+  await scenario('vowel-switch-off', 'Machine vowelling switched off (Experimental features still on) and the reader reloaded: block 8 tapped asks for its quick translation and nothing more', async (p) => {
+    await patchSettings(page, { machineVowelling: false });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator('[data-entity-id="entity-hadith"]').waitFor());
+    await sleep(500);
+    await tapParagraph(page, 7);
+    const translation = await p.request('the quick translation');
+    await translation.respond(quickReply(7, 'Reading mode: the eighth paragraph, not vowelled'));
+    await untilQuick(page, 'block 8', (rows) => rows.some((row) => row.startBlockId === blockId(7) && row.status === 'complete'));
+    await p.noRequest('no vowelling with the switch off');
+  });
+}
+
+// ------------------------------------------------------------------ Card vowelling
+
+/**
+ * Vowelling on cards (docs/plans/reading-vowels.md), Experimental features and
+ * Machine vowelling on. A card is made from THREE_BLOCKS (a verse between two
+ * prose segments); its Vowels asks Gemini once, for the prose only — the verse
+ * comes from the muṣḥaf and is never sent; pressed again it hides the layer
+ * with no request; Show vowelling off hides it and the button, and on again
+ * brings the stored vowelling back with no request. Each scenario records the
+ * cards (`untilCards`), so the stored `vowels` are in the record.
+ */
+async function cardVowelsGroup(scenario, { page, nextLoad }) {
+  const piecesOf = (held) => JSON.parse(held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '[]');
+  const isVowelling = (held) => /:generateContent$/.test(new URL(held.described.url).pathname);
+  const fatha = (text) => text.replace(/([ء-ي])/g, '$1َ');
+  const vowelReply = (texts) => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }], role: 'model' }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 },
+    }),
+  });
+  const vowelsButton = (id) => card(page, id).getByRole('button', { name: 'Vowels', exact: true });
+  const storedVowels = async (id) => ((await cardsOf(page)).find((row) => row.id === id)?.vowels ?? []).map((entry) => [entry.segment, entry.source]);
+  let cardId = null;
+
+  await scenario('card-vowels-make', 'three blocks selected (the middle one a verse) → Translate, answered: a card of prose, the verse, prose', async (p) => {
+    await select(page, ...THREE_BLOCKS);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(threeBlockAnswer('A placeholder translation'));
+    const cards = await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+    cardId = cards[0].id;
+    await vowelsButton(cardId).waitFor();
+  });
+
+  await scenario('card-vowels', 'the card\'s Vowels: one vowelling request holding the two prose segments only; answered with harakāt added: the verse from the muṣḥaf, both prose segments vowelled, each labelled, all stored on the card', async (p) => {
+    await vowelsButton(cardId).click();
+    const held = await p.request('the vowelling');
+    if (!isVowelling(held)) throw new Error('the request is not the vowelling');
+    const pieces = piecesOf(held);
+    const expected = [TEXTS[0].slice('الفقرة '.length).trim(), TEXTS[2].slice(0, TEXTS[2].indexOf('،')).trim()];
+    if (JSON.stringify(pieces) !== JSON.stringify(expected)) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilCards(page, 'the vowelling stored', (rows) => (rows.find((row) => row.id === cardId)?.vowels ?? []).length === 3);
+    await card(page, cardId).locator('[data-vowelled="mushaf"]').waitFor();
+    if ((await card(page, cardId).locator('[data-vowelled="machine"]').count()) !== 2) throw new Error('the two prose segments are not shown vowelled');
+    if (JSON.stringify(await storedVowels(cardId)) !== JSON.stringify([[0, 'machine'], [1, 'mushaf'], [2, 'machine']])) throw new Error(`stored ${JSON.stringify(await storedVowels(cardId))}`);
+  });
+
+  await scenario('card-vowels-hide', 'Vowels pressed again: the layer hidden, the Arabic as printed; no request, the vowelling still stored', async (p) => {
+    await vowelsButton(cardId).click();
+    await p.noRequest('hiding asks nothing');
+    if ((await card(page, cardId).locator('[data-vowelled]').count()) !== 0) throw new Error('the layer is still shown');
+    if ((await storedVowels(cardId)).length !== 3) throw new Error('hiding lost the stored vowelling');
+  });
+
+  await scenario('card-vowels-display-off', 'Show vowelling switched off and the reader reloaded: the card\'s Arabic as printed and no Vowels button; nothing asked, the vowelling still stored', async (p) => {
+    await patchSettings(page, { showVowelling: false });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the card after the reload', card(page, cardId).waitFor());
+    await sleep(500);
+    await p.noRequest('nothing is asked with Show vowelling off');
+    if ((await vowelsButton(cardId).count()) !== 0) throw new Error('the Vowels button is offered with Show vowelling off');
+    if ((await card(page, cardId).locator('[data-vowelled]').count()) !== 0) throw new Error('the layer is shown with Show vowelling off');
+    if ((await storedVowels(cardId)).length !== 3) throw new Error('the switch lost the stored vowelling');
+  });
+
+  await scenario('card-vowels-display-on', 'Show vowelling on again and the reader reloaded: the stored vowelling shown at once, the Vowels button pressed; no request', async (p) => {
+    await patchSettings(page, { showVowelling: true });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the card after the reload', card(page, cardId).locator('[data-vowelled="mushaf"]').waitFor());
+    await p.noRequest('the stored vowelling needs no request');
+    if ((await vowelsButton(cardId).getAttribute('aria-pressed')) !== 'true') throw new Error('the Vowels button is not pressed');
+  });
+}
+
+/** Reading mode with no Gemini key: a notice, and nothing asked (D15). */
+async function readingNoKeyGroup(scenario, { page }) {
+  await scenario('reading-no-key', 'Reading mode, no Gemini key: block 1 tapped → the notice says Reading mode translates on Gemini; no request', async (p) => {
+    await tapParagraph(page, 0);
+    await p.noRequest('no key');
+  });
+}
 
 async function mainGroup(scenario, { page, nextLoad }) {
   let first = null;
@@ -1217,7 +1782,7 @@ async function versesGroup(scenario, { page, nextLoad }) {
     };
     await within(10_000, 'the toggle on the card', show.waitFor());
     const box = await show.boundingBox();
-    if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+    if (!box || layoutPx(box.height) < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
     await closedOn('before any tap');
     const before = await cardsOf(page);
     await p.state('closed, as the card is made');
@@ -1312,37 +1877,58 @@ const explanationsOf = async (page) => {
   return explanationCards.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 };
 
-// FOUND_ISSUES 114: Explain's structuring reply cut off at its limit, as the
-// reproduction harness measured on Sonnet 5.5 (2026-11-29): thinking, a tool
-// call begun, none of its arguments, `stop_reason: max_tokens` at exactly the
-// limit. Until then the card failed as "No structured explanation was
-// returned"; now the pass is retried once at the model's ceiling, and the
-// second reply completes the card. Its own group, last, so the canned message
-// ids of every group before it are as they were.
+// FOUND_ISSUES 114: Explain's reply cut off at its limit, as the reproduction
+// harness measured on Sonnet 5.5 (2026-11-29): thinking, a tool call begun,
+// none of its arguments, `stop_reason: max_tokens` at exactly the limit. Until
+// then the card failed as "No structured explanation was returned"; now the
+// request is retried once at the model's ceiling, and the second reply
+// completes the explanation. Its own group, last, so the canned message ids of
+// every group before it are as they were.
 //
-// Since Explain moved to library sources (2026-12-01) the run is: the search
-// terms; the sources (this build has no Worker, so Shamela is out of reach and
-// the card says so; the synthetic book itself is searched, and its other block
-// with the phrase is found); the explanation, here cut off and retried; the
-// picked passage's prose translated. The explanation's pick is worked out from
-// the request it answers: the sentence of the own page that holds the phrase.
+// Since the owner's order of 2026-12-02 ("Split Explain into a free Sources
+// and a paid Explain") the run is: the rail's Sources makes a card with the
+// search box prefilled from the selection, and nothing is asked of anyone;
+// Search runs the free search (this build has no Worker, so turath.io and
+// Shamela are out of reach and the card says so; the synthetic book itself is
+// searched, and its other block with the phrase is quoted); then the card's
+// Explain sends its one request, here cut off and retried.
 async function explainGroup(scenario, { page }) {
   const phrase = 'بيان لما سبق';
   const from = TEXTS[2].indexOf(phrase);
-  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Explain: the search terms; Shamela unreachable in this build, the book's other block with the phrase found; the explanation answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation and its pick; the pick's prose translated: a complete explanation card, its passage sliced from the page, its cost the four replies'`, async (p) => {
+  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Sources: a card with the search box prefilled, nothing sent; Search: turath.io and Shamela unreachable in this build, the book's other block with the phrase quoted, no request; the card's Explain: its one request answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: the card's explanation complete, citing its quote, its cost the two replies'`, async (p) => {
     await select(page, [2, from], [2, from + phrase.length]);
     await page.getByRole('toolbar', { name: 'Actions for the selected text' })
-      .getByRole('button', { name: 'Explain — what this phrase means as a concept' }).click();
-    const terms = await p.request('the search terms');
-    await terms.respond(anthropicStream({
-      model: CLAUDE_MODEL,
-      blocks: [{ type: 'tool_use', id: 'toolu_p_terms', name: 'emit_search_terms', deltas: pieces(JSON.stringify({ terms: [phrase] }), 40) }],
-      stop: 'tool_use',
-      usage: { input: 900, output: 500, cacheRead: 0, cacheWrite: 0 },
-    }));
+      .getByRole('button', { name: 'Sources — what the books say about this phrase' }).click();
+    const box = page.getByLabel(/Search for \(one phrase per line/);
+    await box.waitFor();
+    const prefilled = await box.inputValue();
+    if (prefilled.replace(/[ً-ٰٟ]/g, '') !== phrase) harnessFail('claude-explain-cut-off', `the search box holds «${prefilled}», the selection «${phrase}» expected`);
+    // The card's own Search: the reader's header has one too.
+    const cardOf = page.locator('[data-card-id]').filter({ has: box });
+    await cardOf.getByRole('button', { name: 'Search', exact: true }).click();
+
+    const deadline = Date.now() + 20_000;
+    const sourcesCard = async () => (await explanationsOf(page)).find((row) => row.kind === 'sources');
+    let card = await sourcesCard();
+    while (!card || card.status !== 'complete') {
+      if (Date.now() > deadline) throw new Error(`timed out waiting for the search: ${card?.status}`);
+      await sleep(100);
+      card = await sourcesCard();
+    }
+    const quote = card.quotes?.[0];
+    if (!quote || !quote.arabic.includes(phrase) || quote.ref.sourceId !== 'own-books' || quote.ref.bookId !== 616161) {
+      harnessFail('claude-explain-cut-off', `the quote is not the own book's sentence: ${JSON.stringify(quote?.ref ?? null)}`);
+    }
+    if (!(card.sourceNotes ?? []).some((note) => note.startsWith('Shamela failed'))) {
+      harnessFail('claude-explain-cut-off', `the card does not say Shamela was out of reach: ${JSON.stringify(card.sourceNotes)}`);
+    }
+
+    await page.getByRole('button', { name: 'Explain (Claude, paid)' }).click();
     const limitOf = (held) => held.described.body?.max_tokens;
     const first = await p.request('the explanation');
     if (limitOf(first) !== 18_048) harnessFail('claude-explain-cut-off', `the explanation's limit is ${limitOf(first)}, 18,048 expected`);
+    const asked = String(first.described.body?.messages?.[0]?.content ?? '');
+    if (!asked.includes(`<quote n="1"`) || !asked.includes(quote?.arabic ?? '\u0000')) harnessFail('claude-explain-cut-off', 'the request does not carry the card\'s quote, numbered');
     await first.respond(anthropicStream({
       model: CLAUDE_MODEL,
       blocks: [
@@ -1354,17 +1940,6 @@ async function explainGroup(scenario, { page }) {
     }));
     const retry = await p.request('the retry at the ceiling');
     if (limitOf(retry) !== 128_000) harnessFail('claude-explain-cut-off', `the retry's limit is ${limitOf(retry)}, 128,000 expected`);
-    // The sentence of a supplied text that holds the phrase, by its number.
-    const asked = String(retry.described.body?.messages?.[0]?.content ?? '');
-    let pick = null;
-    for (const text of asked.matchAll(/<text id="(T\d+)"[^>]*>\n([\s\S]*?)\n<\/text>/g)) {
-      const line = text[2].split('\n').find((candidate) => candidate.includes(phrase));
-      if (line) {
-        pick = { text: text[1], first: Number(/^\[(\d+)\]/.exec(line)[1]), last: Number(/^\[(\d+)\]/.exec(line)[1]), words: phrase };
-        break;
-      }
-    }
-    if (!pick) harnessFail('claude-explain-cut-off', 'no supplied text holds the phrase: the own book was not searched');
     await retry.respond(anthropicStream({
       model: CLAUDE_MODEL,
       blocks: [
@@ -1373,43 +1948,24 @@ async function explainGroup(scenario, { page }) {
           type: 'tool_use',
           id: 'toolu_p_explain',
           name: 'emit_explanation',
-          deltas: pieces(JSON.stringify({ explanation: 'A synthetic explanation for check P, after the retry [1].', passages: pick ? [pick] : [] }), 40),
+          deltas: pieces(JSON.stringify({ explanation: 'A synthetic explanation for check P, after the retry [1].' }), 40),
         },
       ],
       stop: 'tool_use',
       usage: { input: 1000, output: 19_000, cacheRead: 0, cacheWrite: 0 },
     }));
-    const translation = await p.request('the passage\'s translation');
-    const pieceCount = (String(translation.described.body?.messages?.[0]?.content ?? '').match(/<piece n="/g) ?? []).length;
-    await translation.respond(anthropicStream({
-      model: CLAUDE_MODEL,
-      blocks: [{
-        type: 'tool_use',
-        id: 'toolu_p_translations',
-        name: 'emit_translations',
-        deltas: pieces(JSON.stringify({ translations: Array.from({ length: pieceCount }, (_, i) => `Synthetic English of piece ${i + 1}.`) }), 40),
-      }],
-      stop: 'tool_use',
-      usage: { input: 300, output: 60, cacheRead: 0, cacheWrite: 0 },
-    }));
-    const deadline = Date.now() + 20_000;
-    let rows = await explanationsOf(page);
-    while (!rows.some((row) => row.status !== 'loading')) {
-      if (Date.now() > deadline) throw new Error('timed out waiting for the explanation card');
+    let explanation = (await sourcesCard())?.explanations?.[0];
+    while (!explanation || explanation.status === 'loading') {
+      if (Date.now() > deadline + 20_000) throw new Error('timed out waiting for the explanation');
       await sleep(100);
-      rows = await explanationsOf(page);
+      explanation = (await sourcesCard())?.explanations?.[0];
     }
-    const done = rows.find((row) => row.status !== 'loading');
-    if (done.status !== 'complete') harnessFail('claude-explain-cut-off', `the explanation card is ${done.status}: ${done.errorKind}: ${done.error}`);
-    if (done.usage?.outputTokens !== 500 + 18_048 + 19_000 + 60) harnessFail('claude-explain-cut-off', `output tokens ${done.usage?.outputTokens}, the four replies' expected`);
-    const passage = done.passages?.[0];
-    if (!passage || !passage.arabic.includes(phrase) || passage.ref.sourceId !== 'own-books' || passage.ref.bookId !== 616161) {
-      harnessFail('claude-explain-cut-off', `the passage is not the own book's sentence: ${JSON.stringify(passage?.ref ?? null)}`);
+    if (explanation.status !== 'complete') harnessFail('claude-explain-cut-off', `the explanation is ${explanation.status}: ${explanation.errorKind}: ${explanation.error}`);
+    if (explanation.usage?.outputTokens !== 18_048 + 19_000) harnessFail('claude-explain-cut-off', `output tokens ${explanation.usage?.outputTokens}, the two replies' expected`);
+    if (explanation.text !== 'A synthetic explanation for check P, after the retry [1].' || explanation.removedCitations !== 0) {
+      harnessFail('claude-explain-cut-off', `the explanation is not the reply's, its [1] kept: ${JSON.stringify(explanation.text)}`);
     }
-    if (!(done.sourceNotes ?? []).some((note) => note.startsWith('Shamela failed'))) {
-      harnessFail('claude-explain-cut-off', `the card does not say Shamela was out of reach: ${JSON.stringify(done.sourceNotes)}`);
-    }
-    await p.state('the explanation card');
+    await p.state('the Sources card with its explanation');
   });
 }
 
@@ -1565,7 +2121,7 @@ function sharhGroup(provider) {
       };
       await within(10_000, 'the toggle on the card', show.waitFor());
       const box = await show.boundingBox();
-      if (!box || box.height < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
+      if (!box || layoutPx(box.height) < 44) harnessFail(where, `the toggle is ${box?.height} px high: under a finger's 44`);
       await closedOn('before any tap');
       await p.state('closed, as the card is made');
 
@@ -2229,11 +2785,40 @@ try {
     english: EXCERPT_ENGLISH,
   }, excerptGroup('anthropic')));
   groups.push(await group(browser, base, 'the verified excerpt, Gemini', { keys: ['gemini'], sharh: true, english: EXCERPT_ENGLISH }, excerptGroup('gemini')));
+  // Reading mode (docs/plans/lecture-mode.md): last, so every group above
+  // records what it did before.
+  // The book's entry is written as it was before the rename, "lecture"
+  // (docs/plans/reading-vowels.md D1): every Reading mode group then also
+  // shows, through the real reader, that a book saved in Lecture mode opens
+  // in Reading mode. Check V covers the value written today.
+  const LECTURE = [[`shamela-reader.reading-mode.${BOOK}`, 'lecture']];
+  groups.push(await group(browser, base, 'Reading mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingGroup));
+  groups.push(await group(browser, base, 'Reading mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingNoKeyGroup));
+  groups.push(await group(browser, base, 'Reading mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, readingAheadGroup));
+  groups.push(await group(browser, base, 'Reading mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingQuickTabGroup));
+  groups.push(await group(browser, base, 'Reading mode, machine vowelling', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true } }, readingVowellingGroup));
+  // Vowelling on cards (docs/plans/reading-vowels.md): after Reading mode's,
+  // so every group above records what it did before.
+  groups.push(await group(browser, base, 'Card vowelling', { keys: ['gemini', 'sunnah'], settings: { experimentalFeatures: true, machineVowelling: true } }, cardVowelsGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());
   step('closing the preview server');
   await within(60_000, 'closing the preview server', own ? own.close() : Promise.resolve());
+}
+
+if (ONLY) {
+  // A filtered run: the groups that ran, their harness failures, and no
+  // record compared or written (the groups that ran go to --out, if given).
+  const ran = groups.filter(Boolean);
+  if (OUT) {
+    mkdirSync(dirname(OUT), { recursive: true });
+    writeFileSync(OUT, `${JSON.stringify(ran, null, 2)}
+`);
+  }
+  console.log(`\nVERIFY_ONLY=${JSON.stringify(ONLY)}: ${ran.length} group(s) ran; nothing compared or written.`);
+  for (const failure of harnessFailures) console.log(`  FAIL ${failure}`);
+  process.exit(harnessFailures.length > 0 || ran.length === 0 ? 1 : 0);
 }
 
 const scenarios = groups.flatMap((entry) => entry.scenarios);

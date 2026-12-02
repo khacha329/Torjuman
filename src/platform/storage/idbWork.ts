@@ -2,11 +2,12 @@ import type { IDBPDatabase } from 'idb';
 import type {
   AppSettings,
   BookPlacement,
-  ExplanationCard,
+  ResearchCard,
   GlossaryEntry,
   HadithConfirmation,
   LibraryFolder,
   Mark,
+  QuickTranslation,
   ReadingPosition,
   ShareRecord,
   SharhCard,
@@ -19,7 +20,8 @@ import type { Schema } from './idbSchema';
 // The user's work: marks, cards, profiles, glossary, reading positions,
 // settings, explanation and sharḥ cards, share records and word glosses —
 // and, since version 12, how the library is arranged (placements, folders);
-// since version 13, the owner's confirmed ḥadīth per quoted passage.
+// since version 13, the owner's confirmed ḥadīth per quoted passage; since
+// version 14, Reading mode's quick translations.
 // Moved verbatim from IdbStorageAdapter.ts in restructure Phase 4 step 4f
 // (docs/refactor/plans/phase4-storage.md), each method made a function whose
 // first parameter fetches the database handle — a fetcher rather than the
@@ -66,9 +68,27 @@ export async function listCards(
   return handle().getAllFromIndex('cards', 'byBook', bookId);
 }
 
+/** The stores whose rows are translation cards keyed for the cache. */
+type CachedCardStore = 'cards' | 'quickTranslations';
+
 export async function getCardByCacheKey(
   handle: () => IDBPDatabase<Schema>,
   cacheKey: string,
+): Promise<TranslationCard | undefined>;
+export async function getCardByCacheKey(
+  handle: () => IDBPDatabase<Schema>,
+  cacheKey: string,
+  store: 'quickTranslations',
+): Promise<QuickTranslation | undefined>;
+export async function getCardByCacheKey(
+  handle: () => IDBPDatabase<Schema>,
+  cacheKey: string,
+  // Which store the walk reads. Reading mode's quick translations (version 14)
+  // are served by the same rule as cards — finished, not partial, the newest —
+  // so the rule is this one function rather than a copy of it that could drift;
+  // `getQuickTranslationByCacheKey` below passes its store. Every caller of
+  // the adapter's `getCardByCacheKey` reads `cards`, as before.
+  store: CachedCardStore = 'cards',
 ): Promise<TranslationCard | undefined> {
   // Only a finished card is a cache hit (FOUND_ISSUES 41). A failed card is
   // stored under the key it was asked with, so serving it would show the same
@@ -89,7 +109,7 @@ export async function getCardByCacheKey(
   // the other looked in the cache.
   let newest: TranslationCard | undefined;
   let cursor = await handle()
-    .transaction('cards')
+    .transaction(store)
     .store.index('byCacheKey')
     .openCursor(cacheKey);
   while (cursor) {
@@ -181,7 +201,7 @@ export async function getSettings(
 
 export async function putExplanationCard(
   handle: () => IDBPDatabase<Schema>,
-  card: ExplanationCard,
+  card: ResearchCard,
 ): Promise<void> {
   await handle().put('explanationCards', card);
 }
@@ -189,7 +209,7 @@ export async function putExplanationCard(
 export async function listExplanationCards(
   handle: () => IDBPDatabase<Schema>,
   bookId: string,
-): Promise<ExplanationCard[]> {
+): Promise<ResearchCard[]> {
   return handle().getAllFromIndex('explanationCards', 'byBook', bookId);
 }
 
@@ -410,4 +430,36 @@ export async function rewriteHadithConfirmations(
   }
   await tx.done;
   return { written, skipped };
+}
+
+// Reading mode's quick translations (version 14; see QuickTranslation). Added
+// after restructure Phase 4, so not moved code. The same calls as cards make
+// on their own store, and the cache lookup is `getCardByCacheKey`'s walk.
+
+export async function putQuickTranslation(
+  handle: () => IDBPDatabase<Schema>,
+  row: QuickTranslation,
+): Promise<void> {
+  await handle().put('quickTranslations', row);
+}
+
+export async function listQuickTranslations(
+  handle: () => IDBPDatabase<Schema>,
+  bookId: string,
+): Promise<QuickTranslation[]> {
+  return handle().getAllFromIndex('quickTranslations', 'byBook', bookId);
+}
+
+export async function getQuickTranslationByCacheKey(
+  handle: () => IDBPDatabase<Schema>,
+  cacheKey: string,
+): Promise<QuickTranslation | undefined> {
+  return getCardByCacheKey(handle, cacheKey, 'quickTranslations');
+}
+
+export async function deleteQuickTranslation(
+  handle: () => IDBPDatabase<Schema>,
+  id: string,
+): Promise<void> {
+  await handle().delete('quickTranslations', id);
 }

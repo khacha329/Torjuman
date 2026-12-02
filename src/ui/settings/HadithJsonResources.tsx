@@ -27,6 +27,7 @@ import {
 } from '../../retrieval/hadithJsonReport';
 import { hadithIndexStatus, type IndexProgress, type IndexStatus } from '../../retrieval/hadithTextIndex';
 import { hadithCollectionFor } from '../../quran/detectEntities';
+import { formatBytes } from '../../lib/format';
 import type { Book, QulResource } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
 
@@ -316,7 +317,7 @@ export function HadithJsonResources() {
         <div className="mt-4 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-sm font-medium">{pending.collection.displayName}</p>
           <p className="mt-0.5 text-xs text-muted">
-            {pending.fileName} · {(pending.byteSize / 1_048_576).toFixed(2)} MB
+            {pending.fileName} · {formatBytes(pending.byteSize)}
           </p>
           <ul className="mt-2 list-disc pl-4 text-xs text-muted">
             {pending.details.map((detail) => (
@@ -352,7 +353,7 @@ export function HadithJsonResources() {
               <span className="min-w-0 flex-1 truncate text-sm">{resource.name}</span>
               <span className="shrink-0 text-[11px] text-muted">
                 {resource.entryCount.toLocaleString()} ḥadīth ·{' '}
-                {(resource.byteSize / 1_048_576).toFixed(2)} MB
+                {formatBytes(resource.byteSize)}
               </span>
               <Button variant="danger" onClick={() => void remove(resource)}>
                 Remove
