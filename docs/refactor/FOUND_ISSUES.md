@@ -2038,6 +2038,17 @@ tail went to the model.
 Nothing reaches the model; the detector's entities span their block, so only
 stale entities do this. Not measured. Left unfixed.
 
+**Fixed with 95 (fix batch 3, 2026-12-02).** Reproduced first in check H:
+an entity short of its block, the block selected whole with a cached
+sunnah.com ḥadīth, gave two ḥadīth segments (the whole verified Arabic,
+then the tail); with the dataset's English, the tail again under a second
+note. In a matn block, a ḥadīth entity's piece now takes in the rest of the
+block's share (`spanMatn`, `translation/offline/segmentSelection.ts`), so
+the block is one ḥadīth piece, as under the detector's entity; the
+entity's own offsets still decide whether the selection holds it whole.
+Only the on-device cut has pieces (Sources' quotes have no matn blocks).
+H 391/391 (two new for 94, failing before), V passes.
+
 ## 95. A verse that starts with a stored ḥadīth entity and runs past it drops the ḥadīth (2026-11-26, by reading)
 
 Found by the review of lane B3's record for 71 (b1a0d20). In
@@ -2050,6 +2061,12 @@ the ḥadīth. With the detector's whole-block entity a verse's share can never
 outrun the ḥadīth's, so it needs a stored entity short of its block (94's
 precondition). Nothing reaches the model. Pre-existing (61's skip and the
 sort). Not measured. Left unfixed.
+
+**Fixed with 94 (fix batch 3, 2026-12-02)**, by the same change: the short
+entity's piece now spans the matn block's share, so a verse inside the
+block can no longer outrun it. Reproduced first in check H (a verse from
+the short entity's start past its end: no ḥadīth segment); now the ḥadīth
+is on the card, whole, and none of the matn is offered.
 
 ## 96. A book printed without hamza or with alif maqṣūra keeps its isnād in the shingles (2026-11-26, by reading)
 

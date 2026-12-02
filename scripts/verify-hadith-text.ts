@@ -2183,6 +2183,35 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     const wholeAndMore = hadithOf(cut(blocks, [entity], ['h1', 2], ['h3', 3], sunnah));
     expect('73: …and with commentary on both sides, still whole', wholeAndMore?.arabic === verifiedArabic && wholeAndMore?.note === undefined, wholeAndMore);
 
+    // FOUND_ISSUES 94: a stored entity that stops short of its matn block
+    // (from before a re-parse moved the text), with its ḥadīth cached. The
+    // block selected whole holds the entity whole: the whole verified ḥadīth,
+    // and the block's tail was shown again after it as a ḥadīth segment of
+    // its own, so its words read twice. The block is one ḥadīth: one segment.
+    const firstSpace = matn.indexOf(' ');
+    const shortEntity = matnEntity(blocks[1], 'seg#7', { endOffset: firstSpace });
+    const shortWhole = cut(blocks, [shortEntity], ['h1', 0], ['h3', after.length], sunnah);
+    const shortHadith = shortWhole.segments.filter((segment) => segment.type === 'hadith');
+    expect('94: an entity short of its block, the block selected whole: one ḥadīth segment, the tail not shown again',
+      shortHadith.length === 1 && shortHadith[0].arabic === verifiedArabic, shortWhole.segments);
+    const shortDataset = cut(blocks, [shortEntity], ['h1', 0], ['h3', after.length], dataset).segments.filter((segment) => segment.type === 'hadith');
+    expect('94: …and with the dataset’s English (no Arabic), the block’s words once, under it',
+      shortDataset.length === 1 && shortDataset[0].arabic === matn && shortDataset[0].english === 'Synthetic dataset English 7.', shortDataset);
+    // FOUND_ISSUES 95: a verse that starts where that short entity starts and
+    // runs past its end sorted first, and the ḥadīth piece inside it was
+    // skipped: its segment, English and note were missing from the card.
+    const verseOverShort: Entity = {
+      ...matnEntity(blocks[1], '1:1'),
+      id: 'ent-verse-over-short',
+      type: 'quran',
+      startOffset: 0,
+      endOffset: matn.indexOf(' ', firstSpace + 1),
+    };
+    const overShort = cut(blocks, [shortEntity, verseOverShort], ['h2', 0], ['h2', matn.length], sunnah);
+    expect('95: a verse from the short entity’s start past its end: the ḥadīth is still on the card, whole',
+      overShort.segments.some((segment) => segment.type === 'hadith' && segment.arabic === verifiedArabic), overShort.segments);
+    expect('95: …and none of the matn is offered', !reachesModel(overShort, matn), overShort.prose);
+
     const fromMidway = cut(blocks, [entity], ['h2', midway], ['h3', after.length], sunnah);
     const tailPart = hadithOf(fromMidway);
     expect(
