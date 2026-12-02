@@ -259,7 +259,9 @@ export function modelWordingLabel(marks: readonly ModelWording[]): string {
 function hadithName(segment: TranslatedSegment): string {
   if (segment.partOf) return segment.partOf;
   const reference = segment.reference ?? '';
-  const match = /^([a-z-]+):(\d+[a-z]?(?:, \d+[a-z]?)*|Introduction \d+)$/i.exec(reference);
+  // Every citation form `hadithCitation` prints: «8a», «715aa», «546b-d»,
+  // «884b, c», «5208, 5209», «5709-5712», «1697/1698a», «Introduction 9».
+  const match = /^([a-z-]+):(\d+[a-z]{0,2}(?:\s*[-,/]\s*(?:\d+[a-z]{0,2}|[a-z]{1,2}))*|Introduction \d+)$/i.exec(reference);
   const collection = match ? hadithJsonCollection(match[1]) : undefined;
   if (!match || !collection) return reference || 'the ḥadīth';
   return collection.citableNumbers || segment.source === 'sunnah.com' || segment.fromDump

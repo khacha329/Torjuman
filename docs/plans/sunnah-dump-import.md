@@ -257,7 +257,7 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
   - «5208, 5209» is cited **«5208, 5209»** and linked `bukhari:5208`. That is how the page names and links it. **This departs from Design 4**, which had «5208» alone: a reader who cited 5209 should find it in the name.
   - «Introduction 9» is named and **not linked**. The site addresses its introduction by narration count (`muslim/introduction/8` is «Introduction 9»), which the dump does not give.
   - **The dump's other forms** (corrected after the review of c3066df). "None in the 2026-06 dump", said in steps 2 to 4, was not measured, and it was false. The step 2 reader read no number at all for 27 rows of Bukhārī and Muslim, so a citation of, for example, Bukhārī 5710 could not reach its row. `readSunnahNumber` now reads every form in the eight files (measured: 0 unread), and `HADITH_NUMBERS_VERSION` is 2, so a `num:` row of 1 is rebuilt in memory. Each form was checked on sunnah.com:
-    - «546 b-d», «715 aa», «884 b, c», «1206 b,c», «402b»: named as the site names them («546b-d», «884b, c»), and linked by the first number and letter (`muslim:546b`, `muslim:884b`), which opens them.
+    - «546 b-d», «715 aa», «884 b, c», «1206 b,c»: named as the site names them («546b-d», «884b, c»), and linked by the first number and letter (`muslim:546b`, `muslim:884b`), which opens them. «402b» (Bukhārī, Ibn Mājah, Nasāʾī and Tirmidhī have such) is the form of «8a» and was not opened itself.
     - «5709-5712», «3006-3014»: every number of the range is cited to the row. **Not linked**: `bukhari:5709` opens its row, but `muslim:3006` is not found and `muslim:3006-3014` opens an unrelated page (598a-b), so no range link is trusted.
     - «1697/1698 a», «2934/2935»: both numbers cited to the row. **Not linked**: no URL form was found (`muslim:2934` is the row «2934 a», another ḥadīth).
     - Unlinked, then: Bukhārī 4 rows, and Muslim 89 rows (83 introduction rows, 1 range, 5 with a slash). Every other row of the eight collections has a link.
@@ -275,14 +275,14 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
   - The card's note gains «Grade (sunnah.com): Sahih.», added in `identified()`.
   - The sheet shows the same line from `HadithRecord.sunnahGrade`. That is not `grade`, which holds dorar's grading when there is exactly one.
   - Neither offered candidates nor the on-device cut show it.
-- **modelWording's `hadithName`** reads «muslim:8a», «…:5208, 5209» and «…:Introduction 9», and shows the number for a `fromDump` segment. The slug pattern is unchanged (`[a-z-]`), so a Forty reference still shows as it stands, as before.
+- **modelWording's `hadithName`** reads every form `hadithCitation` prints («muslim:8a», «…:715aa», «…:546b-d», «…:884b, c», «…:5208, 5209», «…:5709-5712», «…:1697/1698a», «…:Introduction 9»), and shows the number for a `fromDump` segment. The slug pattern is unchanged (`[a-z-]`), so a Forty reference still shows as it stands, as before.
 - **Left for step 6:** the Settings texts that name the hadith-json attribution: HadithJsonResources.tsx, and the source's note in HadithSource.ts (`HADITH_SOURCES`, «hadith-json (local)»).
 - **No link is shown today.** The card's reference is plain text, and the sheet renders neither the record's number nor `sourceUrl`. So Design 4's «linked to `muslim:8a`» is met only in the record that the sheet holds. Showing a link is not in this plan.
 - **For step 5** (the review of c3066df):
-  - Some numbers are repeated: «55» twice in Tirmidhī, and some in Ibn Mājah and Nasāʾī. Two candidates of such a number now get the same name, with no `position`. `confirmedChoice` matches on name and position, so it would take the first of the two. Step 5 must put `urn` on `HadithChoice` and match by it.
+  - Some numbers are each given to two rows: 55 numbers in Tirmidhī (for example 391 and 945), 8 in Ibn Mājah (for example 1928 and 2464) and 3 in Nasāʾī (Part 1 report, the table of repeated numbers). The two candidates of such a number now get the same name, with no `position`. `confirmedChoice` matches on name and position, so it would take the first of the two. Step 5 must put `urn` on `HadithChoice` and match by it.
   - An older build ignores `at`. Its `choiceEntry` would read «Ṣaḥīḥ Muslim 8a» as nothing, and «Ṣaḥīḥ Muslim 50» as position 50. `excerptForChoice`'s check that the excerpt lies in that English keeps a wrong entry's excerpt from showing.
 - **Left for step 5:** `excerptKey`.
-- **B:** the main chunk grows 1.8 KB (1,022,631 → 1,024,458 bytes, after the review's fixes).
+- **B:** the main chunk grows 1.8 KB (1,022,631 → 1,024,490 bytes, after the reviews' fixes).
 - **Checks:**
   - V 1474/1474 (11 new, the dump's other forms included) and H 416/416 (9 new, «sunnah step 4», on step 3's synthetic Muslim, with a grade on «8 b»).
   - D and P identical to their records; L holds.

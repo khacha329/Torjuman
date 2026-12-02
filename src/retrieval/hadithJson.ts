@@ -550,8 +550,8 @@ const SUNNAH_RANGE_MAX = 20;
  * answers to, and the page that opens it. Null for a form not read. The
  * 2026-06 dump's forms (measured over the converted files after the review
  * of c3066df: the earlier reader read 27 rows' numbers not at all), each
- * checked on
- * sunnah.com on 2026-12-02:
+ * checked on sunnah.com on 2026-12-02 («402b», the same form as «8a», was
+ * not opened itself):
  * - «6116», «8 a», «715 aa»: one number; `muslim:8a`, `muslim:715aa`.
  * - «5208, 5209», «8 a, 8 b»: each number; linked by the first, `bukhari:5208`.
  * - «546 b-d», «884 b, c», «1206 b,c»: chains of one number; `muslim:546b`,
