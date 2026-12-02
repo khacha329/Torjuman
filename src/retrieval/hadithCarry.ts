@@ -21,7 +21,7 @@ import { choiceIdentity, namedCollection } from './hadithChoices';
 // `urn` has a hadith-json position, which is read in a position-numbered
 // import only; read in a dump import it names another ḥadīth, so without one
 // the row is left as it is (and under `confirmationNames` it confirms only
-// the old cards it came from, and Riyāḍ's and the Forty's).
+// the old cards it came from).
 
 /** Share of the old entry's four-word runs the paired entry must hold (Part 1's vote). */
 const PAIR_SHARE = 0.6;
@@ -76,8 +76,9 @@ export function pairByText(
     const runs = fourWordRuns(old.arabic);
     runCount.set(old, runs.size);
     if (runs.size === 0) {
+      // An entry with no letters at all pairs with nothing (it would match every other such).
       const folded = letterFold(old.arabic).trim();
-      (short.get(folded) ?? short.set(folded, []).get(folded)!).push(old);
+      if (folded !== '') (short.get(folded) ?? short.set(folded, []).get(folded)!).push(old);
     }
     for (const run of runs) (ballots.get(run) ?? ballots.set(run, []).get(run)!).push(old);
   }

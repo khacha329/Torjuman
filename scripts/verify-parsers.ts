@@ -6671,7 +6671,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     const riyad = await commit('riyadussalihin', [entry(1, 41), entry(2, 42), entry(3, 43), entry(4, 44)].map((value) => ({ ...value, urn: 7000 + value.number, sunnahNumber: String(value.number) })), true);
     check('step 5: Riyāḍ, hadith-json to dump: a confirmation by name is carried, gaining its urn', [riyad.confirmations.carried, confirmations.get('book1|riyad')?.urn], [1, 7004]);
 
-    // Matching across the urn line (the storage review's rule).
+    // Matching across the urn line: never (the storage review's cross-line rule refuted by Riyāḍ's swapped 123/132).
     const choice = (name: string, extra: Record<string, unknown> = {}) => ({ name, words: '', english: 'e', source: 'hadith-json' as const, ...extra });
     check('step 5: matching: equal urns; different urns; never across the urn line, Riyāḍ included (hadith-json swaps its 123 and 132); an unnumbered dump row never confirms an old card at the same position; neither as before',
       [

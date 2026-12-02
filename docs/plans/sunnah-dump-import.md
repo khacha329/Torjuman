@@ -296,7 +296,7 @@ Design 5, made concrete, with what steps 3 and 4 left for it. The storage review
 - These are new optional fields on stored objects, with no key path or index, so no DB_VERSION change (trap 6).
 - The work backup, the whole-tablet transfer and shared cards keep them: each copies rows raw, as the review found, citing file and line.
 
-**Matching** (`confirmedChoice`, by the review's rule):
+**Matching** (`confirmedChoice`; the review's cross-line rule was refuted by measurement, below):
 - **Both the row and the choice carry `urn`:** they match when the `urn`s are equal. That tells apart the two rows of a repeated number (Tirmidhī's 55 numbers and the others).
 - **Exactly one carries `urn`:** no match. The storage review proposed matching Riyāḍ and the Forty by name across this line. Step 5's measurement refuted it: hadith-json has Riyāḍ 123 and 132 in each other's place, so «Riyāḍ aṣ-Ṣāliḥīn 132» on a card made before is the dump's 123. So a confirmation carried into a dump import does not show on a card made before the re-import, in any collection; that card keeps its own pick, and a new or retranslated card shows it. It may lose a confirmation on an old card, never mis-point one.
 - **Neither carries `urn`:** name and position, as today.
@@ -307,7 +307,7 @@ Design 5, made concrete, with what steps 3 and 4 left for it. The storage review
 1. **Find what it confirmed:**
    - **A row with `urn`:** the new import's entry with that `urn`, which needs no text, since the urn is stable across dumps. Otherwise the old entry with that `urn`, found by scanning the newest other import of the collection.
    - **A row without `urn`:** the old entry at its `position`, or at the number in its name for Riyāḍ and the Forty only. It is read only against a position-numbered (hadith-json) import of the collection that is still present, the newest such.
-   - **Anything else is left as it is** and counted «left unchanged». It is never read against another numbering: a hadith-json position read in a dump import names another ḥadīth. Under the matching rule it can confirm only the old cards it came from, plus Riyāḍ and the Forty.
+   - **Anything else is left as it is** and counted «left unchanged». It is never read against another numbering: a hadith-json position read in a dump import names another ḥadīth. Under the matching rule it can confirm only the old cards it came from.
 2. **Pair the old entry by text** into the new import with Part 1's four-word vote:
    - Every four-word run of the `letterFold`ed Arabic votes for the new entries that hold it.
    - The top entry must hold ≥ 60% of the old entry's runs.
@@ -346,7 +346,7 @@ A work backup taken meanwhile is one readonly transaction, so it holds either al
 
 **Limits, said in the plan and the PR:**
 - **Remove, then import, carries nothing.** With no old import present, Muslim's rows keep hadith-json positions and stay unconfirmed. Replace a collection by importing over it.
-- **Restoring an older backup after the migration** puts the pre-migration rows back. They confirm only old cards, plus Riyāḍ and the Forty. They are carried again only if a hadith-json import of that collection is present: import the hadith-json file, then the dump.
+- **Restoring an older backup after the migration** puts the pre-migration rows back. They confirm only old cards (no row without a `urn` confirms a dump card, Riyāḍ included). They are carried again only if a hadith-json import of that collection is present: import the hadith-json file, then the dump.
 - **Between builds:** with the refusal lifted, a whole-tablet transfer to an older build (schema 13 = 13) is not refused. That build reads a dump Muslim or Bukhārī by position, with 135's mapping. Its confirmations stay safe: it ignores `urn`, «Ṣaḥīḥ Muslim 8a» never matches its choices, and Nasāʾī's unnumbered rows refer to the same dump positions. One narrow path is not safe: a confirmation made **on** the older build of a dump Muslim is a row with no `urn` at a dump position. Back on this build it is left, and it can then match an old hadith-json card's choice of the same name and position.
 
 **What steps 3 and 4 left for this step:**
@@ -390,7 +390,7 @@ Built as the revised design says. Where the code settled a detail:
     - the work backup restoring the `urn`s.
   - The family shows the compare-and-set on the real store: a stale row skipped, and a row deleted with its book not brought back.
 - **V** 1483/1483 (9 new; the last added at the review): the carry on a synthetic Tirmidhī and Riyāḍ, both tie rules, the matching rule's cases (the unnumbered-Nasāʾī collision among them), a repeated number picked by `urn`, `excerptKey`, and the refusal lifted. **H** 418/418 (2 new): `hadithInPassage` for a dump import, and the Settings report reading Muslim through `num:` (by number, a neighbour, and a drift of −11 in sunnah.com numbers).
-- **B:** the main chunk grows 4.6 KB (1,024,490 → 1,029,502 bytes after the review's fixes), over the ±2 KB line: the carry, the two adapter methods and the Settings notes. There is no new chunk.
+- **B:** the main chunk grows 4.9 KB (1,024,490 → 1,029,502 bytes after the review's fixes), over the ±2 KB line: the carry, the two adapter methods and the Settings notes. There is no new chunk.
 - **Unchanged:** P is identical; U's DOM captures all match (PNGs as always on this PC); L holds; T ok.
 - **For the PR:**
   - the between-builds note, including the narrow path above;
@@ -406,6 +406,7 @@ Built as the revised design says. Where the code settled a detail:
   - The counts' overlap (a skipped row is also counted in `carried` or `dropped`) is documented on `HadithJsonCommit`.
   - Comments corrected.
   - For step 7: scripts/repro.mjs calls `hadithInPassage` without the numbering, so the harness differs from the app for a dump import until step 7 passes it.
+- **Builds of steps 2 to 4:** a confirmation made on one with a dump Riyāḍ or Forty imported has no `urn` and names the dump's number. For Riyāḍ 123 and 132 that is the other ḥadīth's hadith-json position, so it can be read at the wrong position on a later carry, or match the wrong old card. Only if such a build was used with a dump imported (the owner to say), and only for those 2 of 1,896.
 - **Not measured:** the carry's memory and time on the tablet (Bukhārī: about 7,500 entries' four-word runs, built after the index build with no progress shown), and that `urn` is stable between dumps (sunnah.com's id; assumed).
 
 ### 7. Settings
