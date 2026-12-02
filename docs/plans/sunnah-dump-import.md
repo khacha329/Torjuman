@@ -288,6 +288,46 @@ Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api lo
   - D and P identical to their records; L holds.
   - U: every DOM capture matches its record. The PNGs fail as always on this PC, which is the known renderer difference.
 
+#### Step 5's design (2026-12-02, written for the `torjuman-storage` review before any code)
+
+Design 5, made concrete, with what steps 3 and 4 left for it.
+
+**Stored shapes.** Optional `urn?: number` on `HadithConfirmation` and on `HadithChoice`, set from a dump entry. These are new optional fields on stored objects, with no key path or index, so no DB_VERSION change (trap 6). They travel in the work backup and the whole-tablet transfer as the rest of the row does.
+
+**Matching** (`confirmedChoice`):
+- A choice that carries `urn` (from a dump import) matches only a row with the same `urn`.
+- A choice without `urn` matches by name and position, as today.
+- So a row with no `urn` never confirms a dump choice. That covers a restored older backup (Design 5). It also covers repeated numbers: Tirmidhī's 55 and the others give two candidates one name, and only `urn` tells them apart (step 4's note).
+- The writer (useTranslator's pick) copies `urn` from the choice.
+
+**Carrying rows across a re-import.** `commitHadithJsonImport` does this after the new resource row is written and before the old resource is deleted, so the old rows are still readable. For each confirmation whose name names this collection («X …» or «a ḥadīth of X»):
+1. **Find what it confirmed:**
+   - a row with `urn`, when the new import has entries with that `urn`: that entry. The urn is stable across dumps, so no text is needed.
+   - otherwise, the old entry's Arabic. A row with `urn` finds it by scanning the old import's rows for that `urn`. A row without one uses `position`, or else the number in its name, which for a hadith-json Riyāḍ or Forty is its position.
+2. **Pair it by text** into the new import with Part 1's four-word vote: every four-word run of the `letterFold`ed Arabic votes for the new entries that hold it. The best must hold ≥ 60% of the old entry's runs and be the only one with the top vote. Part 1 paired every collection 100% this way, except Aḥmad, Nasāʾī (1 short) and Tirmidhī (1 short).
+3. **Rewrite** the row's `name`, `position` and `urn` as `hadithChoiceFor` would name the new entry, using one shared helper. The row keeps its key, book, block, quote and `confirmedAt`.
+4. **Drop** a row that does not pair (Q8). It is deleted and counted, never pointed at a guess.
+
+The rows are listed with a new adapter method, `listHadithConfirmations()`: all books, a `getAll` on the store. ShareStorageAdapter answers `[]`. The import screen's status adds «N confirmations carried across; M could not be paired and were dropped (tap again)» when there were any.
+
+Riyāḍ and the Forty paired by text give the same entry, so a hadith-json-to-dump re-import of either rewrites only the attribution-free fields: name and position, plus `urn`.
+
+**If the tab is killed mid-way**, some rows are carried and some are not, and both resources remain. The newest is used. A row not carried keeps its old form. That form never matches a choice of the new import:
+- a dump choice needs the `urn`;
+- a hadith-json choice needs the old name and position, which a dump-era row («Ṣaḥīḥ Muslim 8b») does not have, and which a hadith-json-era row has only where the positions did not change.
+So a confirmation can be lost there, never pointed at another ḥadīth. Re-importing again carries what is left only if the old resource is still the one being replaced: not promised.
+
+**What steps 3 and 4 left for this step:**
+- `excerptKey` keys a dump entry by `u<urn>` instead of its position, so an excerpt chosen under one numbering is never reused for another. The reuse is already guarded by the English check.
+- `hadithInPassage` (translationSteps.ts) takes the import's numbering. A sunnah.com import lines up by construction, so a sharḥ of Muslim or Bukhārī now looks up the passage's own ḥadīth. useTranslator passes the resource's `numbering`.
+- hadithJsonReport.ts: `matchBookAgainstCollection` resolves the book's printed numbers through `hadithNumberingOf` and `chooseAmong`. `classifyMiss` takes the numbering for its neighbour window. Its "offset" for a dump import is counted in sunnah.com numbers.
+- **The refusal is lifted:** `SUNNAH_DUMP_ALLOWED` goes, and with it `measureOnly`.
+
+**Checks:**
+- **D:** a new scenario: confirmations made under a hadith-json import of a synthetic collection, then a dump re-import. One is carried by text, one is dropped as unpaired, and a dump-to-dump re-import carries by `urn`. Its record is re-baselined. The existing scenarios should come out identical.
+- **V:** `confirmedChoice` by `urn`, an old row unconfirmed for a dump choice, the vote's tie refusal, `excerptKey`, and the refusal gone.
+- **H:** the report and `hadithInPassage` on the synthetic Muslim.
+
 ### 7. Settings
 
 Ḥadīth English lists each collection with its source and date: «sunnah.com dump, 2026-06-17» or «hadith-json». Past 30 days it says that sunnah.com's terms ask for a fresh copy monthly, and how to make one: download in the browser, run the converter on the PC, import here. Nothing is fetched. The tablet gets the files as it does today: file import, or the whole-tablet transfer.
