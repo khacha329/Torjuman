@@ -2,6 +2,8 @@ import { memo, useState } from 'react';
 import { isIncomplete } from '../../translation/coverage';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { Spinner } from '../kit';
+import { useApp } from '../../app/AppContext';
+import { geminiModelName } from '../../translation/gemini';
 import { ErrorPanel, ProviderBadge, SegmentView, useWholeHadithOpen } from './TranslationCardView';
 import type { InlineQuick } from './useQuickTranslations';
 
@@ -29,7 +31,8 @@ export const QuickTranslationView = memo(function QuickTranslationView({
   quick: InlineQuick;
   onRetry: (row: InlineQuick['row']) => void;
 }) {
-  const { row, retrying, servedFromCard } = quick;
+  const { row, retrying, servedFromCard, vowelling } = quick;
+  const { settings } = useApp();
   const wholeOpen = useWholeHadithOpen();
   // A pick among a part's candidate ḥadīth is shown for the moment and stored
   // nowhere here: the card panel is where a pick is kept (FOUND_ISSUES 125).
@@ -50,6 +53,35 @@ export const QuickTranslationView = memo(function QuickTranslationView({
           its own wording of a verse or a ḥadīth included, and it would grow
           the measured row as it arrived (the step 5 review). */}
       {row.status === 'loading' && <Spinner label="Translating…" />}
+
+      {/* Machine vowelling (translation/tashkil.ts), above the English: the
+          paragraph again with the harakāt a model added, labelled as the
+          model's, and shown only while it still checks against the
+          paragraph's letters. Discarded, it says why and the paragraph above
+          stays as printed. */}
+      {vowelling?.kind === 'shown' && (
+        <div data-machine-vowelling className="mb-2 rounded-md border border-dashed border-muted/60 px-2 py-1.5">
+          <p className="mb-1 text-[11px] text-muted">
+            Machine vowelling — harakāt added by Gemini {geminiModelName(vowelling.model)}, not the book’s
+          </p>
+          <p
+            dir="rtl"
+            lang="ar"
+            className="arabic"
+            style={{
+              fontFamily: `'${settings.fontFamily}', 'Amiri', serif`,
+              fontSize: Math.max(18, settings.fontSize - 4),
+              ['--reader-line-height' as string]: String(settings.lineHeight),
+            }}
+          >
+            {vowelling.text}
+          </p>
+        </div>
+      )}
+      {vowelling?.kind === 'pending' && <p className="mb-2 text-[11px] text-muted">Adding machine vowelling…</p>}
+      {vowelling?.kind === 'discarded' && (
+        <p className="mb-2 text-[11px] text-muted">Machine vowelling discarded: {vowelling.reason}.</p>
+      )}
 
       {row.status === 'error' && <ErrorPanel card={row} onRetry={() => onRetry(row)} retrying={retrying} />}
 

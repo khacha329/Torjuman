@@ -11,6 +11,14 @@ import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../trans
 import { translateOnCloud } from './cloudTranslation';
 import { aheadBlocks, aheadCount } from './translateAhead';
 import {
+  checkTashkil,
+  requestTashkil,
+  tashkilAssemble,
+  tashkilEligible,
+  tashkilPieces,
+  tashkilRequestTexts,
+} from '../../translation/tashkil';
+import {
   failedCard,
   isEntryCard,
   loadingCard,
@@ -445,6 +453,117 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
     [blocks, retrying, run],
   );
 
+  // ---------------------------------------------------------- machine vowelling
+
+  /** Machine vowelling is on: Experimental features and its own switch. */
+  const vowellingOn = settings.experimentalFeatures && settings.machineVowelling;
+  /**
+   * A vowelling asked for and not stored, by quick row id: in flight, or
+   * discarded with its reason (failed, or not the paragraph's letters). In
+   * memory only: a discarded vowelling is asked again after a reload, never
+   * stored as text that might later be shown (D12).
+   */
+  const [vowelNotes, setVowelNotes] = useState<ReadonlyMap<string, VowelNote>>(new Map());
+  const vowelingRef = useRef(new Set<string>());
+
+  /**
+   * The verses and ḥadīth the reader's book has marked in `block`, as offsets
+   * in its text: what machine vowelling leaves as printed. An entity that
+   * starts or ends in another block covers this one from or to its edge.
+   */
+  const scriptureIn = useCallback(
+    (block: Block) => {
+      const orderOf = new Map(blocks.map((entry) => [entry.id, entry.order]));
+      const ranges: { start: number; end: number }[] = [];
+      for (const entity of entities) {
+        if (entity.type !== 'quran' && entity.type !== 'hadith') continue;
+        const first = orderOf.get(entity.startBlockId);
+        const last = orderOf.get(entity.endBlockId);
+        if (first === undefined || last === undefined || block.order < first || block.order > last) continue;
+        ranges.push({
+          start: entity.startBlockId === block.id ? entity.startOffset : 0,
+          end: entity.endBlockId === block.id ? entity.endOffset : block.text.length,
+        });
+      }
+      return ranges;
+    },
+    [blocks, entities],
+  );
+
+  /**
+   * Vowel an open paragraph's quick translation row, once: only a complete
+   * row of a block that is not scripture, with no vowelling that still checks
+   * against the paragraph, and only with a Gemini key. The prose is sent; the
+   * result is accepted only by `checkTashkil`, then stored on the row.
+   */
+  const vowel = useCallback(
+    async (row: QuickTranslation, block: Block) => {
+      if (!vowellingOn || !tashkilEligible(block.type) || row.status !== 'complete') return;
+      if (row.vowelling && checkTashkil(block.text, row.vowelling.text).ok) return;
+      if (vowelingRef.current.has(row.id) || vowelNotes.has(row.id)) return;
+      const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
+      if (!apiKey) return;
+      const pieces = tashkilPieces(block.text, scriptureIn(block));
+      const texts = tashkilRequestTexts(pieces);
+      // All scripture, or empty: nothing to vowel.
+      if (texts.length === 0) return;
+
+      vowelingRef.current.add(row.id);
+      setVowelNotes((was) => new Map(was).set(row.id, { kind: 'pending' }));
+      const endActivity = beginActivity();
+      const discard = (reason: string) =>
+        setVowelNotes((was) => new Map(was).set(row.id, { kind: 'discarded', reason }));
+      try {
+        const result = await requestTashkil({ apiKey, texts });
+        countRequest(QUICK_TRANSLATION_PROVIDER, { usage: result.usage, costUsd: null });
+        const vowelled = tashkilAssemble(pieces, result.texts);
+        if (vowelled === null) {
+          discard('the model gave back a different number of pieces');
+          return;
+        }
+        const check = checkTashkil(block.text, vowelled);
+        if (!check.ok) {
+          discard(check.reason);
+          return;
+        }
+        // The row as it is now, which a Retry or a delete may have changed.
+        const latest = rowsRef.current.find((existing) => existing.id === row.id);
+        if (!latest || latest.status !== 'complete') return;
+        const next: QuickTranslation = {
+          ...latest,
+          vowelling: { text: vowelled, model: result.model, createdAt: Date.now() },
+        };
+        await storage.putQuickTranslation(next);
+        upsert(next);
+        setVowelNotes((was) => {
+          const map = new Map(was);
+          map.delete(row.id);
+          return map;
+        });
+      } catch (caught) {
+        discard(caught instanceof Error ? caught.message.replace(/\.\s*$/, '') : 'the request failed');
+      } finally {
+        vowelingRef.current.delete(row.id);
+        endActivity();
+      }
+    },
+    [countRequest, scriptureIn, storage, upsert, vowelNotes, vowellingOn],
+  );
+
+  // An open paragraph whose quick translation is complete is vowelled, while
+  // the switch is on: when it opens, when its translation arrives, or when the
+  // switch is turned on with it open. Never one only translated ahead.
+  useEffect(() => {
+    if (!vowellingOn) return;
+    for (const id of open) {
+      const block = blocks.find((candidate) => candidate.id === id);
+      const row = block ? shownFor(block) : undefined;
+      // A served card is not a quick row and holds no vowelling (D8, D12).
+      const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
+      if (block && quickRow) void vowel(quickRow, block);
+    }
+  }, [blocks, open, rows, shownFor, vowel, vowellingOn]);
+
   /** The open paragraphs and what each shows, for the block list. */
   const inline = useMemo(() => {
     const byId = new Map(blocks.map((block) => [block.id, block]));
@@ -452,15 +571,28 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
     for (const id of open) {
       const block = byId.get(id);
       const row = block ? shownFor(block) : undefined;
-      if (!row) continue;
+      if (!row || !block) continue;
+      // What the paragraph shows of its vowelling: a stored one only if it
+      // still checks against the paragraph's text as it is now.
+      const quickRow = rows.find((existing) => existing.id === row.id);
+      let vowelling: InlineQuick['vowelling'];
+      if (vowellingOn && tashkilEligible(block.type) && quickRow) {
+        const note = vowelNotes.get(quickRow.id);
+        if (quickRow.vowelling && checkTashkil(block.text, quickRow.vowelling.text).ok) {
+          vowelling = { kind: 'shown', text: quickRow.vowelling.text, model: quickRow.vowelling.model };
+        } else if (note) {
+          vowelling = note;
+        }
+      }
       shown.set(id, {
         row,
         retrying: retrying.has(row.id),
         servedFromCard: [...served.values()].some((card) => card.id === row.id),
+        ...(vowelling ? { vowelling } : {}),
       });
     }
     return shown;
-  }, [blocks, open, retrying, served, shownFor]);
+  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingOn]);
 
   /** A quick row is stale when today's key for its paragraph is another. */
   const isStale = useCallback(
@@ -509,10 +641,19 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   return { rows, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead, isStale, remove };
 }
 
+/** Machine vowelling asked for and not shown: in flight, or discarded and why. */
+type VowelNote = { kind: 'pending' } | { kind: 'discarded'; reason: string };
+
 /** What one open paragraph shows under it. */
 export interface InlineQuick {
   row: TranslationCard;
   retrying: boolean;
   /** A card of the same paragraph and model, shown in place (D8). */
   servedFromCard: boolean;
+  /**
+   * Machine vowelling, while it is switched on and the paragraph is not
+   * scripture: the vowelled paragraph, or that it is being asked for, or why
+   * it was discarded.
+   */
+  vowelling?: { kind: 'shown'; text: string; model: string } | VowelNote;
 }

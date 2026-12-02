@@ -243,6 +243,39 @@ export function vocalisation(text: string): number {
   return (text.match(/[\u064B-\u0652]/g)?.length ?? 0) / letters;
 }
 
+/** One character of DIACRITICS, for testing a single character (no `g` flag). */
+const DIACRITIC = new RegExp(DIACRITICS.source);
+
+/**
+ * A text's letters with every haraka taken away, for Lecture mode's machine
+ * vowelling check (translation/tashkil.ts): Unicode NFC first, so a hamza or
+ * madda written as a combining mark becomes the letter it composes (ا +
+ * U+0654 is أ); then the marks of DIACRITICS removed, and only those; then
+ * each run of whitespace made one space. Nothing else is folded — unlike
+ * `normalize`, tatweel, hamza seats, alif forms, alif maqṣūra and tāʾ
+ * marbūṭa stay as written, because a vowelling that changes any of them has
+ * changed the text, not vowelled it.
+ */
+export function withoutHarakat(text: string): string {
+  return text.normalize('NFC').replace(DIACRITICS, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * A text as its letters, each with the harakāt written on it: NFC, whitespace
+ * runs as one space, each non-mark character a unit and the DIACRITICS marks
+ * after it its marks. What machine vowelling's second check compares: every
+ * mark the paragraph already has must still be on the same letter.
+ */
+export function harakatByLetter(text: string): { letter: string; marks: string }[] {
+  const units: { letter: string; marks: string }[] = [];
+  for (const char of text.normalize('NFC').replace(/\s+/g, ' ').trim()) {
+    const last = units[units.length - 1];
+    if (DIACRITIC.test(char) && last) last.marks += char;
+    else units.push({ letter: char, marks: '' });
+  }
+  return units;
+}
+
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 
 /** "٦٨١" → 681. Returns null if the string holds no digits. */

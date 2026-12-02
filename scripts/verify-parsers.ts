@@ -7516,6 +7516,77 @@ console.log('\nLecture mode: Keep as card copies a quick translation into a card
   check('  no machine vowelling and no replaced ids on the card', ['vowelling' in card, 'replacesCardIds' in card], [false, false]);
 }
 
+// ------------------------------------------------------- lecture mode: tashkīl
+
+console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lecture-mode.md, Design 11)');
+{
+  const { checkTashkil, tashkilPieces, tashkilRequestTexts, tashkilAssemble, tashkilEligible, requestTashkil } =
+    await import('../src/translation/tashkil');
+  const { withoutHarakat } = await import('../src/lib/arabic');
+  const ok = (original: string, vowelled: string) => checkTashkil(original, vowelled).ok;
+
+  // Synthetic sentences, written for this check.
+  const plain = 'قال الشيخ: العلم نور، والجهل ظلام.';
+  check('accept: harakāt added, nothing else', ok(plain, 'قَالَ الشَّيْخُ: العِلْمُ نُورٌ، وَالجَهْلُ ظَلَامٌ.'), true);
+  check('  accept: spacing that differs only in runs of whitespace', ok(plain, 'قَالَ  الشَّيْخُ:\nالعِلْمُ نُورٌ، وَالجَهْلُ ظَلَامٌ.'), true);
+  check('  accept: a hamza written as a combining mark is the same letter after NFC', ok('سأل', 'سَا\u0654لَ'), true);
+  check('reject: a letter changed', ok(plain, 'قَالَ الشَّيْخُ: العِلْمُ نُورٌ، وَالجَهْلُ ظُلُمَاتٌ.'), false);
+  check('  reject: a hamza added on an alif', ok('اكل الطعام', 'أَكَلَ الطَّعَامَ'), false);
+  check('  reject: a hamza dropped', ok('أكل الطعام', 'اَكَلَ الطَّعَامَ'), false);
+  check('  reject: tatweel added', ok('قال', 'قَـالَ'), false);
+  check('  reject: a word dropped', ok(plain, 'قَالَ الشَّيْخُ: العِلْمُ، وَالجَهْلُ ظَلَامٌ.'), false);
+  check('  reject: tāʾ marbūṭa written as hāʾ (not folded, unlike search)', ok('رحمة', 'رَحْمَه'), false);
+  check('  reject: a haraka the paragraph already has, changed', ok('عِلم', 'عَلِمَ'), false);
+  check('  accept: the paragraph\'s own haraka kept, more added', ok('عِلم', 'عِلْمٌ'), true);
+  check('  the reason is given', checkTashkil(plain, 'قَالَ').ok === false && /letters/.test((checkTashkil(plain, 'قَالَ') as { reason: string }).reason), true);
+  check('withoutHarakat folds nothing but the marks', withoutHarakat('أَحْمَدُ ـ رَحْمَةٌ  عَلَى'), 'أحمد ـ رحمة على');
+
+  // Skip-scripture: a verse inside commentary is cut out, never sent, and
+  // comes back as printed; a block that is a verse or a matn is not vowelled.
+  check('skip scripture: a verse block and a ḥadīth matn block are not vowelled; commentary is',
+    [tashkilEligible('quran'), tashkilEligible('hadith_matn'), tashkilEligible('sharh'), tashkilEligible('body')], [false, false, true, true]);
+  const verse = '﴿ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ﴾';
+  const sharh = `قال تعالى: ${verse} ثم بين المعنى`;
+  const at = sharh.indexOf(verse);
+  const pieces = tashkilPieces(sharh, [{ start: at, end: at + verse.length }]);
+  check('  the paragraph is cut at the verse, the pieces joining back to it', [pieces.map((piece) => piece.scripture), pieces.map((piece) => piece.text).join('') === sharh], [[false, true, false], true]);
+  check('  only the prose is sent, trimmed', tashkilRequestTexts(pieces), ['قال تعالى:', 'ثم بين المعنى']);
+  const assembled = tashkilAssemble(pieces, ['قَالَ تَعَالَى:', 'ثُمَّ بَيَّنَ المَعْنَى']);
+  check('  reassembled: the verse exactly as printed, the prose vowelled, the spaces kept', [assembled?.includes(verse), assembled?.startsWith('قَالَ تَعَالَى: ﴿'), assembled !== null && ok(sharh, assembled)], [true, true, true]);
+  check('  a reply with another number of pieces is not assembled', tashkilAssemble(pieces, ['قَالَ تَعَالَى:']), null);
+  check('  overlapping and unordered ranges still join back to the paragraph', tashkilPieces('ابجدهوز', [{ start: 3, end: 6 }, { start: 1, end: 4 }]).map((piece) => piece.text).join(''), 'ابجدهوز');
+
+  // The request, against canned replies (no network): a schema-shaped list
+  // comes back as the pieces; a stopped reply and an HTTP error are errors.
+  const realFetch = globalThis.fetch;
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const ask = async (response: Response) => {
+    let sent: { url: string; body: string; key: string | null } | null = null;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      sent = { url, body: String(init.body), key: new Headers(init.headers).get('x-goog-api-key') };
+      return response;
+    }) as unknown as typeof globalThis.fetch;
+    try {
+      return { result: await requestTashkil({ apiKey: 'AIza-v-check-not-a-real-key', texts: ['قال تعالى:'] }), sent };
+    } catch (error) {
+      return { error: (error as { kind?: string }).kind, sent };
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  const good = await ask(reply({ candidates: [{ content: { parts: [{ text: '["قَالَ تَعَالَى:"]' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 20 } }));
+  const sent = good.sent as unknown as { url: string; body: string; key: string | null };
+  check('the request: generateContent, the key in its header only, the pieces as a JSON list',
+    [/:generateContent$/.test(sent.url), sent.key, sent.url.includes('AIza'), sent.body.includes('AIza'), JSON.parse(sent.body).contents[0].parts[0].text],
+    [true, 'AIza-v-check-not-a-real-key', false, false, '["قال تعالى:"]']);
+  check('  a good reply: the vowelled pieces', (good as { result?: { texts: string[] } }).result?.texts, ['قَالَ تَعَالَى:']);
+  check('  RECITATION, an HTTP 400, and a reply that is not a list are errors',
+    [(await ask(reply({ candidates: [{ content: { parts: [] }, finishReason: 'RECITATION' }] }))).error,
+      (await ask(reply({ error: { code: 400, message: 'Bad request.', status: 'INVALID_ARGUMENT' } }, 400))).error,
+      (await ask(reply({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] }, finishReason: 'STOP' }] }))).error],
+    ['stopped', 'api', 'parse']);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

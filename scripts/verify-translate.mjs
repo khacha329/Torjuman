@@ -79,8 +79,13 @@
 // until a success, and nothing while offline. A fourth (step 7) lists quick
 // translations in the card panel's Quick tab, keeps one as a card (the row's
 // copy), finds that card served from the cache to a Study selection, and
-// deletes a row. VERIFY_ONLY=<text> runs the groups whose name holds it and
-// compares nothing.
+// deletes a row. A fifth (step 8) turns on machine vowelling: one vowelling
+// request after a tapped paragraph's translation, accepted (shown, stored) or
+// discarded (a letter changed: the reason, nothing stored); none for a matn;
+// and only the prose around a marked verse sent, the verse kept as printed.
+// Every other group runs with Experimental features off and records no
+// vowelling request. VERIFY_ONLY=<text> runs the groups whose name holds it
+// and compares nothing.
 //
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
@@ -1309,6 +1314,102 @@ async function lectureQuickTabGroup(scenario, { page }) {
     await untilQuick(page, 'the row deleted', (rows) => !rows.some((entry) => entry.startBlockId === blockId(2)));
     await sleep(300);
     p.inline('after Delete', await quickTabOf(page));
+  });
+}
+
+/**
+ * Machine vowelling (docs/plans/lecture-mode.md, step 8), with Experimental
+ * features and Machine vowelling on, translate ahead 0. After a tapped
+ * paragraph's quick translation, one vowelling request (generateContent, not
+ * the translation's stream) with the prose pieces as a JSON list. Its canned
+ * answer is built from the request itself: each piece with a fatḥa after
+ * every letter (accepted), or with a letter changed (discarded).
+ */
+async function lectureVowellingGroup(scenario, { page, nextLoad }) {
+  const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
+  const piecesOf = (held) => JSON.parse(held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '[]');
+  const isVowelling = (held) => /:generateContent$/.test(new URL(held.described.url).pathname);
+  const fatha = (text) => text.replace(/([\u0621-\u064A])/g, '$1\u064E');
+  const vowelReply = (texts) => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }], role: 'model' }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 },
+    }),
+  });
+  const vowelled = (index) => (rows) => rows.some((row) => row.startBlockId === blockId(index) && row.vowelling);
+
+  await scenario('vowel-accept', 'block 1 tapped: its quick translation, then one vowelling request with the paragraph as one piece; answered with harakāt added: shown under the label "Machine vowelling", stored on the quick row', async (p) => {
+    await tapParagraph(page, 0);
+    const translation = await p.request('the quick translation');
+    await translation.respond(quickReply(0, 'Lecture: the first paragraph, vowelled'));
+    const held = await p.request('the vowelling');
+    if (!isVowelling(held)) throw new Error('the second request is not the vowelling');
+    const pieces = piecesOf(held);
+    if (JSON.stringify(pieces) !== JSON.stringify([TEXTS[0]])) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilQuick(page, 'the vowelling stored', vowelled(0));
+    await page.locator('[data-machine-vowelling]').first().waitFor();
+  });
+
+  await scenario('vowel-reject', 'block 3 tapped: its quick translation; the vowelling answered with a letter changed: discarded with the reason, nothing stored, the paragraph as printed', async (p) => {
+    await tapParagraph(page, 2);
+    const translation = await p.request('the quick translation');
+    await translation.respond(quickReply(2, 'Lecture: the third paragraph'));
+    const held = await p.request('the vowelling');
+    const pieces = piecesOf(held);
+    await held.respond(vowelReply(pieces.map((text) => fatha(text).replace('ل', 'ر'))));
+    await page.getByText('Machine vowelling discarded').waitFor();
+    if (vowelled(2)(await quickRowsOf(page))) throw new Error('a discarded vowelling was stored');
+  });
+
+  await scenario('vowel-matn-block', 'block 5, a ḥadīth matn, tapped: its quick translation, and no vowelling request (a matn is never vowelled)', async (p) => {
+    await tapParagraph(page, 4);
+    const translation = await p.request('the quick translation');
+    const at = TEXTS[4].indexOf(HADITH_QUOTE);
+    await translation.respond(answer([
+      prose(TEXTS[4].slice(0, at), 'From Abū Hurayra, who said:'),
+      { type: 'hadith', arabic: HADITH_QUOTE, english: '', reference: 'riyadussalihin:1' },
+    ], { prompt: 700, candidates: 90 }));
+    await untilQuick(page, 'block 5', (rows) => rows.some((row) => row.startBlockId === blockId(4) && row.status === 'complete'));
+    await p.noRequest('no vowelling of a matn');
+  });
+
+  // Block 13, written here: commentary with a marked verse in it. Only the
+  // prose around the verse is sent; the verse comes back as printed.
+  await scenario('vowel-verse-cut', 'block 13 (commentary, then Ibrāhīm 2 marked as a verse; written for this scenario) tapped: the vowelling request holds only the prose before the verse; the vowelling shown keeps the verse exactly as printed', async (p) => {
+    const at = FIXED_NOW - 86_400_000;
+    const prefix = 'فقرة تجريبية فيها آية بعد هذا الكلام: ';
+    await writeRows(page, {
+      pages: [{ id: `${BOOK}:p4`, bookId: BOOK, pageIndex: 4, volume: 1, printPage: 4, rawHtml: '', fetchedAt: at }],
+      blocks: [{
+        id: blockId(12), bookId: BOOK, pageId: `${BOOK}:p4`, order: 12, type: 'sharh', text: prefix + VERSE, normalized: prefix + VERSE,
+        contentHash: 'h12', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      }],
+      entities: [{
+        id: 'entity-quran-13', bookId: BOOK, startBlockId: blockId(12), startOffset: prefix.length, endBlockId: blockId(12),
+        endOffset: prefix.length + VERSE.length, type: 'quran', matchQuality: 'exact', detectedAt: at,
+        reference: '14:2', label: 'إبراهيم 2', textUthmani: VERSE,
+      }],
+    });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the book after the reload', page.locator(`[data-block-id="${blockId(12)}"]`).waitFor({ state: 'attached' }));
+    await sleep(500);
+    await tapParagraph(page, 12);
+    const translation = await p.request('the quick translation');
+    await translation.respond(answer([
+      prose(prefix, 'A synthetic sentence before a verse:'),
+      { type: 'quran', arabic: VERSE, english: '', reference: '14:2' },
+    ], { prompt: 700, candidates: 90 }));
+    const held = await p.request('the vowelling');
+    const pieces = piecesOf(held);
+    if (JSON.stringify(pieces) !== JSON.stringify([prefix.trim()])) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilQuick(page, 'block 13 vowelled', vowelled(12));
+    const row = (await quickRowsOf(page)).find((entry) => entry.startBlockId === blockId(12));
+    if (!row.vowelling.text.endsWith(VERSE)) throw new Error('the verse is not as printed in the vowelling');
   });
 }
 
@@ -2565,6 +2666,7 @@ try {
   groups.push(await group(browser, base, 'Lecture mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureNoKeyGroup));
   groups.push(await group(browser, base, 'Lecture mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, lectureAheadGroup));
   groups.push(await group(browser, base, 'Lecture mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureQuickTabGroup));
+  groups.push(await group(browser, base, 'Lecture mode, machine vowelling', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true } }, lectureVowellingGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

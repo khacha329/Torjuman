@@ -63,7 +63,9 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
         return (
           <article
             key={row.id}
-            data-quick-row={row.id}
+            // The paragraph, not the row's id: an id has a random part, and
+            // check U's capture of this list must be the same on every run.
+            data-quick-row={row.startBlockId}
             dir="ltr"
             className="ltr-isolate rounded-lg border border-rule bg-white px-3 py-2 shadow-sm"
           >

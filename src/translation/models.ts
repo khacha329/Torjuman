@@ -248,6 +248,26 @@ export const GEMINI_DEFAULT_MODEL = GEMINI_3_5_FLASH_LITE;
 export const QUICK_TRANSLATION_PROVIDER = 'gemini' as const;
 export const QUICK_TRANSLATION_MODEL = GEMINI_DEFAULT_MODEL;
 
+/**
+ * Lecture mode's machine vowelling (translation/tashkil.ts): Gemini on its
+ * default model, like a quick translation, one request per paragraph, no
+ * fallback chain — a vowelling that does not come is plain text, not a
+ * failure worth a paid model.
+ */
+export const TASHKIL_MODEL = GEMINI_DEFAULT_MODEL;
+
+/**
+ * The output allowance for vowelling `chars` characters of Arabic. Vowelled,
+ * a word roughly doubles in characters, and Arabic runs at about one token
+ * per two to three characters; four tokens per input character leaves room
+ * for the JSON around the pieces. Floor 1,024, ceiling 8,192: a paragraph
+ * longer than that is cut off and rejected by the letter check, never shown
+ * part-vowelled. An estimate, not measured on the owner's books.
+ */
+export function tashkilMaxOutputTokens(chars: number): number {
+  return Math.min(8192, Math.max(1024, Math.ceil(chars * 4)));
+}
+
 /** Labels for Gemini models no longer offered, so their cards still name them. */
 export const SUPERSEDED_GEMINI_MODELS: ModelOption[] = [
   { id: GEMINI_3_7_FLASH, label: 'Flash 3.7', note: 'No longer offered' },

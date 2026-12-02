@@ -79,9 +79,9 @@ export function ReadingSection() {
             <span className="text-sm">
               Machine vowelling in Lecture mode
               <span className="mt-0.5 block text-xs text-muted">
-                A tapped paragraph of commentary is shown again with harakāt added by the model,
-                labelled as such. Never verses or ḥadīth; kept only when its letters are the
-                paragraph’s own.
+                A tapped paragraph is shown again with harakāt added by the model, labelled as
+                such. Its verses and ḥadīth are left as printed, and a vowelling is kept only
+                when its letters are the paragraph’s own.
               </span>
             </span>
           </label>

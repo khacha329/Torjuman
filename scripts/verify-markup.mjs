@@ -99,7 +99,10 @@
 //     tapped and Gemini's host answered with one canned translation — the
 //     header's switch on Lecture and the quick translation under the
 //     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
-//   - reader-quick-tab: the same, the card panel's Quick tab chosen (at 600
+//   - reader-lecture-vowelled: reader-lecture with machine vowelling on, its
+//     vowelling of block 0 (a canned answer the letter check accepts) above
+//     the English;
+//   - reader-quick-tab: reader-lecture's page, the card panel's Quick tab chosen (at 600
 //     the cards sheet opened first): the quick translation listed with Keep
 //     as card and Delete (QuickList);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
@@ -618,6 +621,17 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     // with one canned translation of the tapped paragraph, block 0, so the
     // capture shows a finished translation under it. Synthetic English.
     if (network.quickGemini && url.hostname === 'generativelanguage.googleapis.com') {
+      // Machine vowelling's request (reader-lecture-vowelled): each piece it
+      // sent, with a fatḥa after every letter, which the letter check accepts.
+      if (url.pathname.endsWith(':generateContent')) {
+        const pieces = JSON.parse(JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]');
+        const vowelled = pieces.map((piece) => piece.replace(/([ء-ي])/g, '$1َ'));
+        return route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(vowelled) }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 } }),
+        });
+      }
       const text = JSON.stringify([{ type: 'prose', arabic: READER_BLOCK0, english: 'Paragraph 1: a quick translation written for check U, not from a real book.' }]);
       const payload = { candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 60, totalTokenCount: 660 } };
       return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(payload)}\r\n\r\n` });
@@ -1229,6 +1243,32 @@ async function readerCaptures(fresh, profile, dir) {
   await page.getByRole('button', { name: 'Quick', exact: true }).click();
   await page.locator('[data-quick-row]').first().waitFor();
   await capture(page, dir, 'reader-quick-tab');
+  await page.context().close();
+
+  // Machine vowelling on (Experimental features and its own switch): block 0
+  // tapped, its quick translation and then its vowelling — the paragraph with
+  // a fatḥa on every letter, under the label "Machine vowelling".
+  page = await open({
+    reader: true,
+    network: { quickGemini: true },
+    settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true },
+  });
+  await page.getByTitle('Passages marked to read').waitFor();
+  {
+    const point = await page.evaluate((id) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      walker.nextNode();
+      const range = document.createRange();
+      range.setStart(walker.currentNode, 3);
+      range.setEnd(walker.currentNode, 4);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, `${BOOK}:p1:0`);
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator('[data-machine-vowelling]').waitFor();
+  }
+  await capture(page, dir, 'reader-lecture-vowelled');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)
