@@ -74,11 +74,17 @@ export interface UseQuickTranslationsInput {
    * the verses and ḥadīth are before it sends anything (the step 8 review).
    */
   entitiesLoaded: boolean;
+  /**
+   * The book is read in Lecture mode now. Machine vowelling asks for nothing
+   * in Study: a paragraph opened in Lecture whose translation arrives after a
+   * switch to Study is not vowelled (the final review).
+   */
+  lecture: boolean;
   /** The translator's session totals, which quick requests share (D11). */
   countRequest: (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) => void;
 }
 
-export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, countRequest }: UseQuickTranslationsInput) {
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, lecture, countRequest }: UseQuickTranslationsInput) {
   const { storage, http, activeProfile, glossary, settings } = useApp();
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -581,7 +587,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // the switch is on: when it opens, when its translation arrives, or when the
   // switch is turned on with it open. Never one only translated ahead.
   useEffect(() => {
-    if (!vowellingOn) return;
+    if (!vowellingOn || !lecture) return;
     for (const id of open) {
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
@@ -589,7 +595,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
       if (block && quickRow) void vowel(quickRow, block);
     }
-  }, [blocks, open, rows, shownFor, vowel, vowellingOn]);
+  }, [blocks, lecture, open, rows, shownFor, vowel, vowellingOn]);
 
   /** The open paragraphs and what each shows, for the block list. */
   const inline = useMemo(() => {

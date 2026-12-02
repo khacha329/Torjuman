@@ -215,6 +215,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     blocks,
     entities,
     entitiesLoaded,
+    lecture,
     countRequest: translator.countRequest,
   });
   const singleTap = useSingleTap();

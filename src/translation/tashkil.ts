@@ -36,7 +36,8 @@ import { TranslationError } from './TranslationProvider';
 //     shadda, sukūn, the dagger alif — no other mark), its letters are the
 //     paragraph's own letters (NFC, nothing folded — `withoutHarakat`); every
 //     haraka the paragraph already had is still on its letter (the owner's
-//     Q4, run as recommended); and no letter carries two vowels. Anything
+//     Q4, run as recommended); and no letter the model wrote on carries two
+//     vowels (a typo the book prints is the book's). Anything
 //     else — a letter changed, a hamza or an honorific sign added, a
 //     tatweel, a word lost, a reply cut off — and the whole vowelling is
 //     discarded and the paragraph shown plain, with the reason (D12: all or

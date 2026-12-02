@@ -1182,3 +1182,16 @@ plan's Design decisions, Q-numbers its questions.
   settings-proxy-tab-about (the list's new line); reader-header, reader-page,
   reader-page-cards (the Study / Lecture switch); and the new reader-lecture,
   reader-lecture-vowelled and reader-quick-tab — each at 960x600 and 600x960.
+- **Where each check the owner asked for lives.** The per-book toggle, the
+  translate-ahead limits, Keep as card and the tashkīl letter check (accept,
+  reject, skip-scripture) are V sections in `scripts/verify-parsers.ts`. The
+  scripture cut in quick translations is check P (`lecture-scripture`,
+  `lecture-scripture-verse`: it needs the reader and enrichment, not a pure
+  function), and the quick cache's backup round-trip is check D (the work
+  backup's export and `import-fresh`, and `import-without-quickTranslations`).
+  P and D also cover the rest of what V cannot: translate ahead's stops, the
+  Quick tab, machine vowelling through the reader.
+- **What changed in Study.** The header's switch; the Quick tab where the book
+  has quick translations; and the card panel scrolling again to a card made
+  active that already was. Nothing else Study does changed (checks R, S, U, P
+  on Study's paths unchanged).

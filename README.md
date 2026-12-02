@@ -1268,7 +1268,7 @@ cut out and never sent, and come back as printed. Accepted only if, with its
 harakāt removed (fatḥa, ḍamma, kasra, sukūn, shadda, tanwīn, the dagger
 alif — no other mark), its letters are the paragraph's own (NFC; hamza
 seats, alif forms, tāʾ marbūṭa and tatweel not folded), every haraka the
-paragraph already had is kept, and no letter has two vowels; otherwise
+paragraph already had is kept, and no letter the model wrote on has two vowels; otherwise
 discarded, with the reason, and the paragraph shown plain. An accepted one is
 stored on the quick row and checked again, letters and scripture, before it
 is shown. A reply Gemini stops (RECITATION is likely on well-known texts) is
