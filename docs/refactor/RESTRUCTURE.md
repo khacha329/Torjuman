@@ -139,7 +139,9 @@ or pixel.
    comment saying which step removes it. Statements are not reordered;
    strings, comments and names do not change.
 5. **Every importer is updated**, including `scripts/*.ts` and `*.mjs`, which
-   import from `src/` directly and are not covered by `tsc -b`.
+   import from `src/` directly and are not covered by `tsc -b` (the `.ts`
+   ones are since fix batch 4, through `tsconfig.scripts.json`: FOUND_ISSUES
+   88; the `.mjs` ones still are not).
 6. **Module load order is behaviour.** A move that changes when a module with
    side effects is first evaluated (singletons, `localStorage` reads,
    registrations) must say so and be checked.
@@ -166,7 +168,7 @@ walks into:
   `services/activity` and `ui/useLayoutMode` among them (both moved there in
   Phase 1), some by dynamic `await import(…)`. Moving one of them breaks
   `npm run verify`, which only runs on the owner's PC; `tsc -b` will not
-  notice. Grep `scripts/` on every move; the SSR build half of
+  notice (it does since fix batch 4, FOUND_ISSUES 88, for the `.ts` scripts). Grep `scripts/` on every move; the SSR build half of
   `npm run verify` (`vite build --ssr scripts/verify-parsers.ts`) runs here
   and fails on an unresolved path.
 - **T-b. The deploy workflow lists `src/` directories by name.** A new

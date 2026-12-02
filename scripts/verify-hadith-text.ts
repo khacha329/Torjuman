@@ -1277,7 +1277,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect(
     'S4: nothing near the cited number: says so, with the key sentence',
     noneNear.english === '' && noneNear.source === undefined &&
-      noneNear.note === joinNotesForCheck(hadithImportedMissNote({ status: 'none-near', name: BUKHARI, number: '3000', entryCount: COUNT }), HADITH_KEY_WOULD_HELP),
+      noneNear.note === joinNotesForCheck(hadithImportedMissNote({ status: 'none-near', name: BUKHARI, number: '3000', entryCount: COUNT, numberCompared: false }), HADITH_KEY_WOULD_HELP),
     noneNear,
   );
   expect('S4: …and that note names the number and the file', (noneNear.note ?? '').startsWith(`No ḥadīth of the imported ${BUKHARI} near number 3000 contains these words`), noneNear.note);
@@ -1317,7 +1317,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   );
   expect(
     'S4: too common is its own note',
-    hadithImportedMissNote({ status: 'common', name: BUKHARI, number: '1', entryCount: COUNT }).startsWith(`These words are too common in the imported ${BUKHARI}`),
+    hadithImportedMissNote({ status: 'common', name: BUKHARI, number: '1', entryCount: COUNT, numberCompared: false }).startsWith(`These words are too common in the imported ${BUKHARI}`),
   );
 
   // With a key set, sunnah.com was asked (and failed here): no key sentence.
@@ -1327,7 +1327,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     http: { get: async () => ({ ok: false, status: 500, body: '' }) } as unknown as HttpClient,
   };
   const keyed = (await enrichSegments([{ type: 'hadith', arabic: text(quote), english: '', reference: 'bukhari:3000' }], withKey))[0];
-  expect('S4: a key set: the reason, and no key sentence', keyed.note === hadithImportedMissNote({ status: 'none-near', name: BUKHARI, number: '3000', entryCount: COUNT }), keyed);
+  expect('S4: a key set: the reason, and no key sentence', keyed.note === hadithImportedMissNote({ status: 'none-near', name: BUKHARI, number: '3000', entryCount: COUNT, numberCompared: false }), keyed);
 
   // Mālik is never asked of sunnah.com: an imported Mālik miss gets no key sentence.
   includeMalik = true;

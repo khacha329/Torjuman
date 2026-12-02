@@ -1134,7 +1134,6 @@ await scenario('gemini.validateKey.fetch-throws', [CONNECTION_FAILURE], validate
 // here as explain.*; the search half of those scenarios is sources.* now, and
 // the explanation half explain.*.
 
-const SHAMELA_MCP = 'https://mcp.shamela.ws/';
 const { ShamelaMcpSource } = await import('../src/retrieval/library/shamelaMcp');
 const { SEEDED_RESEARCH_PROFILES } = await import('../src/retrieval/library/researchProfiles');
 const { gatherSources } = await import('../src/retrieval/library/research');

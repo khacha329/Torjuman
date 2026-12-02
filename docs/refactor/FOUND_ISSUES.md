@@ -1855,7 +1855,7 @@ is kept. A fix needs the owner's word on the `quote` kind (above), so it
 waits for the translator to come back. With the switch on, this entry holds
 exactly as written.
 
-## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured)
+## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while adding lane B3's cases to check H. `tsc -b` covers `src/` and
 `vite.config.ts` only (`tsconfig.app.json`, `tsconfig.node.json`), and
@@ -1867,6 +1867,33 @@ extending `tsconfig.app.json` with `types: ["node"]`, on main (5e72107):
 the cases were written; their statuses, 'none-near' and 'common', never
 read the field, so the cases still mean what they say) and
 `scripts/verify-parsers.ts` has 27. Lane B3 adds none to either. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Recounted first on main (57034c2) with
+a scratch tsconfig extending `tsconfig.app.json` with `types: ["node"]` over
+`scripts/*.ts` and `src/vite-env.d.ts`: 98 errors, 3 in
+`verify-hadith-text.ts` (the same three), 43 in `verify-parsers.ts`, 51 in
+`verify-storage-harness.ts` and 1 in `verify-requests.ts`; the other six
+`scripts/*.ts` had none. A new `tsconfig.scripts.json` (that config, made
+permanent) is the third reference in `tsconfig.json`, so T and `npm run
+build` now typecheck every `scripts/*.ts` and the `src/` files they import;
+`@types/node` was already in the lockfile (through `@types/jsdom` and
+`@types/sql.js`), so no dependency was added. The errors were all in the
+scripts' types, none in what they check: the three `ImportedMiss` literals
+take `numberCompared: false`, which 'none-near' and 'common' never read; the
+`ShareStorageAdapter` calls that pass arguments (60 of the 98) go through it
+as a `StorageAdapter`, as the app holds it, since the class's own signatures
+drop the arguments it ignores; a `boolean | undefined` given to `expect` is
+compared `=== true` (undefined still fails); the stubbed-fetch capture
+`sent` is declared through a cast so TypeScript does not narrow it to null;
+`profile.laqab ?? profile.knownAs` reads `profile.knownAs` (a
+`NarratorProfile` has no `laqab`: `convertItqanProfile` puts it in
+`knownAs`); `proxy/worker.d.ts` types the Worker's default export as
+`unknown`, which the two imports already cast; the fake KV's bytes and the
+selection check's stored blocks are cast to the types they already are; and
+`verify-requests.ts` loses its unused `SHAMELA_MCP`. Confirmed: T passes,
+and fails on an error planted in a script; V gives the same 1,600 checks before and after with the
+same labels and results (the diff is timings and random ids only); H's
+output is byte-identical (382/382); Q and D pass against their records.
 
 ## 89. The display-text pattern does not allow every mark `normalize` removes (2026-11-26, by reading)
 
