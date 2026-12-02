@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"): every recommendation below is the answer.** Step 1 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"): every recommendation below is the answer.** Step 1 done (its results under Design 6); step 2 next, after the owner reads them.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Nothing here is started.
@@ -149,6 +149,26 @@ Step 1 ends with a comparison of the converter's output against the hadith-json 
 - Riyāḍ and the Forty position = number for every row.
 
 The harness then runs on a profile with the converted files imported (`repro.mjs --hadith-dir <dir>`, new). The before/after lists which segments gain or lose verified English, and which now show a number.
+
+#### Step 1's results (2026-12-02; changes to this design)
+
+`npm run measure:sunnah-dump -- <converted> <hadith-json> --api local-data/sunnah/api` on the dump of 2026-06-17 (report in `local-data/sunnah/converted/measure-report.md`, not committed):
+
+- **All eight files are accepted by today's `readHadithJson`**, with their expected counts. The four new fields are ignored until step 2.
+- **Riyāḍ and the Forty:** position = number for every row (1,896 and 42).
+- **Number order elsewhere.** The reader's order goes back in sunnah.com's numbers only where sunnah.com files a narration in another book (Muslim 36 times, Tirmidhī 2, Ibn Mājah 2). Lookups go by `sunnahNumber` (Design 3), so this affects only listing order.
+- **Markup left:** none, in either language, after stripping sunnah.com's tags, HTML and entities. The Forty's Arabic carried `<a href>` links to its takhrīj. Square brackets that are not sunnah.com's tags («[صحيح]», «[هي]») are the editors' own text and stay.
+- **Marked matn** (`matnSpan`): Bukhārī 7,023, Muslim 5,351, Tirmidhī 3,836, Abū Dāwūd 4,598, Nasāʾī 5,659, Ibn Mājah 4,328; none in Riyāḍ or the Forty. All in range.
+- **Grades:** Bukhārī 7,277, Muslim 7,459, Tirmidhī 3,905, Abū Dāwūd 4,896, Nasāʾī 5,405, Ibn Mājah 4,184; none for Riyāḍ or the Forty.
+- **Honorifics: hadith-json is not the yardstick, sunnah.com's API is** (CHANGED from Q7's "checked against hadith-json"). hadith-json is an older scrape with edits of its own: Muslim and Tirmidhī keep raw «(may peace be upon him)» and «(pbuh)»; it drops Riyāḍ's takhrīj «[Al-Bukhari and Muslim]» and the Forty's bracketed words «[truly]», «[pillars]», which the dump and the live site have.
+  - Against the 9 API answers saved on the PC, the converted English is identical for 5.
+  - The other 4 differ only by an «(ﷺ)» the live site adds after «the Prophet» or «Messenger of Allah» where the dump has none.
+  - Copying that insertion was tried and dropped. It fixed those 4 but broke 3, because the site leaves it out in a vocative, in the shahāda and beside Tirmidhī's own «(s.a.w)», a rule not visible from outside.
+  - So the converter renders only the tokens the dump holds («(PBUH)», «(saws)», «(may peace be upon him)» … → «(ﷺ)»; «Allah's Apostle» → «Allah's Messenger (ﷺ)») and leaves Nasāʾī's «[SAW]» and Tirmidhī's «(s.a.w)» as the site does.
+- **English against hadith-json**, for information, paired by text, identical or identical but for spacing: Abū Dāwūd 5,209 of 5,276, Ibn Mājah 4,191 of 4,345, Muslim 6,172 of 7,459, Nasāʾī 4,820 of 5,767, Tirmidhī 3,232 of 4,053, Bukhārī 2,972 of 7,277 (hadith-json adds the site's «(ﷺ)» after «the Prophet»), Riyāḍ 7 of 1,896 (hadith-json drops the takhrīj and doubles the final stop), the Forty 4 of 42 (the bracketed words).
+- **The narrator line** (NEW). The dump does not split it from the text, except where the English has a separate first paragraph ending in «:» (Bukhārī 7,103, Tirmidhī 427). hadith-json splits it for most entries, from the site's layout. A rule on «reported:» / «narrated:» / «said:» does not reproduce that: Muslim's «It is narrated on the authority of X that …» runs on into the text. So the converter writes the narrator only where the dump separates it.
+  - The English shown is the same either way (`composeEnglish` joins them).
+  - What changes is the verified excerpt (FOUND_ISSUES 138): `excerptUnits` counts a narrator line as unit 0, which the model is told is not the quotation's. Without the split, the opening line is an ordinary sentence. Step 3 checks this on the harness cases.
 
 ### 7. Settings
 
