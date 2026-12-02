@@ -88,22 +88,52 @@ export const HONORIFIC_TOKEN =
   /\s*(?:\((?:may\s+)?peace(?:\s+and\s+blessings)?\s+be\s+upon\s+him\)|\(\s*p\.?\s*b\.?\s*u\.?\s*h\.?\s*\)|\(\s*s\.?\s*a\.?\s*w\.?\s*s?\.?\s*\)|\[\s*s\.?\s*a\.?\s*w\.?\s*s?\.?\s*\])/gi;
 
 /**
- * --honorifics normalize (see the header): tokens as «(ﷺ)», then «Allah's
- * Apostle» as «Allah's Messenger», with «(ﷺ)» added only where none follows
- * within two punctuation marks («Allah's Apostle. (may peace…)», «Allah's Apostle - (may peace…)» become
- * «Allah's Messenger. (ﷺ)», not two) and not inside a possessive. Runs on
- * text whose whitespace is already collapsed, so a line break inside
- * «Allah's\nApostle» cannot hide it.
+ * A title of the Prophet a token may follow: «the Prophet», «Messenger»,
+ * «Apostle», «Muhammad», «Messenger of Allah», «Apostle of Allaah», with or
+ * without a possessive.
+ */
+const PROPHET_TITLE = String.raw`\b(?:Prophet|Messenger|Apostle|Muhammad|(?:Messenger|Apostle) of All(?:a|aa)h)(?:['’]s)?`;
+
+/**
+ * A token after a title of the Prophet, at most two punctuation marks between
+ * («Allah's Apostle. (may peace…)», «Apostle' (PBUH)»): the only ones
+ * `normalize` turns into «(ﷺ)».
+ */
+const TOKEN_AFTER_TITLE = new RegExp(String.raw`(?<=${PROPHET_TITLE}\s*[^\w\s(]{0,2})` + HONORIFIC_TOKEN.source, 'gi');
+
+/** «Allah's», as the dump spells it: «Allah's», «Allah’s», «Allah 's», «Allah s». */
+const ALLAHS = String.raw`\bAllah\s?['’]?\s?s`;
+
+/**
+ * --honorifics normalize (see the header).
+ *
+ * «(ﷺ)» is the Prophet's alone, and the dump writes «(peace be upon him)»
+ * after Moses, Gabriel, Jesus and the other prophets too (the review of
+ * 00bf3b4 counted about 116 such names a blind replacement had given «(ﷺ)»).
+ * So a token becomes «(ﷺ)» only directly after a title of the Prophet
+ * (`PROPHET_TITLE`); everywhere else, after another name or a pronoun, it
+ * stays as the dump writes it. Then «Allah's Apostle» becomes «Allah's
+ * Messenger», with «(ﷺ)» added only where none follows within two
+ * punctuation marks («Allah's Apostle. (may peace…)» and «Allah's Apostle -
+ * (may peace…)» become «Allah's Messenger. (ﷺ)», not two) and not inside a
+ * possessive. Runs on text whose whitespace is already collapsed, so a line
+ * break inside «Allah's\nApostle» cannot hide it.
  */
 export function normalizeHonorifics(text) {
   return text
-    .replace(HONORIFIC_TOKEN, ' (ﷺ)')
+    .replace(TOKEN_AFTER_TITLE, ' (ﷺ)')
     .replace(/\(ﷺ\)(?:\s*\(ﷺ\))+/g, '(ﷺ)')
-    .replace(/\bAllah's Apostle\b(?!'s)(?!\s*[^\w\s(]{0,2}\s*\(ﷺ\))/gi, "Allah's Messenger (ﷺ)")
-    .replace(/\bAllah's Apostle\b/gi, "Allah's Messenger")
+    .replace(new RegExp(`${ALLAHS} Apostle\\b(?!['’]s)(?!\\s*[^\\w\\s(]{0,2}\\s*\\(ﷺ\\))`, 'gi'), "Allah's Messenger (ﷺ)")
+    .replace(new RegExp(`${ALLAHS} Apostle\\b`, 'gi'), "Allah's Messenger")
     .replace(/\bApostle of Allah\b/gi, 'Messenger of Allah')
     .replace(/^ /, '');
 }
+
+/**
+ * Names after which «(ﷺ)» is wrong: the other prophets and the angels, as the
+ * dump's English spells them. For the measurement's count, which must be 0.
+ */
+export const NOT_THE_PROPHET = String.raw`\b(?:Moses|Musa|Ibrahim|Abraham|Gabriel|Jibril|Jibreel|Jesus|'Isa|Isa|son of Mary|David|Dawud|Dawood|Adam|Noah|Nuh|Joseph|Yusuf|Solomon|Sulaiman|Sulayman|Jonah|Yunus|Aaron|Harun|Lot|Lut|Ishmael|Isma'il|Ismail|Isaac|Ishaq|Jacob|Ya'qub|Yaqub|Zakariya|Zechariah|Yahya|John|Idris|Hud|Salih|Shu'aib|Shuaib|Ayyub|Job|Elias|Ilyas|Al-Khidr|Khidr|Michael|Mika'il)(?:['’]s)?`;
 
 /**
  * The English as text, with the narrator line taken off where the dump itself

@@ -36,15 +36,18 @@
 // honorific written many ways («(PBUH)», «(p.b.u.h)», «(saws)», «(may peace be
 // upon him)», «Allah's Apostle», some broken across a line). The live site is
 // not a rendering of it: its API returns the same rows edited one by one
-// since this dump (of Muslim's first 12 narrations, 4 unchanged; some tokens
+// since this dump (of Muslim's first 12 narrations, 3 unchanged; some tokens
 // became «(ﷺ)», one «(peace be upon him)» stayed, some «(ﷺ)» were added
 // where the dump has none). So there is no site rule to copy, and what to do
 // is the owner's choice, given as --honorifics:
 //   keep       the dump's English as it is, HTML removed and whitespace
 //              collapsed, nothing else;
-//   normalize  every honorific token, in any case or spacing, as «(ﷺ)», and
-//              «Allah's Apostle» as «Allah's Messenger (ﷺ)», «Apostle of
-//              Allah» as «Messenger of Allah» — the app's own edit.
+//   normalize  an honorific token, in any case or spacing, as «(ﷺ)» where it
+//              follows a title of the Prophet (after Moses, Gabriel or a
+//              pronoun it stays as written: «(ﷺ)» is the Prophet's alone);
+//              «Allah's Apostle», in any spelling, as «Allah's Messenger
+//              (ﷺ)», «Apostle of Allah» as «Messenger of Allah» — the app's
+//              own edit.
 // There is no default until the owner answers (docs/plans/sunnah-dump-import.md,
 // Q7 reopened). hadith-json is no yardstick either way: it is an older scrape
 // with edits of its own.

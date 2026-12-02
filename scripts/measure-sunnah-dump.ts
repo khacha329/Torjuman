@@ -12,7 +12,8 @@
 //   - leftover markup: sunnah.com's own tags, HTML or entities in the Arabic
 //     (plain square brackets are the editors' text and are not counted),
 //     HTML or entities in the English;
-//   - leftover honorific tokens, double «(ﷺ)» and «Allah's Apostle», with
+//   - leftover honorific tokens, double «(ﷺ)», «(ﷺ)» after another prophet
+//     or an angel (must be 0), and «Allah's Apostle» in every spelling, with
 //     the converter's own pattern (scripts/sunnah-dump-text.mjs), so the
 //     file's --honorifics mode can be checked;
 //   - how many entries carry a narrator line, and how many have no English;
@@ -39,7 +40,7 @@ import { letterFold } from '../src/lib/arabic';
 import { composeEnglish, readHadithJson } from '../src/retrieval/hadithJson';
 import type { HadithJsonEntry } from '../src/types';
 // @ts-expect-error -- a plain .mjs module with no type declarations; only a RegExp is read.
-import { HONORIFIC_TOKEN } from './sunnah-dump-text.mjs';
+import { HONORIFIC_TOKEN, NOT_THE_PROPHET } from './sunnah-dump-text.mjs';
 
 const argv = process.argv.slice(2);
 const apiAt = argv.indexOf('--api');
@@ -121,9 +122,12 @@ for (const name of readdirSync(convertedDir).filter((file) => file.endsWith('.js
   const count = (pattern: RegExp) => entries.reduce((sum, entry) => sum + (composeEnglish(entry).match(pattern)?.length ?? 0), 0);
   const tokens = count(tokenPattern);
   const doubles = count(/\(ﷺ\)\W{0,3}\(ﷺ\)/g);
-  const apostle = count(/\bAllah's Apostle\b/gi);
+  // Every spelling the dump uses: «Allah's», «Allah’s», «Allah 's», «Allah s».
+  const apostle = count(/\bAllah\s?['’]?\s?s Apostle\b/gi);
+  // «(ﷺ)» after another prophet or an angel: must be 0 (it is the Prophet's alone).
+  const wrongName = count(new RegExp(String.raw`${NOT_THE_PROPHET as string}\s*[^\w\s(]{0,2}\s*\(ﷺ\)`, 'g'));
   const rendered = count(/\(ﷺ\)/g);
-  say(`- Honorifics (file written with --honorifics ${raw.metadata?.honorifics ?? '(not recorded)'}): tokens ${tokens}, «Allah's Apostle» ${apostle}, «(ﷺ)» ${rendered}, double «(ﷺ)» ${doubles}.`);
+  say(`- Honorifics (file written with --honorifics ${raw.metadata?.honorifics ?? '(not recorded)'}): tokens ${tokens}, «Allah's Apostle» ${apostle}, «(ﷺ)» ${rendered}, double «(ﷺ)» ${doubles}, «(ﷺ)» after another prophet or an angel ${wrongName}.`);
   const narrators = entries.filter((entry) => entry.narrator.trim() !== '').length;
   const noEnglish = entries.filter((entry) => composeEnglish(entry) === '').length;
   say(`- Narrator line separate: ${narrators} of ${entries.length}. No English: ${noEnglish}.`);
