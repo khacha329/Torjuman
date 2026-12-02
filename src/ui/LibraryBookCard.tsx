@@ -99,6 +99,12 @@ export function LibraryBookCard({
           </dd>
         </div>
         <div className="col-span-2 flex justify-between">
+          <dt>Source</dt>
+          {/* Where the text came from (Book.source); a book older than the
+              field was crawled from Shamela. */}
+          <dd>{book.source === 'turath' ? 'turath.io' : 'Shamela'}</dd>
+        </div>
+        <div className="col-span-2 flex justify-between">
           <dt>Profile</dt>
           <dd>
             {book.structureProfile === 'hadith-commentary' ? 'Hadith commentary' : 'Generic'}

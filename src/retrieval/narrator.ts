@@ -108,7 +108,8 @@ export function narratorMatches(bookName: string, dorarName: string): boolean {
  *   وعن ابن عمر رضي الله عنهما أن رسول الله …
  */
 const CLOSERS = [
-  /رضي\s+الله\s+عنه(?:ما|م|ا)?/,
+  // turath.io writes the formula as one ligature (ingest/turathBook.ts).
+  /رضي\s+الله\s+عنه(?:ما|م|ا)?|[﵁﵂﵃﵄]/,
   /\bقال\s*[:؛]/,
   /\bأنه?\s+قال/,
   /\bعن\s+النبي/,

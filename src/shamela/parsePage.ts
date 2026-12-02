@@ -265,7 +265,8 @@ function classifySpans(text: string, raw: RawSpan[]): InlineSpan[] {
   return result;
 }
 
-function diacriticDensity(text: string): number {
+/** Harakāt per letter; also read by turath.io's converter (ingest/turathBook.ts). */
+export function diacriticDensity(text: string): number {
   const letters = text.replace(/\s/gu, '');
   if (letters.length === 0) return 0;
   const marks = letters.match(/[ً-ٰٟ]/gu);

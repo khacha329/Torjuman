@@ -77,6 +77,7 @@ const TYPE_LABELS: Record<BlockType, string> = {
   sharh: 'commentary',
   poetry: 'poetry',
   body: 'prose',
+  footnote: 'footnote (the editor’s note)',
 };
 
 /**

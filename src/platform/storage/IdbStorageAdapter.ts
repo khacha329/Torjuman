@@ -71,6 +71,7 @@ import {
   putDictionaryEntries,
   putEntities,
   putPage,
+  putPages,
   putTocNodes,
   searchBlocks,
   searchBlocksLoose,
@@ -230,6 +231,10 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async putPage(page: Page): Promise<void> {
     return putPage(this.lazyHandle, page);
+  }
+
+  async putPages(pages: Page[]): Promise<void> {
+    return putPages(this.lazyHandle, pages);
   }
 
   async getPage(bookId: string, pageIndex: number): Promise<Page | undefined> {

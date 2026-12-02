@@ -1,4 +1,4 @@
-import { isProxyUnavailable, type HttpClient, type HttpResponse } from '../platform/http/HttpClient';
+import { isProxyUnavailable, type HttpClient, type HttpRequestOptions, type HttpResponse } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book, Page, TocNode } from '../types';
 import { parseBookPage, parseTocBranch, type ParsedTocNode } from '../shamela/parseBook';
@@ -65,9 +65,9 @@ export function withImportAdvice(error: unknown): unknown {
 }
 
 /** A GET to shamela.ws for the import, a build without the proxy refused in the import's words. */
-export async function getForImport(http: HttpClient, url: string): Promise<HttpResponse> {
+export async function getForImport(http: HttpClient, url: string, options?: HttpRequestOptions): Promise<HttpResponse> {
   try {
-    return await http.get(url);
+    return await http.get(url, options);
   } catch (error) {
     throw withImportAdvice(error);
   }
@@ -138,8 +138,17 @@ export async function fetchBookPreview(
 export async function createBookFromPreview(
   storage: StorageAdapter,
   preview: BookPreview,
+  /** Where the text will come from (`Book.source`); turath.io only for a book not yet in the library. */
+  source: 'shamela' | 'turath' = 'shamela',
 ): Promise<Book> {
   const existing = await storage.getBook(preview.bookId);
+  // A book already imported from turath.io keeps everything as it is: its
+  // contents, page total and volume starts are turath's, and a Shamela
+  // preview written over them (Add book's crawl button, a catalog batch)
+  // would mix the two and leave its blocks pointing at the wrong contents
+  // entries (review of faster import step 2). The crawl that follows
+  // continues it from turath (Crawler.crawl).
+  if (existing?.source === 'turath' && source !== 'turath') return existing;
 
   const book: Book = {
     id: preview.bookId,
@@ -160,6 +169,9 @@ export async function createBookFromPreview(
     hadithCollection:
       existing?.hadithCollection ?? hadithCollectionFor(preview.title),
     role: existing?.role ?? preview.role,
+    // A book keeps the source it was first imported from: its cards and
+    // marks are anchored to that text.
+    source: existing?.source ?? source,
   };
   await storage.putBook(book);
 
@@ -193,17 +205,33 @@ export async function createBookFromPreview(
   return book;
 }
 
-/** Turn one fetched page into blocks and persist both. */
-export async function storePage(
-  storage: StorageAdapter,
+/**
+ * Stage 2 of a crawl: one downloaded Shamela page, parsed into its page row
+ * and its blocks, touching neither the network nor storage. Null when the
+ * markup holds no text container (a page that must be fetched again).
+ *
+ * Kept apart from the download (crawler.ts) so that what fetches a page can
+ * change — a native background service on Android is planned, which will
+ * download while the app is closed and hand the raw HTML over — without
+ * touching how a page becomes blocks.
+ */
+export function parseDownloadedPage(
+  book: Book,
+  html: string,
+  tocIndex: TocIndex,
+): { page: Page; blocks: Block[] } | null {
+  const parsed = parsePage(html, book.shamelaId);
+  if (!parsed) return null;
+  return pageAndBlocks(book, parsed, tocIndex);
+}
+
+function pageAndBlocks(
   book: Book,
   parsed: ParsedPage,
   tocIndex: TocIndex,
-): Promise<void> {
-  const pageId = `${book.id}:p${parsed.pageIndex}`;
-
+): { page: Page; blocks: Block[] } {
   const page: Page = {
-    id: pageId,
+    id: `${book.id}:p${parsed.pageIndex}`,
     bookId: book.id,
     pageIndex: parsed.pageIndex,
     volume: parsed.volume ?? volumeFor(book, parsed.pageIndex),
@@ -211,10 +239,19 @@ export async function storePage(
     rawHtml: parsed.contentHtml,
     fetchedAt: Date.now(),
   };
-  await storage.putPage(page);
+  return { page, blocks: buildBlocks(book, page, parsed.blocks, tocIndex, parsed) };
+}
 
-  const blocks = await buildBlocks(storage, book, page, parsed.blocks, tocIndex, parsed);
-  await storage.deleteBlocksForPage(pageId);
+/** Turn one fetched page into blocks and persist both. */
+export async function storePage(
+  storage: StorageAdapter,
+  book: Book,
+  parsed: ParsedPage,
+  tocIndex: TocIndex,
+): Promise<void> {
+  const { page, blocks } = pageAndBlocks(book, parsed, tocIndex);
+  await storage.putPage(page);
+  await storage.deleteBlocksForPage(page.id);
   await storage.putBlocks(blocks);
 }
 
@@ -225,11 +262,14 @@ export async function reparsePage(
   pageIndex: number,
   tocIndex: TocIndex,
 ): Promise<number> {
+  // A turath book's stored page is turath's text, not Shamela's markup; its
+  // converter (turathBook.ts) is what reads it.
+  if (book.source === 'turath') throw new Error('reparsePage reads Shamela markup; this book was imported from turath.io.');
   const page = await storage.getPage(book.id, pageIndex);
   if (!page) return 0;
 
   const parsedBlocks = parseBlocks(page.rawHtml);
-  const blocks = await buildBlocks(storage, book, page, parsedBlocks, tocIndex, null);
+  const blocks = buildBlocks(book, page, parsedBlocks, tocIndex, null);
   await storage.deleteBlocksForPage(page.id);
   await storage.putBlocks(blocks);
   return blocks.length;
@@ -249,14 +289,13 @@ export async function reparsePage(
  * the index of everything after the change shifts. `contentHash` exists to make
  * that visible rather than silent.
  */
-async function buildBlocks(
-  _storage: StorageAdapter,
+function buildBlocks(
   book: Book,
   page: Page,
   parsedBlocks: ParsedPage['blocks'],
   tocIndex: TocIndex,
   parsed: ParsedPage | null,
-): Promise<Block[]> {
+): Block[] {
   if (parsedBlocks.length === 0) return [];
 
   const tocNodeId = tocIndex.resolve(parsed?.activeTocPageIndex ?? page.pageIndex);
