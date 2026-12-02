@@ -225,9 +225,12 @@ export function MissingResource({
 }) {
   return (
     <div className="rounded-md border border-dashed border-rule p-3 text-[12px]">
+      {/* QUL files are imported in Settings' QUL resources section; this
+          named Reference works, which holds dictionaries and commentaries
+          and says nothing of QUL (FOUND_ISSUES 103). */}
       <p className="mb-2 text-muted">
         No {what} is installed. Download one from QUL in a browser and import it in
-        Settings → Library → Reference works.
+        Settings → Library → QUL resources.
       </p>
       <button className="text-accent underline" onClick={onOpenSettings}>
         Open Settings

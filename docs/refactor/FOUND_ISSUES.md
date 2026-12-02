@@ -2179,7 +2179,7 @@ translated is a cache miss: a new request, and a second complete card beside
 the Flash 3.7 one. The old cards are not stale (their own model is compared)
 and are kept. As intended, not a defect.
 
-## 103. The Qurʾān sheet sends a missing QUL resource to Reference works (2026-11-26, by reading)
+## 103. The Qurʾān sheet sends a missing QUL resource to Reference works (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane UI-1's tabs. `MissingResource`
 (`ui/reader/QuranTabs.tsx` ~228) tells the reader, under the Qurʾān sheet's
@@ -2191,6 +2191,11 @@ commentaries and says nothing of QUL. Its only caller is `QuranSheet.tsx`,
 for a QUL resource. Both sections are on Settings' Library tab, which its
 "Open Settings" button opens since lane UI-1, so the button lands on the
 right tab either way. Pre-existing. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading: `MissingResource`
+has one caller, the Qurʾān sheet's QUL tabs, and QUL files are imported only
+in `QulResources`, whose heading is "QUL resources". The text now says
+"Settings → Library → QUL resources". Text only; the button is unchanged.
 
 ## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured)
 
