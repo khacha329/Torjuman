@@ -689,9 +689,12 @@ used, because it folds letters the quote should keep. A match found in the
 tidied text has to be mapped back to offsets in the raw `Block.text`:
 `lib/anchor.ts` builds, for each block it searches, a table from tidied
 index to raw index while it tidies, and converts both ends of the match
-through it. N covers a quote captured on one source and found on the
-other, and asserts the raw offsets it maps to, not only that a match was
-found.
+through it. An end that falls inside the words an honorific was expanded
+to maps to the edge of the one ligature character: a start to its raw
+index, an end to its raw index + 1. N covers a quote captured on one
+source and found on the other, and asserts the raw offsets it maps to,
+not only that a match was found; one N case begins and one ends inside
+an expanded honorific.
 
 **Capture** happens when a card or mark is made, from `Block.text`.
 
@@ -782,7 +785,7 @@ follow the table.
 | **P5** Reading mode long-press [7] | `index.css`, `BlockList.tsx`, `ReaderScreen.tsx`, `QuickTranslationView.tsx`, `BlockRow.tsx`, R, U, README, DECISIONS, STATUS, ARCHITECTURE flow 2 | selection on in Reading mode; tap = whole paragraph even on entities; entity details inside the quick translation; rail (and its marks) in Reading mode | T B L S R U P W M | reverses D6; entity taps change |
 | **P6** positions and restore [4] | the hook, `BlockList.tsx` (freeze), `selection.ts`, README | positions kept; endpoint blocks' layers frozen; restore on loss | T B L S R W | restore fighting the user; no handles after restore (H3) |
 | **P7** grow and snap [5] | 7a `lib/textUnits.ts` (move `wordAt`, structure only); 7b `sentenceRange`, Grow, snap at action time; `scripts/verify-units.ts`, `package.json`, U | Grow on the rail; anchors word-snapped | 7a: T B L S R; 7b: T B L S R U P N W | new cards keyed on snapped offsets |
-| **P8** quote anchors [8] | `types/cards.ts`, `lib/anchor.ts`, `useMarks.ts`, `markLogic.ts` (re-capture on merge), `useTranslator.ts`, `useSources.ts`, `useSharh.ts`, card views, `verify-units.ts`, P's `translate.json` | capture, re-capture on merge, backfill on open (not in read-only or share views), verify, re-anchor in memory, "moved" / "not here" | T B L S R P D N V | wrong re-anchor; backfill cost on a big book |
+| **P8** quote anchors [8] | `types/cards.ts`, `lib/anchor.ts`, `useMarks.ts` (capture and re-capture on merge, on what `applyMark` returns), `useTranslator.ts`, `useSources.ts`, `useSharh.ts`, card views, `verify-units.ts`, P's `translate.json` | capture, re-capture on merge, backfill on open (not in read-only or share views), verify, re-anchor in memory, "moved" / "not here" | T B L S R P D N V | wrong re-anchor; backfill cost on a big book |
 | **P9** S Pen drag [9], optional | `BlockList.tsx` or the hook | only if P3 shows the side-button drag does not select natively | T B L R (performance) W(by hand) M | a non-passive `touchstart` slowing finger scrolling |
 
 **Why this order:**
@@ -1186,9 +1189,10 @@ snapping at action time).
 - `captureQuote`, `verifyQuote` and `reanchor` in `lib/anchor.ts`, comparing
   across sources (Design 6).
 - Capture in:
-  - `useMarks` (`markSelection`, block marks), with **re-capture in
-    `applyMark`'s merges and replacements** (`markLogic.ts:69-135`) for
-    every mark it puts;
+  - `useMarks` (`markSelection`, block marks), with **re-capture for every
+    mark `applyMark` puts** after a merge or replacement. The capture runs
+    in `useMarks` on `applyMark`'s returned `put` list; `markLogic.ts`
+    itself does not change;
   - `useTranslator`/`translationSteps` (`loadingCard`);
   - `useSources`;
   - `useSharh`.
@@ -1201,7 +1205,7 @@ snapping at action time).
   and the margin menu (Q14). In a read-only view only the note shows,
   never the button.
 
-**Callers:** `markLogic.ts` (`applyMark`, `markRangesByBlock`),
+**Callers:** `markLogic.ts` (`markRangesByBlock`; `applyMark` unchanged),
 `cardLayout.ts` (`buildMarkers`, scoping), `noteCardsFrom`.
 
 **Checks:**
