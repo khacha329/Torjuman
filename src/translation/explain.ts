@@ -103,6 +103,12 @@ export interface ExplainRun {
   /** The card's quotes, as numbered there. */
   quotes: SourceQuote[];
   profile: ResearchProfile;
+  /**
+   * Told for each HTTP request the client sends that Claude answers, the
+   * SDK's own retries and the retry at the model's ceiling included, for the
+   * reader's session line (FOUND_ISSUES 159).
+   */
+  onRequest?: () => void;
 }
 
 export interface ExplainResult {
@@ -160,7 +166,7 @@ export async function explainQuotes(run: ExplainRun): Promise<ExplainResult> {
   if (run.quotes.length === 0) {
     throw new TranslationError('api', 'This card has no quotes to explain.');
   }
-  const client = anthropicClient(run.apiKey);
+  const client = anthropicClient(run.apiKey, run.onRequest);
   const usage: TranslationUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
   const user =
     `<phrase>\n${run.selection}\n</phrase>\n\n` +

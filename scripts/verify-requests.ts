@@ -1383,11 +1383,15 @@ const geminiJsonReply = (json: string, usage = { promptTokenCount: 412, candidat
 await scenario(
   'sources.suggest-terms',
   [geminiJsonReply(JSON.stringify({ terms: ['المثال القصير', 'معنى المثال', 'المثال هو'] }))],
-  () => suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary') }),
+  (context) => {
+    const counted = context.onRequest;
+    return suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary'), onRequest: () => counted('gemini') });
+  },
 );
-await scenario('sources.suggest-terms.401', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], () =>
-  suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary') }),
-);
+await scenario('sources.suggest-terms.401', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], (context) => {
+  const counted = context.onRequest;
+  return suggestTerms({ apiKey: GEMINI_KEY, selection: 'مثال قصير', context: TARGET, profile: profileNamed('Ḥadīth commentary'), onRequest: () => counted('gemini') });
+});
 
 // "Translate" on one quote: the cut first (a stub here: a verse, then prose),
 // and only the prose sent, in one Gemini Flash-Lite request.
@@ -1399,7 +1403,10 @@ const cutWithVerse = async (arabic: string): Promise<PassagePieces> => ({
   ],
   prose: [{ slot: 1, text: arabic }],
 });
-const translateOne = () => translateQuote({ apiKey: GEMINI_KEY, arabic: 'وفيها معنى المثال القصير مشروحا بكلام مصنوع.', cut: cutWithVerse });
+const translateOne = (context: Context) => {
+  const counted = context.onRequest;
+  return translateQuote({ apiKey: GEMINI_KEY, arabic: 'وفيها معنى المثال القصير مشروحا بكلام مصنوع.', cut: cutWithVerse, onRequest: () => counted('gemini') });
+};
 await scenario('sources.translate-quote', [geminiJsonReply(JSON.stringify({ translations: ['And in it, the meaning of the short example, explained in made-up words.'] }), { promptTokenCount: 236, candidatesTokenCount: 27 })], translateOne);
 await scenario('sources.translate-quote.503', [geminiError(503, 'The model is overloaded.', 'UNAVAILABLE')], translateOne);
 {
@@ -1430,8 +1437,17 @@ const tool = (model: string, name: string, json: string, usage?: CannedUsage) =>
 const explainTool = (model = SONNET, json = EXPLANATION_JSON, usage?: CannedUsage) => tool(model, 'emit_explanation', json, usage);
 const explain =
   (options: { model?: string; quotes?: SourceQuote[] } = {}) =>
-  () =>
-    explainQuotes({ apiKey: ANTHROPIC_KEY, model: options.model ?? SONNET, selection: 'مثال قصير', quotes: options.quotes ?? QUOTES, profile: profileNamed('Ḥadīth commentary') });
+  (context: Context) => {
+    const counted = context.onRequest;
+    return explainQuotes({
+      apiKey: ANTHROPIC_KEY,
+      model: options.model ?? SONNET,
+      selection: 'مثال قصير',
+      quotes: options.quotes ?? QUOTES,
+      profile: profileNamed('Ḥadīth commentary'),
+      onRequest: () => counted('anthropic'),
+    });
+  };
 
 await scenario('explain.tool-call', [explainTool()], explain());
 await scenario('explain.opus', [explainTool(OPUS)], explain({ model: OPUS }));

@@ -22609,7 +22609,7 @@
             {
               "at": "the Sources card with its explanation",
               "bars": [],
-              "session": null,
+              "session": "This session\n2 requests\nClaude: 2 · $0.374",
               "panel": [
                 {
                   "id": "sources_mwkgq3mo001c7d",
@@ -22622,7 +22622,7 @@
           "cards": [],
           "screen": {
             "bars": [],
-            "session": null,
+            "session": "This session\n2 requests\nClaude: 2 · $0.374",
             "panel": [
               {
                 "id": "sources_mwkgq3mo001c7d",

@@ -5563,7 +5563,7 @@ a published file the app also fetches from GitHub, and the group name is the
 key entries are grouped by, so renaming it was left to the owner rather than
 made in passing. Left unfixed.
 
-## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading)
+## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 From the review of the Sources split. Lecture mode's quick translations and
 vowelling count their requests in the translator's session line
@@ -5573,6 +5573,22 @@ Sources card's Suggest terms and Translate (Gemini) and its paid Explain
 D11 in place the line is now inconsistent: it undercounts a session that used
 Sources. Left unfixed: a fix passes `countRequest` into `useSources` and counts
 each of the three where it sends.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first in check P's record:
+`claude-explain-cut-off` sends Explain's two Claude requests (the reply cut
+off at its limit and the retry at the ceiling) and its session line is
+absent, nothing counted. As the entry proposed, `useSources` now takes the
+translator's `countRequest` from ReaderScreen and counts each of the three
+where it sends, the way a translation is counted since 100: every request
+as it is answered (`suggestTerms`, `translateQuote` and `explainQuotes` take
+an `onRequest`; the two Gemini ones call it after their POST, Explain hands
+it to `anthropicClient`, so the SDK's retries are counted), then what it
+billed, a failed one's included (Explain's cost from `costOf`; Gemini's
+none). Confirmed by the same scenario, re-recorded: its line now reads "2
+requests, Claude: 2" with the two replies' cost. Check Q passes the
+counter to its Suggest terms, Translate and Explain scenarios and asserts
+the count is each host's responses (the three Explain retries of a 429 or
+500 among them); its record is unchanged.
 
 ## 160. A ḥadīth identified by its text far from its cited number is never vowelled on its card (2026-12-02, by reading)
 
