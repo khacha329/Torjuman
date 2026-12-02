@@ -62,8 +62,10 @@ const QUOTED_TAIL_STARTS = [
 const TAKHRIJ_VERB = /^(?:روا|اخرج)[ا-ي]*(?: |$)/;
 
 function isQuotedTail(folded: string): boolean {
-  const tail = folded.replace(/^[وف]/, '');
-  if (TAKHRIJ_VERB.test(tail)) return true;
+  // «ف» only before a takhrīj verb: stripped from every tail it would turn
+  // «في رواية» into «ي رواية», which no start names.
+  if (TAKHRIJ_VERB.test(folded.replace(/^[وف]/, ''))) return true;
+  const tail = folded.replace(/^و/, '');
   return QUOTED_TAIL_STARTS.some((start) => tail === start || tail.startsWith(`${start} `));
 }
 
