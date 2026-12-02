@@ -8048,9 +8048,11 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
 
   // FOUND_ISSUES 160: a ḥadīth the card identified by its text, in a
   // collection whose numbers are not citable, keeps the model's number,
-  // far from the entry's position; the entry was looked for only near it.
-  // Now the text search is run again. The invented entry at position 400 of
-  // an in-memory Bukhārī, imported as the app imports one.
+  // far from the entry's position (`bukhari:7` here), or a reference in
+  // words `findLocalHadith` cannot read («Ṣaḥīḥ al-Bukhārī 7»); the entry was
+  // looked for only near a readable number. Now the text search is run
+  // again. The invented entry at position 400 of an in-memory Bukhārī,
+  // imported as the app imports one.
   const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
   const { hadithJsonCollection } = await import('../src/retrieval/hadithJson');
   const rows = new Map<string, { id: string; resourceId: string; key: string; value: unknown }>();
@@ -8072,11 +8074,14 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
     collection: hadithJsonCollection('bukhari')!, name: 'bukhari', details: [], sample: '', fileName: 'bukhari.json', byteSize: 0,
     entries: [entryAt(400, VOWEL_SOURCE)],
   } as never);
-  const far = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' }));
+  const far = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'bukhari:7' }));
   check('160: a ḥadīth identified by its text far from its cited number is vowelled from the entry the text search chooses',
     [far.ok, far.ok && far.text.startsWith('مَنْ حَفِظَ'), far.ok && far.source], [true, true, 'hadith-json']);
+  check('  labelled by the collection the search chose, by name where its numbers are not citable (review of 160)', far.ok && far.reference, 'Ṣaḥīḥ al-Bukhārī');
+  const unread = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' }));
+  check('  and one whose reference is words, not collection:number, the same', [unread.ok, unread.ok && unread.reference], [true, 'Ṣaḥīḥ al-Bukhārī']);
   const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
-  check('  words the search does not find are still left plain, with the reason', unrelated.ok, false);
+  check('  words the search does not find are still left plain, with a reason', [unrelated.ok, !unrelated.ok && unrelated.reason !== ''], [false, true]);
 }
 
 const vowelRealFetch = globalThis.fetch;

@@ -128,12 +128,16 @@ export type HadithVowelSource =
  *   * from hadith-json, whole or a part: the imported entry that
  *     `findLocalHadith` confirms against the segment's text, near its
  *     reference; failing that, the entry the text search chooses with
- *     confidence over the imported collections, as enrichment found it
- *     (FOUND_ISSUES 160: a ḥadīth identified by its text, in a collection
- *     whose numbers are not citable, keeps the model's or the book's number,
- *     far from the dataset's position, and was never found near it). The
- *     card stores no entry; the search is run again. Either way the letters
- *     must then agree (`hadithVowels`).
+ *     confidence over every imported collection (FOUND_ISSUES 160: a ḥadīth
+ *     identified by its text, in a collection whose numbers are not
+ *     citable, keeps the model's or the book's number, far from the
+ *     dataset's position, or a reference in words `findLocalHadith` cannot
+ *     read, so it was never found). The card stores no entry; the search is
+ *     run again, without enrichment's tiers or hints, so where one ḥadīth is
+ *     in several collections it may choose another copy than the one the
+ *     English came from: it is labelled by the collection it chose, never by
+ *     the segment's reference. Either way the letters must then agree
+ *     (`hadithVowels`).
  *
  * There is no sunnah.com dump import in the app yet; when there is, it is
  * read here, after hadith-json.
@@ -166,22 +170,26 @@ export async function hadithVowelSource(
   }
   if (fromImport) {
     const byText = await entryByText(storage, segment.arabic);
-    if (byText) return { ...byText, reference: byText.reference ?? reference };
+    if (byText) return byText;
   }
   return { ok: false, reason: 'no verified source’s Arabic for this ḥadīth is on this device, so it is shown as printed; a ḥadīth is never sent to a model' };
 }
 
 /**
  * The imported entry the text search chooses with confidence for `arabic`,
- * over every imported collection, as the card path's search reads it
- * (`mode: 'segment'`): its Arabic, and its citable reference where its
- * collection's numbers are citable. Null for no choice, an ambiguity, or a
- * choice the search does not stand behind (FOUND_ISSUES 125).
+ * over every imported collection, as the card path's search reads a segment
+ * (`mode: 'segment'`): its Arabic, and what it is: `collection:number` where
+ * the collection's numbers are citable, else the collection's name alone,
+ * as a part's note names it (review of 160). Null for no choice, an
+ * ambiguity, or a choice the search does not stand behind (FOUND_ISSUES 125).
+ * The first call in a session loads every imported collection's index (each
+ * is then kept for the session; one imported before indexes existed is
+ * built then, which takes seconds on the tablet).
  */
 async function entryByText(
   storage: StorageAdapter,
   arabic: string,
-): Promise<{ ok: true; arabic: string; source: 'hadith-json'; reference?: string } | null> {
+): Promise<{ ok: true; arabic: string; source: 'hadith-json'; reference: string } | null> {
   if (arabic.trim() === '') return null;
   const collections = (await storage.listQulResources())
     .filter((resource) => resource.kind === 'hadith-json' && resource.collection)
@@ -194,8 +202,9 @@ async function entryByText(
   if (!chosen || result.ambiguous || !result.confident) return null;
   const entry = result.entries.get(`${chosen.collection}:${chosen.number}`);
   if (!entry || entry.arabic.trim() === '') return null;
-  const citable = hadithJsonCollection(chosen.collection)?.citableNumbers ?? false;
-  return { ok: true, arabic: entry.arabic, source: 'hadith-json', ...(citable ? { reference: `${chosen.collection}:${chosen.number}` } : {}) };
+  const collection = hadithJsonCollection(chosen.collection);
+  const reference = collection?.citableNumbers ? `${chosen.collection}:${chosen.number}` : (collection?.displayName ?? chosen.collection);
+  return { ok: true, arabic: entry.arabic, source: 'hadith-json', reference };
 }
 
 /** A ḥadīth segment, from its source's Arabic, only when the letters agree (D4). */

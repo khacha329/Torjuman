@@ -5744,11 +5744,20 @@ near the reference, asks the text search over every imported collection
 agree, as before. After: 11 and 22 not found, 13 and 29 vowelled, the rest
 left plain because their letters differ from the entry's (the book or the
 model words them otherwise), now with that reason instead of "not on this
-device". No card's record changes; the search costs an index load the
-first time Vowels is pressed (the card path already loads them).
-Reproduced in check V with an invented entry at position 400 of an
-in-memory Bukhārī and a segment citing 7: plain before, vowelled after.
-V 1628/1628.
+device". Part of the gain is references the model wrote in words («Ṣaḥīḥ
+al-Bukhārī 7»), which `findLocalHadith` cannot read at all, not only far
+numbers. No card's record changes. The first Vowels press in a session
+that reaches the search loads every imported collection's index (kept for
+the session; one imported before indexes existed is built then, seconds on
+the tablet, not measured there). Since the search has no tiers or hints,
+where one ḥadīth is in several collections it may choose a copy other than
+the one the English came from: the review of the fix caught that it was
+then labelled with the segment's reference, and it is now labelled by the
+collection it chose (`collection:number` where citable, else the
+collection's name). Reproduced in check V with an invented entry at
+position 400 of an in-memory Bukhārī, a segment citing `bukhari:7` and one
+citing «Ṣaḥīḥ al-Bukhārī 7»: plain before, vowelled after, labelled
+«Ṣaḥīḥ al-Bukhārī». V passes.
 
 ## 161. A translation card's printed Arabic is drawn in the system font stack (2026-12-02, by reading)
 
