@@ -81,6 +81,14 @@
 //     on-device ones.
 // None writes an API key: none of these states needs one.
 //
+// Added 2026-12-02 (Sources and Explain), as manifest lines after the others:
+//   - reader-sources: the card panel with two seeded Sources cards
+//     (seedSourcesCards) — a searched one with its numbered quotes, a footnote
+//     quote translated, the total a source gave, and Claude's explanation
+//     labelled as its reading with its cost; and a draft with its search box,
+//     Search and Suggest terms. Its .html lines were written on the owner's
+//     PC; its .png lines are owed to a container run (PNGs never match there).
+//
 // Added in Phase 5 step 5a (docs/refactor/plans/phase5-big-ui-files.md, Design
 // §1.1), on the old code, as manifest lines added beside the earlier ones, all
 // in the plain build, each in a fresh context seeded by seedReader (a verse, a
@@ -409,6 +417,46 @@ function seedCards() {
 }
 
 /**
+ * Two Sources cards (2026-12-02), for reader-sources: one searched, with a
+ * quote from a page body, a footnote quote translated (the prose the model's,
+ * marked so) and a paid explanation labelled as Claude's reading; and one
+ * draft, its search box prefilled. Synthetic text, invented book ids.
+ */
+function seedSourcesCards() {
+  const at = FIXED_NOW - 1_800_000;
+  const blockId = (index) => `${BOOK}:p1:${index}`;
+  const ref = (pageId, field) => ({
+    sourceId: field === 'footnotes' ? 'turath' : 'shamela-mcp', bookId: 90002, pageId, bookTitle: 'شرح تجريبي', author: 'شارح تجريبي',
+    volume: 2, printPage: 70, url: `https://shamela.ws/book/90002/${pageId}`, field,
+  });
+  return [
+    {
+      id: 'sources-1', kind: 'sources', bookId: BOOK, parentCardId: null, startBlockId: blockId(0), startOffset: 0, endBlockId: blockId(0), endOffset: 12,
+      createdAt: at, collapsed: false, selection: 'نص تجريبي', query: 'نص تجريبي\nمعنى النص', status: 'complete',
+      profileId: 'research-hadith-commentary', profileName: 'Ḥadīth commentary', terms: ['نص تجريبي', 'معنى النص'],
+      quotes: [
+        { number: 1, ref: ref(7, 'body'), arabic: 'وهذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي، ومعناه ظاهر.', speaker: 'author', term: 'نص تجريبي' },
+        {
+          number: 2, ref: ref(8, 'footnotes'), arabic: '(١) حاشية تجريبية للمحقق على معنى النص في هذا الموضع.', speaker: 'editor', term: 'معنى النص',
+          translation: { status: 'complete', model: 'gemini-3.5-flash-lite', costUsd: null, segments: [{ type: 'prose', arabic: '(١) حاشية تجريبية', english: '(1) A test note by the editor on the meaning of the text here.', source: 'model' }] },
+        },
+      ],
+      totals: [{ sourceId: 'turath', term: 'معنى النص', count: 62 }], pagesWithoutQuote: 1, sourceNotes: [],
+      explanations: [{
+        id: 'explanation-1', createdAt: at + 1, status: 'complete', providerId: 'anthropic', model: 'claude-sonnet-5-5', removedCitations: 1,
+        text: 'A placeholder explanation for the check: the commentary reads the text plainly [1], and the editor adds a note on its meaning [2].',
+        usage: { inputTokens: 1700, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: 0.0124,
+      }],
+    },
+    {
+      id: 'sources-2', kind: 'sources', bookId: BOOK, parentCardId: null, startBlockId: blockId(1), startOffset: 0, endBlockId: blockId(1), endOffset: 10,
+      createdAt: at + 2, collapsed: false, selection: 'الفقرة ٢: هذا نص', query: 'الفقرة هذا نص', status: 'draft',
+      profileId: 'research-hadith-commentary', profileName: 'Ḥadīth commentary', quotes: [],
+    },
+  ];
+}
+
+/**
  * The reader's own furniture (Phase 5 step 5a): a verse, a ḥadīth with its
  * commentary, a narrator, read marks and a cached gloss, written only into the
  * contexts that take them, like seedCards, so no earlier capture's database
@@ -567,7 +615,7 @@ function seedReader({ compile = false, sharh = null } = {}) {
  */
 const EXPERIMENTAL_ON = { experimentalFeatures: true };
 
-async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
+async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
     hasTouch: true,
@@ -702,6 +750,8 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
       ? readerSeed.rows
       : cards
         ? { ...seedRows(), cards: seedCards() }
+        : sources
+          ? { ...seedRows(), explanationCards: seedSourcesCards() }
         : hadithJson
           ? { ...seedRows(), ...seedHadithJson() }
           : seedRows());
@@ -1035,6 +1085,19 @@ async function plainCaptures(browser, base, profile, dir) {
   await page.locator('[data-card-id="card-2"]').getByRole('button', { name: 'Retranslate ▾' }).click();
   await page.getByRole('button', { name: 'Same provider and model' }).waitFor();
   await capture(page, dir, 'reader-retranslate', cardPanel(page));
+  await page.context().close();
+
+  // Sources cards (2026-12-02; seedSourcesCards): a searched card with its
+  // quotes, a translated footnote and Claude's explanation labelled as its
+  // reading, and a draft with its search box. Added after the others, in
+  // its own context, so no earlier capture's database changes.
+  page = await fresh({ sources: true });
+  await go(page, `#/read/${encodeURIComponent(BOOK)}`);
+  await page.locator('[data-block-id]').first().waitFor();
+  const sourcesHandle = page.getByRole('button', { name: /^▲ Cards/ });
+  if (await sourcesHandle.count()) await sourcesHandle.click();
+  await page.locator('[data-card-id="sources-2"]').waitFor();
+  await capture(page, dir, 'reader-sources', cardPanel(page));
   await page.context().close();
 
   await readerCaptures(fresh, profile, dir);

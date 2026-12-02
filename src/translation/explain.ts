@@ -103,8 +103,6 @@ export interface ExplainRun {
   /** The card's quotes, as numbered there. */
   quotes: SourceQuote[];
   profile: ResearchProfile;
-  /** Tells the caller a request is about to be sent, for the session's count. */
-  onRequest?: () => void;
 }
 
 export interface ExplainResult {
@@ -117,26 +115,43 @@ export interface ExplainResult {
   raw: string;
 }
 
+/** A source's field as an attribute value: a title may hold a quotation mark. */
+function attribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
 /** A quote as the request gives it: its number, book, author, and whether it is a footnote. Exported for check V. */
 export function describeQuote(quote: SourceQuote): string {
   const kind = quote.speaker === 'editor' ? ' kind="footnote (the editor’s or a commentator’s note, not the author’s)"' : '';
-  return `<quote n="${quote.number}" book="${quote.ref.bookTitle}" author="${quote.ref.author}"${kind}>\n${quote.arabic}\n</quote>`;
+  return `<quote n="${quote.number}" book="${attribute(quote.ref.bookTitle)}" author="${attribute(quote.ref.author)}"${kind}>\n${quote.arabic}\n</quote>`;
 }
 
 /**
  * The explanation with every [n] that names no quote on the card taken out,
  * and how many were. A bracket of several numbers ([2, 9]) keeps the ones on
- * the card. Exported for check V.
+ * the card. A range ([2-4], [2–4]) stays only when every number in it is on
+ * the card, and otherwise goes whole, counted once. Arabic-Indic digits
+ * ([٣]) are read as numbers, so a citation written in them is checked too.
+ * Exported for check V.
  */
 export function limitCitations(text: string, numbers: ReadonlySet<number>): { text: string; removed: number } {
   let removed = 0;
-  const limited = text.replace(/ ?\[\s*(\d+(?:\s*[,،]\s*\d+)*)\s*\]/g, (marker, list: string) => {
-    const cited = list.split(/\s*[,،]\s*/).map(Number);
-    const kept = cited.filter((n) => numbers.has(n));
-    removed += cited.length - kept.length;
-    if (kept.length === cited.length) return marker;
+  const digit = '[0-9٠-٩]';
+  const item = `${digit}+(?:\\s*[-–]\\s*${digit}+)?`;
+  const marker = new RegExp(` ?\\[\\s*(${item}(?:\\s*[,،]\\s*${item})*)\\s*\\]`, 'g');
+  const toNumber = (written: string) => Number(written.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
+  const limited = text.replace(marker, (whole, list: string) => {
+    const items = list.split(/\s*[,،]\s*/);
+    const kept = items.filter((entry) => {
+      const [from, to = from] = entry.split(/\s*[-–]\s*/).map(toNumber);
+      if (to < from) return false;
+      for (let n = from; n <= to; n++) if (!numbers.has(n)) return false;
+      return true;
+    });
+    removed += items.length - kept.length;
+    if (kept.length === items.length) return whole;
     if (kept.length === 0) return '';
-    return `${marker.startsWith(' ') ? ' ' : ''}[${kept.join(', ')}]`;
+    return `${whole.startsWith(' ') ? ' ' : ''}[${kept.join(', ')}]`;
   });
   return { text: limited, removed };
 }
@@ -153,7 +168,6 @@ export async function explainQuotes(run: ExplainRun): Promise<ExplainResult> {
     `<answer_shape>\n${run.profile.output}\n</answer_shape>\n\n` +
     `<quotes>\n${run.quotes.map(describeQuote).join('\n\n')}\n</quotes>\n\n` +
     'Explain what this phrase means as a concept, from these quotes only.';
-  run.onRequest?.();
   const answer = await askWithTool(
     client,
     run.model,

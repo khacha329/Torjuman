@@ -1145,7 +1145,10 @@ wins and Shamela is not asked to open it).
 2. **Suggest terms** (optional, a tap): Gemini Flash-Lite writes one to four
    Arabic search phrases into the box, from the selection, its paragraph and
    the profile's focus. That is all it writes; the user edits them and still
-   taps Search. It needs a Gemini key and a connection.
+   taps Search. It needs a Gemini key and a connection. The selection and its
+   paragraph go to Gemini as they are, verses and ḥadīth included (the
+   scripture rule is about what a model writes, and this writes search
+   phrases only, never English).
 3. **Pages.** Your books and the lead online source are searched (the others
    only on a handover, above) — a same-author scope first when the profile
    asks for one — and at most four pages a source are opened, body and
@@ -1191,14 +1194,18 @@ author, and whether it is a footnote. Claude's tool has one field, the
 explanation, so there is nowhere for a quotation or a reference of its own;
 it is told to cite quotes as [n] and never to quote a book or write a title,
 page or link. Every [n] that names no quote on the card is removed and
-counted (`limitCitations`, `translation/explain.ts`), and the reply as it came
-is kept beside it. The model is the profile's Claude model, else Sonnet 5.5.
+counted (`limitCitations`, `translation/explain.ts`; a range or Arabic-Indic
+digits are read too), and when any was removed, the reply as it came is kept
+beside it. The model is the profile's Claude model, else Sonnet 5.5.
 
 **Nothing is thrown away.** The request's limit has room for thinking and a
 reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see
 "Claude's limit also holds its thinking"). A failure keeps what came back with
-the reason and a **Retry**; a retry of one that kept a reply is a new
-explanation beside it, so the kept reply is never overwritten.
+the reason and a **Retry**; a retry of one that kept a reply, or cost
+anything, is a new explanation beside it, so neither is ever overwritten. A
+search, translation or explanation cut off by a closed tab is read back as
+cut off, with Search again, Translate or Retry, never as a spinner that
+cannot end (`settleInterrupted`).
 
 **Rate limits.** A source that limits requests (HTTP 429), or turath answering
 a 5xx, is retried once in a search, after the wait it asks for (the Worker

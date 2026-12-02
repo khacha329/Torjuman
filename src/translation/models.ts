@@ -404,7 +404,8 @@ export function maxTokensFor(targetText: string, multiplier = 4, model?: string)
  * 190 cards with usage ran away (the 82, the 105 and three on Gemini): the
  * most any generated was 12,608, over two requests.
  *
- * The same room is given to Explain's structuring pass (FOUND_ISSUES 114),
+ * The same room is given to Explain's request (FOUND_ISSUES 114; its
+ * structuring pass until 2026-12-02),
  * which is the one other request sized from an answer's allowance: see
  * `explainStructureMaxTokens`.
  *

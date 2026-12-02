@@ -1171,3 +1171,19 @@ Read and decided by the implementing session, so the owner can object:
    Retry is gone, since the path that made them is.
 10. **The rail's Sources is absent in a shared view**, as Translate is: it
     makes a card, and a shared view has no card list to add to.
+11. **Suggest terms sends the selection and its paragraph to Gemini as they
+    are**, verses and ḥadīth included. The order's "never sent to Gemini" is
+    about a quote's scripture, which Translate never sends; Suggest terms
+    writes Arabic search phrases only, never English, so no model's rendering
+    of scripture comes of it.
+12. **From the review of 6cc893c.** A search, a quote's translation and an
+    explanation are stored as 'loading' while out, so a closed tab left them
+    so for good; they are now read back settled (`settleInterrupted`, on load
+    and in a share). Offline, Translate says it needs a connection rather
+    than a key. An explanation that cost anything is kept beside its Retry. A
+    ḥadīth part the search could not choose for keeps a note naming the
+    candidates, since a Sources card draws no picker. "Search differently"
+    takes the active profile. `limitCitations` reads ranges and
+    Arabic-Indic digits. A verse or ḥadīth `segmentSelection` does not detect
+    is sent as prose, now to Gemini rather than Claude: not new, and not
+    closed here.

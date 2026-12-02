@@ -7919,6 +7919,11 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     check('  a bracket of several keeps the ones on the card', limitCitations('A [2, 7] and B [3، 4].', onCard), { text: 'A [2] and B [4].', removed: 2 });
     check('  [0] and a number past the last quote are not quotes', limitCitations('[0] X [5]', onCard), { text: ' X', removed: 2 });
     check('  text in brackets that is not a number is left alone', limitCitations('the [sic] word [1]', onCard), { text: 'the [sic] word [1]', removed: 0 });
+    check('  a range stays only when every number in it is on the card, else goes whole, counted once',
+      [limitCitations('A [1-2] and B [2–4].', onCard), limitCitations('A [4-1].', onCard)], [{ text: 'A [1-2] and B.', removed: 1 }, { text: 'A.', removed: 1 }]);
+    check('  Arabic-Indic digits are read as numbers, and a kept one stays as written', limitCitations('A [١] and B [٣] and C [٢، ٩].', onCard), { text: 'A [١] and B and C [٢].', removed: 2 });
+    check('  a quotation mark in a source\'s title cannot break the quote\'s attributes',
+      describeQuote({ ...outcome.quotes[0], ref: { ...outcome.quotes[0].ref, bookTitle: 'كتاب "مقتبس"' } }).split('\n')[0].includes('book="كتاب &quot;مقتبس&quot;"'), true);
     check('a quote is given to Claude with its number, book and author, a footnote marked as the editor\'s',
       [describeQuote(outcome.quotes[1]).startsWith('<quote n="2" book="فتح الباري" author="ابن حجر العسقلاني" kind="footnote'), describeQuote(outcome.quotes[0]).includes('kind=')], [true, false]);
     const explainSource = readFileSync(join(process.cwd(), 'src', 'translation', 'explain.ts'), 'utf8');
@@ -7944,12 +7949,28 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     const restored = back?.explanationCards[0] as typeof card | undefined;
     check('  a failed explanation\'s paid reply and cost come back with it', [restored?.explanations?.[0].rawResponse, restored?.explanations?.[0].costUsd], ['{"explanation":"…', 0.01]);
     check('  the backup\'s summary counts them', describeWorkBundle(bundle).split(', ')[1], '2 sources and explanation cards');
+
+    // A card stored mid-request (the tab closed): read back settled, never
+    // spinning for good (the review of 6cc893c).
+    const { settleInterrupted, INTERRUPTED } = await import('../src/retrieval/library/sourceQuotes');
+    const midway: import('../src/types').SourcesCard = {
+      ...card,
+      quotes: [{ ...card.quotes[0], translation: { status: 'loading', segments: [], model: '' } }, card.quotes[1]],
+      explanations: [...(card.explanations ?? []), { id: 'x2', createdAt: 3, status: 'loading', text: '', providerId: 'anthropic', model: 'claude-sonnet-5-5' }],
+    };
+    const settled = settleInterrupted(midway);
+    check('a card stored mid-request: the quote\'s Translate comes back, the explanation is cut off with Retry, the paid one kept',
+      [settled.quotes[0].translation, settled.explanations?.map((explanation) => [explanation.status, explanation.errorKind, explanation.rawResponse ?? null])],
+      [undefined, [['error', 'truncated', '{"explanation":"…'], ['error', 'interrupted', null]]]);
+    const searching = settleInterrupted({ ...draft, status: 'loading' });
+    check('  a search stored mid-request is an error with Search again', [searching.status, searching.error, searching.errorKind], ['error', INTERRUPTED, 'interrupted']);
+    check('  a card not left loading is returned as it was', settleInterrupted(card) === card, true);
   }
 
   console.log('\n=== Sources: a quote\'s translation, on demand; scripture never sent to Gemini ===');
   {
     const { cutPassage, QUOTED_SPEECH_NOTE } = await import('../src/translation/offline/passageCut');
-    const { translateQuote, UNIDENTIFIED_HADITH_NOTE, NO_GEMINI_KEY } = await import('../src/translation/sources');
+    const { translateQuote, UNIDENTIFIED_HADITH_NOTE, NO_GEMINI_KEY, NO_CONNECTION } = await import('../src/translation/sources');
     const { SOURCES_GEMINI_MODEL, GEMINI_DEFAULT_MODEL } = await import('../src/translation/models');
     const realFetch = globalThis.fetch;
     /** Every request that went to Gemini, its URL and body. */
@@ -8040,6 +8061,19 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
       const noKey = await translateQuote({ apiKey: '', arabic: quote, cut: cutPassage });
       check('a quote with prose and no Gemini key: nothing sent, the verse still finished, the card says why',
         [sentToGemini.length - before, noKey.status, noKey.error, noKey.segments.some((s) => s.type === 'quran')], [0, 'error', NO_GEMINI_KEY, true]);
+      const offline = await translateQuote({ apiKey: 'fake-gemini-key', arabic: quote, cut: cutPassage, offline: true });
+      check('  offline: nothing sent, the card says it needs a connection (not a key)',
+        [sentToGemini.length - before, offline.status, offline.error, offline.errorKind], [0, 'error', NO_CONNECTION, 'network']);
+      const unsure = await translateQuote({
+        apiKey: '',
+        arabic: '((كلام منقول بين علامتي القول هنا))',
+        cut: cutPassage,
+        identifyHadith: async (segments) =>
+          segments.map((segment) => ({ ...segment, english: '', note: 'Offered below to confirm.', hadithChoices: [{ name: 'Ṣaḥīḥ al-Bukhārī 1', english: 'E1' }, { name: 'Ṣaḥīḥ Muslim 1907', english: 'E2' }] as never })),
+      });
+      check('  candidates the search could not choose between: named in the note, no picker promised, no English',
+        unsure.segments.filter((s) => s.type === 'hadith').map((s) => [s.english, s.hadithChoices, s.note?.includes('Ṣaḥīḥ al-Bukhārī 1; Ṣaḥīḥ Muslim 1907'), s.note?.includes('below')]),
+        [['', undefined, true, false]]);
 
       geminiReply = () => ({ status: 200, body: { candidates: [{ content: { parts: [{ text: '{"translations": ["only one' }] }, finishReason: 'MAX_TOKENS' }], usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 900 } } });
       const cutOff = await translateQuote({ apiKey: 'fake-gemini-key', arabic: quote, cut: cutPassage });

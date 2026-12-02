@@ -1,4 +1,4 @@
-import type { SourceQuote } from '../../types';
+import type { ResearchCard, SourceQuote } from '../../types';
 import { searchLetters } from '../../lib/arabic';
 import type { OpenedPage } from './LibrarySource';
 import { checkQuote, pageUnits, quoteWords, type PageUnit } from './quoteCheck';
@@ -125,7 +125,12 @@ function quotesInText(text: string, phrases: { term: string; words: string[] }[]
     const { first, last } = widen(unitWords, match);
     // The same check every quoted passage passes: the units exist, there are
     // not too many, the sentences that hold the phrase stand inside the slice,
-    // and the slice is, folded, a run of the page's own words.
+    // and the slice is, folded, a run of the page's own words. Here the
+    // words checked are cut from the same page, so in practice it can only
+    // refuse on its range and length limits (more than twelve sentences,
+    // under three words): the word-for-word guarantee is the slicing itself,
+    // and the check is kept so a quote meets the one rule every quoted
+    // passage has met.
     const checked = checkQuote(text, units, {
       first: first + 1,
       last: last + 1,
@@ -188,4 +193,52 @@ function widen(unitWords: string[][], match: { first: number; last: number }): {
 
 function sliceOf(text: string, units: PageUnit[], first: number, last: number): string {
   return text.slice(units[first].start, units[last].end);
+}
+
+// ---------------------------------------------------------------------------
+// A card stored mid-request
+// ---------------------------------------------------------------------------
+
+/** What a search, a translation or an explanation cut off by a closed tab says. */
+export const INTERRUPTED =
+  'This was cut off before it finished (the tab was closed or reloaded). Nothing from it was kept.';
+
+/**
+ * The card as it should read after a reload. A Sources card stores its
+ * search, each quote's translation and each explanation as 'loading' while
+ * the request is out, so a closed tab leaves them so; read back unchanged,
+ * the card would spin for good and its Translate, Explain and Retry would
+ * stay hidden behind it (the review of 6cc893c; useTranslator keeps its
+ * 'loading' in memory for the same reason). Here the search becomes an
+ * error with Search again, the quote's Translate comes back, and the
+ * explanation an error with Retry. A paid reply that was still streaming is
+ * lost either way: nothing of it reached storage. Applied where cards are
+ * read (useSources) and where a share is built (buildBundle). Every other
+ * card, and every part not left loading, is returned as it was.
+ */
+export function settleInterrupted<T extends ResearchCard>(card: T): T {
+  if (card.kind !== 'sources') return card;
+  const loading =
+    card.status === 'loading' ||
+    card.quotes.some((quote) => quote.translation?.status === 'loading') ||
+    (card.explanations ?? []).some((explanation) => explanation.status === 'loading');
+  if (!loading) return card;
+  return {
+    ...card,
+    ...(card.status === 'loading' ? { status: 'error' as const, error: INTERRUPTED, errorKind: 'interrupted' as const } : {}),
+    quotes: card.quotes.map((quote) => {
+      if (quote.translation?.status !== 'loading') return quote;
+      const { translation: _cut, ...rest } = quote;
+      return rest;
+    }),
+    ...(card.explanations
+      ? {
+          explanations: card.explanations.map((explanation) =>
+            explanation.status === 'loading'
+              ? { ...explanation, status: 'error' as const, error: INTERRUPTED, errorKind: 'interrupted' as const }
+              : explanation,
+          ),
+        }
+      : {}),
+  };
 }

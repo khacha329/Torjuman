@@ -3,6 +3,7 @@ import { GEMINI_FINISH_REASONS, geminiHttpError, geminiModelUrl, postGemini, unk
 import { costOf, SOURCES_GEMINI_MODEL, translateMaxTokens } from './models';
 import { parseJsonObject } from './parseSegments';
 import { TranslationError } from './TranslationProvider';
+import { hadithUncertainPartNote } from '../retrieval/hadithChoices';
 
 // The two things a Sources card asks of a model besides Claude's explanation,
 // each only when the user taps for it: "Suggest terms" writes search phrases,
@@ -51,6 +52,9 @@ export function withProseEnglish(cut: PassagePieces, english: string[]): Transla
 
 /** A quote with prose to translate and no Gemini key. */
 export const NO_GEMINI_KEY = 'Translating a quote’s prose needs a Gemini API key (Settings → Translation). Its verses and ḥadīth are shown without one.';
+
+/** A quote with prose to translate and no connection. */
+export const NO_CONNECTION = 'Translating a quote’s prose needs a connection. Its verses and ḥadīth are shown without one.';
 
 /** Under a ḥadīth piece the collections did not recognise: no English, and why. */
 export const UNIDENTIFIED_HADITH_NOTE =
@@ -149,8 +153,8 @@ export interface TranslateQuoteRun {
    * Absent: they keep the cut's own note.
    */
   identifyHadith?: (segments: TranslatedSegment[]) => Promise<TranslatedSegment[]>;
-  /** Tells the caller a request is about to be sent, for the session's count. */
-  onRequest?: () => void;
+  /** No connection: a quote with prose says so and sends nothing. */
+  offline?: boolean;
 }
 
 /**
@@ -169,11 +173,13 @@ export async function translateQuote(run: TranslateQuoteRun): Promise<QuoteTrans
   const model = SOURCES_GEMINI_MODEL;
   // Verses and ḥadīth need no key, so a quote of scripture alone is finished
   // above; its prose needs Gemini's, and nothing is sent without one.
+  if (run.offline) {
+    return { status: 'error', segments, model, error: NO_CONNECTION, errorKind: 'network' };
+  }
   if (run.apiKey === '') {
     return { status: 'error', segments, model, error: NO_GEMINI_KEY, errorKind: 'auth' };
   }
   const user = pieces.prose.map((piece, index) => `<piece n="${index + 1}">\n${piece.text}\n</piece>`).join('\n\n');
-  run.onRequest?.();
   try {
     const answer = await askGemini(
       run.apiKey,
@@ -229,12 +235,18 @@ async function withHadithIdentified(
   const out = segments.map((segment) => ({ ...segment }));
   at.forEach((index, k) => {
     const segment = found[k] ?? segments[index];
-    const named = segment.english !== '' || segment.partOf !== undefined || (segment.hadithChoices?.length ?? 0) > 0;
+    const choices = segment.hadithChoices ?? [];
+    const named = segment.english !== '' || segment.partOf !== undefined || choices.length > 0;
     // The Arabic stays the quote's own: the enrichment may carry a whole
     // ḥadīth's Arabic for a whole match, but a quote shows what the page says.
-    out[index] = named
-      ? { ...segment, arabic: segments[index].arabic }
-      : { ...segments[index], english: '', note: UNIDENTIFIED_HADITH_NOTE };
+    out[index] = !named
+      ? { ...segments[index], english: '', note: UNIDENTIFIED_HADITH_NOTE }
+      : choices.length > 0
+        ? // Candidates the search could not choose between: the card path
+          // offers them to pick from, a Sources card draws no picker, so the
+          // note names them without promising one (the review of 6cc893c).
+          { ...segment, arabic: segments[index].arabic, english: '', hadithChoices: undefined, note: hadithUncertainPartNote(choices.map((choice) => choice.name)) }
+        : { ...segment, arabic: segments[index].arabic };
   });
   return out;
 }

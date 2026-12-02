@@ -23,7 +23,7 @@ import { ShamelaMcpSource } from '../../retrieval/library/shamelaMcp';
 import { TurathSource } from '../../retrieval/library/turath';
 import { findPrintedCitations } from '../../retrieval/library/printedCitation';
 import { gatherSources } from '../../retrieval/library/research';
-import { queryFromSelection, quotesFromPages, termsFromQuery } from '../../retrieval/library/sourceQuotes';
+import { queryFromSelection, quotesFromPages, settleInterrupted, termsFromQuery } from '../../retrieval/library/sourceQuotes';
 import { activeResearchProfile } from '../../retrieval/library/researchProfiles';
 import { isOnlineNow } from '../../app/useOnline';
 import type { SelectionAnchor } from './selection';
@@ -67,8 +67,11 @@ export function useSources(bookId: string, blocks: Block[]) {
 
   useEffect(() => {
     void storage.listExplanationCards(bookId).then((stored) => {
-      current.current = stored;
-      setCards(stored);
+      // A card stored mid-request (the tab closed) is read back settled, not
+      // spinning for good (sourceQuotes.ts `settleInterrupted`). The stored
+      // row is left as it is until the card next changes.
+      current.current = stored.map(settleInterrupted);
+      setCards(current.current);
     });
   }, [storage, bookId]);
 
@@ -269,9 +272,13 @@ export function useSources(bookId: string, blocks: Block[]) {
    */
   const searchAgain = useCallback(
     async (card: SourcesCard) => {
+      // A new search takes the profile active now, as a new card does.
+      const profile = activeResearchProfile(settings.researchProfiles, settings.activeResearchProfileId);
       const draft: SourcesCard = {
         ...card,
         id: newId('sources'),
+        profileId: profile.id,
+        profileName: profile.name,
         createdAt: Date.now(),
         collapsed: false,
         status: 'draft',
@@ -289,7 +296,7 @@ export function useSources(bookId: string, blocks: Block[]) {
       await storage.putExplanationCard(draft);
       return draft;
     },
-    [put, storage],
+    [put, storage, settings.researchProfiles, settings.activeResearchProfileId],
   );
 
   /** One quote's English, on demand (translation/sources.ts). */
@@ -304,7 +311,8 @@ export function useSources(bookId: string, blocks: Block[]) {
       setNotice(null);
       await change(card.id, withTranslation({ status: 'loading', segments: [], model: '' }));
       const translation = await translateQuote({
-        apiKey: isOnlineNow() ? secrets.getProviderKey(SOURCES_PROVIDER_ID) : '',
+        apiKey: secrets.getProviderKey(SOURCES_PROVIDER_ID),
+        offline: !isOnlineNow(),
         arabic: quote.arabic,
         cut: cutPassage,
         // The card path's ḥadīth enrichment, for the ḥadīth pieces only: the
@@ -398,13 +406,14 @@ export function useSources(bookId: string, blocks: Block[]) {
   const explain = useCallback((card: SourcesCard) => runExplanation(card), [runExplanation]);
 
   /**
-   * Run a failed explanation again. One that kept a paid reply stays, and the
-   * retry is a new one beside it, so the reply is never overwritten; one that
-   * kept nothing is run again in its place.
+   * Run a failed explanation again. One that kept a paid reply, or cost
+   * anything, stays, and the retry is a new one beside it, so neither is ever
+   * overwritten; one that kept nothing is run again in its place.
    */
   const retryExplanation = useCallback(
     (card: SourcesCard, explanation: SourcesExplanation) =>
-      runExplanation(card, explanation.rawResponse ? undefined : explanation.id),
+      // One that cost something keeps it on the card too, beside its retry.
+      runExplanation(card, explanation.rawResponse || explanation.usage ? undefined : explanation.id),
     [runExplanation],
   );
 
