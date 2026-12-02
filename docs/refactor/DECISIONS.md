@@ -1389,3 +1389,22 @@ can be reversed in its own change. D-numbers are the plan's.
   through the real reader (only the prose sent, the verse from the muṣḥaf,
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
+
+## Questions from fix batch 4, 2026-12-02
+
+The LLM half of fix batch 4 (branch `claude/fix-batch-4-llm`). Each issue was
+fixed as its entry asked; what follows is a choice the fix made that the owner
+may want otherwise. Numbers are `FOUND_ISSUES.md` section numbers.
+
+- **100. The session line says "requests", not "translations".** Since the
+  fix, the line counts every HTTP request a translation sent (each retry, each
+  model the fallback asked), so one translation can be four or thirteen
+  requests, and "4 translations" for one would be wrong. The options:
+  1. **"N requests"** for the total, as now. *Recommended*: it is what the
+     number is, and D11 already counted a vowelling as one. An on-device
+     translation, which sends no request, still adds one to the total.
+  2. Keep "N translations" as a count of translations (one per card, quick
+     row or vowelling, as before), and count requests only in the
+     per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
+     instead of one, and a failed translation would have to decide which it
+     adds to.

@@ -186,6 +186,7 @@ export class GeminiProvider implements TranslationProvider {
     request: TranslationRequest,
     key: string,
     onChunk?: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<TranslationResult> {
     const text = request.targetText;
     const usage: TranslationUsage = {
@@ -219,8 +220,12 @@ export class GeminiProvider implements TranslationProvider {
 
       let reply: GeminiReply;
       try {
-        reply = await this.stream(partRequest, units, key, (streamed) =>
-          onChunk?.(earlier ? `${earlier}\n${streamed}` : streamed),
+        reply = await this.stream(
+          partRequest,
+          units,
+          key,
+          (streamed) => onChunk?.(earlier ? `${earlier}\n${streamed}` : streamed),
+          onRequest,
         );
       } catch (caught) {
         // A connection dropped mid-reply still delivered whatever came before
@@ -318,6 +323,7 @@ export class GeminiProvider implements TranslationProvider {
     units: SourceUnit[],
     key: string,
     onChunk: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<GeminiReply> {
     const url = geminiModelUrl(request.model, 'streamGenerateContent?alt=sse');
 
@@ -367,6 +373,11 @@ export class GeminiProvider implements TranslationProvider {
           { condition: 'unreachable' },
         );
       }
+      // Answered, whatever the status: a request Gemini received counts
+      // against the free tier's budget, the retries of a 429 or a 503 and the
+      // retry after MAX_TOKENS included (FOUND_ISSUES 100). One that never
+      // reached it, above, does not.
+      onRequest?.();
 
       if ((response.status === 503 || response.status === 500) && serverRetries < SERVER_RETRIES) {
         await delay(serverRetryWaitMs(serverRetries));

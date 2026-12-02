@@ -18,9 +18,33 @@ import { retryAfterMsSeconds, retryAfterSeconds } from './retryAfter';
 // to api.anthropic.com and nowhere else, is never logged, and never appears in
 // an error message.
 
-/** The SDK client every Anthropic call uses; one per call, as before. */
-export function anthropicClient(apiKey: string): Anthropic {
-  return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+/**
+ * The SDK client every Anthropic call uses; one per call, as before.
+ *
+ * `onResponse`, when given, is called once for each HTTP response the client
+ * receives, whatever its status (FOUND_ISSUES 100). The SDK retries a 408,
+ * 409, 429 and 5xx (Claude's 529 included) and a failed connection twice by
+ * itself, inside one `messages.create` or `messages.stream`, so the caller
+ * never sees those requests; every attempt goes through the client's `fetch`
+ * option (0.120, client.mjs `fetchWithTimeout`, which calls `this.fetch` once
+ * per attempt), so wrapping it is the one place they can be counted. A
+ * connection that fails before a response is not counted: nothing reached the
+ * service. Without `onResponse` the client is built exactly as before, with
+ * the SDK's default fetch.
+ */
+export function anthropicClient(apiKey: string, onResponse?: () => void): Anthropic {
+  if (!onResponse) return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  return new Anthropic({
+    apiKey,
+    dangerouslyAllowBrowser: true,
+    // The global fetch, looked up per call as the SDK's default is at
+    // construction, so the request it sends is the same request.
+    fetch: async (input, init) => {
+      const response = await fetch(input, init);
+      onResponse();
+      return response;
+    },
+  });
 }
 
 /**

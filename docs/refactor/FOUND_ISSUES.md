@@ -2140,7 +2140,7 @@ names a provider and model, not a profile. Retry on a failed card
 (`ErrorPanel`) still takes the profile's, as it did. Check P's Retranslate
 scenarios are unchanged (each card there was made on the profile's model).
 
-## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading)
+## 100. The session's request count leaves out retries and the fallback (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B2. `withCloudRequest` (`ui/reader/useTranslator.ts`)
 counts one request per translation, under the provider that answered. A
@@ -2148,6 +2148,42 @@ translation's HTTP requests can be more: Gemini's 429 retries, the 503/500
 retries (lane B2), a RECITATION split's halves, and each model the fallback
 asked. On the free tier, where requests are the budget, the session line
 undercounts. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first from check Q's record,
+which holds every request each translation sent: `fallback.gemini.busy-then-flash-3.8`
+sends four Gemini requests, `fallback.gemini.all-busy-then-haiku` twelve to
+Gemini and one to Claude, `fallback.anthropic.529-then-haiku` four to Claude
+(the SDK's two retries of each 529 among them), `gemini.translate.second-half-429`
+six, `gemini.translate.recitation-then-halves` three, and the session line
+counted one for each; `gemini.translate.max-tokens-twice`, two requests, it
+counted as none (155). A translation now counts its requests as they are
+answered: `TranslationProvider.translate` takes an `onRequest`, which
+GeminiProvider calls after every POST that got a response (each 429 and
+503/500 retry, the MAX_TOKENS retry, each part of a split) and which
+AnthropicProvider hands to `anthropicClient`, whose client then wraps the
+SDK's `fetch` option, called once per attempt, so the SDK's own retries
+(FOUND_ISSUES 11) are counted too. `translateWithFallback` passes it on for
+each model it asks, under that model's provider, and `translateOnCloud`
+(cards and Reading mode's quick translations alike) counts each one in the
+session line as it comes; the finished or failed translation then adds only
+its usage and cost (`withCloudRequest`'s new `requests` argument, 0 there). A
+request that never reached the service (no network) is not counted. Since one
+translation can now be several requests, the line says "N requests" where it
+said "N translations" (DECISIONS, "Questions from fix batch 4"). Confirmed by
+check Q, which now passes every provider and chain scenario an `onRequest`
+and fails the run unless its count, by provider, is the number of responses
+the stub gave each host (asserted, not recorded: the record is unchanged,
+the client with the wrapped fetch sending the same requests byte for byte);
+with Gemini's call taken out, 62 scenarios fail. Check P re-recorded: its
+session lines, and nothing else, changed in 98 scenarios, all saying
+"requests"; in 27 the count is higher (and every later line of its group by
+as much): a failed translation's requests (an HTTP 400 or 401 is one, a
+reply cut off twice two), a RECITATION split's three, the fallback's busy
+503s, Reading mode's failures and retries, and the Claude research pass's
+two (`claude-external-lookup`: "2 requests, Claude: 2"). Still counted one each, as before, because
+each is one request: a verified excerpt (`maxRetries: 0`), a vowelling, a
+quick row's vowelling. Explain's and Sources' requests come in with 159. Word
+gloss and QUL compile are not in the session line at all.
 
 ## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading)
 

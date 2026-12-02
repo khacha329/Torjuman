@@ -56,8 +56,8 @@ export class AnthropicProvider implements TranslationProvider {
   /** The research pass offers the web-search tool (`research`). */
   readonly canSearch = true;
 
-  private client(key: string): Anthropic {
-    return anthropicClient(key);
+  private client(key: string, onRequest?: () => void): Anthropic {
+    return anthropicClient(key, onRequest);
   }
 
   // No model list is read here (lane B2's model marking is Gemini's), so
@@ -99,8 +99,11 @@ export class AnthropicProvider implements TranslationProvider {
     request: TranslationRequest,
     key: string,
     onChunk?: (partial: string) => void,
+    onRequest?: () => void,
   ): Promise<TranslationResult> {
-    const client = this.client(key);
+    // Every request the client sends, the SDK's own retries included, is
+    // counted through it (FOUND_ISSUES 100).
+    const client = this.client(key, onRequest);
     const usage = emptyUsage();
 
     // Dig deeper runs as two passes: the first searches and reasons in prose,

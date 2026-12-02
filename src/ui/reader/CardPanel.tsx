@@ -444,8 +444,11 @@ function SessionTotals({ stats }: { stats: SessionStats }) {
     <div className="no-select shrink-0 border-t border-rule bg-white/80 px-3 py-2 text-[11px] text-muted">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-ink">This session</span>
+        {/* Requests, not translations: since FOUND_ISSUES 100 a translation's
+            retries and every model its fallback asked are counted, so one
+            translation can be several. An on-device translation counts as one. */}
         <span>
-          {stats.requests} translation{stats.requests === 1 ? '' : 's'}
+          {stats.requests} request{stats.requests === 1 ? '' : 's'}
         </span>
         {paid > 0 && (
           <span title="Estimated from the token counts the API reported">

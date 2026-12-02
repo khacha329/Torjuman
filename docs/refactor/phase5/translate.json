@@ -212,7 +212,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -281,7 +281,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -450,7 +450,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -619,7 +619,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "session": "This session\n3 requests\nGemini: 3 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -858,7 +858,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -1126,7 +1126,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -1421,7 +1421,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n3 requests\nGemini: 3 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -1743,7 +1743,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -2193,7 +2193,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -2571,7 +2571,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -2967,7 +2967,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n7 requests\nGemini: 7 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -3265,7 +3265,7 @@
             "bars": [
               "No Claude API key is set. Add one in Settings before translating.\nDismiss"
             ],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n7 requests\nGemini: 7 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -3608,7 +3608,7 @@
                 "No Claude API key is set. Add one in Settings before translating.\nDismiss",
                 "Translate this ḥadīth's commentary? 3 blocks, 197 characters of Arabic. Roughly 2,451 tokens in and 132 out on gemini-3.5-flash-lite — unknown for this model. Blocks already translated are served from the cache and cost nothing.\n\nTranslate all\nCancel"
               ],
-              "session": "This session\n3 translations\nGemini: 3 requests (free tier)\n512 tokens from cache",
+              "session": "This session\n7 requests\nGemini: 7 requests (free tier)\n512 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00313b9",
@@ -3646,7 +3646,7 @@
               "bars": [
                 "Translating 1 of 3…\n\nStop"
               ],
-              "session": "This session\n3 translations\nGemini: 3 requests (free tier)\n512 tokens from cache",
+              "session": "This session\n7 requests\nGemini: 7 requests (free tier)\n512 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00313b9",
@@ -3688,7 +3688,7 @@
               "bars": [
                 "Translating 2 of 3…\n\nStop"
               ],
-              "session": "This session\n4 translations\nGemini: 4 requests (free tier)\n512 tokens from cache",
+              "session": "This session\n8 requests\nGemini: 8 requests (free tier)\n512 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00313b9",
@@ -3734,7 +3734,7 @@
               "bars": [
                 "Translating 3 of 3…\n\nStop"
               ],
-              "session": "This session\n5 translations\nGemini: 5 requests (free tier)\n512 tokens from cache",
+              "session": "This session\n9 requests\nGemini: 9 requests (free tier)\n512 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00313b9",
@@ -4144,7 +4144,7 @@
             "bars": [
               "Finished — 2 of 3 blocks translated, 1 did not complete.\n\nDismiss"
             ],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n10 requests\nGemini: 10 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -4680,7 +4680,7 @@
             "bars": [
               "Finished — 3 of 3 blocks translated.\n\nDismiss"
             ],
-            "session": "This session\n6 translations\nGemini: 6 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n11 requests\nGemini: 11 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -5562,7 +5562,7 @@
             "bars": [
               "Finished — 3 of 3 blocks translated.\n\nDismiss"
             ],
-            "session": "This session\n7 translations\nGemini: 7 requests (free tier)\n512 tokens from cache",
+            "session": "This session\n15 requests\nGemini: 15 requests (free tier)\n512 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -5816,7 +5816,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -5977,7 +5977,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -6153,7 +6153,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nClaude: 1 · $0.0072\n2,048 tokens from cache",
+            "session": "This session\n1 request\nClaude: 1 · $0.0072\n2,048 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -6416,7 +6416,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nClaude: 1 · $0.014\n2,048 tokens from cache",
+            "session": "This session\n2 requests\nClaude: 2 · $0.014\n2,048 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -6589,7 +6589,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -6798,7 +6798,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -7055,7 +7055,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "session": "This session\n3 requests\nGemini: 3 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -7361,7 +7361,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -7731,7 +7731,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n5 requests\nGemini: 5 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -8149,7 +8149,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n6 translations\nGemini: 6 requests (free tier)",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -8620,7 +8620,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n7 translations\nGemini: 7 requests (free tier)",
+            "session": "This session\n7 requests\nGemini: 7 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -9156,7 +9156,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n8 translations\nGemini: 8 requests (free tier)",
+            "session": "This session\n8 requests\nGemini: 8 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -9740,7 +9740,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n9 translations\nGemini: 9 requests (free tier)",
+            "session": "This session\n9 requests\nGemini: 9 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -10377,7 +10377,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+            "session": "This session\n10 requests\nGemini: 10 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -10431,7 +10431,7 @@
             {
               "at": "closed, as the card is made",
               "bars": [],
-              "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+              "session": "This session\n10 requests\nGemini: 10 requests (free tier)",
               "panel": [
                 {
                   "id": "card_mwkgq3mo0021cc8",
@@ -10479,7 +10479,7 @@
             {
               "at": "opened",
               "bars": [],
-              "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+              "session": "This session\n10 requests\nGemini: 10 requests (free tier)",
               "panel": [
                 {
                   "id": "card_mwkgq3mo0021cc8",
@@ -11015,7 +11015,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+            "session": "This session\n10 requests\nGemini: 10 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -11556,7 +11556,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+            "session": "This session\n10 requests\nGemini: 10 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -11710,7 +11710,7 @@
             {
               "at": "the candidates, none picked",
               "bars": [],
-              "session": "This session\n11 translations\nGemini: 11 requests (free tier)",
+              "session": "This session\n11 requests\nGemini: 11 requests (free tier)",
               "panel": [
                 {
                   "id": "card_mwkgq3mo0021cc8",
@@ -12697,7 +12697,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nClaude: 1 · $0.0049\n1,024 tokens from cache",
+            "session": "This session\n1 request\nClaude: 1 · $0.0049\n1,024 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -12921,7 +12921,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nClaude: 2 · $0.0098\n2,048 tokens from cache",
+            "session": "This session\n2 requests\nClaude: 2 · $0.0098\n2,048 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -13193,7 +13193,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nClaude: 3 · $0.015\n3,072 tokens from cache",
+            "session": "This session\n3 requests\nClaude: 3 · $0.015\n3,072 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -13514,7 +13514,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nClaude: 4 · $0.020\n4,096 tokens from cache",
+            "session": "This session\n4 requests\nClaude: 4 · $0.020\n4,096 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -13899,7 +13899,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nClaude: 5 · $0.025\n5,120 tokens from cache",
+            "session": "This session\n5 requests\nClaude: 5 · $0.025\n5,120 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -14332,7 +14332,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n6 translations\nClaude: 6 · $0.029\n6,144 tokens from cache",
+            "session": "This session\n6 requests\nClaude: 6 · $0.029\n6,144 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -14818,7 +14818,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n7 translations\nClaude: 7 · $0.034\n7,168 tokens from cache",
+            "session": "This session\n7 requests\nClaude: 7 · $0.034\n7,168 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -15369,7 +15369,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n8 translations\nClaude: 8 · $0.039\n8,192 tokens from cache",
+            "session": "This session\n8 requests\nClaude: 8 · $0.039\n8,192 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -15968,7 +15968,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n9 translations\nClaude: 9 · $0.044\n9,216 tokens from cache",
+            "session": "This session\n9 requests\nClaude: 9 · $0.044\n9,216 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -16620,7 +16620,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nClaude: 10 · $0.049\n10,240 tokens from cache",
+            "session": "This session\n10 requests\nClaude: 10 · $0.049\n10,240 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -16674,7 +16674,7 @@
             {
               "at": "closed, as the card is made",
               "bars": [],
-              "session": "This session\n10 translations\nClaude: 10 · $0.049\n10,240 tokens from cache",
+              "session": "This session\n10 requests\nClaude: 10 · $0.049\n10,240 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00213b9",
@@ -16722,7 +16722,7 @@
             {
               "at": "opened",
               "bars": [],
-              "session": "This session\n10 translations\nClaude: 10 · $0.049\n10,240 tokens from cache",
+              "session": "This session\n10 requests\nClaude: 10 · $0.049\n10,240 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00213b9",
@@ -17258,7 +17258,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nClaude: 10 · $0.049\n10,240 tokens from cache",
+            "session": "This session\n10 requests\nClaude: 10 · $0.049\n10,240 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -17799,7 +17799,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nClaude: 10 · $0.049\n10,240 tokens from cache",
+            "session": "This session\n10 requests\nClaude: 10 · $0.049\n10,240 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo00213b9",
@@ -17968,7 +17968,7 @@
             {
               "at": "the candidates, none picked",
               "bars": [],
-              "session": "This session\n11 translations\nClaude: 11 · $0.054\n11,264 tokens from cache",
+              "session": "This session\n11 requests\nClaude: 11 · $0.054\n11,264 tokens from cache",
               "panel": [
                 {
                   "id": "card_mwkgq3mo00213b9",
@@ -19052,7 +19052,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -19417,7 +19417,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n3 requests\nGemini: 3 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -19627,7 +19627,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -19885,7 +19885,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "session": "This session\n5 requests\nGemini: 5 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -20197,7 +20197,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -20538,7 +20538,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "session": "This session\n7 requests\nGemini: 7 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -20895,7 +20895,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n8 requests\nGemini: 8 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -21277,7 +21277,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n9 requests\nGemini: 9 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo0021cc8",
@@ -21479,7 +21479,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgrdxc001c7d",
@@ -21676,7 +21676,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nClaude: 1 · $0.0098",
+            "session": "This session\n1 request\nClaude: 1 · $0.0098",
             "panel": [
               {
                 "id": "card_mwkgrdxc001c7d",
@@ -21851,7 +21851,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -21969,7 +21969,7 @@
             {
               "at": "closed, as the card is made",
               "bars": [],
-              "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+              "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
               "panel": [
                 {
                   "id": "card_mwkgq3mo001c7d",
@@ -21985,7 +21985,7 @@
             {
               "at": "opened",
               "bars": [],
-              "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+              "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
               "panel": [
                 {
                   "id": "card_mwkgq3mo001c7d",
@@ -22098,7 +22098,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -22220,7 +22220,7 @@
             {
               "at": "the card",
               "bars": [],
-              "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+              "session": "This session\n3 requests\nGemini: 3 requests (free tier)",
               "panel": [
                 {
                   "id": "card_mwkgq3mo001c7d",
@@ -22390,7 +22390,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "session": "This session\n3 requests\nGemini: 3 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -22828,7 +22828,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nClaude: 2 · $0.0050\n1,024 tokens from cache",
+            "session": "This session\n2 requests\nClaude: 2 · $0.0050\n1,024 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -23141,7 +23141,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nClaude: 4 · $0.010\n2,048 tokens from cache",
+            "session": "This session\n4 requests\nClaude: 4 · $0.010\n2,048 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -23507,7 +23507,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n6 translations\nClaude: 6 · $0.015\n3,072 tokens from cache",
+            "session": "This session\n6 requests\nClaude: 6 · $0.015\n3,072 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -23926,7 +23926,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n8 translations\nClaude: 8 · $0.020\n4,096 tokens from cache",
+            "session": "This session\n8 requests\nClaude: 8 · $0.020\n4,096 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -24425,7 +24425,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nClaude: 10 · $0.025\n5,120 tokens from cache",
+            "session": "This session\n10 requests\nClaude: 10 · $0.025\n5,120 tokens from cache",
             "panel": [
               {
                 "id": "card_mwkgq3mo0058m7",
@@ -24688,7 +24688,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -24979,7 +24979,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -25323,7 +25323,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n6 translations\nGemini: 6 requests (free tier)",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -25720,7 +25720,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n8 translations\nGemini: 8 requests (free tier)",
+            "session": "This session\n8 requests\nGemini: 8 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -26197,7 +26197,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+            "session": "This session\n10 requests\nGemini: 10 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo005ihv",
@@ -26394,7 +26394,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [],
             "rail": null
           },
@@ -26452,7 +26452,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [],
             "rail": null
           },
@@ -26505,7 +26505,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [],
             "rail": null
           },
@@ -26707,7 +26707,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -26957,7 +26957,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [],
             "rail": null
           },
@@ -27226,7 +27226,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -27623,7 +27623,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -27939,7 +27939,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n5 requests\nGemini: 5 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -28594,7 +28594,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "session": "This session\n9 requests\nGemini: 9 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -29064,7 +29064,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n3 translations\nGemini: 3 requests (free tier)",
+            "session": "This session\n3 requests\nGemini: 3 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -29340,7 +29340,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -29657,7 +29657,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n5 requests\nGemini: 5 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -30001,7 +30001,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -30249,7 +30249,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n6 requests\nGemini: 6 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -30774,7 +30774,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n7 translations\nGemini: 7 requests (free tier)",
+            "session": "This session\n8 requests\nGemini: 8 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -31104,7 +31104,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n7 translations\nGemini: 7 requests (free tier)",
+            "session": "This session\n8 requests\nGemini: 8 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -31575,7 +31575,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n8 translations\nGemini: 8 requests (free tier)",
+            "session": "This session\n9 requests\nGemini: 9 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -32223,7 +32223,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n10 translations\nGemini: 10 requests (free tier)",
+            "session": "This session\n11 requests\nGemini: 11 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -32563,7 +32563,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -32709,7 +32709,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -32846,7 +32846,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
@@ -32950,7 +32950,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -33163,7 +33163,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -33408,7 +33408,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n4 translations\nGemini: 4 requests (free tier)",
+            "session": "This session\n4 requests\nGemini: 4 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -33656,7 +33656,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n5 translations\nGemini: 5 requests (free tier)",
+            "session": "This session\n5 requests\nGemini: 5 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -34002,7 +34002,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [],
             "rail": null
           },
@@ -34332,7 +34332,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [],
             "rail": null
           },
@@ -34507,7 +34507,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "session": "This session\n1 request\nGemini: 1 request (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -34648,7 +34648,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",
@@ -34743,7 +34743,7 @@
           ],
           "screen": {
             "bars": [],
-            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "session": "This session\n2 requests\nGemini: 2 requests (free tier)",
             "panel": [
               {
                 "id": "card_mwkgq3mo001c7d",

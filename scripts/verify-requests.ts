@@ -241,6 +241,8 @@ interface Active {
   waits: number[];
   warnings: string[];
   unexpected: number;
+  /** Requests the stub answered with a response (not a thrown fetch), by provider. */
+  answered: Record<'anthropic' | 'gemini', number>;
 }
 
 let active: Active | null = null;
@@ -332,6 +334,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   const next = 'answer' in queued ? queued.answer(recorded) : queued;
   if ('throws' in next) throw new TypeError(next.throws);
+  if (url.startsWith(ANTHROPIC_ORIGIN)) scenario.answered.anthropic++;
+  else if (url.startsWith(GEMINI_ORIGIN)) scenario.answered.gemini++;
   return makeResponse(next);
 }) as typeof fetch;
 
@@ -426,6 +430,14 @@ const record: Entry[] = [];
 
 interface Context {
   progress: (partial: string) => void;
+  /**
+   * The translate call's `onRequest` (FOUND_ISSUES 100), by provider. A
+   * scenario that passes it has its count compared with the responses the
+   * stub gave each host: every answered request counted once, under its
+   * provider, and none that never reached a host. Asserted, not recorded, so
+   * the record is unchanged.
+   */
+  onRequest: (providerId: 'anthropic' | 'gemini') => void;
 }
 
 function containsFakeKey(text: string): boolean {
@@ -440,13 +452,32 @@ async function scenario(
   extra?: () => Record<string, unknown>,
 ): Promise<void> {
   const progress: string[] = [];
-  const scenarioState: Active = { id, queue: [...queue], requests: [], waits: [], warnings: [], unexpected: 0 };
+  const scenarioState: Active = {
+    id,
+    queue: [...queue],
+    requests: [],
+    waits: [],
+    warnings: [],
+    unexpected: 0,
+    answered: { anthropic: 0, gemini: 0 },
+  };
+  const counted = { anthropic: 0, gemini: 0 };
+  let counting = false;
   active = scenarioState;
   let outcome: Record<string, unknown>;
   let guard: ReturnType<typeof setTimeout> | undefined;
   try {
     const result = await Promise.race([
-      run({ progress: (partial) => void progress.push(partial) }),
+      run({
+        progress: (partial) => void progress.push(partial),
+        // Read once by the call that passes it on: reading it is what marks
+        // the scenario as one whose count is compared, so a call that then
+        // counts nothing fails rather than passing unchecked.
+        get onRequest() {
+          counting = true;
+          return (providerId: 'anthropic' | 'gemini') => void counted[providerId]++;
+        },
+      }),
       new Promise((_, reject) => {
         guard = realSetTimeout(() => reject(new Error('Check Q: scenario did not finish in 20 s')), 20_000);
       }),
@@ -468,6 +499,14 @@ async function scenario(
     progress: { count: progress.length, last: progress.at(-1) ?? null },
     ...(extra ? extra() : {}),
   };
+  // A scenario whose call was given onRequest: its counts are the responses
+  // each host gave.
+  if (counting && (counted.anthropic !== scenarioState.answered.anthropic || counted.gemini !== scenarioState.answered.gemini)) {
+    harnessFail(
+      id,
+      `onRequest counted ${JSON.stringify(counted)}, the hosts answered ${JSON.stringify(scenarioState.answered)}`,
+    );
+  }
   if (scenarioState.warnings.length > 0) entry.warnings = scenarioState.warnings;
   if (scenarioState.queue.length > 0) entry.unusedResponses = scenarioState.queue.length;
   if (scenarioState.unexpected > 0) entry.unexpectedRequests = scenarioState.unexpected;
@@ -800,8 +839,10 @@ const gemini = registry.providerFor('gemini');
 
 const SONNET = models.CLAUDE_SONNET_5_5;
 const OPUS = models.CLAUDE_OPUS_5_5;
-const translateAnthropic = (request: TranslationRequest) => (context: Context) =>
-  anthropic.translate(request, ANTHROPIC_KEY, context.progress);
+const translateAnthropic = (request: TranslationRequest) => (context: Context) => {
+  const counted = context.onRequest;
+  return anthropic.translate(request, ANTHROPIC_KEY, context.progress, () => counted('anthropic'));
+};
 
 await scenario('anthropic.translate.tool-call', [emitTool(SONNET)], translateAnthropic(studyCircleRequest(SONNET)));
 await scenario('anthropic.translate.opus-effort', [emitTool(OPUS)], translateAnthropic(translationRequest({ model: OPUS })));
@@ -906,8 +947,10 @@ await scenario('anthropic.validateKey.529', times(3, () => anthropicError(529, R
 // --------------------------------------------------- Gemini: translate
 
 const GEMINI_MODEL = models.GEMINI_DEFAULT_MODEL;
-const translateGemini = (request: TranslationRequest) => (context: Context) =>
-  gemini.translate(request, GEMINI_KEY, context.progress);
+const translateGemini = (request: TranslationRequest) => (context: Context) => {
+  const counted = context.onRequest;
+  return gemini.translate(request, GEMINI_KEY, context.progress, () => counted('gemini'));
+};
 const geminiRequest = (overrides: Partial<TranslationRequest> = {}) =>
   translationRequest({ model: GEMINI_MODEL, ...overrides });
 
@@ -1999,6 +2042,7 @@ const translateChain =
       keyFor: (id) => (keys.includes(id) ? (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY) : ''),
       crossProvider: cross,
       onChunk: context.progress,
+      onRequest: context.onRequest,
     });
 const allBusyGemini = () => times(4 * 3, gemini503);
 
@@ -2021,6 +2065,7 @@ await scenario('fallback.gemini.all-busy-then-haiku-without-lookup', [...allBusy
     keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
     crossProvider: true,
     onChunk: context.progress,
+    onRequest: context.onRequest,
   }),
 );
 // A fallback model that answers with an error of its own: the error names it.
@@ -2076,6 +2121,7 @@ await scenario('fallback.anthropic.research-then-529-no-fallback', researchThen5
     keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
     crossProvider: true,
     onChunk: context.progress,
+    onRequest: context.onRequest,
   }),
 );
 
