@@ -1487,3 +1487,79 @@ choice, the floor on the whole-word length, would drop phrases such as «يا
 أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
 ties, named after the first āyah. **Decided here: the floor as before.**
 Say if the stricter floor is wanted.
+
+### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
+
+FOUND_ISSUES 116 lists the routes; the sunnah.com one was fixed on
+2026-12-01 (a record must agree with the book's matn). What is left needs
+a choice, not a fix, because each measure trades one error for another:
+
+1. **The three-word route at the cited number** (`shortQuoteHolds`): where
+   `isnadEnd` leaves three words or fewer of the entry, the share is 1 and
+   the three words show the whole English. The entry's suggested fix,
+   falling back to the whole entry's length on the short routes, is what
+   115's first version did and dropped: it calls a genuinely short matn
+   with a long chain («لا ضرر ولا ضرار», four words) a part, and takes its
+   English away.
+2. **The count of words** (`shareOfMatnByCount`) reads too high when a
+   model's segment holds commentary or an unstripped chain, and too low
+   when the book opens the ḥadīth with «أخرجه …».
+3. **`findLocalHadith` by shingles** asks how much of the book's words the
+   entry holds, not how much of the entry the book quotes.
+4. **On device**, a cached record or that shingle agreement for an entity
+   that is itself a quotation of part of the ḥadīth.
+5. **Riyāḍ: card and device disagree.** A card looks by text first and
+   called 142 of the owner's 458 low-coverage matn blocks parts (no
+   English); on device and on a tap the number route calls them whole.
+
+**Options.**
+
+- **A. Measure the share on every route by `textMatchIsPart`'s two tests**
+  (coverage of the matn and count of words), with the short routes keeping
+  their own floor. Consistent, and the card and device would agree; costs
+  English on blocks that print a ḥadīth shorter than the dataset (the 142).
+- **B. Leave the routes, make device and tap follow the card for Riyāḍ**,
+  so at least the two paths agree. Smaller; the routes' own errors stay.
+- **C. Leave all as it is**, documented.
+
+**Recommendation: A, measured first** on the owner's Riyāḍ sharḥ the way
+115 was (the 1,654 numbered matn blocks), with the 142 read by hand before
+anything is merged: whether a block that prints two thirds of the ḥadīth
+the dataset prints should show the whole English is the question the
+owner has to answer, and A makes that answer the same everywhere. Nothing
+was built in fix batch 3.
+
+### 128. The whole ḥadīth behind "Show the full ḥadīth": what is still open
+
+The toggle was built on 2026-11-28 (FOUND_ISSUES 128) and, since 125, is
+drawn only for a confident choice. The entry left these for the owner:
+
+1. **The whole ḥadīth's Arabic.** Only its English is shown and stored.
+   - a) Keep it so (today). The Arabic above is the book's words; a tap on
+     the ḥadīth in the page shows the whole of it in both languages.
+   - b) Store and show the dataset's Arabic under the English. About
+     doubles what each part adds to a card (chain included), and a shared
+     chapter carries it too.
+   - c) Show it without storing it: read from the imported collection when
+     the toggle opens (as Vowels does since 160). Nothing grows, but a card
+     opened where the collection is not imported shows English only.
+   **Recommendation: c**, falling back to (a) silently when the collection
+   is not there; it follows the rule that verified text is read from its
+   source, not copied into the card.
+2. **The number in the heading** for the eight collections whose dataset
+   positions are not the printed numbers. Today the heading names the
+   collection only. Options: keep that; or print the model's citation
+   («cited as 3358») beside it, labelled as the citation, not the dataset's.
+   **Recommendation: keep it**: 127 measured the gap (Tirmidhī +70, Muslim
+   ×2.5), and a number next to the dataset's English reads as its address.
+3. **Open or closed is not stored.** A card drawn afresh is closed (after a
+   reload, after turning the tablet). **Recommendation: leave it**; storing
+   it would write the card on every tap.
+4. **Cards made before 128 have no button** until retranslated. Options: a
+   one-off pass that fills `wholeHadith` on stored parts from the imported
+   collections (by their `partOf`, through the same search), or leave them.
+   **Recommendation: leave them**; a retranslation of the card gives the
+   button, and a pass that rewrites stored cards is a migration the owner
+   should ask for.
+
+Nothing was built.
