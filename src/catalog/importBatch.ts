@@ -118,9 +118,10 @@ export class CatalogImportBatch {
   /**
    * Stop the current book where it stands and skip the rest.
    *
-   * The crawler checks its pause flag at the top of each page, so this takes
-   * effect within a page — not at the end of the book. Everything already
-   * fetched is kept and the book resumes from the Library.
+   * The crawler stops asking for pages at once and lets the requests already
+   * out finish, so this takes effect within a page or two — not at the end of
+   * the book. Everything already fetched is kept and the book resumes from
+   * the Library.
    */
   stopNow(): void {
     if (!this.state.running) return;
@@ -268,7 +269,11 @@ export class CatalogImportBatch {
           }),
         ]);
         this.wakeWaiting = () => undefined;
-        if (!this.cancelled) outcome = await this.crawler.start(book.id);
+        if (this.cancelled) break;
+        // The note goes as soon as the crawler is free: its own crawl shows
+        // nothing in red.
+        this.patchRow(entry.shamelaId, { error: null });
+        outcome = await this.crawler.start(book.id);
       }
       const status: EntryStatus = outcome === 'complete' ? 'done' : 'partial';
 

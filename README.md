@@ -1921,7 +1921,9 @@ A Shamela book is crawled page by page (`ingest/crawler.ts`). Until December
 and four IndexedDB transactions a page: about one page a second, so an hour for
 the 3,784 pages of 9260. Measured on the owner's PC through the dev proxy, the
 129 pages of 11244 took **207 s** that way and take **38 s** now, with the same
-pages, the same 594 blocks byte for byte and the same 156 entities.
+page rows (volume, printed page, stored HTML), the same 594 blocks (id, type,
+text, ḥadīth number, contents node, spans and anchor compared) and the same
+156 entities.
 
 - **Two stages, run together.** Stage 1 downloads through the `HttpClient`
   and hands each page's raw HTML on; stage 2 parses it into the page row and
@@ -1933,7 +1935,9 @@ pages, the same 594 blocks byte for byte and the same 156 entities.
   requests in flight and four a second. A 429, a 5xx or a timeout (30 s)
   halves the rate at once, once per episode; a Retry-After holds every new
   request until it has passed (five minutes at most); the rate climbs back
-  half a page a second per fifty clean pages. Shamela is a free scholarly
+  half a page a second per fifty clean pages. Retry-After reaches the page
+  only because the proxy's `/shamela` route exposes it (`proxy/worker.js`;
+  deploy it before the tag that ships this). Shamela is a free scholarly
   library: the crawl must not hammer it, and it listens when it is told.
 - **Writes in batches**: blocks, then pages, then the crawl state and the book
   row, every twenty pages or five seconds, and always at a pause, at the end,

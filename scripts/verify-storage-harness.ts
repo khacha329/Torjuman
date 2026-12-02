@@ -650,14 +650,6 @@ const phases: Record<string, Phase> = {
     for (const [bookId, index, volume, printPage] of [[A, 3, 2, 5], [A, 1, 1, 9], [A, 2, null, null], [B, 1, 1, 1]] as const) {
       await record.step(`putPage ${bookId} p${index}`, () => s.putPage(page(bookId, index, { volume, printPage }) as never));
     }
-    // The crawl's batch write (ingest/crawler.ts): two new pages and one
-    // already stored, rewritten, in one call; and an empty batch.
-    await record.step('putPages([])', () => s.putPages([]));
-    await record.step('putPages A p4, p5 and p1 again', () => s.putPages([
-      page(A, 4, { volume: 2, printPage: 6 }),
-      page(A, 5, { volume: 2, printPage: 7 }),
-      page(A, 1, { volume: 1, printPage: 10 }),
-    ] as never));
     await record.step('getPage A 2', () => s.getPage(A, 2));
     await record.step('getPage A 9 (missing)', () => s.getPage(A, 9));
     await record.step('listFetchedPageIndices A', () => s.listFetchedPageIndices(A));
@@ -665,6 +657,18 @@ const phases: Record<string, Phase> = {
     await record.step('listPageMeta A', () => s.listPageMeta(A));
     await record.step('countPages A', () => s.countPages(A));
     await record.step('countPages B', () => s.countPages(B));
+    // The crawl's batch write (ingest/crawler.ts), after the reads above so
+    // their record stands: an empty batch, then two new pages and one already
+    // stored, rewritten, in one call, and the reads that show it.
+    await record.step('putPages([])', () => s.putPages([]));
+    await record.step('putPages A p4, p5 and p1 again', () => s.putPages([
+      page(A, 4, { volume: 2, printPage: 6 }),
+      page(A, 5, { volume: 2, printPage: 7 }),
+      page(A, 1, { volume: 1, printPage: 10 }),
+    ] as never));
+    await record.step('listFetchedPageIndices A after putPages', () => s.listFetchedPageIndices(A));
+    await record.step('listPageMeta A after putPages', () => s.listPageMeta(A));
+    await record.step('countPages A after putPages', () => s.countPages(A));
     return record.result();
   },
 

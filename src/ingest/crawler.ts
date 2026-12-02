@@ -158,6 +158,10 @@ export class Crawler {
    */
   async start(bookId: string, options: { onlyPages?: number[] } = {}): Promise<CrawlOutcome> {
     if (this.running) return 'busy';
+    // The progress names this book from the first moment, not the previous
+    // one: a start that fails in its first reads (an unknown book) must not
+    // mark the last book failed, and a catalog batch's "Stop now" must see
+    // its own book here before the reads are done (review of step 1).
     // Claimed before the first await (FOUND_ISSUES 143): it used to be set
     // only after four IndexedDB reads, and two starts inside that gap — a
     // catalog batch's next book and a tap on Resume — both ran, shared one
@@ -165,6 +169,19 @@ export class Crawler {
     this.running = true;
     this.paused = false;
     this.pauseSignal = new AbortController();
+    this.progress = {
+      bookId,
+      status: 'running',
+      currentPage: 0,
+      fetchedPages: 0,
+      totalPages: 0,
+      failedPages: [],
+      lastError: null,
+      pagesPerSecond: null,
+      secondsLeft: null,
+      allowedRate: this.pace.maxPerSecond,
+      waitingUntil: null,
+    };
     this.keepAwake.hold();
     try {
       return await this.crawl(bookId, options);
@@ -379,7 +396,14 @@ export class Crawler {
       for (;;) {
         const item = downloaded.shift();
         if (item) {
-          const parsed = parseDownloadedPage(book, item.html, tocIndex);
+          // A parser that throws on a page is treated like one that found no
+          // text: fetched again, then a failed page, and the crawl goes on.
+          let parsed: ReturnType<typeof parseDownloadedPage> = null;
+          try {
+            parsed = parseDownloadedPage(book, item.html, tocIndex);
+          } catch {
+            parsed = null;
+          }
           if (!parsed) {
             retry(item, 'page markup did not contain a text container');
           } else {
@@ -433,7 +457,12 @@ export class Crawler {
     // Whatever arrived is kept, at a pause and when something failed too.
     if (pendingPages.length > 0 || downloaded.length > 0) {
       for (const item of downloaded.splice(0)) {
-        const parsed = parseDownloadedPage(book, item.html, tocIndex);
+        let parsed: ReturnType<typeof parseDownloadedPage> = null;
+        try {
+          parsed = parseDownloadedPage(book, item.html, tocIndex);
+        } catch {
+          parsed = null;
+        }
         if (parsed) {
           pendingPages.push(parsed.page);
           pendingBlocks.push(...parsed.blocks);
@@ -444,13 +473,15 @@ export class Crawler {
     }
     if (failure !== null) throw failure;
 
-    if (this.paused) {
+    const complete = failed.size === 0 && stored.size >= book.totalPages;
+
+    // A Pause tapped once every page is in (during the last write) is too
+    // late to stop anything: the book is finished as if it had not been.
+    if (this.paused && !complete) {
       this.emit({ status: 'paused', waitingUntil: null });
       await this.saveState(bookId, 'paused', nextGap(), [...failed]);
       return 'paused';
     }
-
-    const complete = failed.size === 0 && stored.size >= book.totalPages;
 
     if (complete) {
       this.emit({ status: 'running', lastError: null });

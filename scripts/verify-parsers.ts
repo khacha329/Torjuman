@@ -258,7 +258,7 @@ expect(
 
 console.log('\n=== Ingest pipeline ===');
 
-const { storePage, reparsePage, TocIndex } = await import('../src/ingest/importer');
+const { storePage, reparsePage, parseDownloadedPage, TocIndex } = await import('../src/ingest/importer');
 
 type AnyRecord = Record<string, unknown>;
 
@@ -405,11 +405,18 @@ const fakeBook = {
     '',
   );
 
-  // Re-fetching a page the crawler already has (a retry, an overlapping resume)
-  // goes through storePage, not reparsePage — same guarantee required.
-  const parsed500 = parsePage(read('page-9260-500.html'), 9260)!;
+  // Re-fetching a page whose blocks are already stored (its page row lost to
+  // a reload between the two writes, which the crawler then sees as a gap)
+  // goes through the crawler's own path: parseDownloadedPage, then the
+  // blocks written over their old rows by id, then the page row
+  // (ingest/crawler.ts). The crawler deletes nothing first, so the same
+  // guarantee — same ids, no extras — has to come from the parse alone.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await storePage(storage as any, fakeBook as any, parsed500 as any, tocIndex);
+  const refetched = parseDownloadedPage(fakeBook as any, read('page-9260-500.html'), tocIndex)!;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await storage.putBlocks(refetched.blocks as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await storage.putPage(refetched.page as any);
   expect(
     're-fetching an already-stored page also reuses its block IDs',
     [...before.keys()].every((id) => storage.blocks.has(id)),
@@ -3353,7 +3360,7 @@ console.log('\n=== Catalog import batch ===');
     expect(
       '  having returned normally, not thrown',
       true,
-      '(so the outcome must be read off the crawler, never assumed from a clean return)',
+      '(a stand-in of the old shape; the real crawler now returns how it ended — check "142" below)',
     );
   }
 
@@ -5084,6 +5091,10 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     check('  and never the Origin or a Cookie', [sent?.headers.origin, sent?.headers.cookie], [undefined, undefined]);
     check('  the session id and Retry-After are passed back and exposed to the page', [response.headers.get('Mcp-Session-Id'), response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], ['session-1', '5', 'Mcp-Session-Id, Retry-After']);
     response = await call('/shamela/book/1');
+    // Since the faster import the crawl reads a 429's Retry-After
+    // (ingest/rateLimiter.ts), so /shamela exposes it — and only it.
+    check('  /shamela passes Retry-After back, and not the session id', [response.headers.get('Retry-After'), response.headers.get('Mcp-Session-Id'), response.headers.get('Access-Control-Expose-Headers')], ['5', null, 'Retry-After']);
+    response = await call('/dorar/x');
     check('  other routes pass neither back', [response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], [null, null]);
     response = await call('/shamela-mcp/', { Origin: ALLOWED });
     check('  a GET on it is refused', response.status, 405);
@@ -9327,16 +9338,32 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
     const http = makeHttp();
     const crawler = new Crawler(http as never, storage as never, { pace: fast });
     const [a, b] = await Promise.all([crawler.start(BOOK_ID), crawler.start(BOOK_ID)]);
+    check('  the progress names the book from the first call, before any storage read', (() => {
+      const c = new Crawler(http as never, storage as never, { pace: fast });
+      void c.start('shamela-777009').catch(() => undefined);
+      return c.current?.bookId;
+    })(), 'shamela-777009');
     check('143: two starts together — one crawls, the other is told busy at once', [a, b], ['complete', 'busy']);
     check('  and each page was asked for once', Math.max(...http.requests.values()), 1);
-    check('  isRunning is true from the first call, before any storage read', (() => {
+    {
       const c = new Crawler(http as never, storage as never, { pace: fast });
       const pending = c.start(BOOK_ID);
-      const running = c.isRunning;
-      void pending;
-      return running;
-    })(), true);
-    await crawler.whenIdle();
+      check('  isRunning is true from the first call, before any storage read', c.isRunning, true);
+      await pending;
+    }
+    {
+      // 2c of the review: an unknown book fails on its own progress, not the last book's.
+      const c = new Crawler(http as never, storage as never, { pace: fast });
+      await c.start(BOOK_ID);
+      let thrown = '';
+      try {
+        await c.start('shamela-404404');
+      } catch (error) {
+        thrown = (error as Error).message;
+      }
+      check('  a start that fails in its first reads reports on its own book', [thrown, c.current!.bookId, c.current!.status], ['Unknown book shamela-404404', 'shamela-404404', 'failed']);
+      check('  and the book before it still reads complete', storage.books.get(BOOK_ID)!.importStatus, 'complete');
+    }
   }
 
   // --- FOUND_ISSUES 142: a batch book while another crawls ------------------
@@ -9373,12 +9400,20 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
       const row = state.rows[0];
       if (row?.error) waitingSeen.push(row.error);
     });
+    // What the row says while its own book is crawling.
+    const duringOwnCrawl: (string | null)[] = [];
+    crawler.subscribe((progress) => {
+      if (progress.bookId === BOOK_ID && progress.status === 'running' && progress.fetchedPages > 0) {
+        duringOwnCrawl.push(batch.current.rows[0]?.error ?? null);
+      }
+    });
     await batch.start([entryRow]);
     await otherCrawl;
     const row = batch.current.rows[0];
     const book = storage.books.get(BOOK_ID);
     check('142: a batch book started while another crawls waits, then is crawled — not reported done uncrawled', [row.status, book?.importStatus, (book?.fetchedPages as number) > 0], ['done', 'complete', true]);
     check('  the row said it was waiting meanwhile', waitingSeen.some((e) => e.startsWith('Waiting for another book')), true);
+    check('  and stopped saying so once its own crawl began (nothing in red during it)', duringOwnCrawl.length > 0 && duringOwnCrawl.every((error) => error === null), true);
     check('  and the other book finished too', storage.books.get(OTHER)!.importStatus, 'complete');
   }
 }

@@ -17,7 +17,10 @@
 // back 429 are one signal, not three), a Retry-After holds every new request
 // until it has passed, and the rate climbs back only slowly, half a page a
 // second for every fifty pages that come back clean, so a server that pushed
-// back once is not met again at full speed a moment later.
+// back once is not met again at full speed a moment later. Retry-After
+// reaches the page through the proxy only because its `/shamela` route
+// exposes the header (proxy/worker.js); a deployed Worker older than that
+// drops it, and only the halving applies.
 //
 // Pure and clock-injected, so `npm run verify` drives it with a fake clock
 // (check V, "rate limiter").

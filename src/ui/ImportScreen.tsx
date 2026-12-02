@@ -268,7 +268,8 @@ function PreviewCard({
       <div className="mb-5 rounded-md border border-rule bg-parchment p-3 text-sm">
         <p className="mb-1 font-medium">About the import</p>
         <p className="text-muted">
-          Pages are fetched at up to four a second, three at a time, so about{' '}
+          Pages are fetched at up to {SHAMELA_PACE.maxPerSecond} a second,{' '}
+          {SHAMELA_PACE.maxInFlight} at a time, so about{' '}
           <strong>{minutes} {minutes === 1 ? 'minute' : 'minutes'}</strong> for this book.
           Shamela is a free scholarly library, and the import slows down by itself when it
           is asked to.
@@ -368,7 +369,8 @@ function CrawlPanel({ bookId }: { bookId: string }) {
 
       {!done && progress.status === 'running' && progress.allowedRate < SHAMELA_PACE.maxPerSecond && (
         <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
-          Shamela asked the import to slow down, so it now fetches at most{' '}
+          Shamela was slow to answer or asked the import to slow down, so it now fetches at
+          most{' '}
           {progress.allowedRate.toFixed(progress.allowedRate < 1 ? 2 : 1)} pages a second
           {progress.waitingUntil !== null
             ? `, and asks for no page before ${new Date(progress.waitingUntil).toLocaleTimeString()}`

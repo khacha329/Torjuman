@@ -2089,6 +2089,13 @@ text changed (onboarding, onboarding--claude, reader-retranslate, and, since
 89a124b, settings--offline-translation and settings--offline-downloading)
 also need a container `--write-manifest`.
 
+**Faster import (2026-12-02).** The crawl panel's text changed, so
+`import-crawling.html` was re-hashed at both sizes (the DOM reproduces on
+this PC), and `import-crawling.png` at both sizes joins the screenshots owed
+to a `--write-manifest` run in the container. On this PC, clean `main`
+(`9980fd5`) matched 194 of 386 files and the branch matched the same files
+but those two DOM captures.
+
 ## 99. "Same provider and model" retranslates on the profile's, not the card's (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane B2. The Retranslate menu's "Same provider and
@@ -5513,3 +5520,39 @@ Amiri behind it (the muṣḥaf's text is shown there), but the printed Arabic
 of every card, as before, does not. Not new, and not seen to fail on the
 tablet. Left as it is: a fix sets the same font on every segment's Arabic,
 which changes every card capture in check U.
+
+## NEW-A. Deleting a book while it imports lets the crawl write it back (2026-12-02, found by the review of faster import step 1)
+
+`StorageAdapter.deleteBook` does not stop a crawl of that book. The crawler
+keeps writing pages, blocks, its crawl state and the book row, and the book
+row it writes is the copy read at the start when the stored one is gone
+(`putBookRow` in ingest/crawler.ts), so the deleted book comes back with
+whatever pages arrive. Not new: the old crawler wrote `{...book}` every page.
+Not measured. A fix would have the Library pause (or refuse to delete) a book
+that is crawling, or the crawler stop when its book row is gone.
+
+## NEW-B. Add book's Import and the crawl panel's Resume and Retry ignore a busy crawler (2026-12-02, found by the review of faster import step 1)
+
+`ImportScreen`'s `confirm` checks `crawler.isRunning` and then starts, and
+the crawl panel's Resume and Retry failed pages call `start` and
+`retryFailed` without reading their outcome. Since step 1 both return
+'busy' instead of doing nothing silently, but these callers still drop it,
+so a tap in the narrow window after another crawl claims the crawler does
+nothing visible (the shape of FOUND_ISSUES 81). Not new. Not measured.
+
+## NEW-C. Offline, three downloaders mark pages failed three times as fast (2026-12-02, found by the review of faster import step 1)
+
+A request that gets no answer at all (offline) is neither clean nor a
+throttle to the rate limiter, and is retried three times like any failure.
+With three requests in flight, losing the connection now turns pages into
+failed pages about three times as fast as the one-at-a-time crawl did, each
+then needing "Retry failed pages". Not new in kind. A fix could pause the
+crawl when the browser reports offline (app/ has an online state).
+
+## NEW-D. A progress listener that throws stops the downloads but not the writes (2026-12-02, found by the review of faster import step 1)
+
+If a subscriber to the crawler's progress throws, the downloader that
+emitted rejects, `Promise.all` in `Crawler.crawl` rejects early, and the
+parser and the other downloaders go on writing after `start` has returned.
+No listener in the app throws. Left as it is; a fix would call listeners
+inside a try.
