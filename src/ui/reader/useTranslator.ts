@@ -1,10 +1,11 @@
+import { useCardVowels } from './useCardVowels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { beginActivity } from '../../services/activity';
 import { useApp } from '../../app/AppContext';
 import { secrets } from '../../services/secrets';
 import { recordRetrieval } from '../../services/retrievalLog';
 import { newId } from '../../lib/id';
-import type { Block, Entity, HadithConfirmation, ProviderId, QuickTranslation, TranslationCard } from '../../types';
+import type { Block, Entity, HadithConfirmation, ProviderId, QuickTranslation, SegmentVowelling, TranslationCard } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
 import { providerFor, runnableProvider } from '../../translation/providers/registry';
@@ -127,7 +128,7 @@ function withCloudRequest(
   };
 }
 
-export function useTranslator(bookId: string, blocks: Block[], entities: Entity[] = []) {
+export function useTranslator(bookId: string, blocks: Block[], entities: Entity[] = [], entitiesLoaded = true) {
   const { storage, http, activeProfile, glossary, settings, refreshGlossary } = useApp();
 
   const [cards, setCards] = useState<TranslationCard[]>([]);
@@ -584,7 +585,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         }
 
         // The provider's answer and everything done to it before it is a card
-        // (cloudTranslation.ts), shared with Lecture mode's quick translations.
+        // (cloudTranslation.ts), shared with Reading mode's quick translations.
         const { finished, outcome, excerptRequests } = await translateOnCloud({
           anchor,
           standalone,
@@ -893,7 +894,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   );
 
   /**
-   * Lecture mode's "Keep as card": a complete quick translation stored as a
+   * Reading mode's "Keep as card": a complete quick translation stored as a
    * card (`cardFromQuick`), shown in the panel at once. Nothing is asked of a
    * model; the quick row stays.
    */
@@ -920,7 +921,24 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   );
 
   /**
-   * A request made outside `translate` counted in the session totals: Lecture
+   * A card's vowelling stored on it (docs/plans/reading-vowels.md D2): the
+   * card as stored now, with `vowels` replaced. A card deleted or replaced
+   * meanwhile is left alone, and an empty list leaves no field behind.
+   */
+  const saveVowels = useCallback(
+    async (card: TranslationCard, vowels: SegmentVowelling[]) => {
+      const stored = cardsRef.current.find((existing) => existing.id === card.id);
+      if (!stored) return;
+      const { vowels: _was, ...rest } = stored;
+      const next: TranslationCard = vowels.length > 0 ? { ...rest, vowels } : rest;
+      upsert(next);
+      await storage.putCard(next);
+    },
+    [storage, upsert],
+  );
+
+  /**
+   * A request made outside `translate` counted in the session totals: Reading
    * mode's quick translations (useQuickTranslations), which share this line
    * so the session shows one cost, not two (docs/plans/lecture-mode.md, D11).
    */
@@ -929,6 +947,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       setStats((previous) => withCloudRequest(previous, providerId, result)),
     [],
   );
+
+  // Each card's Vowels control (docs/plans/reading-vowels.md D6), counted in
+  // the same session line as Reading mode's vowelling.
+  const vowelsFor = useCardVowels({ blocks, entities, entitiesLoaded, saveVowels, countRequest });
 
   const addGlossaryTerm = useCallback(
     async (arabic: string) => {
@@ -965,5 +987,6 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
     isStale,
     countRequest,
     keep,
+    vowelsFor,
   };
 }

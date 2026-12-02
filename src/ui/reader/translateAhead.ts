@@ -1,7 +1,7 @@
 import type { Block } from '../../types';
 import { isDivider } from '../../shamela/structure';
 
-// Lecture mode's translate ahead: after a tap, the next paragraphs of the
+// Reading mode's translate ahead: after a tap, the next paragraphs of the
 // chapter are translated in the background, so they are ready when the lesson
 // reaches them (docs/plans/lecture-mode.md, Design 7). Pure, so check V can
 // pin the limits; useQuickTranslations runs them.

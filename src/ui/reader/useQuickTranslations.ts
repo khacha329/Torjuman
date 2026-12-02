@@ -10,7 +10,9 @@ import { glossaryHashOf } from '../../translation/prompt';
 import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
 import { translateOnCloud } from './cloudTranslation';
 import { aheadBlocks, aheadCount } from './translateAhead';
+import { mayRequestVowels } from '../../translation/cardVowelling';
 import {
+  blockScriptureRanges,
   checkTashkil,
   requestTashkil,
   scriptureKept,
@@ -29,7 +31,7 @@ import {
   samePassage,
 } from './translationSteps';
 
-// Lecture mode's quick translations: a tapped paragraph translated whole,
+// Reading mode's quick translations: a tapped paragraph translated whole,
 // shown under it (docs/plans/lecture-mode.md, Design 1–3, 6, 10).
 //
 // The same pipeline as a card. `translateOnCloud` is the card's own cloud
@@ -75,16 +77,16 @@ export interface UseQuickTranslationsInput {
    */
   entitiesLoaded: boolean;
   /**
-   * The book is read in Lecture mode now. Machine vowelling asks for nothing
-   * in Study: a paragraph opened in Lecture whose translation arrives after a
+   * The book is read in Reading mode now. Machine vowelling asks for nothing
+   * in Study: a paragraph opened in Reading mode whose translation arrives after a
    * switch to Study is not vowelled (the final review).
    */
-  lecture: boolean;
+  inReadingMode: boolean;
   /** The translator's session totals, which quick requests share (D11). */
   countRequest: (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) => void;
 }
 
-export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, lecture, countRequest }: UseQuickTranslationsInput) {
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, countRequest }: UseQuickTranslationsInput) {
   const { storage, http, activeProfile, glossary, settings } = useApp();
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -235,7 +237,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // profile's provider, which may be a paid one.
       const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
       if (!apiKey) {
-        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         return null;
       }
       const anchor = paragraphAnchor(block);
@@ -419,7 +421,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const toggle = useCallback(
     (block: Block) => {
       if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
-        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         return;
       }
       if (open.has(block.id)) {
@@ -468,8 +470,11 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
 
   // ---------------------------------------------------------- machine vowelling
 
-  /** Machine vowelling is on: Experimental features and its own switch. */
-  const vowellingOn = settings.experimentalFeatures && settings.machineVowelling;
+  // New vowelling is asked for only with Experimental features, Machine
+  // vowelling and Show vowelling all on (mayRequestVowels); a stored one is
+  // shown whenever Show vowelling is (docs/plans/reading-vowels.md D8).
+  const vowellingOn = mayRequestVowels(settings);
+  const vowellingShown = settings.showVowelling;
   /**
    * A vowelling asked for and not stored, by quick row id: in flight, or
    * discarded with its reason (failed, or not the paragraph's letters). In
@@ -488,23 +493,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * resolve is not sent either.
    */
   const scriptureIn = useCallback(
-    (block: Block) => {
-      const orderOf = new Map(blocks.map((entry) => [entry.id, entry.order]));
-      const ranges: { start: number; end: number }[] = block.spans
-        .filter((span) => span.kind === 'quran' || span.kind === 'quote')
-        .map((span) => ({ start: span.start, end: span.end }));
-      for (const entity of entities) {
-        if (entity.type !== 'quran' && entity.type !== 'hadith') continue;
-        const first = orderOf.get(entity.startBlockId);
-        const last = orderOf.get(entity.endBlockId);
-        if (first === undefined || last === undefined || block.order < first || block.order > last) continue;
-        ranges.push({
-          start: entity.startBlockId === block.id ? entity.startOffset : 0,
-          end: entity.endBlockId === block.id ? entity.endOffset : block.text.length,
-        });
-      }
-      return ranges;
-    },
+    // Moved to tashkil.ts unchanged, so a card's vowelling cuts its prose the
+    // same way (docs/plans/reading-vowels.md D5).
+    (block: Block) => blockScriptureRanges(block, new Map(blocks.map((entry) => [entry.id, entry.order])), entities),
     [blocks, entities],
   );
 
@@ -587,15 +578,16 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // the switch is on: when it opens, when its translation arrives, or when the
   // switch is turned on with it open. Never one only translated ahead.
   useEffect(() => {
-    if (!vowellingOn || !lecture) return;
+    if (!vowellingOn || !inReadingMode) return;
     for (const id of open) {
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
-      // A served card is not a quick row and holds no vowelling (D8, D12).
+      // A served card is not a quick row: Reading mode vowels quick rows only
+      // (D8, D12); a card has its own Vowels (docs/plans/reading-vowels.md).
       const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
       if (block && quickRow) void vowel(quickRow, block);
     }
-  }, [blocks, lecture, open, rows, shownFor, vowel, vowellingOn]);
+  }, [blocks, inReadingMode, open, rows, shownFor, vowel, vowellingOn]);
 
   /** The open paragraphs and what each shows, for the block list. */
   const inline = useMemo(() => {
@@ -609,7 +601,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // still checks against the paragraph's text as it is now.
       const quickRow = rows.find((existing) => existing.id === row.id);
       let vowelling: InlineQuick['vowelling'];
-      if (vowellingOn && tashkilEligible(block.type) && quickRow) {
+      if (vowellingShown && tashkilEligible(block.type) && quickRow) {
         const note = vowelNotes.get(quickRow.id);
         if (quickRow.vowelling && vowellingShows(quickRow.vowelling.text, block)) {
           vowelling = { kind: 'shown', text: quickRow.vowelling.text, model: quickRow.vowelling.model };
@@ -625,7 +617,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       });
     }
     return shown;
-  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingOn, vowellingShows]);
+  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingShown, vowellingShows]);
 
   /** A quick row is stale when today's key for its paragraph is another. */
   const isStale = useCallback(
@@ -684,7 +676,7 @@ export interface InlineQuick {
   /** A card of the same paragraph and model, shown in place (D8). */
   servedFromCard: boolean;
   /**
-   * Machine vowelling, while it is switched on and the paragraph is not
+   * Machine vowelling, while Show vowelling is on and the paragraph is not
    * scripture: the vowelled paragraph, or that it is being asked for, or why
    * it was discarded.
    */

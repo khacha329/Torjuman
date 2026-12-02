@@ -64,8 +64,9 @@
 // card has the two glosses added and one flag, the screen says so under the
 // segment, and the added glosses are asserted to be the marked ones.
 //
-// Two groups for Lecture mode (docs/plans/lecture-mode.md, step 5) come last:
-// the book opened in Lecture (its localStorage entry), translate ahead 0, and
+// Five groups for Reading mode (docs/plans/lecture-mode.md, step 5) come next
+// to last, before Card vowelling (docs/plans/reading-vowels.md):
+// the book opened in Reading mode (its localStorage entry), translate ahead 0, and
 // a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
 // tap's quick translation, closed and reopened with no request, a matn whose
 // reply gives the verse and the ḥadīth model English (never shown,
@@ -603,13 +604,13 @@ async function untilCards(page, label, predicate) {
 /**
  * A measured height at Chromium's layout precision, 1/64 px. A box's height
  * is read from its top and bottom, each a float, and a 44 px toggle came out
- * 43.99993896484375 px when the header's Study / Lecture switch moved the card
+ * 43.99993896484375 px when the header's Study / Reading switch moved the card
  * panel to another fractional place (lecture mode, step 5): below the layout
  * unit, so not a toggle shorter than 44 px. One really 0.02 px short still
  * reads under 44 here.
  */
 const layoutPx = (px) => Math.round(px * 64) / 64;
-/** Lecture mode's quick rows, in id order, as IndexedDB holds them. */
+/** Reading mode's quick rows, in id order, as IndexedDB holds them. */
 const quickRowsOf = async (page) => {
   const { quickTranslations } = await dumpDatabase(page, ['quickTranslations']);
   return quickTranslations.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -634,7 +635,7 @@ async function untilQuick(page, label, predicate) {
 /**
  * A tap on a paragraph, as a finger would make it, at a point of the
  * paragraph's own box that is not on a verse or ḥadīth (a tap there opens its
- * sheet instead). Then the tap's wait (LECTURE_TAP_DELAY_MS, 300 ms) and a
+ * sheet instead). Then the tap's wait (READING_TAP_DELAY_MS, 300 ms) and a
  * little more, so a request it starts has arrived and a toggle has rendered.
  */
 async function tapParagraph(page, index) {
@@ -845,7 +846,7 @@ async function group(browser, base, name, { keys = ['gemini'], profile = null, s
       await body(ctx);
       await noRequest(`${id}: at its end`);
       entry.cards = await cardsOf(page);
-      // Lecture mode's groups only, so every other group's record is as it was.
+      // Reading mode's groups only, so every other group's record is as it was.
       if (quick) entry.quick = await quickRowsOf(page);
       entry.screen = await settledScreen(page);
       if (quick) entry.inline = await inlineOf(page);
@@ -1041,37 +1042,37 @@ const threeBlockAnswer = (english) => answer([
 ], { cached: 0 });
 const blockAnswer = (index, english, usage) => answer([prose(TEXTS[index], english)], usage);
 
-// ------------------------------------------------------------------ Lecture mode
+// ------------------------------------------------------------------ Reading mode
 
 /**
- * Lecture mode's quick translation (docs/plans/lecture-mode.md, step 5): the
- * reader opened in Lecture (its localStorage entry), translate ahead 0 so
+ * Reading mode's quick translation (docs/plans/lecture-mode.md, step 5): the
+ * reader opened in Reading mode (its localStorage entry), translate ahead 0 so
  * each tap is one request. Recorded beside the usual fields: the
  * quickTranslations rows and what each open paragraph shows under it.
  */
-async function lectureGroup(scenario, { page, nextLoad }) {
+async function readingGroup(scenario, { page, nextLoad }) {
   const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
 
-  await scenario('lecture-tap', 'Lecture mode: block 1 tapped → one Flash-Lite request held, the paragraph showing "Translating…"; answered: the quick translation under the paragraph, a quickTranslations row, no card', async (p) => {
+  await scenario('reading-tap', 'Reading mode: block 1 tapped → one Flash-Lite request held, the paragraph showing "Translating…"; answered: the quick translation under the paragraph, a quickTranslations row, no card', async (p) => {
     await tapParagraph(page, 0);
     const held = await p.request('the quick translation');
     await p.state('while the request is held');
     p.inline('while the request is held', await inlineOf(page));
-    await held.respond(quickReply(0, 'Lecture: the first paragraph, quickly'));
+    await held.respond(quickReply(0, 'Reading mode: the first paragraph, quickly'));
     await untilQuick(page, 'the complete row', (rows) => rows.some((row) => row.status === 'complete'));
   });
 
-  await scenario('lecture-collapse', 'block 1 tapped again: its quick translation closes, no request', async (p) => {
+  await scenario('reading-collapse', 'block 1 tapped again: its quick translation closes, no request', async (p) => {
     await tapParagraph(page, 0);
     await p.noRequest('a tap that closes');
   });
 
-  await scenario('lecture-reopen', 'block 1 tapped a third time: open again from the stored row, no request', async (p) => {
+  await scenario('reading-reopen', 'block 1 tapped a third time: open again from the stored row, no request', async (p) => {
     await tapParagraph(page, 0);
     await p.noRequest('a stored row');
   });
 
-  await scenario('lecture-scripture', 'block 5 (a matn quoting a ḥadīth) tapped, the reply giving the ḥadīth model English: the ḥadīth segment shows no model English — enrichment\'s verified text or "translation unavailable", as on a card', async (p) => {
+  await scenario('reading-scripture', 'block 5 (a matn quoting a ḥadīth) tapped, the reply giving the ḥadīth model English: the ḥadīth segment shows no model English — enrichment\'s verified text or "translation unavailable", as on a card', async (p) => {
     await tapParagraph(page, 4);
     const held = await p.request('the matn');
     const at = TEXTS[4].indexOf(HADITH_QUOTE);
@@ -1090,7 +1091,7 @@ async function lectureGroup(scenario, { page, nextLoad }) {
   // verse is the committed muṣḥaf's, as in every group), with no entity, as
   // a verse the detector missed would be. The reader reloads to read it, which
   // closes the open paragraphs (they are kept in memory only).
-  await scenario('lecture-scripture-verse', 'block 13 (prose, then Ibrāhīm 2, written for this scenario) tapped, the reply giving the verse model English: the verse segment shows no model English — the verse’s own English or "translation unavailable", as on a card', async (p) => {
+  await scenario('reading-scripture-verse', 'block 13 (prose, then Ibrāhīm 2, written for this scenario) tapped, the reply giving the verse model English: the verse segment shows no model English — the verse’s own English or "translation unavailable", as on a card', async (p) => {
     const at = FIXED_NOW - 86_400_000;
     const prefix = 'فقرة تجريبية فيها آية بعد هذا الكلام: ';
     await writeRows(page, {
@@ -1116,7 +1117,7 @@ async function lectureGroup(scenario, { page, nextLoad }) {
     if (!shown.includes('Qurʾān')) throw new Error('the verse segment is not shown as a verse');
   });
 
-  await scenario('lecture-error-400', 'block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored', async (p) => {
+  await scenario('reading-error-400', 'block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored', async (p) => {
     await tapParagraph(page, 3);
     const held = await p.request('the quick translation');
     await held.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
@@ -1124,7 +1125,7 @@ async function lectureGroup(scenario, { page, nextLoad }) {
   });
 
   const partial = JSON.stringify([prose(TEXTS[9], 'The tenth: a sentence whose answer is cut')]).slice(0, 40);
-  await scenario('lecture-truncated', 'block 10 tapped, answered MAX_TOKENS twice: what came back shown, the reason, Retry; the raw reply stored (a paid response is never discarded)', async (p) => {
+  await scenario('reading-truncated', 'block 10 tapped, answered MAX_TOKENS twice: what came back shown, the reason, Retry; the raw reply stored (a paid response is never discarded)', async (p) => {
     await tapParagraph(page, 9);
     for (const [i, candidates] of [2048, 4096].entries()) {
       const held = await p.request(`request ${i + 1}`);
@@ -1133,23 +1134,23 @@ async function lectureGroup(scenario, { page, nextLoad }) {
     await untilQuick(page, 'the truncated row', (rows) => rows.some((row) => row.startBlockId === blockId(9) && row.status === 'error'));
   });
 
-  await scenario('lecture-retry', 'block 4\'s Retry: asked again, answered; the complete row replaces the failed one, which held nothing paid for', async (p) => {
+  await scenario('reading-retry', 'block 4\'s Retry: asked again, answered; the complete row replaces the failed one, which held nothing paid for', async (p) => {
     const under = page.locator(`[data-quick-translation="${blockId(3)}"]`);
     await centre(page, under);
     await under.getByRole('button', { name: 'Retry' }).click();
     const held = await p.request('the retry');
-    await held.respond(quickReply(3, 'Lecture: the fourth paragraph, on a retry'));
+    await held.respond(quickReply(3, 'Reading mode: the fourth paragraph, on a retry'));
     await untilQuick(page, 'the retried row', (rows) => rows.filter((row) => row.startBlockId === blockId(3)).every((row) => row.status === 'complete'));
   });
 
-  await scenario('lecture-busy', 'block 3 tapped, Flash Lite 3.5 answering 503 three times (its two retries): Flash 3.8 answers, and the paragraph says so', async (p) => {
+  await scenario('reading-busy', 'block 3 tapped, Flash Lite 3.5 answering 503 three times (its two retries): Flash 3.8 answers, and the paragraph says so', async (p) => {
     await tapParagraph(page, 2);
     for (let i = 1; i <= 3; i++) {
       const held = await p.request(`Flash Lite 3.5, try ${i}`);
       await held.respond(geminiError(503, 'The model is overloaded. Please try again later.', 'UNAVAILABLE'));
     }
     const held = await p.request('Flash 3.8');
-    await held.respond(quickReply(2, 'Lecture: the third paragraph, from the next model'));
+    await held.respond(quickReply(2, 'Reading mode: the third paragraph, from the next model'));
     await untilQuick(page, 'the fallback row', (rows) => rows.some((row) => row.startBlockId === blockId(2) && row.status === 'complete'));
   });
 }
@@ -1160,8 +1161,8 @@ async function lectureGroup(scenario, { page, nextLoad }) {
  * rest of the book; V pins the chapter's end. Each answer is a quick reply to
  * the block the request names, read from the request's own text.
  */
-async function lectureAheadGroup(scenario, { page, context }) {
-  const reply = (index) => answer([prose(TEXTS[index], `Lecture ahead: paragraph ${index + 1}`)], { prompt: 610, candidates: 80 });
+async function readingAheadGroup(scenario, { page, context }) {
+  const reply = (index) => answer([prose(TEXTS[index], `Read ahead: paragraph ${index + 1}`)], { prompt: 610, candidates: 80 });
   /** Answer the next request, which must be for block `index`. */
   const expect = async (p, index, label) => {
     const held = await p.request(label);
@@ -1227,14 +1228,14 @@ async function lectureAheadGroup(scenario, { page, context }) {
   // From the step 6 review: what stops a run ahead that a tap would start
   // once its own request is answered, and a paragraph tapped while it waits
   // ahead.
-  await scenario('ahead-study-stops', 'block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Lecture after', async (p) => {
+  await scenario('ahead-study-stops', 'block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading after', async (p) => {
     await tapParagraph(page, 8);
     const held = await p.request('the tapped paragraph');
     await page.getByRole('button', { name: 'Study', exact: true }).click();
     await held.respond(reply(8));
     await untilQuick(page, 'block 9', rowFor(8));
     await p.noRequest('nothing ahead from Study');
-    await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+    await page.getByRole('button', { name: 'Reading', exact: true }).click();
     await sleep(300);
   });
 
@@ -1265,12 +1266,12 @@ async function quickTabOf(page) {
  * from the cache, no request (the default profile is on Flash Lite 3.5, the
  * quick model, so the keys are one); a row deleted.
  */
-async function lectureQuickTabGroup(scenario, { page }) {
+async function readingQuickTabGroup(scenario, { page }) {
   const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
   const tab = () => page.locator('aside').getByRole('button', { name: 'Quick', exact: true });
 
   await scenario('quick-tab', 'blocks 1 and 3 tapped and answered; the panel\'s Quick tab tapped: both listed in book order, each with Keep as card and Delete', async (p) => {
-    for (const [index, english] of [[0, 'Lecture: the first paragraph, for the Quick tab'], [2, 'Lecture: the third paragraph, for the Quick tab']]) {
+    for (const [index, english] of [[0, 'Reading mode: the first paragraph, for the Quick tab'], [2, 'Reading mode: the third paragraph, for the Quick tab']]) {
       await tapParagraph(page, index);
       const held = await p.request(`block ${index + 1}`);
       await held.respond(quickReply(index, english));
@@ -1307,8 +1308,8 @@ async function lectureQuickTabGroup(scenario, { page }) {
     if (shown === 0) throw new Error('the panel did not leave the Quick tab for the served card');
   });
 
-  await scenario('quick-delete', 'Lecture tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {
-    await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  await scenario('quick-delete', 'Reading tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {
+    await page.getByRole('button', { name: 'Reading', exact: true }).click();
     await tab().click();
     const row = page.locator('[data-quick-row]').filter({ hasText: 'the third paragraph, for the Quick tab' });
     await row.getByRole('button', { name: 'Delete' }).click();
@@ -1326,7 +1327,7 @@ async function lectureQuickTabGroup(scenario, { page }) {
  * answer is built from the request itself: each piece with a fatḥa after
  * every letter (accepted), or with a letter changed (discarded).
  */
-async function lectureVowellingGroup(scenario, { page, nextLoad }) {
+async function readingVowellingGroup(scenario, { page, nextLoad }) {
   const quickReply = (index, english) => answer([prose(TEXTS[index], english)], { prompt: 610, candidates: 80 });
   const piecesOf = (held) => JSON.parse(held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '[]');
   const isVowelling = (held) => /:generateContent$/.test(new URL(held.described.url).pathname);
@@ -1344,7 +1345,7 @@ async function lectureVowellingGroup(scenario, { page, nextLoad }) {
   await scenario('vowel-accept', 'block 1 tapped: its quick translation, then one vowelling request with the paragraph as one piece; answered with harakāt added: shown under the label "Machine vowelling", stored on the quick row', async (p) => {
     await tapParagraph(page, 0);
     const translation = await p.request('the quick translation');
-    await translation.respond(quickReply(0, 'Lecture: the first paragraph, vowelled'));
+    await translation.respond(quickReply(0, 'Reading mode: the first paragraph, vowelled'));
     const held = await p.request('the vowelling');
     if (!isVowelling(held)) throw new Error('the second request is not the vowelling');
     const pieces = piecesOf(held);
@@ -1357,7 +1358,7 @@ async function lectureVowellingGroup(scenario, { page, nextLoad }) {
   await scenario('vowel-reject', 'block 3 tapped: its quick translation; the vowelling answered with a letter changed: discarded with the reason, nothing stored, the paragraph as printed', async (p) => {
     await tapParagraph(page, 2);
     const translation = await p.request('the quick translation');
-    await translation.respond(quickReply(2, 'Lecture: the third paragraph'));
+    await translation.respond(quickReply(2, 'Reading mode: the third paragraph'));
     const held = await p.request('the vowelling');
     const pieces = piecesOf(held);
     await held.respond(vowelReply(pieces.map((text) => fatha(text).replace('ل', 'ر'))));
@@ -1421,15 +1422,95 @@ async function lectureVowellingGroup(scenario, { page, nextLoad }) {
     await sleep(500);
     await tapParagraph(page, 7);
     const translation = await p.request('the quick translation');
-    await translation.respond(quickReply(7, 'Lecture: the eighth paragraph, not vowelled'));
+    await translation.respond(quickReply(7, 'Reading mode: the eighth paragraph, not vowelled'));
     await untilQuick(page, 'block 8', (rows) => rows.some((row) => row.startBlockId === blockId(7) && row.status === 'complete'));
     await p.noRequest('no vowelling with the switch off');
   });
 }
 
-/** Lecture mode with no Gemini key: a notice, and nothing asked (D15). */
-async function lectureNoKeyGroup(scenario, { page }) {
-  await scenario('lecture-no-key', 'Lecture mode, no Gemini key: block 1 tapped → the notice says Lecture mode translates on Gemini; no request', async (p) => {
+// ------------------------------------------------------------------ Card vowelling
+
+/**
+ * Vowelling on cards (docs/plans/reading-vowels.md), Experimental features and
+ * Machine vowelling on. A card is made from THREE_BLOCKS (a verse between two
+ * prose segments); its Vowels asks Gemini once, for the prose only — the verse
+ * comes from the muṣḥaf and is never sent; pressed again it hides the layer
+ * with no request; Show vowelling off hides it and the button, and on again
+ * brings the stored vowelling back with no request. Each scenario records the
+ * cards (`untilCards`), so the stored `vowels` are in the record.
+ */
+async function cardVowelsGroup(scenario, { page, nextLoad }) {
+  const piecesOf = (held) => JSON.parse(held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '[]');
+  const isVowelling = (held) => /:generateContent$/.test(new URL(held.described.url).pathname);
+  const fatha = (text) => text.replace(/([ء-ي])/g, '$1َ');
+  const vowelReply = (texts) => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }], role: 'model' }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 },
+    }),
+  });
+  const vowelsButton = (id) => card(page, id).getByRole('button', { name: 'Vowels', exact: true });
+  const storedVowels = async (id) => ((await cardsOf(page)).find((row) => row.id === id)?.vowels ?? []).map((entry) => [entry.segment, entry.source]);
+  let cardId = null;
+
+  await scenario('card-vowels-make', 'three blocks selected (the middle one a verse) → Translate, answered: a card of prose, the verse, prose', async (p) => {
+    await select(page, ...THREE_BLOCKS);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(threeBlockAnswer('A placeholder translation'));
+    const cards = await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+    cardId = cards[0].id;
+    await vowelsButton(cardId).waitFor();
+  });
+
+  await scenario('card-vowels', 'the card\'s Vowels: one vowelling request holding the two prose segments only; answered with harakāt added: the verse from the muṣḥaf, both prose segments vowelled, each labelled, all stored on the card', async (p) => {
+    await vowelsButton(cardId).click();
+    const held = await p.request('the vowelling');
+    if (!isVowelling(held)) throw new Error('the request is not the vowelling');
+    const pieces = piecesOf(held);
+    const expected = [TEXTS[0].slice('الفقرة '.length).trim(), TEXTS[2].slice(0, TEXTS[2].indexOf('،')).trim()];
+    if (JSON.stringify(pieces) !== JSON.stringify(expected)) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilCards(page, 'the vowelling stored', (rows) => (rows.find((row) => row.id === cardId)?.vowels ?? []).length === 3);
+    await card(page, cardId).locator('[data-vowelled="mushaf"]').waitFor();
+    if ((await card(page, cardId).locator('[data-vowelled="machine"]').count()) !== 2) throw new Error('the two prose segments are not shown vowelled');
+    if (JSON.stringify(await storedVowels(cardId)) !== JSON.stringify([[0, 'machine'], [1, 'mushaf'], [2, 'machine']])) throw new Error(`stored ${JSON.stringify(await storedVowels(cardId))}`);
+  });
+
+  await scenario('card-vowels-hide', 'Vowels pressed again: the layer hidden, the Arabic as printed; no request, the vowelling still stored', async (p) => {
+    await vowelsButton(cardId).click();
+    await p.noRequest('hiding asks nothing');
+    if ((await card(page, cardId).locator('[data-vowelled]').count()) !== 0) throw new Error('the layer is still shown');
+    if ((await storedVowels(cardId)).length !== 3) throw new Error('hiding lost the stored vowelling');
+  });
+
+  await scenario('card-vowels-display-off', 'Show vowelling switched off and the reader reloaded: the card\'s Arabic as printed and no Vowels button; nothing asked, the vowelling still stored', async (p) => {
+    await patchSettings(page, { showVowelling: false });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the card after the reload', card(page, cardId).waitFor());
+    await sleep(500);
+    await p.noRequest('nothing is asked with Show vowelling off');
+    if ((await vowelsButton(cardId).count()) !== 0) throw new Error('the Vowels button is offered with Show vowelling off');
+    if ((await card(page, cardId).locator('[data-vowelled]').count()) !== 0) throw new Error('the layer is shown with Show vowelling off');
+    if ((await storedVowels(cardId)).length !== 3) throw new Error('the switch lost the stored vowelling');
+  });
+
+  await scenario('card-vowels-display-on', 'Show vowelling on again and the reader reloaded: the stored vowelling shown at once, the Vowels button pressed; no request', async (p) => {
+    await patchSettings(page, { showVowelling: true });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the card after the reload', card(page, cardId).locator('[data-vowelled="mushaf"]').waitFor());
+    await p.noRequest('the stored vowelling needs no request');
+    if ((await vowelsButton(cardId).getAttribute('aria-pressed')) !== 'true') throw new Error('the Vowels button is not pressed');
+  });
+}
+
+/** Reading mode with no Gemini key: a notice, and nothing asked (D15). */
+async function readingNoKeyGroup(scenario, { page }) {
+  await scenario('reading-no-key', 'Reading mode, no Gemini key: block 1 tapped → the notice says Reading mode translates on Gemini; no request', async (p) => {
     await tapParagraph(page, 0);
     await p.noRequest('no key');
   });
@@ -2702,14 +2783,21 @@ try {
     english: EXCERPT_ENGLISH,
   }, excerptGroup('anthropic')));
   groups.push(await group(browser, base, 'the verified excerpt, Gemini', { keys: ['gemini'], sharh: true, english: EXCERPT_ENGLISH }, excerptGroup('gemini')));
-  // Lecture mode (docs/plans/lecture-mode.md): last, so every group above
+  // Reading mode (docs/plans/lecture-mode.md): last, so every group above
   // records what it did before.
+  // The book's entry is written as it was before the rename, "lecture"
+  // (docs/plans/reading-vowels.md D1): every Reading mode group then also
+  // shows, through the real reader, that a book saved in Lecture mode opens
+  // in Reading mode. Check V covers the value written today.
   const LECTURE = [[`shamela-reader.reading-mode.${BOOK}`, 'lecture']];
-  groups.push(await group(browser, base, 'Lecture mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureGroup));
-  groups.push(await group(browser, base, 'Lecture mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureNoKeyGroup));
-  groups.push(await group(browser, base, 'Lecture mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, lectureAheadGroup));
-  groups.push(await group(browser, base, 'Lecture mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureQuickTabGroup));
-  groups.push(await group(browser, base, 'Lecture mode, machine vowelling', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true } }, lectureVowellingGroup));
+  groups.push(await group(browser, base, 'Reading mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingGroup));
+  groups.push(await group(browser, base, 'Reading mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingNoKeyGroup));
+  groups.push(await group(browser, base, 'Reading mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, readingAheadGroup));
+  groups.push(await group(browser, base, 'Reading mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingQuickTabGroup));
+  groups.push(await group(browser, base, 'Reading mode, machine vowelling', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true } }, readingVowellingGroup));
+  // Vowelling on cards (docs/plans/reading-vowels.md): after Reading mode's,
+  // so every group above records what it did before.
+  groups.push(await group(browser, base, 'Card vowelling', { keys: ['gemini', 'sunnah'], settings: { experimentalFeatures: true, machineVowelling: true } }, cardVowelsGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

@@ -5277,6 +5277,9 @@ console.log('\n=== Shared views ===');
           costUsd: 0.0231,
           usage: { inputTokens: 900, outputTokens: 1400, cacheReadTokens: 0 },
           rawResponse: '{"segments":[…]}',
+          // Its vowelling (docs/plans/reading-vowels.md D2): travels with it.
+          segments: [{ type: 'prose', arabic: 'نص مصنوع', english: 'An invented text.' }],
+          vowels: [{ segment: 0, arabic: 'نص مصنوع', text: 'نَصٌّ مَصْنُوعٌ', source: 'machine', model: 'gemini-3.5-flash-lite', createdAt: 0 }],
           ...anchored(`${BOOK}:b1`, `${BOOK}:b2`),
         },
         { id: 'c2', bookId: BOOK, kind: 'translation', ...anchored(`${BOOK}:b4`, `${BOOK}:b5`) },
@@ -5390,6 +5393,8 @@ console.log('\n=== Shared views ===');
   check('…no token usage', 'usage' in bundle.cards[0], false);
   check('…and no raw model output', 'rawResponse' in bundle.cards[0], false);
   check('but still says which model produced it', 'kind' in bundle.cards[0], true);
+  check('a shared card keeps its stored vowelling, labels and all (reading-vowels D2)',
+    (bundle.cards[0] as import('../src/types').TranslationCard).vowels, [{ segment: 0, arabic: 'نص مصنوع', text: 'نَصٌّ مَصْنُوعٌ', source: 'machine', model: 'gemini-3.5-flash-lite', createdAt: 0 }]);
   check('marks inside the range travel', bundle.marks.length, 1);
   check(
     'only the pages the range sits on',
@@ -5617,6 +5622,14 @@ console.log('\n=== Shared views ===');
   check('an unrelated book is not', await shareStorage.getBook('shamela-1'), undefined);
   check('blocks come from the bundle', (await shareStorage.listBlocks(BOOK)).length, 4);
   check('cards come from the bundle', (await shareStorage.listCards(BOOK)).length, 1);
+  {
+    // What a visitor's card shows of it: the stored vowelling, while their
+    // Show vowelling is on (the default), and nothing to ask for more with —
+    // the Vowels button is not drawn in a shared view (TranslationCardView).
+    const { shownVowels } = await import('../src/translation/cardVowelling');
+    const shared = (await shareStorage.listCards(BOOK))[0] as import('../src/types').TranslationCard;
+    check('  a shared card’s stored vowelling is served and shown to the visitor', [...shownVowels(shared, { showVowelling: true }).values()].map((entry) => entry.text), ['نَصٌّ مَصْنُوعٌ']);
+  }
   check('marks come from the bundle', (await shareStorage.listMarks(BOOK)).length, 1);
   check('entities come from the bundle', (await shareStorage.listEntities(BOOK)).length, 2);
   check('a Sources card comes from the bundle, read-only', (await shareStorage.listExplanationCards(BOOK)).map((card) => [card.id, card.kind]), [['s1', 'sources']]);
@@ -7667,9 +7680,9 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  an English of one sentence after the narrator: nothing to choose, so nothing is asked', [oneSentence.outcome, oneSentence.request], ['one sentence', null]);
 }
 
-// ------------------------------------------------------- lecture mode: reading mode
+// ------------------------------------------------------- reading mode: the saved mode
 
-console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode.md, D3)');
+console.log('\nReading mode: the mode, kept per book (docs/plans/lecture-mode.md, D3; renamed, docs/plans/reading-vowels.md D1)');
 {
   const { readReadingMode, writeReadingMode, READING_MODE_PREFIX } = await import('../src/ui/reader/readingMode');
   const rows = new Map<string, string>();
@@ -7679,35 +7692,46 @@ console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode
     removeItem: (key: string) => void rows.delete(key),
   };
   check('a book never switched reads as Study', readReadingMode(store, 'shamela-1'), 'study');
-  writeReadingMode(store, 'shamela-1', 'lecture');
-  check('  set to Lecture, it reads as Lecture, under its own key', [readReadingMode(store, 'shamela-1'), rows.get(`${READING_MODE_PREFIX}shamela-1`)], ['lecture', 'lecture']);
+  writeReadingMode(store, 'shamela-1', 'reading');
+  check('  set to Reading mode, it reads as Reading mode, written "reading" under its own key', [readReadingMode(store, 'shamela-1'), rows.get(`${READING_MODE_PREFIX}shamela-1`)], ['reading', 'reading']);
   check('  and another book is still Study', readReadingMode(store, 'shamela-2'), 'study');
-  writeReadingMode(store, 'shamela-2', 'lecture');
+  writeReadingMode(store, 'shamela-2', 'reading');
   writeReadingMode(store, 'shamela-1', 'study');
-  check('  two books are independent; Study leaves no entry behind', [readReadingMode(store, 'shamela-1'), readReadingMode(store, 'shamela-2'), rows.has(`${READING_MODE_PREFIX}shamela-1`)], ['study', 'lecture', false]);
-  rows.set(`${READING_MODE_PREFIX}shamela-3`, 'Lecture ');
-  check('  a value that is not exactly "lecture" reads as Study', readReadingMode(store, 'shamela-3'), 'study');
+  check('  two books are independent; Study leaves no entry behind', [readReadingMode(store, 'shamela-1'), readReadingMode(store, 'shamela-2'), rows.has(`${READING_MODE_PREFIX}shamela-1`)], ['study', 'reading', false]);
+  // The rename (reading-vowels D1): a book saved in Lecture mode before it,
+  // its entry written "lecture", opens in Reading mode, and reading it leaves
+  // the entry as it was; switching it writes the new value.
+  rows.set(`${READING_MODE_PREFIX}shamela-4`, 'lecture');
+  check('a book saved as "lecture" before the rename opens in Reading mode', readReadingMode(store, 'shamela-4'), 'reading');
+  check('  reading it leaves its entry as it was', rows.get(`${READING_MODE_PREFIX}shamela-4`), 'lecture');
+  writeReadingMode(store, 'shamela-4', 'study');
+  writeReadingMode(store, 'shamela-4', 'reading');
+  check('  switched to Study and back, it is written "reading"', [readReadingMode(store, 'shamela-4'), rows.get(`${READING_MODE_PREFIX}shamela-4`)], ['reading', 'reading']);
+  for (const other of ['Lecture', 'lecture ', 'Reading', 'study', '']) {
+    rows.set(`${READING_MODE_PREFIX}shamela-3`, other);
+    check(`  a value that is neither "reading" nor "lecture" (${JSON.stringify(other)}) reads as Study`, readReadingMode(store, 'shamela-3'), 'study');
+  }
   const refusing = {
     getItem: (): string | null => { throw new Error('denied'); },
     setItem: () => { throw new Error('denied'); },
     removeItem: () => { throw new Error('denied'); },
   };
   let threw = false;
-  try { writeReadingMode(refusing, 'shamela-1', 'lecture'); } catch { threw = true; }
+  try { writeReadingMode(refusing, 'shamela-1', 'reading'); } catch { threw = true; }
   check('  storage that refuses reads as Study and a write does not throw', [readReadingMode(refusing, 'shamela-1'), threw], ['study', false]);
 
   const { wordAt } = await import('../src/ui/reader/selection');
   const text = 'قالَ الشيخُ: «العلمُ نورٌ»، والجهلُ ظلامٌ.';
-  check('double-tap in Lecture mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');
+  check('double-tap in Reading mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');
   check('  its first and last letters give the same word', [wordAt(text, 5)?.word, wordAt(text, 10)?.word], ['الشيخُ', 'الشيخُ']);
   check('  quotation marks and the comma after are not part of it', [wordAt(text, 14)?.word, wordAt(text, 24)?.word], ['العلمُ', 'نورٌ']);
   check('  on a space or punctuation, no word', [wordAt(text, 4), wordAt(text, 11), wordAt(text, 13)], [null, null, null]);
   check('  outside the text, no word', [wordAt(text, -1), wordAt(text, text.length)], [null, null]);
 }
 
-// ------------------------------------------------------- lecture mode: the quick key
+// ------------------------------------------------------- reading mode: the quick key
 
-console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini Flash-Lite (D2, D8)');
+console.log('\nReading mode: a quick translation is keyed like a card, on Gemini Flash-Lite (D2, D8)');
 {
   const { quickCacheKeyFor, paragraphAnchor } = await import('../src/ui/reader/translationSteps');
   const { cacheKeyFor } = await import('../src/translation/prompt');
@@ -7724,9 +7748,9 @@ console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini
     [false, false, false]);
 }
 
-// ------------------------------------------------------- lecture mode: translate ahead
+// ------------------------------------------------------- reading mode: translate ahead
 
-console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
+console.log('\nReading mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
 {
   const { aheadBlocks, aheadCount } = await import('../src/ui/reader/translateAhead');
   check('the setting as a count: 0–5, out of range clamped, not a number the default 2',
@@ -7757,9 +7781,9 @@ console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mod
   check('  a heading tapped: the paragraphs under it', ids(aheadBlocks(titled, 'b0', 5)), ['b1', 'b2']);
 }
 
-// ------------------------------------------------------- lecture mode: Keep as card
+// ------------------------------------------------------- reading mode: Keep as card
 
-console.log('\nLecture mode: Keep as card copies a quick translation into a card (D9)');
+console.log('\nReading mode: Keep as card copies a quick translation into a card (D9)');
 {
   const { cardFromQuick } = await import('../src/ui/reader/translationSteps');
   const row = {
@@ -7779,9 +7803,9 @@ console.log('\nLecture mode: Keep as card copies a quick translation into a card
   check('  no machine vowelling and no replaced ids on the card', ['vowelling' in card, 'replacesCardIds' in card], [false, false]);
 }
 
-// ------------------------------------------------------- lecture mode: tashkīl
+// ------------------------------------------------------- reading mode: tashkīl
 
-console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lecture-mode.md, Design 11)');
+console.log('\nReading mode: machine vowelling, the letter check (docs/plans/lecture-mode.md, Design 11)');
 {
   const { checkTashkil, tashkilPieces, tashkilRequestTexts, tashkilAssemble, tashkilEligible, requestTashkil } =
     await import('../src/translation/tashkil');
@@ -7861,6 +7885,224 @@ console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lec
       (await ask(reply({ error: { code: 400, message: 'Bad request.', status: 'INVALID_ARGUMENT' } }, 400))).error,
       (await ask(reply({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] }, finishReason: 'STOP' }] }))).error],
     ['stopped', 'api', 'parse']);
+}
+
+// ------------------------------------------------------- vowelling on cards
+//
+// docs/plans/reading-vowels.md. Every Arabic sentence below is invented for
+// this check, except the verses, which are read from the bundled muṣḥaf
+// (`quran`, above); no book text is written here.
+
+console.log('\nVowelling on cards: harakāt laid letter for letter (docs/plans/reading-vowels.md D4, D7)');
+{
+  const { transferHarakat } = await import('../src/lib/arabic');
+  const { checkTashkil } = await import('../src/translation/tashkil');
+  const source = 'قَالَ الشَّيْخُ: الْعِلْمُ نُورٌ، وَالْجَهْلُ ظَلَامٌ.';
+  const laid = transferHarakat('العلم نور - والجهل', source);
+  check('the source\'s harakāt on the card\'s own letters, its own spacing and punctuation kept', laid, { ok: true, text: 'الْعِلْمُ نُورٌ - وَالْجَهْلُ' });
+  check('  and nothing but harakāt added (Reading mode\'s check agrees)', laid.ok && checkTashkil('العلم نور - والجهل', laid.text).ok, true);
+  check('a haraka the card already has and the source agrees with is kept', transferHarakat('العلمُ نور', source), { ok: true, text: 'الْعِلْمُ نُورٌ' });
+  check('letters that are not one run of the source\'s are refused', transferHarakat('العلم نار', source).ok, false);
+  check('  nor is a hamza seat folded: أ against ا is another letter', transferHarakat('قال الشيخ', 'قَالَ الشَّيْخُ').ok && !transferHarakat('قأل الشيخ', 'قَالَ الشَّيْخُ').ok, true);
+  check('a haraka the card has and the source does not is refused', transferHarakat('العلمَ نور', source).ok, false);
+  check('the same letters twice in the source, vowelled differently: nothing is chosen',
+    [transferHarakat('كتب', 'كَتَبَ الرَّجُلُ كُتُبًا').ok, transferHarakat('كتب', 'كَتَبَ ثُمَّ كَتَبَ').ok], [false, true]);
+  check('no Arabic letters: refused', transferHarakat('«…»', source).ok, false);
+}
+
+console.log('\nVowelling on cards: a verse, from the muṣḥaf (D3)');
+{
+  const { verseVowels } = await import('../src/translation/cardVowelling');
+  const opening = verseVowels(quran, { arabic: 'بسم الله الرحمن الرحيم', reference: '1:1' });
+  check('a whole verse quoted: the muṣḥaf\'s words, labelled with its reference', opening, { ok: true, text: quran.textOf(1, 1), source: 'mushaf', reference: '1:1' });
+  const part = verseVowels(quran, { arabic: '﴿الله لا إله إلا هو الحي القيوم﴾', partOf: '2:255' });
+  const partText = part.ok ? part.text : '';
+  // The muṣḥaf's first seven words of 2:255, as the bundled text writes them.
+  const sevenWords = quran.textOf(2, 255)!.split(' ').slice(0, 7).join(' ');
+  check('part of a verse: exactly the words quoted, the muṣḥaf\'s own, the card\'s brackets kept around them',
+    [part.ok && part.reference, partText], ['2:255', `﴿${sevenWords}﴾`]);
+  const prefix = verseVowels(quran, { arabic: 'كلمة الله هي العليا', partOf: '9:40' });
+  check('  a quotation leaving off a word\'s «وَ» takes only the part of the word it covers',
+    [prefix.ok && prefix.text.startsWith('كَلِمَةُ ٱللَّهِ هِيَ ٱلۡعُلۡيَا'), prefix.ok && prefix.text.includes('وَكَلِمَةُ')], [true, false]);
+  check('words the verse does not hold are left plain, with the reason',
+    [verseVowels(quran, { arabic: 'قال الشارح كلاما حسنا', reference: '2:255' }).ok, /muṣḥaf/.test((verseVowels(quran, { arabic: 'قال الشارح كلاما حسنا', reference: '2:255' }) as { reason: string }).reason)], [false, true]);
+  check('  and a verse quoted under another verse\'s reference is not found there', verseVowels(quran, { arabic: 'بسم الله الرحمن الرحيم', reference: '2:255' }).ok, false);
+  check('  without a reference, a quotation too short to place is left plain', verseVowels(quran, { arabic: 'هو الحي' }).ok, false);
+}
+
+// The invented ḥadīth: its imported entry (vowelled, with an isnād before the
+// matn) and the cached sunnah.com record of another.
+const VOWEL_MATN = 'من حفظ لسانه وأحسن إلى جاره وصدق في حديثه كان من أهل الخير في الدنيا والآخرة';
+const VOWEL_SOURCE = 'حَدَّثَنَا فُلَانٌ قَالَ: «مَنْ حَفِظَ لِسَانَهُ وَأَحْسَنَ إِلَى جَارِهِ وَصَدَقَ فِي حَدِيثِهِ كَانَ مِنْ أَهْلِ الْخَيْرِ فِي الدُّنْيَا وَالْآخِرَةِ».';
+const VOWEL_RECORD_ARABIC = 'مَنْ صَبَرَ عَلَى الْعِلْمِ نَالَهُ، وَمَنْ تَرَكَهُ فَاتَهُ';
+const vowelStorage = {
+  async getHadith(reference: string) {
+    return reference === 'bukhari:5'
+      ? { reference, collection: 'bukhari', number: '5', arabic: VOWEL_RECORD_ARABIC, english: 'An invented English.', grade: null, sourceUrl: null, fetchedAt: 0, sourceId: 'sunnah' as const }
+      : undefined;
+  },
+  async listQulResources() {
+    return [{ id: 'res-riyad', kind: 'hadith-json', collection: 'riyadussalihin' }];
+  },
+  async getQulEntries(resource: string, keys: string[]) {
+    return keys
+      .filter((key) => key === 'riyadussalihin:9')
+      .map((key) => ({ resource, key, value: { t: 'hadith-json', number: 9, idInBook: 9, chapterId: 1, chapterEnglish: '', narrator: 'An invented narrator', text: 'An invented English.', arabic: VOWEL_SOURCE } }));
+  },
+} as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+
+console.log('\nVowelling on cards: a ḥadīth, from its source, only when the letters agree (D4)');
+{
+  const { hadithVowelSource, hadithVowels } = await import('../src/translation/cardVowelling');
+  const ask = async (segment: Parameters<typeof hadithVowelSource>[1] & { arabic: string }) => hadithVowels(segment, await hadithVowelSource(vowelStorage, segment));
+  const imported = await ask({ arabic: VOWEL_MATN, source: 'hadith-json', reference: 'riyadussalihin:9' });
+  check('a ḥadīth matched in the imported hadith-json: the entry\'s harakāt on the matn, labelled by its source',
+    imported, { ok: true, text: 'مَنْ حَفِظَ لِسَانَهُ وَأَحْسَنَ إِلَى جَارِهِ وَصَدَقَ فِي حَدِيثِهِ كَانَ مِنْ أَهْلِ الْخَيْرِ فِي الدُّنْيَا وَالْآخِرَةِ', source: 'hadith-json', reference: 'riyadussalihin:9' });
+  const part = await ask({ arabic: VOWEL_MATN.split(' ').slice(0, 6).join(' '), wholeHadith: { english: 'An invented English.', source: 'hadith-json' }, reference: 'riyadussalihin:9' });
+  check('  a part of it, by its whole ḥadīth\'s source', [part.ok, part.ok && part.text], [true, 'مَنْ حَفِظَ لِسَانَهُ وَأَحْسَنَ إِلَى جَارِهِ']);
+  const sunnah = await ask({ arabic: VOWEL_RECORD_ARABIC, source: 'sunnah.com', reference: 'bukhari:5' });
+  check('a ḥadīth from sunnah.com: its cached record, labelled sunnah.com', [sunnah.ok, sunnah.ok && sunnah.source, sunnah.ok && sunnah.text], [true, 'sunnah.com', VOWEL_RECORD_ARABIC]);
+  // A part of it: no English of its own, the whole ḥadīth's from sunnah.com
+  // (the step 2 review: the part was left plain though the record was here).
+  const sunnahPart = await ask({ arabic: 'من صبر على العلم ناله', wholeHadith: { english: 'An invented English.', source: 'sunnah.com' }, reference: 'bukhari:5' });
+  check('  a part of a sunnah.com ḥadīth, from the same record', [sunnahPart.ok, sunnahPart.ok && sunnahPart.text], [true, 'مَنْ صَبَرَ عَلَى الْعِلْمِ نَالَهُ']);
+  // The book writes «الى» where the entry has «إلى»: the match by shingles
+  // still finds the entry (its fold ignores seats), the letters do not agree.
+  const mismatched = await ask({ arabic: VOWEL_MATN.replace('إلى', 'الى'), source: 'hadith-json', reference: 'riyadussalihin:9' });
+  check('a matn whose letters differ from its source\'s by one hamza is left plain, with the reason',
+    [mismatched.ok, !mismatched.ok && /not the source/.test(mismatched.reason), !mismatched.ok && /never sent to a model/.test(mismatched.reason)], [false, true, true]);
+  const absent = await ask({ arabic: VOWEL_MATN, source: 'sunnah.com', reference: 'muslim:77' });
+  check('a ḥadīth whose source is not on this device is left plain', absent.ok, false);
+  const dorar = await ask({ arabic: VOWEL_MATN, source: 'dorar.net', reference: 'dorar:x' });
+  check('  as is one with no verified Arabic (dorar.net gives none)', dorar.ok, false);
+}
+
+const vowelRealFetch = globalThis.fetch;
+/**
+ * `run` with Gemini answering each vowelling request: every piece through
+ * `vowelled`. Returns what `run` returned and the pieces of every request sent.
+ */
+const withVowelGemini = async <T,>(vowelled: (text: string) => string, run: () => Promise<T>): Promise<{ sent: string[][]; value: T }> => {
+  const sent: string[][] = [];
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    const texts = JSON.parse(JSON.parse(String(init.body)).contents[0].parts[0].text) as string[];
+    sent.push(texts);
+    return new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(texts.map(vowelled)) }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as unknown as typeof globalThis.fetch;
+  try {
+    return { sent, value: await run() };
+  } finally {
+    globalThis.fetch = vowelRealFetch;
+  }
+};
+const VOWELLED_PROSE: Record<string, string> = {
+  'قال الشارح في هذا الموضع كلاما حسنا': 'قَالَ الشَّارِحُ فِي هَذَا المَوْضِعِ كَلَامًا حَسَنًا',
+  'ثم ذكر قوله': 'ثُمَّ ذَكَرَ قَوْلَهُ',
+  // A letter added (معناها for معناه): refused.
+  'فبين معناه': 'فَبَيَّنَ مَعْنَاهَا',
+};
+/** An invented card: prose, a verse part, a ḥadīth from hadith-json, prose with that verse inside it. */
+const vowelCardFixture: import('../src/types').TranslationCard = {
+  id: 'card-vowels-1', kind: 'translation', bookId: 'shamela-1', startBlockId: 'shamela-1:b1', startOffset: 0, endBlockId: 'shamela-1:b1', endOffset: 80,
+  sourceText: '', createdAt: 1, collapsed: false, profileId: 'profile-study-circle', promptVersion: 4, glossaryHash: 'g1', providerId: 'gemini', model: 'gemini-3.5-flash-lite', cacheKey: 'k-vowels', status: 'complete',
+  segments: [
+    { type: 'prose', arabic: 'قال الشارح في هذا الموضع كلاما حسنا', english: 'The commentator said something good here.', source: 'model' },
+    { type: 'quran', arabic: '﴿الله لا إله إلا هو الحي القيوم﴾', english: '', partOf: '2:255' },
+    { type: 'hadith', arabic: VOWEL_MATN, english: 'An invented English.', source: 'hadith-json', reference: 'riyadussalihin:9' },
+    { type: 'prose', arabic: 'ثم ذكر قوله الله لا إله إلا هو الحي القيوم فبين معناه', english: 'Then he cited the verse and explained it.', source: 'model' },
+  ],
+};
+
+console.log('\nVowelling on cards: prose, machine vowelling, accepted and refused (D5)');
+{
+  const { vowelCard, scriptureRangesIn } = await import('../src/translation/cardVowelling');
+  check('scripture in a segment: each occurrence, and a verse cut at the segment\'s start or end by its part there',
+    [scriptureRangesIn('قبله الحي القيوم وبعده', ['الحي القيوم']), scriptureRangesIn('الحي القيوم ثم كلام', ['الله لا إله إلا هو الحي القيوم']), scriptureRangesIn('كلام ثم الله لا إله', ['الله لا إله إلا هو الحي القيوم'])],
+    [[{ start: 5, end: 16 }], [{ start: 0, end: 11 }], [{ start: 8, end: 19 }]]);
+  // The model's echo of the Arabic, vowelled and with its hamza seats and
+  // brackets otherwise than the book prints the verse (the step 2 review):
+  // still found by its letters, so only the prose is sent.
+  const { prosePlans } = await import('../src/translation/cardVowelling');
+  check('  a verse the segment writes otherwise than the block (harakāt, seats, brackets) is still cut out',
+    prosePlans([{ type: 'prose', arabic: 'ثم قال: (اللهُ لا اله الا هو الحيُّ القيومُ) فبين', english: 'x' }], [0], ['الله لا إله إلا هو الحي القيوم'])[0]?.texts,
+    ['ثم قال: (', ') فبين']);
+  const deps = (over: Partial<import('../src/translation/cardVowelling').CardVowelDeps> = {}) => ({
+    storage: vowelStorage, quran: async () => quran, scripture: ['الله لا إله إلا هو الحي القيوم'], apiKey: 'AIza-v-check-not-a-real-key',
+    online: true, entitiesLoaded: true, refused: new Set<number>(), now: () => 42, ...over,
+  });
+  const { sent, value: result } = await withVowelGemini((text) => VOWELLED_PROSE[text] ?? text, () => vowelCard(vowelCardFixture, deps()));
+  check('one request, holding only the prose: the verse and the ḥadīth never sent, the verse inside the prose cut out',
+    sent, [['قال الشارح في هذا الموضع كلاما حسنا', 'ثم ذكر قوله', 'فبين معناه']]);
+  check('  the verse from the muṣḥaf, the ḥadīth from its source, the first prose from the model',
+    result.vowels.map((entry) => [entry.segment, entry.source, entry.reference ?? entry.model]),
+    [[0, 'machine', 'gemini-3.5-flash-lite'], [1, 'mushaf', '2:255'], [2, 'hadith-json', 'riyadussalihin:9']]);
+  check('  prose accepted: its letters are the card\'s own, only harakāt added', result.vowels[0]?.text, VOWELLED_PROSE['قال الشارح في هذا الموضع كلاما حسنا']);
+  check('  prose refused (a letter added): plain, with the reason; the others kept',
+    [result.vowels.some((entry) => entry.segment === 3), /letters/.test(result.notes.get(3) ?? '')], [false, true]);
+  check('  each entry records the segment it was made for, and the request is counted', [result.vowels.every((entry) => entry.arabic === vowelCardFixture.segments[entry.segment]!.arabic && entry.createdAt === 42), result.requested, result.usage?.inputTokens], [true, true, 200]);
+
+  const stored = { ...vowelCardFixture, vowels: result.vowels };
+  const { sent: again, value: second } = await withVowelGemini((text) => VOWELLED_PROSE[text] ?? text, () => vowelCard(stored, deps({ refused: new Set([3]) })));
+  check('pressed again: what is stored is kept, the refused prose not asked again, no request', [again.length, second.requested, second.vowels], [0, false, result.vowels]);
+  const { sent: noKey, value: plain } = await withVowelGemini((text) => text, async () => {
+    const without = await vowelCard(vowelCardFixture, deps({ apiKey: null }));
+    await vowelCard(vowelCardFixture, deps({ online: false }));
+    await vowelCard(vowelCardFixture, deps({ entitiesLoaded: false }));
+    return without;
+  });
+  check('no Gemini key, offline, or the book\'s verses and ḥadīth not loaded: nothing asked, the local sources still used',
+    [noKey.length, plain.requested, plain.vowels.map((entry) => entry.source), /Gemini API key/.test(plain.notes.get(0) ?? '')], [0, false, ['mushaf', 'hadith-json'], true]);
+}
+
+console.log('\nVowelling on cards: stored on the card, in a work backup round trip (D2)');
+{
+  const { workBackupFile, readWorkBackup } = await import('../src/library/workBackup');
+  const { storedVowels } = await import('../src/translation/cardVowelling');
+  const vowels: import('../src/types').SegmentVowelling[] = [
+    { segment: 0, arabic: vowelCardFixture.segments[0]!.arabic, text: VOWELLED_PROSE['قال الشارح في هذا الموضع كلاما حسنا']!, source: 'machine', model: 'gemini-3.5-flash-lite', createdAt: 5 },
+    { segment: 2, arabic: VOWEL_MATN, text: 'مَنْ حَفِظَ', source: 'hadith-json', reference: 'riyadussalihin:9', createdAt: 5 },
+  ];
+  const card = { ...vowelCardFixture, vowels };
+  const bundle = { version: 1, exportedAt: 0, referencedBooks: [], cards: [card], explanationCards: [], sharhCards: [], marks: [], glossary: [], wordGlosses: [], qulCompilations: [] } as unknown as import('../src/platform/storage/StorageAdapter').WorkBundle;
+  const back = await readWorkBackup(workBackupFile(bundle));
+  check('a card\'s vowelling comes back from the backup file as it went in, labels and all', JSON.stringify((back?.cards[0] as typeof card | undefined)?.vowels), JSON.stringify(vowels));
+  check('an entry is shown only while its segment reads as it did when it was made',
+    [[...storedVowels(card).keys()], [...storedVowels({ ...card, segments: card.segments.map((segment, index) => (index === 2 ? { ...segment, arabic: `${segment.arabic} زيادة` } : segment)) }).keys()]], [[0, 2], [0]]);
+}
+
+console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowelling hides it without losing it (D7, D8)');
+{
+  const { cardFromQuick } = await import('../src/ui/reader/translationSteps');
+  const { shownVowels, mayRequestVowels } = await import('../src/translation/cardVowelling');
+  // A paragraph of prose, a verse, prose; its quick row vowelled in Reading
+  // mode (the verse left as printed, as Reading mode leaves it).
+  const first = 'قال الشارح في هذا الموضع كلاما حسنا';
+  const verse = 'الله لا إله إلا هو الحي القيوم';
+  const last = 'فبين معناه';
+  const row = {
+    ...vowelCardFixture, id: 'quick-vowels-1', sourceText: `${first} ${verse} ${last}`,
+    segments: [
+      { type: 'prose' as const, arabic: first, english: 'One.', source: 'model' as const },
+      { type: 'quran' as const, arabic: verse, english: '', partOf: '2:255' },
+      { type: 'prose' as const, arabic: last, english: 'Two.', source: 'model' as const },
+    ],
+    vowelling: { text: `${VOWELLED_PROSE[first]} ${verse} فَبَيَّنَ مَعْنَاهُ`, model: 'gemini-3.5-flash-lite', createdAt: 7 },
+  };
+  const card = cardFromQuick(row);
+  check('Keep as card: the row\'s machine vowelling, laid on each prose segment, labelled with its model; nothing on the verse',
+    card.vowels?.map((entry) => [entry.segment, entry.source, entry.model, entry.text]),
+    [[0, 'machine', 'gemini-3.5-flash-lite', VOWELLED_PROSE[first]], [2, 'machine', 'gemini-3.5-flash-lite', 'فَبَيَّنَ مَعْنَاهُ']]);
+  check('  shown with no request: it is on the card as stored, and the row\'s own field is not', [shownVowels(card, { showVowelling: true }).size, 'vowelling' in card], [2, false]);
+  check('  a row with no vowelling gives a card with none', 'vowels' in cardFromQuick({ ...row, vowelling: undefined }), false);
+  check('Show vowelling off: nothing shown, and the card\'s vowelling is still all there',
+    [shownVowels(card, { showVowelling: false }).size, card.vowels?.length, shownVowels(card, { showVowelling: true }).size], [0, 2, 2]);
+  const on = { experimentalFeatures: true, machineVowelling: true, showVowelling: true };
+  check('  new vowelling is asked for only with Experimental features, Machine vowelling and Show vowelling all on',
+    [mayRequestVowels(on), mayRequestVowels({ ...on, showVowelling: false }), mayRequestVowels({ ...on, machineVowelling: false }), mayRequestVowels({ ...on, experimentalFeatures: false })],
+    [true, false, false, false]);
 }
 
 // ------------------------------------------- Explain via library sources

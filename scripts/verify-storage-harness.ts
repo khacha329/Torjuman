@@ -147,7 +147,7 @@ function card(id: string, bookId: string, cacheKey: string, createdAt = T0): Row
 }
 
 /**
- * A Lecture mode quick translation (version 14): a translation card's row,
+ * A Reading mode quick translation (version 14): a translation card's row,
  * anchored on a whole block as a paragraph tap anchors it, in its own store.
  * `extra` adds a vowelling, or makes the row failed or partial.
  */
@@ -993,7 +993,7 @@ const phases: Record<string, Phase> = {
   },
 
   /**
-   * Lecture mode's quick translations (version 14): rows put and read by book
+   * Reading mode's quick translations (version 14): rows put and read by book
    * through the index; the cache lookup under the same rule as cards' — a
    * failed row and a partial one under the key are never served, and of two
    * finished rows the newer is, whatever their id order; a key held only by a

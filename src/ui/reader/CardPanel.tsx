@@ -1,3 +1,4 @@
+import type { CardVowelsControl } from './useCardVowels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Block, Card, ProviderId, SourcesCard, TranslationCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
@@ -56,6 +57,7 @@ export function CardPanel({
   onEditNote,
   onAddGlossaryTerm,
   onPickHadith,
+  vowelsFor,
   sourcesActions,
   sourcesStages,
   quick,
@@ -95,12 +97,14 @@ export function CardPanel({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
+  /** A translation card's Vowels control (useCardVowels); absent in a shared, read-only view. */
+  vowelsFor?: (card: TranslationCard) => CardVowelsControl;
   /** A Sources card's controls (useSources); absent in a shared, read-only view. */
   sourcesActions?: (card: SourcesCard) => SourcesCardActions;
   /** What a Sources card is doing ("Searching the library…"), by card id. */
   sourcesStages?: Record<string, string>;
   /**
-   * Lecture mode's quick translations, for the Quick tab. Absent where the
+   * Reading mode's quick translations, for the Quick tab. Absent where the
    * tab is not offered: a shared chapter, and a book with no quick rows read
    * in Study (docs/plans/lecture-mode.md, D10).
    */
@@ -276,6 +280,7 @@ export function CardPanel({
                   onDelete={() => onDelete(card)}
                   onAddGlossaryTerm={onAddGlossaryTerm}
                   onPickHadith={onPickHadith ? (segment, pick) => onPickHadith(card, segment, pick) : undefined}
+                  vowels={vowelsFor?.(card)}
                 />
               )}
             </div>
@@ -374,7 +379,7 @@ function PanelHeader({
           {quickTab && (
             <button
               onClick={quickTab.onChoose}
-              title="Lecture mode's quick translations in this book, to keep as cards"
+              title="Reading mode's quick translations in this book, to keep as cards"
               aria-pressed={quickChosen}
               className={`border-l border-rule px-2 py-1 ${
                 quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'

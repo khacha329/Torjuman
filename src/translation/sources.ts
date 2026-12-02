@@ -21,7 +21,7 @@ import { hadithUncertainPartNote } from '../retrieval/hadithChoices';
 // enrichment, handed in by the reader), else its Arabic with the ḥadīth it is
 // part of named in English, or "unidentified ḥadīth". None of it is a model's.
 //
-// Lecture mode's quick translation (ui/reader/cloudTranslation.ts `translateOnCloud`)
+// Reading mode's quick translation (ui/reader/cloudTranslation.ts `translateOnCloud`)
 // runs the translation card's whole cloud pipeline on Gemini
 // Flash-Lite. That pipeline sends the passage whole and lays verified English
 // over the model's afterwards; for a quote the order said "segmentSelection

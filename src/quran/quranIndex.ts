@@ -77,6 +77,39 @@ const ANCHOR_CHARS = 8;
 /** What follows a word's last letter in its fold (U+200F, at the end of 820 āyāt). */
 const TRAILING_NON_LETTERS = /[^\u0621-\u064A]+$/;
 
+/** Before a quoted verse's first letter: brackets, quotation marks, spaces (kept as the card has them). */
+const QUOTE_LEAD = /^[^\u0621-\u063A\u0641-\u064A\u0671-\u06D3]*/;
+/** After its last letter and that letter's marks: brackets, punctuation, spaces. */
+const QUOTE_TRAIL = /[^\u0621-\u063A\u0641-\u065F\u0670-\u06D3\u06D6-\u06ED]*$/;
+/** A mark that belongs to the letter before it: harakāt, the muṣḥaf's small letters and signs. */
+const ATTACHED_MARK = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/;
+
+/**
+ * The start of a muṣḥaf word, as long as the fold of what is kept is
+ * `wanted`: the most of the word that folds to it (so the marks of its last
+ * letter stay on it). Null when no cut folds to it.
+ */
+function cutWordEnd(word: string, wanted: string): string | null {
+  for (let k = word.length; k > 0; k--) {
+    if (quranFold(word.slice(0, k)) === wanted) return word.slice(0, k);
+  }
+  return null;
+}
+
+/**
+ * The end of a muṣḥaf word, as long as the fold of what is kept is
+ * `wanted`, cut before a letter (never between a letter and its marks): the
+ * most of the word that folds to it, so a silent alif the fold drops before
+ * the first letter kept (ٱ in ٱلۡكِتَٰبِ) stays. Null when no cut folds to it.
+ */
+function cutWordStart(word: string, wanted: string): string | null {
+  for (let k = 0; k < word.length; k++) {
+    if (ATTACHED_MARK.test(word[k]!)) continue;
+    if (quranFold(word.slice(k)) === wanted) return word.slice(k);
+  }
+  return null;
+}
+
 export class QuranIndex {
   readonly edition: string;
   private readonly ayat: string[];
@@ -91,6 +124,12 @@ export class QuranIndex {
   private readonly anchors = new Map<string, number[]>();
   /** 1 at each corpus position where a word of the muṣḥaf ends. */
   private readonly wordEnds: Uint8Array;
+  /**
+   * Every word of the muṣḥaf as written, with its folded span in `corpus`, in
+   * order: what `vowelledQuote` maps a matched run back onto. A sign written
+   * apart, whose fold is empty, has an empty span.
+   */
+  private readonly words: { from: number; to: number; text: string }[] = [];
 
   constructor(bundle: { edition: string; counts: number[]; ayat: string[] }) {
     this.edition = bundle.edition;
@@ -126,6 +165,7 @@ export class QuranIndex {
     for (const ayah of this.ayat) {
       for (const word of ayah.split(/\s+/)) {
         const folded = quranFold(word);
+        if (word !== '') this.words.push({ from: position, to: position + folded.length, text: word });
         if (folded.length === 0) continue;
         const key = this.corpus.slice(position, position + ANCHOR_CHARS);
         if (key.length === ANCHOR_CHARS) {
@@ -345,6 +385,94 @@ export class QuranIndex {
       textUthmani: this.ayat.slice(startIndex, endIndex + 1).join(' '),
       quality: 'exact',
     };
+  }
+
+  /**
+   * The muṣḥaf's own vowelled words for exactly the words a card quotes from
+   * a verse (docs/plans/reading-vowels.md D3): what "Vowels" shows on a verse
+   * segment, labelled "muṣḥaf".
+   *
+   * `quoted` is the card's segment as the book prints it. Brackets and
+   * punctuation at either end are kept as they are and set around the
+   * muṣḥaf's words; what lies between must fold (quranFold) to one run of the
+   * corpus — inside `reference`'s āyāt when there is one ("2:255",
+   * "9:40-9:41"), otherwise anywhere but only once, so a formula the muṣḥaf
+   * repeats is not given one place's vowels at a guess. The run is mapped
+   * back onto the muṣḥaf's words; a run that starts or ends inside a word (a
+   * book leaving off «وَ», FOUND_ISSUES 139's case) takes only the part of
+   * that word it covers, and when that part cannot be cut out cleanly
+   * nothing is returned rather than a word the card does not quote.
+   *
+   * The text is the muṣḥaf's — its Uthmānī spelling, its small marks — not
+   * the book's letters with vowels added: the two orthographies differ by
+   * design (quranFold), and the fold's match is the proof that these are the
+   * words.
+   */
+  vowelledQuote(quoted: string, reference?: string): { text: string; reference: string } | null {
+    const lead = QUOTE_LEAD.exec(quoted)![0];
+    const trail = QUOTE_TRAIL.exec(quoted.slice(lead.length))![0];
+    const core = quoted.slice(lead.length, quoted.length - trail.length);
+    const needle = quranFold(core);
+    if (needle.length === 0) return null;
+
+    let from = 0;
+    let to = this.corpus.length;
+    const range = reference ? this.flatRangeOf(reference) : null;
+    if (range) {
+      from = this.offsets[range[0]];
+      to = range[1] + 1 < this.offsets.length ? this.offsets[range[1] + 1] : this.corpus.length;
+    } else if (needle.length < MIN_MATCH_LENGTH) {
+      // Too short to be placed without a reference.
+      return null;
+    }
+    const at = this.corpus.indexOf(needle, from);
+    if (at === -1 || at + needle.length > to) return null;
+    const again = this.corpus.indexOf(needle, at + 1);
+    if (again !== -1 && again + needle.length <= to) return null;
+    const end = at + needle.length;
+
+    const words: string[] = [];
+    for (const word of this.wordsCovering(at, end)) {
+      let text = word.text;
+      // The word's end first, then its start, each measured on the fold of
+      // what is left, so a run inside one word is cut at both ends.
+      if (word.to > end) {
+        const cut = cutWordEnd(text, this.corpus.slice(word.from, end));
+        if (cut === null) return null;
+        text = cut;
+      }
+      if (word.from < at) {
+        const cut = cutWordStart(text, this.corpus.slice(at, Math.min(word.to, end)));
+        if (cut === null) return null;
+        text = cut;
+      }
+      words.push(text);
+    }
+    if (words.length === 0) return null;
+    return { text: lead + words.join(' ') + trail, reference: this.describeCorpusRange(at, end).reference };
+  }
+
+  /**
+   * The muṣḥaf's words a corpus run touches, in order, with their folded
+   * spans. A word whose fold is empty (a sign the muṣḥaf writes apart) only
+   * when it stands inside the run.
+   */
+  private wordsCovering(from: number, to: number): { from: number; to: number; text: string }[] {
+    const covered: { from: number; to: number; text: string }[] = [];
+    // The first word that ends after `from`, by binary search over the ends.
+    let low = 0;
+    let high = this.words.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (this.words[mid].to <= from) low = mid + 1;
+      else high = mid;
+    }
+    for (let i = low; i < this.words.length && this.words[i].from < to; i++) {
+      const word = this.words[i];
+      if (word.from === word.to && (word.from <= from || word.to >= to)) continue;
+      covered.push(word);
+    }
+    return covered;
   }
 
   /** "al-Baqarah 255" style label for the action sheet. */

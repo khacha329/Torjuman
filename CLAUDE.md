@@ -136,7 +136,8 @@ src/
   qul/                 Qurʾān Universal Library resources (seed, read, compile)
   translation/         provider contract, models, profiles, prompt, schema,
                        parsing, Explain, Sources' Gemini calls, gloss, tashkil
-                       (Lecture mode's machine vowelling); anthropic (the one
+                       (machine vowelling), cardVowelling (a card's Vowels:
+                       muṣḥaf, ḥadīth source, machine); anthropic (the one
                        SDK client, error mappings), gemini (the one POST)
     providers/         AnthropicProvider, GeminiProvider, the registry
     offline/           on-device model (transformers.js)
@@ -156,9 +157,10 @@ src/
                        settleOn); EntitySheet dispatching to QuranSheet
                        (with CompileTab) and HadithSheet; useTranslator with
                        translationSteps and cloudTranslation (translateOnCloud,
-                       shared with Lecture mode); Lecture mode: readingMode,
-                       lectureTap, useQuickTranslations, translateAhead,
-                       QuickTranslationView, QuickList
+                       shared with Reading mode); Reading mode: readingMode,
+                       readingTap, useQuickTranslations, translateAhead,
+                       QuickTranslationView, QuickList; useCardVowels (a
+                       card's Vowels control)
     settings/          SettingsScreen (the list), one file per section
     kit/               shared pieces: Button, Field, TopBar, Spinner, …,
                        ProgressBar, SettingsSection — import the directory

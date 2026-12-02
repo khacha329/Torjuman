@@ -85,13 +85,13 @@ export interface AppSettings {
    * switch is off, Settings and the Retranslate menu do not offer it, and a
    * profile already set to on-device runs on the default cloud provider
    * (`runningProfileOf` in translation/providers/registry.ts). One general
-   * switch, not one per feature: Lecture mode's machine vowelling (tashkīl)
+   * switch, not one per feature: Reading mode's machine vowelling (tashkīl)
    * sits behind it too (`machineVowelling`). Settings saved before it existed
    * get it from AppContext's defaults.
    */
   experimentalFeatures: boolean;
   /**
-   * How many paragraphs after the one tapped Lecture mode translates in the
+   * How many paragraphs after the one tapped Reading mode translates in the
    * background, so the next ones are ready by the time the lesson reaches
    * them (docs/plans/lecture-mode.md, Design 7). 0–5, default 2, the owner's
    * numbers: each is a request on the free tier, and more than a few ahead
@@ -102,14 +102,26 @@ export interface AppSettings {
    */
   translateAhead: number;
   /**
-   * Lecture mode's machine vowelling: the tapped paragraph shown again with
+   * Machine vowelling: Reading mode's tapped paragraph shown again with
    * harakāt a model added, accepted only when its letters are the
-   * paragraph's own (translation/tashkil.ts). Display only; Block.text is
-   * never changed. Off by default, and offered only while
+   * paragraph's own (translation/tashkil.ts), and a card's Vowels
+   * (translation/cardVowelling.ts, docs/plans/reading-vowels.md). Display
+   * only; Block.text and a card's segments are never changed. It decides
+   * whether new vowelling is asked for; `showVowelling` decides what is
+   * shown. Off by default, and offered only while
    * `experimentalFeatures` is on: a model's vowelling of a classical text is
    * a guess the reader must be able to tell from the printed text.
    */
   machineVowelling: boolean;
+  /**
+   * "Show vowelling (harakāt)", Settings → Reading (docs/plans/reading-vowels.md
+   * D8): whether a card's vowelling and Reading mode's machine vowelling are
+   * shown at all. Off, both show the plain text and nothing new is asked for;
+   * nothing stored is touched. On by default, and outside Experimental
+   * features: it hides what was already made, which exists only where the
+   * feature was used. Settings saved before it read as on.
+   */
+  showVowelling: boolean;
   /**
    * Explain's research profiles (types/research.ts), and the one Explain runs
    * with. Kept in the settings record rather than a store of their own, so

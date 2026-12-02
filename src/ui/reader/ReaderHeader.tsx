@@ -109,8 +109,8 @@ export function ReaderHeader({
         />
       )}
 
-      {/* Study or Lecture, remembered per book (readingMode.ts). Not in a
-          shared view: a visitor has no key, and Lecture mode only translates. */}
+      {/* Study or Reading, remembered per book (readingMode.ts). Not in a
+          shared view: a visitor has no key, and Reading mode only translates. */}
       {!readOnly && <ReadingModeSwitch mode={readingMode} onChange={setReadingMode} />}
 
       <Button onClick={() => setShowToc(true)}>Contents</Button>
@@ -148,12 +148,12 @@ function ReadingModeSwitch({
 }) {
   const options: [ReadingMode, string, string][] = [
     ['study', 'Study', 'Select a passage to translate it into a card, and mark the text'],
-    ['lecture', 'Lecture', 'Tap a paragraph to see its quick translation under it'],
+    ['reading', 'Reading', 'Tap a paragraph to see its quick translation under it'],
   ];
   return (
     <div
       role="group"
-      aria-label="Reading mode"
+      aria-label="Study or Reading"
       className="inline-flex shrink-0 overflow-hidden rounded-md border border-rule text-xs"
     >
       {options.map(([id, label, hint], index) => (

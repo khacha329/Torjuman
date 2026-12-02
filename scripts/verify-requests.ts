@@ -2349,7 +2349,7 @@ await scenario('excerpt.gemini.safety', [excerptGemini('', 'SAFETY')], excerpt('
 await scenario('excerpt.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], excerpt('gemini'));
 await scenario('excerpt.gemini.not-json', [{ status: 200, headers: { 'content-type': 'text/html' }, body: '<html>login</html>' }], excerpt('gemini'));
 
-// ------------------------------------- Lecture mode's machine vowelling (tashkīl)
+// ------------------------------------- Reading mode's machine vowelling (tashkīl)
 //
 // translation/tashkil.ts's one call: a non-streamed generateContent with a
 // JSON-list schema, through gemini.ts's POST. Last among the call sites, so
@@ -2375,6 +2375,26 @@ await scenario('tashkil.gemini.403', [geminiError(403, 'Permission denied.', 'PE
 await scenario('tashkil.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], tashkil);
 await scenario('tashkil.gemini.503', [geminiError(503, 'The model is overloaded. Please try again later.', 'UNAVAILABLE')], tashkil);
 await scenario('tashkil.gemini.fetch-throws', [CONNECTION_FAILURE], tashkil);
+
+// A card's prose vowelled (docs/plans/reading-vowels.md D5): the same call,
+// the card's prose segments' pieces in one list. The card holds a verse
+// segment and a prose segment with that verse inside it, so the record shows
+// neither verse is in the request. Invented text, the verse from 2:255.
+const { prosePlans, vowelProse } = await import('../src/translation/cardVowelling');
+const cardSegments: import('../src/types').TranslatedSegment[] = [
+  { type: 'prose', arabic: 'قال الشارح في هذا الموضع كلاما حسنا', english: 'One.', source: 'model' },
+  { type: 'quran', arabic: '﴿الله لا إله إلا هو الحي القيوم﴾', english: '', partOf: '2:255' },
+  { type: 'prose', arabic: 'ثم ذكر قوله الله لا إله إلا هو الحي القيوم فبين معناه', english: 'Two.', source: 'model' },
+];
+await scenario(
+  'tashkil.gemini.card-prose',
+  [tashkilReply('["قَالَ الشَّارِحُ فِي هَذَا المَوْضِعِ كَلَامًا حَسَنًا","ثُمَّ ذَكَرَ قَوْلَهُ","فَبَيَّنَ مَعْنَاهُ"]')],
+  // The outcomes as a list: a Map records as {}.
+  async () => {
+    const { outcomes, usage } = await vowelProse(GEMINI_KEY, cardSegments, prosePlans(cardSegments, [0, 1, 2], ['الله لا إله إلا هو الحي القيوم']));
+    return { outcomes: [...outcomes], usage };
+  },
+);
 
 // --------------------------------------------------------- pure values
 

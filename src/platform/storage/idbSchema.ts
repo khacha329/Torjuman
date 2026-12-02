@@ -67,7 +67,7 @@ export const DB_NAME = 'shamela-reader';
 // survives a retranslation and serves every card over the same words. The
 // owner's work on a book, like marks and cards: indexed by book, cleared with it
 // and in the work backup — see HadithConfirmation.
-// 14 adds quickTranslations: Lecture mode's quick translations of whole
+// 14 adds quickTranslations: Reading mode's quick translations of whole
 // paragraphs, rows shaped exactly like translation cards and indexed the same
 // way (by book, by cache key), kept out of `cards` so they never crowd the card
 // panel or its cache. The owner's work on a book, like cards: cleared with it,
@@ -278,7 +278,7 @@ const TABLE = {
     onUpgrade: 'if-missing',
     perBook: true,
   },
-  // Lecture mode's quick translations (version 14). Indexed as `cards` is,
+  // Reading mode's quick translations (version 14). Indexed as `cards` is,
   // by book for the Quick tab and a delete, by cache key for the lookup a
   // tap makes before it asks the model. Per book: work on a book's own
   // blocks, cleared with it and kept when the book is replaced.

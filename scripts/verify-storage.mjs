@@ -97,7 +97,7 @@
 //     added (the owner's per-passage ḥadīth confirmation, 2026-11-30), and
 //     without the one version 14 added: every tablet before it;
 //   - v13 is today's schema without quickTranslations, the store version 14
-//     added (Lecture mode's quick translations, 2026-12-01): every tablet
+//     added (Reading mode's quick translations, 2026-12-01): every tablet
 //     before it. v14 is today's schema, for the reopen;
 //   - v1base is not a historical schema: the twelve stores the existing-DB
 //     branch never creates, with today's indexes, at version 1 — the one
@@ -203,7 +203,7 @@ const without = (...names) => TODAY.filter(([name]) => !names.includes(name));
 const V12 = ['bookPlacements', 'libraryFolders'];
 /** The store version 13 added, absent from every older database. */
 const V13 = ['hadithConfirmations'];
-/** The store version 14 added (Lecture mode), absent from every older database. */
+/** The store version 14 added (Reading mode), absent from every older database. */
 const V14 = ['quickTranslations'];
 
 const OLD_DATABASES = {

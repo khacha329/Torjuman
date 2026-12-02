@@ -159,16 +159,53 @@ export interface TranslationCard extends CardBase {
    * ḥadīth numbers or verses (FOUND_ISSUES 26). Absent on every other card.
    */
   standalone?: boolean;
+  /**
+   * The card's Arabic vowelled, by segment, as its "Vowels" control filled it
+   * (translation/cardVowelling.ts, docs/plans/reading-vowels.md): only what
+   * was accepted, each entry with its source and the segment's Arabic it was
+   * made for. A layer over the segments, never in place of them: `segments`
+   * keep the book's Arabic as it was translated. Kept on the card, not in a
+   * store of its own, so it is fetched once and travels wherever the card
+   * does — the work backup, the tablet transfer, a shared chapter. Absent on
+   * every card before it, and on a card that was never vowelled.
+   */
+  vowels?: SegmentVowelling[];
 }
 
 /**
- * The machine vowelling (tashkīl) accepted for one paragraph in Lecture mode:
+ * One segment of a card vowelled (`TranslationCard.vowels`), and from where:
+ *
+ *   * `mushaf`: the bundled muṣḥaf's own words for the words a verse segment
+ *     quotes (its Uthmānī spelling, not the book's), `reference` the verse;
+ *   * `hadith-json` and `sunnah.com`: a ḥadīth segment's own letters with the
+ *     harakāt of the source its English came from, only where its letters are
+ *     one run of the source's; `reference` the ḥadīth;
+ *   * `machine`: a model's harakāt on prose, accepted only where its letters
+ *     are the segment's own and only harakāt were added; `model` the model.
+ *
+ * Shown only while the segment's Arabic is still `arabic`.
+ */
+export interface SegmentVowelling {
+  /** The segment's index in the card's `segments`. */
+  segment: number;
+  /** The segment's Arabic it was made for. */
+  arabic: string;
+  /** What is shown in its place while the layer is on. */
+  text: string;
+  source: 'mushaf' | 'hadith-json' | 'sunnah.com' | 'machine';
+  reference?: string;
+  model?: string;
+  createdAt: number;
+}
+
+/**
+ * The machine vowelling (tashkīl) accepted for one paragraph in Reading mode:
  * the paragraph's text with harakāt added, the model that added them, and
  * when. Display only — `Block.text` is never changed, because every block
  * offset, mark, card anchor and cache key is measured on the text as
  * imported. Accepted only when it differs from the block's text in harakāt
  * alone, and checked against that text again before it is shown, so a block
- * re-imported with different words never shows a stale vowelling. Lecture
+ * re-imported with different words never shows a stale vowelling. Reading
  * mode's tashkīl step fills it; no row before that step has one.
  */
 export interface Vowelling {
@@ -178,12 +215,12 @@ export interface Vowelling {
 }
 
 /**
- * A Lecture mode quick translation: one paragraph tapped (or translated ahead)
+ * A Reading mode quick translation: one paragraph tapped (or translated ahead)
  * and shown under it in the reader. A row shaped exactly like a translation
  * card, keyed by the same `cacheKeyFor` and made by the same cloud pipeline,
  * so "Keep as card" is a plain copy and a kept card is never stale. Kept apart
  * from `cards`, in its own store (`quickTranslations`, version 14), so
- * Lecture mode's cheap paragraph translations never crowd the card panel, its
+ * Reading mode's cheap paragraph translations never crowd the card panel, its
  * cache lookups or its counts. Per book, in the work backup and the tablet
  * transfer like cards; never in a shared chapter.
  */

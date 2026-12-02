@@ -103,14 +103,19 @@
 //   - reader-page-cards: the same body with seedCards' five cards instead —
 //     the margin markers (CardMarkerDot) and translated-range strips, and at
 //     960 the panel holding the cards;
-//   - reader-lecture: the book in Lecture mode with a fake Gemini key, block 0
+//   - reader-reading-mode: the book in Reading mode with a fake Gemini key, block 0
 //     tapped and Gemini's host answered with one canned translation — the
-//     header's switch on Lecture and the quick translation under the
+//     header's switch on Reading and the quick translation under the
 //     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
-//   - reader-lecture-vowelled: reader-lecture with machine vowelling on, its
+//   - reader-reading-mode-vowelled: reader-reading-mode with machine vowelling on, its
 //     vowelling of block 0 (a canned answer the letter check accepts) above
 //     the English;
-//   - reader-quick-tab: reader-lecture's page, the card panel's Quick tab chosen (at 600
+//   - reader-card-vowels: a translation card with its vowelling stored
+//     (seedVowelCards, docs/plans/reading-vowels.md), Experimental features
+//     and Machine vowelling on: the Vowels button shown pressed (a card with
+//     stored vowelling opens with it shown; nothing is tapped), each vowelled
+//     segment's label (machine, muṣḥaf), the ḥadīth printed as it is;
+//   - reader-quick-tab: reader-reading-mode's page, the card panel's Quick tab chosen (at 600
 //     the cards sheet opened first): the quick translation listed with Keep
 //     as card and Delete (QuickList);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
@@ -431,6 +436,37 @@ function seedCards() {
 }
 
 /**
+ * A translation card with its vowelling stored (docs/plans/reading-vowels.md),
+ * for reader-card-vowels: a prose segment vowelled by the model, a verse part
+ * from the muṣḥaf (2:255's opening, the bundled text's own words), and a
+ * ḥadīth with nothing stored, printed as it is — the labels the layer draws.
+ * Synthetic text, but for the verse.
+ */
+function seedVowelCards() {
+  const at = FIXED_NOW - 1_200_000;
+  const blockId = `${BOOK}:p1:0`;
+  const prose = 'قال الشارح في هذا الموضع كلاما حسنا';
+  const verse = '﴿الله لا إله إلا هو الحي القيوم﴾';
+  const matn = 'من صبر على العلم ناله ومن تركه فاته';
+  return [{
+    id: 'card-vowels', bookId: BOOK, kind: 'translation', startBlockId: blockId, startOffset: 0, endBlockId: blockId, endOffset: 40,
+    createdAt: at, collapsed: false, sourceText: `${prose} ${verse} ${matn}`,
+    segments: [
+      { type: 'prose', arabic: prose, english: 'The commentator said something good here.', source: 'model' },
+      { type: 'quran', arabic: verse, english: '', partOf: '2:255', note: 'Part of 2:255.' },
+      { type: 'hadith', arabic: matn, english: 'A placeholder English, not a real ḥadīth.', source: 'hadith-json', reference: 'riyadussalihin:9' },
+    ],
+    coverage: 1, reachedEnd: true, profileId: 'profile-study-circle', promptVersion: 1, glossaryHash: 'synthetic',
+    providerId: 'gemini', model: 'gemini-3.5-flash-lite', cacheKey: 'synthetic-vowels', status: 'complete',
+    usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: null,
+    vowels: [
+      { segment: 0, arabic: prose, text: 'قَالَ الشَّارِحُ فِي هَذَا المَوْضِعِ كَلَامًا حَسَنًا', source: 'machine', model: 'gemini-3.5-flash-lite', createdAt: at },
+      { segment: 1, arabic: verse, text: '﴿ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡحَيُّ ٱلۡقَيُّومُۚ﴾', source: 'mushaf', reference: '2:255', createdAt: at },
+    ],
+  }];
+}
+
+/**
  * Two Sources cards (2026-12-02), for reader-sources: one searched, with a
  * quote from a page body, a footnote quote translated (the prose the model's,
  * marked so) and a paid explanation labelled as Claude's reading; and one
@@ -629,7 +665,7 @@ function seedReader({ compile = false, sharh = null } = {}) {
  */
 const EXPERIMENTAL_ON = { experimentalFeatures: true };
 
-async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
+async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
     hasTouch: true,
@@ -665,11 +701,11 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
       });
     }
-    // Lecture mode's quick translation (reader-lecture): Gemini's host answered
+    // Reading mode's quick translation (reader-reading-mode): Gemini's host answered
     // with one canned translation of the tapped paragraph, block 0, so the
     // capture shows a finished translation under it. Synthetic English.
     if (network.quickGemini && url.hostname === 'generativelanguage.googleapis.com') {
-      // Machine vowelling's request (reader-lecture-vowelled): each piece it
+      // Machine vowelling's request (reader-reading-mode-vowelled): each piece it
       // sent, with a fatḥa after every letter, which the letter check accepts.
       if (url.pathname.endsWith(':generateContent')) {
         const pieces = JSON.parse(JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]');
@@ -728,11 +764,11 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   if (network.glossAuthError) {
     await page.evaluate(() => localStorage.setItem('shamela-reader.anthropic-api-key', 'sk-ant-u-check-not-a-real-key'));
   }
-  // A fake Gemini key and the book in Lecture mode, for reader-lecture only.
+  // A fake Gemini key and the book in Reading mode, for reader-reading-mode only.
   if (network.quickGemini) {
     await page.evaluate((book) => {
       localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-u-check-not-a-real-key');
-      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'lecture');
+      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading');
     }, BOOK);
   }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
@@ -794,6 +830,8 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         ? { ...seedRows(), cards: seedCards() }
         : sources
           ? { ...seedRows(), explanationCards: seedSourcesCards() }
+        : vowels
+          ? { ...seedRows(), cards: seedVowelCards() }
         : hadithJson
           ? { ...seedRows(), ...seedHadithJson() }
           : seedRows());
@@ -1142,6 +1180,21 @@ async function plainCaptures(browser, base, profile, dir) {
   await capture(page, dir, 'reader-sources', cardPanel(page));
   await page.context().close();
 
+  // A card's vowelling (docs/plans/reading-vowels.md; seedVowelCards), with
+  // Experimental features and Machine vowelling on: the Vowels button
+  // shown pressed (nothing tapped: stored vowelling opens shown), the
+  // stored layer shown with each segment's label, the ḥadīth (nothing
+  // stored for it) printed as it is. Its own context, after the
+  // others, so no earlier capture's database changes.
+  page = await fresh({ vowels: true, settings: { experimentalFeatures: true, machineVowelling: true } });
+  await go(page, `#/read/${encodeURIComponent(BOOK)}`);
+  await page.locator('[data-block-id]').first().waitFor();
+  const vowelsHandle = page.getByRole('button', { name: /^▲ Cards/ });
+  if (await vowelsHandle.count()) await vowelsHandle.click();
+  await page.locator('[data-card-id="card-vowels"] [data-vowelled="mushaf"]').waitFor();
+  await capture(page, dir, 'reader-card-vowels', cardPanel(page));
+  await page.context().close();
+
   await readerCaptures(fresh, profile, dir);
 }
 
@@ -1159,7 +1212,7 @@ const ONLY_THE_DIALOG =
   'body *:not([role="dialog"]):not([role="dialog"] *) { visibility: hidden !important; } ' +
   '[role="dialog"] { visibility: visible !important; }';
 
-/** The reader book's first paragraph (seedRows), which reader-lecture taps. */
+/** The reader book's first paragraph (seedRows), which reader-reading-mode taps. */
 const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
 
 async function readerCaptures(fresh, profile, dir) {
@@ -1275,8 +1328,8 @@ async function readerCaptures(fresh, profile, dir) {
   await capture(page, dir, 'reader-page');
   await page.context().close();
 
-  // Lecture mode (docs/plans/lecture-mode.md): the header's switch on
-  // Lecture, the margin no longer a control, and block 0 tapped — its quick
+  // Reading mode (docs/plans/lecture-mode.md): the header's switch on
+  // Reading, the margin no longer a control, and block 0 tapped — its quick
   // translation under it, from a canned Gemini answer. The tap is a finger's,
   // on the paragraph's fourth character, then the tap's 300 ms wait.
   // Translate ahead 0: with it at its default, the paragraphs after block 0
@@ -1298,7 +1351,7 @@ async function readerCaptures(fresh, profile, dir) {
     await page.touchscreen.tap(point.x, point.y);
     await page.locator('[data-quick-translation]').getByText('a quick translation written for check U').waitFor();
   }
-  await capture(page, dir, 'reader-lecture');
+  await capture(page, dir, 'reader-reading-mode');
 
   // The card panel's Quick tab with that quick translation in it, at 960 in
   // the panel beside the text, at 600 in the bottom sheet opened first.
@@ -1331,7 +1384,7 @@ async function readerCaptures(fresh, profile, dir) {
     await page.touchscreen.tap(point.x, point.y);
     await page.locator('[data-machine-vowelling]').waitFor();
   }
-  await capture(page, dir, 'reader-lecture-vowelled');
+  await capture(page, dir, 'reader-reading-mode-vowelled');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

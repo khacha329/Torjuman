@@ -21,7 +21,7 @@ import {
 // the verses and ḥadīth filled in from their sources, coverage, the verified
 // excerpts, the glossary pass. Moved verbatim from `translate` in
 // useTranslator.ts (lecture mode, step 1: docs/plans/lecture-mode.md, Design 1)
-// so that a card and a Lecture mode quick translation go through the same
+// so that a card and a Reading mode quick translation go through the same
 // steps and differ only in the model asked and the store written: a quick
 // translation is a cheaper model, not a weaker rule. The caller keeps the key
 // check, the cache, the loading card, the store, the clean-up, the session
