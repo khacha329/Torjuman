@@ -2188,7 +2188,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             }
           ],
           "screen": {
@@ -2543,7 +2550,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc006jmg",
@@ -2902,7 +2916,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc006jmg",
@@ -3198,7 +3219,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc006jmg",
@@ -3972,7 +4000,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc006jmg",
@@ -4487,7 +4522,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc006jmg",
@@ -5320,7 +5362,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc006jmg",
@@ -20533,7 +20582,14 @@
               "error": "The connection was interrupted: the reply from Gemini ended without a finish reason, before it was complete.",
               "errorKind": "interrupted",
               "rawResponse": "[ {",
-              "stopReason": "none"
+              "stopReason": "none",
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 30,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             }
           ],
           "screen": {
@@ -21272,7 +21328,14 @@
               "error": "Gemini stopped for a reason it did not give (OTHER).",
               "errorKind": "stopped",
               "rawResponse": "[ {",
-              "stopReason": "OTHER"
+              "stopReason": "OTHER",
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 2,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             }
           ],
           "screen": {
@@ -27618,7 +27681,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             }
           ],
           "screen": {
@@ -27897,7 +27967,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc00496c",
@@ -28510,7 +28587,14 @@
               "error": "The answer was cut off at the 4,096-token limit, even after retrying with a larger budget. Try translating a shorter passage.",
               "errorKind": "truncated",
               "rawResponse": "[{\"type\":\"prose\",\"arabic\":\"الفقرة العاشر",
-              "stopReason": "MAX_TOKENS"
+              "stopReason": "MAX_TOKENS",
+              "usage": {
+                "inputTokens": 1200,
+                "outputTokens": 6144,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null
             },
             {
               "id": "card_mwkgrdxc00496c",

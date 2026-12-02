@@ -5495,7 +5495,7 @@ wrong before lecture mode (those lines held `TranslateRequest` and
 Comment drift only; the check is unaffected. Left as it is: a fix names the
 functions instead of lines.
 
-## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading)
+## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lecture mode's step 5. A Gemini translation that stops
 with MAX_TOKENS twice (the first limit and the doubled retry) becomes a failed
@@ -5506,6 +5506,28 @@ session line that does not count them. Gemini's free tier counts requests,
 not money, so nothing is mis-priced; the request count is low by two. Lecture
 mode's machine vowelling, written after this was seen, counts the usage of a
 stopped reply. Left unfixed: the card path's change.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first in check Q's record:
+`gemini.translate.max-tokens-twice` sent two requests and its error carried
+no usage, and `gemini.translate.max-tokens-then-success` reported only the
+second reply's tokens (300 in, 75 out), the first reply's 2,048 overwritten
+when the retry's chunks came in. The requests are counted since 100 (check
+P's `error-truncated` and `reading-truncated` lines went up by two then).
+Now GeminiProvider's `stream` adds a reply cut off at MAX_TOKENS to the
+retry's tokens instead of overwriting them, and every error `translate`
+throws after a reply came back carries the tokens the replies used, as a
+Claude failure carries what it billed (64): a reply cut off twice, a named
+finish reason, a blocked prompt, a reply that could not be read, and a split
+part that fails (101). Free tier, so no cost, only usage; the failed card
+and quick row store it and the session totals add it (its cache-read tokens;
+Gemini's costUsd stays null). Confirmed by the same scenarios: the cut-off
+reply's error now carries 600 tokens in and 4,096 out, and the success after
+one 600 and 2,123. Check Q re-recorded for 20 Gemini scenarios, each
+differing in its `usage` alone (18 errors gaining one, two results whose
+retry is now added); check P re-recorded, the failed cards' and quick rows'
+stored `usage` only (listed in the batch's report). No fallback changes:
+every error that gained usage already had raw text, or is a refusal, which
+the fallback never steps over.
 
 ## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading)
 

@@ -212,6 +212,16 @@ export class GeminiProvider implements TranslationProvider {
       incomplete: { stopReason, message, untranslatedFrom },
     });
 
+    // An error thrown after any reply came back carries the tokens those
+    // replies used, as a Claude failure carries what it billed (FOUND_ISSUES
+    // 64): the failed card and the session totals then count them. Gemini's
+    // failures had none, so a reply cut off at its limit twice added nothing
+    // to "This session" (FOUND_ISSUES 155). Free tier: no cost, only usage.
+    const withSpent = (error: TranslationError): TranslationError =>
+      error.usage || usage.inputTokens + usage.outputTokens + usage.cacheReadTokens === 0
+        ? error
+        : error.with({ usage: { ...usage } });
+
     while (queue.length > 0) {
       const part = queue.shift()!;
       const partRequest = partRequestFor(request, part);
@@ -238,7 +248,7 @@ export class GeminiProvider implements TranslationProvider {
             return partial('none', caught.message, resumeOffset(text, part, read));
           }
           // Every part's text so far, not only this one's (FOUND_ISSUES 101).
-          throw caught.with({ raw: raws.join('\n') });
+          throw withSpent(caught.with({ raw: raws.join('\n') }));
         }
         // A later part that fails (a rate limit after the split, say) costs
         // the parts before it nothing. No stop reason: no reply ended, so the
@@ -254,7 +264,9 @@ export class GeminiProvider implements TranslationProvider {
         // when nothing came back), so the card fails with Retry instead; see
         // DECISIONS, "Questions from fix batch 4".
         if (raws.length > 0 && caught instanceof TranslationError) {
-          throw caught.with({ raw: [...raws, caught.raw ?? ''].filter((text) => text !== '').join('\n') || null });
+          throw withSpent(
+            caught.with({ raw: [...raws, caught.raw ?? ''].filter((text) => text !== '').join('\n') || null }),
+          );
         }
         throw caught;
       }
@@ -270,7 +282,7 @@ export class GeminiProvider implements TranslationProvider {
       if (reply.blockReason) {
         const message = `Gemini declined to translate this passage (${reply.blockReason}).`;
         if (segments.length > 0) return partial(reply.blockReason, message, part.start);
-        throw new TranslationError('refusal', message, { raw: raw || null });
+        throw withSpent(new TranslationError('refusal', message, { raw: raw || null }));
       }
 
       const read = readReply(partRequest.targetText, units, reply.text);
@@ -309,10 +321,12 @@ export class GeminiProvider implements TranslationProvider {
       if (segments.length > 0) {
         return partial(reply.finishReason ?? 'none', stop.message, resumeAt);
       }
-      throw new TranslationError(stop.kind, stop.message, {
-        raw,
-        stopReason: stop.kind === 'parse' ? null : (reply.finishReason ?? 'none'),
-      });
+      throw withSpent(
+        new TranslationError(stop.kind, stop.message, {
+          raw,
+          stopReason: stop.kind === 'parse' ? null : (reply.finishReason ?? 'none'),
+        }),
+      );
     }
 
     return {
@@ -345,6 +359,15 @@ export class GeminiProvider implements TranslationProvider {
     let truncationRetried = false;
     let serverRetries = 0;
     const usage: TranslationUsage = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    };
+    // A reply cut off at MAX_TOKENS used its tokens before the retry asked
+    // again: they are added here, since each reply's chunks report that
+    // reply's totals only and the retry's overwrote them (FOUND_ISSUES 155).
+    const earlierAttempts: TranslationUsage = {
       inputTokens: 0,
       outputTokens: 0,
       cacheReadTokens: 0,
@@ -505,6 +528,10 @@ export class GeminiProvider implements TranslationProvider {
         budget = Math.min(budget * 2, MAX_TOKENS_CEILING);
         text = '';
         finishReason = undefined;
+        for (const field of ['inputTokens', 'outputTokens', 'cacheReadTokens'] as const) {
+          earlierAttempts[field] += usage[field];
+          usage[field] = 0;
+        }
         attempt--; // The retry is for length, not for rate limiting.
         continue;
       }
@@ -512,7 +539,18 @@ export class GeminiProvider implements TranslationProvider {
       break;
     }
 
-    return { text, finishReason, blockReason, usage, budget };
+    return {
+      text,
+      finishReason,
+      blockReason,
+      usage: {
+        inputTokens: earlierAttempts.inputTokens + usage.inputTokens,
+        outputTokens: earlierAttempts.outputTokens + usage.outputTokens,
+        cacheReadTokens: earlierAttempts.cacheReadTokens + usage.cacheReadTokens,
+        cacheWriteTokens: usage.cacheWriteTokens,
+      },
+      budget,
+    };
   }
 }
 
