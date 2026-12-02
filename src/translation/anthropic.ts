@@ -38,8 +38,10 @@ export function anthropicClient(apiKey: string, onResponse?: () => void): Anthro
   return new Anthropic({
     apiKey,
     dangerouslyAllowBrowser: true,
-    // The global fetch, looked up per call as the SDK's default is at
-    // construction, so the request it sends is the same request.
+    // The SDK's default is the global fetch, taken once when the client is
+    // built; this wrapper looks it up on each call instead. In the app the
+    // global never changes, so it is the same fetch, given the same request
+    // (check Q's record did not change).
     fetch: async (input, init) => {
       const response = await fetch(input, init);
       onResponse();

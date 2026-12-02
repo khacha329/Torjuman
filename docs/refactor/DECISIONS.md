@@ -1415,11 +1415,16 @@ may want otherwise. Numbers are `FOUND_ISSUES.md` section numbers.
   overload in the middle of a Claude reply has billed tokens"), so a busy
   first half now ends in a failed card showing that text (`[ {`, a fragment
   with no whole segment) and Retry, where before another model answered the
-  whole passage. The options:
+  whole passage. The same text also keeps a later model in the chain from
+  being stepped over when it is busy, rate-limited or refuses the key: its
+  error becomes the card's. A RECITATION reply with no text at all leaves
+  nothing on the error, and the fallback runs as before (155's review made
+  sure usage alone does not stop it). The options:
   1. **As now**: any raw text stops the fallback, on both providers. A
      Retry asks the profile's model again, and a busy one then falls back.
-  2. **Only paid text stops it**: a free provider's (Gemini's) raw text is
-     dropped when another model answers, so the reader gets a translation.
+  2. **Only paid text stops it**: a free provider's (Gemini's) raw text, and the
+     usage that comes with it since 155, are dropped when another model answers, so the
+     reader gets a translation.
      A rule in `fallback.ts` by `isFree`, a behaviour change of its own.
      *Recommended*: the text a RECITATION fragment holds is rarely worth a
      failed card, and nothing was paid for it; but it changes the chain

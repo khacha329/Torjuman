@@ -95,7 +95,9 @@ none of them on either entry's list: GeminiProvider's `SERVER_RETRIES` (2),
 check's `max_tokens: 1`, Sources' `SUGGEST_MAX_OUTPUT_TOKENS` (2,000,
 `translation/sources.ts`) and the verified excerpt's `maxRetries: 0` and
 `EXCERPT_TIMEOUT_MS` (`translation/hadithExcerpt.ts`); each is a named
-constant or a commented literal at its call site.
+constant or a commented literal at its call site, except the key check's
+`max_tokens: 1`, a bare literal (one token, the least a request may ask
+for; the check reads only whether the key is accepted).
 
 ## 5. A detached and miscounted comment about the API keys (2026-11-15, measured)
 
@@ -5579,9 +5581,27 @@ reply's error now carries 600 tokens in and 4,096 out, and the success after
 one 600 and 2,123. Check Q re-recorded for 20 Gemini scenarios, each
 differing in its `usage` alone (18 errors gaining one, two results whose
 retry is now added); check P re-recorded, the failed cards' and quick rows'
-stored `usage` only (listed in the batch's report). No fallback changes:
-every error that gained usage already had raw text, or is a refusal, which
-the fallback never steps over.
+stored `usage` only (listed in the batch's report).
+
+*Review of 155 (same day):* as first committed, every error after a reply
+gained usage, and usage means "paid" to the fallback, which then neither
+starts on the error nor steps over it, and to `dropSuperseded`, which keeps
+a failed card that has it when the passage is translated again. The review
+found the case where that changed behaviour: a RECITATION reply with no
+text, then a busy first half (101's branch) — no raw text, but usage, so the
+fallback no longer asked another model; and a blocked prompt's failed card,
+which a later success used to remove, would have stayed. Reproduced with a
+new check Q scenario, `fallback.gemini.empty-recitation-then-first-half-busy`:
+the next model's canned answer was never asked for. Now only an error that
+keeps text of the replies carries their usage, which the fallback and
+`dropSuperseded` already treated as kept; with that, the scenario falls back
+to Flash 3.8 again (five requests, a card), and `gemini.translate.prompt-blocked`
+lost the usage it had gained (Q re-recorded for those two). Not carried
+still, besides those: a reply cut off at MAX_TOKENS whose retry then fails
+(a 429, an HTTP error, a dropped connection) loses the first attempt's
+tokens, which live in `stream`; and a part's own tokens when its connection
+drops mid-reply. Their requests are counted (100); only their tokens are
+not.
 
 ## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading)
 

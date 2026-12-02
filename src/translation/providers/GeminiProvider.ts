@@ -216,8 +216,19 @@ export class GeminiProvider implements TranslationProvider {
     // 64): the failed card and the session totals then count them. Gemini's
     // failures had none, so a reply cut off at its limit twice added nothing
     // to "This session" (FOUND_ISSUES 155). Free tier: no cost, only usage.
+    //
+    // Only an error that keeps text of the replies (raw) carries their usage.
+    // Usage on an error means "something was paid for here" to the rest of the
+    // app: the fallback neither starts on such an error nor steps over it
+    // (providers/fallback.ts), and a later translation of the passage keeps a
+    // failed card that has it (`dropSuperseded`). An error with raw text was
+    // already treated so; one without (a blocked prompt, a RECITATION reply
+    // with no text and then a busy half) was not, and usage alone must not
+    // change that: the review of 155 found it stopped the fallback where
+    // nothing was paid and nothing is shown. Such an error's requests are
+    // still counted (FOUND_ISSUES 100); its few tokens are not.
     const withSpent = (error: TranslationError): TranslationError =>
-      error.usage || usage.inputTokens + usage.outputTokens + usage.cacheReadTokens === 0
+      error.usage || !error.raw || usage.inputTokens + usage.outputTokens + usage.cacheReadTokens === 0
         ? error
         : error.with({ usage: { ...usage } });
 

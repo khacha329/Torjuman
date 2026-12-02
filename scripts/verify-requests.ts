@@ -2114,6 +2114,22 @@ await scenario(
       onRequest: context.onRequest,
     }),
 );
+// The review of 155: a RECITATION reply with no text, then the first half
+// busy. Nothing came back to keep, so the error carries neither raw text nor
+// usage, and the fallback asks the next model, as before 101 and 155.
+await scenario(
+  'fallback.gemini.empty-recitation-then-first-half-busy',
+  [geminiStream([{ text: '', finishReason: 'RECITATION', usage: { prompt: 320, candidates: 0 } }]), ...times(3, gemini503), geminiOk()],
+  (context) =>
+    translateWithFallback({
+      request: translationRequest({ model: FLASH_LITE_3_5, targetText: STOPS_TARGET }),
+      providerId: 'gemini',
+      keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
+      crossProvider: true,
+      onChunk: context.progress,
+      onRequest: context.onRequest,
+    }),
+);
 await scenario('fallback.gemini.retired-profile-model-no-fallback', [geminiRetired('gemini-2.5-flash')], translateChain('gemini', 'gemini-2.5-flash'));
 
 await scenario('fallback.anthropic.529-then-haiku', [...claude529(), emitTool(HAIKU)], translateChain('anthropic', SONNET));
