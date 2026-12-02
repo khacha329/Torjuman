@@ -1760,7 +1760,7 @@ called. The frame loop that 49 added now closes the panel itself when it
 finds the anchor disconnected, and asks for no further frame. The same probe
 then saw `onClose` run and the popover go.
 
-## 84. A popover that becomes the sheet remounts its content (2026-11-26, by reading)
+## 84. A popover that becomes the sheet remounts its content (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Since lane A2's fix for 47, `AnchoredPanel` can turn from a popover into the
 bottom sheet while it is open: when content grows and the larger side of
@@ -1773,6 +1773,17 @@ the middle of a compile — showing "Compile" again while the paid call is
 still in flight. Unlikely: the flip follows growth of the content, which a
 compile's busy state alone barely changes. Found by the review of lane A2's
 47. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe page: a
+popover at 960×600 whose child keeps an id in its state, then grown until no
+side of the anchor could show half of it. It became the sheet and the child
+unmounted and mounted again with a new id. The popover and the sheet are now
+one tree, element for element, with different classes (the backdrop and the
+drag handle are `false` in the popover, keeping their places), so the flip
+keeps the children mounted; the same probe then kept the child's id. The
+sheet's body gains the plain `<div>` the popover already wrapped its content
+in (`contentRef`), so check U's captures of a sheet change in their DOM, not
+their look.
 
 Lane A2's two new entries were numbered 76 and 77 on its branch. Lane C,
 merged first, took 76–82, so they were renumbered 83 and 84 when main was
