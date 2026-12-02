@@ -5531,6 +5531,20 @@ the model's, marked "(model)" on the card but not as a ḥadīth. Not measured
 on real passages. A fix could cut after the prophetic formulas too, and read
 a digit inside a quotation as a marker rather than a citation. Left unfixed.
 
+**Fixed (fix batch 3, 2026-12-02).** The passage cut now serves Sources'
+quotes (Explain stopped quoting passages on 2026-12-02). Reproduced first
+in check V with invented text: words after «قال ﷺ:», and after «قال صلى
+الله عليه وسلم:», reached the model as prose; so did a quotation in «…»
+or ((…)) holding a footnote marker «(١)». Both fixes are the entry's own:
+`quotedSpeechIn` (`retrieval/modelWording.ts`) reads a parenthesised
+marker of up to three digits as a marker, not a citation, and allows one
+inside ((…)); `passageCut` also cuts out, as quoted speech, the words after
+a prophetic honorific and a colon (optionally «قال» or «يقول» between) up
+to the sentence's end, when they are three words or more. The second is in
+the passage cut only. The first is shared with the cloud cards' "model's
+wording" marks (133): the verse check and the card replays (181 + 180)
+show no change. V 1626/1626 (five new, four failing before).
+
 ## 149. sunnah.com is asked for Muslim's numbers without their letter, and for a Forty it does not serve (2026-12-01, measured)
 
 Measured with the owner's key on the day it arrived. `fetchHadith` asks

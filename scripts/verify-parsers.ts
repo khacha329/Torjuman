@@ -8512,6 +8512,21 @@ console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowe
       expect('the verse is cut out as scripture (here a part of 2:255), never given to the model', cut.segments.some((s) => s.type === 'quran' && (s.english !== '' || s.partOf === '2:255')) && !cut.prose.some((p) => p.text.includes('الْقَيُّومُ')), `(${kinds.join(', ')})`);
       expect('quoted speech ((…)) is cut out as a ḥadīth piece with its note, never given to the model', cut.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !cut.prose.some((p) => p.text.includes('علامتي')), `(${kinds.join(', ')})`);
       expect('the prose around them is what remains for the model', cut.prose.length >= 2 && cut.prose.every((p) => cut.segments[p.slot].type === 'prose'), `(${cut.prose.length} prose pieces)`);
+      // FOUND_ISSUES 148: speech the book does not mark, after a prophetic
+      // formula and a colon, and a quotation that holds a footnote marker,
+      // reached the model as prose. Invented words throughout.
+      const unmarked = await cutPassage('شرح مصنوع للتجربة. قال ﷺ: كلام نبوي مصنوع للتجربة هنا. ثم شرح بعده.');
+      expect('148: words after «قال ﷺ:», to the sentence’s end, are cut out as quoted speech',
+        unmarked.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE && s.arabic.includes('نبوي')) && !unmarked.prose.some((p) => p.text.includes('نبوي')),
+        unmarked.segments.map((s) => `${s.type}:${s.arabic}`));
+      expect('148: …and the commentary on either side is still prose', unmarked.prose.some((p) => p.text.includes('شرح مصنوع')) && unmarked.prose.some((p) => p.text.includes('بعده')), unmarked.prose);
+      const spelled = await cutPassage('شرح مصنوع. قال صلى الله عليه وسلم: كلام نبوي آخر مصنوع هنا. انتهى الشرح.');
+      expect('148: …the same with the formula spelled out', !spelled.prose.some((p) => p.text.includes('نبوي')), spelled.prose);
+      const marker = await cutPassage('ثم روى «كلام منقول فيه علامة حاشية (١) بين القوسين» وختم.');
+      expect('148: a footnote marker inside «…» does not make the quotation a citation: cut out',
+        marker.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !marker.prose.some((p) => p.text.includes('منقول')), marker.segments.map((s) => `${s.type}:${s.arabic}`));
+      const doubled = await cutPassage('ثم روى ((كلام منقول فيه علامة حاشية (٢) بين القوسين)) وختم.');
+      expect('148: …and inside ((…))', !doubled.prose.some((p) => p.text.includes('منقول')), doubled.prose);
 
       check('quotes are made with no translation: nothing is asked until Translate is tapped',
         [sentToGemini.length, quotesFromPages([notePage], ['حبس النفس']).quotes.every((entry) => entry.translation === undefined)], [0, true]);

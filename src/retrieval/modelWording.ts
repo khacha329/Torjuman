@@ -163,6 +163,15 @@ export function locateRenderings(
   return spans;
 }
 
+/** An editor's footnote marker, «(١)» to «(٩٩٩)». */
+const FOOTNOTE_MARKER = /\([0-9٠-٩]{1,3}\)/g;
+
+/**
+ * The book's marks for speech, ((…)) and «…». Inside ((…)) a footnote marker
+ * «(١)» may stand; any other parenthesis ends the match, as before 148.
+ */
+const QUOTED_SPEECH = /\(\(((?:[^()]|\([0-9٠-٩]{1,3}\))+)\)\)|«([^«»]+)»/g;
+
 /**
  * Runs of a ḥadīth's words that a prose segment's Arabic quotes between the
  * book's marks for speech, ((…)) and «…», at least MIN_QUOTED_WORDS long:
@@ -171,10 +180,14 @@ export function locateRenderings(
  */
 export function quotedSpeechIn(arabic: string): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
-  for (const match of arabic.matchAll(/\(\(([^()]+)\)\)|«([^«»]+)»/g)) {
+  for (const match of arabic.matchAll(QUOTED_SPEECH)) {
     const inner = match[1] ?? match[2] ?? '';
     if (mushafWords(inner).filter((word) => word.folded !== '').length < MIN_QUOTED_WORDS) continue;
-    if (/[0-9٠-٩]/.test(inner)) continue;
+    // A digit makes the quotation a citation («البخاري ١٢٣»), except a
+    // footnote marker «(١)», which the editor sets inside a quoted ḥadīth as
+    // anywhere else: until FOUND_ISSUES 148 one was enough to leave the
+    // ḥadīth unmarked, and on a Sources quote to send it to the model.
+    if (/[0-9٠-٩]/.test(inner.replace(FOOTNOTE_MARKER, ''))) continue;
     out.push({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length });
   }
   return out;
