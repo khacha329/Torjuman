@@ -1752,12 +1752,25 @@ no book created. Queuing the book to start after the running one instead is
 an option for the owner (DECISIONS, fix batch 2). The mirror case — a
 batch's next book started while a book added by hand is crawling — is 142.
 
-## 82. Settings' work-backup description is still the short list (2026-11-26, by reading)
+## 82. Settings' work-backup description is still the short list (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane C. 16 fixed README's list of what a work backup
 carries; `BackupSection`'s own description still says "translation cards,
 explanations, marks, notes, glossary and profiles". Not 16 as written (README
 only); left as is.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading `WORK_STORES`
+(`platform/storage/idbBackup.ts`) against the description: it left out
+commentary cards, reading positions, the library's arrangement, settings,
+and since 16 the quick translations of Reading mode. The description now
+names, in the user's words, everything the user made or set: "Your
+translation cards and quick translations, Sources and Explain cards,
+commentary cards, marks and notes, the glossary, profiles, reading
+positions, how the library is arranged, and your settings." The caches
+(word glosses, verses, ḥadīth, confirmations) and share records are left to
+README, which lists every store; README's list itself lacked the confirmed
+ḥadīth and the quick translations, added now. Check U's
+`settings--work-backup` capture and the Data tab's change.
 
 ## 83. A popover whose anchor is unmounted without a scroll stays open (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
