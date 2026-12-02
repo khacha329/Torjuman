@@ -7355,6 +7355,16 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // 140: with the floor on the first tie's run, only before a word in «ل»).
   check('  the floor does not depend on the order of the tied āyāt',
     [versesIn('قال {يا أيها الذين آمنوا} وهذا'), versesIn('قال {يا أيها الذين آمنوا} فأرعها سمعك')], [['2:104 partial'], ['2:104 partial']]);
+  // The comparison of fix batch 3 against its base (book 9260): a function
+  // word of two folded letters or fewer at a run's edge («وما», «أو ما»,
+  // «أن», «فإن», «قال») is a whole muṣḥaf word in one āyah and part of one in
+  // the others, and decided the tie, so a phrase of the commentary was named
+  // after that āyah, as exact. Ties are compared without such words.
+  expect('  a phrase ending in a short function word is still a tie: «في سبيل الله، وما» is not 3:146 exact',
+    versesIn('والإنفاق في سبيل الله، وما أشبه ذلك').every((v) => !v.endsWith('exact')), versesIn('والإنفاق في سبيل الله، وما أشبه ذلك'));
+  expect('  nor «… أو ما» (two short words)', versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك').every((v) => !v.endsWith('exact')), versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك'));
+  expect('  nor «بالله واليوم الآخر أن» 9:44', versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر').every((v) => !v.endsWith('exact')), versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر'));
+  check('  and a whole quotation is still exact with its short words (2:7-2:8 above, 3:190 below)', versesIn('قال: (ولهم عذاب عظيم ومن الناس من يقول آمنا بالله) وهذا'), ['2:7-2:8 exact']);
   // FOUND_ISSUES 145: the book's «اللَّيْلِ» has two lāms, the muṣḥaf's one,
   // so the run stopped there, and the opening before it, which 2:164 shares,
   // was named after 2:164. Two runs one book word apart, one quotation in

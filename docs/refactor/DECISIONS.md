@@ -1488,6 +1488,34 @@ choice, the floor on the whole-word length, would drop phrases such as «يا
 ties, named after the first āyah. **Decided here: the floor as before.**
 Say if the stricter floor is wanted.
 
+### 140. Short function words at a verse run's edge: the comparison's two worse cases
+
+Found by comparing the batch's verse detection with its base on book 9260
+(FOUND_ISSUES 140, last paragraphs). Ties are now compared without a book
+word of two folded letters or fewer at a run's edge, which took every
+phrase of the commentary that the batch had named after one āyah, as
+exact, back to a tie, and about thirty more that the base itself called
+exact. Two things are still worse than the base, at the level of the
+reader's tint (no card shows anything different):
+
+1. **Thirteen stock phrases are newly detected, as ties** («في سبيل الله
+   أو», «في سبيل الله، وما», «بالله واليوم الآخر أن»): four words with a
+   function word at the edge, which reach the four-word floor. A partial
+   tint where there was none.
+2. **18:46 quoted from the start of a block**, whose last word «أملا» folds
+   to two letters, is now a tie with 19:76, which differs only in that word.
+
+**Options.** (a) Accept both. (b) Also apply the four-word floor to the
+core, so a run needs four words without its short edge words: removes the
+thirteen and most stock phrases like them, and loses real four-word
+quotations with a short word at the edge (not measured; the owner's open
+question on 130's floor is the same kind). (c) Count only one-letter words
+as short (fold of one letter): keeps 18:46 exact, and lets «وما», «فإن»
+(two letters) decide ties again.
+
+**Recommendation: (a) now, (b) measured as its own change** together with
+130's floor question. **This batch is not merged until the owner says.**
+
 ### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
 
 FOUND_ISSUES 116 lists the routes; the sunnah.com one was fixed on

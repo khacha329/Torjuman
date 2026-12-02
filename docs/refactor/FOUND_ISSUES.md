@@ -5399,6 +5399,27 @@ verses` passes, with those two rows changed.
 Check V pins it (six checks; three fail on the code before; the others
 guard the ties and the floor).
 
+**Found by the batch's own comparison against its base (2026-12-02).**
+Comparing whole words let a function word of two folded letters or fewer
+at a run's edge decide a tie, because it is a whole muṣḥaf word in one āyah
+and part of one in the others: «في سبيل الله، وما» became 3:146 exact (three
+were ties before the batch, two were not detected), «بالله واليوم الآخر أن»
+9:44 exact (three new), «في سبيل الله فإن» 4:89, «من يشاء من عباده أن» 16:2,
+«يوماً أو بعض يوم. قال» 2:259. Ties are now compared on the run's core,
+without such words at either edge (`keptLength`); of runs whose cores tie,
+the one that keeps most is reported, so the entity still takes the word
+in. Against the batch's base on book 9260: no phrase of the commentary is
+now named after one āyah as exact that was not before (one, «يقاتل … في
+سبيل الله فيقتل», is 4:74's own wording and is exact by it); about thirty
+that were exact are gone or ties. Thirteen stock phrases are newly detected
+as ties («في سبيل الله أو», «بالله واليوم الآخر أن»): a partial tint where
+there was none. And 18:46 quoted from a block's start, whose last word
+«أملا» folds to two letters, is now a tie with 19:76, which differs only in
+that word. Those two are worse than the base at the level of the reader's
+tint; no card shows anything different for them (one comparison card's
+placed verses gain a tie). Left for the owner: DECISIONS, "Fix batch 3",
+140 (the short edge words). Check V pins the three phrases (fail before).
+
 Stored entities change only when detection runs again: Settings' Re-detect,
 a re-import, or `ensureEntities` after the biography index changes, as for
 129 and 130. No translation cache key, no schema and no stored text depends

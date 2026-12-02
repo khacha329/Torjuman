@@ -80,6 +80,9 @@ export const MIN_MATCH_WORDS = 4;
  */
 const ANCHOR_CHARS = 8;
 
+/** A book word this short once folded is left out of a tie's comparison at a run's edge (`keptLength`). */
+const SHORT_EDGE_WORD = 2;
+
 /**
  * What follows a word's last letter in its fold. It was U+200F, at the end of
  * 820 āyāt, until the fold dropped that mark (FOUND_ISSUES 140); measured
@@ -375,6 +378,7 @@ export class QuranIndex {
     let bestLength = 0;
     let tiedAtBest = 0;
     let bestRaw = 0;
+    let bestKept = 0;
 
     for (const position of candidates) {
       let forwardQuery = anchorAt;
@@ -400,18 +404,27 @@ export class QuranIndex {
       }
 
       // Compared by what the caller will keep (`keptLength`), not by the
-      // letters that agree. See there.
-      const length = this.keptLength(backQuery, forwardQuery, backCorpus, forwardCorpus, bookWordEdges);
-      if (length > bestLength) {
-        bestLength = length;
+      // letters that agree, and by its core: what is left without a book word
+      // of two letters or fewer at either edge. See there. Of runs whose cores
+      // tie, the one that keeps most is reported, so the entity still takes
+      // in that word, and the tie is still a tie.
+      const { kept, core } = this.keptLength(backQuery, forwardQuery, backCorpus, forwardCorpus, bookWordEdges);
+      const run = { queryFrom: backQuery, queryTo: forwardQuery, corpusFrom: backCorpus, corpusTo: forwardCorpus };
+      if (core > bestLength) {
+        bestLength = core;
+        bestKept = kept;
         bestRaw = forwardQuery - backQuery;
         tiedAtBest = 1;
-        const run = { queryFrom: backQuery, queryTo: forwardQuery, corpusFrom: backCorpus, corpusTo: forwardCorpus };
         best = { ...run, ambiguous: false, ties: [run] };
-      } else if (length === bestLength) {
+      } else if (core === bestLength && best) {
         tiedAtBest++;
         bestRaw = Math.max(bestRaw, forwardQuery - backQuery);
-        best?.ties.push({ queryFrom: backQuery, queryTo: forwardQuery, corpusFrom: backCorpus, corpusTo: forwardCorpus });
+        if (kept > bestKept) {
+          bestKept = kept;
+          best = { ...run, ambiguous: false, ties: [run, ...best.ties] };
+        } else {
+          best.ties.push(run);
+        }
       }
     }
 
@@ -454,6 +467,15 @@ export class QuranIndex {
    *
    * The start is rounded here and nowhere else: the run itself keeps a start
    * inside a word, which is how a quotation that leaves off «و» is found.
+   *
+   * `core` is `kept` without a book word of two folded letters or fewer at
+   * either edge. Such a word («وما», «أو ما», «فإن», «أن», «قال», which fold to
+   * two letters or one) is a whole word of the muṣḥaf in one āyah and part of
+   * a word in the others, so comparing whole words alone let it decide a
+   * tie: «في سبيل الله، وما», a phrase of the commentary, became 3:146,
+   * exact, where it had been a tie; «بالله واليوم الآخر أن» became 9:44 (the
+   * comparison of fix batch 3 against its base, book 9260). The tie is
+   * decided on the words that carry the quotation.
    */
   private keptLength(
     queryFrom: number,
@@ -461,7 +483,7 @@ export class QuranIndex {
     corpusFrom: number,
     corpusTo: number,
     bookWordEdges: Uint8Array | undefined,
-  ): number {
+  ): { kept: number; core: number } {
     const atBookEdge = (q: number) => !bookWordEdges || bookWordEdges[q] === 1;
     let end = queryTo;
     let endCorpus = corpusTo;
@@ -475,7 +497,23 @@ export class QuranIndex {
       start++;
       startCorpus++;
     }
-    return end - start;
+    if (!bookWordEdges || end <= start) return { kept: end - start, core: end - start };
+    // Every such word at each edge, «أو ما» as well as «وما».
+    let coreEnd = end;
+    for (;;) {
+      let lastWord = coreEnd - 1;
+      while (lastWord > start && bookWordEdges[lastWord] !== 1) lastWord--;
+      if (lastWord <= start || coreEnd - lastWord > SHORT_EDGE_WORD) break;
+      coreEnd = lastWord;
+    }
+    let coreStart = start;
+    for (;;) {
+      let firstWord = coreStart + 1;
+      while (firstWord < coreEnd && bookWordEdges[firstWord] !== 1) firstWord++;
+      if (firstWord >= coreEnd || firstWord - coreStart > SHORT_EDGE_WORD) break;
+      coreStart = firstWord;
+    }
+    return { kept: end - start, core: coreEnd - coreStart };
   }
 
   /** Turn a matched corpus span into a reference, label, and muṣḥaf text. */
