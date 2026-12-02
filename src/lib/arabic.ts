@@ -435,8 +435,17 @@ const VARIANTS: Record<string, string> = {
  * character outside the class followed by any marks in it, which can be read
  * only one way, so a failing match does not backtrack over the ways of
  * dividing a run of marks.
+ *
+ * Every mark `normalize` removes, and tatweel. Until FOUND_ISSUES 89 this left
+ * out U+0610–U+061A (the small high signs, the honorific signs among them)
+ * and U+08D3–U+08FF (Arabic Extended-A, where Ḥafṣ Uthmānī writes its open
+ * tanwīn), so a search hit whose text carried one was found in
+ * `Block.normalized` and not located in the display text, and such a mark
+ * inside a takhrīj or isnād formula kept `stripApparatus` from matching it.
+ * None of the owner's seven imported books holds one (measured 2026-12-02);
+ * a muṣḥaf text or another edition may.
  */
-export const DISPLAY_MARK_CLASS = '\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640';
+export const DISPLAY_MARK_CLASS = '\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u08D3-\\u08FF\\u0640';
 const MARKS = `[${DISPLAY_MARK_CLASS}]*`;
 
 /**

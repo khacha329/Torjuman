@@ -1883,6 +1883,16 @@ keep `stripApparatus` from matching it. Not measured, and not known to occur
 in an imported book. Pre-existing for the search; 75 reuses the class without
 changing it. Left unfixed.
 
+**Fixed (fix batch 3, 2026-12-02).** `DISPLAY_MARK_CLASS` (`lib/arabic.ts`)
+now holds every mark `normalize` removes: U+0610–U+061A and U+08D3–U+08FF
+added. Reproduced first with `findInDisplayText` on a word followed by
+U+0610 and on one carrying the muṣḥaf's open tanwīn U+08F0: null for both;
+now located. Measured on the owner's seven book exports: none holds either
+range, so nothing changes on his data (search, `stripApparatus`, the
+glossary pass and the scripture checks read the class); the fix is for a
+muṣḥaf text or another edition. Check V pins it (fails before); H
+unchanged (384/384).
+
 ## 90. The on-device verse note credits Khattab, but Pickthall is bundled (2026-11-26, by reading; parked 2026-11-30)
 
 Found while fixing 69 (check H prints the note). `QURAN_OFFLINE_NOTE` in

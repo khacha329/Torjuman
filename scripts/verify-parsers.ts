@@ -28,7 +28,7 @@ g.HTMLElement = dom.window.HTMLElement;
 const { parseBookPage } = await import('../src/shamela/parseBook');
 const { parsePage, parseBlocks } = await import('../src/shamela/parsePage');
 const { detectBlockType } = await import('../src/shamela/structure');
-const { normalize, parseArabicNumber } = await import('../src/lib/arabic');
+const { normalize, parseArabicNumber, findInDisplayText } = await import('../src/lib/arabic');
 const { parseCitation } = await import('../src/shamela/quranRefs');
 const { sha256 } = await import('../src/lib/hash');
 
@@ -78,6 +78,12 @@ expect(
   `→ "${normalize(vocalised)}"`,
 );
 
+// FOUND_ISSUES 89: the display pattern allows every mark `normalize` removes,
+// so a hit is located in text that carries U+0610 (a small high sign) or
+// U+08F0 (the muṣḥaf's open tanwīn), as in text that carries none.
+check('89: a hit is located across a small high sign and an open tanwīn',
+  [findInDisplayText('محمدؐ رسول الله', normalize('محمد رسول')), findInDisplayText('في ظلماتࣰ بعضها', normalize('ظلمات بعضها'))],
+  [[0, 10], [3, 15]]);
 check('arabic numerals parsed', parseArabicNumber('٦٨١'), 681);
 check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
