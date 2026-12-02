@@ -248,12 +248,13 @@ export function modelWordingLabel(marks: readonly ModelWording[]): string {
 
 /**
  * A ḥadīth segment as a label names it: «Riyāḍ aṣ-Ṣāliḥīn 60», «Ṣaḥīḥ Muslim
- * 8a», «Ṣaḥīḥ al-Bukhārī», or its reference as it stands. A segment from
- * sunnah.com's dump (`fromDump`, plan step 4) has the citation form the card
- * path gives a citable entry («muslim:8a»), so its number is shown. The card
- * path sets the `slug:number` form only for a citable entry; a model's own
- * citation is kept as the model wrote it («Ṣaḥīḥ Muslim 8»), which this
- * pattern does not read.
+ * 8a», «Ṣaḥīḥ al-Bukhārī», or its reference as it stands. For a segment from
+ * sunnah.com's dump (`fromDump`, plan step 4) a reference of the `slug:number`
+ * form is shown with its number. On the card path that form is the citation
+ * of a citable entry («muslim:8a»); on device it is the book entity's own
+ * reference. A model's citation is kept as the model wrote it («Ṣaḥīḥ Muslim
+ * 8»), which this pattern does not read, unless the model wrote the slug form
+ * itself, or for one of the two unnumbered dump rows (Nasāʾī, Q11).
  */
 function hadithName(segment: TranslatedSegment): string {
   if (segment.partOf) return segment.partOf;

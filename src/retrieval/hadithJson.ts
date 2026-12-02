@@ -391,9 +391,7 @@ export function sharhCollectionFor(book: { title: string; category: string }): s
  * checked against the book (`citableNumbers`: Riyāḍ, the Forty). With no
  * import, the registry's answer.
  *
- * The number printed is still the entry's position until plan step 4 names
- * an entry by its `sunnahNumber`. The two are equal for Riyāḍ and the Forty,
- * the only dump files the import accepts until step 5 (`SUNNAH_DUMP_ALLOWED`).
+ * The number printed is the entry's citation (`hadithCitation`, plan step 4).
  */
 export function numbersCitable(slug: string, resource?: Pick<QulResource, 'numbering'>): boolean {
   return resource?.numbering === 'sunnah' || (hadithJsonCollection(slug)?.citableNumbers ?? false);
@@ -420,29 +418,31 @@ export interface HadithCitation {
  * The citation of one entry (plan step 4), or null where its number may not
  * be cited (`numbersCitable`). An entry of a sunnah.com import is cited as
  * sunnah.com cites it, which was checked on the site on 2026-12-02:
- * - «8 a» is «8a», at `muslim:8a` (the page is «Sahih Muslim 8a»);
- * - «5208, 5209» is «5208, 5209», at `bukhari:5208`, as the page names and
- *   links it. Not «5208» alone, as Design 4 had it: a reader who cited 5209
- *   should see it in the name;
+ * - the number as the dump gives it, with no space before a letter: «8 a» is
+ *   «8a», «546 b-d» «546b-d», «884 b, c» «884b, c», as the site names them;
+ *   «5208, 5209» stays «5208, 5209», as the page names it (not «5208» alone,
+ *   as Design 4 had it: a reader who cited 5209 should see it in the name);
+ * - linked where `readSunnahNumber` found a page that opens it, by its first
+ *   number and letter (`muslim:8a`, `bukhari:5208`); ranges and slashes are
+ *   named and not linked;
  * - «Introduction 9» is named so and not linked: the site addresses its
  *   introduction by narration count (`muslim/introduction/8` is «Introduction
  *   9»), which the dump does not give;
- * - a number of a form `citedNumberKeys` does not read is printed as given
- *   and not linked (none in the 2026-06 dump).
+ * - a form not read is printed as given and not linked.
  * Any other citable entry (Riyāḍ, the Forty from hadith-json) is cited by its
  * position, which is its number, as before.
  */
 export function hadithCitation(slug: string, entry: Pick<HadithJsonEntry, 'number' | 'sunnahNumber'>): HadithCitation | null {
   const given = entry.sunnahNumber;
   if (given !== undefined) {
-    const intro = /^introduction\s+(\d+)$/i.exec(given);
+    const intro = SUNNAH_INTRODUCTION.exec(given.trim());
     if (intro) return { number: `Introduction ${Number(intro[1])}`, url: null };
-    const parts = given.split(',').map((part) => /^\s*(\d+)\s*([a-z]?)\s*$/i.exec(part));
-    if (parts.length > 0 && parts.every((part) => part !== null)) {
-      const cited = (parts as RegExpExecArray[]).map((part) => `${Number(part[1])}${part[2].toLowerCase()}`);
-      return { number: cited.join(', '), url: `https://sunnah.com/${slug}:${cited[0]}` };
-    }
-    return { number: given, url: null };
+    const read = readSunnahNumber(given);
+    if (!read) return { number: given, url: null };
+    return {
+      number: given.trim().replace(/(\d)\s+(?=[a-z])/gi, '$1'),
+      url: read.link ? `https://sunnah.com/${slug}:${read.link}` : null,
+    };
   }
   return hadithJsonCollection(slug)?.citableNumbers
     ? { number: String(entry.number), url: `https://sunnah.com/${slug}:${entry.number}` }
@@ -526,7 +526,9 @@ interface RawHadith {
 export const SUNNAH_DUMP_SOURCE = 'sunnah.com HadithTable dump';
 
 /** The `num:` row's current version (`HadithNumbers.v`). */
-export const HADITH_NUMBERS_VERSION = 1;
+// 2 since the review of c3066df: ranges, letter ranges, double letters and
+// slashes are read (`readSunnahNumber`). A row of 1 is rebuilt in memory.
+export const HADITH_NUMBERS_VERSION = 2;
 
 /**
  * The `num:` row's key. A resource's keys have three shapes that cannot
@@ -537,20 +539,66 @@ export function hadithNumbersKey(slug: string): string {
   return `num:${slug}`;
 }
 
+/** «Introduction 92», as the dump writes Muslim's introduction (83 rows in the 2026-06 dump). */
+const SUNNAH_INTRODUCTION = /^introduction\s+(\d+)$/i;
+
+/** Widest numeric range read («3006-3014» is the widest in the 2026-06 dump). */
+const SUNNAH_RANGE_MAX = 20;
+
+/**
+ * One of sunnah.com's numbers (not an introduction) read: the numbers it
+ * answers to, and the page that opens it. Null for a form not read. The
+ * 2026-06 dump's forms (measured over the converted files after the review
+ * of c3066df: the earlier reader read 27 rows' numbers not at all), each
+ * checked on
+ * sunnah.com on 2026-12-02:
+ * - «6116», «8 a», «715 aa»: one number; `muslim:8a`, `muslim:715aa`.
+ * - «5208, 5209», «8 a, 8 b»: each number; linked by the first, `bukhari:5208`.
+ * - «546 b-d», «884 b, c», «1206 b,c»: chains of one number; `muslim:546b`,
+ *   `muslim:884b` open them (the site names them «546b-d», «884b, c»).
+ * - «5709-5712», «3006-3014»: every number of the range; **not linked**.
+ *   `bukhari:5709` opens its row, but `muslim:3006` is not found and
+ *   `muslim:3006-3014` opens an unrelated page, so no range is trusted.
+ * - «1697/1698 a», «2934/2935»: both numbers; **not linked**, no form found
+ *   (`muslim:2934` is the row «2934 a», another ḥadīth).
+ */
+function readSunnahNumber(given: string): { numbers: number[]; link: string | null } | null {
+  const text = given.trim();
+  if (!/^\d+[\d\s,a-z/-]*$/i.test(text)) return null;
+  const numbers: number[] = [];
+  const add = (n: number) => {
+    if (!numbers.includes(n)) numbers.push(n);
+  };
+  let ranged = false;
+  let wide = false;
+  const rest = text.replace(/(\d+)\s*-\s*(\d+)/g, (_, a: string, b: string) => {
+    const from = Number(a);
+    const to = Number(b);
+    if (to <= from || to - from > SUNNAH_RANGE_MAX) wide = true;
+    else for (let n = from; n <= to; n++) add(n);
+    ranged = true;
+    return ' ';
+  });
+  if (wide) return null;
+  // A range written first keeps its place at the front: «5709-5712» is 5709 first.
+  for (const match of rest.matchAll(/\d+/g)) add(Number(match[0]));
+  if (numbers.length === 0) return null;
+  const lead = /^(\d+)\s*([a-z]{1,2})?(?![a-z])/i.exec(text);
+  const link = ranged || text.includes('/') || !lead ? null : `${Number(lead[1])}${(lead[2] ?? '').toLowerCase()}`;
+  return { numbers, link };
+}
+
 /**
  * The cited numbers one of sunnah.com's numbers answers to, as `num:` map
- * keys: «8 a» → «8»; «5208, 5209» → «5208», «5209»; «Introduction 92» →
- * «introduction:92»; «6116» → «6116». Empty for a number of another shape.
+ * keys: «8 a» → «8»; «5208, 5209» → «5208», «5209»; «5709-5712» → «5709» …
+ * «5712»; «1697/1698 a» → «1697», «1698»; «Introduction 92» →
+ * «introduction:92»; «6116» → «6116». Empty for a form `readSunnahNumber`
+ * does not read.
  */
 export function citedNumberKeys(sunnahNumber: string): string[] {
-  const intro = /^introduction\s+(\d+)/i.exec(sunnahNumber.trim());
+  const intro = SUNNAH_INTRODUCTION.exec(sunnahNumber.trim());
   if (intro) return [`introduction:${Number(intro[1])}`];
-  const keys: string[] = [];
-  for (const part of sunnahNumber.split(',')) {
-    const lead = /^\s*(\d+)\s*[a-z]?\s*$/i.exec(part);
-    if (lead && !keys.includes(String(Number(lead[1])))) keys.push(String(Number(lead[1])));
-  }
-  return keys;
+  return (readSunnahNumber(sunnahNumber)?.numbers ?? []).map(String);
 }
 
 /**
@@ -772,8 +820,10 @@ export function readHadithJson(
  * `sunnahNumber`s: at import (`readHadithJson`), and again when a reader
  * finds the row missing or of another version (`hadithNumberingOf`).
  * `unnumbered` counts entries with no number (Nasāʾī's 2, Q11); `unread`,
- * those whose number has a form `citedNumberKeys` does not read («12-13»;
- * none in the 2026-06 dump). Both are found by their text only.
+ * those whose number has a form `citedNumberKeys` does not read (none in
+ * the 2026-06 dump since `readSunnahNumber`; the earlier reader missed 27:
+ * ranges, letter ranges, double letters and slashes). Both are found by
+ * their text only.
  */
 export function buildHadithNumbers(
   slug: string,

@@ -6454,13 +6454,17 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       ['Nawawī’s Forty (with the two extra) — sunnah.com (dump of 2026-06-17)', '1', 1000, 'Sahih', [[4, 9]], undefined]);
     check('step 2:   the cited-number map is built from the positions, lettered narrations under their number',
       [reading.sunnah?.numbers.map['1'], reading.sunnah?.numbers.map['40'], reading.sunnah?.numbers.map['41'], Object.keys(reading.sunnah?.numbers.map ?? {}).length, reading.sunnah?.numbers.v],
-      [[1], [40, 41], undefined, 40, 1]);
+      [[1], [40, 41], undefined, 40, 2]);
     check('step 2:   and the dump\'s date and honorific mode go with it',
       [reading.sunnah?.sourceUpdatedAt, reading.sunnah?.honorifics], ['2026-06-17 10:00:00', 'normalize']);
     check('step 2: cited-number keys: lettered, paired, introduction, plain, capital, unread',
-      [citedNumberKeys('8 a'), citedNumberKeys('5208, 5209'), citedNumberKeys('Introduction 92'), citedNumberKeys('6116'), citedNumberKeys(''), citedNumberKeys('125 b'), citedNumberKeys('125B'), citedNumberKeys('8 a, 8 b'), citedNumberKeys('12-13')],
+      [citedNumberKeys('8 a'), citedNumberKeys('5208, 5209'), citedNumberKeys('Introduction 92'), citedNumberKeys('6116'), citedNumberKeys(''), citedNumberKeys('125 b'), citedNumberKeys('125B'), citedNumberKeys('8 a, 8 b'), citedNumberKeys('12–13')],
       [['8'], ['5208', '5209'], ['introduction:92'], ['6116'], [], ['125'], ['125'], ['8'], []]);
-    const oddly = readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => (i === 5 ? { sunnahNumber: '6-7' } : i === 6 ? {} : { sunnahNumber: String(i + 1) })), 'nawawi40.json');
+    // The 2026-06 dump's other forms (the review of c3066df), all read since HADITH_NUMBERS_VERSION 2.
+    check('step 4: cited-number keys of ranges, letter ranges, double letters, letter lists and slashes',
+      [citedNumberKeys('5709-5712'), citedNumberKeys('546 b-d'), citedNumberKeys('715 aa'), citedNumberKeys('884 b, c'), citedNumberKeys('1206 b,c'), citedNumberKeys('1697/1698 a'), citedNumberKeys('2934/2935'), citedNumberKeys('402b'), citedNumberKeys('1-90')],
+      [['5709', '5710', '5711', '5712'], ['546'], ['715'], ['884'], ['1206'], ['1697', '1698'], ['2934', '2935'], ['402'], []]);
+    const oddly = readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => (i === 5 ? { sunnahNumber: '6–7' } : i === 6 ? {} : { sunnahNumber: String(i + 1) })), 'nawawi40.json');
     check('step 2:   a number of a form not read is counted apart from no number',
       oddly.details[1], '40 cited numbers; 1 ḥadīth have no number and are found by their text only; 1 have a number of a form this app does not read, and are found by their text only.');
     const riyad = readHadithJson(sunnahFile('riyad as-salihin', 'رياض الصالحين', 1896, (i) => ({ sunnahNumber: String(i + 1) })), 'riyadussalihin.json');
@@ -6531,7 +6535,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [numbersCitable('bukhari', { numbering: 'sunnah' }), numbersCitable('bukhari', {}), numbersCitable('bukhari'), numbersCitable('riyadussalihin', {}), numbersCitable('nawawi40')],
       [true, false, false, true, true]);
     check('step 3: an entry is citable when it carries sunnah.com\'s number, or is Riyāḍ\'s; an unnumbered row of a sunnah.com Nasāʾī is not',
-      [entryCitable('bukhari', { sunnahNumber: '5208, 5209' }), entryCitable('nasai', {}), entryCitable('riyadussalihin', {})],
+      [entryCitable('bukhari', { number: 1, sunnahNumber: '5208, 5209' }), entryCitable('nasai', { number: 1 }), entryCitable('riyadussalihin', { number: 1 })],
       [true, false, true]);
     const entry = (number: number, arabic: string) => ({ t: 'hadith-json' as const, number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '', text: `e${number}`, arabic });
     const matn = 'بني الإسلام على خمس شهادة أن لا إله إلا الله وإقام الصلاة وإيتاء الزكاة';
@@ -6565,7 +6569,17 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('step 4: a lettered number is cited «8a» and linked muslim:8a', cite('muslim', '8 a'), { number: '8a', url: 'https://sunnah.com/muslim:8a' });
     check('step 4: a paired row is cited «5208, 5209», linked by its first', cite('bukhari', '5208, 5209'), { number: '5208, 5209', url: 'https://sunnah.com/bukhari:5208' });
     check('step 4: an introduction row is named and not linked (the site counts narrations there)', cite('muslim', 'Introduction 9'), { number: 'Introduction 9', url: null });
-    check('step 4: a number of a form not read is printed as given and not linked', cite('nasai', '12-13'), { number: '12-13', url: null });
+    check('step 4: a number of a form not read is printed as given and not linked', cite('nasai', '12–13'), { number: '12–13', url: null });
+    check('step 4: the dump’s other forms named as sunnah.com names them; linked only where a page was found to open them',
+      [cite('muslim', '546 b-d'), cite('muslim', '715 aa'), cite('muslim', '884 b, c'), cite('bukhari', '402b'), cite('bukhari', '5709-5712'), cite('muslim', '1697/1698 a')],
+      [
+        { number: '546b-d', url: 'https://sunnah.com/muslim:546b' },
+        { number: '715aa', url: 'https://sunnah.com/muslim:715aa' },
+        { number: '884b, c', url: 'https://sunnah.com/muslim:884b' },
+        { number: '402b', url: 'https://sunnah.com/bukhari:402b' },
+        { number: '5709-5712', url: null },
+        { number: '1697/1698a', url: null },
+      ]);
     check('step 4: a hadith-json Riyāḍ entry is cited by its position, as before; a hadith-json Bukhārī entry not at all',
       [cite('riyadussalihin', undefined, 412), cite('bukhari', undefined, 412)], [{ number: '412', url: 'https://sunnah.com/riyadussalihin:412' }, null]);
     check('step 4: entryCitable is hadithCitation’s answer', [entryCitable('muslim', { number: 1, sunnahNumber: '8 a' }), entryCitable('nasai', { number: 1 })], [true, false]);
