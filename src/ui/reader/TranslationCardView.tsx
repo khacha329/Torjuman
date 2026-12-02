@@ -385,7 +385,7 @@ function CompactBadge({ card }: { card: TranslationCard }) {
   );
 }
 
-function ProviderBadge({ card }: { card: TranslationCard }) {
+export function ProviderBadge({ card }: { card: TranslationCard }) {
   const offline = card.providerId === 'offline';
   const badge = badgeFor(card.providerId);
   const option = offline
@@ -488,7 +488,7 @@ function CostLabel({ card }: { card: TranslationCard }) {
  * specifically rather than as a generic failure, and the raw text is persisted
  * so it survives navigating away.
  */
-function ErrorPanel({
+export function ErrorPanel({
   card,
   onRetry,
   retrying,
@@ -1090,7 +1090,7 @@ export interface WholeHadithOpen {
  * (FOUND_ISSUES 84), so state kept inside the card would be lost at the very
  * tap that set it, and the sheet would come up with the ḥadīth closed again.
  */
-function useWholeHadithOpen(): WholeHadithOpen {
+export function useWholeHadithOpen(): WholeHadithOpen {
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   return {
     isOpen: (segment) => open.has(segment),
@@ -1123,7 +1123,7 @@ function wordingOf(segment: TranslatedSegment): { marks: ModelWording[]; spans: 
   return sound ? { marks, spans: spans as { start: number; end: number }[], whole: false } : { marks: marks.map(({ span: _span, ...mark }) => mark), spans: [], whole: true };
 }
 
-function SegmentView({
+export function SegmentView({
   segment,
   added,
   flags,
@@ -1132,6 +1132,7 @@ function SegmentView({
   picked,
   pickedBy,
   onPick,
+  hideArabic = false,
 }: {
   segment: TranslatedSegment;
   /** The glosses the app added to this segment's English. */
@@ -1146,6 +1147,12 @@ function SegmentView({
   /** Whose pick a candidate is, for its heading. */
   pickedBy: (pick: number) => 'reader' | 'owner' | 'visitor';
   onPick: (pick: number | undefined) => void;
+  /**
+   * Leave the segment's Arabic out: Lecture mode's quick translation of a
+   * prose segment, whose Arabic is the paragraph just above it
+   * (QuickTranslationView). A card always shows it.
+   */
+  hideArabic?: boolean;
 }) {
   const style = SEGMENT_STYLE[segment.type];
   const noEnglish = segment.english.trim() === '';
@@ -1193,7 +1200,7 @@ function SegmentView({
         </div>
       )}
 
-      {segment.arabic && (
+      {segment.arabic && !hideArabic && (
         <p
           dir="rtl"
           lang="ar"

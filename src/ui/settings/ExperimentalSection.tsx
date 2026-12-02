@@ -9,14 +9,15 @@ import { Section } from './Section';
 // scripture reach the model or name the wrong translator (FOUND_ISSUES 86, 87,
 // 90 and 117), and fixing them needs decisions the owner has not made, so it is
 // hidden rather than deleted: the code, the downloaded weights and a profile
-// set to it all stay as they were. The switch is general on purpose. Lecture
-// mode's tashkīl is to sit behind it too, so a feature joins by reading
-// `settings.experimentalFeatures` (or wrapping its section in
+// set to it all stay as they were. The switch is general on purpose: Lecture
+// mode's machine vowelling (tashkīl) sits behind it too. A feature joins by
+// reading `settings.experimentalFeatures` (or wrapping its control in
 // `ExperimentalOnly`) and adding a line to the list below.
 
 /** What the switch shows today, one line each, as the section lists them. */
 const EXPERIMENTAL_FEATURES: string[] = [
   'On-device translation: Settings → Translation → Offline translation, and the on-device models in a card’s Retranslate menu.',
+  'Machine vowelling in Lecture mode: Settings → Reading. A tapped paragraph is shown again with harakāt a model added, only when its letters are the paragraph’s own.',
 ];
 
 export function ExperimentalSection() {

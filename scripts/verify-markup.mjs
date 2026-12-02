@@ -103,6 +103,16 @@
 //   - reader-page-cards: the same body with seedCards' five cards instead —
 //     the margin markers (CardMarkerDot) and translated-range strips, and at
 //     960 the panel holding the cards;
+//   - reader-lecture: the book in Lecture mode with a fake Gemini key, block 0
+//     tapped and Gemini's host answered with one canned translation — the
+//     header's switch on Lecture and the quick translation under the
+//     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
+//   - reader-lecture-vowelled: reader-lecture with machine vowelling on, its
+//     vowelling of block 0 (a canned answer the letter check accepts) above
+//     the English;
+//   - reader-quick-tab: reader-lecture's page, the card panel's Quick tab chosen (at 600
+//     the cards sheet opened first): the quick translation listed with Keep
+//     as card and Delete (QuickList);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
 //     the edge tab and its count;
 //   - reader-sheet-open (600): the sheet handle tapped, with the five cards —
@@ -255,6 +265,10 @@ for (const name of CLEARED) delete process.env[name];
 // resolveVersion() reads npm_package_version, which `npm run` sets and plain
 // `node` does not; pinned so both ways of running produce the same "Version".
 const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
+/** Copied from src/platform/storage/idbSchema.ts (an .mjs cannot import TypeScript), as check P does. */
+const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
+  readFileSync(join(ROOT, 'src/platform/storage/idbSchema.ts'), 'utf8'),
+)[1]);
 
 /**
  * The QUL files committed to the repository. public/qul/ is gitignored except
@@ -651,6 +665,25 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
       });
     }
+    // Lecture mode's quick translation (reader-lecture): Gemini's host answered
+    // with one canned translation of the tapped paragraph, block 0, so the
+    // capture shows a finished translation under it. Synthetic English.
+    if (network.quickGemini && url.hostname === 'generativelanguage.googleapis.com') {
+      // Machine vowelling's request (reader-lecture-vowelled): each piece it
+      // sent, with a fatḥa after every letter, which the letter check accepts.
+      if (url.pathname.endsWith(':generateContent')) {
+        const pieces = JSON.parse(JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]');
+        const vowelled = pieces.map((piece) => piece.replace(/([ء-ي])/g, '$1َ'));
+        return route.fulfill({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(vowelled) }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 } }),
+        });
+      }
+      const text = JSON.stringify([{ type: 'prose', arabic: READER_BLOCK0, english: 'Paragraph 1: a quick translation written for check U, not from a real book.' }]);
+      const payload = { candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 600, candidatesTokenCount: 60, totalTokenCount: 660 } };
+      return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify(payload)}\r\n\r\n` });
+    }
     if (MODEL_HOST.test(url.hostname)) {
       if (network.modelDownload) {
         // Answering config.json alone is not enough to reach the progress bar
@@ -695,10 +728,19 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   if (network.glossAuthError) {
     await page.evaluate(() => localStorage.setItem('shamela-reader.anthropic-api-key', 'sk-ant-u-check-not-a-real-key'));
   }
+  // A fake Gemini key and the book in Lecture mode, for reader-lecture only.
+  if (network.quickGemini) {
+    await page.evaluate((book) => {
+      localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-u-check-not-a-real-key');
+      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'lecture');
+    }, BOOK);
+  }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
   const readerSeed = seed && reader ? seedReader(reader === true ? {} : reader) : null;
   if (seed) {
-    // The app creates its database on boot (DB_VERSION 13 since FOUND_ISSUES 137) and then seeds the
+    // The app creates its database on boot (at DB_VERSION, read from idbSchema.ts at the top of this file, so a
+    // schema bump no longer leaves this wait polling for the old version for 30 s: it did after
+    // v13, fixed by 312f30f, and again after v14) and then seeds the
     // bundled QUL resource, whose resource row is written last. Both are waited
     // for, so the reload below never interrupts a first-boot write — which the
     // app survives by design (qul/seed.ts redoes a half-written seed), but
@@ -707,9 +749,9 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     // an async predicate (a returned Promise is truthy), which is how the
     // first version of this wait silently waited for nothing.
     const seeded = () =>
-      page.evaluate(async () => {
+      page.evaluate(async (version) => {
         const known = await indexedDB.databases();
-        if (!known.some((db) => db.name === 'shamela-reader' && db.version === 13)) return false;
+        if (!known.some((db) => db.name === 'shamela-reader' && db.version === version)) return false;
         const db = await new Promise((resolve, reject) => {
           const request = indexedDB.open('shamela-reader');
           request.onsuccess = () => resolve(request.result);
@@ -725,7 +767,7 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         } finally {
           db.close();
         }
-      });
+      }, DB_VERSION);
     const deadline = Date.now() + 30_000;
     while (!(await seeded())) {
       if (Date.now() > deadline) throw new Error('the first boot did not finish seeding matching-ayah within 30 s');
@@ -1117,6 +1159,9 @@ const ONLY_THE_DIALOG =
   'body *:not([role="dialog"]):not([role="dialog"] *) { visibility: hidden !important; } ' +
   '[role="dialog"] { visibility: visible !important; }';
 
+/** The reader book's first paragraph (seedRows), which reader-lecture taps. */
+const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
+
 async function readerCaptures(fresh, profile, dir) {
   const beside = profile.name === '960x600';
   const hash = `#/read/${encodeURIComponent(BOOK)}`;
@@ -1215,7 +1260,7 @@ async function readerCaptures(fresh, profile, dir) {
       },
       { id: `${BOOK}:p${Math.floor(index / 4) + 1}:${index}`, start, end },
     );
-  const block0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
+  const block0 = READER_BLOCK0;
   const word = (text) => [block0.indexOf(text), block0.indexOf(text) + text.length];
   const rail = (page) => page.getByRole('toolbar', { name: 'Actions for the selected text' });
   const untilRail = (page) =>
@@ -1228,6 +1273,65 @@ async function readerCaptures(fresh, profile, dir) {
   page = await open();
   await page.getByTitle('Passages marked to read').waitFor();
   await capture(page, dir, 'reader-page');
+  await page.context().close();
+
+  // Lecture mode (docs/plans/lecture-mode.md): the header's switch on
+  // Lecture, the margin no longer a control, and block 0 tapped — its quick
+  // translation under it, from a canned Gemini answer. The tap is a finger's,
+  // on the paragraph's fourth character, then the tap's 300 ms wait.
+  // Translate ahead 0: with it at its default, the paragraphs after block 0
+  // would be asked for too and the session line would read whatever had come
+  // back by the capture.
+  page = await open({ reader: true, network: { quickGemini: true }, settings: { translateAhead: 0 } });
+  await page.getByTitle('Passages marked to read').waitFor();
+  {
+    const point = await page.evaluate((id) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      walker.nextNode();
+      const range = document.createRange();
+      range.setStart(walker.currentNode, 3);
+      range.setEnd(walker.currentNode, 4);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, `${BOOK}:p1:0`);
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator('[data-quick-translation]').getByText('a quick translation written for check U').waitFor();
+  }
+  await capture(page, dir, 'reader-lecture');
+
+  // The card panel's Quick tab with that quick translation in it, at 960 in
+  // the panel beside the text, at 600 in the bottom sheet opened first.
+  if (!beside) await page.getByRole('button', { name: /^▲ Cards/ }).click();
+  await page.getByRole('button', { name: 'Quick', exact: true }).click();
+  await page.locator('[data-quick-row]').first().waitFor();
+  await capture(page, dir, 'reader-quick-tab');
+  await page.context().close();
+
+  // Machine vowelling on (Experimental features and its own switch): block 0
+  // tapped, its quick translation and then its vowelling — the paragraph with
+  // a fatḥa on every letter, under the label "Machine vowelling".
+  page = await open({
+    reader: true,
+    network: { quickGemini: true },
+    settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true },
+  });
+  await page.getByTitle('Passages marked to read').waitFor();
+  {
+    const point = await page.evaluate((id) => {
+      const element = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      walker.nextNode();
+      const range = document.createRange();
+      range.setStart(walker.currentNode, 3);
+      range.setEnd(walker.currentNode, 4);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, `${BOOK}:p1:0`);
+    await page.touchscreen.tap(point.x, point.y);
+    await page.locator('[data-machine-vowelling]').waitFor();
+  }
+  await capture(page, dir, 'reader-lecture-vowelled');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

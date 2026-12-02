@@ -1,10 +1,14 @@
 import { useApp } from '../../app/AppContext';
 import { Field, inputClass } from '../kit';
 import { Section } from './Section';
+import { ExperimentalOnly } from './ExperimentalSection';
 
 // Settings → reading: the reader's font, text size and line height. Moved
 // verbatim from SettingsScreen.tsx in restructure Phase 5 step 5d5
-// (docs/refactor/plans/phase5-big-ui-files.md).
+// (docs/refactor/plans/phase5-big-ui-files.md). Lecture mode's two settings
+// (translate ahead; machine vowelling, behind Experimental features) are here
+// too, since Lecture mode is a way of reading a book, not of translating one
+// (docs/plans/lecture-mode.md, D13).
 
 export function ReadingSection() {
   const { settings, updateSettings } = useApp();
@@ -48,6 +52,40 @@ export function ReadingSection() {
             className="w-full"
           />
         </Field>
+
+        <Field
+          label={`Translate ahead in Lecture mode — ${settings.translateAhead} paragraph${settings.translateAhead === 1 ? '' : 's'}`}
+          hint="After a tap, the next paragraphs of the chapter are translated in the background. Each is a request; nothing ahead while offline or while a request is failing."
+        >
+          <input
+            type="range"
+            min={0}
+            max={5}
+            step={1}
+            value={settings.translateAhead}
+            onChange={(event) => void updateSettings({ translateAhead: Number(event.target.value) })}
+            className="w-full"
+          />
+        </Field>
+
+        <ExperimentalOnly>
+          <label className="flex items-start gap-2 self-end">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={settings.machineVowelling}
+              onChange={(event) => void updateSettings({ machineVowelling: event.target.checked })}
+            />
+            <span className="text-sm">
+              Machine vowelling in Lecture mode
+              <span className="mt-0.5 block text-xs text-muted">
+                A tapped paragraph is shown again with harakāt added by the model, labelled as
+                such. Its marked verses and ḥadīth are left as printed, and a vowelling is kept
+                only when its letters are the paragraph’s own.
+              </span>
+            </span>
+          </label>
+        </ExperimentalOnly>
       </div>
 
       <p

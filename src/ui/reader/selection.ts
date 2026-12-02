@@ -90,6 +90,99 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
 }
 
 /**
+ * The word around `offset` in a block's text: the run of characters between
+ * the nearest whitespace or punctuation on either side. Null where `offset`
+ * falls on whitespace or punctuation, or outside the text.
+ *
+ * For Lecture mode's double-tap (`wordAtPoint`), where selection is off and
+ * the browser's own word selection is not there to read. Harakāt, shadda and
+ * tatweel are neither space nor punctuation, so they stay inside the word, and
+ * the dictionary lookup folds them as it does for a selected word.
+ */
+export function wordAt(text: string, offset: number): { start: number; end: number; word: string } | null {
+  const boundary = /[\s\p{P}]/u;
+  if (offset < 0 || offset >= text.length || boundary.test(text[offset]!)) return null;
+  let start = offset;
+  while (start > 0 && !boundary.test(text[start - 1]!)) start--;
+  let end = offset + 1;
+  while (end < text.length && !boundary.test(text[end]!)) end++;
+  return { start, end, word: text.slice(start, end) };
+}
+
+/**
+ * The word under a point on screen, read from the stored block's text.
+ *
+ * Lecture mode turns selection off on the reading surface (index.css,
+ * `.reader-lecture`), so a double-tap leaves no word selected for
+ * `readSelection` to read, and the dictionary has to be found from where the
+ * finger landed (docs/plans/lecture-mode.md, D6). The character under the
+ * point is found by measuring the block's own text with `Range` rectangles:
+ * each text node first, then each character of the nodes near the point.
+ * `caretRangeFromPoint` is not used, only this walk: whether it answers with
+ * the character or the element's edge under `user-select: none` was not
+ * measured, and a wrong word looked up is worse than none.
+ *
+ * A finger does not land on a glyph's box. The reader's line height (1.8 to
+ * 3) leaves a gap between lines that native word selection snaps across, and
+ * tall fonts' boxes overlap the next line's. So a character counts if the
+ * point is within its width and within half a line of its box, and of those
+ * the one whose vertical centre is nearest wins: not the first in the text,
+ * which with overlapping boxes could be the line above. The offset counts
+ * the text the block renders, as `offsetWithin` does, and the word is cut
+ * from `Block.text`, never the DOM. The cost is one rectangle per character
+ * of the text nodes near the point, once per double-tap.
+ */
+export function wordAtPoint(
+  blocks: Block[],
+  x: number,
+  y: number,
+): { word: string; blockId: string; element: HTMLElement } | null {
+  const hit = document.elementFromPoint(x, y);
+  const element = blockElementFor(hit);
+  if (!element) return null;
+  const blockId = element.getAttribute(BLOCK_ATTRIBUTE)!;
+  const block = blocks.find((candidate) => candidate.id === blockId);
+  if (!block) return null;
+
+  /** How far the point is from a box vertically, or null if not near it. */
+  const distance = (rect: DOMRect): number | null => {
+    const slack = rect.height / 2;
+    if (x < rect.left || x > rect.right || y < rect.top - slack || y > rect.bottom + slack) return null;
+    return Math.abs((rect.top + rect.bottom) / 2 - y);
+  };
+  const nearest = (rects: DOMRectList): number | null => {
+    let best: number | null = null;
+    for (const rect of rects) {
+      const away = distance(rect);
+      if (away !== null && (best === null || away < best)) best = away;
+    }
+    return best;
+  };
+
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let total = 0;
+  let best: { offset: number; away: number } | null = null;
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const length = node.textContent?.length ?? 0;
+    range.selectNodeContents(node);
+    if (nearest(range.getClientRects()) !== null) {
+      for (let at = 0; at < length; at++) {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const away = nearest(range.getClientRects());
+        if (away !== null && (best === null || away < best.away)) best = { offset: total + at, away };
+      }
+    }
+    total += length;
+  }
+  if (!best) return null;
+  const found = wordAt(block.text, best.offset);
+  return found ? { word: found.word, blockId, element } : null;
+}
+
+/**
  * A multi-block selection's text, from storage.
  *
  * Joined with a blank line, which is what Chrome's selection.toString() puts

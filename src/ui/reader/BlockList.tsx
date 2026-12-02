@@ -19,6 +19,7 @@ import type { CardMarker, VisibleRange } from './cardLayout';
 import { pinnedBlockIds, trackSelectionPins } from './selectionPins';
 import { TYPE_CHROME, settleOn as settleOnBlock, textHeightFor } from './blockLayout';
 import { BlockRow } from './BlockRow';
+import type { InlineQuick } from './useQuickTranslations';
 
 // Virtualized reading surface.
 //
@@ -84,6 +85,16 @@ interface BlockListProps {
   onMarginTap?: (block: Block) => void;
   /** Margin long-press: open the Skip / Read / Clear / Note menu. */
   onMarginHold?: (block: Block, anchor: HTMLElement) => void;
+  /**
+   * Lecture mode: a tap on a paragraph's text that hit no verse, ḥadīth or
+   * name (those still open their sheets). Absent in Study, where tapping the
+   * text is how a cursor is placed before selecting (see ReaderScreen).
+   */
+  onParagraphTap?: (block: Block, element: HTMLElement) => void;
+  /** Lecture mode: the open paragraphs' quick translations, by block id. */
+  quickByBlock?: ReadonlyMap<string, InlineQuick>;
+  /** Retry a failed quick translation. */
+  onQuickRetry?: (row: InlineQuick['row']) => void;
   /** Block to flash, e.g. after tapping a card or a search result. */
   flashBlockId: string | null;
   /** Search match to mark, in display-text offsets. */
@@ -136,6 +147,9 @@ export function BlockList({
   marksByBlock,
   onMarginTap,
   onMarginHold,
+  onParagraphTap,
+  quickByBlock,
+  onQuickRetry,
   flashBlockId,
   match,
   onVisibleBlockChange,
@@ -182,6 +196,11 @@ export function BlockList({
     };
   }, []);
 
+  const indexById = useMemo(
+    () => new Map(blocks.map((block, index) => [block.id, index])),
+    [blocks],
+  );
+
   /**
    * Entity tap.
    *
@@ -191,6 +210,10 @@ export function BlockList({
    * entity a button would capture the pointer and break the drag. Instead the
    * click is only treated as a tap when it left no selection behind, so any
    * drag falls through to the normal selection path untouched.
+   *
+   * In Lecture mode a tap that hit no entity goes to `onParagraphTap`, which
+   * shows or hides the paragraph's quick translation. Nothing can be selected
+   * there (index.css, `.reader-lecture`), so the selection test above passes.
    */
   const handleBlockPointer = useCallback(
     (event: React.MouseEvent<HTMLParagraphElement>) => {
@@ -198,7 +221,15 @@ export function BlockList({
       if (selection && !selection.isCollapsed) return;
 
       const target = (event.target as HTMLElement).closest?.('[data-entity-id]');
-      if (!(target instanceof HTMLElement)) return;
+      if (!(target instanceof HTMLElement)) {
+        // Lecture mode's paragraph tap: the text, not a marked word in it.
+        if (!onParagraphTap) return;
+        const paragraph = event.currentTarget;
+        const index = indexById.get(paragraph.getAttribute('data-block-id') ?? '');
+        const block = index === undefined ? undefined : blocks[index];
+        if (block) onParagraphTap(block, paragraph);
+        return;
+      }
 
       const id = target.getAttribute('data-entity-id');
       const blockId = target.closest('[data-block-id]')?.getAttribute('data-block-id');
@@ -211,16 +242,11 @@ export function BlockList({
       // as the reader scrolls, which needs the live element to measure.
       if (range) onEntityTap(range.entity, target);
     },
-    [entitiesByBlock, onEntityTap],
+    [blocks, indexById, entitiesByBlock, onEntityTap, onParagraphTap],
   );
 
   // Pins are recorded the instant a selection starts — see selectionPins.ts.
   useEffect(() => trackSelectionPins(), []);
-
-  const indexById = useMemo(
-    () => new Map(blocks.map((block, index) => [block.id, index])),
-    [blocks],
-  );
 
   /** The usual range, plus the selection's endpoint blocks wherever they are. */
   const rangeExtractor = useCallback(
@@ -360,8 +386,8 @@ export function BlockList({
   // and there are OVERSCAN of them either side of the screen. These always
   // call the latest handler, so nothing is lost by keeping their identity
   // fixed.
-  const latest = useRef({ onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer });
-  latest.current = { onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer };
+  const latest = useRef({ onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry });
+  latest.current = { onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry };
   const stableMarginTap = useCallback((block: Block) => latest.current.onMarginTap?.(block), []);
   const stableMarginHold = useCallback(
     (block: Block, anchor: HTMLElement) => latest.current.onMarginHold?.(block, anchor),
@@ -373,6 +399,10 @@ export function BlockList({
   );
   const stableBlockClick = useCallback(
     (event: React.MouseEvent<HTMLParagraphElement>) => latest.current.handleBlockPointer(event),
+    [],
+  );
+  const stableQuickRetry = useCallback(
+    (row: InlineQuick['row']) => latest.current.onQuickRetry?.(row),
     [],
   );
 
@@ -421,6 +451,8 @@ export function BlockList({
                 onMarginHold={onMarginHold ? stableMarginHold : undefined}
                 onMarkerClick={stableMarkerClick}
                 onBlockClick={stableBlockClick}
+                quick={quickByBlock?.get(block.id)}
+                onQuickRetry={stableQuickRetry}
               />
             );
           })}

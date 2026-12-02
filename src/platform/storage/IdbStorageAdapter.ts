@@ -19,6 +19,7 @@ import type {
   QulCompilation,
   QulEntry,
   QulResource,
+  QuickTranslation,
   QuranVerse,
   ReadingPosition,
   ShareRecord,
@@ -104,11 +105,13 @@ import {
   deleteLibraryFolder,
   deleteMarks,
   deleteProfile,
+  deleteQuickTranslation,
   deleteShareRecord,
   deleteSharhCard,
   getCardByCacheKey,
   getHadithConfirmations,
   getProfile,
+  getQuickTranslationByCacheKey,
   getReadingPosition,
   getSettings,
   getWordGloss,
@@ -119,6 +122,7 @@ import {
   listLibraryFolders,
   listMarks,
   listProfiles,
+  listQuickTranslations,
   listShareRecords,
   listSharhCards,
   listWordGlosses,
@@ -130,6 +134,7 @@ import {
   putLibraryFolder,
   putMarks,
   putProfile,
+  putQuickTranslation,
   putReadingPosition,
   putSettings,
   putShareRecord,
@@ -579,6 +584,24 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async deleteHadithConfirmation(key: string): Promise<void> {
     return deleteHadithConfirmation(this.lazyHandle, key);
+  }
+
+  // ------------------------------------------------ Lecture mode's quick translations
+
+  async putQuickTranslation(row: QuickTranslation): Promise<void> {
+    return putQuickTranslation(this.lazyHandle, row);
+  }
+
+  async listQuickTranslations(bookId: string): Promise<QuickTranslation[]> {
+    return listQuickTranslations(this.lazyHandle, bookId);
+  }
+
+  async getQuickTranslationByCacheKey(cacheKey: string): Promise<QuickTranslation | undefined> {
+    return getQuickTranslationByCacheKey(this.lazyHandle, cacheKey);
+  }
+
+  async deleteQuickTranslation(id: string): Promise<void> {
+    return deleteQuickTranslation(this.lazyHandle, id);
   }
 
   // ------------------------------------------------------ device transfer

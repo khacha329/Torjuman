@@ -5410,7 +5410,44 @@ unevenly, and its Shamela threshold no longer matches what shamela.ws serves
 for `/book/9260`. Not looked into further: whether the app's own browser
 requests to dorar are affected is untested. Left unfixed.
 
-## 154. Explain's "needs an Anthropic key" notice was set and never shown (2026-12-02, by reading)
+## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading)
+
+Found by the review of lecture mode's step 1. The comment at the top of
+`scripts/verify-translate.mjs` that lists what no scenario can show points at
+`useTranslator.ts:67-76`, `:91` and `:78-93` for `withOfflineRequest`,
+`SessionStats.cacheWriteTokens` and `withCloudRequest`. They were already
+wrong before lecture mode (those lines held `TranslateRequest` and
+`SessionStats`), and lecture mode's step 1 moved the file's lines again.
+Comment drift only; the check is unaffected. Left as it is: a fix names the
+functions instead of lines.
+
+## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading)
+
+Found by the review of lecture mode's step 5. A Gemini translation that stops
+with MAX_TOKENS twice (the first limit and the doubled retry) becomes a failed
+card or quick row with errorKind `truncated` and its raw text, but no `usage`,
+so the two requests Gemini billed are not added to "This session": check P's
+`error-truncated` (cards) and `lecture-truncated` (quick rows) both record a
+session line that does not count them. Gemini's free tier counts requests,
+not money, so nothing is mis-priced; the request count is low by two. Lecture
+mode's machine vowelling, written after this was seen, counts the usage of a
+stopped reply. Left unfixed: the card path's change.
+
+## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading)
+
+Found by the review of lecture mode's step 4. The reading mode is kept per
+book in localStorage as `shamela-reader.reading-mode.<bookId>` = `lecture`,
+and Study is the entry's absence (`ui/reader/readingMode.ts`). A whole-tablet
+restore (`library/deviceTransfer.ts`) writes the sending tablet's
+`shamela-reader.` entries over the receiving tablet's but removes none, so a
+book in Lecture on the receiving tablet stays in Lecture though the sender had
+it in Study. And deleting a book leaves its entry, the app's first per-book
+localStorage entry: a book imported again under the same id opens in Lecture.
+Harmless (the switch is one tap away, nothing is translated without a tap).
+Left unfixed: a fix writes `study` explicitly, or clears the reading-mode
+entries in the restore and in `deleteBook`.
+
+## 157. Explain's "needs an Anthropic key" notice was set and never shown (2026-12-02, by reading)
 
 Found while moving `useExplanations` to `useSources`. The hook kept a
 `notice` ("Explaining needs an Anthropic key. Your own books are still
@@ -5421,7 +5458,7 @@ change, since the new notices (no Gemini key for Suggest terms, no Anthropic
 key for Explain, offline) have nowhere else to go: `useSources`' notice now
 has the translator's bar beside it in `ReaderScreen`.
 
-## 155. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading)
+## 158. The catalog's group "Reference for Explain" is out of date (2026-12-02, by reading)
 
 Since the split, reference works are what a Sources card quotes, and Explain
 reads only those quotes. The catalog still names the group "Reference for

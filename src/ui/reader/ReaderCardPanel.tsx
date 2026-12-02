@@ -6,6 +6,7 @@ import type { useMarks } from './useMarks';
 import type { useSources } from './useSources';
 import type { useSharh } from './useSharh';
 import { CardPanel, type PanelScope } from './CardPanel';
+import type { QuickListProps } from './QuickList';
 import type { VisibleRange } from './cardLayout';
 import type { useTranslator } from './useTranslator';
 import type { useReaderNavigation } from './useReaderNavigation';
@@ -34,6 +35,8 @@ export function ReaderCardPanel({
   sources,
   sharh,
   editNote,
+  quick,
+  cardShown,
 }: {
   allCards: Card[];
   blocks: Block[];
@@ -52,6 +55,10 @@ export function ReaderCardPanel({
   sources: ReturnType<typeof useSources>;
   sharh: ReturnType<typeof useSharh>;
   editNote: (card: Card) => Promise<void>;
+  /** Lecture mode's Quick tab, where it is offered (CardPanel's `quick`). */
+  quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
+  /** Counts each time a card is made active (ReaderScreen). */
+  cardShown: number;
 }) {
   return (
     <CardPanel
@@ -107,6 +114,8 @@ export function ReaderCardPanel({
             })
       }
       sourcesStages={sources.stages}
+      quick={quick}
+      cardShown={cardShown}
     />
   );
 }

@@ -563,7 +563,8 @@ provider's default model (`runnableProvider` in
 that provider's card; Retranslate on an old on-device card goes the same way.
 Turning the switch on brings everything back as it was, downloaded weights
 included. The switch is one general setting (`experimentalFeatures`), not an
-on-device one: lecture mode's tashkīl is to sit behind it too.
+on-device one: Lecture mode's machine vowelling (tashkīl) sits behind it too
+(see "Lecture mode").
 
 Without a network, then, nothing new is translated while the switch is off;
 everything else this section describes is unchanged.
@@ -1228,6 +1229,97 @@ never their cost, and offers none of the controls.
 Cards made before 2026-12-01 keep their own-library excerpts and web sources,
 and those made between then and 2026-12-02 their passages, and still show
 them.
+
+## Lecture mode
+
+A second way to read a book, for following a lesson live: tap a paragraph,
+read its quick translation under it, keep reading. Study mode — select,
+translate into a card, mark — is unchanged. The header's **Study | Lecture**
+switch is per book and remembered on this device
+(`shamela-reader.reading-mode.<bookId>` in localStorage; it travels in a
+whole-tablet transfer, not in the work backup). A shared chapter is always
+read in Study and shows no switch: a visitor has no key.
+
+**Gestures.** In Lecture nothing on the reading surface can be selected
+(`.reader-lecture` in `index.css`), so a long press brings up no handles and
+no system bar, and the margin is not a marking control (marks still show). A
+tap on a paragraph opens or closes its quick translation; it waits 300 ms
+first (`lectureTap.ts`), so the two clicks of a double-tap never open and
+close it, and a double-tap still opens the dictionary — on the word found
+from where the finger landed (`wordAtPoint`), since there is no selection to
+read. A tap on a verse, ḥadīth or name still opens its sheet, through the
+same wait. A paragraph that is entirely a verse is therefore tapped for its
+sheet, which has the verse's own English.
+
+**The same pipeline as a card, a cheaper model.** A quick translation is the
+paragraph whole, translated by `translateOnCloud` (`ui/reader/cloudTranslation.ts`)
+— the card's own cloud half, moved out of `translate` so both run the same
+steps: the profile's prompt and glossary, the fallback chain and the
+cross-provider switch, the verses and ḥadīth replaced by their verified text
+or "translation unavailable" (`enrichSegments`), the model's wording of
+scripture inside prose marked, the verified excerpts, the glossary pass. Only
+the model (`QUICK_TRANSLATION_MODEL`, Gemini's default, Flash Lite 3.5) and
+the store differ. Cloud cards cut scripture *after* the answer, in
+enrichment; `segmentSelection`, which cuts it before, is the on-device
+path's, and a quick translation follows the cloud card (DECISIONS, "Decided
+for Lecture mode", D1). No Gemini key: a notice, and nothing falls to the
+profile's provider. A paid response is never discarded: a failure is stored
+with what came back and the reason, and shown under the paragraph with Retry.
+While it is in flight the paragraph says "Translating…" and nothing else —
+the stream is the model's raw reply.
+
+**Where they are kept.** In their own store, `quickTranslations` (DB version
+**14**), rows shaped like a card, keyed by `quickCacheKeyFor` — `cacheKeyFor`
+unchanged, with the quick provider and model in place of the profile's. So a
+card of the same paragraph on the same model is the same translation: shown
+for nothing, never copied. Per book, kept when a book is replaced, deleted
+with it, in the work backup (an older backup without them restores as
+before) and the whole-tablet transfer (which refuses a v13 file: update both
+tablets together), never in a shared chapter. Which paragraphs are open is
+memory only, so after a reload every row is its estimated height again
+(trap 7).
+
+**Translate ahead.** After a tap, the next N paragraphs of the chapter
+(Settings → Reading, 0–5, default 2; `translateAhead.ts`) are asked for in
+the background, one at a time, stored and not opened: within the same table
+of contents node, or up to the next heading where a block has none; empty
+blocks, dividers and headings not counted; a paragraph with any row under
+today's key, a request out, or a served card passed over. Never while
+offline, never while the last quick request failed (until one succeeds).
+Each opening tap takes the run's id at once, so another tap, switching to
+Study or leaving the book stops a run before its next request. Each request
+counts in the session line. A paragraph tapped while its own request ahead is
+loading stops that run: the paragraphs after it wait for their own tap.
+
+**The Quick tab.** A fourth button in the card panel, beside Visible, Section
+and All — not a saved scope. Offered in Lecture, and in Study where the book
+has quick translations; never in a shared chapter. It lists them in book
+order with **Keep as card** (a copy into `cards`: a new id, open, the rest as
+it is, so the cache serves it to a Study selection of the paragraph on that
+model) and **Delete**. Prose whose English holds the model's wording of a
+verse or ḥadīth is marked, with a card's whole-segment label. A card made
+active leaves the tab for the cards, and the panel brings it into view —
+also when it is the card already active, which in Study now scrolls the
+panel to it again.
+
+**Machine vowelling (tashkīl)**, behind Experimental features and its own
+switch in Settings → Reading. An open paragraph's quick translation brings
+one more request: the paragraph's prose, vowelled by Gemini
+(`translation/tashkil.ts`). Display only — `Block.text` is never changed —
+and labelled "Machine vowelling — harakāt added by Gemini …, not the book's".
+Never a block that is a verse or a ḥadīth matn; in any other block the marked
+verses and ḥadīth (entity ranges, once the book's entities have loaded) and
+the book's own printed verse text and quoted prophetic speech (`spans`) are
+cut out and never sent, and come back as printed. Accepted only if, with its
+harakāt removed (fatḥa, ḍamma, kasra, sukūn, shadda, tanwīn, the dagger
+alif — no other mark), its letters are the paragraph's own (NFC; hamza
+seats, alif forms, tāʾ marbūṭa and tatweel not folded), every haraka the
+paragraph already had is kept, and no letter the model wrote on has two vowels; otherwise
+discarded, with the reason, and the paragraph shown plain. An accepted one is
+stored on the quick row and checked again, letters and scripture, before it
+is shown. A reply Gemini stops (RECITATION is likely on well-known texts) is
+discarded too. A failed quick row's error panel shows the raw reply, which
+may hold the model's wording of a verse — as a failed card's does.
 
 ## Selection actions
 
