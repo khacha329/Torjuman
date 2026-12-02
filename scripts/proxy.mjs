@@ -11,7 +11,7 @@
 // `wrangler deploy` picks whichever config the current folder holds, so a
 // command run from the wrong place deploys the wrong Worker. Every command
 // here names proxy/wrangler.toml and its environment explicitly — `--env
-// staging`, or `--env=""` for production, which wrangler otherwise warns is
+// staging`, or `--env=` (empty: the top level) for production, which wrangler otherwise warns is
 // ambiguous when environments are defined.
 //
 // Production is the Worker the released app and its testers depend on, so its
