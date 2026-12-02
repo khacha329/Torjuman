@@ -479,11 +479,13 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         });
       }
       // A paragraph or entity tap still waiting for its 300 ms is dropped:
-      // it belongs to the mode being left.
+      // it belongs to the mode being left. So is translating ahead: Study
+      // asks for nothing in the background.
       singleTap.cancel();
+      if (mode === 'study') quick.stopAhead();
       storeReadingMode(mode);
     },
-    [singleTap, storeReadingMode],
+    [quick.stopAhead, singleTap, storeReadingMode],
   );
 
   const runTranslate = useCallback(

@@ -1199,7 +1199,10 @@ async function readerCaptures(fresh, profile, dir) {
   // Lecture, the margin no longer a control, and block 0 tapped — its quick
   // translation under it, from a canned Gemini answer. The tap is a finger's,
   // on the paragraph's fourth character, then the tap's 300 ms wait.
-  page = await open({ reader: true, network: { quickGemini: true } });
+  // Translate ahead 0: with it at its default, the paragraphs after block 0
+  // would be asked for too and the session line would read whatever had come
+  // back by the capture.
+  page = await open({ reader: true, network: { quickGemini: true }, settings: { translateAhead: 0 } });
   await page.getByTitle('Passages marked to read').waitFor();
   {
     const point = await page.evaluate((id) => {

@@ -73,8 +73,11 @@
 // Retry, the Retry, a busy Flash Lite answered by Flash 3.8, and no Gemini
 // key. Their scenarios alone also record the quickTranslations rows
 // (`quick`) and what each open paragraph says (`inline`), so every other
-// group's record is unchanged. VERIFY_ONLY=<text> runs the groups whose name
-// holds it and compares nothing.
+// group's record is unchanged. A third group (step 6) translates ahead with the
+// setting at 2: each request in turn and the block it is for, the rows
+// already there passed over, the book's end, nothing ahead after a failure
+// until a success, and nothing while offline. VERIFY_ONLY=<text> runs the
+// groups whose name holds it and compares nothing.
 //
 // Recorded per scenario: every request to the model host (method, URL, every
 // header Chromium sends (allHeaders), and the body, parsed only when re-serializing it
@@ -1139,6 +1142,77 @@ async function lectureGroup(scenario, { page, nextLoad }) {
     const held = await p.request('Flash 3.8');
     await held.respond(quickReply(2, 'Lecture: the third paragraph, from the next model'));
     await untilQuick(page, 'the fallback row', (rows) => rows.some((row) => row.startBlockId === blockId(2) && row.status === 'complete'));
+  });
+}
+
+/**
+ * Translate ahead (docs/plans/lecture-mode.md, step 6), with the setting at
+ * 2. The book's blocks have no toc node and no heading, so the chapter is the
+ * rest of the book; V pins the chapter's end. Each answer is a quick reply to
+ * the block the request names, read from the request's own text.
+ */
+async function lectureAheadGroup(scenario, { page, context }) {
+  const reply = (index) => answer([prose(TEXTS[index], `Lecture ahead: paragraph ${index + 1}`)], { prompt: 610, candidates: 80 });
+  /** Answer the next request, which must be for block `index`. */
+  const expect = async (p, index, label) => {
+    const held = await p.request(label);
+    // The block the request is for is its <target>, sent as numbered pieces
+    // (the paragraphs around it are context): its first clause must be there.
+    const text = held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '';
+    const target = /<target>([\s\S]*?)<\/target>/.exec(text)?.[1] ?? '';
+    const clause = TEXTS[index].split(/[:،]/)[0];
+    if (!target.includes(clause)) throw new Error(`${label}: the request is not for block ${index + 1}`);
+    await held.respond(reply(index));
+  };
+  const rowFor = (index) => (rows) => rows.some((row) => row.startBlockId === blockId(index) && row.status === 'complete');
+
+  await scenario('ahead-tap', 'translate ahead 2: block 6 tapped → its request, then block 7\'s and block 8\'s in order, one at a time, stored and not opened; nothing more', async (p) => {
+    await tapParagraph(page, 5);
+    await expect(p, 5, 'the tapped paragraph');
+    await expect(p, 6, 'ahead 1');
+    await expect(p, 7, 'ahead 2');
+    await untilQuick(page, 'the rows ahead', rowFor(7));
+  });
+
+  await scenario('ahead-cached', 'block 5 tapped: its request; the two after it (blocks 6 and 7) already have rows, so nothing ahead', async (p) => {
+    await tapParagraph(page, 4);
+    await expect(p, 4, 'the tapped paragraph');
+    await untilQuick(page, 'block 5', rowFor(4));
+  });
+
+  await scenario('ahead-end', 'block 12, the book\'s last, tapped: its request; nothing after it to translate', async (p) => {
+    await tapParagraph(page, 11);
+    await expect(p, 11, 'the tapped paragraph');
+    await untilQuick(page, 'block 12', rowFor(11));
+  });
+
+  await scenario('ahead-failing', 'block 1 tapped, answered HTTP 400: the failure shown; nothing ahead', async (p) => {
+    await tapParagraph(page, 0);
+    const held = await p.request('the tapped paragraph');
+    await held.respond(geminiError(400, 'Request contains an invalid argument.', 'INVALID_ARGUMENT'));
+    await untilQuick(page, 'the failed row', (rows) => rows.some((row) => row.startBlockId === blockId(0) && row.status === 'error'));
+  });
+
+  await scenario('ahead-while-failing', 'block 7 tapped while the last request failed: shown from its row, and nothing ahead (block 9 would be asked otherwise)', async (p) => {
+    await tapParagraph(page, 6);
+    await p.noRequest('nothing ahead while failing');
+  });
+
+  await scenario('ahead-recovers', 'block 3 tapped: its request succeeds, which ends the failing state, so block 4 is asked ahead (block 5 has its row)', async (p) => {
+    await tapParagraph(page, 2);
+    await expect(p, 2, 'the tapped paragraph');
+    await expect(p, 3, 'ahead 1');
+    await untilQuick(page, 'block 4', rowFor(3));
+  });
+
+  await scenario('ahead-offline', 'offline (the browser\'s network off): block 8 tapped, shown from its row; nothing ahead (blocks 9 and 10 would be asked otherwise); back online after', async (p) => {
+    await context.setOffline(true);
+    try {
+      await tapParagraph(page, 7);
+      await p.noRequest('nothing ahead while offline');
+    } finally {
+      await context.setOffline(false);
+    }
   });
 }
 
@@ -2393,6 +2467,7 @@ try {
   const LECTURE = [[`shamela-reader.reading-mode.${BOOK}`, 'lecture']];
   groups.push(await group(browser, base, 'Lecture mode, quick translations', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureGroup));
   groups.push(await group(browser, base, 'Lecture mode, no Gemini key', { keys: [], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, lectureNoKeyGroup));
+  groups.push(await group(browser, base, 'Lecture mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, lectureAheadGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

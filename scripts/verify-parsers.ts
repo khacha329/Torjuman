@@ -7461,6 +7461,39 @@ console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini
     [false, false, false]);
 }
 
+// ------------------------------------------------------- lecture mode: translate ahead
+
+console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
+{
+  const { aheadBlocks, aheadCount } = await import('../src/ui/reader/translateAhead');
+  check('the setting as a count: 0–5, out of range clamped, not a number the default 2',
+    [aheadCount(0), aheadCount(2), aheadCount(5), aheadCount(-1), aheadCount(9), aheadCount(2.7), aheadCount('3'), aheadCount(Number.NaN), aheadCount(undefined)],
+    [0, 2, 5, 0, 5, 2, 2, 2, 2]);
+  type Kind = Parameters<typeof aheadBlocks>[0][number]['type'];
+  const block = (n: number, toc: string | null, type: Kind = 'sharh', text = `فقرة تجريبية رقم ${n}`) => ({
+    id: `b${n}`, bookId: 'x', pageId: 'x:p1', order: n, type, text, normalized: text, contentHash: `h${n}`,
+    hadithNumber: null, tocNodeId: toc, spans: [], anchor: null,
+  });
+  const ids = (list: { id: string }[]) => list.map((entry) => entry.id);
+  // A chapter (toc c1) of six paragraphs, an empty one and a divider among
+  // them, then the next chapter (toc c2).
+  const book = [
+    block(0, 'c1'), block(1, 'c1'), block(2, 'c1', 'sharh', ''), block(3, 'c1', 'sharh', '* * *'),
+    block(4, 'c1'), block(5, 'c1'), block(6, 'c2'), block(7, 'c2'),
+  ];
+  check('  the next n paragraphs, empty blocks and dividers passed over and not counted', ids(aheadBlocks(book, 'b0', 2)), ['b1', 'b4']);
+  check('  never past the chapter (the next toc node)', ids(aheadBlocks(book, 'b4', 5)), ['b5']);
+  check('  none from the chapter\'s last paragraph, none for 0, none for an unknown block',
+    [ids(aheadBlocks(book, 'b5', 3)), ids(aheadBlocks(book, 'b0', 0)), ids(aheadBlocks(book, 'nope', 2))], [[], [], []]);
+  check('  a paragraph already done is counted in the window and not asked for', ids(aheadBlocks(book, 'b0', 3, (entry) => entry.id === 'b1')), ['b4', 'b5']);
+  // A book whose contents were not matched to its blocks: the chapter runs to
+  // the next chapter_title, and a heading is not a paragraph to translate.
+  const loose = [block(0, null), block(1, null, 'chapter_title', 'باب تجريبي'), block(2, null)];
+  check('  with no toc node, the chapter ends at the next heading', ids(aheadBlocks(loose, 'b0', 5)), []);
+  const titled = [block(0, 'c1', 'chapter_title', 'باب تجريبي'), block(1, 'c1'), block(2, 'c1')];
+  check('  a heading tapped: the paragraphs under it', ids(aheadBlocks(titled, 'b0', 5)), ['b1', 'b2']);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

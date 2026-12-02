@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
+import { isOnlineNow, reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline';
 import { beginActivity } from '../../services/activity';
 import { secrets } from '../../services/secrets';
 import type { Block, Entity, ProviderId, QuickTranslation, TranslationCard } from '../../types';
@@ -9,6 +9,7 @@ import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { glossaryHashOf } from '../../translation/prompt';
 import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
 import { translateOnCloud } from './cloudTranslation';
+import { aheadBlocks, aheadCount } from './translateAhead';
 import {
   failedCard,
   isEntryCard,
@@ -39,6 +40,15 @@ import {
 // unchanged, with the quick provider and model in place of the profile's. So
 // a card the reader made of the same paragraph on the same model is the same
 // translation: it is shown for nothing and never copied (D8).
+//
+// Translate ahead (Design 7, D7): once a tapped paragraph's translation is
+// there, the next `settings.translateAhead` paragraphs of its chapter
+// (translateAhead.ts) are asked for one at a time, in the background, and
+// stored, not opened. Never while the app is offline, and never while a
+// quick request is failing: the last one ended in a failure, until one
+// succeeds. A new tap starts a new run and the old one stops before its next
+// request (the one in flight finishes). Each request is counted in the
+// session line like a tap's.
 
 export interface UseQuickTranslationsInput {
   bookId: string;
@@ -69,6 +79,18 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
   useEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
+  /** The last quick request ended in a failure: nothing ahead until one succeeds. */
+  const failingRef = useRef(false);
+  /** Bumped by every tap that opens a paragraph; a run ahead stops when it moves. */
+  const aheadRunRef = useRef(0);
+  // Leaving the book stops a run ahead too: its requests are for a book no
+  // longer on screen.
+  useEffect(
+    () => () => {
+      aheadRunRef.current++;
+    },
+    [],
+  );
 
   useEffect(() => {
     let live = true;
@@ -245,6 +267,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         await dropSuperseded(finished, replaces);
         countRequest(outcome.providerId, outcome.result);
         for (const request of excerptRequests) countRequest(request.providerId, request);
+        failingRef.current = false;
         return finished;
       } catch (caught) {
         // The online signal learns from the outcome, as `translate`'s does.
@@ -267,6 +290,7 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         if (failed.usage) {
           countRequest(failed.providerId, { usage: failed.usage, costUsd: failed.costUsd ?? null });
         }
+        failingRef.current = true;
         return failed;
       } finally {
         endActivity();
@@ -291,12 +315,42 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
     ],
   );
 
+  const runRef = useRef(run);
+  runRef.current = run;
+  const keyForRef = useRef(keyFor);
+  keyForRef.current = keyFor;
+
+  /**
+   * Translate ahead of `from`: the paragraphs translateAhead.ts names, one at
+   * a time. A paragraph with any row under today's key — translated, in
+   * flight, or failed (a failure is the reader's to retry, not the
+   * background's) — or a card served for it, is passed over.
+   */
+  const translateAheadOf = useCallback(
+    async (from: Block) => {
+      const runId = ++aheadRunRef.current;
+      const count = aheadCount(settings.translateAhead);
+      if (count === 0) return;
+      const done = (block: Block) => {
+        const key = keyForRef.current(block);
+        return rowsRef.current.some((row) => row.cacheKey === key) || served.has(key);
+      };
+      for (const block of aheadBlocks(blocks, from.id, count, done)) {
+        if (aheadRunRef.current !== runId || !isOnlineNow() || failingRef.current) return;
+        await runRef.current(block);
+      }
+    },
+    [blocks, served, settings.translateAhead],
+  );
+
   /**
    * A tap on a paragraph: open its quick translation, translating it if
    * nothing is shown for it yet, or close it. A failed row is shown, not
    * retried: a retry spends a request and is the reader's call (Retry). With
    * no Gemini key the paragraph does not open — there is nothing to show, and
-   * an open paragraph showing nothing would take the next tap to close.
+   * an open paragraph showing nothing would take the next tap to close. Once
+   * what it shows is a translation, the paragraphs after it are translated
+   * ahead; after a failure, nothing is.
    */
   const toggle = useCallback(
     (block: Block) => {
@@ -313,9 +367,16 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
         return;
       }
       setOpen((was) => new Set(was).add(block.id));
-      if (!shownFor(block)) void run(block);
+      const shown = shownFor(block);
+      if (shown) {
+        if (shown.status === 'complete') void translateAheadOf(block);
+        return;
+      }
+      void run(block).then((result) => {
+        if (result?.status === 'complete') void translateAheadOf(block);
+      });
     },
-    [open, run, shownFor],
+    [open, run, shownFor, translateAheadOf],
   );
 
   /** Retry a failed row: asked again, and on success it replaces the row. */
@@ -354,7 +415,12 @@ export function useQuickTranslations({ bookId, blocks, entities, countRequest }:
     return shown;
   }, [blocks, open, retrying, served, shownFor]);
 
-  return { rows, inline, notice, setNotice, toggle, retry, run, keyFor };
+  /** Stop a run ahead before its next request (switching to Study). */
+  const stopAhead = useCallback(() => {
+    aheadRunRef.current++;
+  }, []);
+
+  return { rows, inline, notice, setNotice, toggle, retry, run, keyFor, stopAhead };
 }
 
 /** What one open paragraph shows under it. */
