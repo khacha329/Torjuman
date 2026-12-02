@@ -112,9 +112,9 @@ export async function commitHadithJsonImport(
   };
   await storage.putQulResource(resource);
 
-  let written: { written: number; skipped: number };
+  let skipped: number;
   try {
-    written = await storage.rewriteHadithConfirmations(carry.changes);
+    ({ skipped } = await storage.rewriteHadithConfirmations(carry.changes));
   } catch (error) {
     // Nothing was written (one transaction): the new import goes, the old stays in use.
     await storage.deleteQulResource(id);
@@ -128,7 +128,7 @@ export async function commitHadithJsonImport(
   }
   return {
     ...resource,
-    confirmations: { carried: carry.carried, dropped: carry.dropped, left: carry.left, skipped: written.skipped },
+    confirmations: { carried: carry.carried, dropped: carry.dropped, left: carry.left, skipped },
   };
 }
 
@@ -136,7 +136,9 @@ export async function commitHadithJsonImport(
  * What an import wrote, and what became of the owner's confirmations of the
  * collection (plan step 5): carried to the new import, dropped as unpaired
  * (Q8), left as not this import's to carry, or skipped because another tab
- * changed them meanwhile. The stored resource row has no `confirmations`.
+ * changed them meanwhile. A skipped row is also counted in `carried` or
+ * `dropped`, as planned: only two tabs at once make one. The stored resource
+ * row has no `confirmations`.
  */
 export type HadithJsonCommit = QulResource & {
   confirmations: { carried: number; dropped: number; left: number; skipped: number };

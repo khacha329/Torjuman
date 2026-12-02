@@ -19,8 +19,9 @@ import { matnShingles, stripApparatus } from './sharh';
 //
 // The same measurement `npm run report:hadith-json` makes over the fixtures
 // (scripts/hadithMatch.ts), which hold six ḥadīth; the tablet has the whole
-// book. It uses the app's own `chooseCandidate`, so what it reports is what a
-// tap would do. Nothing is written.
+// book. It uses the app's own `chooseAmong` (`chooseCandidate` for a
+// hadith-json import), through the import's numbering (plan step 5), so what it
+// reports is what a tap would do. Nothing is written.
 //
 // ---------------------------------------------------------------------------
 // Why each miss gets a reason (docs/plans/hadith-text-matching.md, step 0b)
@@ -198,7 +199,7 @@ export function classifyMiss(
   if (after.length < SHINGLE_WORDS) return { ...base, reason: 'over-stripped' };
 
   // The plan's test: does the matn agree if the apparatus is NOT stripped,
-  // against the same numbers chooseCandidate tries?
+  // against the same numbers chooseAmong tries?
   const raw = spreadShingles(before);
   for (let offset = -NEIGHBOUR_WINDOW; offset <= NEIGHBOUR_WINDOW; offset++) {
     if (at(number + offset).some((entry) => agrees(agreementOn(raw, haystackOf(entry))))) {

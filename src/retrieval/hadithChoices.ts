@@ -225,30 +225,23 @@ export function namedCollection(name: string): HadithJsonCollection | undefined 
 }
 
 /**
- * Whether a confirmation names this choice (plan step 5, the storage review's
- * rule):
- * - both carry a sunnah.com `urn`: the same `urn`, which alone tells apart
- *   two rows sunnah.com gives one number (Tirmidhī has 55 such numbers);
- * - one carries it: the same name, no position on either, and the
- *   collection is Riyāḍ or the Forty, whose position is its number in both
- *   datasets (step 1). So a Riyāḍ confirmation still shows on a card made
- *   before a re-import, and never does an unnumbered dump row («a ḥadīth of
- *   …» at a dump position) confirm an old card's choice at that position;
+ * Whether a confirmation names this choice (plan step 5):
+ * - either carries a sunnah.com `urn`: both must, and the same one. The urn
+ *   alone tells apart two rows sunnah.com gives one number (Tirmidhī has 55
+ *   such numbers), and a name means different ḥadīth on the two sides of a
+ *   re-import: hadith-json has Riyāḍ 123 and 132 in each other's place
+ *   (measured, scripts/measure-sunnah-carry.ts), so «Riyāḍ aṣ-Ṣāliḥīn 132» on
+ *   a card made before is the dump's 123. The storage review proposed
+ *   matching Riyāḍ and the Forty by name across that line; the measurement
+ *   refuted it. A card made before a re-import keeps its own pick, and shows
+ *   the confirmation again once retranslated;
  * - neither: the same name and position, as before.
  */
 export function confirmationNames(
   choice: Pick<HadithChoice, 'name' | 'position' | 'urn'>,
   row: Pick<HadithConfirmation, 'name' | 'position' | 'urn'>,
 ): boolean {
-  if (choice.urn !== undefined && row.urn !== undefined) return choice.urn === row.urn;
-  if (choice.urn !== undefined || row.urn !== undefined) {
-    return (
-      choice.name === row.name &&
-      choice.position === undefined &&
-      row.position === undefined &&
-      namedCollection(row.name)?.citableNumbers === true
-    );
-  }
+  if (choice.urn !== undefined || row.urn !== undefined) return choice.urn === row.urn;
   return choice.name === row.name && choice.position === row.position;
 }
 

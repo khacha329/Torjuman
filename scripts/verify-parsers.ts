@@ -6673,7 +6673,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
 
     // Matching across the urn line (the storage review's rule).
     const choice = (name: string, extra: Record<string, unknown> = {}) => ({ name, words: '', english: 'e', source: 'hadith-json' as const, ...extra });
-    check('step 5: matching: equal urns; different urns; Riyāḍ across the urn line by name; an unnumbered dump row never confirms an old card at the same position; neither as before',
+    check('step 5: matching: equal urns; different urns; never across the urn line, Riyāḍ included (hadith-json swaps its 123 and 132); an unnumbered dump row never confirms an old card at the same position; neither as before',
       [
         confirmationNames(choice(`${tirmidhi} 20`, { urn: 9020 }), { name: `${tirmidhi} 20`, urn: 9020 }),
         confirmationNames(choice(`${tirmidhi} 20`, { urn: 9021 }), { name: `${tirmidhi} 20`, urn: 9020 }),
@@ -6682,9 +6682,15 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
         confirmationNames(choice('a ḥadīth of Sunan an-Nasāʾī', { position: 7 }), { name: 'a ḥadīth of Sunan an-Nasāʾī', position: 7 }),
         confirmationNames(choice(`${tirmidhi} 20`, { urn: 9020 }), { name: `${tirmidhi} 20` }),
       ],
-      [true, false, true, false, true, false]);
+      [true, false, false, false, true, false]);
     check('step 5: of two rows of a repeated number, the confirmation picks the one with its urn',
       confirmedChoice([choice(`${tirmidhi} 20`, { urn: 9020 }), choice(`${tirmidhi} 20`, { urn: 9021 })], { name: `${tirmidhi} 20`, urn: 9021 }), 1);
+    const { pairByText } = await import('../src/retrieval/hadithCarry');
+    const shortOld = entry(4, 0, { arabic: 'قال نعم' });
+    const swappedOld = [entry(1, 61), entry(2, 62)];
+    const shortPairs = pairByText([shortOld, ...swappedOld], [entry(1, 62), entry(2, 61), entry(3, 63), entry(4, 0, { arabic: 'قال نعم' })]);
+    check('step 5: an entry under four words pairs by its identical text (it was dropped even on re-importing the same file); a swapped pair is followed by its text',
+      [shortPairs.get(shortOld)?.number, shortPairs.get(swappedOld[0])?.number, shortPairs.get(swappedOld[1])?.number], [4, 2, 1]);
     check('step 5: an excerpt of a dump entry is keyed by its urn, not its position',
       [excerptKey('muslim', 29, 'كلمة', 5029), excerptKey('muslim', 29, 'كلمة')], ['muslim:u5029|كلمه', 'muslim:29|كلمه']);
   }

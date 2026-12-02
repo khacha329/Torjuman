@@ -14,6 +14,7 @@
     "verify": "vite build --ssr scripts/verify-parsers.ts --outDir .verify --logLevel warn && node .verify/verify-parsers.js",
     "report:hadith-json": "vite build --ssr scripts/report-hadith-json.ts --outDir .verify/hadith --logLevel warn && node .verify/hadith/report-hadith-json.js",
     "measure:short-quote": "vite build --ssr scripts/measure-short-quote.ts --outDir .verify/short-quote --logLevel warn && node .verify/short-quote/measure-short-quote.js",
+    "measure:sunnah-carry": "vite build --ssr scripts/measure-sunnah-carry.ts --outDir .verify/sunnah-carry --logLevel warn && node .verify/sunnah-carry/measure-sunnah-carry.js",
     "measure:sunnah-dump": "vite build --ssr scripts/measure-sunnah-dump.ts --outDir .verify/sunnah-dump --logLevel warn && node .verify/sunnah-dump/measure-sunnah-dump.js",
     "measure:hadith-corpus": "vite build --ssr scripts/measure-hadith-corpus.ts --outDir .verify/corpus --logLevel warn && node .verify/corpus/measure-hadith-corpus.js",
     "verify:selection": "vite build --logLevel warn && node scripts/verify-selection.mjs",

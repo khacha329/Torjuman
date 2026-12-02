@@ -53,6 +53,74 @@ function fourWordRuns(arabic: string): Set<string> {
 const sameEnglish = (a: HadithJsonEntry, b: HadithJsonEntry) =>
   composeEnglish(a).replace(/\s+/g, ' ') === composeEnglish(b).replace(/\s+/g, ' ');
 
+/**
+ * Each old entry's match in `entries`, by Part 1's four-word vote, or null.
+ * Every four-word run of the folded Arabic votes for the entries that hold
+ * it; the top must hold PAIR_SHARE of the old entry's runs. A tie at the top
+ * is a verbatim repeat: the one with the same English is taken, else the one
+ * at the old position. An old entry under four words has no runs: the entry
+ * with the very same folded Arabic is taken, by the same tie rules (review of
+ * 6173594: such an entry was dropped even on re-importing the same file).
+ * The runs are built for the old entries only, and `entries` scanned once.
+ * Exported for scripts/measure-sunnah-carry.ts, which measures this very rule
+ * on the real files.
+ */
+export function pairByText(
+  olds: readonly HadithJsonEntry[],
+  entries: readonly HadithJsonEntry[],
+): Map<HadithJsonEntry, HadithJsonEntry | null> {
+  const ballots = new Map<string, HadithJsonEntry[]>();
+  const runCount = new Map<HadithJsonEntry, number>();
+  const short = new Map<string, HadithJsonEntry[]>();
+  for (const old of olds) {
+    const runs = fourWordRuns(old.arabic);
+    runCount.set(old, runs.size);
+    if (runs.size === 0) {
+      const folded = letterFold(old.arabic).trim();
+      (short.get(folded) ?? short.set(folded, []).get(folded)!).push(old);
+    }
+    for (const run of runs) (ballots.get(run) ?? ballots.set(run, []).get(run)!).push(old);
+  }
+  const votes = new Map<HadithJsonEntry, Map<HadithJsonEntry, number>>();
+  const same = new Map<HadithJsonEntry, HadithJsonEntry[]>();
+  if (ballots.size > 0 || short.size > 0) {
+    for (const entry of entries) {
+      for (const old of short.get(letterFold(entry.arabic).trim()) ?? []) (same.get(old) ?? same.set(old, []).get(old)!).push(entry);
+      if (ballots.size === 0) continue;
+      for (const run of fourWordRuns(entry.arabic)) {
+        for (const old of ballots.get(run) ?? []) {
+          const tally = votes.get(old) ?? votes.set(old, new Map()).get(old)!;
+          tally.set(entry, (tally.get(entry) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  const settle = (old: HadithJsonEntry, tied: HadithJsonEntry[]): HadithJsonEntry | null => {
+    if (tied.length === 1) return tied[0];
+    const english = tied.filter((entry) => sameEnglish(entry, old));
+    if (english.length === 1) return english[0];
+    // Among the English matches where there are several, else among all tied.
+    return (english.length > 1 ? english : tied).find((entry) => entry.number === old.number) ?? null;
+  };
+  const out = new Map<HadithJsonEntry, HadithJsonEntry | null>();
+  for (const old of olds) {
+    const runs = runCount.get(old) ?? 0;
+    if (runs === 0) {
+      out.set(old, settle(old, same.get(old) ?? []) ?? null);
+      continue;
+    }
+    const tally = votes.get(old);
+    let top = 0;
+    for (const count of tally?.values() ?? []) if (count > top) top = count;
+    if (!tally || top / runs < PAIR_SHARE) {
+      out.set(old, null);
+      continue;
+    }
+    out.set(old, settle(old, [...tally].filter(([, count]) => count === top).map(([entry]) => entry)));
+  }
+  return out;
+}
+
 /** The confirmations of `slug` in the new import's terms. Reads; writes nothing. */
 export async function planConfirmationCarry(
   storage: StorageAdapter,
@@ -77,6 +145,11 @@ export async function planConfirmationCarry(
   const byUrn = new Map<number, HadithJsonEntry>();
   for (const entry of entries) if (entry.urn !== undefined) byUrn.set(entry.urn, entry);
 
+  // The old dump's entries for the urns the new import lacks, read once in
+  // batches; only those are kept (review of 6173594: not the whole import).
+  const wanted = new Set(
+    rows.filter((row) => row.urn !== undefined && !byUrn.has(row.urn)).map((row) => row.urn as number),
+  );
   let oldByUrn: Map<number, HadithJsonEntry> | null = null;
   const readOldByUrn = async (resource: QulResource) => {
     if (oldByUrn) return oldByUrn;
@@ -85,7 +158,7 @@ export async function planConfirmationCarry(
       const keys: string[] = [];
       for (let n = from; n < from + READ_BATCH && n <= resource.entryCount; n++) keys.push(`${slug}:${n}`);
       for (const row of await storage.getQulEntries(resource.id, keys)) {
-        if (row.value.t === 'hadith-json' && row.value.urn !== undefined) oldByUrn.set(row.value.urn, row.value);
+        if (row.value.t === 'hadith-json' && row.value.urn !== undefined && wanted.has(row.value.urn)) oldByUrn.set(row.value.urn, row.value);
       }
     }
     return oldByUrn;
@@ -110,7 +183,9 @@ export async function planConfirmationCarry(
       continue;
     }
     // A hadith-json position: `position`, or for Riyāḍ and the Forty the
-    // number in the name, which is the position in both datasets (step 1).
+    // number in the name: the hadith-json position the row was made under
+    // (its name printed that position). Paired by text, so Riyāḍ's 123 and
+    // 132, which the two datasets have in each other's place, go where their text is.
     const named = citable ? /\s(\d+)$/.exec(row.name) : null;
     const position = row.position ?? (named ? Number(named[1]) : undefined);
     if (position === undefined || !newestByPosition) {
@@ -122,42 +197,8 @@ export async function planConfirmationCarry(
     else left++;
   }
 
-  // The vote: runs built for the few rows to pair, the new entries scanned once.
-  const ballots = new Map<string, HadithConfirmation[]>();
-  const runCount = new Map<HadithConfirmation, number>();
-  for (const [row, old] of toPair) {
-    const runs = fourWordRuns(old.arabic);
-    runCount.set(row, runs.size);
-    for (const run of runs) (ballots.get(run) ?? ballots.set(run, []).get(run)!).push(row);
-  }
-  const votes = new Map<HadithConfirmation, Map<HadithJsonEntry, number>>();
-  if (ballots.size > 0) {
-    for (const entry of entries) {
-      for (const run of fourWordRuns(entry.arabic)) {
-        for (const row of ballots.get(run) ?? []) {
-          const tally = votes.get(row) ?? votes.set(row, new Map()).get(row)!;
-          tally.set(entry, (tally.get(entry) ?? 0) + 1);
-        }
-      }
-    }
-  }
-  // The top entry must hold PAIR_SHARE of the old runs. A tie at the top is
-  // a verbatim repeat: the one with the same English, else the one at the
-  // old position (measured on the real files, 2026-12-02: these settle all
-  // 100 ties of the eight collections).
-  const paired = (row: HadithConfirmation, old: HadithJsonEntry): HadithJsonEntry | null => {
-    const tally = votes.get(row);
-    const runs = runCount.get(row) ?? 0;
-    if (!tally || runs === 0) return null;
-    let top = 0;
-    for (const count of tally.values()) if (count > top) top = count;
-    if (top / runs < PAIR_SHARE) return null;
-    const tied = [...tally].filter(([, count]) => count === top).map(([entry]) => entry);
-    if (tied.length === 1) return tied[0];
-    const english = tied.filter((entry) => sameEnglish(entry, old));
-    if (english.length === 1) return english[0];
-    return tied.find((entry) => entry.number === old.number) ?? null;
-  };
+  const pairs = pairByText([...new Set(toPair.values())], entries);
+  const paired = (_row: HadithConfirmation, old: HadithJsonEntry) => pairs.get(old) ?? null;
 
   const changes: ConfirmationCarry['changes'] = [];
   let carried = 0;

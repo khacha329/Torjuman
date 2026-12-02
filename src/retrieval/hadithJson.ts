@@ -601,7 +601,6 @@ export function citedNumberKeys(sunnahNumber: string): string[] {
   return (readSunnahNumber(sunnahNumber)?.numbers ?? []).map(String);
 }
 
-
 /**
  * The imported resource for a collection: the newest by `importedAt` when
  * there are two. There are two only in the moment of a replacement (the new

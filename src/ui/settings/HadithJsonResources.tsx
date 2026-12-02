@@ -285,9 +285,9 @@ export function HadithJsonResources() {
           </p>
           {confirmed > 0 && (
             <p className="mt-2 text-xs text-muted">
-              You have confirmed {confirmed} ḥadīth of this collection. Importing carries {confirmed === 1 ? 'it' : 'them'} to this file by
-              {' '}{confirmed === 1 ? 'its' : 'their'} text; one that cannot be matched is dropped, and only a work backup (Data) brings it back,
-              so make one first.
+              You have confirmed {confirmed} ḥadīth of this collection. Importing carries each it can find to this file by its
+              text; one made under another numbering is left as it is, one that cannot be matched is dropped, and only a work
+              backup (Data) brings that back, so make one first.
             </p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
