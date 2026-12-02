@@ -1,7 +1,8 @@
 // sunnah.com's own data dump (HadithTable.sql.gz) → one file per collection
 // in the hadith-json shape Settings → Ḥadīth English imports.
 //
-//   node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> [--books <books.json>] [--fetch-books]
+//   node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> --honorifics keep|normalize
+//        [--books <books.json>] [--fetch-books]
 //
 // Why a script on the PC and not an import in the app (docs/plans/
 // sunnah-dump-import.md, Design 1): the dump is 98 MB of MySQL with
@@ -13,37 +14,50 @@
 // What it writes per collection, beside what hadith-json carries:
 //   sunnahNumber  the number as sunnah.com cites it ("6116", "8 a",
 //                 "5208, 5209", "Introduction 92"); absent where the dump
-//                 has none (2 rows of Nasāʾī)
+//                 has none (2 rows of Nasāʾī, named by URN in what the
+//                 script prints)
 //   urn           sunnah.com's arabicURN, stable from one dump to the next
 //   grade         englishgrade1 as given ("Sahih", "Darussalam: Hasan"),
 //                 absent where empty
 //   matnSpan      [[start, end], …] character offsets in `arabic` of the
 //                 text the dump marks [matn]…[/matn]; absent where unmarked
 //
-// Order. Rows are written so that the reader's sort (chapter, then idInBook)
-// gives sunnah.com's number order: Muslim's «Introduction n» first, then the
-// leading number, then the narration's letter. Riyāḍ's and the Forty's
-// positions then equal their numbers, as with hadith-json (the measurement
-// script checks every row). The dump's own URN order is not number order.
+// Order. Rows are sorted by sunnah.com's number: Muslim's «Introduction n»
+// first, then the leading number, then the narration's letter. Each run of
+// consecutive rows from one sunnah.com book is a chapter of its own, so the
+// reader's sort (chapter, then idInBook) keeps exactly that order even where
+// sunnah.com files a narration in another book (Muslim, Tirmidhī and Ibn
+// Mājah do, about 40 times); such a book then appears as two or more chapters
+// with the same name. Riyāḍ's and the Forty's positions equal their numbers,
+// as with hadith-json; the measurement checks every row. The dump's own URN
+// order is not number order.
 //
-// The English. The dump holds sunnah.com's raw text: HTML, and honorifics as
-// tokens («(PBUH)», «(saws)», «(may peace be upon him)», «Allah's Apostle»).
-// The site and its API show the tokens as «(ﷺ)» and «Allah's Apostle» as
-// «Allah's Messenger (ﷺ)»; that is all this script renders. Measured
-// against the API's own answers (scripts/measure-sunnah-dump.ts --api): 4 of
-// 9 identical, and the other 5 differ only by an «(ﷺ)» the live site adds
-// after «the Prophet» or «Messenger of Allah» where the dump has none, or a
-// space. That insertion is not copied: the site leaves it out in a vocative,
-// the shahāda and beside Tirmidhī's own «(s.a.w)», a rule not visible from
-// here, and guessing it would add words sunnah.com's file does not have.
-// hadith-json is no yardstick for this: it is an older scrape with its own
-// edits (it drops Riyāḍ's takhrīj and the Forty's bracketed words).
+// The English. The dump holds sunnah.com's text as stored: HTML, and the
+// honorific written many ways («(PBUH)», «(p.b.u.h)», «(saws)», «(may peace be
+// upon him)», «Allah's Apostle», some broken across a line). The live site is
+// not a rendering of it: its API returns the same rows edited one by one
+// since this dump (of Muslim's first 12 narrations, 4 unchanged; some tokens
+// became «(ﷺ)», one «(peace be upon him)» stayed, some «(ﷺ)» were added
+// where the dump has none). So there is no site rule to copy, and what to do
+// is the owner's choice, given as --honorifics:
+//   keep       the dump's English as it is, HTML removed and whitespace
+//              collapsed, nothing else;
+//   normalize  every honorific token, in any case or spacing, as «(ﷺ)», and
+//              «Allah's Apostle» as «Allah's Messenger (ﷺ)», «Apostle of
+//              Allah» as «Messenger of Allah» — the app's own edit.
+// There is no default until the owner answers (docs/plans/sunnah-dump-import.md,
+// Q7 reopened). hadith-json is no yardstick either way: it is an older scrape
+// with edits of its own.
 //
 // Book names. The dump has none. With --fetch-books the script asks
 // api.sunnah.com once per collection (/collections/{name}/books) with the key
 // in local-data/keys.json ("sunnah"), sent only in the X-API-Key header to
-// api.sunnah.com and never printed, and saves the names to the --books file
+// api.sunnah.com (redirects refused, so the header cannot follow one to
+// another host) and never printed, and saves the names to the --books file
 // for later dumps. Without it, a missing name is written as «Book n».
+//
+// The text functions (markup, entities, honorifics, the narrator line) are
+// in scripts/sunnah-dump-text.mjs, so the measurement uses the same ones.
 //
 // Untrusted input: the dump is parsed, never executed. Run it from outside
 // the folder that holds the dump. Nothing it reads or writes is committed:
@@ -52,6 +66,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } 
 import { createGunzip } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cleanArabic, cleanEnglish } from './sunnah-dump-text.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -82,9 +97,13 @@ const option = (name) => {
   const at = args.indexOf(name);
   return at === -1 ? undefined : args[at + 1];
 };
-const [dumpPath, outDir] = args.filter((arg, i) => !arg.startsWith('--') && args[i - 1] !== '--books');
-if (!dumpPath || !outDir) {
-  console.error('Usage: node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> [--books <books.json>] [--fetch-books]');
+const KNOWN = new Set(['--books', '--fetch-books', '--honorifics']);
+const unknown = args.filter((arg) => arg.startsWith('--') && !KNOWN.has(arg));
+const [dumpPath, outDir] = args.filter((arg, i) => !arg.startsWith('--') && args[i - 1] !== '--books' && args[i - 1] !== '--honorifics');
+const honorifics = option('--honorifics');
+if (!dumpPath || !outDir || unknown.length || !['keep', 'normalize'].includes(honorifics ?? '')) {
+  if (unknown.length) console.error(`Unknown option: ${unknown.join(', ')}`);
+  console.error('Usage: node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <outDir> --honorifics keep|normalize [--books <books.json>] [--fetch-books]');
   process.exit(2);
 }
 const booksPath = option('--books') ?? join(outDir, 'books.json');
@@ -182,112 +201,6 @@ async function readDump(path) {
   return rows;
 }
 
-// ------------------------------------------------------------------ the text
-
-/** sunnah.com's own Arabic tags, as the profile of the dump counted them. */
-const SUNNAH_TAGS = 'prematn|matn|postmatn|narrator|quran|poem|verse|place|name|commentary';
-
-/**
- * sunnah.com's Arabic markup removed, the text inside the tags kept, and the
- * marked matn's place recorded. The narrators' tooltips (their full names)
- * are attributes, so they go with the tag. HTML goes too: the Forty links its
- * takhrīj («<a href="/bukhari/1/1">[رقم:1]</a>»), and an entity is decoded in
- * the same pass so the matn's offsets stay true. Square brackets that are not
- * one of sunnah.com's tags are the editors' own text («[صحيح]», «[هي]») and
- * stay.
- */
-export function cleanArabic(raw) {
-  let out = '';
-  const spans = [];
-  let open = null;
-  const tag = new RegExp(`\\[(\\/?)(${SUNNAH_TAGS})(?:\\s[^\\]]*)?\\]|<[^>]+>|&#?[a-z0-9]+;`, 'gi');
-  let last = 0;
-  for (const match of raw.matchAll(tag)) {
-    out += raw.slice(last, match.index);
-    last = match.index + match[0].length;
-    if (match[0].startsWith('&')) {
-      out += decode(match[0]);
-      continue;
-    }
-    if (match[2]?.toLowerCase() === 'matn') {
-      if (!match[1]) open = out.length;
-      else if (open !== null) { spans.push([open, out.length]); open = null; }
-    }
-  }
-  out += raw.slice(last);
-  // Whitespace collapsed after the spans were taken would move them, so the
-  // spans are recomputed over the collapsed text.
-  const collapsed = collapse(out, spans);
-  return collapsed;
-}
-
-/** Collapse runs of whitespace and trim, carrying the spans' offsets along. */
-function collapse(text, spans) {
-  const map = [];
-  let out = '';
-  let space = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    map[i] = out.length;
-    if (/\s/.test(c)) {
-      if (!space && out.length > 0) { out += ' '; }
-      space = true;
-    } else {
-      out += c;
-      space = false;
-    }
-  }
-  map[text.length] = out.length;
-  const trimmed = out.replace(/\s+$/, '');
-  const fit = (offset) => Math.min(map[offset], trimmed.length);
-  const matnSpan = spans
-    .map(([start, end]) => {
-      let s = fit(start);
-      if (trimmed[s] === ' ') s++;
-      return [s, fit(end)];
-    })
-    .filter(([start, end]) => end > start);
-  return { text: trimmed, matnSpan };
-}
-
-const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' };
-const decode = (text) =>
-  text
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&([a-z]+);/gi, (whole, name) => ENTITIES[name.toLowerCase()] ?? whole);
-
-/**
- * The honorific tokens as the site renders them (see the header). Every
- * token below was seen in the dump; Tirmidhī's «(s.a.w)» and Nasāʾī's
- * «[SAW]» are left alone, because the API leaves them too.
- */
-export function renderHonorifics(text) {
-  return text
-    .replace(/\s*\((?:PBUH|pbuh|saws|SAWS|saw|SAW|may peace be upon him|peace be upon him|may peace and blessings be upon him)\)/g, ' (ﷺ)')
-    .replace(/\bAllah's Apostle\b(?! \(ﷺ\))/g, "Allah's Messenger (ﷺ)")
-    .replace(/\bAllah's Apostle\b/g, "Allah's Messenger")
-    .replace(/\bApostle of Allah\b/g, 'Messenger of Allah');
-}
-
-/**
- * The English as text, split as hadith-json splits it: a first paragraph
- * ending in «:» («Narrated Abu Huraira:») is the narrator line, the rest the
- * text. One without that shape (Muslim's «It is narrated on the authority of
- * …») is all text.
- */
-export function cleanEnglish(html) {
-  const paragraphs = html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .split(/<p[^>]*>|<\/p>|\n\s*\n/i)
-    .map((part) => renderHonorifics(decode(part.replace(/<[^>]+>/g, ''))).replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-  if (paragraphs.length > 1 && paragraphs[0].endsWith(':') && paragraphs[0].length <= 200) {
-    return { narrator: paragraphs[0], text: paragraphs.slice(1).join(' ') };
-  }
-  return { narrator: '', text: paragraphs.join(' ') };
-}
-
 /** Where a row sorts: «Introduction n» first, then the number, then its letter. */
 function orderOf(number) {
   const intro = /^introduction\s+(\d+)\s*([a-z]?)$/i.exec(number);
@@ -302,12 +215,21 @@ const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2]
 async function bookNames(slugs) {
   const saved = existsSync(booksPath) ? JSON.parse(readFileSync(booksPath, 'utf8')) : {};
   if (!flag('--fetch-books')) return saved;
-  const keys = JSON.parse(readFileSync(join(ROOT, 'local-data/keys.json'), 'utf8'));
+  let keys;
+  try {
+    keys = JSON.parse(readFileSync(join(ROOT, 'local-data/keys.json'), 'utf8'));
+  } catch {
+    // Not the parser's message: it can quote a piece of the file.
+    throw new Error('local-data/keys.json is missing or not JSON.');
+  }
   const key = String(keys.sunnah ?? '').trim();
   if (!/^[A-Za-z0-9]{20,128}$/.test(key)) throw new Error('--fetch-books needs a "sunnah" key in local-data/keys.json.');
   for (const name of slugs) {
     if (saved[name]) continue;
-    const response = await fetch(`https://api.sunnah.com/v1/collections/${name}/books?limit=100`, { headers: { 'X-API-Key': key } });
+    const response = await fetch(`https://api.sunnah.com/v1/collections/${name}/books?limit=100`, {
+      headers: { 'X-API-Key': key },
+      redirect: 'error',
+    });
     if (!response.ok) throw new Error(`sunnah.com answered ${response.status} for the books of ${name}.`);
     const body = await response.json();
     saved[name] = Object.fromEntries(
@@ -354,25 +276,31 @@ for (const collection of COLLECTIONS) {
   if (unordered.length) throw new Error(`${collection.slug}: numbers this script cannot order: ${unordered.slice(0, 5).map((item) => item.number).join(', ')}`);
   keyed.sort((a, b) => compare(a.key, b.key));
 
-  // Books in the order their first ḥadīth appears, so the reader's sort by
-  // chapter, then idInBook, keeps the number order above.
-  const bookOrder = [];
-  for (const { row } of keyed) if (!bookOrder.includes(row.bookNumber)) bookOrder.push(row.bookNumber);
-  const chapterOf = new Map(bookOrder.map((book, index) => [book, index + 1]));
+  // Each run of consecutive rows from one book is a chapter, so the reader's
+  // sort by chapter, then idInBook, keeps the number order above exactly.
+  const runs = [];
+  for (const { row } of keyed) {
+    if (runs.at(-1)?.book !== row.bookNumber) runs.push({ book: row.bookNumber, id: runs.length + 1 });
+  }
   const names = books[collection.dump] ?? {};
+  const distinctBooks = new Set(runs.map((run) => run.book));
+  const unnumbered = keyed.filter((item) => !item.number).map((item) => item.row.arabicURN);
 
   let newest = '';
+  let run = -1;
+  let runBook = null;
   const hadiths = keyed.map(({ row, number }, index) => {
+    if (row.bookNumber !== runBook) { run++; runBook = row.bookNumber; }
     const arabic = cleanArabic(row.arabicText ?? '');
     const grade = (row.englishgrade1 ?? '').replace(/<[^>]+>/g, '').trim();
     if ((row.last_updated ?? '') > newest) newest = row.last_updated;
     return {
       id: Number(row.arabicURN),
       idInBook: index + 1,
-      chapterId: chapterOf.get(row.bookNumber),
+      chapterId: runs[run].id,
       bookId: 1,
       arabic: arabic.text,
-      english: cleanEnglish(row.englishText ?? ''),
+      english: cleanEnglish(row.englishText ?? '', honorifics),
       ...(number ? { sunnahNumber: number } : {}),
       urn: Number(row.arabicURN),
       ...(grade ? { grade } : {}),
@@ -390,9 +318,10 @@ for (const collection of COLLECTIONS) {
       source: 'sunnah.com HadithTable dump',
       dumpUpdated: newest,
       convertedAt,
+      honorifics,
     },
-    chapters: bookOrder.map((book, index) => ({
-      id: index + 1,
+    chapters: runs.map(({ book, id }) => ({
+      id,
       bookId: 1,
       bookNumber: book,
       arabic: names[book]?.arabic ?? '',
@@ -401,7 +330,12 @@ for (const collection of COLLECTIONS) {
     hadiths,
   };
   writeFileSync(join(outDir, `${collection.slug}.json`), JSON.stringify(file));
-  report.push(`${collection.slug.padEnd(15)} ${String(hadiths.length).padStart(5)} ḥadīth, ${bookOrder.length} books (${bookOrder.filter((b) => names[b]?.english).length} named), dump updated ${newest.slice(0, 10)}, ${hadiths.filter((h) => !h.sunnahNumber).length} without a number`);
+  report.push(
+    `${collection.slug.padEnd(15)} ${String(hadiths.length).padStart(5)} ḥadīth, ${distinctBooks.size} books ` +
+      `(${[...distinctBooks].filter((b) => names[b]?.english).length} named) in ${runs.length} chapters, ` +
+      `dump updated ${newest.slice(0, 10)}` +
+      (unnumbered.length ? `, without a number: URN ${unnumbered.join(', ')}` : ''),
+  );
 }
 console.log(report.join('\n'));
 console.log(`Written to ${outDir}`);

@@ -1,9 +1,9 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"): every recommendation below is the answer.** Step 1 done (its results under Design 6); step 2 next, after the owner reads them.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven").** Step 1 done. **Q7 (honorifics) is reopened by step 1's results and needs a new answer** before the converter's output is imported; step 2 waits for it.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
-This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Nothing here is started.
+This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
 
 ## Goal
 
@@ -152,23 +152,54 @@ The harness then runs on a profile with the converted files imported (`repro.mjs
 
 #### Step 1's results (2026-12-02; changes to this design)
 
-`npm run measure:sunnah-dump -- <converted> <hadith-json> --api local-data/sunnah/api` on the dump of 2026-06-17 (report in `local-data/sunnah/converted/measure-report.md`, not committed):
+Measured with `npm run measure:sunnah-dump -- <converted> <hadith-json> --api local-data/sunnah/api`, on the dump of 2026-06-17, once per `--honorifics` mode. The reports, `measure-report.md` in each output folder under `local-data/sunnah/`, are not committed. Every figure below is printed by the script.
 
-- **All eight files are accepted by today's `readHadithJson`**, with their expected counts. The four new fields are ignored until step 2.
-- **Riyāḍ and the Forty:** position = number for every row (1,896 and 42).
-- **Number order elsewhere.** The reader's order goes back in sunnah.com's numbers only where sunnah.com files a narration in another book (Muslim 36 times, Tirmidhī 2, Ibn Mājah 2). Lookups go by `sunnahNumber` (Design 3), so this affects only listing order.
-- **Markup left:** none, in either language, after stripping sunnah.com's tags, HTML and entities. The Forty's Arabic carried `<a href>` links to its takhrīj. Square brackets that are not sunnah.com's tags («[صحيح]», «[هي]») are the editors' own text and stay.
-- **Marked matn** (`matnSpan`): Bukhārī 7,023, Muslim 5,351, Tirmidhī 3,836, Abū Dāwūd 4,598, Nasāʾī 5,659, Ibn Mājah 4,328; none in Riyāḍ or the Forty. All in range.
+- **Accepted.** Today's `readHadithJson` accepts all eight files with their expected counts. The four new fields are ignored until step 2.
+- **Number order.** Riyāḍ and the Forty have position = number for every row (1,896 and 42). In every collection the reader's order never steps back in sunnah.com's numbers.
+  - This is CHANGED from the first converter. Each run of consecutive rows from one sunnah.com book is now its own chapter, so where sunnah.com files a narration in another book, that book appears as more than one chapter with the same name.
+  - Muslim has 57 books in 204 such runs, Tirmidhī 49 in 55, Ibn Mājah 38 in 46. The others have one run per book.
+- **Rows with no number:** 2, both in Nasāʾī (URN 1105131 and 1105722). The converter names them, and keeps them without `sunnahNumber` (Q11).
+- **No English:** 1 row, in Muslim.
+- **Markup left:** none in either language. The count covers sunnah.com's tags, HTML and entities.
+  - The Forty's Arabic carried `<a href>` links to its takhrīj, now stripped.
+  - Plain square brackets in the Arabic («[صحيح]», «[هي]») are the editors' own text, so they stay and are not counted.
+- **Marked matn** (`matnSpan`): Bukhārī 7,023, Muslim 5,351, Tirmidhī 3,836, Abū Dāwūd 4,598, Nasāʾī 5,659, Ibn Mājah 4,328; none in Riyāḍ or the Forty. All are in range.
+  - Every span's text equals the text the dump marks `[matn]` (30,795 of 30,795, checked once by a throwaway script).
+  - The dump's matn can include an editor's remark: Ibn Mājah 1695 carries «[قال أبو إسحاق: …]» inside it.
 - **Grades:** Bukhārī 7,277, Muslim 7,459, Tirmidhī 3,905, Abū Dāwūd 4,896, Nasāʾī 5,405, Ibn Mājah 4,184; none for Riyāḍ or the Forty.
-- **Honorifics: hadith-json is not the yardstick, sunnah.com's API is** (CHANGED from Q7's "checked against hadith-json"). hadith-json is an older scrape with edits of its own: Muslim and Tirmidhī keep raw «(may peace be upon him)» and «(pbuh)»; it drops Riyāḍ's takhrīj «[Al-Bukhari and Muslim]» and the Forty's bracketed words «[truly]», «[pillars]», which the dump and the live site have.
-  - Against the 9 API answers saved on the PC, the converted English is identical for 5.
-  - The other 4 differ only by an «(ﷺ)» the live site adds after «the Prophet» or «Messenger of Allah» where the dump has none.
-  - Copying that insertion was tried and dropped. It fixed those 4 but broke 3, because the site leaves it out in a vocative, in the shahāda and beside Tirmidhī's own «(s.a.w)», a rule not visible from outside.
-  - So the converter renders only the tokens the dump holds («(PBUH)», «(saws)», «(may peace be upon him)» … → «(ﷺ)»; «Allah's Apostle» → «Allah's Messenger (ﷺ)») and leaves Nasāʾī's «[SAW]» and Tirmidhī's «(s.a.w)» as the site does.
-- **English against hadith-json**, for information, paired by text, identical or identical but for spacing: Abū Dāwūd 5,209 of 5,276, Ibn Mājah 4,191 of 4,345, Muslim 6,172 of 7,459, Nasāʾī 4,820 of 5,767, Tirmidhī 3,232 of 4,053, Bukhārī 2,972 of 7,277 (hadith-json adds the site's «(ﷺ)» after «the Prophet»), Riyāḍ 7 of 1,896 (hadith-json drops the takhrīj and doubles the final stop), the Forty 4 of 42 (the bracketed words).
-- **The narrator line** (NEW). The dump does not split it from the text, except where the English has a separate first paragraph ending in «:» (Bukhārī 7,103, Tirmidhī 427). hadith-json splits it for most entries, from the site's layout. A rule on «reported:» / «narrated:» / «said:» does not reproduce that: Muslim's «It is narrated on the authority of X that …» runs on into the text. So the converter writes the narrator only where the dump separates it.
-  - The English shown is the same either way (`composeEnglish` joins them).
-  - What changes is the verified excerpt (FOUND_ISSUES 138): `excerptUnits` counts a narrator line as unit 0, which the model is told is not the quotation's. Without the split, the opening line is an ordinary sentence. Step 3 checks this on the harness cases.
+- **Narrator line separate** (a first paragraph of its own ending in «:»): Bukhārī 7,054, Abū Dāwūd 2,430, Tirmidhī 427, the Forty 40, Riyāḍ 4, Ibn Mājah 2, Muslim 2, Nasāʾī 1.
+  - hadith-json splits it for most entries, from the site's page layout, which the dump does not carry. No rule on «reported:» or «said:» reproduces that: Muslim's «It is narrated on the authority of X that …» runs on into the text. So the narrator stays in the text where the dump has it there.
+  - The English shown is the same either way. What differs is the verified excerpt (FOUND_ISSUES 138): `excerptUnits` counts a narrator line as unit 0, and without the split the opening line is an ordinary sentence. Step 3 checks this on the harness cases.
+- **Honorifics: Q7 rested on a wrong premise.**
+  - The first version assumed the site *renders* the dump's tokens by a rule. It does not. The API returns the same rows **edited one by one since the dump**. For example, Muslim 8 c, 8 e and 10 turn «(may peace be upon him)» into «(ﷺ)», while 8 a keeps «(peace be upon him)» raw; 11 b and 12 a add an «(ﷺ)» where the dump has none; 11 b–13 a drop «Holy» from «Holy Prophet»; 10 drops the bracketed «[slave]», «[one]».
+  - hadith-json is an older scrape with edits of its own (it drops Riyāḍ's takhrīj and the Forty's bracketed words), so it is no yardstick either.
+  - What the dump holds, counted by the script with the converter's own pattern, in `keep` mode: honorific tokens in many spellings («(PBUH)», «(p.b.u.h)», «(saws)», «(SAW)», «(s.a.w)», «[SAW]», «(may peace be upon him)»): Muslim 8,223, Abū Dāwūd 6,522, Ibn Mājah 4,072, Nasāʾī 3,582, Tirmidhī 3,535, Riyāḍ 3,015, Bukhārī 377, the Forty 18. «Allah's Apostle»: Bukhārī 5,886, Muslim 1,004, Abū Dāwūd 2, Riyāḍ 1. Some tokens are broken across a line in the dump.
+  - Against the 21 API answers saved on the PC (single ḥadīth and Muslim's first book page; 3 saved 404 bodies and 3 listings skipped), compared word by word:
+    - `keep` is identical for **4 of 21**.
+    - `normalize` is identical for **9 of 21**. In 5 of the remaining 12 the only difference is an «(ﷺ)» the live text adds (Bukhārī 6116 and 9, Muslim 8 e and 11 a, Riyāḍ 60). The others carry sunnah.com's later edits: «Holy» or bracketed words dropped, one raw «(peace be upon him)» (Muslim 8 a), «(s.a.w)» and «[SAW]» kept by the live text.
+  - `normalize` leaves no token, no «Allah's Apostle» and no double «(ﷺ)» in any collection. Line breaks inside a token no longer hide it, because the text is collapsed first.
+  - The first converter left 372 «Allah's Apostle» behind line breaks, about 545 case variants and 2 doubles, as the review of 64cdb52 found.
+- **English against hadith-json**, for information only, with `normalize`; identical or identical but for spacing, of the entries paired by text:
+
+  | Collection | Matching |
+  |---|---|
+  | Abū Dāwūd | 4,920 of 5,276 |
+  | Ibn Mājah | 4,187 of 4,345 |
+  | Muslim | 6,162 of 7,459 |
+  | Nasāʾī | 4,770 of 5,767 |
+  | Tirmidhī | 2,761 of 4,053 |
+  | Bukhārī | 2,736 of 7,277 |
+  | Riyāḍ | 7 of 1,896 |
+  | the Forty | 4 of 42 |
+
+  The differences were not all explained one by one. The kinds seen:
+  - hadith-json adds «(ﷺ)» after «the Prophet» in Bukhārī;
+  - it drops Riyāḍ's takhrīj and doubles its final stop;
+  - it drops the Forty's bracketed words;
+  - «Holy Prophet» (Muslim);
+  - «[Abu 'Eisa said:]» (Tirmidhī);
+  - Qurʾān references such as «[2:125]» (Ibn Mājah).
+- **API requests in step 1:** 8 for book names (`--fetch-books`), and 2 more on 2026-12-02 by hand from this session (Bukhārī 9, Nasāʾī 3966), to see the live text. All were sent with the key, to api.sunnah.com only.
 
 ### 7. Settings
 
@@ -182,7 +213,7 @@ None new. The converter is a script. The `num:` rows and `numbersCitable` stay i
 
 | Step | What | Files |
 |---|---|---|
-| 1 | The converter, and the measurement against hadith-json (Design 1, 6). No app change. | `scripts/sunnah-dump-convert.mjs`, `scripts/measure-sunnah-dump.mjs` |
+| 1 | The converter, and the measurement against hadith-json and the API (Design 1, 6). No app change. | `scripts/sunnah-dump-convert.mjs`, `scripts/sunnah-dump-text.mjs` (its text functions, shared with the measurement), `scripts/measure-sunnah-dump.ts` (`npm run measure:sunnah-dump`) |
 | 2 | The reader and import accept a dump file; `numbering` and `sourceUpdatedAt` on the resource; the `num:` rows (Design 2, 3's index). | `retrieval/hadithJson.ts`, `retrieval/hadithJsonImport.ts`, `types/qul.ts` |
 | 3 | Cited numbers through `num:`; `numbersCitable(resource)` at the 28 sites; 135's mapping kept for position imports (Design 3). | enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, translationSteps.ts, hadithText.ts, modelWording.ts, HadithSheet.tsx |
 | 4 | Names, links, grades (Design 4). | hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, the card's note |
@@ -225,7 +256,11 @@ The tablet (**M**): import the converted files, open a Muslim and a Bukhārī �
 4. **Muslim's letters.** A citation of «Muslim 8» takes all of `8 a`–`8 e` as candidates and lets the text choose. It is shown and linked as sunnah.com does: «Ṣaḥīḥ Muslim 8a», `muslim:8a`. *Recommended: yes.*
 5. **sunnah.com's grade** on the card and the sheet, attributed, beside dorar's? *Recommended: yes. Riyāḍ and the Forty have none, and none is shown.*
 6. **Book names:** (a) the API once per collection, (b) the hadith-json files, or (c) "Book n"? *Recommended: (a), 9 requests, key read by the script only.*
-7. **Honorifics** rendered as the site renders them («(ﷺ)», «Messenger»), checked against hadith-json? *Recommended: yes. The raw tokens are what the dump holds, but not what sunnah.com shows.*
+7. **Honorifics** rendered as the site renders them («(ﷺ)», «Messenger»), checked against hadith-json? *Recommended: yes. The raw tokens are what the dump holds, but not what sunnah.com shows.* — **Reopened after step 1** (its results, under Design 6): the site has no rendering rule to copy. The choice is now between:
+   - `keep`: sunnah.com's text exactly as the dump has it, honorifics in its many spellings;
+   - `normalize`: every honorific token as «(ﷺ)», and «Allah's Apostle» as «Allah's Messenger (ﷺ)», an edit by this app, recorded in the file's metadata.
+
+   *Recommended: `normalize`.* It is closer to sunnah.com as it reads now (9 of 21 sampled identical, against 4), it reads consistently, and it changes no word but the honorific and the title «Apostle», which sunnah.com itself has been changing to «Messenger». The edit is recorded as the app's in the file's metadata (`honorifics: "normalize"`), so the source of the wording stays clear.
 8. **Old confirmations:** migrated by text at the re-import (Design 5), or dropped? *Recommended: migrated; unpaired ones dropped and counted.*
 9. **`matnSpan`** stored now, unused, so a later 116 change needs no re-import? *Recommended: yes.*
 10. **Aḥmad:** the dump has 1,359 where hadith-json has 1,374 (15 with no dump row). Replace anyway, or keep Aḥmad on hadith-json? *Recommended: keep on hadith-json until the 15 are looked at; it is not cited by number.*
@@ -241,7 +276,7 @@ The tablet (**M**): import the converted files, open a Muslim and a Bukhārī �
 4. «Muslim 8» takes 8 a–e as candidates; shown and linked as «Ṣaḥīḥ Muslim 8a», `muslim:8a`.
 5. sunnah.com's grade is shown on the card and the sheet, attributed, beside dorar's.
 6. Book names from the API, once per collection, by the converter only.
-7. Honorifics rendered as the site renders them, checked against hadith-json.
+7. Honorifics rendered as the site renders them, checked against hadith-json. **Reopened 2026-12-02 by step 1's results; new answer pending** (`keep` or `normalize`).
 8. Old confirmations migrated by text at the re-import; unpaired ones dropped and counted.
 9. `matnSpan` stored now, unused.
 10. Aḥmad stays on hadith-json until its 15 unmatched entries are looked at.

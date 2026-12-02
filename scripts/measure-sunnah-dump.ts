@@ -7,18 +7,26 @@
 // Settings would accept. Then, per collection:
 //   - Riyāḍ and the Forty: is every row's position its sunnah.com number, as
 //     their citable numbers require?
-//   - the others: how often the reader's order goes back in sunnah.com's
-//     numbers (the converter writes number order; a book listed out of order
-//     would break it);
-//   - leftover markup: «[» or «]» in the Arabic, «<» or «&…;» in the English;
+//   - the others: how often the reader's order steps back in sunnah.com's
+//     numbers (adjacent pairs only; the converter writes number order);
+//   - leftover markup: sunnah.com's own tags, HTML or entities in the Arabic
+//     (plain square brackets are the editors' text and are not counted),
+//     HTML or entities in the English;
+//   - leftover honorific tokens, double «(ﷺ)» and «Allah's Apostle», with
+//     the converter's own pattern (scripts/sunnah-dump-text.mjs), so the
+//     file's --honorifics mode can be checked;
+//   - how many entries carry a narrator line, and how many have no English;
 //   - the English against hadith-json's, every entry paired by text (the
 //     four-word vote of the Part 1 report): identical, identical but for
 //     spacing and quotation marks, or different, with the differences grouped
 //     by the first word pair where they part. For information: hadith-json is
 //     an older scrape with edits of its own, so a difference here is not an
 //     error of the converter;
-//   - with --api, the English against sunnah.com's own rendering, the API
-//     answers saved on the PC: the measure the honorific rule is held to;
+//   - with --api, the English against the API answers saved on the PC
+//     (single ḥadīth and book pages, so lettered numbers too), word by word:
+//     every stretch where they differ is listed. The API returns sunnah.com's
+//     rows as edited since the dump, so this shows what changed, not a
+//     rendering rule;
 //   - the narrator line split as hadith-json splits it;
 //   - grades and marked matn.
 //
@@ -30,6 +38,8 @@ import { join } from 'node:path';
 import { letterFold } from '../src/lib/arabic';
 import { composeEnglish, readHadithJson } from '../src/retrieval/hadithJson';
 import type { HadithJsonEntry } from '../src/types';
+// @ts-expect-error -- a plain .mjs module with no type declarations; only a RegExp is read.
+import { HONORIFIC_TOKEN } from './sunnah-dump-text.mjs';
 
 const argv = process.argv.slice(2);
 const apiAt = argv.indexOf('--api');
@@ -107,6 +117,16 @@ for (const name of readdirSync(convertedDir).filter((file) => file.endsWith('.js
   const badSpans = extras.filter((extra, i) => (extra.matnSpan ?? []).some(([s, e]) => s < 0 || e > entries[i].arabic.length || s >= e)).length;
   const graded = extras.filter((extra) => extra.grade).length;
   say(`- Markup left: Arabic ${arabicTags}, English ${englishTags}. Marked matn: ${spans.length} (${badSpans} out of range). Graded: ${graded}.`);
+  const tokenPattern = new RegExp((HONORIFIC_TOKEN as RegExp).source, 'gi');
+  const count = (pattern: RegExp) => entries.reduce((sum, entry) => sum + (composeEnglish(entry).match(pattern)?.length ?? 0), 0);
+  const tokens = count(tokenPattern);
+  const doubles = count(/\(ﷺ\)\W{0,3}\(ﷺ\)/g);
+  const apostle = count(/\bAllah's Apostle\b/gi);
+  const rendered = count(/\(ﷺ\)/g);
+  say(`- Honorifics (file written with --honorifics ${raw.metadata?.honorifics ?? '(not recorded)'}): tokens ${tokens}, «Allah's Apostle» ${apostle}, «(ﷺ)» ${rendered}, double «(ﷺ)» ${doubles}.`);
+  const narrators = entries.filter((entry) => entry.narrator.trim() !== '').length;
+  const noEnglish = entries.filter((entry) => composeEnglish(entry) === '').length;
+  say(`- Narrator line separate: ${narrators} of ${entries.length}. No English: ${noEnglish}.`);
 
   // Against hadith-json.
   let hjEntries: HadithJsonEntry[] | null = null;
@@ -158,29 +178,63 @@ for (const name of readdirSync(convertedDir).filter((file) => file.endsWith('.js
   say();
 }
 
-// Against sunnah.com's own rendering: the API's answers saved on the PC
-// (`<slug>-<number>.json`), the converted English for the same number.
+// Against the API answers saved on the PC: single ḥadīth (`<slug>-<n>.json`)
+// and book pages (`<slug>_book<b>_page<p>.json`, whose rows carry lettered
+// numbers). Every stretch where the words differ is listed (a word-level
+// longest common subsequence), so "differs only by «(ﷺ)»" is shown, not
+// assumed.
+function wordDiff(a: string[], b: string[]): { api: string; ours: string }[] {
+  const n = a.length, m = b.length;
+  const table: Uint16Array[] = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+  }
+  const hunks: { api: string; ours: string }[] = [];
+  let i = 0, j = 0, apiRun: string[] = [], ourRun: string[] = [];
+  const flush = () => {
+    if (apiRun.length || ourRun.length) hunks.push({ api: apiRun.join(' '), ours: ourRun.join(' ') });
+    apiRun = []; ourRun = [];
+  };
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) { flush(); i++; j++; }
+    else if (j < m && (i === n || table[i][j + 1] >= table[i + 1][j])) ourRun.push(b[j++]);
+    else apiRun.push(a[i++]);
+  }
+  flush();
+  return hunks;
+}
+
 if (apiDir) {
-  say('## Against the API (sunnah.com\'s live rendering)');
+  say('## Against the API (sunnah.com\'s rows as they are now)');
   const strip = (html: string) => html.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')
     .replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
-  for (const name of readdirSync(apiDir).filter((file) => /^[a-z0-9]+-\d+\.json$/.test(file)).sort()) {
-    const [slug, number] = name.replace('.json', '').split('-');
-    let api: { hadith?: { lang: string; body: string }[] };
-    try { api = JSON.parse(readFileSync(join(apiDir, name), 'utf8')); } catch { continue; }
-    const english = api.hadith?.find((entry) => entry.lang === 'en');
-    if (!english) continue;
-    let rows: { sunnahNumber?: string; english: { narrator: string; text: string } }[];
-    try { rows = JSON.parse(readFileSync(join(convertedDir, `${slug}.json`), 'utf8')).hadiths; } catch { continue; }
-    const row = rows.find((candidate) => candidate.sunnahNumber === number);
-    if (!row) { say(`- ${slug} ${number}: not in the converted file.`); continue; }
-    const theirs = tidy(strip(english.body)), ours = tidy(composeEnglish(row.english));
-    if (theirs === ours) { say(`- ${slug} ${number}: identical.`); continue; }
-    const wa = theirs.split(' '), wb = ours.split(' ');
-    let k = 0;
-    while (k < wa.length && k < wb.length && wa[k] === wb[k]) k++;
-    say(`- ${slug} ${number}: differs at word ${k + 1} of ${wa.length}: API «…${wa.slice(Math.max(0, k - 2), k + 3).join(' ')}…» / converted «…${wb.slice(Math.max(0, k - 2), k + 3).join(' ')}…»`);
+  type ApiHadith = { collection?: string; hadithNumber?: string; hadith?: { lang: string; body: string }[] };
+  const answers: { slug: string; number: string; english: string; from: string }[] = [];
+  const skipped: string[] = [];
+  for (const name of readdirSync(apiDir).filter((file) => file.endsWith('.json')).sort()) {
+    let body: ApiHadith & { data?: ApiHadith[] };
+    try { body = JSON.parse(readFileSync(join(apiDir, name), 'utf8')); } catch { skipped.push(`${name} (not JSON)`); continue; }
+    const items = body.data ?? (body.hadith ? [body] : []);
+    if (!items.length) { skipped.push(`${name} (no ḥadīth: an error or a listing)`); continue; }
+    for (const item of items) {
+      const english = item.hadith?.find((entry) => entry.lang === 'en');
+      if (!english || !item.collection || !item.hadithNumber) continue;
+      answers.push({ slug: item.collection === 'forty' ? 'nawawi40' : item.collection, number: String(item.hadithNumber).trim(), english: strip(english.body), from: name });
+    }
   }
+  let identical = 0;
+  for (const answer of answers) {
+    let rows: { sunnahNumber?: string; english: { narrator: string; text: string } }[];
+    try { rows = JSON.parse(readFileSync(join(convertedDir, `${answer.slug}.json`), 'utf8')).hadiths; } catch { continue; }
+    const row = rows.find((candidate) => candidate.sunnahNumber === answer.number);
+    if (!row) { say(`- ${answer.slug} ${answer.number}: not in the converted file.`); continue; }
+    const theirs = tidy(answer.english).split(' '), ours = tidy(composeEnglish(row.english)).split(' ');
+    const hunks = wordDiff(theirs, ours);
+    if (!hunks.length) { identical++; say(`- ${answer.slug} ${answer.number}: identical.`); continue; }
+    say(`- ${answer.slug} ${answer.number}: ${hunks.length} difference${hunks.length === 1 ? '' : 's'}: ` +
+      hunks.slice(0, 6).map((h) => `API «${h.api || '–'}» / converted «${h.ours || '–'}»`).join('; ') + (hunks.length > 6 ? '; …' : ''));
+  }
+  say(`- ${identical} of ${answers.length} identical.${skipped.length ? ` Skipped: ${skipped.join(', ')}.` : ''}`);
   say();
 }
 writeFileSync(reportPath, lines.join('\n') + '\n');
