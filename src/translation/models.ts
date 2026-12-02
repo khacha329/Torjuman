@@ -191,6 +191,31 @@ export function outputConfigFor(model: string): { effort: Effort } | undefined {
   return effort ? { effort } : undefined;
 }
 
+// ------------------------------------------------------- Call parameters
+//
+// The call parameters that were still written inline at their call sites
+// (FOUND_ISSUES 4 and the last paragraph of 11), moved here with their values
+// unchanged so every request is the request it was (check Q's record, not
+// re-recorded). They carried no comment of their own where they were.
+
+/** QUL compile's output limit, the same on both branches (qul/compile.ts: Claude's `max_tokens`, Gemini's `maxOutputTokens`). */
+export const COMPILE_MAX_TOKENS = 4000;
+
+/** The translation's research pass (dig deeper, providers/AnthropicProvider.ts): `max_tokens` of each turn. */
+export const RESEARCH_MAX_TOKENS = 8000;
+
+/** The most turns the research pass takes when Claude pauses (`pause_turn`) between searches. */
+export const MAX_RESEARCH_TURNS = 4;
+
+/** The web-search tool's `max_uses` (anthropic.ts WEB_SEARCH_TOOL): at most five searches per request. */
+export const WEB_SEARCH_MAX_USES = 5;
+
+/**
+ * How many times a Gemini translation retries a 429 (providers/GeminiProvider.ts):
+ * four requests at most, waiting 2 s, 4 s and 8 s, or what the API asked for.
+ */
+export const GEMINI_MAX_RETRIES = 3;
+
 // ------------------------------------------------------------------- Gemini
 
 // The four Gemini models the API's model page lists as stable for text

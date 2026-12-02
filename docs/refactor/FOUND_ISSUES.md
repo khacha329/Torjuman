@@ -45,7 +45,7 @@ deliberate (public repository), but it means every restructure step that moves
 a module `scripts/verify-parsers.ts` imports is verified by reading until the
 owner runs it. Not a bug; recorded so the gap stays visible.
 
-## 4. Provider and model knowledge outside its home (2026-11-15, measured)
+## 4. Provider and model knowledge outside its home (2026-11-15, measured; fixed in fix batch 4, 2026-12-02)
 
 Found by the Phase 0 review.
 
@@ -75,6 +75,27 @@ table or module constants (3l, 3m, 3q); the registry's and
 `TranslationProvider.ts`'s comments were corrected in 3r. What still names a
 provider, and why, is the plan's Design §5. The call parameters still inline
 are in entry 11's last paragraph.
+
+**Fixed (fix batch 4, 2026-12-02)**, the call parameters' part (the names of
+providers outside the registry stay as Design §5 lists them, on purpose).
+Reproduced by searching the call sites (`translation/`, `qul/`) for literal
+`max_tokens`, `maxOutputTokens`, `max_uses` and retry counts: the five that
+entry 11 lists were still there, and research's 8000 at one site only, since
+Explain's research pass went with the Sources split. They are now named
+constants in `models.ts`, a section "Call parameters": `COMPILE_MAX_TOKENS`
+(4000, both of compile's branches), `RESEARCH_MAX_TOKENS` (8000),
+`MAX_RESEARCH_TURNS` (4, moved from AnthropicProvider), `WEB_SEARCH_MAX_USES`
+(5, read by `WEB_SEARCH_TOOL`) and `GEMINI_MAX_RETRIES` (3, GeminiProvider's
+`MAX_RETRIES`). None had a comment where it was, so none was moved; each
+has a line saying what it is. Values unchanged: check Q passed against its
+record without re-recording, so every request is byte for byte the same,
+and no call costs more or less. Found by the same search and still inline,
+none of them on either entry's list: GeminiProvider's `SERVER_RETRIES` (2),
+`MAX_RETRY_AFTER_SECONDS` (60) and `MAX_LIST_PAGES` (5), the Claude key
+check's `max_tokens: 1`, Sources' `SUGGEST_MAX_OUTPUT_TOKENS` (2,000,
+`translation/sources.ts`) and the verified excerpt's `maxRetries: 0` and
+`EXCERPT_TIMEOUT_MS` (`translation/hadithExcerpt.ts`); each is a named
+constant or a commented literal at its call site.
 
 ## 5. A detached and miscounted comment about the API keys (2026-11-15, measured)
 
@@ -207,9 +228,9 @@ Found while planning Phase 2, real duplicates but deferred:
 
 Not duplicates: the nine red error boxes, which all differ.
 
-## 11. Error handling differs between the Claude call sites (2026-11-16, measured)
+## 11. Error handling differs between the Claude call sites (2026-11-16, measured; its last paragraph fixed in fix batch 4, 2026-12-02)
 
-**Fixed in lane B** (commits starting "11." on `claude/lane-b-translation`; DECISIONS, "Delegated to lane B"), except the closing paragraph on inline call parameters, which is still open.
+**Fixed in lane B** (commits starting "11." on `claude/lane-b-translation`; DECISIONS, "Delegated to lane B"), except the closing paragraph on inline call parameters, fixed in fix batch 4 (2026-12-02).
 
 Found by the Phase 3 plan survey. Left as is (owner's answer to Phase 3 Q4:
 unifying them is a behaviour change for its own PR):
@@ -229,6 +250,11 @@ unifying them is a behaviour change for its own PR):
 More inline call parameters for FOUND_ISSUES 4's list, left where they are:
 compile's `max_tokens` 4000 (both branches), research 8000 (both sites), the
 research turn limit, the web-search `max_uses`, Gemini's `MAX_RETRIES`.
+**Moved in fix batch 4 (2026-12-02)** to `translation/models.ts`, values
+unchanged: `COMPILE_MAX_TOKENS`, `RESEARCH_MAX_TOKENS` (one site by then:
+Explain's research pass went with the Sources split), `MAX_RESEARCH_TURNS`,
+`WEB_SEARCH_MAX_USES` and `GEMINI_MAX_RETRIES`; check Q unchanged. What is
+still inline is listed in entry 4's fix.
 
 ## 12. A network failure passes the Claude key check (2026-11-16, measured)
 

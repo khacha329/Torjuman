@@ -10,6 +10,7 @@ import type { TranslatedSegment, TranslationErrorKind, TranslationUsage } from '
 import {
   GEMINI_BASE,
   GEMINI_DEFAULT_MODEL,
+  GEMINI_MAX_RETRIES,
   GEMINI_MODELS,
   MAX_TOKENS_CEILING,
   maxTokensFor,
@@ -50,8 +51,6 @@ import {
 //     more reliable of the two mechanisms, and the JSON discipline on the
 //     Anthropic side comes from the prompt only because that path also has to
 //     survive the web-search tool being switched on.
-
-const MAX_RETRIES = 3;
 
 /** The longest `retry-after` a 429 retry waits for (the owner's 60 s, DECISIONS, lane B2). */
 const MAX_RETRY_AFTER_SECONDS = 60;
@@ -374,7 +373,7 @@ export class GeminiProvider implements TranslationProvider {
       cacheWriteTokens: 0,
     };
 
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= GEMINI_MAX_RETRIES; attempt++) {
       const body = {
         systemInstruction: {
           // The schema below enforces the shape, so the prose instruction to
@@ -435,7 +434,7 @@ export class GeminiProvider implements TranslationProvider {
             { retryAfterSeconds: retryAfter },
           );
         }
-        if (attempt < MAX_RETRIES) {
+        if (attempt < GEMINI_MAX_RETRIES) {
           // Exponential backoff: 2s, 4s, 8s — or whatever the API asked for.
           const waitMs = retryAfter !== null ? retryAfter * 1000 : 2000 * 2 ** attempt;
           await delay(waitMs);

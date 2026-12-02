@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { TranslationUsage } from '../types';
 import { TranslationError } from './TranslationProvider';
+import { WEB_SEARCH_MAX_USES } from './models';
 import { retryAfterMsSeconds, retryAfterSeconds } from './retryAfter';
 
 // What every Claude call in the app shares, so the SDK is used the same way
@@ -56,7 +57,7 @@ export function anthropicClient(apiKey: string, onResponse?: () => void): Anthro
 export const WEB_SEARCH_TOOL = {
   type: 'web_search_20260209' as const,
   name: 'web_search' as const,
-  max_uses: 5,
+  max_uses: WEB_SEARCH_MAX_USES,
 };
 
 /**

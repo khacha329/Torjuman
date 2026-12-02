@@ -12,9 +12,11 @@ import {
   ANTHROPIC_DEFAULT_MODEL,
   ANTHROPIC_KEY_CHECK_MODEL,
   ANTHROPIC_MODELS,
+  MAX_RESEARCH_TURNS,
   outputCeilingFor,
   outputConfigFor,
   costOf,
+  RESEARCH_MAX_TOKENS,
   SUPERSEDED_ANTHROPIC_MODELS,
   translateMaxTokens,
 } from '../models';
@@ -40,8 +42,6 @@ import {
 //
 // Output shape is enforced by a strict tool rather than requested in prose —
 // see schema.ts for why, and for why the tool is not forced.
-
-const MAX_RESEARCH_TURNS = 4;
 
 export class AnthropicProvider implements TranslationProvider {
   readonly id = 'anthropic' as const;
@@ -156,7 +156,7 @@ export class AnthropicProvider implements TranslationProvider {
     for (let turn = 0; turn < MAX_RESEARCH_TURNS; turn++) {
       const stream = client.messages.stream({
         model: request.model,
-        max_tokens: 8000,
+        max_tokens: RESEARCH_MAX_TOKENS,
         system: [
           {
             type: 'text',

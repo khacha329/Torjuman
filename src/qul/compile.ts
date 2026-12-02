@@ -2,6 +2,7 @@ import { sha256 } from '../lib/hash';
 import { TranslationError } from '../translation/TranslationProvider';
 import { toTranslationError, anthropicClient, textOf } from '../translation/anthropic';
 import { geminiHttpError, geminiModelUrl, postGemini, readRetryAfter } from '../translation/gemini';
+import { COMPILE_MAX_TOKENS } from '../translation/models';
 import type { CloudProviderId, TranslationUsage } from '../types';
 
 // The compiled view — the one part of the QUL feature that generates.
@@ -162,7 +163,7 @@ async function compileWithAnthropic(
   try {
     const message = await client.messages.create({
       model,
-      max_tokens: 4000,
+      max_tokens: COMPILE_MAX_TOKENS,
       system: SYSTEM,
       // No tools at all, web search included: the fence in the header is only
       // real if the model has no way to reach past the prompt.
@@ -196,7 +197,7 @@ async function compileWithGemini(
     response = await postGemini(geminiModelUrl(model, 'generateContent'), apiKey, {
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: 4000 },
+      generationConfig: { maxOutputTokens: COMPILE_MAX_TOKENS },
     });
   } catch {
     throw new TranslationError('network', 'Could not reach the Gemini API.');
