@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **48** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **46** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -17,7 +17,8 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Open found issues | Maintenance | — | 48 open; notable 147, 149–152, 156, 160, 161 |
+| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found) | Verse detection, Ḥadīth | `claude/fix-batch-3` | Waiting on the owner's word before merge: two detection cases worse than the base at the tint's level ([DECISIONS](refactor/DECISIONS.md), "Fix batch 3", 140, short edge words) |
+| Open found issues | Maintenance | — | 46 open; notable 147, 149–152, 156, 161, 162–171 (new from fix batch 3's reviews) |
 
 ## Merged, next release
 
@@ -40,6 +41,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Shamela's official API | Email to mail@shamela.ws (not sent) | Send it |
 | sunnah.com dump session | `claude/sunnah-dump-import`, local only | Resume or push it |
 | 130's trade; parked-card tap; 81 queue | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 2" | Six four-word runs lost for 130? Tap on the parked Gemini card? Queue imports instead of waiting? |
+| Fix batch 3 | [DECISIONS](refactor/DECISIONS.md): "Fix batch 3 (scripture and detection)" | 152: report shamela.ws's empty pages, or fill from turath? 140: accept the short-edge-word cases, merge? floor as before? 145: short words join? 116: measure every route the same way? 128: the whole ḥadīth's Arabic from the collection? |
 | Older ḥadīth decisions | [DECISIONS](refactor/DECISIONS.md): "Answered for the reproduction harness" (2026-11-28/29), "Decided for 125", "Decided for 138"; [FOUND_ISSUES 127](refactor/FOUND_ISSUES.md) | 116's part matn; 118's flags; 123's 0.70 line; 138's label wording; "three middle words" (verse fragments) |
 | APK dependencies | Planned rows below | OK Capacitor and its plugins |
 
