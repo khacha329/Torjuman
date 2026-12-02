@@ -5466,3 +5466,14 @@ Explain" (`public/catalog.json`, written by `scripts/build-catalog.ts`). It is
 a published file the app also fetches from GitHub, and the group name is the
 key entries are grouped by, so renaming it was left to the owner rather than
 made in passing. Left unfixed.
+
+## 159. A Sources card's requests are not in the session request line (2026-12-02, by reading)
+
+From the review of the Sources split. Lecture mode's quick translations and
+vowelling count their requests in the translator's session line
+(`translator.countRequest`, DECISIONS "Decided for Lecture mode", D11). A
+Sources card's Suggest terms and Translate (Gemini) and its paid Explain
+(Claude) do not. The old Explain did not either, so this is not new, but with
+D11 in place the line is now inconsistent: it undercounts a session that used
+Sources. Left unfixed: a fix passes `countRequest` into `useSources` and counts
+each of the three where it sends.
