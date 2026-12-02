@@ -98,6 +98,7 @@ library sources", "Explain with turath") were settled by
 | APK step 2: signed APK on each tag, update check | Import & platform | — | After step 1 |
 | APK step 3: background downloads (foreground service) | Import & platform | — | After step 2 |
 | Docs lane (found issues 4, 17, 56, 82) | Maintenance | — | Never started |
+| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reader | `claude/selection-plan` (plan only) | Owner approves `docs/plans/selection.md` and answers Q1–Q19 |
 
 ## Ideas
 
