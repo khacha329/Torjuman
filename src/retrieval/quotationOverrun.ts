@@ -54,10 +54,13 @@ const QUOTED_TAIL_STARTS = [
 ];
 
 /**
- * Takhrīj verbs with whatever pronoun the book writes on them: «رواه»,
- * «رواها», «رواهما», «أخرجه», «أخرجاه», «أخرجهما». `stripApparatus` used to
- * clear these before the tail was read (until FOUND_ISSUES 93), with «ف» as
- * well as «و» before them; the starts above name only the commonest form.
+ * A word that opens with «روا» or «أخرج»: the takhrīj verbs with whatever the
+ * book writes on them, «رواه», «رواها», «رواهما», «أخرجه», «أخرجاه»,
+ * «أخرجهما». `stripApparatus` cleared «فرواه», «رواهما» and «أخرجهما» before
+ * the tail was read (until FOUND_ISSUES 93); «أخرجاه» it never did, and is
+ * accepted here for the first time. Any letters may follow, so «رواية»,
+ * «رواة» or «فاخرج» are accepted too: accepting only suppresses the note, a
+ * miss, never a false alarm.
  */
 const TAKHRIJ_VERB = /^(?:روا|اخرج)[ا-ي]*(?: |$)/;
 
@@ -95,8 +98,8 @@ export function hadithQuotationOverrun(arabic: string): string | null {
   // is accepted, so the overrun was missed; and it stripped «متفق عليه من
   // حديث أبي هريرة …، وقال النووي: …» through the colon, so a takhrīj was
   // reported as commentary (FOUND_ISSUES 93). `isQuotedTail` accepts a tail
-  // that opens with a takhrīj (with «و» or «ف», and any pronoun on its verb,
-  // `TAKHRIJ_VERB`) or a closing formula.
+  // that opens with a takhrīj verb (after «و» or «ف», `TAKHRIJ_VERB`) or with
+  // one of the starts above (after «و»).
   const folded = letterFold(rest);
   if (folded === '' || isQuotedTail(folded)) return null;
   const words = rest

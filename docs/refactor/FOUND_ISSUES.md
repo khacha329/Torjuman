@@ -2019,11 +2019,15 @@ commentary. `hadithQuotationOverrun` now folds the tail as printed, without
 `stripApparatus`; `isQuotedTail` accepts a tail that opens with a takhrīj
 or a closing formula, so every tail V's list accepted before is still
 accepted. The review of the fix found takhrīj forms the strip used to clear
-and `isQuotedTail` did not know («فرواه», «رواهما», «أخرجاه», «أخرجهما»);
-it now accepts «ف» as well as «و» before a tail, and «رواه» and «أخرجه» with
-any pronoun (`TAKHRIJ_VERB`), and V pins the four. A takhrīj followed by commentary is still accepted whole (a
-miss, never a false alarm, as before). V 1615/1615 (the two new checks fail
-before), H 387/387.
+and `isQuotedTail` did not know («فرواه», «رواهما», «أخرجهما»): it now
+accepts, after «و» or «ف», any word that opens with «روا» or «أخرج»
+(`TAKHRIJ_VERB`), which also takes «أخرجاه» (never cleared before) and words
+such as «رواية» or «فاخرج», a miss at worst. A first version stripped «ف»
+from every tail and so reported «في رواية …»; «ف» is now stripped only
+before such a verb. «فمتفق عليه», which the strip also cleared, is still
+reported (rare). V pins all five forms. A takhrīj followed by commentary is
+still accepted whole (a miss, never a false alarm, as before). V 1621/1621,
+H 387/387 at the review fix.
 
 ## 94. A stored matn entity short of its block, with a cached ḥadīth, shows the tail twice (2026-11-26, by reading)
 
