@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)) · Open found issues: **48** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47)) · Open found issues: **48** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -16,11 +16,11 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–3 done, step 4 next: names, links and grades; every printed number on `sunnahNumber` before step 5 lifts the six-collection refusal (`docs/plans/sunnah-dump-import.md` on the branch); last commit 2 Dec 18:33 |
-| Faster Shamela import: overlap, batched writes, rate limiter, back-off, screen wake lock; 142, 143 | Import & platform | `claude/faster-import` (local, nothing committed) | Uncommitted in its worktree (crawler, importer, storage, new `rateLimiter.ts`, `wakeLock.ts`); 3 in flight, 4 pages/s; last touched 2 Dec 18:33 |
-| Fix batch 3 (scripture and detection) | Maintenance | `claude/fix-batch-3` (local, not pushed) | 152's cause found: shamela.ws serves 9260's pages 2442–2444 empty; options for the owner in DECISIONS on the branch; more uncommitted work; last commit 2 Dec 18:35 |
-| Fix batch 4 (reader popovers) | Reader | `claude/fix-batch-4` (local, not pushed) | 83 and 84 committed; more uncommitted work; last commit 2 Dec 18:36 |
-| Open found issues | Maintenance | — | 48 open; notable 147, 149–152, 156, 160, 161; 83, 84 fixed on `claude/fix-batch-4`, 142, 143 on `claude/faster-import` (not merged) |
+| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–3 done and reviewed, step 4 next: names, links and grades; every printed number on `sunnahNumber` before step 5 lifts the six-collection refusal (`docs/plans/sunnah-dump-import.md` on the branch); uncommitted work in its worktree; last commit 2 Dec 18:48 |
+| Faster Shamela import: overlap, batched writes, rate limiter, back-off, screen wake lock; 142, 143 | Import & platform | `claude/faster-import` (local, nothing committed) | Uncommitted in its worktree (crawler, importer, storage, new `rateLimiter.ts`, `wakeLock.ts`); 3 in flight, 4 pages/s; last touched 2 Dec 18:42 |
+| Fix batch 3 (scripture and detection) | Maintenance | `claude/fix-batch-3` (local, not pushed) | 126, 140, 145 fixed; 152's cause found (shamela.ws serves 9260's pages 2442–2444 empty), options for the owner in DECISIONS on the branch; more uncommitted work; last commit 2 Dec 19:02 |
+| Fix batch 4: reader, Settings and backup wording, docs, harness, request counts | Maintenance | `claude/fix-batch-4`, with `claude/fix-batch-4-harness` and `claude/fix-batch-4-llm` (local, not pushed) | Fixed: 17, 56, 82–85, 103, 106, 134, 141, 144, 158, 161, 156's restore half; 88, 131, 153, 154 on `-harness`; 100, 101 on `-llm` (both with uncommitted work); three questions in DECISIONS on the branches; last commit 2 Dec 19:04 |
+| Open found issues | Maintenance | — | 48 open; notable 147, 149–152, 156, 160; 23 fixed on the fix-batch-3 and fix-batch-4 branches (156 only in half), 142, 143 on `claude/faster-import` (none merged) |
 
 ## Merged, next release
 
@@ -28,18 +28,20 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | --- | --- | --- | --- |
 | "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34 |
 | Vowelling on cards, kept by Keep as card; Show vowelling switch | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34; no DB change (still 14) |
-| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
+| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
 
 ## Waiting on the owner
 
 | Decision | Where it is written | What is asked |
 | --- | --- | --- |
-| Release v0.6.34 | `main` at `57034c2` | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98), then tag |
+| Release v0.6.34 | `main` at `472f79e` | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98), then tag |
 | Reading mode and vowelling choices | [DECISIONS](refactor/DECISIONS.md): "Decided for Lecture mode…" and "Decided for Reading mode and vowelling on cards…" | Object or accept; e.g. refuse the dagger alif? the book's own letters vowelled from the muṣḥaf? Vowels behind Experimental alone? |
 | Sources and Explain split | [DECISIONS](refactor/DECISIONS.md): "Sources and Explain, split" | Confirm the choices as built |
 | Explain's sources: rate-limit readings, turath's own books | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 4; "Explain with turath" | Retry rule right? Filter turath books with no Shamela page? |
 | Footnotes on import | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 11 | The crawl drops footnotes; keep them? |
-| 152: three pages shamela.ws serves empty | DECISIONS on `claude/fix-batch-3` (not on main): "Fix batch 3", 152 | Fill empty pages from turath.io (recommended), only report them, or leave them? |
+| 152: three pages shamela.ws serves empty | DECISIONS on `claude/fix-batch-3` (not on main): "Fix batch 3", 152 | Report it to Shamela and wait (recommended; a "Fetch this page again" action optional), fill empty pages from turath.io (changes the turath terms), or leave it? |
+| 156: a deleted book's reading mode | DECISIONS on `claude/fix-batch-4` (not on main): "Questions from fix batch 4" | Keep the entry, as the book's place is kept (recommended), or forget it on delete? |
+| 100's wording; 101's fallback | DECISIONS on `claude/fix-batch-4-llm` (not on main): "Questions from fix batch 4" | Session line says "N requests" (recommended) or keep "translations"? Should Gemini's unpaid raw text stop the fallback (recommended: no)? |
 | Shamela's official API | Email to mail@shamela.ws (not sent) | Send it |
 | 130's trade; parked-card tap; 81 queue | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 2" | Six four-word runs lost for 130? Tap on the parked Gemini card? Queue imports instead of waiting? |
 | Older ḥadīth decisions | [DECISIONS](refactor/DECISIONS.md): "Answered for the reproduction harness" (2026-11-28/29), "Decided for 125", "Decided for 138"; [FOUND_ISSUES 127](refactor/FOUND_ISSUES.md) | 116's part matn; 118's flags; 123's 0.70 line; 138's label wording; "three middle words" (verse fragments) |
@@ -93,7 +95,7 @@ library sources", "Explain with turath") were settled by
 | APK step 1: Capacitor wrapper + native networking | Import & platform | — | Needs the OK on dependencies |
 | APK step 2: signed APK on each tag, update check | Import & platform | — | After step 1 |
 | APK step 3: background downloads (foreground service) | Import & platform | — | After step 2 |
-| Docs lane (found issues 4, 17, 56, 82) | Maintenance | — | Never started |
+| Docs lane (found issues 4, 17, 56, 82) | Maintenance | — | 17, 56, 82 fixed on `claude/fix-batch-4` (not merged); 4 left |
 
 ## Ideas
 
