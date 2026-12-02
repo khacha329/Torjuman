@@ -1389,3 +1389,23 @@ can be reversed in its own change. D-numbers are the plan's.
   through the real reader (only the prose sent, the verse from the muṣḥaf,
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
+
+## Questions from fix batch 4, 2026-12-02
+
+- **156, second half: a deleted book's reading mode.** The restore half of
+  156 is fixed (a whole-tablet restore replaces this tablet's reading modes
+  with the sender's). The other half, that deleting a book leaves its
+  `shamela-reader.reading-mode.<bookId>` entry so the book imported again
+  under the same id opens in Reading mode, is left for you, because the
+  Library already does the opposite on purpose for the book's place:
+  `BookPlacement` outlives `deleteBook` so that a book deleted and imported
+  afresh comes back pinned, in its folder and in its place (types/library.ts,
+  check L's "deleted and imported again keeping its place").
+  - (a) **Keep it, as the placement is kept** (recommended). Deleting and
+    importing a book again is how a book is refreshed; it then opens as it
+    was read. The entry is a few bytes. Nothing to build; FOUND_ISSUES 156
+    is closed as decided.
+  - (b) Forget it on delete. Both delete sites (LibraryScreen, Reference
+    works) remove the entry, so a book imported again opens in Study, like
+    any new book. Small: a helper beside `READING_MODE_PREFIX` in
+    lib/localKeys.ts, called at the two sites, and a check in V.

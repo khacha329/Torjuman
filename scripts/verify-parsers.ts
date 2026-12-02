@@ -5722,6 +5722,7 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
       keys: () => [...items.keys()],
       get: (key: string) => items.get(key) ?? null,
       set: (key: string, value: string) => void items.set(key, value),
+      remove: (key: string) => void items.delete(key),
       items,
     };
   }
@@ -5745,6 +5746,7 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
     'shamela-reader.onboarded': '1',
     'shamela-reader.catalogOffered': '1',
     'shamela-reader.anthropic-api-key': 'sk-ant-test',
+    'shamela-reader.reading-mode.book-1': 'reading',
     'someone-else.flag': 'x',
   });
 
@@ -5772,7 +5774,12 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
   expect('  and measures the unpacked size', summary.uncompressedBytes > withKeys.size, '');
 
   // Pass 2 replaces the tablet with an exact copy.
-  const targetLocal = makeLocal({ 'shamela-reader.gemini-api-key': 'only-here' });
+  // A book in Reading mode on this tablet that the sender had in Study,
+  // where Study is the entry's absence (FOUND_ISSUES 156).
+  const targetLocal = makeLocal({
+    'shamela-reader.gemini-api-key': 'only-here',
+    'shamela-reader.reading-mode.old-book': 'reading',
+  });
   await restoreDevice(withKeys, target.storage, { local: targetLocal });
   expect(
     'the receiving tablet becomes an exact copy',
@@ -5785,6 +5792,8 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
   check('  the API key comes across when asked for', targetLocal.items.get('shamela-reader.anthropic-api-key'), 'sk-ant-test');
   check('  a key only on this tablet is kept', targetLocal.items.get('shamela-reader.gemini-api-key'), 'only-here');
   check('  another app’s storage is not copied', targetLocal.items.has('someone-else.flag'), false);
+  check('  a book the sender read in Reading mode comes across in it', targetLocal.items.get('shamela-reader.reading-mode.book-1'), 'reading');
+  check('  a book in Reading mode only on this tablet goes back to Study', targetLocal.items.has('shamela-reader.reading-mode.old-book'), false);
 
   const keyless = makeLocal({});
   const fresh = makeDevice(11, { books: [], pages: [], blocks: [], qulEntries: [], narratorProfiles: [], glossary: [], cards: [] });

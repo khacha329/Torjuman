@@ -5514,7 +5514,7 @@ not money, so nothing is mis-priced; the request count is low by two. Lecture
 mode's machine vowelling, written after this was seen, counts the usage of a
 stopped reply. Left unfixed: the card path's change.
 
-## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading)
+## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading; restore half fixed in fix batch 4, 2026-12-02, delete half for the owner)
 
 Found by the review of lecture mode's step 4. The reading mode is kept per
 book in localStorage as `shamela-reader.reading-mode.<bookId>` = `lecture`,
@@ -5527,6 +5527,22 @@ localStorage entry: a book imported again under the same id opens in Lecture.
 Harmless (the switch is one tap away, nothing is translated without a tap).
 Left unfixed: a fix writes `study` explicitly, or clears the reading-mode
 entries in the restore and in `deleteBook`.
+
+**The restore half fixed (fix batch 4, 2026-12-02).** Reproduced first in
+check V's whole-tablet scenario: the receiving tablet given
+`shamela-reader.reading-mode.old-book` = `reading`, which the sender's file
+does not carry, kept it after the restore (1 of 1,602 checks failed).
+Writing `study` explicitly would not have been enough: a book the sender
+never switched has no entry either way. `restoreDevice` now removes this
+tablet's reading-mode entries when it clears the database, before the file's
+are written; `LocalStore` gains `remove`. The prefix moved to
+`lib/localKeys.ts` (re-exported by `ui/reader/readingMode.ts`), since the
+library cannot import the UI. V then passed both new checks (the sender's
+Reading mode comes across, a mode only on this tablet goes back to Study),
+1,602 of 1,602. **The delete half is left for the owner**: the Library
+keeps a deleted book's place on purpose, for a book imported again, and a
+reading mode kept the same way may be what is wanted (DECISIONS, "Questions
+from fix batch 4").
 
 ## 157. Explain's "needs an Anthropic key" notice was set and never shown (2026-12-02, by reading)
 
