@@ -6460,11 +6460,25 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     const day = 24 * 60 * 60 * 1000;
     const now = Date.now();
     check('refresh: 29 days is fresh, 31 is stale', [sunnahRecordIsStale({ fetchedAt: now - 29 * day }, now), sunnahRecordIsStale({ fetchedAt: now - 31 * day }, now)], [false, true]);
+    // FOUND_ISSUES 151: before v0.6.32 the dorar merge reset fetchedAt, so a
+    // record with sunnah.com English and gradings from before 2026-12-03 is due once.
+    const early = Date.UTC(2026, 11, 1, 12);
+    const later = Date.UTC(2026, 11, 10, 12);
+    check('refresh (151): English with gradings, stamped before the fix, is due; without gradings, or stamped after, it is not',
+      [
+        sunnahRecordIsStale({ fetchedAt: early, english: 'E', gradings: [] }, later),
+        sunnahRecordIsStale({ fetchedAt: early, english: 'E' }, later),
+        sunnahRecordIsStale({ fetchedAt: early, english: '', gradings: [] }, later),
+        sunnahRecordIsStale({ fetchedAt: Date.UTC(2026, 11, 3, 1), english: 'E', gradings: [] }, later),
+      ],
+      [true, false, false, false]);
     const aged = (days: number) => {
       const s = memory();
       s.rows.set('bukhari:2', {
         reference: 'bukhari:2', collection: 'bukhari', number: '2', arabic: matnA, english: 'Old English', grade: null,
-        sourceUrl: 'https://sunnah.com/bukhari:2', fetchedAt: now - days * day, sourceId: 'sunnah',
+        // A fresh record is stamped no earlier than 2026-12-03: one with gradings
+        // stamped before then is due once whatever its age (151, checked above).
+        sourceUrl: 'https://sunnah.com/bukhari:2', fetchedAt: days < 30 ? Math.max(now - days * day, Date.UTC(2026, 11, 3)) : now - days * day, sourceId: 'sunnah',
         gradings: [{ grade: 'صحيح' }], narrator: 'فلان',
       });
       return s;

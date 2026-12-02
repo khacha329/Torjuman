@@ -89,6 +89,8 @@ export class ShareStorageAdapter implements StorageAdapter {
   private readonly blocksById: Map<string, Block>;
   private readonly narratorsByNaming: Map<string, StoredNarratorProfile[]>;
   private readonly hadithsByReference: Map<string, HadithRecord>;
+  /** Records fetched or merged during this visit (`putHadith`): memory only. */
+  private readonly fetchedThisVisit = new Map<string, HadithRecord>();
   private readonly book: Book;
 
   constructor(bundle: ShareBundle, own: StorageAdapter) {
@@ -313,18 +315,32 @@ export class ShareStorageAdapter implements StorageAdapter {
   // ------------------------------------------------------ retrieval cache
 
   /**
-   * The bundle's copy wins over the visitor's cache.
+   * What this visit fetched, then the bundle's copy, then the visitor's cache.
    *
-   * Both are the same public record, but the bundle's is the one the author
-   * actually prepared the lesson from — including its `gradings`, which are the
-   * expensive part to reacquire and the part a visitor with no key cannot
-   * fetch at all.
+   * The bundle's copy wins over the visitor's cache. Both are the same public
+   * record, but the bundle's is the one the author actually prepared the
+   * lesson from — including its `gradings`, which are the expensive part to
+   * reacquire and the part a visitor with no key cannot fetch at all.
+   *
+   * A record put during the visit wins over both: it is the bundle's (or the
+   * cache's) record as sunnah.com or dorar answered it again, its gradings
+   * kept by the merge that made it (`fetchHadith`, `lookupHadith`).
    */
   async getHadith(reference: string): Promise<HadithRecord | undefined> {
-    return this.hadithsByReference.get(reference) ?? this.own.getHadith(reference);
+    return this.fetchedThisVisit.get(reference) ?? this.hadithsByReference.get(reference) ?? this.own.getHadith(reference);
   }
 
-  putHadith = ignored;
+  /**
+   * Kept in memory for this visit, never written to the visitor's database
+   * (FOUND_ISSUES 151). Ignored until then, so a visitor with a key fetched a
+   * stale bundled record again on every tap, each request counted under the
+   * daily cap, and never saw the refresh. Not written, because the record
+   * carries the author's gradings from the bundle, which the visitor's own
+   * cache must not keep (the bundle's content stays the bundle's).
+   */
+  async putHadith(record: HadithRecord): Promise<void> {
+    this.fetchedThisVisit.set(record.reference, record);
+  }
 
   // Verses are the visitor's own cache of public Qurʾān data, fetched by their
   // browser from quran.com. Nothing about them is bundle content, so both

@@ -1520,7 +1520,6 @@ const phases: Record<string, Phase> = {
       ['putSharhCard', () => s.putSharhCard(sharh('sharh-share', A) as never)], ['deleteSharhCard', () => s.deleteSharhCard('sharh-a1')],
       ['putNarratorProfiles', () => s.putNarratorProfiles([narrator('share:1', 'share', ['اسم'])] as never)],
       ['deleteNarratorShard', () => s.deleteNarratorShard('itqan:shard-1')],
-      ['putHadith', () => s.putHadith({ ...r('hadiths') as object, reference: 'share:1' } as never)],
       ['putQulResource', () => s.putQulResource({ ...r('qulResources') as object, id: 'qul-share' } as never)],
       ['deleteQulResource', () => s.deleteQulResource('qul-d1')],
       ['putQulEntries', () => s.putQulEntries([{ id: 'qul-d1|1:1', resourceId: 'qul-d1', key: '1:1', value: 'x' }] as never)],
@@ -1547,6 +1546,9 @@ const phases: Record<string, Phase> = {
       ['putCrawlState', () => s.putCrawlState({ bookId: 'shamela-990005', status: 'idle', nextPage: 1, failedPages: [], updatedAt: 1 } as never)],
     ];
     for (const [label, call] of ignored) await record.step(`ignored: ${label}`, call);
+    // FOUND_ISSUES 151: a record fetched during the visit is kept in memory
+    // for the visit, and never written (the check below covers it too).
+    await record.step('visit: putHadith share:1 (memory only)', () => s.putHadith({ ...r('hadiths') as object, reference: 'share:1' } as never));
     record.extra.ignoredLeftDatabaseUnchanged = await same({ rows: record.snapshots.before, local: pageHelpers().local() });
     await record.step('through: putSettings', () => s.putSettings({ ...SETTINGS, fontSize: 30 } as never));
     await record.step('through: putQuranVerse', () => s.putQuranVerse({ ...r('quranVerses') as object, reference: '112:2' } as never));
@@ -1573,6 +1575,7 @@ const phases: Record<string, Phase> = {
       ['own: listNarratorShards', () => s.listNarratorShards()],
       ['bundle then own: findNarratorProfiles', () => s.findNarratorProfiles('أحمد')],
       ['own (bundle has none): getHadith', () => s.getHadith('synthetic:1')],
+      ['visit: getHadith share:1 (put this visit; the database has none)', () => s.getHadith('share:1')],
       ['bundle: listBooks', () => s.listBooks()],
       ['bundle: getBook A (the visitor has it; the share does not)', () => s.getBook(A)],
       ['bundle: listBlocks A', () => s.listBlocks(A)],

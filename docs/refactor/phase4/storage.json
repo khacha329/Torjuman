@@ -6202,7 +6202,6 @@
         ["ignored: deleteSharhCard",{"value":"(undefined)"}],
         ["ignored: putNarratorProfiles",{"value":"(undefined)"}],
         ["ignored: deleteNarratorShard",{"value":"(undefined)"}],
-        ["ignored: putHadith",{"value":"(undefined)"}],
         ["ignored: putQulResource",{"value":"(undefined)"}],
         ["ignored: deleteQulResource",{"value":"(undefined)"}],
         ["ignored: putQulEntries",{"value":"(undefined)"}],
@@ -6227,6 +6226,7 @@
         ["ignored: deleteQuickTranslation",{"value":"(undefined)"}],
         ["ignored: putReadingPosition",{"value":"(undefined)"}],
         ["ignored: putCrawlState",{"value":"(undefined)"}],
+        ["visit: putHadith share:1 (memory only)",{"value":"(undefined)"}],
         ["through: putSettings",{"value":"(undefined)"}],
         ["through: putQuranVerse",{"value":"(undefined)"}],
         ["through: putQulCompilation",{"value":"(undefined)"}],
@@ -6397,6 +6397,21 @@
           {
             "value": {
               "reference": "synthetic:1",
+              "collection": "synthetic",
+              "number": "1",
+              "arabic": "حديث تجريبي",
+              "english": "A synthetic report.",
+              "grade": null,
+              "sourceUrl": null,
+              "fetchedAt": 1772000000000
+            }
+          }
+        ],
+        [
+          "visit: getHadith share:1 (put this visit; the database has none)",
+          {
+            "value": {
+              "reference": "share:1",
               "collection": "synthetic",
               "number": "1",
               "arabic": "حديث تجريبي",
