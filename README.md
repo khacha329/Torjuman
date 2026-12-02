@@ -877,10 +877,10 @@ call's input matches the schema; it cannot guarantee the call happens. So every
 such path falls back to parsing JSON out of the reply's text before giving up —
 a reply that has been paid for is never thrown away.
 
-**The research pass runs as two passes.** A profile with "Allow external
-lookup on every request" (`allowExternalLookup`) sends Claude translations
-through it; it was once the per-card "dig deeper" toggle, which Explain
-replaced (FOUND_ISSUES 36, 56). Pass 1 searches and reasons in prose with
+**Translation with external lookup runs as two passes.** A profile with
+"Allow external lookup on every request" (`allowExternalLookup`) sends Claude
+translations this way; it was once the per-card "dig deeper" toggle, which
+Explain replaced (FOUND_ISSUES 36, 56). Pass 1, the research pass, searches and reasons in prose with
 `tool_choice: auto`; pass 2 turns those notes into segments with the tool and no
 search. Pass 2 is short in and short out. The split was needed when the tool was
 forced, since that prevented search entirely; with `auto` one pass would now

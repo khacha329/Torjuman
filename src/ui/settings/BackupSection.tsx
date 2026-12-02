@@ -149,10 +149,11 @@ export function BackupSection() {
   return (
     <Section
       title="Work backup"
-      // Everything the user made or set, in the user's words; README's *Work
-      // backup* lists every store (WORK_STORES). This was the short list until
+      // Everything the user made or set, in the user's words; the caches
+      // (word glosses, verses, ḥadīth) are left to README's *Work backup*,
+      // which lists every store (WORK_STORES). This was the short list until
       // fix batch 4 (FOUND_ISSUES 82).
-      description="Your translation cards and quick translations, Sources and Explain cards, commentary cards, marks and notes, the glossary, profiles, reading positions, how the library is arranged, and your settings. Small and irreplaceable — export it regularly."
+      description="Your translation cards and quick translations, Sources and Explain cards, commentary cards, marks and notes, the ḥadīth you confirmed, the glossary, profiles, reading positions, your published chapters and their keys, how the library is arranged, and your settings. Small and irreplaceable — export it regularly."
     >
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={() => void exportWork()} disabled={busy}>

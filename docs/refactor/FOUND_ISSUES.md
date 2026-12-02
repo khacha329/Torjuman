@@ -1172,7 +1172,8 @@ gone: it was not. README's "What is deliberately not built" still said
 two passes", `AnthropicProvider.translate`'s comment and `models.ts`'s
 `costOf` comment still used the name. The non-goal now reads "beyond a
 profile's external lookup and Sources and Explain"; the other three call it
-the research pass and say what reaches it (a profile with "Allow external
+translation with external lookup, whose first pass is the research pass
+(`research()`), and say what reaches it (a profile with "Allow external
 lookup on every request"). README's "Dig deeper used to re-translate…" at
 the head of *Sources and Explain* is history and stays. Check Q's
 `anthropic.translate.dig-deeper*` ids keep their names, as this entry
@@ -1765,12 +1766,12 @@ commentary cards, reading positions, the library's arrangement, settings,
 and since 16 the quick translations of Reading mode. The description now
 names, in the user's words, everything the user made or set: "Your
 translation cards and quick translations, Sources and Explain cards,
-commentary cards, marks and notes, the glossary, profiles, reading
-positions, how the library is arranged, and your settings." The caches
-(word glosses, verses, ḥadīth, confirmations) and share records are left to
-README, which lists every store; README's list itself lacked the confirmed
-ḥadīth and the quick translations, added now. Check U's
-`settings--work-backup` capture and the Data tab's change.
+commentary cards, marks and notes, the ḥadīth you confirmed, the glossary,
+profiles, reading positions, your published chapters and their keys, how
+the library is arranged, and your settings." The caches (word glosses,
+verses, ḥadīth) are left to README, which lists every store; README's list
+itself lacked the confirmed ḥadīth and the quick translations, added now.
+Check U's `settings--work-backup` capture and the Data tab's capture change.
 
 ## 83. A popover whose anchor is unmounted without a scroll stays open (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 

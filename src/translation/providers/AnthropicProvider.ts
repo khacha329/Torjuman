@@ -103,10 +103,10 @@ export class AnthropicProvider implements TranslationProvider {
     const client = this.client(key);
     const usage = emptyUsage();
 
-    // The research pass, for a profile with external lookup on (once the
+    // Translation with external lookup (a profile with it on; once the
     // per-card "dig deeper" toggle, whose name check Q's scenario ids keep:
-    // FOUND_ISSUES 56), runs as two passes: the first searches and reasons in prose,
-    // the second turns that into segments. Pass 2 is short input, short output,
+    // FOUND_ISSUES 56) runs as two passes: the first, the research pass,
+    // searches and reasons in prose, the second turns that into segments. Pass 2 is short input, short output,
     // no search. The split dates from forced tool_choice, which stopped the
     // model calling the search tool at all; tool_choice auto would now allow
     // one pass, but merging them is a separate change from the model upgrade.
