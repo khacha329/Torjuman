@@ -28963,7 +28963,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29000,7 +29000,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29037,7 +29037,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29071,7 +29071,7 @@
           "inline": [
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             }
           ]
         },
@@ -29195,7 +29195,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29232,7 +29232,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29269,7 +29269,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29306,7 +29306,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -29347,11 +29347,11 @@
           "inline": [
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             }
           ]
         },
@@ -29475,7 +29475,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29512,7 +29512,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29549,7 +29549,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29586,7 +29586,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -29630,7 +29630,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -29664,15 +29664,15 @@
           "inline": [
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         },
@@ -29796,7 +29796,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29833,7 +29833,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29870,7 +29870,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29907,7 +29907,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -29951,7 +29951,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -30012,15 +30012,15 @@
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         },
@@ -30044,7 +30044,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -30081,7 +30081,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -30118,7 +30118,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -30155,7 +30155,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -30199,7 +30199,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -30260,19 +30260,19 @@
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         },
@@ -30495,7 +30495,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -30532,7 +30532,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -30569,7 +30569,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -30606,7 +30606,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -30650,7 +30650,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -30710,7 +30710,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 3",
+                  "english": "Read ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -30747,7 +30747,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Reading mode ahead: paragraph 4",
+                  "english": "Read ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -30785,23 +30785,23 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         },
@@ -30825,7 +30825,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -30862,7 +30862,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -30899,7 +30899,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -30936,7 +30936,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -30980,7 +30980,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -31040,7 +31040,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 3",
+                  "english": "Read ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -31077,7 +31077,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Reading mode ahead: paragraph 4",
+                  "english": "Read ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -31115,33 +31115,33 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 8"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 8"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         },
         {
           "id": "ahead-study-stops",
-          "through": "block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading mode after",
+          "through": "block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading after",
           "requests": [
             {
               "method": "POST",
@@ -31259,7 +31259,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -31296,7 +31296,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -31333,7 +31333,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -31370,7 +31370,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -31414,7 +31414,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -31474,7 +31474,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 3",
+                  "english": "Read ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -31511,7 +31511,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Reading mode ahead: paragraph 4",
+                  "english": "Read ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -31548,7 +31548,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة التاسعة: نص للتجربة يرفضه الخادم لأن المفتاح لا يصلح.",
-                  "english": "Reading mode ahead: paragraph 9",
+                  "english": "Read ahead: paragraph 9",
                   "source": "model"
                 }
               ],
@@ -31586,31 +31586,31 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 8"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 8"
             },
             {
               "block": "shamela-616161:p3:8",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 9"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 9"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         },
@@ -31833,7 +31833,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 6",
+                  "english": "Read ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -31870,7 +31870,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 7",
+                  "english": "Read ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -31907,7 +31907,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 8",
+                  "english": "Read ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -31944,7 +31944,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Reading mode ahead: paragraph 5",
+                  "english": "Read ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -31988,7 +31988,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Reading mode ahead: paragraph 12",
+                  "english": "Read ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -32048,7 +32048,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Reading mode ahead: paragraph 3",
+                  "english": "Read ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -32085,7 +32085,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Reading mode ahead: paragraph 4",
+                  "english": "Read ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -32122,7 +32122,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة التاسعة: نص للتجربة يرفضه الخادم لأن المفتاح لا يصلح.",
-                  "english": "Reading mode ahead: paragraph 9",
+                  "english": "Read ahead: paragraph 9",
                   "source": "model"
                 }
               ],
@@ -32159,7 +32159,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة العاشرة: نص للتجربة يقطع جوابه قبل تمامه.",
-                  "english": "Reading mode ahead: paragraph 10",
+                  "english": "Read ahead: paragraph 10",
                   "source": "model"
                 }
               ],
@@ -32196,7 +32196,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الحادية عشرة: نص للتجربة لا يصل طلبه إلى الخادم.",
-                  "english": "Reading mode ahead: paragraph 11",
+                  "english": "Read ahead: paragraph 11",
                   "source": "model"
                 }
               ],
@@ -32234,35 +32234,35 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 8"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 8"
             },
             {
               "block": "shamela-616161:p3:8",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 9"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 9"
             },
             {
               "block": "shamela-616161:p3:10",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 11"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 11"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nRead ahead: paragraph 12"
             }
           ]
         }
@@ -32859,7 +32859,7 @@
         },
         {
           "id": "quick-delete",
-          "through": "Reading mode tapped; the Quick tab; block 3's Delete: its row gone from the store and the list; block 1's stays",
+          "through": "Reading tapped; the Quick tab; block 3's Delete: its row gone from the store and the list; block 1's stays",
           "requests": [],
           "states": [],
           "inlineStates": [
@@ -34342,6 +34342,606 @@
               "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the eighth paragraph, not vowelled"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "Card vowelling",
+      "scenarios": [
+        {
+          "id": "card-vowels-make",
+          "through": "three blocks selected (the middle one a verse) → Translate, answered: a card of prose, the verse, prose",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You are translating classical Islamic Arabic scholarship into English for a\nstudy circle. The audience is non-native English speakers. Your translations\nwill be used to prepare lessons, so accuracy of meaning is the highest priority\nand plain, clear English is the second.\n\nBreak the passage into segments, one per distinct piece of material.\n\nRULES\n\n1. QURʾĀNIC VERSES\n   Never translate a Qurʾānic verse yourself. Identify it and emit a segment\n   with type \"quran\" and the reference as \"surah:ayah\". The application will\n   retrieve the authoritative text. Always present Arabic and English together.\n\n2. ḤADĪTH\n   Never translate a hadith matn yourself. Identify it and emit a segment with\n   type \"hadith\" and any reference information you can determine (collection\n   and number). The application will retrieve the authoritative translation.\n   Always present Arabic and English together. Preserve the isnād and the\n   takhrīj (متفق عليه، رواه مسلم، etc.) exactly.\n\n3. POETRY\n   Translate the verse if it renders well in English while preserving the\n   meaning. If it does not translate cleanly, provide a faithful prose SUMMARY\n   of the poem's meaning instead, and set note to indicate it was summarized\n   rather than translated. Never silently omit a poem.\n\n4. GENERAL PROSE\n   Preserve the meaning precisely. Render into simple, clear English suited to\n   non-native speakers. Do not paraphrase loosely, do not modernize the\n   argument, and do not add interpretation the text does not contain.\n   Preserve footnotes, narrator chains, and volume/page citations exactly.\n\n5. ARABIC TERMS\n   Iconic Arabic Islamic terms and formulae stay in ARABIC SCRIPT with a brief\n   English gloss immediately following in parentheses. Examples:\n   رحمه الله (may Allah have mercy on him), سبحانه وتعالى (glorified and\n   exalted is He), عبادة (worship). Follow the provided glossary exactly where\n   a term appears in it. Where you encounter a term you think belongs in the\n   glossary but is not there, list it in uncertainTerms.\n\n6. UNCERTAINTY\n   If a passage is genuinely ambiguous, translate it as faithfully as you can\n   and note the ambiguity in the note field. Do not resolve ambiguity by\n   guessing.\n\nGLOSSARY\n(empty — no fixed renderings have been set yet)"
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "<target>\nThis — and only this — is the text to translate.\nThe source marks it as: prose.\nThe Qurʾānic verses quoted in this passage have already been identified as 14:2. Use exactly these references and do not substitute your own.\nIt is given as numbered pieces. For each segment, give the numbers of the first and\nlast piece it covers as from and to, in order, every piece in exactly one segment.\nDo not write the Arabic back: the application already has it.\n\n[1] الأولى:\n[2] هذا نص تجريبي لفحص الترجمة،\n[3] وليس من كتاب حقيقي.\n[4] ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n[5] الفقرة الثالثة:\n[6] وفيه بيان لما سبق من القول\n</target>\n\n<context_after>\nThe passage that follows the target. Provided only for continuity.\nDO NOT TRANSLATE IT.\n\nالفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.\n\nعن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».\n</context_after>\n\nTranslate the <target> passage according to your instructions.\nRespond with the JSON array only."
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "quran",
+                            "hadith",
+                            "poetry",
+                            "prose"
+                          ],
+                          "description": "What kind of material this segment is."
+                        },
+                        "from": {
+                          "type": "integer",
+                          "description": "The number of the first piece of the passage this segment covers."
+                        },
+                        "to": {
+                          "type": "integer",
+                          "description": "The number of the last piece this segment covers (the same as from for a single piece)."
+                        },
+                        "english": {
+                          "type": "string",
+                          "description": "The English rendering. Empty for a Qurʾānic verse or a hadith matn, which the application retrieves from an authoritative source."
+                        },
+                        "reference": {
+                          "type": "string",
+                          "description": "For quran, \"surah:ayah\". For hadith, the collection and number."
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Ambiguity, or a note that a poem was summarised."
+                        },
+                        "uncertainTerms": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Arabic terms that look like glossary candidates but are not in it."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "from",
+                        "to",
+                        "english"
+                      ],
+                      "propertyOrdering": [
+                        "type",
+                        "from",
+                        "to",
+                        "english",
+                        "reference",
+                        "note",
+                        "uncertainTerms"
+                      ]
+                    }
+                  },
+                  "maxOutputTokens": 2048
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 7,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 42,
+              "sourceText": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "A placeholder translation: the first test sentence, not from a real book.",
+                  "source": "model"
+                },
+                {
+                  "type": "quran",
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "english": "",
+                  "reference": "14:2",
+                  "note": "Translation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted."
+                },
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "english": "The third: an explanation of what came before",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "6e34948d5637c0805f1a35ee45951bf991c692d22252fcb247e3846a5eac1928",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 120,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n1 translation\nGemini: 1 request (free tier)",
+            "panel": [
+              {
+                "id": "card_mwkgq3mo001c7d",
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nVowels\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        },
+        {
+          "id": "card-vowels",
+          "through": "the card's Vowels: one vowelling request holding the two prose segments only; answered with harakāt added: the verse from the muṣḥaf, both prose segments vowelled, each labelled, all stored on the card",
+          "requests": [
+            {
+              "method": "POST",
+              "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+              "headers": {
+                "accept": "*/*",
+                "accept-language": "en-US",
+                "content-type": "application/json",
+                "origin": "(the preview server)",
+                "referer": "(the preview server)/",
+                "sec-ch-ua": "(the machine and browser build, masked)",
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": "(the machine and browser build, masked)",
+                "user-agent": "(the machine and browser build, masked)",
+                "x-goog-api-key": "(the fake key: asserted here, and nowhere else)"
+              },
+              "body": {
+                "systemInstruction": {
+                  "parts": [
+                    {
+                      "text": "You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\n\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\n\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word."
+                    }
+                  ]
+                },
+                "contents": [
+                  {
+                    "role": "user",
+                    "parts": [
+                      {
+                        "text": "[\"الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\",\"الفقرة الثالثة: وفيه بيان لما سبق من القول\"]"
+                      }
+                    ]
+                  }
+                ],
+                "generationConfig": {
+                  "responseMimeType": "application/json",
+                  "responseSchema": {
+                    "type": "ARRAY",
+                    "items": {
+                      "type": "STRING"
+                    }
+                  },
+                  "maxOutputTokens": 1024
+                }
+              }
+            }
+          ],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 7,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 42,
+              "sourceText": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "A placeholder translation: the first test sentence, not from a real book.",
+                  "source": "model"
+                },
+                {
+                  "type": "quran",
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "english": "",
+                  "reference": "14:2",
+                  "note": "Translation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted."
+                },
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "english": "The third: an explanation of what came before",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "6e34948d5637c0805f1a35ee45951bf991c692d22252fcb247e3846a5eac1928",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 120,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true,
+              "vowels": [
+                {
+                  "segment": 0,
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "text": "اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 1,
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "text": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "source": "mushaf",
+                  "reference": "14:2",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 2,
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "text": "اَلَفَقَرَةَ اَلَثَاَلَثَةَ: وَفَيَهَ بَيَاَنَ لَمَاَ سَبَقَ مَنَ اَلَقَوَلَ",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                }
+              ]
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "panel": [
+              {
+                "id": "card_mwkgq3mo001c7d",
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nاَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nA placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nVowelled from the muṣḥaf, 14:2\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nاَلَفَقَرَةَ اَلَثَاَلَثَةَ: وَفَيَهَ بَيَاَنَ لَمَاَ سَبَقَ مَنَ اَلَقَوَلَ\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nVowels\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        },
+        {
+          "id": "card-vowels-hide",
+          "through": "Vowels pressed again: the layer hidden, the Arabic as printed; no request, the vowelling still stored",
+          "requests": [],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 7,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 42,
+              "sourceText": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "A placeholder translation: the first test sentence, not from a real book.",
+                  "source": "model"
+                },
+                {
+                  "type": "quran",
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "english": "",
+                  "reference": "14:2",
+                  "note": "Translation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted."
+                },
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "english": "The third: an explanation of what came before",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "6e34948d5637c0805f1a35ee45951bf991c692d22252fcb247e3846a5eac1928",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 120,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true,
+              "vowels": [
+                {
+                  "segment": 0,
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "text": "اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 1,
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "text": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "source": "mushaf",
+                  "reference": "14:2",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 2,
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "text": "اَلَفَقَرَةَ اَلَثَاَلَثَةَ: وَفَيَهَ بَيَاَنَ لَمَاَ سَبَقَ مَنَ اَلَقَوَلَ",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                }
+              ]
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": "This session\n2 translations\nGemini: 2 requests (free tier)",
+            "panel": [
+              {
+                "id": "card_mwkgq3mo001c7d",
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nVowels\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        },
+        {
+          "id": "card-vowels-display-off",
+          "through": "Show vowelling switched off and the reader reloaded: the card's Arabic as printed and no Vowels button; nothing asked, the vowelling still stored",
+          "requests": [],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 7,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 42,
+              "sourceText": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "A placeholder translation: the first test sentence, not from a real book.",
+                  "source": "model"
+                },
+                {
+                  "type": "quran",
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "english": "",
+                  "reference": "14:2",
+                  "note": "Translation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted."
+                },
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "english": "The third: an explanation of what came before",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "6e34948d5637c0805f1a35ee45951bf991c692d22252fcb247e3846a5eac1928",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 120,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true,
+              "vowels": [
+                {
+                  "segment": 0,
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "text": "اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 1,
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "text": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "source": "mushaf",
+                  "reference": "14:2",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 2,
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "text": "اَلَفَقَرَةَ اَلَثَاَلَثَةَ: وَفَيَهَ بَيَاَنَ لَمَاَ سَبَقَ مَنَ اَلَقَوَلَ",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                }
+              ]
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": null,
+            "panel": [
+              {
+                "id": "card_mwkgq3mo001c7d",
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nA placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nDelete"
+              }
+            ],
+            "rail": null
+          }
+        },
+        {
+          "id": "card-vowels-display-on",
+          "through": "Show vowelling on again and the reader reloaded: the stored vowelling shown at once, the Vowels button pressed; no request",
+          "requests": [],
+          "states": [],
+          "cards": [
+            {
+              "id": "card_mwkgq3mo001c7d",
+              "kind": "translation",
+              "bookId": "shamela-616161",
+              "startBlockId": "shamela-616161:p1:0",
+              "startOffset": 7,
+              "endBlockId": "shamela-616161:p1:2",
+              "endOffset": 42,
+              "sourceText": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nالفقرة الثالثة: وفيه بيان لما سبق من القول",
+              "segments": [
+                {
+                  "type": "prose",
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "english": "A placeholder translation: the first test sentence, not from a real book.",
+                  "source": "model"
+                },
+                {
+                  "type": "quran",
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "english": "",
+                  "reference": "14:2",
+                  "note": "Translation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted."
+                },
+                {
+                  "type": "prose",
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "english": "The third: an explanation of what came before",
+                  "source": "model"
+                }
+              ],
+              "profileId": "profile-study-circle",
+              "promptVersion": 1,
+              "glossaryHash": "e3b0c44298fc1c14",
+              "providerId": "gemini",
+              "model": "gemini-3.5-flash-lite",
+              "createdAt": 1794906060000,
+              "collapsed": false,
+              "cacheKey": "6e34948d5637c0805f1a35ee45951bf991c692d22252fcb247e3846a5eac1928",
+              "status": "complete",
+              "usedExternalLookup": false,
+              "usage": {
+                "inputTokens": 640,
+                "outputTokens": 120,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              },
+              "costUsd": null,
+              "coverage": 1,
+              "reachedEnd": true,
+              "vowels": [
+                {
+                  "segment": 0,
+                  "arabic": "الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
+                  "text": "اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 1,
+                  "arabic": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "text": "ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ",
+                  "source": "mushaf",
+                  "reference": "14:2",
+                  "createdAt": 1794906060000
+                },
+                {
+                  "segment": 2,
+                  "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول",
+                  "text": "اَلَفَقَرَةَ اَلَثَاَلَثَةَ: وَفَيَهَ بَيَاَنَ لَمَاَ سَبَقَ مَنَ اَلَقَوَلَ",
+                  "source": "machine",
+                  "model": "gemini-3.5-flash-lite",
+                  "createdAt": 1794906060000
+                }
+              ]
+            }
+          ],
+          "screen": {
+            "bars": [],
+            "session": null,
+            "panel": [
+              {
+                "id": "card_mwkgq3mo001c7d",
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي. ٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ الفقرة الثالثة: وفيه بيان لما سبق من القول\n\nاَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nA placeholder translation: the first test sentence, not from a real book.\n\nQurʾān\n14:2\n\nٱللَّهِ ٱلَّذِي لَهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ وَوَيۡلࣱ لِّلۡكَٰفِرِينَ مِنۡ عَذَابࣲ شَدِيدٍ\n\nVowelled from the muṣḥaf, 14:2\n\nTranslation unavailable\n\nTranslation unavailable — the verse could not be retrieved, so no English rendering is shown. A model-generated translation is deliberately not substituted.\n\nاَلَفَقَرَةَ اَلَثَاَلَثَةَ: وَفَيَهَ بَيَاَنَ لَمَاَ سَبَقَ مَنَ اَلَقَوَلَ\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nThe third: an explanation of what came before\n\nRetranslate ▾\nCopy English\nVowels\nDelete"
+              }
+            ],
+            "rail": null
+          }
         }
       ]
     }

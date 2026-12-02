@@ -100,6 +100,7 @@ export function ReaderCardPanel({
       onEditNote={(card) => void editNote(card)}
       onAddGlossaryTerm={(term) => void translator.addGlossaryTerm(term)}
       onPickHadith={(card, segment, pick) => void translator.setHadithPick(card, segment, pick)}
+      vowelsFor={readOnly ? undefined : translator.vowelsFor}
       sourcesActions={
         readOnly
           ? undefined

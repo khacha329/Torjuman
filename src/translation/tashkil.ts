@@ -1,5 +1,5 @@
 import { harakatByLetter, vowelsIn, withoutHarakat } from '../lib/arabic';
-import type { BlockType, TranslationUsage } from '../types';
+import type { Block, BlockType, Entity, TranslationUsage } from '../types';
 import { TASHKIL_MODEL, tashkilMaxOutputTokens } from './models';
 import {
   GEMINI_FINISH_REASONS,
@@ -42,6 +42,36 @@ import { TranslationError } from './TranslationProvider';
 //     tatweel, a word lost, a reply cut off — and the whole vowelling is
 //     discarded and the paragraph shown plain, with the reason (D12: all or
 //     nothing).
+
+/**
+ * The verses and ḥadīth in a block, by their offsets in its text: the
+ * reader's marked verse and ḥadīth entities over it (once they have loaded)
+ * and the book's own printed verse text and quoted prophetic speech (`spans`
+ * of kind 'quran' and 'quote'). What Reading mode's vowelling cuts out of a
+ * paragraph, and a card's vowelling out of its prose
+ * (docs/plans/reading-vowels.md D5). `orderOf` maps every block id of the
+ * book to its order.
+ */
+export function blockScriptureRanges(
+  block: Block,
+  orderOf: ReadonlyMap<string, number>,
+  entities: readonly Entity[],
+): { start: number; end: number }[] {
+  const ranges: { start: number; end: number }[] = block.spans
+    .filter((span) => span.kind === 'quran' || span.kind === 'quote')
+    .map((span) => ({ start: span.start, end: span.end }));
+  for (const entity of entities) {
+    if (entity.type !== 'quran' && entity.type !== 'hadith') continue;
+    const first = orderOf.get(entity.startBlockId);
+    const last = orderOf.get(entity.endBlockId);
+    if (first === undefined || last === undefined || block.order < first || block.order > last) continue;
+    ranges.push({
+      start: entity.startBlockId === block.id ? entity.startOffset : 0,
+      end: entity.endBlockId === block.id ? entity.endOffset : block.text.length,
+    });
+  }
+  return ranges;
+}
 
 /** A block that is scripture is never vowelled. */
 export function tashkilEligible(type: BlockType): boolean {

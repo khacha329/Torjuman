@@ -264,11 +264,13 @@ export const QUICK_TRANSLATION_PROVIDER = 'gemini' as const;
 export const QUICK_TRANSLATION_MODEL = GEMINI_DEFAULT_MODEL;
 
 /**
- * Reading mode's machine vowelling (translation/tashkil.ts): Gemini on its
- * default model, like a quick translation, one request per paragraph, no
- * fallback chain — a vowelling that does not come is plain text, not a
- * failure worth a paid model.
+ * Machine vowelling (translation/tashkil.ts): Gemini on its default model,
+ * like a quick translation, one request per Reading mode paragraph or per
+ * press of a card's Vowels (translation/cardVowelling.ts), no fallback
+ * chain — a vowelling that does not come is plain text, not a failure worth
+ * a paid model.
  */
+export const TASHKIL_PROVIDER = 'gemini' as const;
 export const TASHKIL_MODEL = GEMINI_DEFAULT_MODEL;
 
 /**

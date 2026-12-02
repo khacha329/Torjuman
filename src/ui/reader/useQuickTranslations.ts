@@ -10,7 +10,9 @@ import { glossaryHashOf } from '../../translation/prompt';
 import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
 import { translateOnCloud } from './cloudTranslation';
 import { aheadBlocks, aheadCount } from './translateAhead';
+import { mayRequestVowels } from '../../translation/cardVowelling';
 import {
+  blockScriptureRanges,
   checkTashkil,
   requestTashkil,
   scriptureKept,
@@ -469,7 +471,11 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // ---------------------------------------------------------- machine vowelling
 
   /** Machine vowelling is on: Experimental features and its own switch. */
-  const vowellingOn = settings.experimentalFeatures && settings.machineVowelling;
+  // New vowelling is asked for only with Experimental features, Machine
+  // vowelling and Show vowelling all on (mayRequestVowels); a stored one is
+  // shown whenever Show vowelling is (docs/plans/reading-vowels.md D8).
+  const vowellingOn = mayRequestVowels(settings);
+  const vowellingShown = settings.showVowelling;
   /**
    * A vowelling asked for and not stored, by quick row id: in flight, or
    * discarded with its reason (failed, or not the paragraph's letters). In
@@ -488,23 +494,9 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * resolve is not sent either.
    */
   const scriptureIn = useCallback(
-    (block: Block) => {
-      const orderOf = new Map(blocks.map((entry) => [entry.id, entry.order]));
-      const ranges: { start: number; end: number }[] = block.spans
-        .filter((span) => span.kind === 'quran' || span.kind === 'quote')
-        .map((span) => ({ start: span.start, end: span.end }));
-      for (const entity of entities) {
-        if (entity.type !== 'quran' && entity.type !== 'hadith') continue;
-        const first = orderOf.get(entity.startBlockId);
-        const last = orderOf.get(entity.endBlockId);
-        if (first === undefined || last === undefined || block.order < first || block.order > last) continue;
-        ranges.push({
-          start: entity.startBlockId === block.id ? entity.startOffset : 0,
-          end: entity.endBlockId === block.id ? entity.endOffset : block.text.length,
-        });
-      }
-      return ranges;
-    },
+    // Moved to tashkil.ts unchanged, so a card's vowelling cuts its prose the
+    // same way (docs/plans/reading-vowels.md D5).
+    (block: Block) => blockScriptureRanges(block, new Map(blocks.map((entry) => [entry.id, entry.order])), entities),
     [blocks, entities],
   );
 
@@ -609,7 +601,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // still checks against the paragraph's text as it is now.
       const quickRow = rows.find((existing) => existing.id === row.id);
       let vowelling: InlineQuick['vowelling'];
-      if (vowellingOn && tashkilEligible(block.type) && quickRow) {
+      if (vowellingShown && tashkilEligible(block.type) && quickRow) {
         const note = vowelNotes.get(quickRow.id);
         if (quickRow.vowelling && vowellingShows(quickRow.vowelling.text, block)) {
           vowelling = { kind: 'shown', text: quickRow.vowelling.text, model: quickRow.vowelling.model };
@@ -625,7 +617,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       });
     }
     return shown;
-  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingOn, vowellingShows]);
+  }, [blocks, open, retrying, rows, served, shownFor, vowelNotes, vowellingShown, vowellingShows]);
 
   /** A quick row is stale when today's key for its paragraph is another. */
   const isStale = useCallback(

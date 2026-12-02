@@ -17,7 +17,7 @@ import { Section } from './Section';
 /** What the switch shows today, one line each, as the section lists them. */
 const EXPERIMENTAL_FEATURES: string[] = [
   'On-device translation: Settings → Translation → Offline translation, and the on-device models in a card’s Retranslate menu.',
-  'Machine vowelling in Reading mode: Settings → Reading. A tapped paragraph is shown again with harakāt a model added, only when its letters are the paragraph’s own.',
+  'Machine vowelling in Reading mode and on cards: Settings → Reading. A tapped paragraph is shown again with harakāt a model added, only when its letters are the paragraph’s own; a card’s Vowels button vowels its Arabic, verses from the muṣḥaf and ḥadīth from their source.',
 ];
 
 export function ExperimentalSection() {

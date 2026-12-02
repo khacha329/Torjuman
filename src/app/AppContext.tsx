@@ -55,6 +55,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   // Reading mode (2026-12-01): two paragraphs ahead, the owner's default.
   translateAhead: 2,
   machineVowelling: false,
+  showVowelling: true,
 };
 
 interface AppServices {

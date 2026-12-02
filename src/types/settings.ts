@@ -111,6 +111,15 @@ export interface AppSettings {
    */
   machineVowelling: boolean;
   /**
+   * "Show vowelling (harakāt)", Settings → Reading (docs/plans/reading-vowels.md
+   * D8): whether a card's vowelling and Reading mode's machine vowelling are
+   * shown at all. Off, both show the plain text and nothing new is asked for;
+   * nothing stored is touched. On by default, and outside Experimental
+   * features: it hides what was already made, which exists only where the
+   * feature was used. Settings saved before it read as on.
+   */
+  showVowelling: boolean;
+  /**
    * Explain's research profiles (types/research.ts), and the one Explain runs
    * with. Kept in the settings record rather than a store of their own, so
    * they need no schema change and travel with the work backup as settings do.

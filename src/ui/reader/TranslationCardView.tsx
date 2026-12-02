@@ -6,6 +6,7 @@ import type {
   HadithChoice,
   ModelWording,
   ProviderId,
+  SegmentVowelling,
   TranslatedSegment,
   TranslationCard,
 } from '../../types';
@@ -22,6 +23,12 @@ import { isModelWritten } from '../../translation/glossaryPass';
 import { modelWordingLabel } from '../../retrieval/modelWording';
 import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from '../../retrieval/hadithChoices';
 import { excerptText, hadithExcerptChosenBy, hadithExcerptLabel, shownExcerpt } from '../../retrieval/excerptUnits';
+import { shownVowels, vowellingLabel } from '../../translation/cardVowelling';
+import type { CardVowelsControl } from './useCardVowels';
+
+/** A card with no vowelled layer shown, and no reasons to give. */
+const NO_VOWELS: ReadonlyMap<number, SegmentVowelling> = new Map();
+const NO_VOWEL_NOTES: ReadonlyMap<number, string> = new Map();
 
 const SEGMENT_STYLE: Record<TranslatedSegment['type'], { label: string; frame: string }> = {
   quran: { label: 'Qurʾān', frame: 'border-l-2 border-verse/50 bg-verse/5' },
@@ -45,6 +52,7 @@ export function TranslationCardView({
   onAddGlossaryTerm,
   wholeHadithOpen,
   onPickHadith,
+  vowels,
 }: {
   card: TranslationCard;
   streamingText?: string;
@@ -76,8 +84,22 @@ export function TranslationCardView({
    * a shared chapter, a pick is shown for the moment and stored nowhere.
    */
   onPickHadith?: (segment: number, pick: number | undefined) => void;
+  /**
+   * The card's Vowels control (useCardVowels, docs/plans/reading-vowels.md
+   * D6). Left out — always in a shared chapter — the card shows its stored
+   * vowelling, while Show vowelling is on, and offers no button.
+   */
+  vowels?: CardVowelsControl;
 }) {
   const readOnly = useReadOnly();
+  const { settings } = useApp();
+  // The vowelled layer (D6, D8): the stored vowelling that still holds, while
+  // Show vowelling is on and the card's control has it shown; why a segment
+  // is plain, only while the layer is.
+  const control = readOnly ? undefined : vowels;
+  const layerOn = control?.shown ?? true;
+  const layer = layerOn ? shownVowels(card, settings) : NO_VOWELS;
+  const plainWhy = layerOn && settings.showVowelling && control ? control.notes : NO_VOWEL_NOTES;
   // Picks made where none is stored (read-only, or no handler): by segment.
   const [shownPicks, setShownPicks] = useState<Record<number, number | undefined>>({});
   const storesPicks = !readOnly && onPickHadith !== undefined;
@@ -273,6 +295,8 @@ export function TranslationCardView({
               onPick={(pick) =>
                 storesPicks ? onPickHadith?.(index, pick) : setShownPicks((was) => ({ ...was, [index]: pick }))
               }
+              vowelled={layer.get(index)}
+              plainWhy={plainWhy.get(index)}
             />
           ))}
         </div>
@@ -343,6 +367,19 @@ export function TranslationCardView({
         >
           {copied ? 'Copied' : 'Copy English'}
         </button>
+        {/* The card's Arabic with harakāt (docs/plans/reading-vowels.md D6):
+            never in a shared view, where the stored vowelling is simply shown. */}
+        {control?.offered && (
+          <button
+            onClick={control.toggle}
+            disabled={control.pending}
+            aria-pressed={control.shown}
+            title="Show the Arabic with harakāt: verses from the muṣḥaf, ḥadīth from their source, prose by machine"
+            className={`rounded px-2 py-1 hover:bg-rule ${control.shown ? 'text-accent' : 'text-muted'}${control.pending ? ' opacity-40' : ''}`}
+          >
+            {control.pending ? 'Vowelling…' : 'Vowels'}
+          </button>
+        )}
         {/* Copy English stays in a shared view — taking a translation away to
             read from is the whole point of being sent one. Delete does not. */}
         {!readOnly && (
@@ -1133,6 +1170,8 @@ export function SegmentView({
   pickedBy,
   onPick,
   hideArabic = false,
+  vowelled,
+  plainWhy,
 }: {
   segment: TranslatedSegment;
   /** The glosses the app added to this segment's English. */
@@ -1153,6 +1192,13 @@ export function SegmentView({
    * (QuickTranslationView). A card always shows it.
    */
   hideArabic?: boolean;
+  /**
+   * The segment's Arabic vowelled, shown in place of its printed Arabic with
+   * where its harakāt came from (TranslationCard.vowels, D6); `plainWhy`, why
+   * a segment the card was asked to vowel is shown as printed.
+   */
+  vowelled?: SegmentVowelling;
+  plainWhy?: string;
 }) {
   const style = SEGMENT_STYLE[segment.type];
   const noEnglish = segment.english.trim() === '';
@@ -1206,8 +1252,20 @@ export function SegmentView({
           lang="ar"
           className="arabic mb-2 text-[17px] leading-loose"
           style={{ ['--reader-line-height' as string]: '2.0' }}
+          // Only when vowelled, so a card's markup is otherwise unchanged (check U).
+          {...(vowelled ? { 'data-vowelled': vowelled.source } : {})}
         >
-          {segment.arabic}
+          {vowelled ? vowelled.text : segment.arabic}
+        </p>
+      )}
+      {segment.arabic && !hideArabic && vowelled && (
+        <p data-vowelling-label className="-mt-1 mb-2 text-[10px] text-muted">
+          {vowellingLabel(vowelled)}
+        </p>
+      )}
+      {segment.arabic && !hideArabic && !vowelled && plainWhy && (
+        <p data-vowelling-plain className="-mt-1 mb-2 text-[10px] text-muted">
+          Not vowelled: {plainWhy.replace(/\.\s*$/, '')}.
         </p>
       )}
 

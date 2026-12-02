@@ -1,3 +1,4 @@
+import type { CardVowelsControl } from './useCardVowels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Block, Card, ProviderId, SourcesCard, TranslationCard } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
@@ -56,6 +57,7 @@ export function CardPanel({
   onEditNote,
   onAddGlossaryTerm,
   onPickHadith,
+  vowelsFor,
   sourcesActions,
   sourcesStages,
   quick,
@@ -95,6 +97,8 @@ export function CardPanel({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125). */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
+  /** A translation card's Vowels control (useCardVowels); absent in a shared, read-only view. */
+  vowelsFor?: (card: TranslationCard) => CardVowelsControl;
   /** A Sources card's controls (useSources); absent in a shared, read-only view. */
   sourcesActions?: (card: SourcesCard) => SourcesCardActions;
   /** What a Sources card is doing ("Searching the library…"), by card id. */
@@ -276,6 +280,7 @@ export function CardPanel({
                   onDelete={() => onDelete(card)}
                   onAddGlossaryTerm={onAddGlossaryTerm}
                   onPickHadith={onPickHadith ? (segment, pick) => onPickHadith(card, segment, pick) : undefined}
+                  vowels={vowelsFor?.(card)}
                 />
               )}
             </div>

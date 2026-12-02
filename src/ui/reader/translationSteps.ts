@@ -1,3 +1,4 @@
+import { vowelsFromQuick } from '../../translation/cardVowelling';
 import type {
   Block,
   Entity,
@@ -83,8 +84,12 @@ export function quickCacheKeyFor(
  * (D9): the paragraph keeps showing it in Reading mode.
  */
 export function cardFromQuick(row: QuickTranslation): TranslationCard {
-  const { vowelling: _vowelling, replacesCardIds: _replaces, ...card } = row;
-  return { ...card, id: newId('card'), collapsed: false };
+  const { vowelling: _vowelling, replacesCardIds: _replaces, vowels: _vowels, ...card } = row;
+  // The paragraph's accepted machine vowelling, laid on the card's prose
+  // segments with its labels (docs/plans/reading-vowels.md D7), so the card
+  // shows it with no new request. None, and the card has no `vowels`.
+  const vowels = vowelsFromQuick(row);
+  return { ...card, id: newId('card'), collapsed: false, ...(vowels.length > 0 ? { vowels } : {}) };
 }
 
 /**

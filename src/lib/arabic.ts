@@ -319,6 +319,77 @@ export function vowelsIn(marks: string): number {
   return [...marks].filter((mark) => VOWEL.test(mark)).length;
 }
 
+/**
+ * An Arabic letter, for comparing two copies of a text letter by letter: the
+ * hamza and the letters (U+0621–U+063A, U+0641–U+064A) and the extended
+ * letters (U+0671–U+06D3, ٱ among them). Not tatweel, not a digit, a space or
+ * punctuation, and not a mark: two copies of a ḥadīth punctuate and space it
+ * differently, and that is not a difference in its words.
+ */
+const ARABIC_LETTER = /[ء-غف-يٱ-ۓ]/;
+
+/** A text cut into units: a character and the harakāt written after it. */
+function harakatUnits(text: string): { char: string; marks: string }[] {
+  const units: { char: string; marks: string }[] = [];
+  for (const char of text.normalize('NFC')) {
+    const last = units[units.length - 1];
+    if (HARAKA.test(char) && last) last.marks += char;
+    else units.push({ char, marks: '' });
+  }
+  return units;
+}
+
+export type HarakatTransfer = { ok: true; text: string } | { ok: false; reason: string };
+
+/**
+ * `target` with the harakāt `source` writes on the same letters: a card's
+ * ḥadīth matn vowelled from the collection it was found in
+ * (translation/cardVowelling.ts, docs/plans/reading-vowels.md D4), a card's
+ * prose from its paragraph's machine vowelling (D7).
+ *
+ * Only when `target`'s letters (ARABIC_LETTER: no spaces, punctuation,
+ * digits, tatweel or marks) are one unbroken run of `source`'s, each the same
+ * letter — the comparison the owner asked for, "with harakāt stripped,
+ * identical" — and every haraka `target` already has is on the same letter
+ * in `source`. The result is `target` as it is written — its own spacing,
+ * punctuation and letters — with each letter's harakāt taken from `source`;
+ * nothing but harakāt (HARAKAT) is added. When the run occurs more than once
+ * in `source` and the occurrences are vowelled differently, nothing is
+ * chosen.
+ */
+export function transferHarakat(target: string, source: string): HarakatTransfer {
+  const into = harakatUnits(target);
+  const from = harakatUnits(source).filter((unit) => ARABIC_LETTER.test(unit.char));
+  const wanted = into.filter((unit) => ARABIC_LETTER.test(unit.char)).map((unit) => unit.char).join('');
+  if (wanted === '') return { ok: false, reason: 'it has no Arabic letters' };
+  const letters = from.map((unit) => unit.char).join('');
+  const at = letters.indexOf(wanted);
+  if (at === -1) return { ok: false, reason: 'its letters are not the source’s' };
+  // Another occurrence of the same letters that the source vowels otherwise:
+  // which one the card quotes cannot be told.
+  for (let again = letters.indexOf(wanted, at + 1); again !== -1; again = letters.indexOf(wanted, again + 1)) {
+    for (let k = 0; k < wanted.length; k++) {
+      if (from[at + k]!.marks !== from[again + k]!.marks) {
+        return { ok: false, reason: 'its letters stand more than once in the source, vowelled differently' };
+      }
+    }
+  }
+  let next = at;
+  let text = '';
+  for (const unit of into) {
+    if (!ARABIC_LETTER.test(unit.char)) {
+      text += unit.char + unit.marks;
+      continue;
+    }
+    const marks = from[next++]!.marks;
+    for (const mark of unit.marks) {
+      if (!marks.includes(mark)) return { ok: false, reason: 'it has harakāt the source does not' };
+    }
+    text += unit.char + marks;
+  }
+  return { ok: true, text };
+}
+
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 
 /** "٦٨١" → 681. Returns null if the string holds no digits. */

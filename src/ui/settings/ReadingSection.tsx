@@ -8,7 +8,9 @@ import { ExperimentalOnly } from './ExperimentalSection';
 // (docs/refactor/plans/phase5-big-ui-files.md). Reading mode's two settings
 // (translate ahead; machine vowelling, behind Experimental features) are here
 // too, since Reading mode is a way of reading a book, not of translating one
-// (docs/plans/lecture-mode.md, D13).
+// (docs/plans/lecture-mode.md, D13); so is Show vowelling, which hides or
+// shows every vowelling the app has made, on cards and in Reading mode, and
+// is not experimental because it only hides (docs/plans/reading-vowels.md D8).
 
 export function ReadingSection() {
   const { settings, updateSettings } = useApp();
@@ -77,15 +79,33 @@ export function ReadingSection() {
               onChange={(event) => void updateSettings({ machineVowelling: event.target.checked })}
             />
             <span className="text-sm">
-              Machine vowelling in Reading mode
+              Machine vowelling in Reading mode and on cards
               <span className="mt-0.5 block text-xs text-muted">
                 A tapped paragraph is shown again with harakāt added by the model, labelled as
                 such. Its marked verses and ḥadīth are left as printed, and a vowelling is kept
-                only when its letters are the paragraph’s own.
+                only when its letters are the paragraph’s own. A card’s Vowels button shows its
+                Arabic vowelled: verses from the muṣḥaf, ḥadīth from their source, prose by the
+                model.
               </span>
             </span>
           </label>
         </ExperimentalOnly>
+
+        <label className="flex items-start gap-2 self-end">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={settings.showVowelling}
+            onChange={(event) => void updateSettings({ showVowelling: event.target.checked })}
+          />
+          <span className="text-sm">
+            Show vowelling (harakāt)
+            <span className="mt-0.5 block text-xs text-muted">
+              Off, cards and Reading mode show the plain text and nothing new is vowelled.
+              What was vowelled stays stored, and comes back when this is on.
+            </span>
+          </span>
+        </label>
       </div>
 
       <p

@@ -1286,3 +1286,99 @@ Read and decided by the implementing session, so the owner can object:
     Arabic-Indic digits. A verse or ḥadīth `segmentSelection` does not detect
     is sent as prose, now to Gemini rather than Claude: not new, and not
     closed here.
+
+## Decided for Reading mode and vowelling on cards, 2026-12-02 — awaiting the owner's word
+
+The owner's request of 2026-12-02 (docs/plans/reading-vowels.md, Goal), with
+its two additions (Keep as card carries the vowelling; Show vowelling), said
+to merge to main when green. Where it left a choice, the session that built
+it chose as below, **on the owner's behalf, so the owner can object**; each
+can be reversed in its own change. D-numbers are the plan's.
+
+- **D1. The saved mode is written `reading`, and `lecture` is still read as
+  Reading mode.** Not rewritten when read. *Alternative*: keep writing
+  `lecture` forever (an old app version reading a new tablet's entry would
+  then still see Lecture). Every identifier was renamed too (`'reading'`,
+  `inReadingMode`, `readingTap.ts`, `.reader-reading-mode`, the U captures
+  `reader-reading-mode*`, the P groups and scenario ids); the plan file
+  `lecture-mode.md` and the entries above keep the old name. Check P's
+  Reading mode groups still open the book from a `lecture` entry, so they
+  show the carry-over through the real reader; check V covers `reading`.
+- **D2. No new store, no DB version change.** A card's vowelling is a field
+  on the card, `TranslationCard.vowels` (one entry per segment, with its
+  source and the segment's Arabic it was made for). The DB stays at
+  version 14.
+- **D2. Only what is accepted is stored.** A segment left plain keeps its
+  reason for the session; a refused machine vowelling is asked again after a
+  reload, not on every press (as Reading mode's D12).
+- **D3. Verses show the muṣḥaf's own words** — its Uthmānī spelling and
+  small marks, not the book's letters with harakāt — for exactly the words
+  the card quotes: a word the book quotes without its «وَ» is cut to the
+  part quoted; where no clean cut exists, nothing is shown. Found inside the
+  segment's reference; without one, only when the words occur once in the
+  muṣḥaf. The letters are not compared with the card's (the orthographies
+  differ by design); the fold's match is the proof. *Say if the book's own
+  letters, vowelled from the muṣḥaf, are wanted instead.*
+- **D4. "Identical letters" for a ḥadīth means:** the card's matn, its
+  Arabic letters only (spaces, punctuation, digits, tatweel and marks left
+  out), is one unbroken run of the source's letters, each the same letter —
+  so a matn that is part of its source's text (the source has the isnād)
+  qualifies, and أ against ا does not. The harakāt are laid on the card's
+  own text (its spacing and punctuation), and a haraka the card already has
+  must be the source's too. If the run occurs twice in the source with
+  different vowels, nothing is chosen.
+- **D4. Where the source's Arabic comes from:** the sunnah.com record cached
+  when the card was made; the imported hadith-json entry that
+  `findLocalHadith` confirms near the segment's reference. Nothing is
+  fetched. A ḥadīth identified by text far from its cited number is left
+  plain (FOUND_ISSUES, new). **There is no sunnah.com dump import in the
+  app**; when there is, it is one more source in `hadithVowelSource`.
+- **D5. A card's prose is checked segment by segment**, not all or nothing:
+  a refused segment is plain with its reason and the others are kept.
+  Reading mode's paragraph stays all or nothing. Poetry counts as prose.
+- **D5. Scripture inside a card's prose** is cut by text: the verse and
+  ḥadīth ranges of the card's blocks (Reading mode's
+  `blockScriptureRanges`), clipped to the selection, found in each prose
+  segment, including a verse's part at a segment's start or end.
+- **D6. The Vowels button** is in the card's footer when Show vowelling is
+  on and the card is complete, and either new vowelling may be asked for or
+  the card has some stored (then it only shows or hides). A card with
+  stored vowelling opens with it shown. Shown or hidden per card is memory
+  only.
+- **D6. In a shared view** the visitor sees the stored vowelling (while
+  their Show vowelling is on, the default) and no button at all.
+- **D7. Keep as card** lays the paragraph's machine vowelling on each prose
+  segment whose letters it holds, labelled with the row's model. Reading
+  mode leaves verses and ḥadīth as printed, so there is no verse or ḥadīth
+  vowelling on a quick row to copy; the card vowels them from their sources
+  (no request) the first time Vowels is pressed.
+- **D8. Show vowelling (harakāt)** sits in Settings → Reading, outside
+  Experimental features. Off: no vowelling shown on cards or in Reading mode,
+  no Vowels button, nothing requested; nothing stored touched. Since it now
+  decides display, Reading mode shows a paragraph's stored vowelling while it
+  is on even with Machine vowelling off (before, turning Machine vowelling
+  off hid it).
+- **The vowelling switch's label** reads "Machine vowelling in Reading mode
+  and on cards": one switch, as the owner said ("the same Experimental
+  features switch").
+- **For item 98's container `--write-manifest`.** This branch re-recorded
+  only `.html` lines on the owner's PC, so these PNG lines are out of date or
+  missing and need the container run as well, at 960x600 and 600x960: the
+  captures named in the Lecture mode entry above, under their new names
+  (reader-lecture and reader-lecture-vowelled are now reader-reading-mode
+  and reader-reading-mode-vowelled; reader-header, reader-page,
+  reader-page-cards and reader-quick-tab show the Study / Reading switch);
+  the Reading section's new Show vowelling (settings--reading,
+  settings-tab-reading, settings-proxy-tab-reading) and the Experimental
+  list's changed line (settings--experimental-features, settings-tab-about,
+  settings-proxy-tab-about); and the new reader-card-vowels.
+- **Where each check the owner asked for lives.** The rename's carry-over,
+  every vowelling source (verse; ḥadīth matched, part, sunnah.com,
+  mismatched, absent), prose accepted and refused, the backup round trip,
+  Keep as card and the display switch are V sections ("Vowelling on cards",
+  and "Reading mode: the mode, kept per book"); the shared view is in V's
+  "Shared views". Q records one card prose request
+  (`tashkil.gemini.card-prose`). P's group "Card vowelling" presses Vowels
+  through the real reader (only the prose sent, the verse from the muṣḥaf,
+  hide, Show vowelling off and on). U's reader-card-vowels draws the layer
+  and its labels.

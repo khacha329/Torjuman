@@ -203,7 +203,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   /** The chapter or bāb the reader is inside, for the Section scope. */
   const sectionNodeId = visibleBlock?.tocNodeId ?? null;
 
-  const translator = useTranslator(bookId, blocks, entities);
+  const translator = useTranslator(bookId, blocks, entities, entitiesLoaded);
   const marks = useMarks(bookId, blocks);
   const sources = useSources(bookId, blocks);
   const sharh = useSharh(bookId, blocks);

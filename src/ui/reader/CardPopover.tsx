@@ -1,3 +1,4 @@
+import type { CardVowelsControl } from './useCardVowels';
 import { useState } from 'react';
 import type { ProviderId, TranslationCard } from '../../types';
 import { TranslationCardView, type WholeHadithOpen } from './TranslationCardView';
@@ -34,6 +35,7 @@ export function CardPopover({
   onDelete,
   onAddGlossaryTerm,
   onPickHadith,
+  vowelsFor,
 }: {
   marker: CardMarker;
   anchor: HTMLElement;
@@ -54,6 +56,8 @@ export function CardPopover({
   onAddGlossaryTerm: (term: string) => void;
   /** Keep or clear a pick among a part's candidate ḥadīth (FOUND_ISSUES 125): stored on the card, so it outlives the popover becoming the sheet. */
   onPickHadith?: (card: TranslationCard, segment: number, pick: number | undefined) => void;
+  /** A translation card's Vowels control (useCardVowels). */
+  vowelsFor?: (card: TranslationCard) => CardVowelsControl;
 }) {
   const shown = cards.filter((card) => marker.cards.some((entry) => entry.id === card.id));
 
@@ -130,6 +134,7 @@ export function CardPopover({
             onAddGlossaryTerm={onAddGlossaryTerm}
             wholeHadithOpen={wholeHadithOpenFor(card.id)}
             onPickHadith={onPickHadith ? (segment, pick) => onPickHadith(card, segment, pick) : undefined}
+            vowels={vowelsFor?.(card)}
           />
         ))}
       </div>

@@ -64,7 +64,7 @@
 // card has the two glosses added and one flag, the screen says so under the
 // segment, and the added glosses are asserted to be the marked ones.
 //
-// Two groups for Reading mode (docs/plans/lecture-mode.md, step 5) come last:
+// Five groups for Reading mode (docs/plans/lecture-mode.md, step 5) come last:
 // the book opened in Reading mode (its localStorage entry), translate ahead 0, and
 // a paragraph tapped as a finger would (`tapParagraph`, off its entities). A
 // tap's quick translation, closed and reopened with no request, a matn whose
@@ -1161,7 +1161,7 @@ async function readingGroup(scenario, { page, nextLoad }) {
  * the block the request names, read from the request's own text.
  */
 async function readingAheadGroup(scenario, { page, context }) {
-  const reply = (index) => answer([prose(TEXTS[index], `Reading mode ahead: paragraph ${index + 1}`)], { prompt: 610, candidates: 80 });
+  const reply = (index) => answer([prose(TEXTS[index], `Read ahead: paragraph ${index + 1}`)], { prompt: 610, candidates: 80 });
   /** Answer the next request, which must be for block `index`. */
   const expect = async (p, index, label) => {
     const held = await p.request(label);
@@ -1227,7 +1227,7 @@ async function readingAheadGroup(scenario, { page, context }) {
   // From the step 6 review: what stops a run ahead that a tap would start
   // once its own request is answered, and a paragraph tapped while it waits
   // ahead.
-  await scenario('ahead-study-stops', 'block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading mode after', async (p) => {
+  await scenario('ahead-study-stops', 'block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading after', async (p) => {
     await tapParagraph(page, 8);
     const held = await p.request('the tapped paragraph');
     await page.getByRole('button', { name: 'Study', exact: true }).click();
@@ -1307,7 +1307,7 @@ async function readingQuickTabGroup(scenario, { page }) {
     if (shown === 0) throw new Error('the panel did not leave the Quick tab for the served card');
   });
 
-  await scenario('quick-delete', 'Reading mode tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {
+  await scenario('quick-delete', 'Reading tapped; the Quick tab; block 3\'s Delete: its row gone from the store and the list; block 1\'s stays', async (p) => {
     await page.getByRole('button', { name: 'Reading', exact: true }).click();
     await tab().click();
     const row = page.locator('[data-quick-row]').filter({ hasText: 'the third paragraph, for the Quick tab' });
@@ -1424,6 +1424,86 @@ async function readingVowellingGroup(scenario, { page, nextLoad }) {
     await translation.respond(quickReply(7, 'Reading mode: the eighth paragraph, not vowelled'));
     await untilQuick(page, 'block 8', (rows) => rows.some((row) => row.startBlockId === blockId(7) && row.status === 'complete'));
     await p.noRequest('no vowelling with the switch off');
+  });
+}
+
+// ------------------------------------------------------------------ Card vowelling
+
+/**
+ * Vowelling on cards (docs/plans/reading-vowels.md), Experimental features and
+ * Machine vowelling on. A card is made from THREE_BLOCKS (a verse between two
+ * prose segments); its Vowels asks Gemini once, for the prose only — the verse
+ * comes from the muṣḥaf and is never sent; pressed again it hides the layer
+ * with no request; Show vowelling off hides it and the button, and on again
+ * brings the stored vowelling back with no request. Each scenario records the
+ * cards (`untilCards`), so the stored `vowels` are in the record.
+ */
+async function cardVowelsGroup(scenario, { page, nextLoad }) {
+  const piecesOf = (held) => JSON.parse(held.described.body?.contents?.[0]?.parts?.[0]?.text ?? '[]');
+  const isVowelling = (held) => /:generateContent$/.test(new URL(held.described.url).pathname);
+  const fatha = (text) => text.replace(/([ء-ي])/g, '$1َ');
+  const vowelReply = (texts) => ({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(texts) }], role: 'model' }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 60, totalTokenCount: 260 },
+    }),
+  });
+  const vowelsButton = (id) => card(page, id).getByRole('button', { name: 'Vowels', exact: true });
+  const storedVowels = async (id) => ((await cardsOf(page)).find((row) => row.id === id)?.vowels ?? []).map((entry) => [entry.segment, entry.source]);
+  let cardId = null;
+
+  await scenario('card-vowels-make', 'three blocks selected (the middle one a verse) → Translate, answered: a card of prose, the verse, prose', async (p) => {
+    await select(page, ...THREE_BLOCKS);
+    await railTranslate(page).click();
+    const held = await p.request('the translation');
+    await held.respond(threeBlockAnswer('A placeholder translation'));
+    const cards = await untilCards(page, 'the complete card', (rows) => rows.some((row) => row.status === 'complete'));
+    cardId = cards[0].id;
+    await vowelsButton(cardId).waitFor();
+  });
+
+  await scenario('card-vowels', 'the card\'s Vowels: one vowelling request holding the two prose segments only; answered with harakāt added: the verse from the muṣḥaf, both prose segments vowelled, each labelled, all stored on the card', async (p) => {
+    await vowelsButton(cardId).click();
+    const held = await p.request('the vowelling');
+    if (!isVowelling(held)) throw new Error('the request is not the vowelling');
+    const pieces = piecesOf(held);
+    const expected = [TEXTS[0].slice('الفقرة '.length).trim(), TEXTS[2].slice(0, TEXTS[2].indexOf('،')).trim()];
+    if (JSON.stringify(pieces) !== JSON.stringify(expected)) throw new Error(`the vowelling was sent ${JSON.stringify(pieces)}`);
+    await held.respond(vowelReply(pieces.map(fatha)));
+    await untilCards(page, 'the vowelling stored', (rows) => (rows.find((row) => row.id === cardId)?.vowels ?? []).length === 3);
+    await card(page, cardId).locator('[data-vowelled="mushaf"]').waitFor();
+    if ((await card(page, cardId).locator('[data-vowelled="machine"]').count()) !== 2) throw new Error('the two prose segments are not shown vowelled');
+    if (JSON.stringify(await storedVowels(cardId)) !== JSON.stringify([[0, 'machine'], [1, 'mushaf'], [2, 'machine']])) throw new Error(`stored ${JSON.stringify(await storedVowels(cardId))}`);
+  });
+
+  await scenario('card-vowels-hide', 'Vowels pressed again: the layer hidden, the Arabic as printed; no request, the vowelling still stored', async (p) => {
+    await vowelsButton(cardId).click();
+    await p.noRequest('hiding asks nothing');
+    if ((await card(page, cardId).locator('[data-vowelled]').count()) !== 0) throw new Error('the layer is still shown');
+    if ((await storedVowels(cardId)).length !== 3) throw new Error('hiding lost the stored vowelling');
+  });
+
+  await scenario('card-vowels-display-off', 'Show vowelling switched off and the reader reloaded: the card\'s Arabic as printed and no Vowels button; nothing asked, the vowelling still stored', async (p) => {
+    await patchSettings(page, { showVowelling: false });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the card after the reload', card(page, cardId).waitFor());
+    await sleep(500);
+    await p.noRequest('nothing is asked with Show vowelling off');
+    if ((await vowelsButton(cardId).count()) !== 0) throw new Error('the Vowels button is offered with Show vowelling off');
+    if ((await card(page, cardId).locator('[data-vowelled]').count()) !== 0) throw new Error('the layer is shown with Show vowelling off');
+    if ((await storedVowels(cardId)).length !== 3) throw new Error('the switch lost the stored vowelling');
+  });
+
+  await scenario('card-vowels-display-on', 'Show vowelling on again and the reader reloaded: the stored vowelling shown at once, the Vowels button pressed; no request', async (p) => {
+    await patchSettings(page, { showVowelling: true });
+    await nextLoad();
+    await page.reload();
+    await within(30_000, 'the card after the reload', card(page, cardId).locator('[data-vowelled="mushaf"]').waitFor());
+    await p.noRequest('the stored vowelling needs no request');
+    if ((await vowelsButton(cardId).getAttribute('aria-pressed')) !== 'true') throw new Error('the Vowels button is not pressed');
   });
 }
 
@@ -2714,6 +2794,9 @@ try {
   groups.push(await group(browser, base, 'Reading mode, translate ahead 2', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 2 } }, readingAheadGroup));
   groups.push(await group(browser, base, 'Reading mode, the Quick tab', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0 } }, readingQuickTabGroup));
   groups.push(await group(browser, base, 'Reading mode, machine vowelling', { keys: ['gemini', 'sunnah'], local: LECTURE, quick: true, settings: { translateAhead: 0, experimentalFeatures: true, machineVowelling: true } }, readingVowellingGroup));
+  // Vowelling on cards (docs/plans/reading-vowels.md): after Reading mode's,
+  // so every group above records what it did before.
+  groups.push(await group(browser, base, 'Card vowelling', { keys: ['gemini', 'sunnah'], settings: { experimentalFeatures: true, machineVowelling: true } }, cardVowelsGroup));
 } finally {
   step('closing the browser');
   await within(60_000, 'closing the browser', browser.close());

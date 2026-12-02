@@ -134,9 +134,10 @@ in Reading mode.
 
 ### D6. The control
 
-A "Vowels" button in the card's footer, where Experimental features and
-Machine vowelling are both on, Show vowelling is on, and the card is complete
-and not in a shared view. Pressed, it shows the vowelled layer and fills
+A "Vowels" button in the card's footer, where Show vowelling is on, the
+card is complete and not in a shared view, and either new vowelling may be
+asked for (Experimental features and Machine vowelling both on) or the card
+already has some stored (then the button only shows or hides it). Pressed, it shows the vowelled layer and fills
 what is missing (verse and ḥadīth locally, prose in one request); pressed
 again, it hides the layer. Shown or hidden is per card, in memory; a card
 that has stored vowelling opens with it shown. Each vowelled segment carries
@@ -166,14 +167,14 @@ nothing is requested anywhere. Nothing stored is touched.
 
 1. The rename, the saved-mode carry-over and its V check; U, P and R
    re-recorded for the new words and names.
-2. The card vowelling core: types, `transferHarakat`,
-   `QuranIndex.vowelledQuote`, the ḥadīth source, the prose request and the
-   per-segment assembly (`translation/cardVowelling.ts`), with V sections and
-   the Q entry.
-3. The UI: the Vowels control, labels, the display switch, Keep as card
-   carrying the vowelling, the shared view; V sections; U captures; P
-   scenarios.
-4. README, DECISIONS, FOUND_ISSUES, CLAUDE.md map; full gates; merge.
+2. The card vowelling, core and UI in one step (the UI is thin, and the
+   core's checks need its callers to be worth anything end to end): types,
+   `transferHarakat`, `QuranIndex.vowelledQuote`, the ḥadīth source, the
+   prose request and the per-segment assembly (`translation/cardVowelling.ts`),
+   the Vowels control and labels, the display switch, Keep as card carrying
+   the vowelling, the shared view; V sections, the Q entry, a U capture, a P
+   group.
+3. README, DECISIONS, FOUND_ISSUES, CLAUDE.md map; full gates; merge.
 
 Each step: T, B, L and the checks it can affect, then `torjuman-reviewer`.
 

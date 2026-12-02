@@ -12870,6 +12870,56 @@
       }
     },
     {
+      "id": "tashkil.gemini.card-prose",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          "headers": {
+            "content-type": "application/json",
+            "x-goog-api-key": "AIza-q-check-not-a-real-key"
+          },
+          "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You add full Arabic vowel marks (tashkīl) to classical Arabic prose.\\n\\nYou are given a JSON array of strings. Return a JSON array with exactly as many strings, in the same order, each the input string with harakāt added: fatḥa, ḍamma, kasra, sukūn, shadda and tanwīn.\\n\\nChange nothing else. Every letter, hamza, alif, tāʾ marbūṭa, space, digit and punctuation mark stays exactly as given. Do not correct spelling, do not add or remove words, do not add tatweel, and keep every mark the input already has. If you are unsure of a word's vowels, give your best reading; never rewrite the word.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"[\\\"قال الشارح في هذا الموضع كلاما حسنا\\\",\\\"ثم ذكر قوله\\\",\\\"فبين معناه\\\"]\"}]}],\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}},\"maxOutputTokens\":1024}}",
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "outcomes": [
+            [
+              0,
+              {
+                "ok": true,
+                "text": "قَالَ الشَّارِحُ فِي هَذَا المَوْضِعِ كَلَامًا حَسَنًا",
+                "source": "machine",
+                "model": "gemini-3.5-flash-lite"
+              }
+            ],
+            [
+              2,
+              {
+                "ok": true,
+                "text": "ثُمَّ ذَكَرَ قَوْلَهُ الله لا إله إلا هو الحي القيوم فَبَيَّنَ مَعْنَاهُ",
+                "source": "machine",
+                "model": "gemini-3.5-flash-lite"
+              }
+            ]
+          ],
+          "usage": {
+            "inputTokens": 180,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
       "id": "values.glossaryHashOf",
       "values": {
         "twoEntries": "4cdcdc5d58dae38b",

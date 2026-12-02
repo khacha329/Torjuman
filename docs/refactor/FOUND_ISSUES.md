@@ -5477,3 +5477,17 @@ Sources card's Suggest terms and Translate (Gemini) and its paid Explain
 D11 in place the line is now inconsistent: it undercounts a session that used
 Sources. Left unfixed: a fix passes `countRequest` into `useSources` and counts
 each of the three where it sends.
+
+## 160. A ḥadīth identified by its text far from its cited number is never vowelled on its card (2026-12-02, by reading)
+
+Found while building vowelling on cards (docs/plans/reading-vowels.md D4).
+The card does not store which imported hadith-json entry a ḥadīth segment
+was identified as (`verifiedEntryOf` in retrieval/enrich.ts is kept only
+while the answer is in hand), so the Vowels control finds the entry again
+with `findLocalHadith`, which looks within NEIGHBOUR_WINDOW of the segment's
+reference. A segment identified by the text search in a collection whose
+numbers are not citable, where the model's or the book's number is far from
+the dataset's position, is not found there and is shown as printed, with the
+reason. Nothing wrong is shown. Left as it is: a fix stores the entry's
+collection and position on the segment at enrichment (a change to every new
+card's record, so check P's), or runs the text search again for vowelling.
