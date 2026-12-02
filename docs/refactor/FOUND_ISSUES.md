@@ -1922,7 +1922,7 @@ is kept. A fix needs the owner's word on the `quote` kind (above), so it
 waits for the translator to come back. With the switch on, this entry holds
 exactly as written.
 
-## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured)
+## 88. The check scripts do not typecheck, and T does not see them (2026-11-26, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while adding lane B3's cases to check H. `tsc -b` covers `src/` and
 `vite.config.ts` only (`tsconfig.app.json`, `tsconfig.node.json`), and
@@ -1934,6 +1934,33 @@ extending `tsconfig.app.json` with `types: ["node"]`, on main (5e72107):
 the cases were written; their statuses, 'none-near' and 'common', never
 read the field, so the cases still mean what they say) and
 `scripts/verify-parsers.ts` has 27. Lane B3 adds none to either. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Recounted first on main (57034c2) with
+a scratch tsconfig extending `tsconfig.app.json` with `types: ["node"]` over
+`scripts/*.ts` and `src/vite-env.d.ts`: 98 errors, 3 in
+`verify-hadith-text.ts` (the same three), 43 in `verify-parsers.ts`, 51 in
+`verify-storage-harness.ts` and 1 in `verify-requests.ts`; the other six
+`scripts/*.ts` had none. A new `tsconfig.scripts.json` (that config, made
+permanent) is the third reference in `tsconfig.json`, so T and `npm run
+build` now typecheck every `scripts/*.ts` and the `src/` files they import;
+`@types/node` was already in the lockfile (through `@types/jsdom` and
+`@types/sql.js`), so no dependency was added. The errors were all in the
+scripts' types, none in what they check: the three `ImportedMiss` literals
+take `numberCompared: false`, which 'none-near' and 'common' never read; the
+`ShareStorageAdapter` calls that pass arguments (60 of the 98) go through it
+as a `StorageAdapter`, as the app holds it, since the class's own signatures
+drop the arguments it ignores; a `boolean | undefined` given to `expect` is
+compared `=== true` (undefined still fails); the stubbed-fetch capture
+`sent` is declared through a cast so TypeScript does not narrow it to null;
+`profile.laqab ?? profile.knownAs` reads `profile.knownAs` (a
+`NarratorProfile` has no `laqab`: `convertItqanProfile` puts it in
+`knownAs`); `proxy/worker.d.ts` types the Worker's default export as
+`unknown`, which the two imports already cast; the fake KV's bytes and the
+selection check's stored blocks are cast to the types they already are; and
+`verify-requests.ts` loses its unused `SHAMELA_MCP`. Confirmed: T passes,
+and fails on an error planted in a script; V gives the same 1,600 checks before and after with the
+same labels and results (the diff is timings and random ids only); H's
+output is byte-identical (382/382); Q and D pass against their records.
 
 ## 89. The display-text pattern does not allow every mark `normalize` removes (2026-11-26, by reading)
 
@@ -2233,7 +2260,7 @@ behind it is not installed", now says so too), and QUL files are imported only
 in `QulResources`, whose heading is "QUL resources". The text now says
 "Settings → Library → QUL resources". Text only; the button is unchanged.
 
-## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured)
+## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured; fixed in fix batch 4, 2026-12-02)
 
 Found by the same review as 103. A section taller than the visible part of
 Settings' scrolling area comes out of an element screenshot clipped at that
@@ -2243,6 +2270,30 @@ tab bar, above the scrolling area, moves it up to about 496 px, so such
 PNGs show about 46 px less. The "Not captured" list in
 `scripts/verify-markup.mjs` already records the case for
 `settings--translation-profiles--claude.png`. Left as it is.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a U dump of main
+made on this PC (`VERIFY_OUT=.verify/markup/before`): 960x600
+`settings--translation-profiles.png` is 1536×1478 px, the section's whole
+size, but its content stops under the system prompt, at the scrolling
+area's bottom edge, and the rest is the page's background; the
+`settings-proxy-tab-*` captures, each a whole tab panel, are cut the same
+way at both sizes. U now gives an element screenshot whose element sits in
+Settings' scrolling area and is taller than its visible height a
+screenshot style (`SETTINGS_UNCLIPPED`, Playwright's `style` option) that
+stops that area scrolling, so the element spills onto the page and the page
+scrolls instead; the page itself and the `.html` are untouched. A first
+version gave the style to every element screenshot, and changed 67 PNGs:
+text inside a scrolling box is anti-aliased differently, so sections that
+fit changed too; it is now given to the tall ones only. Confirmed with a
+second dump (`--compare` of the two): 368 of 386 files identical, every
+`.html` among them, and 18 PNGs changed, each now showing its section or
+panel whole (read: the profile section ends with "This profile runs on
+Gemini"; the Data panel at 600x960 down to Published chapters' last line) —
+listed in DECISIONS, "Questions from fix batch 4". Their lines in
+`markup.sha256` (six of the 18 have one) were not re-recorded: the record's
+PNG lines are the container's, which this PC cannot reproduce (98), so they
+wait for a container `--write-manifest`. U against the record fails here as
+on main, 194/386, every `.html` matching.
 
 ## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
@@ -4524,7 +4575,7 @@ second taking «(آل» into its tint) and is recorded as 145; V checks 3:190
 only for 130's part, that no reference reaches 3:191. (Added after the
 batch's last review.)
 
-## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured)
+## 131. The harness prices a Claude request from its first input count, not its last (2026-11-29, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while measuring 114. Recorded, not fixed.
 
@@ -4545,6 +4596,21 @@ among them. That the final count is what the account is billed is inferred
 from the API's usage fields, not checked against the Console. A fix would
 read the input and cache counts from `message_delta` where it has them, as
 the output count already is.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first, with no live call,
+by a probe that runs `usageOf` as `repro.mjs` has it over every recorded
+Claude exchange under `local-data/results/` (102, in 385 `*.raw.json` files)
+and sets what it prices beside the last `message_delta`'s counts: the 5 with
+a web search (the `explain-again` runs of 2026-11-27 and 2026-11-29, 3 to 5
+searches each) were priced from 8,283 input tokens each, against 49,572,
+101,261, 93,741, 71,684 and 50,985 at the end; the other 97 had the same
+counts in both events. `usageOf` now takes the input, cache-read and
+cache-write counts from `message_delta` where it has them, as it already
+took the output count. The same probe then found all 102 priced from
+`message_delta`'s counts; the five searched requests went from 0.0392,
+0.0676, 0.0663, 0.0611 and 0.0493 USD to 0.1217, 0.2535, 0.2372, 0.1879
+and 0.1348, and the 97 others did not change. The searches' own fee is not
+in `costOf`, in the harness or on the app's card; that is unchanged.
 
 ## 132. Part of a verse carries the whole verse's English (2026-11-29, the owner's order; measured)
 
@@ -5539,7 +5605,7 @@ which no other heading in the book does: a possible lead, not checked. The
 cause was not looked for: whether the crawl, the parser or that export lost
 them is open. Check V pins the three pages, so a fix shows there. Left unfixed.
 
-## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured)
+## 153. proxy/check.ps1 fails dorar and the Shamela page size against a working proxy (2026-12-02, measured; fixed in fix batch 4, 2026-12-02)
 
 Found while smoke-testing the new staging proxy. `check.ps1` reports dorar
 `403` and Shamela's book page "not a full page" (24,886 characters against its
@@ -5553,7 +5619,39 @@ unevenly, and its Shamela threshold no longer matches what shamela.ws serves
 for `/book/9260`. Not looked into further: whether the app's own browser
 requests to dorar are affected is untested. Left unfixed.
 
-## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading)
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first: `check.ps1` against
+production failed 4 of 12, dorar `403` (three checks) and the page size
+(24,887 characters). Then the same requests through the same Worker, only
+read-only GETs, from other clients. **dorar:** the 403 is dorar.net's own
+Cloudflare page ("You are unable to access dorar.net"), not the Worker's.
+Every .NET client refuses alike (Invoke-WebRequest, `WebClient`,
+`HttpClient`), and so does Node's `fetch`; curl (Git's and System32's) and
+headless Chromium fetching from a page on the app's origin, as the app does,
+get `200` with records, every time, on production and staging. The headers
+that reach dorar are not the difference: the Worker builds them from
+scratch and forwards only Accept and Accept-Language, and varying those, the
+User-Agent, HTTP/1.1 and TLS 1.2 on either side changed nothing; no proxy is
+configured on this PC, and there is no IPv6. So dorar's protection judges
+something of the client that called the Worker, not the Worker, and the
+app's browser requests are not affected (headless Chromium on this PC; the
+tablet's Chrome not tried). **Shamela:** shamela.ws now sends `/book/9260`
+at about 28 KB whoever asks — directly with the Worker's browser
+User-Agent (29,518 B) or curl's (29,813 B), or through either Worker
+(28,404 B) — with the top level of its contents (21 entries, 15 collapsed
+branches the import fetches from `/ajax/titlechilds`), where
+`fixtures/book-9260.html` (76,544 B) lists 357 inline. The page shrank; the
+40,000 threshold was stale, and a size no longer tells a full page from a
+lighter one. `check.ps1` now sends its requests through System32's
+`curl.exe` (stopping with a message if it is missing), and checks that the
+book page's `betaka-index` lists entries linking to the book's pages, as
+`parseToc` reads them, in place of its size; its description says why, and
+gives the staging example with its origin. Confirmed: 12/12 against
+production and against staging (with the staging site's origin); 10 of 12
+failed, exit 1, against staging with production's origin (the Worker
+refuses it) and against a Worker that does not exist. Nothing deployed;
+`proxy/worker.js` unchanged.
+
+## 154. Check P's header names useTranslator.ts lines that moved long ago (2026-12-02, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lecture mode's step 1. The comment at the top of
 `scripts/verify-translate.mjs` that lists what no scenario can show points at
@@ -5563,6 +5661,16 @@ wrong before lecture mode (those lines held `TranslateRequest` and
 `SessionStats`), and lecture mode's step 1 moved the file's lines again.
 Comment drift only; the check is unaffected. Left as it is: a fix names the
 functions instead of lines.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked by reading on main: the three
+are at useTranslator.ts ~101 (`withOfflineRequest`), ~86 and ~127
+(`SessionStats.cacheWriteTokens`, declared and summed) and ~114
+(`withCloudRequest`), and the same comment's `translationSteps.ts:152-159`
+for `withoutStream` had moved too (~481). The comment now names each by its
+function (or interface) and file, with no line numbers, and says why; its
+record of where they were when the check was written (Phase 5 step 5c) is
+kept. `cacheWriteTokens` is still read nowhere in `src/ui` (grep). Comment
+only; nothing the check runs changed.
 
 ## 155. A Gemini reply cut off at its token limit is not counted in the session line (2026-12-02, by reading)
 

@@ -14,8 +14,21 @@
   PowerShell 5.1 mangles UTF-8 response bodies on display and a mangled title
   tells you nothing.
 
+  The requests go through curl.exe (in System32 since Windows 10 1803), not
+  Invoke-WebRequest. dorar.net's Cloudflare protection judges the client that
+  called the Worker, not only the Worker: through the same Worker, with the
+  same headers reaching dorar, curl and Chromium (the app's own fetch) get
+  200 while every .NET client (Invoke-WebRequest, WebClient, HttpClient) and
+  Node's fetch get dorar's "You are unable to access dorar.net" 403, measured
+  2026-12-02 (FOUND_ISSUES 153). So this script failed a working proxy. curl
+  is refused only when the Worker is, as the tablet would be.
+
 .EXAMPLE
-  .\check.ps1 -WorkerUrl https://hashiya-proxy.abc123.workers.dev
+  .\check.ps1 -WorkerUrl https://hashiya-proxy.khacha329.workers.dev
+
+.EXAMPLE
+  .\check.ps1 -WorkerUrl https://hashiya-proxy-staging.khacha329.workers.dev -Origin https://hashiya-staging.khacha329.workers.dev
+  (staging allows the staging site's origin only)
 #>
 param(
   [Parameter(Mandatory = $true)]
@@ -34,22 +47,25 @@ function Report($label, $ok, $detail) {
   else { $script:fail++; Write-Host "  FAIL  $label $detail" -ForegroundColor Red }
 }
 
-# PS 5.1 throws on any non-2xx, so the status code has to be dug out of the
-# exception. Returns a status/body pair either way.
+# curl.exe by its full name: in Windows PowerShell 5.1 a bare `curl` is an
+# alias of Invoke-WebRequest, the client dorar refuses (see the description).
+$Curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+if (-not (Test-Path $Curl)) {
+  Write-Host "`nNo $Curl (Windows 10 1803 and later ship it). Without it this script cannot tell a working proxy from a refused one.`n" -ForegroundColor Red
+  exit 2
+}
+$BodyFile = [IO.Path]::GetTempFileName()
+
+# Returns a status/body pair; status 0 when there was no answer at all, with
+# curl's own message as the body. The body is read as UTF-8 from a file, since
+# piping curl's output through PowerShell 5.1 would decode it in the console's
+# code page.
 function Fetch($path, $withOrigin = $Origin) {
-  $headers = @{}
-  if ($withOrigin) { $headers['Origin'] = $withOrigin }
-  try {
-    $r = Invoke-WebRequest -Uri "$W$path" -Headers $headers -UseBasicParsing -TimeoutSec 30
-    return @{ status = [int]$r.StatusCode; body = $r.Content }
-  } catch {
-    $response = $_.Exception.Response
-    if ($response) {
-      $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
-      return @{ status = [int]$response.StatusCode; body = $reader.ReadToEnd() }
-    }
-    return @{ status = 0; body = $_.Exception.Message }
-  }
+  $arguments = @('--silent', '--show-error', '--max-time', '30', '--output', $BodyFile, '--write-out', '%{http_code}')
+  if ($withOrigin) { $arguments += @('--header', "Origin: $withOrigin") }
+  $status = & $Curl @arguments "$W$path" 2>&1
+  if ($LASTEXITCODE -ne 0) { return @{ status = 0; body = "$status" } }
+  return @{ status = [int]"$status"; body = [IO.File]::ReadAllText($BodyFile, [Text.Encoding]::UTF8) }
 }
 
 Write-Host "`nChecking $W`n"
@@ -62,7 +78,18 @@ $r = Fetch '/shamela/book/9260'
 Report 'answers 200' ($r.status -eq 200) "(got $($r.status))"
 Report 'body is a real book page, not the generic shell' ($r.body -match 'betaka-index') '(betaka-index marker)'
 Report 'carries an author link' ($r.body -match '/author/') ''
-Report 'is a full page' ($r.body.Length -gt 40000) "($($r.body.Length) bytes, a real one is ~76,000)"
+# The table of contents as the import reads it (shamela/parseBook.ts,
+# parseToc): entries in div.betaka-index linking to the book's pages. Until
+# 2026 this was a size check, more than 40,000 characters against the
+# ~76,000 of fixtures/book-9260.html, whose contents list 357 entries inline.
+# shamela.ws now sends only the top level (21 entries, 15 branches the import
+# fetches from /ajax/titlechilds), ~28 KB whoever asks — a browser's
+# User-Agent or curl's, directly or through the Worker (FOUND_ISSUES 153) —
+# so the size no longer told a full page from a lighter one.
+$tocEntries = 0
+$toc = [regex]::Match($r.body, 'class="betaka-index"[\s\S]*?</div>')
+if ($toc.Success) { $tocEntries = ([regex]::Matches($toc.Value, 'href="[^"]*/book/9260/\d+"')).Count }
+Report 'lists the table of contents' ($tocEntries -gt 0) "($tocEntries entries linking to the book's pages)"
 
 Write-Host "`n=== dorar.net (the one most likely to refuse a datacentre IP) ==="
 # innamā al-aʿmāl bi-l-niyyāt — the most-cited hadith there is.
@@ -84,6 +111,8 @@ $r = Fetch '/sunnah/v1/collections'
 Report 'sunnah is off, so no API key can transit' ($r.status -eq 404) "(got $($r.status))"
 $r = Fetch '/nope/x'
 Report 'an unlisted host is refused' ($r.status -eq 404) "(got $($r.status))"
+
+Remove-Item $BodyFile -ErrorAction SilentlyContinue
 
 if ($fail -eq 0) {
   Write-Host "`nPASS - $pass/$pass checks passed." -ForegroundColor Green

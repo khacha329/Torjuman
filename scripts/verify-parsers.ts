@@ -1705,7 +1705,7 @@ check(
 check('it covers every āyah', englishBundle.ayat.length, 6236);
 expect(
   'and 2:255 reads correctly',
-  quranEnglish.at(quran.flatIndexOf(2, 255))?.startsWith('Allah! There is no deity save Him'),
+  quranEnglish.at(quran.flatIndexOf(2, 255))?.startsWith('Allah! There is no deity save Him') === true,
   '',
 );
 expect(
@@ -4324,7 +4324,7 @@ console.log('\n=== Taqrīb entries parse out of the body (Amendment 17 Part 3) =
   const graded = parseTaqribEntry('١٢٣- فلان بن فلان الكوفي ثقة حافظ من الثالثة مات سنة عشر');
   check('a qualified grading is read whole', graded?.profile.ibnHajar?.value, 'ثقة حافظ');
   check('  the ṭabaqa comes with it', graded?.profile.generation?.value, 'الثالثة');
-  expect('  and the death clause', graded?.profile.death?.value.startsWith('مات سنة'), '');
+  expect('  and the death clause', graded?.profile.death?.value.startsWith('مات سنة') === true, '');
   check('  with the nisba as the known-as', graded?.profile.knownAs?.value, 'الكوفي');
 
   const silent = parseTaqribEntry('١٢٤- فلان بن فلان');
@@ -4377,7 +4377,7 @@ console.log('\n=== Itqan shards convert, and merge with Taqrīb (Amendment 17 Pa
 
   // "-" means the file has no value. Printing it would claim the source
   // addressed the question and had nothing to say, which is a different claim.
-  check('  a "-" placeholder is absent, not a value', profile.laqab ?? profile.knownAs, null);
+  check('  a "-" placeholder is absent, not a value', profile.knownAs, null);
   check('  and so is a "-" death', profile.death, null);
 
   // The card's «حكم ابن حجر» row must be Ibn Ḥajar's, not an aggregate that
@@ -4973,7 +4973,9 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
   const env = { ALLOWED_ORIGINS: ALLOWED };
   const PROXY = 'https://hashiya-proxy.test.workers.dev';
 
-  let sent: { target: string; method: string; body: unknown; headers: Record<string, string> } | null = null;
+  // Declared through a cast: a plain `= null` lets TypeScript narrow it to
+  // null for good, since it cannot see the stubbed fetch below assign it.
+  let sent = null as { target: string; method: string; body: unknown; headers: Record<string, string> } | null;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (target: string, init: RequestInit) => {
     sent = {
@@ -5617,6 +5619,9 @@ console.log('\n=== Shared views ===');
   // -- the read-only adapter
 
   const shareStorage = new ShareStorageAdapter(bundle, ownStorage);
+  // The app holds it as a StorageAdapter, whose writes take arguments; the
+  // class's own signatures drop the ones it ignores.
+  const shareAsAdapter: import('../src/platform/storage/StorageAdapter').StorageAdapter = shareStorage;
 
   check('the shared book is readable', (await shareStorage.getBook(BOOK))?.title, 'شرح رياض الصالحين');
   check('an unrelated book is not', await shareStorage.getBook('shamela-1'), undefined);
@@ -5650,15 +5655,15 @@ console.log('\n=== Shared views ===');
 
   // The acceptance criterion, stated as a test: nothing a visitor does while
   // reading a shared chapter can write that chapter into their own library.
-  await shareStorage.putBook({} as never);
-  await shareStorage.putBlocks([] as never);
-  await shareStorage.putCard({} as never);
-  await shareStorage.putExplanationCard({} as never);
-  await shareStorage.putMarks([] as never);
-  await shareStorage.putEntities([] as never);
-  await shareStorage.putReadingPosition({} as never);
-  await shareStorage.putHadith({} as never);
-  await shareStorage.putNarratorProfiles([] as never);
+  await shareAsAdapter.putBook({} as never);
+  await shareAsAdapter.putBlocks([] as never);
+  await shareAsAdapter.putCard({} as never);
+  await shareAsAdapter.putExplanationCard({} as never);
+  await shareAsAdapter.putMarks([] as never);
+  await shareAsAdapter.putEntities([] as never);
+  await shareAsAdapter.putReadingPosition({} as never);
+  await shareAsAdapter.putHadith({} as never);
+  await shareAsAdapter.putNarratorProfiles([] as never);
   check('no write reaches the visitor’s own database', ownWrites, 0);
 
   let exportRefused = '';
@@ -5909,7 +5914,7 @@ console.log('\n=== Moving a tablet through the proxy instead of a saved file ===
       },
       async get(key: string) {
         const found = store.get(key);
-        return found ? new Response(found.bytes).body : null;
+        return found ? new Response(found.bytes as Uint8Array<ArrayBuffer>).body : null;
       },
       async delete(key: string) {
         store.delete(key);
@@ -6055,7 +6060,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
   const stored = [0, 1, 2, 3].map((i) => ({
     id: `v:p1:${i}`,
     text: `الفقرة ${i} من الكتاب`,
-  })) as unknown as Parameters<typeof readSelection>[0];
+  })) as unknown as NonNullable<Parameters<typeof readSelection>[0]>;
 
   // Only the two endpoints are mounted, as when the blocks between them have
   // scrolled out of the virtualized range: 1 and 2 are not in the DOM at all.
