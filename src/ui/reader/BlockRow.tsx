@@ -70,7 +70,7 @@ export const BlockRow = memo(function BlockRow({
   onMarginHold?: (block: Block, anchor: HTMLElement) => void;
   onMarkerClick: (marker: CardMarker, anchor: HTMLElement) => void;
   onBlockClick: (event: React.MouseEvent<HTMLParagraphElement>) => void;
-  /** Lecture mode: the paragraph's quick translation, when it is open. */
+  /** Reading mode: the paragraph's quick translation, when it is open. */
   quick?: InlineQuick;
   onQuickRetry: (row: InlineQuick['row']) => void;
 }) {
@@ -155,7 +155,7 @@ export const BlockRow = memo(function BlockRow({
           <BlockText block={block} entities={entities} marks={marks} highlight={highlight} />
         </p>
 
-        {/* Lecture mode's quick translation, under the paragraph and outside
+        {/* Reading mode's quick translation, under the paragraph and outside
             it, so it is never part of a block offset. Inside the measured
             row: opening it re-measures the row, and the rows below move. */}
         {quick && <QuickTranslationView quick={quick} onRetry={onQuickRetry} />}

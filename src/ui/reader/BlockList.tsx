@@ -86,12 +86,12 @@ interface BlockListProps {
   /** Margin long-press: open the Skip / Read / Clear / Note menu. */
   onMarginHold?: (block: Block, anchor: HTMLElement) => void;
   /**
-   * Lecture mode: a tap on a paragraph's text that hit no verse, ḥadīth or
+   * Reading mode: a tap on a paragraph's text that hit no verse, ḥadīth or
    * name (those still open their sheets). Absent in Study, where tapping the
    * text is how a cursor is placed before selecting (see ReaderScreen).
    */
   onParagraphTap?: (block: Block, element: HTMLElement) => void;
-  /** Lecture mode: the open paragraphs' quick translations, by block id. */
+  /** Reading mode: the open paragraphs' quick translations, by block id. */
   quickByBlock?: ReadonlyMap<string, InlineQuick>;
   /** Retry a failed quick translation. */
   onQuickRetry?: (row: InlineQuick['row']) => void;
@@ -211,9 +211,9 @@ export function BlockList({
    * click is only treated as a tap when it left no selection behind, so any
    * drag falls through to the normal selection path untouched.
    *
-   * In Lecture mode a tap that hit no entity goes to `onParagraphTap`, which
+   * In Reading mode a tap that hit no entity goes to `onParagraphTap`, which
    * shows or hides the paragraph's quick translation. Nothing can be selected
-   * there (index.css, `.reader-lecture`), so the selection test above passes.
+   * there (index.css, `.reader-reading-mode`), so the selection test above passes.
    */
   const handleBlockPointer = useCallback(
     (event: React.MouseEvent<HTMLParagraphElement>) => {
@@ -222,7 +222,7 @@ export function BlockList({
 
       const target = (event.target as HTMLElement).closest?.('[data-entity-id]');
       if (!(target instanceof HTMLElement)) {
-        // Lecture mode's paragraph tap: the text, not a marked word in it.
+        // Reading mode's paragraph tap: the text, not a marked word in it.
         if (!onParagraphTap) return;
         const paragraph = event.currentTarget;
         const index = indexById.get(paragraph.getAttribute('data-block-id') ?? '');

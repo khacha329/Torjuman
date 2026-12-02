@@ -94,7 +94,7 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
  * the nearest whitespace or punctuation on either side. Null where `offset`
  * falls on whitespace or punctuation, or outside the text.
  *
- * For Lecture mode's double-tap (`wordAtPoint`), where selection is off and
+ * For Reading mode's double-tap (`wordAtPoint`), where selection is off and
  * the browser's own word selection is not there to read. Harakāt, shadda and
  * tatweel are neither space nor punctuation, so they stay inside the word, and
  * the dictionary lookup folds them as it does for a selected word.
@@ -112,8 +112,8 @@ export function wordAt(text: string, offset: number): { start: number; end: numb
 /**
  * The word under a point on screen, read from the stored block's text.
  *
- * Lecture mode turns selection off on the reading surface (index.css,
- * `.reader-lecture`), so a double-tap leaves no word selected for
+ * Reading mode turns selection off on the reading surface (index.css,
+ * `.reader-reading-mode`), so a double-tap leaves no word selected for
  * `readSelection` to read, and the dictionary has to be found from where the
  * finger landed (docs/plans/lecture-mode.md, D6). The character under the
  * point is found by measuring the block's own text with `Range` rectangles:

@@ -482,13 +482,13 @@ export class ShareStorageAdapter implements StorageAdapter {
   putHadithConfirmation = ignored;
   deleteHadithConfirmation = ignored;
 
-  // ------------------------------------------- Lecture mode's quick translations
+  // ------------------------------------------- Reading mode's quick translations
 
   /**
    * None, for the shared book and every other: a bundle carries the owner's
    * cards and no quick translation, and the visitor's own rows (for a book of
    * the same id on their tablet) must not be laid over somebody else's
-   * chapter. Lecture mode is forced to Study in share mode, so nothing should
+   * chapter. Reading mode is forced to Study in share mode, so nothing should
    * ask; if something does, an empty list and a cache miss are the safe
    * answers, for the reason `getCardByCacheKey` gives. The writes are ignored,
    * as `putCard`'s are.

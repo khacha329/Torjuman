@@ -253,7 +253,7 @@ export const SOURCES_PROVIDER_ID = 'gemini' as const;
 export const SOURCES_GEMINI_MODEL = GEMINI_DEFAULT_MODEL;
 
 /**
- * Lecture mode's quick translation of a tapped paragraph: always Gemini, on
+ * Reading mode's quick translation of a tapped paragraph: always Gemini, on
  * its default model, whatever the active profile's provider (the owner's
  * spec, 2026-12-01: "Gemini Flash-Lite (the default from models.ts)"). A
  * quick translation is the card pipeline on a cheaper model, not a weaker
@@ -264,7 +264,7 @@ export const QUICK_TRANSLATION_PROVIDER = 'gemini' as const;
 export const QUICK_TRANSLATION_MODEL = GEMINI_DEFAULT_MODEL;
 
 /**
- * Lecture mode's machine vowelling (translation/tashkil.ts): Gemini on its
+ * Reading mode's machine vowelling (translation/tashkil.ts): Gemini on its
  * default model, like a quick translation, one request per paragraph, no
  * fallback chain — a vowelling that does not come is plain text, not a
  * failure worth a paid model.

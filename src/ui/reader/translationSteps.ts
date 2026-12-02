@@ -36,7 +36,7 @@ import type { KnownHadith } from '../../retrieval/enrich';
 
 /**
  * The anchor of a whole paragraph, as Translate all anchors each block:
- * Lecture mode's quick translation of a tapped paragraph.
+ * Reading mode's quick translation of a tapped paragraph.
  */
 export function paragraphAnchor(block: Pick<Block, 'id' | 'text'>) {
   return {
@@ -73,14 +73,14 @@ export function quickCacheKeyFor(
 }
 
 /**
- * Lecture mode's "Keep as card": a quick translation as a card of its own,
+ * Reading mode's "Keep as card": a quick translation as a card of its own,
  * with a new id, open, and without the quick row's machine vowelling (which
- * belongs to Lecture mode's view of the paragraph, not to a translation).
+ * belongs to Reading mode's view of the paragraph, not to a translation).
  * Everything else is the row as it is — its key, profile, model, segments,
  * cost — so the card is a card `isStale` reads under the same rule and the
  * cache serves it to a Study selection of the paragraph on that model
  * (docs/plans/lecture-mode.md, Design 9). The quick row is copied, not moved
- * (D9): the paragraph keeps showing it in Lecture mode.
+ * (D9): the paragraph keeps showing it in Reading mode.
  */
 export function cardFromQuick(row: QuickTranslation): TranslationCard {
   const { vowelling: _vowelling, replacesCardIds: _replaces, ...card } = row;

@@ -162,13 +162,13 @@ export interface TranslationCard extends CardBase {
 }
 
 /**
- * The machine vowelling (tashkīl) accepted for one paragraph in Lecture mode:
+ * The machine vowelling (tashkīl) accepted for one paragraph in Reading mode:
  * the paragraph's text with harakāt added, the model that added them, and
  * when. Display only — `Block.text` is never changed, because every block
  * offset, mark, card anchor and cache key is measured on the text as
  * imported. Accepted only when it differs from the block's text in harakāt
  * alone, and checked against that text again before it is shown, so a block
- * re-imported with different words never shows a stale vowelling. Lecture
+ * re-imported with different words never shows a stale vowelling. Reading
  * mode's tashkīl step fills it; no row before that step has one.
  */
 export interface Vowelling {
@@ -178,12 +178,12 @@ export interface Vowelling {
 }
 
 /**
- * A Lecture mode quick translation: one paragraph tapped (or translated ahead)
+ * A Reading mode quick translation: one paragraph tapped (or translated ahead)
  * and shown under it in the reader. A row shaped exactly like a translation
  * card, keyed by the same `cacheKeyFor` and made by the same cloud pipeline,
  * so "Keep as card" is a plain copy and a kept card is never stale. Kept apart
  * from `cards`, in its own store (`quickTranslations`, version 14), so
- * Lecture mode's cheap paragraph translations never crowd the card panel, its
+ * Reading mode's cheap paragraph translations never crowd the card panel, its
  * cache lookups or its counts. Per book, in the work backup and the tablet
  * transfer like cards; never in a shared chapter.
  */

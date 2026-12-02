@@ -7,7 +7,7 @@ import { geminiModelName } from '../../translation/gemini';
 import { ErrorPanel, ProviderBadge, SegmentView, useWholeHadithOpen } from './TranslationCardView';
 import type { InlineQuick } from './useQuickTranslations';
 
-// Lecture mode's quick translation, under its paragraph (docs/plans/
+// Reading mode's quick translation, under its paragraph (docs/plans/
 // lecture-mode.md, Design 6).
 //
 // The card's own parts, not a second rendering of a translation: each segment

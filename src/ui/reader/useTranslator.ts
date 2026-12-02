@@ -584,7 +584,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         }
 
         // The provider's answer and everything done to it before it is a card
-        // (cloudTranslation.ts), shared with Lecture mode's quick translations.
+        // (cloudTranslation.ts), shared with Reading mode's quick translations.
         const { finished, outcome, excerptRequests } = await translateOnCloud({
           anchor,
           standalone,
@@ -893,7 +893,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   );
 
   /**
-   * Lecture mode's "Keep as card": a complete quick translation stored as a
+   * Reading mode's "Keep as card": a complete quick translation stored as a
    * card (`cardFromQuick`), shown in the panel at once. Nothing is asked of a
    * model; the quick row stays.
    */
@@ -920,7 +920,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
   );
 
   /**
-   * A request made outside `translate` counted in the session totals: Lecture
+   * A request made outside `translate` counted in the session totals: Reading
    * mode's quick translations (useQuickTranslations), which share this line
    * so the session shows one cost, not two (docs/plans/lecture-mode.md, D11).
    */

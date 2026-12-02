@@ -5,9 +5,9 @@ import { ExperimentalOnly } from './ExperimentalSection';
 
 // Settings → reading: the reader's font, text size and line height. Moved
 // verbatim from SettingsScreen.tsx in restructure Phase 5 step 5d5
-// (docs/refactor/plans/phase5-big-ui-files.md). Lecture mode's two settings
+// (docs/refactor/plans/phase5-big-ui-files.md). Reading mode's two settings
 // (translate ahead; machine vowelling, behind Experimental features) are here
-// too, since Lecture mode is a way of reading a book, not of translating one
+// too, since Reading mode is a way of reading a book, not of translating one
 // (docs/plans/lecture-mode.md, D13).
 
 export function ReadingSection() {
@@ -54,7 +54,7 @@ export function ReadingSection() {
         </Field>
 
         <Field
-          label={`Translate ahead in Lecture mode — ${settings.translateAhead} paragraph${settings.translateAhead === 1 ? '' : 's'}`}
+          label={`Translate ahead in Reading mode — ${settings.translateAhead} paragraph${settings.translateAhead === 1 ? '' : 's'}`}
           hint="After a tap, the next paragraphs of the chapter are translated in the background. Each is a request; nothing ahead while offline or while a request is failing."
         >
           <input
@@ -77,7 +77,7 @@ export function ReadingSection() {
               onChange={(event) => void updateSettings({ machineVowelling: event.target.checked })}
             />
             <span className="text-sm">
-              Machine vowelling in Lecture mode
+              Machine vowelling in Reading mode
               <span className="mt-0.5 block text-xs text-muted">
                 A tapped paragraph is shown again with harakāt added by the model, labelled as
                 such. Its marked verses and ḥadīth are left as printed, and a vowelling is kept

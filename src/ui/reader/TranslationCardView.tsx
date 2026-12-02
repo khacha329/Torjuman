@@ -1148,7 +1148,7 @@ export function SegmentView({
   pickedBy: (pick: number) => 'reader' | 'owner' | 'visitor';
   onPick: (pick: number | undefined) => void;
   /**
-   * Leave the segment's Arabic out: Lecture mode's quick translation of a
+   * Leave the segment's Arabic out: Reading mode's quick translation of a
    * prose segment, whose Arabic is the paragraph just above it
    * (QuickTranslationView). A card always shows it.
    */

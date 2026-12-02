@@ -103,14 +103,14 @@
 //   - reader-page-cards: the same body with seedCards' five cards instead —
 //     the margin markers (CardMarkerDot) and translated-range strips, and at
 //     960 the panel holding the cards;
-//   - reader-lecture: the book in Lecture mode with a fake Gemini key, block 0
+//   - reader-reading-mode: the book in Reading mode with a fake Gemini key, block 0
 //     tapped and Gemini's host answered with one canned translation — the
-//     header's switch on Lecture and the quick translation under the
+//     header's switch on Reading mode and the quick translation under the
 //     paragraph (QuickTranslationView; docs/plans/lecture-mode.md);
-//   - reader-lecture-vowelled: reader-lecture with machine vowelling on, its
+//   - reader-reading-mode-vowelled: reader-reading-mode with machine vowelling on, its
 //     vowelling of block 0 (a canned answer the letter check accepts) above
 //     the English;
-//   - reader-quick-tab: reader-lecture's page, the card panel's Quick tab chosen (at 600
+//   - reader-quick-tab: reader-reading-mode's page, the card panel's Quick tab chosen (at 600
 //     the cards sheet opened first): the quick translation listed with Keep
 //     as card and Delete (QuickList);
 //   - reader-collapsed (960): Hide cards tapped, with seedCards' five cards —
@@ -665,11 +665,11 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
         body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
       });
     }
-    // Lecture mode's quick translation (reader-lecture): Gemini's host answered
+    // Reading mode's quick translation (reader-reading-mode): Gemini's host answered
     // with one canned translation of the tapped paragraph, block 0, so the
     // capture shows a finished translation under it. Synthetic English.
     if (network.quickGemini && url.hostname === 'generativelanguage.googleapis.com') {
-      // Machine vowelling's request (reader-lecture-vowelled): each piece it
+      // Machine vowelling's request (reader-reading-mode-vowelled): each piece it
       // sent, with a fatḥa after every letter, which the letter check accepts.
       if (url.pathname.endsWith(':generateContent')) {
         const pieces = JSON.parse(JSON.parse(route.request().postData() ?? '{}').contents?.[0]?.parts?.[0]?.text ?? '[]');
@@ -728,11 +728,11 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   if (network.glossAuthError) {
     await page.evaluate(() => localStorage.setItem('shamela-reader.anthropic-api-key', 'sk-ant-u-check-not-a-real-key'));
   }
-  // A fake Gemini key and the book in Lecture mode, for reader-lecture only.
+  // A fake Gemini key and the book in Reading mode, for reader-reading-mode only.
   if (network.quickGemini) {
     await page.evaluate((book) => {
       localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-u-check-not-a-real-key');
-      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'lecture');
+      localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading');
     }, BOOK);
   }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
@@ -1159,7 +1159,7 @@ const ONLY_THE_DIALOG =
   'body *:not([role="dialog"]):not([role="dialog"] *) { visibility: hidden !important; } ' +
   '[role="dialog"] { visibility: visible !important; }';
 
-/** The reader book's first paragraph (seedRows), which reader-lecture taps. */
+/** The reader book's first paragraph (seedRows), which reader-reading-mode taps. */
 const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
 
 async function readerCaptures(fresh, profile, dir) {
@@ -1275,8 +1275,8 @@ async function readerCaptures(fresh, profile, dir) {
   await capture(page, dir, 'reader-page');
   await page.context().close();
 
-  // Lecture mode (docs/plans/lecture-mode.md): the header's switch on
-  // Lecture, the margin no longer a control, and block 0 tapped — its quick
+  // Reading mode (docs/plans/lecture-mode.md): the header's switch on
+  // Reading mode, the margin no longer a control, and block 0 tapped — its quick
   // translation under it, from a canned Gemini answer. The tap is a finger's,
   // on the paragraph's fourth character, then the tap's 300 ms wait.
   // Translate ahead 0: with it at its default, the paragraphs after block 0
@@ -1298,7 +1298,7 @@ async function readerCaptures(fresh, profile, dir) {
     await page.touchscreen.tap(point.x, point.y);
     await page.locator('[data-quick-translation]').getByText('a quick translation written for check U').waitFor();
   }
-  await capture(page, dir, 'reader-lecture');
+  await capture(page, dir, 'reader-reading-mode');
 
   // The card panel's Quick tab with that quick translation in it, at 960 in
   // the panel beside the text, at 600 in the bottom sheet opened first.
@@ -1331,7 +1331,7 @@ async function readerCaptures(fresh, profile, dir) {
     await page.touchscreen.tap(point.x, point.y);
     await page.locator('[data-machine-vowelling]').waitFor();
   }
-  await capture(page, dir, 'reader-lecture-vowelled');
+  await capture(page, dir, 'reader-reading-mode-vowelled');
   await page.context().close();
 
   // The same, with seedCards' five cards: the margin markers (CardMarkerDot)

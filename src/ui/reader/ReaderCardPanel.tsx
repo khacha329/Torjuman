@@ -55,7 +55,7 @@ export function ReaderCardPanel({
   sources: ReturnType<typeof useSources>;
   sharh: ReturnType<typeof useSharh>;
   editNote: (card: Card) => Promise<void>;
-  /** Lecture mode's Quick tab, where it is offered (CardPanel's `quick`). */
+  /** Reading mode's Quick tab, where it is offered (CardPanel's `quick`). */
   quick?: Omit<QuickListProps, 'blocks' | 'citationFor'>;
   /** Counts each time a card is made active (ReaderScreen). */
   cardShown: number;

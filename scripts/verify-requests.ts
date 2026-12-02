@@ -2349,7 +2349,7 @@ await scenario('excerpt.gemini.safety', [excerptGemini('', 'SAFETY')], excerpt('
 await scenario('excerpt.gemini.429', [geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED')], excerpt('gemini'));
 await scenario('excerpt.gemini.not-json', [{ status: 200, headers: { 'content-type': 'text/html' }, body: '<html>login</html>' }], excerpt('gemini'));
 
-// ------------------------------------- Lecture mode's machine vowelling (tashkīl)
+// ------------------------------------- Reading mode's machine vowelling (tashkīl)
 //
 // translation/tashkil.ts's one call: a non-streamed generateContent with a
 // JSON-list schema, through gemini.ts's POST. Last among the call sites, so

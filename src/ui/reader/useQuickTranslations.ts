@@ -29,7 +29,7 @@ import {
   samePassage,
 } from './translationSteps';
 
-// Lecture mode's quick translations: a tapped paragraph translated whole,
+// Reading mode's quick translations: a tapped paragraph translated whole,
 // shown under it (docs/plans/lecture-mode.md, Design 1–3, 6, 10).
 //
 // The same pipeline as a card. `translateOnCloud` is the card's own cloud
@@ -75,16 +75,16 @@ export interface UseQuickTranslationsInput {
    */
   entitiesLoaded: boolean;
   /**
-   * The book is read in Lecture mode now. Machine vowelling asks for nothing
-   * in Study: a paragraph opened in Lecture whose translation arrives after a
+   * The book is read in Reading mode now. Machine vowelling asks for nothing
+   * in Study: a paragraph opened in Reading mode whose translation arrives after a
    * switch to Study is not vowelled (the final review).
    */
-  lecture: boolean;
+  inReadingMode: boolean;
   /** The translator's session totals, which quick requests share (D11). */
   countRequest: (providerId: ProviderId, result: Pick<TranslationResult, 'usage' | 'costUsd'>) => void;
 }
 
-export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, lecture, countRequest }: UseQuickTranslationsInput) {
+export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded, inReadingMode, countRequest }: UseQuickTranslationsInput) {
   const { storage, http, activeProfile, glossary, settings } = useApp();
   const glossaryHash = glossaryHashOf(glossary);
 
@@ -235,7 +235,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       // profile's provider, which may be a paid one.
       const apiKey = secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER);
       if (!apiKey) {
-        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         return null;
       }
       const anchor = paragraphAnchor(block);
@@ -419,7 +419,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   const toggle = useCallback(
     (block: Block) => {
       if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
-        setNotice('Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.');
+        setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         return;
       }
       if (open.has(block.id)) {
@@ -587,7 +587,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
   // the switch is on: when it opens, when its translation arrives, or when the
   // switch is turned on with it open. Never one only translated ahead.
   useEffect(() => {
-    if (!vowellingOn || !lecture) return;
+    if (!vowellingOn || !inReadingMode) return;
     for (const id of open) {
       const block = blocks.find((candidate) => candidate.id === id);
       const row = block ? shownFor(block) : undefined;
@@ -595,7 +595,7 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
       const quickRow = row ? rows.find((existing) => existing.id === row.id) : undefined;
       if (block && quickRow) void vowel(quickRow, block);
     }
-  }, [blocks, lecture, open, rows, shownFor, vowel, vowellingOn]);
+  }, [blocks, inReadingMode, open, rows, shownFor, vowel, vowellingOn]);
 
   /** The open paragraphs and what each shows, for the block list. */
   const inline = useMemo(() => {

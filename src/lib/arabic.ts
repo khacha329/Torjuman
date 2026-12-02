@@ -266,7 +266,7 @@ export function vocalisation(text: string): number {
 /**
  * The harakāt, and only them: tanwīn (U+064B–U+064D), fatḥa, ḍamma, kasra
  * (U+064E–U+0650), shadda (U+0651), sukūn (U+0652), and the dagger alif
- * (U+0670), which vowelled print writes in هٰذا and ذٰلك. What Lecture mode's
+ * (U+0670), which vowelled print writes in هٰذا and ذٰلك. What Reading mode's
  * machine vowelling may add. Narrower than DIACRITICS on purpose (the step 8
  * review): that class also holds the honorific signs (ؑ ؓ), the Qurʾānic
  * pause marks and ۞ ۩, the small wāw and yāʾ, and the combining hamza and
@@ -279,7 +279,7 @@ const HARAKA = /[\u064B-\u0652\u0670]/;
 const VOWEL = /[\u064B-\u0650\u0652]/;
 
 /**
- * A text's letters with its harakāt taken away, for Lecture mode's machine
+ * A text's letters with its harakāt taken away, for Reading mode's machine
  * vowelling check (translation/tashkil.ts): Unicode NFC first, so a hamza or
  * madda written as a combining mark becomes the letter it composes (ا +
  * U+0654 is أ; where nothing composes, as on ى, the mark stays and counts as

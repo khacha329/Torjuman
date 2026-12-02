@@ -26226,11 +26226,11 @@
       ]
     },
     {
-      "id": "Lecture mode, quick translations",
+      "id": "Reading mode, quick translations",
       "scenarios": [
         {
-          "id": "lecture-tap",
-          "through": "Lecture mode: block 1 tapped → one Flash-Lite request held, the paragraph showing \"Translating…\"; answered: the quick translation under the paragraph, a quickTranslations row, no card",
+          "id": "reading-tap",
+          "through": "Reading mode: block 1 tapped → one Flash-Lite request held, the paragraph showing \"Translating…\"; answered: the quick translation under the paragraph, a quickTranslations row, no card",
           "requests": [
             {
               "method": "POST",
@@ -26367,7 +26367,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -26401,12 +26401,12 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, quickly"
             }
           ]
         },
         {
-          "id": "lecture-collapse",
+          "id": "reading-collapse",
           "through": "block 1 tapped again: its quick translation closes, no request",
           "requests": [],
           "states": [],
@@ -26425,7 +26425,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -26459,7 +26459,7 @@
           "inline": []
         },
         {
-          "id": "lecture-reopen",
+          "id": "reading-reopen",
           "through": "block 1 tapped a third time: open again from the stored row, no request",
           "requests": [],
           "states": [],
@@ -26478,7 +26478,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -26512,12 +26512,12 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, quickly"
             }
           ]
         },
         {
-          "id": "lecture-scripture",
+          "id": "reading-scripture",
           "through": "block 5 (a matn quoting a ḥadīth) tapped, the reply giving the ḥadīth model English: the ḥadīth segment shows no model English — enrichment's verified text or \"translation unavailable\", as on a card",
           "requests": [
             {
@@ -26636,7 +26636,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -26714,7 +26714,7 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, quickly"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, quickly"
             },
             {
               "block": "shamela-616161:p2:4",
@@ -26723,7 +26723,7 @@
           ]
         },
         {
-          "id": "lecture-scripture-verse",
+          "id": "reading-scripture-verse",
           "through": "block 13 (prose, then Ibrāhīm 2, written for this scenario) tapped, the reply giving the verse model English: the verse segment shows no model English — the verse’s own English or \"translation unavailable\", as on a card",
           "requests": [
             {
@@ -26842,7 +26842,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -26969,7 +26969,7 @@
           ]
         },
         {
-          "id": "lecture-error-400",
+          "id": "reading-error-400",
           "through": "block 4 tapped, answered HTTP 400: the failure under the paragraph with its reason and Retry; the failed row stored",
           "requests": [
             {
@@ -27088,7 +27088,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -27242,7 +27242,7 @@
           ]
         },
         {
-          "id": "lecture-truncated",
+          "id": "reading-truncated",
           "through": "block 10 tapped, answered MAX_TOKENS twice: what came back shown, the reason, Retry; the raw reply stored (a paid response is never discarded)",
           "requests": [
             {
@@ -27460,7 +27460,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -27643,7 +27643,7 @@
           ]
         },
         {
-          "id": "lecture-retry",
+          "id": "reading-retry",
           "through": "block 4's Retry: asked again, answered; the complete row replaces the failed one, which held nothing paid for",
           "requests": [
             {
@@ -27762,7 +27762,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -27912,7 +27912,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Lecture: the fourth paragraph, on a retry",
+                  "english": "Reading mode: the fourth paragraph, on a retry",
                   "source": "model"
                 }
               ],
@@ -27946,7 +27946,7 @@
           "inline": [
             {
               "block": "shamela-616161:p1:3",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the fourth paragraph, on a retry"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the fourth paragraph, on a retry"
             },
             {
               "block": "shamela-616161:p3:9",
@@ -27959,7 +27959,7 @@
           ]
         },
         {
-          "id": "lecture-busy",
+          "id": "reading-busy",
           "through": "block 3 tapped, Flash Lite 3.5 answering 503 three times (its two retries): Flash 3.8 answers, and the paragraph says so",
           "requests": [
             {
@@ -28375,7 +28375,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, quickly",
+                  "english": "Reading mode: the first paragraph, quickly",
                   "source": "model"
                 }
               ],
@@ -28525,7 +28525,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Lecture: the fourth paragraph, on a retry",
+                  "english": "Reading mode: the fourth paragraph, on a retry",
                   "source": "model"
                 }
               ],
@@ -28562,7 +28562,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph, from the next model",
+                  "english": "Reading mode: the third paragraph, from the next model",
                   "source": "model"
                 }
               ],
@@ -28601,11 +28601,11 @@
           "inline": [
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash 3.8\nfree tier\nFlash Lite 3.5 was busy, so Flash 3.8 answered.\n\nLecture: the third paragraph, from the next model"
+              "text": "Quick translation\nGemini · Flash 3.8\nfree tier\nFlash Lite 3.5 was busy, so Flash 3.8 answered.\n\nReading mode: the third paragraph, from the next model"
             },
             {
               "block": "shamela-616161:p1:3",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the fourth paragraph, on a retry"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the fourth paragraph, on a retry"
             },
             {
               "block": "shamela-616161:p3:9",
@@ -28620,11 +28620,11 @@
       ]
     },
     {
-      "id": "Lecture mode, no Gemini key",
+      "id": "Reading mode, no Gemini key",
       "scenarios": [
         {
-          "id": "lecture-no-key",
-          "through": "Lecture mode, no Gemini key: block 1 tapped → the notice says Lecture mode translates on Gemini; no request",
+          "id": "reading-no-key",
+          "through": "Reading mode, no Gemini key: block 1 tapped → the notice says Reading mode translates on Gemini; no request",
           "requests": [],
           "states": [],
           "cards": [],
@@ -28632,7 +28632,7 @@
           "screen": {
             "bars": [
               "No translation key yet. Gemini's is free, needs no payment method, and takes about two minutes.\nAdd a key",
-              "Lecture mode translates on Gemini. Add a Gemini API key in Settings to use it.\nDismiss"
+              "Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.\nDismiss"
             ],
             "session": null,
             "panel": [],
@@ -28643,7 +28643,7 @@
       ]
     },
     {
-      "id": "Lecture mode, translate ahead 2",
+      "id": "Reading mode, translate ahead 2",
       "scenarios": [
         {
           "id": "ahead-tap",
@@ -28963,7 +28963,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29000,7 +29000,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29037,7 +29037,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29071,7 +29071,7 @@
           "inline": [
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             }
           ]
         },
@@ -29195,7 +29195,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29232,7 +29232,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29269,7 +29269,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29306,7 +29306,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -29347,11 +29347,11 @@
           "inline": [
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             }
           ]
         },
@@ -29475,7 +29475,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29512,7 +29512,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29549,7 +29549,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29586,7 +29586,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -29630,7 +29630,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -29664,15 +29664,15 @@
           "inline": [
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         },
@@ -29796,7 +29796,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -29833,7 +29833,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -29870,7 +29870,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -29907,7 +29907,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -29951,7 +29951,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -30012,15 +30012,15 @@
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         },
@@ -30044,7 +30044,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -30081,7 +30081,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -30118,7 +30118,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -30155,7 +30155,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -30199,7 +30199,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -30260,19 +30260,19 @@
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         },
@@ -30495,7 +30495,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -30532,7 +30532,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -30569,7 +30569,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -30606,7 +30606,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -30650,7 +30650,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -30710,7 +30710,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 3",
+                  "english": "Reading mode ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -30747,7 +30747,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Lecture ahead: paragraph 4",
+                  "english": "Reading mode ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -30785,23 +30785,23 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         },
@@ -30825,7 +30825,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -30862,7 +30862,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -30899,7 +30899,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -30936,7 +30936,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -30980,7 +30980,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -31040,7 +31040,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 3",
+                  "english": "Reading mode ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -31077,7 +31077,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Lecture ahead: paragraph 4",
+                  "english": "Reading mode ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -31115,33 +31115,33 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 8"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 8"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         },
         {
           "id": "ahead-study-stops",
-          "through": "block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Lecture after",
+          "through": "block 9 tapped, its request held; Study tapped meanwhile; then answered: nothing ahead (blocks 10 and 11 would be asked otherwise); back to Reading mode after",
           "requests": [
             {
               "method": "POST",
@@ -31259,7 +31259,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -31296,7 +31296,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -31333,7 +31333,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -31370,7 +31370,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -31414,7 +31414,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -31474,7 +31474,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 3",
+                  "english": "Reading mode ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -31511,7 +31511,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Lecture ahead: paragraph 4",
+                  "english": "Reading mode ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -31548,7 +31548,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة التاسعة: نص للتجربة يرفضه الخادم لأن المفتاح لا يصلح.",
-                  "english": "Lecture ahead: paragraph 9",
+                  "english": "Reading mode ahead: paragraph 9",
                   "source": "model"
                 }
               ],
@@ -31586,31 +31586,31 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 8"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 8"
             },
             {
               "block": "shamela-616161:p3:8",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 9"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 9"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         },
@@ -31833,7 +31833,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي أول: هذا شرح لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 6",
+                  "english": "Reading mode ahead: paragraph 6",
                   "source": "model"
                 }
               ],
@@ -31870,7 +31870,7 @@
                 {
                   "type": "prose",
                   "arabic": "شرح تجريبي ثان: وفيه بيان لما سبق، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 7",
+                  "english": "Reading mode ahead: paragraph 7",
                   "source": "model"
                 }
               ],
@@ -31907,7 +31907,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 8",
+                  "english": "Reading mode ahead: paragraph 8",
                   "source": "model"
                 }
               ],
@@ -31944,7 +31944,7 @@
                 {
                   "type": "prose",
                   "arabic": "عن أبي هريرة رضي الله عنه قال: «هذا متن حديث تجريبي لفحص الترجمة، وليس من كتاب حقيقي».",
-                  "english": "Lecture ahead: paragraph 5",
+                  "english": "Reading mode ahead: paragraph 5",
                   "source": "model",
                   "modelWording": [
                     {
@@ -31988,7 +31988,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثانية عشرة: آخر نص في هذا الكتاب التجريبي.",
-                  "english": "Lecture ahead: paragraph 12",
+                  "english": "Reading mode ahead: paragraph 12",
                   "source": "model"
                 }
               ],
@@ -32048,7 +32048,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture ahead: paragraph 3",
+                  "english": "Reading mode ahead: paragraph 3",
                   "source": "model"
                 }
               ],
@@ -32085,7 +32085,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الرابعة: نص آخر للتجربة يرد عليه خطأ مصطنع من الخادم.",
-                  "english": "Lecture ahead: paragraph 4",
+                  "english": "Reading mode ahead: paragraph 4",
                   "source": "model"
                 }
               ],
@@ -32122,7 +32122,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة التاسعة: نص للتجربة يرفضه الخادم لأن المفتاح لا يصلح.",
-                  "english": "Lecture ahead: paragraph 9",
+                  "english": "Reading mode ahead: paragraph 9",
                   "source": "model"
                 }
               ],
@@ -32159,7 +32159,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة العاشرة: نص للتجربة يقطع جوابه قبل تمامه.",
-                  "english": "Lecture ahead: paragraph 10",
+                  "english": "Reading mode ahead: paragraph 10",
                   "source": "model"
                 }
               ],
@@ -32196,7 +32196,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الحادية عشرة: نص للتجربة لا يصل طلبه إلى الخادم.",
-                  "english": "Lecture ahead: paragraph 11",
+                  "english": "Reading mode ahead: paragraph 11",
                   "source": "model"
                 }
               ],
@@ -32234,42 +32234,42 @@
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 3"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 3"
             },
             {
               "block": "shamela-616161:p2:4",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 5\n\nDashed line: this English is the model's and may hold its own wording of a quoted ḥadīth or report; no verified translation is shown."
             },
             {
               "block": "shamela-616161:p2:5",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 6"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 6"
             },
             {
               "block": "shamela-616161:p2:6",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 7"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 7"
             },
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 8"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 8"
             },
             {
               "block": "shamela-616161:p3:8",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 9"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 9"
             },
             {
               "block": "shamela-616161:p3:10",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 11"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 11"
             },
             {
               "block": "shamela-616161:p3:11",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture ahead: paragraph 12"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode ahead: paragraph 12"
             }
           ]
         }
       ]
     },
     {
-      "id": "Lecture mode, the Quick tab",
+      "id": "Reading mode, the Quick tab",
       "scenarios": [
         {
           "id": "quick-tab",
@@ -32479,8 +32479,8 @@
             {
               "at": "the Quick tab",
               "shown": [
-                "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, for the Quick tab\n\nKeep as card\nDelete",
-                "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the third paragraph, for the Quick tab\n\nKeep as card\nDelete"
+                "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, for the Quick tab\n\nKeep as card\nDelete",
+                "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the third paragraph, for the Quick tab\n\nKeep as card\nDelete"
               ]
             }
           ],
@@ -32499,7 +32499,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32536,7 +32536,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph, for the Quick tab",
+                  "english": "Reading mode: the third paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32570,11 +32570,11 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, for the Quick tab"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, for the Quick tab"
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the third paragraph, for the Quick tab"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the third paragraph, for the Quick tab"
             }
           ]
         },
@@ -32587,8 +32587,8 @@
             {
               "at": "after Keep as card",
               "shown": [
-                "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, for the Quick tab\n\nKept as card\nDelete",
-                "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the third paragraph, for the Quick tab\n\nKeep as card\nDelete"
+                "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, for the Quick tab\n\nKept as card\nDelete",
+                "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the third paragraph, for the Quick tab\n\nKeep as card\nDelete"
               ]
             }
           ],
@@ -32606,7 +32606,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32645,7 +32645,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32682,7 +32682,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph, for the Quick tab",
+                  "english": "Reading mode: the third paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32716,11 +32716,11 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, for the Quick tab"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, for the Quick tab"
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the third paragraph, for the Quick tab"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the third paragraph, for the Quick tab"
             }
           ]
         },
@@ -32743,7 +32743,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32782,7 +32782,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32819,7 +32819,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph, for the Quick tab",
+                  "english": "Reading mode: the third paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32850,7 +32850,7 @@
             "panel": [
               {
                 "id": "card_mwkgq3mo00313b9",
-                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nLecture: the first paragraph, for the Quick tab\n\nRetranslate ▾\nCopy English\nDelete"
+                "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nالفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\n\nReading mode: the first paragraph, for the Quick tab\n\nRetranslate ▾\nCopy English\nDelete"
               }
             ],
             "rail": null
@@ -32859,14 +32859,14 @@
         },
         {
           "id": "quick-delete",
-          "through": "Lecture tapped; the Quick tab; block 3's Delete: its row gone from the store and the list; block 1's stays",
+          "through": "Reading mode tapped; the Quick tab; block 3's Delete: its row gone from the store and the list; block 1's stays",
           "requests": [],
           "states": [],
           "inlineStates": [
             {
               "at": "after Delete",
               "shown": [
-                "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, for the Quick tab\n\nKept as card\nDelete"
+                "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.\nج١ ص١\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, for the Quick tab\n\nKept as card\nDelete"
               ]
             }
           ],
@@ -32884,7 +32884,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32923,7 +32923,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, for the Quick tab",
+                  "english": "Reading mode: the first paragraph, for the Quick tab",
                   "source": "model"
                 }
               ],
@@ -32957,14 +32957,14 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the first paragraph, for the Quick tab"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the first paragraph, for the Quick tab"
             }
           ]
         }
       ]
     },
     {
-      "id": "Lecture mode, machine vowelling",
+      "id": "Reading mode, machine vowelling",
       "scenarios": [
         {
           "id": "vowel-accept",
@@ -33131,7 +33131,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, vowelled",
+                  "english": "Reading mode: the first paragraph, vowelled",
                   "source": "model"
                 }
               ],
@@ -33170,7 +33170,7 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nاَلَفَقَرَةَ اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nLecture: the first paragraph, vowelled"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nاَلَفَقَرَةَ اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nReading mode: the first paragraph, vowelled"
             }
           ]
         },
@@ -33339,7 +33339,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, vowelled",
+                  "english": "Reading mode: the first paragraph, vowelled",
                   "source": "model"
                 }
               ],
@@ -33381,7 +33381,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph",
+                  "english": "Reading mode: the third paragraph",
                   "source": "model"
                 }
               ],
@@ -33415,11 +33415,11 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nاَلَفَقَرَةَ اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nLecture: the first paragraph, vowelled"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nاَلَفَقَرَةَ اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nReading mode: the first paragraph, vowelled"
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling discarded: its letters are not the paragraph’s own.\n\nLecture: the third paragraph"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling discarded: its letters are not the paragraph’s own.\n\nReading mode: the third paragraph"
             }
           ]
         },
@@ -33543,7 +33543,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, vowelled",
+                  "english": "Reading mode: the first paragraph, vowelled",
                   "source": "model"
                 }
               ],
@@ -33585,7 +33585,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph",
+                  "english": "Reading mode: the third paragraph",
                   "source": "model"
                 }
               ],
@@ -33663,11 +33663,11 @@
           "inline": [
             {
               "block": "shamela-616161:p1:0",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nاَلَفَقَرَةَ اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nLecture: the first paragraph, vowelled"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling — harakāt added by Gemini Flash Lite 3.5, not the book’s\n\nاَلَفَقَرَةَ اَلَأَوَلَىَ: هَذَاَ نَصَ تَجَرَيَبَيَ لَفَحَصَ اَلَتَرَجَمَةَ، وَلَيَسَ مَنَ كَتَاَبَ حَقَيَقَيَ.\n\nReading mode: the first paragraph, vowelled"
             },
             {
               "block": "shamela-616161:p1:2",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling discarded: its letters are not the paragraph’s own.\n\nLecture: the third paragraph"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nMachine vowelling discarded: its letters are not the paragraph’s own.\n\nReading mode: the third paragraph"
             },
             {
               "block": "shamela-616161:p2:4",
@@ -33840,7 +33840,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, vowelled",
+                  "english": "Reading mode: the first paragraph, vowelled",
                   "source": "model"
                 }
               ],
@@ -33882,7 +33882,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph",
+                  "english": "Reading mode: the third paragraph",
                   "source": "model"
                 }
               ],
@@ -34133,7 +34133,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الأولى: هذا نص تجريبي لفحص الترجمة، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the first paragraph, vowelled",
+                  "english": "Reading mode: the first paragraph, vowelled",
                   "source": "model"
                 }
               ],
@@ -34175,7 +34175,7 @@
                 {
                   "type": "prose",
                   "arabic": "الفقرة الثالثة: وفيه بيان لما سبق من القول، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the third paragraph",
+                  "english": "Reading mode: the third paragraph",
                   "source": "model"
                 }
               ],
@@ -34305,7 +34305,7 @@
                 {
                   "type": "prose",
                   "arabic": "هذا متن ثان تجريبي، وليس من كتاب حقيقي.",
-                  "english": "Lecture: the eighth paragraph, not vowelled",
+                  "english": "Reading mode: the eighth paragraph, not vowelled",
                   "source": "model"
                 }
               ],
@@ -34339,7 +34339,7 @@
           "inline": [
             {
               "block": "shamela-616161:p2:7",
-              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nLecture: the eighth paragraph, not vowelled"
+              "text": "Quick translation\nGemini · Flash Lite 3.5\nfree tier\n\nReading mode: the eighth paragraph, not vowelled"
             }
           ]
         }

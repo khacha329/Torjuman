@@ -5,7 +5,7 @@ import { TranslationError } from './TranslationProvider';
 // What the Gemini model calls share: a model method's URL, a JSON POST with
 // the key in its header, the reading of a 429's retry-after, and the mapping
 // of an error response. Translation (providers/GeminiProvider.ts), QUL
-// compile (qul/compile.ts) and Lecture mode's machine vowelling
+// compile (qul/compile.ts) and Reading mode's machine vowelling
 // (translation/tashkil.ts) keep their own parsing and their own retry policy:
 // translation retries a 429 up to MAX_RETRIES, compile and vowelling do not. Until
 // FOUND_ISSUES 11 compile also had its own status checks and never read the

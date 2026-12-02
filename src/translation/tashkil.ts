@@ -11,7 +11,7 @@ import {
 } from './gemini';
 import { TranslationError } from './TranslationProvider';
 
-// Lecture mode's machine vowelling (tashkīl): a paragraph shown again with
+// Reading mode's machine vowelling (tashkīl): a paragraph shown again with
 // the harakāt a model added, under the label "machine vowelling", behind
 // Settings' Experimental features switch (docs/plans/lecture-mode.md,
 // Design 11, D12).

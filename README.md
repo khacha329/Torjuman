@@ -563,8 +563,8 @@ provider's default model (`runnableProvider` in
 that provider's card; Retranslate on an old on-device card goes the same way.
 Turning the switch on brings everything back as it was, downloaded weights
 included. The switch is one general setting (`experimentalFeatures`), not an
-on-device one: Lecture mode's machine vowelling (tashkīl) sits behind it too
-(see "Lecture mode").
+on-device one: Reading mode's machine vowelling (tashkīl) sits behind it too
+(see "Reading mode").
 
 Without a network, then, nothing new is translated while the switch is off;
 everything else this section describes is unchanged.
@@ -1230,21 +1230,25 @@ Cards made before 2026-12-01 keep their own-library excerpts and web sources,
 and those made between then and 2026-12-02 their passages, and still show
 them.
 
-## Lecture mode
+## Reading mode
 
 A second way to read a book, for following a lesson live: tap a paragraph,
 read its quick translation under it, keep reading. Study mode — select,
-translate into a card, mark — is unchanged. The header's **Study | Lecture**
-switch is per book and remembered on this device
-(`shamela-reader.reading-mode.<bookId>` in localStorage; it travels in a
-whole-tablet transfer, not in the work backup). A shared chapter is always
-read in Study and shows no switch: a visitor has no key.
+translate into a card, mark — is unchanged. Called Lecture mode until the
+owner renamed it on 2026-12-02 (`docs/plans/reading-vowels.md`, D1); the plan
+it was built from is `docs/plans/lecture-mode.md`. The header's **Study |
+Reading** switch is per book and remembered on this device
+(`shamela-reader.reading-mode.<bookId>` in localStorage, written `reading`;
+an entry written `lecture` before the rename still opens the book in Reading
+mode; it travels in a whole-tablet transfer, not in the work backup). A
+shared chapter is always read in Study and shows no switch: a visitor has no
+key.
 
-**Gestures.** In Lecture nothing on the reading surface can be selected
-(`.reader-lecture` in `index.css`), so a long press brings up no handles and
+**Gestures.** In Reading mode nothing on the reading surface can be selected
+(`.reader-reading-mode` in `index.css`), so a long press brings up no handles and
 no system bar, and the margin is not a marking control (marks still show). A
 tap on a paragraph opens or closes its quick translation; it waits 300 ms
-first (`lectureTap.ts`), so the two clicks of a double-tap never open and
+first (`readingTap.ts`), so the two clicks of a double-tap never open and
 close it, and a double-tap still opens the dictionary — on the word found
 from where the finger landed (`wordAtPoint`), since there is no selection to
 read. A tap on a verse, ḥadīth or name still opens its sheet, through the
@@ -1292,7 +1296,7 @@ counts in the session line. A paragraph tapped while its own request ahead is
 loading stops that run: the paragraphs after it wait for their own tap.
 
 **The Quick tab.** A fourth button in the card panel, beside Visible, Section
-and All — not a saved scope. Offered in Lecture, and in Study where the book
+and All — not a saved scope. Offered in Reading mode, and in Study where the book
 has quick translations; never in a shared chapter. It lists them in book
 order with **Keep as card** (a copy into `cards`: a new id, open, the rest as
 it is, so the cache serves it to a Study selection of the paragraph on that

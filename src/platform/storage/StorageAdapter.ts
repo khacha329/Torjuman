@@ -111,7 +111,7 @@ export interface WorkBundle {
    */
   hadithConfirmations?: HadithConfirmation[];
   /**
-   * Lecture mode's quick translations (version 14). Paid for like cards, and
+   * Reading mode's quick translations (version 14). Paid for like cards, and
    * the paragraph's machine vowelling exists nowhere else, so they travel as
    * the owner's work; keyed by block id like cards, so they bind to a book
    * imported afresh on the new tablet. Absent on a bundle written before
@@ -342,7 +342,7 @@ export interface StorageAdapter {
   putHadithConfirmation(row: HadithConfirmation): Promise<void>;
   deleteHadithConfirmation(key: string): Promise<void>;
 
-  // Lecture mode's quick translations — card-shaped rows in their own store,
+  // Reading mode's quick translations — card-shaped rows in their own store,
   // never among the cards (see QuickTranslation).
   putQuickTranslation(row: QuickTranslation): Promise<void>;
   listQuickTranslations(bookId: string): Promise<QuickTranslation[]>;

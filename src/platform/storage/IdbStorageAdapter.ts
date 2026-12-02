@@ -586,7 +586,7 @@ export class IdbStorageAdapter implements StorageAdapter {
     return deleteHadithConfirmation(this.lazyHandle, key);
   }
 
-  // ------------------------------------------------ Lecture mode's quick translations
+  // ------------------------------------------------ Reading mode's quick translations
 
   async putQuickTranslation(row: QuickTranslation): Promise<void> {
     return putQuickTranslation(this.lazyHandle, row);

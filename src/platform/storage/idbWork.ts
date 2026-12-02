@@ -21,7 +21,7 @@ import type { Schema } from './idbSchema';
 // settings, explanation and sharḥ cards, share records and word glosses —
 // and, since version 12, how the library is arranged (placements, folders);
 // since version 13, the owner's confirmed ḥadīth per quoted passage; since
-// version 14, Lecture mode's quick translations.
+// version 14, Reading mode's quick translations.
 // Moved verbatim from IdbStorageAdapter.ts in restructure Phase 4 step 4f
 // (docs/refactor/plans/phase4-storage.md), each method made a function whose
 // first parameter fetches the database handle — a fetcher rather than the
@@ -83,7 +83,7 @@ export async function getCardByCacheKey(
 export async function getCardByCacheKey(
   handle: () => IDBPDatabase<Schema>,
   cacheKey: string,
-  // Which store the walk reads. Lecture mode's quick translations (version 14)
+  // Which store the walk reads. Reading mode's quick translations (version 14)
   // are served by the same rule as cards — finished, not partial, the newest —
   // so the rule is this one function rather than a copy of it that could drift;
   // `getQuickTranslationByCacheKey` below passes its store. Every caller of
@@ -384,7 +384,7 @@ export async function deleteHadithConfirmation(
   await handle().delete('hadithConfirmations', key);
 }
 
-// Lecture mode's quick translations (version 14; see QuickTranslation). Added
+// Reading mode's quick translations (version 14; see QuickTranslation). Added
 // after restructure Phase 4, so not moved code. The same calls as cards make
 // on their own store, and the cache lookup is `getCardByCacheKey`'s walk.
 

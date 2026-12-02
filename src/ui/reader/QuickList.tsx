@@ -5,7 +5,7 @@ import { modelWordingLabel } from '../../retrieval/modelWording';
 import { blockOrderIndex, sortCardsByPosition } from './cardLayout';
 import { ProviderBadge } from './TranslationCardView';
 
-// The card panel's Quick tab: the book's Lecture mode quick translations, in
+// The card panel's Quick tab: the book's Reading mode quick translations, in
 // the order of the book (docs/plans/lecture-mode.md, Design 8). A list to look
 // back over after a lesson and pick from, not a second card panel: each row is
 // the paragraph's opening words, the English as it read under the paragraph,
@@ -42,7 +42,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
     return (
       <div className="flex flex-1 items-center justify-center p-6 text-center">
         <p className="max-w-xs text-sm text-muted">
-          In Lecture mode, tap a paragraph to see its quick translation under it. Quick
+          In Reading mode, tap a paragraph to see its quick translation under it. Quick
           translations are listed here, to keep as cards.
         </p>
       </div>
@@ -85,7 +85,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
             {row.status === 'error' ? (
               <p className="mt-1.5 text-[12px] text-amber-900">
                 Translation failed: {(row.error ?? 'no reason was given').replace(/\.\s*$/, '')}. Open the
-                paragraph in Lecture mode to see what came back and retry.
+                paragraph in Reading mode to see what came back and retry.
               </p>
             ) : (
               <>

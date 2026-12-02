@@ -7667,9 +7667,9 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('  an English of one sentence after the narrator: nothing to choose, so nothing is asked', [oneSentence.outcome, oneSentence.request], ['one sentence', null]);
 }
 
-// ------------------------------------------------------- lecture mode: reading mode
+// ------------------------------------------------------- reading mode: reading mode
 
-console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode.md, D3)');
+console.log('\nReading mode: the reading mode, per book (docs/plans/lecture-mode.md, D3; renamed, docs/plans/reading-vowels.md D1)');
 {
   const { readReadingMode, writeReadingMode, READING_MODE_PREFIX } = await import('../src/ui/reader/readingMode');
   const rows = new Map<string, string>();
@@ -7679,35 +7679,46 @@ console.log('\nLecture mode: the reading mode, per book (docs/plans/lecture-mode
     removeItem: (key: string) => void rows.delete(key),
   };
   check('a book never switched reads as Study', readReadingMode(store, 'shamela-1'), 'study');
-  writeReadingMode(store, 'shamela-1', 'lecture');
-  check('  set to Lecture, it reads as Lecture, under its own key', [readReadingMode(store, 'shamela-1'), rows.get(`${READING_MODE_PREFIX}shamela-1`)], ['lecture', 'lecture']);
+  writeReadingMode(store, 'shamela-1', 'reading');
+  check('  set to Reading mode, it reads as Reading mode, written "reading" under its own key', [readReadingMode(store, 'shamela-1'), rows.get(`${READING_MODE_PREFIX}shamela-1`)], ['reading', 'reading']);
   check('  and another book is still Study', readReadingMode(store, 'shamela-2'), 'study');
-  writeReadingMode(store, 'shamela-2', 'lecture');
+  writeReadingMode(store, 'shamela-2', 'reading');
   writeReadingMode(store, 'shamela-1', 'study');
-  check('  two books are independent; Study leaves no entry behind', [readReadingMode(store, 'shamela-1'), readReadingMode(store, 'shamela-2'), rows.has(`${READING_MODE_PREFIX}shamela-1`)], ['study', 'lecture', false]);
-  rows.set(`${READING_MODE_PREFIX}shamela-3`, 'Lecture ');
-  check('  a value that is not exactly "lecture" reads as Study', readReadingMode(store, 'shamela-3'), 'study');
+  check('  two books are independent; Study leaves no entry behind', [readReadingMode(store, 'shamela-1'), readReadingMode(store, 'shamela-2'), rows.has(`${READING_MODE_PREFIX}shamela-1`)], ['study', 'reading', false]);
+  // The rename (reading-vowels D1): a book saved in Lecture mode before it,
+  // its entry written "lecture", opens in Reading mode, and reading it leaves
+  // the entry as it was; switching it writes the new value.
+  rows.set(`${READING_MODE_PREFIX}shamela-4`, 'lecture');
+  check('a book saved as "lecture" before the rename opens in Reading mode', readReadingMode(store, 'shamela-4'), 'reading');
+  check('  reading it leaves its entry as it was', rows.get(`${READING_MODE_PREFIX}shamela-4`), 'lecture');
+  writeReadingMode(store, 'shamela-4', 'study');
+  writeReadingMode(store, 'shamela-4', 'reading');
+  check('  switched to Study and back, it is written "reading"', [readReadingMode(store, 'shamela-4'), rows.get(`${READING_MODE_PREFIX}shamela-4`)], ['reading', 'reading']);
+  for (const other of ['Lecture', 'lecture ', 'Reading', 'study', '']) {
+    rows.set(`${READING_MODE_PREFIX}shamela-3`, other);
+    check(`  a value that is neither "reading" nor "lecture" (${JSON.stringify(other)}) reads as Study`, readReadingMode(store, 'shamela-3'), 'study');
+  }
   const refusing = {
     getItem: (): string | null => { throw new Error('denied'); },
     setItem: () => { throw new Error('denied'); },
     removeItem: () => { throw new Error('denied'); },
   };
   let threw = false;
-  try { writeReadingMode(refusing, 'shamela-1', 'lecture'); } catch { threw = true; }
+  try { writeReadingMode(refusing, 'shamela-1', 'reading'); } catch { threw = true; }
   check('  storage that refuses reads as Study and a write does not throw', [readReadingMode(refusing, 'shamela-1'), threw], ['study', false]);
 
   const { wordAt } = await import('../src/ui/reader/selection');
   const text = 'قالَ الشيخُ: «العلمُ نورٌ»، والجهلُ ظلامٌ.';
-  check('double-tap in Lecture mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');
+  check('double-tap in Reading mode: the word around an offset, harakāt kept', wordAt(text, 7)?.word, 'الشيخُ');
   check('  its first and last letters give the same word', [wordAt(text, 5)?.word, wordAt(text, 10)?.word], ['الشيخُ', 'الشيخُ']);
   check('  quotation marks and the comma after are not part of it', [wordAt(text, 14)?.word, wordAt(text, 24)?.word], ['العلمُ', 'نورٌ']);
   check('  on a space or punctuation, no word', [wordAt(text, 4), wordAt(text, 11), wordAt(text, 13)], [null, null, null]);
   check('  outside the text, no word', [wordAt(text, -1), wordAt(text, text.length)], [null, null]);
 }
 
-// ------------------------------------------------------- lecture mode: the quick key
+// ------------------------------------------------------- reading mode: the quick key
 
-console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini Flash-Lite (D2, D8)');
+console.log('\nReading mode: a quick translation is keyed like a card, on Gemini Flash-Lite (D2, D8)');
 {
   const { quickCacheKeyFor, paragraphAnchor } = await import('../src/ui/reader/translationSteps');
   const { cacheKeyFor } = await import('../src/translation/prompt');
@@ -7724,9 +7735,9 @@ console.log('\nLecture mode: a quick translation is keyed like a card, on Gemini
     [false, false, false]);
 }
 
-// ------------------------------------------------------- lecture mode: translate ahead
+// ------------------------------------------------------- reading mode: translate ahead
 
-console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
+console.log('\nReading mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
 {
   const { aheadBlocks, aheadCount } = await import('../src/ui/reader/translateAhead');
   check('the setting as a count: 0–5, out of range clamped, not a number the default 2',
@@ -7757,9 +7768,9 @@ console.log('\nLecture mode: translate ahead, its limits (docs/plans/lecture-mod
   check('  a heading tapped: the paragraphs under it', ids(aheadBlocks(titled, 'b0', 5)), ['b1', 'b2']);
 }
 
-// ------------------------------------------------------- lecture mode: Keep as card
+// ------------------------------------------------------- reading mode: Keep as card
 
-console.log('\nLecture mode: Keep as card copies a quick translation into a card (D9)');
+console.log('\nReading mode: Keep as card copies a quick translation into a card (D9)');
 {
   const { cardFromQuick } = await import('../src/ui/reader/translationSteps');
   const row = {
@@ -7779,9 +7790,9 @@ console.log('\nLecture mode: Keep as card copies a quick translation into a card
   check('  no machine vowelling and no replaced ids on the card', ['vowelling' in card, 'replacesCardIds' in card], [false, false]);
 }
 
-// ------------------------------------------------------- lecture mode: tashkīl
+// ------------------------------------------------------- reading mode: tashkīl
 
-console.log('\nLecture mode: machine vowelling, the letter check (docs/plans/lecture-mode.md, Design 11)');
+console.log('\nReading mode: machine vowelling, the letter check (docs/plans/lecture-mode.md, Design 11)');
 {
   const { checkTashkil, tashkilPieces, tashkilRequestTexts, tashkilAssemble, tashkilEligible, requestTashkil } =
     await import('../src/translation/tashkil');
