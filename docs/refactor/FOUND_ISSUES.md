@@ -2237,7 +2237,7 @@ it. The same probe then showed both badges gone. Other readers of the store
 outside Settings (the reader's no-key banner, which polls; CompileTab; the
 ḥadīth sheet) are unchanged.
 
-## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading)
+## 106. QUL resources and Ḥadīth English write sizes their own way (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane UI-1's fix to 8, which they were not part of.
 Settings → Library → QUL resources (`ui/settings/QulResources.tsx` ~230,
@@ -2257,6 +2257,21 @@ not one of them.)
 Related, pre-existing: `formatBytes` rounds before it changes unit, so it
 reads "1024 KB" from 1023.5 KB up to 1 MB, and since 8's gigabyte step
 "1024.0 MB" from 1023.95 MB up to 1 GB.
+
+**Fixed (fix batch 4, 2026-12-02), at the owner's word in the batch's
+order.** Reproduced first by reading the two sections (every size there is
+`(bytes / 1_048_576).toFixed(2)` and " MB") and by running `formatBytes` on
+edge values: 1,048,166 and 1,048,575 bytes gave "1024 KB", 1,073,699,881 and
+1,073,741,823 gave "1024.0 MB". Every size in QUL resources (the file being
+imported, each resource's line, both totals) and in Ḥadīth English (the file
+being imported, each collection's line) now goes through `formatBytes`, so
+check U's synthetic 3 MiB resource reads "3.0 MB" and the 64 KiB one "64 KB"
+where they read "3.00 MB" and "0.06 MB". The seed's approximate size is left
+as it was. `formatBytes` now picks each unit after rounding: the same values
+give "1.0 MB" and "1.0 GB", and every value it gave before away from those
+edges is unchanged (1,023 B, 1 KB, 64 KB, 369 KB, 3.0 MB, 1.4 GB, run before
+and after). Check U's captures of the two sections change, as the entry
+said they would.
 
 Lane UI-1's entries were numbered 76–79 on its branch, then 83–86 after it
 merged lane C, 85–88 after lane A2, 97–100 after lane B3, and 103–106
