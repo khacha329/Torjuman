@@ -8045,6 +8045,38 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('a ḥadīth whose source is not on this device is left plain', absent.ok, false);
   const dorar = await ask({ arabic: VOWEL_MATN, source: 'dorar.net', reference: 'dorar:x' });
   check('  as is one with no verified Arabic (dorar.net gives none)', dorar.ok, false);
+
+  // FOUND_ISSUES 160: a ḥadīth the card identified by its text, in a
+  // collection whose numbers are not citable, keeps the model's number,
+  // far from the entry's position; the entry was looked for only near it.
+  // Now the text search is run again. The invented entry at position 400 of
+  // an in-memory Bukhārī, imported as the app imports one.
+  const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+  const { hadithJsonCollection } = await import('../src/retrieval/hadithJson');
+  const rows = new Map<string, { id: string; resourceId: string; key: string; value: unknown }>();
+  const resources = new Map<string, { id: string; collection?: string; kind: string }>();
+  const textStorage = {
+    async putQulEntries(list: { id: string; resourceId: string; key: string; value: unknown }[]) { for (const row of list) rows.set(row.id, row); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getQulEntries(resourceId: string, keys: string[]) { return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter(Boolean); },
+    async putQulResource(resource: { id: string; kind: string; collection?: string }) { resources.set(resource.id, resource); },
+    async listQulResources() { return [...resources.values()]; },
+    async deleteQulResource(id: string) { resources.delete(id); },
+    async getHadith() { return undefined; },
+  } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+  const entryAt = (number: number, arabic: string) => ({
+    key: `bukhari:${number}`,
+    value: { t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: 'An invented narrator', text: 'An invented English.', arabic },
+  });
+  await commitHadithJsonImport(textStorage, {
+    collection: hadithJsonCollection('bukhari')!, name: 'bukhari', details: [], sample: '', fileName: 'bukhari.json', byteSize: 0,
+    entries: [entryAt(400, VOWEL_SOURCE)],
+  } as never);
+  const far = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' }));
+  check('160: a ḥadīth identified by its text far from its cited number is vowelled from the entry the text search chooses',
+    [far.ok, far.ok && far.text.startsWith('مَنْ حَفِظَ'), far.ok && far.source], [true, true, 'hadith-json']);
+  const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
+  check('  words the search does not find are still left plain, with the reason', unrelated.ok, false);
 }
 
 const vowelRealFetch = globalThis.fetch;

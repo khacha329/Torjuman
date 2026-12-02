@@ -5722,6 +5722,25 @@ reason. Nothing wrong is shown. Left as it is: a fix stores the entry's
 collection and position on the segment at enrichment (a change to every new
 card's record, so check P's), or runs the text search again for vowelling.
 
+**Fixed (fix batch 3, 2026-12-02), by the second way: the text search is
+run again.** Measured first, with the app's own enrichment replayed over
+the comparison's 181 Gemini cards and the backup's 180 cards of 9260 (the
+ten hadith-json files in memory), then `hadithVowelSource` on every ḥadīth
+segment whose English came from the imported collections: 35 and 54 had
+no source found, against 11 and 26 vowelled. `hadithVowelSource`
+(`translation/cardVowelling.ts`) now, when `findLocalHadith` finds nothing
+near the reference, asks the text search over every imported collection
+(`searchHadithText`, segment mode) and takes only a confident choice
+(`confident`, not ambiguous); `hadithVowels` then requires the letters to
+agree, as before. After: 11 and 22 not found, 13 and 29 vowelled, the rest
+left plain because their letters differ from the entry's (the book or the
+model words them otherwise), now with that reason instead of "not on this
+device". No card's record changes; the search costs an index load the
+first time Vowels is pressed (the card path already loads them).
+Reproduced in check V with an invented entry at position 400 of an
+in-memory Bukhārī and a segment citing 7: plain before, vowelled after.
+V 1628/1628.
+
 ## 161. A translation card's printed Arabic is drawn in the system font stack (2026-12-02, by reading)
 
 Found by the review of vowelling on cards, step 2. A card segment's Arabic
