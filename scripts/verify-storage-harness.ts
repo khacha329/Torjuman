@@ -38,6 +38,8 @@ import { IdbStorageAdapter } from '../src/platform/storage/IdbStorageAdapter';
 import { exportBook, importBookFile } from '../src/library/transfer';
 import { exportDevice, inspectDeviceFile, restoreDevice } from '../src/library/deviceTransfer';
 import { ShareStorageAdapter } from '../src/share/ShareStorageAdapter';
+import { commitHadithJsonImport } from '../src/retrieval/hadithJsonImport';
+import { hadithJsonCollection } from '../src/retrieval/hadithJson';
 import { letterFold, normalize } from '../src/lib/arabic';
 import { BOOK_STORES } from '../src/platform/storage/idbSchema';
 
@@ -562,6 +564,8 @@ const phases: Record<string, Phase> = {
       ['getHadithConfirmations', 'getHadithConfirmations', () => s.getHadithConfirmations(A)],
       ['putHadithConfirmation', 'putHadithConfirmation', () => s.putHadithConfirmation(r('hadithConfirmations', 1))],
       ['deleteHadithConfirmation', 'deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
+      ['listHadithConfirmations', 'listHadithConfirmations', () => s.listHadithConfirmations()],
+      ['rewriteHadithConfirmations', 'rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([])],
       ['exportWork', 'exportWork', () => s.exportWork()],
       ['importWork', 'importWork', () => s.importWork({ cards: [] } as never)],
       ['schemaVersion', 'schemaVersion', () => s.schemaVersion],
@@ -963,6 +967,24 @@ const phases: Record<string, Phase> = {
     await record.step('deleteBook A', () => s.deleteBook(A));
     await record.step('getHadithConfirmations A after deleteBook', () => s.getHadithConfirmations(A));
     await record.step('getHadithConfirmations B after deleteBook A', () => s.getHadithConfirmations(B));
+    // Plan step 5: every book's rows, and a re-import's compare-and-set
+    // rewrite in one transaction. A row changed since it was read, or deleted
+    // with its book, is skipped and never brought back.
+    await record.step('putHadithConfirmation B p2:0 (a position)', () =>
+      s.putHadithConfirmation(confirmation(B, `${B}:p2:0`, 'قل هو الله احد', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 2899) as never));
+    await record.step('listHadithConfirmations (every book, key order)', () => s.listHadithConfirmations());
+    const bRow = confirmation(B, `${B}:p1:0`, quote, 'Ṣaḥīḥ al-Bukhārī 1');
+    const bPosition = confirmation(B, `${B}:p2:0`, 'قل هو الله احد', 'a ḥadīth of Jāmiʿ at-Tirmidhī', 2899);
+    const goneA = { ...confirmation(A, `${A}:p1:1`, quote, 'Ṣaḥīḥ Muslim 1907'), confirmedAt: T0 + 5 };
+    await record.step('rewriteHadithConfirmations: one renamed with its urn, one stale, one of a deleted book', () =>
+      s.rewriteHadithConfirmations([
+        { key: bRow.key as string, expected: bRow as never, next: { ...bRow, name: 'Ṣaḥīḥ al-Bukhārī 1', urn: 501 } as never },
+        { key: bPosition.key as string, expected: { ...bPosition, position: 1 } as never, next: null },
+        { key: goneA.key as string, expected: goneA as never, next: { ...goneA, urn: 9 } as never },
+      ]));
+    await record.step('rewriteHadithConfirmations: a drop', () =>
+      s.rewriteHadithConfirmations([{ key: bPosition.key as string, expected: bPosition as never, next: null }]));
+    await record.step('listHadithConfirmations after the rewrites', () => s.listHadithConfirmations());
     return record.result();
   },
 
@@ -1271,6 +1293,89 @@ const phases: Record<string, Phase> = {
     return record.result();
   },
 
+  // ------------------------------------- confirmations across a re-import
+
+  /**
+   * Plan step 5: the owner's confirmations carried across a re-import, on the
+   * real store. A synthetic Tirmidhī (letter-built words; inspections made
+   * directly, so no registry length is needed) imported from hadith-json, then
+   * from a dump that reorders it, drops one text and repeats a number, then
+   * from a second dump with every text altered, carried by urn alone. Rows:
+   * one that pairs, one of a book not on this device, one whose text is gone
+   * (dropped), one of another collection (untouched), one with a name number
+   * and no position (left), and, before the second dump, an old card's row
+   * with a hadith-json position (left). The imports get random ids and
+   * times, so only their names and counts are recorded, and they are removed
+   * at the end; the confirmations are recorded whole.
+   */
+  async 'hadith-carry'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    const letters = 'بتثجحخدذرزسشصضطظعغفقكلمنهوي';
+    const word = (n: number) => `${letters[n % 27]}${letters[Math.floor(n / 27) % 27]}${letters[Math.floor(n / 729) % 27]}ا`;
+    const text = (seed: number) => Array.from({ length: 16 }, (_, k) => word(seed * 16 + k)).join(' ');
+    const entry = (number: number, seed: number, extra: Row = {}) => ({
+      t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${seed}`, arabic: text(seed), ...extra,
+    });
+    const commit = async (slug: string, values: Row[], sunnah: boolean) => {
+      const collection = hadithJsonCollection(slug)!;
+      const done = await commitHadithJsonImport(s, {
+        collection, name: `${collection.displayName} — ${sunnah ? 'dump' : 'hadith-json'}`, fileName: `${slug}.json`, byteSize: 1, details: [], sample: '',
+        entries: values.map((value) => ({ key: `${slug}:${value.number}`, value })),
+        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', honorifics: 'normalize', numbers: { t: 'hadith-numbers', v: 2, collection: slug, map: {} } } } : {}),
+      } as never);
+      return { name: done.name, entryCount: done.entryCount, numbering: done.numbering ?? null, confirmations: done.confirmations };
+    };
+    const imports = async () =>
+      (await s.listQulResources()).map((resource) => ({ collection: resource.collection, name: resource.name, numbering: resource.numbering ?? null }));
+    const tirmidhi = 'Jāmiʿ at-Tirmidhī';
+    const gone = 'shamela-990999';
+
+    await record.step('import Tirmidhī from hadith-json', () => commit('tirmidhi', Array.from({ length: 30 }, (_, i) => entry(i + 1, i + 1)), false));
+    const rows = [
+      confirmation(A, `${A}:p1:0`, 'نص اول', `a ḥadīth of ${tirmidhi}`, 5),
+      confirmation(gone, `${gone}:p1:0`, 'نص ثان', `a ḥadīth of ${tirmidhi}`, 6),
+      confirmation(A, `${A}:p1:1`, 'نص ثالث', `a ḥadīth of ${tirmidhi}`, 9),
+      confirmation(B, `${B}:p1:0`, 'نص رابع', 'Riyāḍ aṣ-Ṣāliḥīn 4'),
+      confirmation(B, `${B}:p1:1`, 'نص خامس', `${tirmidhi} 12`),
+    ];
+    for (const row of rows) await record.step(`putHadithConfirmation ${row.key}`, () => s.putHadithConfirmation(row as never));
+    // Text n moves to position 31 − n; text 9 is gone; «20» names two rows.
+    const dump1 = Array.from({ length: 30 }, (_, i) => {
+      const seed = 30 - i;
+      return entry(i + 1, seed === 9 ? 900 : seed, { urn: 9000 + seed, sunnahNumber: seed === 21 ? '20' : String(seed) });
+    });
+    await record.step('re-import from the dump (reordered, one text gone, a repeated number)', () => commit('tirmidhi', dump1, true));
+    await record.step('imports after', imports);
+    const carried = (await record.step('listHadithConfirmations after the dump', () => s.listHadithConfirmations())) as Row[] | undefined;
+    // Keyed: every carried row names a dump entry with the very text its old row confirmed.
+    const oldText = new Map(rows.map((row) => [row.key, text(row.position as number)]));
+    record.extra.carriedTextsAgree = (carried ?? [])
+      .filter((row) => row.urn !== undefined)
+      .every((row) => dump1.find((value) => value.urn === row.urn)?.arabic === oldText.get(row.key as string));
+
+    await record.step('putHadithConfirmation an old card’s row (a hadith-json position, no urn)', () =>
+      s.putHadithConfirmation(confirmation(A, `${A}:p2:0`, 'نص سادس', `a ḥadīth of ${tirmidhi}`, 3) as never));
+    const dump2 = dump1.map((value, i) => ({ ...value, number: ((i + 3) % 30) + 1, arabic: `${value.arabic} زيادة` }));
+    await record.step('re-import from a newer dump (every text altered, positions moved)', () => commit('tirmidhi', dump2, true));
+    await record.step('listHadithConfirmations after the second dump', () => s.listHadithConfirmations());
+
+    const bundle = await record.step('exportWork', () => s.exportWork());
+    record.extra.file = JSON.stringify(bundle);
+    for (const resource of await s.listQulResources()) await s.deleteQulResource(resource.id);
+    await record.step('imports removed', imports);
+    return record.result();
+  },
+
+  /** The work backup taken after the carry, restored on a fresh tablet: the urns come with it. */
+  async 'hadith-carry-restore'(input) {
+    const record = new Recorder();
+    const s = await opened(record);
+    await record.step('importWork', () => s.importWork(JSON.parse(input.file as string) as never));
+    await record.step('listHadithConfirmations', () => s.listHadithConfirmations());
+    return record.result();
+  },
+
   // -------------------------------------------------- share adapter
 
   async share() {
@@ -1323,6 +1428,7 @@ const phases: Record<string, Phase> = {
       ['deleteLibraryFolder', () => s.deleteLibraryFolder('folder-d1')],
       ['putHadithConfirmation', () => s.putHadithConfirmation(confirmation('shamela-990005', 'shamela-990005:p1:0', 'نص مشارك', 'Riyāḍ aṣ-Ṣāliḥīn 2') as never)],
       ['deleteHadithConfirmation', () => s.deleteHadithConfirmation(`${A}|${A}:p1:1|الطهاره شرط الصلاه`)],
+      ['rewriteHadithConfirmations', () => s.rewriteHadithConfirmations([{ key: `${A}|${A}:p1:1|الطهاره شرط الصلاه`, expected: r('hadithConfirmations'), next: null }] as never)],
       ['putReadingPosition', () => s.putReadingPosition({ bookId: 'shamela-990005', blockOrder: 0, updatedAt: 1 } as never)],
       ['putCrawlState', () => s.putCrawlState({ bookId: 'shamela-990005', status: 'idle', nextPage: 1, failedPages: [], updatedAt: 1 } as never)],
     ];
@@ -1363,6 +1469,7 @@ const phases: Record<string, Phase> = {
       ['bundle: listLibraryFolders (none; the visitor has one)', () => s.listLibraryFolders()],
       ['bundle: getHadithConfirmations shared book (none)', () => s.getHadithConfirmations('shamela-990005')],
       ['bundle: getHadithConfirmations A (none; the visitor has one)', () => s.getHadithConfirmations(A)],
+      ['bundle: listHadithConfirmations (none; the visitor has one)', () => s.listHadithConfirmations()],
     ];
     for (const [label, call] of reads) await record.step(label, call);
     await record.step('schemaVersion (delegated)', () => s.schemaVersion);

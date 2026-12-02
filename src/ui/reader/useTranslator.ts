@@ -15,7 +15,7 @@ import {
 } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
 import { arabicForCoverage, enrichSegments, hadithNameForPart } from '../../retrieval/enrich';
-import { findLocalHadith, fromSunnahDump } from '../../retrieval/hadithJson';
+import { findLocalHadith, fromSunnahDump, hadithResourceFor } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { sunnahRecordAgrees, sunnahRefusedNote } from '../../retrieval/sunnah';
@@ -641,7 +641,17 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
           // The numbered ḥadīth the passage holds or comments on, where a
           // short quotation nothing else identified is looked for
           // (FOUND_ISSUES 136). None for a passage translated on its own.
-          knownHadith: standalone ? [] : hadithInPassage(blocks, anchor, hadithScope),
+          knownHadith: standalone
+            ? []
+            : hadithInPassage(
+                blocks,
+                anchor,
+                hadithScope,
+                // The scope's import numbering (plan step 5); a failed read is a hadith-json import's answer.
+                hadithScope
+                  ? hadithResourceFor(await storage.listQulResources().catch(() => []), hadithScope)?.numbering
+                  : undefined,
+              ),
         });
 
         // Measured after enrichment (FOUND_ISSUES 122), against the Arabic
@@ -909,6 +919,8 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
               quote: place.quote,
               name: choice.name,
               ...(choice.position !== undefined ? { position: choice.position } : {}),
+              // The candidate's sunnah.com id, for a dump import (plan step 5).
+              ...(choice.urn !== undefined ? { urn: choice.urn } : {}),
               confirmedAt: Date.now(),
             };
             await storage.putHadithConfirmation(row);

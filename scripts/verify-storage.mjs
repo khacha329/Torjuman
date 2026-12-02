@@ -400,6 +400,15 @@ const HARNESS_SCENARIOS = [
     ],
   },
   { id: 'share-adapter', phases: [{ run: 'share' }] },
+  // Plan step 5 of docs/plans/sunnah-dump-import.md: confirmations carried
+  // across a re-import, then through a work backup.
+  {
+    id: 'hadith-carry',
+    phases: [
+      { name: 'carry', run: 'hadith-carry' },
+      { name: 'restore', run: 'hadith-carry-restore', input: (out) => ({ file: out.carry.result.file }) },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ normalizing

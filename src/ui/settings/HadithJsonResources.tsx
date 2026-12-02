@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { HADITH_JSON_ATTRIBUTION, HADITH_JSON_COLLECTIONS, HadithJsonFormatError, hadithResourceFor } from '../../retrieval/hadithJson';
+import { namedCollection } from '../../retrieval/hadithChoices';
 import {
   commitHadithJsonImport,
+  confirmationsCarriedNote,
   inspectHadithJsonFile,
   listHadithJsonResources,
   type HadithJsonInspection,
@@ -68,6 +70,10 @@ export function HadithJsonResources() {
   const { storage } = useApp();
   const [resources, setResources] = useState<QulResource[]>([]);
   const [pending, setPending] = useState<HadithJsonInspection | null>(null);
+  // The owner's confirmations of the inspected collection (plan step 5): the
+  // import carries them across, and one that does not pair is dropped, which
+  // only a work backup can undo, so the inspection says so first.
+  const [confirmed, setConfirmed] = useState(0);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +156,10 @@ export function HadithJsonResources() {
     setStatus(null);
     setPending(null);
     try {
-      setPending(await inspectHadithJsonFile(file));
+      const inspection = await inspectHadithJsonFile(file);
+      const rows = await storage.listHadithConfirmations().catch(() => []);
+      setConfirmed(rows.filter((row) => namedCollection(row.name)?.slug === inspection.collection.slug).length);
+      setPending(inspection);
     } catch (caught) {
       setError(
         caught instanceof HadithJsonFormatError
@@ -170,7 +179,8 @@ export function HadithJsonResources() {
       setPending(null);
       setStatus(
         `Imported ${resource.name} — ${resource.entryCount.toLocaleString()} ḥadīth. ` +
-          'It resolves offline from now on.',
+          'It resolves offline from now on.' +
+          (confirmationsCarriedNote(resource.confirmations) ? ` ${confirmationsCarriedNote(resource.confirmations)}` : ''),
       );
       await refresh();
     } catch (caught) {
@@ -273,6 +283,13 @@ export function HadithJsonResources() {
           <p dir="ltr" className="mt-3 rounded border border-rule bg-white p-2 text-[13px] leading-relaxed">
             {pending.sample}
           </p>
+          {confirmed > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              You have confirmed {confirmed} ḥadīth of this collection. Importing carries {confirmed === 1 ? 'it' : 'them'} to this file by
+              {' '}{confirmed === 1 ? 'its' : 'their'} text; one that cannot be matched is dropped, and only a work backup (Data) brings it back,
+              so make one first.
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => void commit()} disabled={busy}>
               Import this

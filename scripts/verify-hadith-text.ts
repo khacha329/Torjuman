@@ -76,6 +76,7 @@ import { entityText } from '../src/quran/entityService';
 import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import type { HttpClient } from '../src/platform/http/HttpClient';
 import { findShortByReference, lookupByText, lookupHadith } from '../src/retrieval/HadithSource';
+import { matchBookAgainstCollection } from '../src/retrieval/hadithJsonReport';
 import {
   enrichSegments,
   HADITH_BY_TEXT,
@@ -2780,6 +2781,28 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     graded4.english === `english muslim ${positionOf('8 b')}` && graded4.reference === 'muslim:8b' && (graded4.note ?? '').includes('Grade (sunnah.com): Sahih.'),
     graded4,
   );
+
+  // Plan step 5: the Settings report resolves the book's printed numbers
+  // through the import's numbering (hadithJsonReport.ts).
+  const reportBlock = (id: string, hadithNumber: string, words: string) =>
+    ({ id, bookId: 'book-s5', type: 'hadith_matn', text: words, hadithNumber } as unknown as Block);
+  const reportStorage = {
+    ...storage,
+    async listBlocks() {
+      return [
+        reportBlock('r1', '8', entries[positionOf('8 b') - 1].arabic),
+        reportBlock('r2', '9', text(longMatn)),
+        reportBlock('r3', '30', text(farNumber)),
+      ];
+    },
+  } as unknown as StorageAdapter;
+  const report = await matchBookAgainstCollection(reportStorage, { id: 'book-s5', title: 'A sharḥ of Muslim' } as never, resource);
+  expect(
+    'sunnah step 5: the report reads Muslim 8 at «8 b» (by number), 9 as Muslim 18 nine numbers on (a neighbour), and Muslim 19 cited 30 as drifted by −11 in sunnah.com’s numbers',
+    report.byNumber === 1 && report.byNeighbour === 1 && report.unmatched.length === 1 &&
+      report.unmatched[0].reason === 'drifted' && report.unmatched[0].bestElsewhere?.number === 19 && report.unmatched[0].bestElsewhere.offset === -11,
+    report,
+  );
   forgetLoadedIndexes();
 }
 
@@ -2898,6 +2921,10 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('136: a selection reaching the next matn holds it too', hadithInPassage(blocks, { startBlockId: 'b5', endBlockId: 'b6' }, 'riyadussalihin').map((k) => k.reference).join() === 'riyadussalihin:60,riyadussalihin:61');
   expect('136: none in a book whose numbers do not line up with its file (a sharḥ of Bukhārī)', hadithInPassage(blocks, { startBlockId: 'b4', endBlockId: 'b5' }, 'bukhari').length === 0);
   expect('136: none without a collection', hadithInPassage(blocks, { startBlockId: 'b4', endBlockId: 'b5' }, null).length === 0);
+  expect(
+    'sunnah step 5: a sharḥ of Bukhārī imported from sunnah.com’s dump (numbered as books cite it) does look up the passage’s ḥadīth',
+    hadithInPassage(blocks, { startBlockId: 'b4', endBlockId: 'b5' }, 'bukhari', 'sunnah').map((k) => k.reference).join() === 'bukhari:60',
+  );
   forgetLoadedIndexes();
 }
 

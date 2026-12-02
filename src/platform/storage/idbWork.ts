@@ -363,3 +363,51 @@ export async function deleteHadithConfirmation(
 ): Promise<void> {
   await handle().delete('hadithConfirmations', key);
 }
+
+/** Every confirmation, of every book: a re-import carries them all (plan step 5), books not on this device included. */
+export async function listHadithConfirmations(handle: () => IDBPDatabase<Schema>): Promise<HadithConfirmation[]> {
+  return handle().getAll('hadithConfirmations');
+}
+
+/** A change `rewriteHadithConfirmations` makes only if the row is still `expected`. */
+export interface HadithConfirmationChange {
+  key: string;
+  expected: HadithConfirmation;
+  /** The row to write under `key`, or null to delete it. */
+  next: HadithConfirmation | null;
+}
+
+/** Whether two rows are the same confirmation, as the carry read it. */
+function sameConfirmation(a: HadithConfirmation, b: HadithConfirmation): boolean {
+  return a.confirmedAt === b.confirmedAt && a.name === b.name && a.position === b.position && a.urn === b.urn;
+}
+
+/**
+ * The carry of a re-import (plan step 5) in one transaction, compare-and-set:
+ * each change is made only if the row under its key still equals what the
+ * carry read. A row another tab re-confirmed, took back or deleted with its
+ * book is skipped and counted, never brought back. All or nothing: a work
+ * backup, one readonly transaction, sees all of it or none.
+ */
+export async function rewriteHadithConfirmations(
+  handle: () => IDBPDatabase<Schema>,
+  changes: readonly HadithConfirmationChange[],
+): Promise<{ written: number; skipped: number }> {
+  if (changes.length === 0) return { written: 0, skipped: 0 };
+  const tx = handle().transaction('hadithConfirmations', 'readwrite');
+  const store = tx.objectStore('hadithConfirmations');
+  let written = 0;
+  let skipped = 0;
+  for (const change of changes) {
+    const now = await store.get(change.key);
+    if (!now || !sameConfirmation(now, change.expected)) {
+      skipped++;
+      continue;
+    }
+    if (change.next) await store.put(change.next);
+    else await store.delete(change.key);
+    written++;
+  }
+  await tx.done;
+  return { written, skipped };
+}

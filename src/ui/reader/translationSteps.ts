@@ -154,16 +154,19 @@ export function passageFor(
  * commentary, and a chapter's opening commentary that is not about the last
  * ḥadīth costs nothing, since its words must still be found in that
  * ḥadīth's matn. Only in a book whose collection's
- * numbers line up with the file's (`numbersLineUp`: Riyāḍ, the Forty, …), so
- * the printed number points near the ḥadīth; the lookup still confirms it by
- * the block's words. Nothing is read: the blocks are in memory.
+ * numbers line up with the file's (`numbersLineUp`: Riyāḍ, the Forty, …), or
+ * whose collection is imported from sunnah.com's dump (`numbering` 'sunnah',
+ * plan step 5: numbered as books cite it), so the printed number points near
+ * the ḥadīth; the lookup still confirms it by the block's words. Nothing is
+ * read: the blocks are in memory, and the caller passes the import's numbering.
  */
 export function hadithInPassage(
   blocks: Block[],
   anchor: Pick<SelectionAnchor, 'startBlockId' | 'endBlockId'>,
   collection: string | null,
+  numbering?: 'sunnah',
 ): KnownHadith[] {
-  if (!collection || !hadithJsonCollection(collection)?.numbersLineUp) return [];
+  if (!collection || (numbering !== 'sunnah' && !hadithJsonCollection(collection)?.numbersLineUp)) return [];
   const start = blocks.findIndex((block) => block.id === anchor.startBlockId);
   const end = blocks.findIndex((block) => block.id === anchor.endBlockId);
   if (start < 0) return [];

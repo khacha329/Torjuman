@@ -1,6 +1,15 @@
 import type { HadithChoice, HadithConfirmation, HadithJsonEntry, TranslatedSegment } from '../types';
 import { letterFold } from '../lib/arabic';
-import { BOOK_NUMBER, composeEnglish, fromSunnahDump, hadithCitation, hadithJsonCollection, numbersCitable } from './hadithJson';
+import {
+  BOOK_NUMBER,
+  composeEnglish,
+  fromSunnahDump,
+  HADITH_JSON_COLLECTIONS,
+  hadithCitation,
+  hadithJsonCollection,
+  numbersCitable,
+  type HadithJsonCollection,
+} from './hadithJson';
 import { stripApparatus } from './sharh';
 import { foldForMatch, type TextCandidate, type TextMatchResult } from './hadithText';
 
@@ -119,6 +128,25 @@ export function choiceWords(arabic: string, from: number, count: number = HADITH
   return `${start > 0 ? '… ' : ''}${slice.join(' ')}${start + count < tokens.length ? ' …' : ''}`;
 }
 
+/**
+ * How a candidate, and a confirmation of it, names an entry: the name as the
+ * entry is cited (`hadithCitation`, plan step 4), its shown `position` where
+ * its number is not citable, its hidden position `at` where the name carries
+ * another number («Ṣaḥīḥ Muslim 8a»), and its sunnah.com `urn` (plan step 5).
+ * One helper, so a card's choice and a carried confirmation cannot differ.
+ */
+export function choiceIdentity(
+  collection: string,
+  entry: HadithJsonEntry,
+): Pick<HadithChoice, 'name' | 'position' | 'at' | 'urn'> {
+  const citation = hadithCitation(collection, entry);
+  return {
+    name: hadithNameForPart(collection, citation?.number, citation !== null),
+    ...(citation ? (citation.number !== String(entry.number) ? { at: entry.number } : {}) : { position: entry.number }),
+    ...(fromSunnahDump(entry) ? { urn: entry.urn } : {}),
+  };
+}
+
 /** One candidate as the card stores it, or null when it has no English to show. */
 export function hadithChoiceFor(
   collection: string,
@@ -127,12 +155,8 @@ export function hadithChoiceFor(
 ): HadithChoice | null {
   const english = composeEnglish(entry);
   if (english.trim() === '') return null;
-  // Named as the entry is cited (`hadithCitation`, plan step 4): «Ṣaḥīḥ
-  // Muslim 8a» carries its position in `at`, for the excerpt to find it.
-  const citation = hadithCitation(collection, entry);
   return {
-    name: hadithNameForPart(collection, citation?.number, citation !== null),
-    ...(citation ? (citation.number !== String(entry.number) ? { at: entry.number } : {}) : { position: entry.number }),
+    ...choiceIdentity(collection, entry),
     ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}),
     words: choiceWords(entry.arabic, matchEnd),
     english,
@@ -193,9 +217,47 @@ export function hadithPassageKey(
   return null;
 }
 
-/** The index in `choices` a confirmation names (name and position alike), or -1. */
-export function confirmedChoice(choices: readonly HadithChoice[], row: Pick<HadithConfirmation, 'name' | 'position'>): number {
-  return choices.findIndex((choice) => choice.name === row.name && choice.position === row.position);
+/** The registry collection a choice's or a confirmation's name names («X …» or «a ḥadīth of X»). */
+export function namedCollection(name: string): HadithJsonCollection | undefined {
+  return HADITH_JSON_COLLECTIONS.find(
+    (collection) => name === `a ḥadīth of ${collection.displayName}` || name.startsWith(`${collection.displayName} `),
+  );
+}
+
+/**
+ * Whether a confirmation names this choice (plan step 5, the storage review's
+ * rule):
+ * - both carry a sunnah.com `urn`: the same `urn`, which alone tells apart
+ *   two rows sunnah.com gives one number (Tirmidhī has 55 such numbers);
+ * - one carries it: the same name, no position on either, and the
+ *   collection is Riyāḍ or the Forty, whose position is its number in both
+ *   datasets (step 1). So a Riyāḍ confirmation still shows on a card made
+ *   before a re-import, and never does an unnumbered dump row («a ḥadīth of
+ *   …» at a dump position) confirm an old card's choice at that position;
+ * - neither: the same name and position, as before.
+ */
+export function confirmationNames(
+  choice: Pick<HadithChoice, 'name' | 'position' | 'urn'>,
+  row: Pick<HadithConfirmation, 'name' | 'position' | 'urn'>,
+): boolean {
+  if (choice.urn !== undefined && row.urn !== undefined) return choice.urn === row.urn;
+  if (choice.urn !== undefined || row.urn !== undefined) {
+    return (
+      choice.name === row.name &&
+      choice.position === undefined &&
+      row.position === undefined &&
+      namedCollection(row.name)?.citableNumbers === true
+    );
+  }
+  return choice.name === row.name && choice.position === row.position;
+}
+
+/** The index in `choices` a confirmation names (`confirmationNames`), or -1. */
+export function confirmedChoice(
+  choices: readonly HadithChoice[],
+  row: Pick<HadithConfirmation, 'name' | 'position' | 'urn'>,
+): number {
+  return choices.findIndex((choice) => confirmationNames(choice, row));
 }
 
 /**
@@ -208,7 +270,7 @@ export function withHadithConfirmations<T extends TranslatedSegment>(
   segments: readonly T[],
   bookId: string,
   blocks: readonly { id: string; text: string }[],
-  confirmations: ReadonlyMap<string, Pick<HadithConfirmation, 'name' | 'position'>>,
+  confirmations: ReadonlyMap<string, Pick<HadithConfirmation, 'name' | 'position' | 'urn'>>,
 ): T[] {
   if (confirmations.size === 0) return segments as T[];
   let changed = false;

@@ -601,15 +601,6 @@ export function citedNumberKeys(sunnahNumber: string): string[] {
   return (readSunnahNumber(sunnahNumber)?.numbers ?? []).map(String);
 }
 
-/**
- * Collections whose dump file is refused for now. Converting them reorders
- * the positions (`HadithChoice.position`) that the owner's confirmations
- * (`hadithConfirmations`) and reused excerpts point at, and carrying those
- * across a re-import is plan step 5. Until it lands, a dump file is accepted
- * only for Riyāḍ and the Forty, whose positions are their numbers in both
- * datasets (measured in step 1). Step 5 removes this.
- */
-const SUNNAH_DUMP_ALLOWED: ReadonlySet<string> = new Set(['riyadussalihin', 'nawawi40']);
 
 /**
  * The imported resource for a collection: the newest by `importedAt` when
@@ -675,16 +666,7 @@ function detectCollection(book: RawBook, fileName: string): HadithJsonCollection
  * claims to be is refused with the reason, because a collection that is silently
  * short looks exactly like a complete one.
  */
-export function readHadithJson(
-  root: unknown,
-  fileName: string,
-  /**
-   * For scripts/measure-sunnah-dump.ts only: read a converted file of a
-   * collection that the import refuses for now (`SUNNAH_DUMP_ALLOWED`), so a
-   * new dump can be measured before step 5. The app never passes it.
-   */
-  options: { measureOnly?: true } = {},
-): HadithJsonReading {
+export function readHadithJson(root: unknown, fileName: string): HadithJsonReading {
   if (root === null || typeof root !== 'object' || Array.isArray(root)) {
     throw new HadithJsonFormatError(
       'That file is JSON, but not a hadith-json book. Expected an object with "metadata", "chapters" and "hadiths".',
@@ -716,14 +698,6 @@ export function readHadithJson(
 
   const dump = (book.metadata as { source?: unknown }).source === SUNNAH_DUMP_SOURCE;
   if (dump) {
-    if (!SUNNAH_DUMP_ALLOWED.has(collection.slug) && !options.measureOnly) {
-      throw new HadithJsonFormatError(
-        `This is sunnah.com's ${collection.displayName}, converted from its dump. It cannot be imported yet: ` +
-          'it numbers the collection in a different order from hadith-json, and the confirmations you have made ' +
-          'would then point at other ḥadīth until they are carried across (the next steps of this change). ' +
-          'Riyāḍ aṣ-Ṣāliḥīn and the Forty can be imported now.',
-      );
-    }
     const wrong = hadiths.findIndex((hadith) => !dumpFieldsValid(hadith));
     if (wrong !== -1) {
       throw new HadithJsonFormatError(

@@ -129,6 +129,12 @@ export interface HadithChoice {
    */
   at?: number;
   /**
+   * The entry's sunnah.com id (`HadithJsonEntry.urn`), for a candidate from
+   * sunnah.com's dump (plan step 5): what a confirmation of it records, since
+   * two rows of a repeated number share a name.
+   */
+  urn?: number;
+  /**
    * The sentences of `english` that hold the quoted words, fetched when the
    * reader picks this candidate (FOUND_ISSUES 138). Still the dataset's
    * words: a model chose which of them, never wrote any.
@@ -184,6 +190,12 @@ export interface HadithConfirmation {
   name: string;
   /** `HadithChoice.position`, where the collection's numbers are not citable. */
   position?: number;
+  /**
+   * `HadithChoice.urn`: the confirmed entry's sunnah.com id, for a candidate
+   * from sunnah.com's dump (plan step 5). Matched before the name
+   * (`confirmedChoice`), and how the row is carried across a re-import.
+   */
+  urn?: number;
   confirmedAt: number;
 }
 

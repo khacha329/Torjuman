@@ -481,6 +481,15 @@ export class ShareStorageAdapter implements StorageAdapter {
   putHadithConfirmation = ignored;
   deleteHadithConfirmation = ignored;
 
+  async listHadithConfirmations(): Promise<HadithConfirmation[]> {
+    return [];
+  }
+
+  /** A visitor's copy carries no confirmations to rewrite: nothing written. */
+  async rewriteHadithConfirmations(): Promise<{ written: number; skipped: number }> {
+    return { written: 0, skipped: 0 };
+  }
+
   // ------------------------------------------------------ crawl, position
 
   /**

@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–4 done; step 5 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–5 done; step 6 next.
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -363,6 +363,28 @@ A killed tab is therefore all or nothing. If it dies after the rewrite and befor
   - the refusal gone.
 - **H:** the report and `hadithInPassage` on the synthetic Muslim.
 
+#### Step 5's results (2026-12-02)
+
+Built as the revised design says. Where the code settled a detail:
+- **The carry** is `planConfirmationCarry` in a new retrieval/hadithCarry.ts. `commitHadithJsonImport` runs it inside its `try` and writes it with `rewriteHadithConfirmations` after the resource row.
+  - The import now returns `HadithJsonCommit`: the resource plus `confirmations: { carried, dropped, left, skipped }`.
+  - The stored resource row is unchanged.
+  - Settings shows the counts (`confirmationsCarriedNote`), and before import says how many confirmations the collection has, suggesting a work backup.
+- **One naming helper**, `choiceIdentity` (hadithChoices.ts), names a card's choice and a carried row, so they cannot differ. `namedCollection` reads the collection from a name. `confirmationNames` is the matching rule, and `confirmedChoice` uses it.
+- **Lifted:** `SUNNAH_DUMP_ALLOWED` and `measureOnly` are gone. The measurement script reads every file as the app does.
+- **D** was re-baselined with `--write`. The record changed in exactly `family/before-init` (methods covered 94 → 96), `family/hadith-confirmations`, `share-adapter` and the new `hadith-carry`; every other scenario and every bundle schema came out identical. A second run is identical to the new record.
+  - `hadith-carry` records:
+    - hadith-json to dump: carried 2 (one of a book not on the device), dropped 1, left 1;
+    - another collection's row untouched;
+    - every carried row naming the very text its old row confirmed (`carriedTextsAgree`);
+    - dump to newer dump with every text altered: carried by `urn`, with the old card's position row left;
+    - the work backup restoring the `urn`s.
+  - The family shows the compare-and-set on the real store: a stale row skipped, and a row deleted with its book not brought back.
+- **V** 1482/1482 (8 new): the carry on a synthetic Tirmidhī and Riyāḍ, both tie rules, the matching rule's cases (the unnumbered-Nasāʾī collision among them), a repeated number picked by `urn`, `excerptKey`, and the refusal lifted. **H** 418/418 (2 new): `hadithInPassage` for a dump import, and the Settings report reading Muslim through `num:` (by number, a neighbour, and a drift of −11 in sunnah.com numbers).
+- **B:** the main chunk grows 4.6 KB (1,024,490 → 1,029,101 bytes), over the ±2 KB line: the carry, the two adapter methods and the Settings notes. There is no new chunk.
+- **Unchanged:** P is identical; U's DOM captures all match (PNGs as always on this PC); L holds; T ok.
+- **For the PR:** the between-builds note and "remove, then import, carries nothing" (the design's Limits).
+
 ### 7. Settings
 
 Ḥadīth English lists each collection with its source and date: «sunnah.com dump, 2026-06-17» or «hadith-json». Past 30 days it says that sunnah.com's terms ask for a fresh copy monthly, and how to make one: download in the browser, run the converter on the PC, import here. Nothing is fetched. The tablet gets the files as it does today: file import, or the whole-tablet transfer.
@@ -379,7 +401,7 @@ None new. The converter is a script. The `num:` rows and `numbersCitable` stay i
 | 2 | The reader and import accept a dump file; `numbering` and `sourceUpdatedAt` on the resource; the `num:` rows (Design 2, 3's index); the newest import of a collection is used. | `retrieval/hadithJson.ts`, `retrieval/hadithJsonImport.ts`, `types/qul.ts`; `hadithResourceFor` at excerptUnits.ts, hadithShortQuote.ts, hadithTextIndex.ts and `ui/settings/HadithJsonResources.tsx` |
 | 3 | Cited numbers through `num:`; `numbersCitable(resource)` and, where the entry is in hand, `entryCitable` at 24 of the 28 sites (the rest stay on the registry, two of them until steps 4 and 5: step 3's decisions); 135's mapping kept for position imports (Design 3). | hadithJson.ts, enrich.ts, hadithShortQuote.ts, HadithSource.ts, hadithChoices.ts, hadithText.ts |
 | 4 | Names, links, grades (Design 4). | hadithJson.ts, hadithChoices.ts, HadithSource.ts, enrich.ts, HadithSheet.tsx, TranslationCardView.tsx, modelWording.ts, excerptUnits.ts (`choiceEntry`, `shownExcerpt`), useTranslator.ts, segmentSelection.ts, types (entities, retrieval) |
-| 5 | Confirmations across a re-import; `urn`; `excerptKey` (Design 5); `hadithInPassage` and hadithJsonReport.ts through the numbering (step 3's decisions). | hadithJsonImport.ts, hadithChoices.ts, excerptUnits.ts, translationSteps.ts, hadithJsonReport.ts, idbWork.ts if a helper is needed |
+| 5 | Confirmations across a re-import; `urn`; `excerptKey` (Design 5); `hadithInPassage` and hadithJsonReport.ts through the numbering (step 3's decisions); the refusal lifted. | hadithCarry.ts (new), hadithJsonImport.ts, hadithChoices.ts, hadithJson.ts, excerptUnits.ts, hadithExcerpt.ts, translationSteps.ts, useTranslator.ts, hadithJsonReport.ts, idbWork.ts, StorageAdapter.ts, IdbStorageAdapter.ts, ShareStorageAdapter.ts, types/entities.ts, ui/settings/HadithJsonResources.tsx; D harness and record |
 | 6 | Settings: source and age (Design 7). | `ui/settings/HadithJsonResources.tsx` |
 | 7 | The harness on converted files; before/after; README, DECISIONS, FOUND_ISSUES. | `scripts/repro.mjs`, docs |
 

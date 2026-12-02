@@ -1187,6 +1187,8 @@
         ["getHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["listHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["rewriteHadithConfirmations",{"value":{"written":0,"skipped":0}}],
         ["exportWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["importWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["schemaVersion",{"value":13}],
@@ -1197,7 +1199,7 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 94,
+      "methodsCovered": 96,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
@@ -2776,6 +2778,29 @@
               {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000}
             ]
           }
+        ],
+        ["putHadithConfirmation B p2:0 (a position)",{"value":"(undefined)"}],
+        [
+          "listHadithConfirmations (every book, key order)",
+          {
+            "value": [
+              {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000},
+              {"key":"shamela-990002|shamela-990002:p2:0|قل هو الله احد","bookId":"shamela-990002","blockId":"shamela-990002:p2:0","quote":"قل هو الله احد","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":2899}
+            ]
+          }
+        ],
+        [
+          "rewriteHadithConfirmations: one renamed with its urn, one stale, one of a deleted book",
+          {"value":{"written":1,"skipped":2}}
+        ],
+        ["rewriteHadithConfirmations: a drop",{"value":{"written":1,"skipped":0}}],
+        [
+          "listHadithConfirmations after the rewrites",
+          {
+            "value": [
+              {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000,"urn":501}
+            ]
+          }
         ]
       ],
       "rows": {
@@ -2790,7 +2815,7 @@
         "explanationCards": [],
         "glossary": [],
         "hadithConfirmations": [
-          {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000}
+          {"key":"shamela-990002|shamela-990002:p1:0|انما الاعمال بالنيات","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"انما الاعمال بالنيات","name":"Ṣaḥīḥ al-Bukhārī 1","confirmedAt":1772000000000,"urn":501}
         ],
         "hadiths": [],
         "libraryFolders": [],
@@ -5668,6 +5693,7 @@
         ["ignored: deleteLibraryFolder",{"value":"(undefined)"}],
         ["ignored: putHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: deleteHadithConfirmation",{"value":"(undefined)"}],
+        ["ignored: rewriteHadithConfirmations",{"value":{"written":0,"skipped":0}}],
         ["ignored: putReadingPosition",{"value":"(undefined)"}],
         ["ignored: putCrawlState",{"value":"(undefined)"}],
         ["through: putSettings",{"value":"(undefined)"}],
@@ -5867,6 +5893,7 @@
         ["bundle: listLibraryFolders (none; the visitor has one)",{"value":[]}],
         ["bundle: getHadithConfirmations shared book (none)",{"value":[]}],
         ["bundle: getHadithConfirmations A (none; the visitor has one)",{"value":[]}],
+        ["bundle: listHadithConfirmations (none; the visitor has one)",{"value":[]}],
         ["schemaVersion (delegated)",{"value":13}],
         ["exportWork",{"rejected":"Error: A shared chapter cannot be exported."}],
         ["importWork",{"rejected":"Error: Work cannot be restored into a shared chapter."}],
@@ -6076,6 +6103,206 @@
         ]
       },
       "localStorage": []
+    },
+    "hadith-carry": {
+      "carry": {
+        "schema": {"version":13,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "import Tirmidhī from hadith-json",
+            {
+              "value": {
+                "name": "Jāmiʿ at-Tirmidhī — hadith-json",
+                "entryCount": 30,
+                "numbering": null,
+                "confirmations": {"carried":0,"dropped":0,"left":0,"skipped":0}
+              }
+            }
+          ],
+          ["putHadithConfirmation shamela-990001|shamela-990001:p1:0|نص اول",{"value":"(undefined)"}],
+          ["putHadithConfirmation shamela-990999|shamela-990999:p1:0|نص ثان",{"value":"(undefined)"}],
+          ["putHadithConfirmation shamela-990001|shamela-990001:p1:1|نص ثالث",{"value":"(undefined)"}],
+          ["putHadithConfirmation shamela-990002|shamela-990002:p1:0|نص رابع",{"value":"(undefined)"}],
+          ["putHadithConfirmation shamela-990002|shamela-990002:p1:1|نص خامس",{"value":"(undefined)"}],
+          [
+            "re-import from the dump (reordered, one text gone, a repeated number)",
+            {
+              "value": {
+                "name": "Jāmiʿ at-Tirmidhī — dump",
+                "entryCount": 30,
+                "numbering": "sunnah",
+                "confirmations": {"carried":2,"dropped":1,"left":1,"skipped":0}
+              }
+            }
+          ],
+          [
+            "imports after",
+            {"value":[{"collection":"tirmidhi","name":"Jāmiʿ at-Tirmidhī — dump","numbering":"sunnah"}]}
+          ],
+          [
+            "listHadithConfirmations after the dump",
+            {
+              "value": [
+                {"key":"shamela-990001|shamela-990001:p1:0|نص اول","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"نص اول","name":"Jāmiʿ at-Tirmidhī 5","urn":9005,"confirmedAt":1772000000000},
+                {"key":"shamela-990002|shamela-990002:p1:0|نص رابع","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"نص رابع","name":"Riyāḍ aṣ-Ṣāliḥīn 4","confirmedAt":1772000000000},
+                {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
+                {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
+              ]
+            }
+          ],
+          ["putHadithConfirmation an old card’s row (a hadith-json position, no urn)",{"value":"(undefined)"}],
+          [
+            "re-import from a newer dump (every text altered, positions moved)",
+            {
+              "value": {
+                "name": "Jāmiʿ at-Tirmidhī — dump",
+                "entryCount": 30,
+                "numbering": "sunnah",
+                "confirmations": {"carried":2,"dropped":0,"left":2,"skipped":0}
+              }
+            }
+          ],
+          [
+            "listHadithConfirmations after the second dump",
+            {
+              "value": [
+                {"key":"shamela-990001|shamela-990001:p1:0|نص اول","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"نص اول","name":"Jāmiʿ at-Tirmidhī 5","urn":9005,"confirmedAt":1772000000000},
+                {"key":"shamela-990001|shamela-990001:p2:0|نص سادس","bookId":"shamela-990001","blockId":"shamela-990001:p2:0","quote":"نص سادس","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":3},
+                {"key":"shamela-990002|shamela-990002:p1:0|نص رابع","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"نص رابع","name":"Riyāḍ aṣ-Ṣāliḥīn 4","confirmedAt":1772000000000},
+                {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
+                {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
+              ]
+            }
+          ],
+          [
+            "exportWork",
+            {
+              "value": {
+                "version": 13,
+                "exportedAt": 1772357400000,
+                "referencedBooks": [],
+                "cards": [],
+                "explanationCards": [],
+                "sharhCards": [],
+                "marks": [],
+                "glossary": [],
+                "profiles": [],
+                "positions": [],
+                "wordGlosses": [],
+                "quranVerses": [],
+                "hadiths": [],
+                "shareRecords": [],
+                "qulCompilations": [],
+                "bookPlacements": [],
+                "libraryFolders": [],
+                "hadithConfirmations": [
+                  {"key":"shamela-990001|shamela-990001:p1:0|نص اول","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"نص اول","name":"Jāmiʿ at-Tirmidhī 5","urn":9005,"confirmedAt":1772000000000},
+                  {"key":"shamela-990001|shamela-990001:p2:0|نص سادس","bookId":"shamela-990001","blockId":"shamela-990001:p2:0","quote":"نص سادس","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":3},
+                  {"key":"shamela-990002|shamela-990002:p1:0|نص رابع","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"نص رابع","name":"Riyāḍ aṣ-Ṣāliḥīn 4","confirmedAt":1772000000000},
+                  {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
+                  {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
+                ],
+                "settings": null
+              }
+            }
+          ],
+          ["imports removed",{"value":[]}]
+        ],
+        "carriedTextsAgree": true,
+        "file": {"bytes":1384,"sha256":"b19c93f98de6a227f502c1eb18e3f37d234e156d3a53fb5cb149fa6cfe26f1dd"},
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [],
+          "books": [],
+          "cards": [],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [],
+          "glossary": [],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:0|نص اول","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"نص اول","name":"Jāmiʿ at-Tirmidhī 5","urn":9005,"confirmedAt":1772000000000},
+            {"key":"shamela-990001|shamela-990001:p2:0|نص سادس","bookId":"shamela-990001","blockId":"shamela-990001:p2:0","quote":"نص سادس","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":3},
+            {"key":"shamela-990002|shamela-990002:p1:0|نص رابع","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"نص رابع","name":"Riyāḍ aṣ-Ṣāliḥīn 4","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
+            {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
+          ],
+          "hadiths": [],
+          "libraryFolders": [],
+          "marks": [],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [],
+          "profiles": [],
+          "qulCompilations": [],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [],
+          "settings": [],
+          "shareRecords": [],
+          "sharhCards": [],
+          "tocNodes": [],
+          "wordGlosses": []
+        },
+        "localStorage": []
+      },
+      "restore": {
+        "schema": {"version":13,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          ["importWork",{"value":{"restoredCards":0,"restoredMarks":0,"missingBooks":[]}}],
+          [
+            "listHadithConfirmations",
+            {
+              "value": [
+                {"key":"shamela-990001|shamela-990001:p1:0|نص اول","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"نص اول","name":"Jāmiʿ at-Tirmidhī 5","urn":9005,"confirmedAt":1772000000000},
+                {"key":"shamela-990001|shamela-990001:p2:0|نص سادس","bookId":"shamela-990001","blockId":"shamela-990001:p2:0","quote":"نص سادس","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":3},
+                {"key":"shamela-990002|shamela-990002:p1:0|نص رابع","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"نص رابع","name":"Riyāḍ aṣ-Ṣāliḥīn 4","confirmedAt":1772000000000},
+                {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
+                {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
+              ]
+            }
+          ]
+        ],
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [],
+          "books": [],
+          "cards": [],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [],
+          "glossary": [],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:0|نص اول","bookId":"shamela-990001","blockId":"shamela-990001:p1:0","quote":"نص اول","name":"Jāmiʿ at-Tirmidhī 5","urn":9005,"confirmedAt":1772000000000},
+            {"key":"shamela-990001|shamela-990001:p2:0|نص سادس","bookId":"shamela-990001","blockId":"shamela-990001:p2:0","quote":"نص سادس","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":3},
+            {"key":"shamela-990002|shamela-990002:p1:0|نص رابع","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"نص رابع","name":"Riyāḍ aṣ-Ṣāliḥīn 4","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:1|نص خامس","bookId":"shamela-990002","blockId":"shamela-990002:p1:1","quote":"نص خامس","name":"Jāmiʿ at-Tirmidhī 12","confirmedAt":1772000000000},
+            {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
+          ],
+          "hadiths": [],
+          "libraryFolders": [],
+          "marks": [],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [],
+          "profiles": [],
+          "qulCompilations": [],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [],
+          "settings": [],
+          "shareRecords": [],
+          "sharhCards": [],
+          "tocNodes": [],
+          "wordGlosses": []
+        },
+        "localStorage": []
+      }
     }
   }
 }

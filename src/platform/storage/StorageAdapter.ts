@@ -332,6 +332,15 @@ export interface StorageAdapter {
   getHadithConfirmations(bookId: string): Promise<HadithConfirmation[]>;
   putHadithConfirmation(row: HadithConfirmation): Promise<void>;
   deleteHadithConfirmation(key: string): Promise<void>;
+  /** Every book's confirmations, for a re-import's carry (plan step 5). */
+  listHadithConfirmations(): Promise<HadithConfirmation[]>;
+  /**
+   * A re-import's carry in one transaction, each change made only if its row
+   * still equals `expected` (compare-and-set); `next` null deletes.
+   */
+  rewriteHadithConfirmations(
+    changes: readonly { key: string; expected: HadithConfirmation; next: HadithConfirmation | null }[],
+  ): Promise<{ written: number; skipped: number }>;
 
   // Work backup — user work only, never book content and never API keys
   exportWork(): Promise<WorkBundle>;

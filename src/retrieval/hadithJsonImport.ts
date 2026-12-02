@@ -3,6 +3,7 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { QulResource } from '../types';
 import { HadithJsonFormatError, hadithNumbersKey, readHadithJson, type HadithJsonReading } from './hadithJson';
 import { writeHadithIndex, type IndexProgress } from './hadithTextIndex';
+import { planConfirmationCarry, type ConfirmationCarry } from './hadithCarry';
 
 // Importing a hadith-json file: inspect, then commit.
 //
@@ -41,13 +42,21 @@ export async function inspectHadithJsonFile(file: File): Promise<HadithJsonInspe
  * already in memory and written with the rows, before the resource row, so it
  * follows the same rule; onProgress reports the build, which on Bukhārī is
  * the slow part.
+ *
+ * The owner's confirmations of this collection are carried across (plan step
+ * 5, hadithCarry.ts): the plan is made inside the same `try`, before the
+ * resource row, so a failure there touches nothing; it is written after the
+ * resource row in one compare-and-set transaction, and a failure there
+ * removes the new import, so the old one stays in use; only then are the old
+ * imports deleted.
  */
 export async function commitHadithJsonImport(
   storage: StorageAdapter,
   inspection: HadithJsonInspection,
   onProgress?: (progress: IndexProgress) => void,
-): Promise<QulResource> {
+): Promise<HadithJsonCommit> {
   const id = newId('qul');
+  let carry: ConfirmationCarry;
 
   try {
     // In chunks, as the QUL import does: one transaction over ~1,900 rows of
@@ -77,6 +86,11 @@ export async function commitHadithJsonImport(
       const key = hadithNumbersKey(inspection.collection.slug);
       await storage.putQulEntries([{ id: `${id}|${key}`, resourceId: id, key, value: inspection.sunnah.numbers }]);
     }
+    carry = await planConfirmationCarry(
+      storage,
+      inspection.collection.slug,
+      inspection.entries.map((entry) => entry.value),
+    );
   } catch (error) {
     await storage.deleteQulResource(id);
     throw error;
@@ -98,12 +112,48 @@ export async function commitHadithJsonImport(
   };
   await storage.putQulResource(resource);
 
+  let written: { written: number; skipped: number };
+  try {
+    written = await storage.rewriteHadithConfirmations(carry.changes);
+  } catch (error) {
+    // Nothing was written (one transaction): the new import goes, the old stays in use.
+    await storage.deleteQulResource(id);
+    throw error;
+  }
+
   for (const old of await storage.listQulResources()) {
     if (old.kind === 'hadith-json' && old.collection === resource.collection && old.id !== id) {
       await storage.deleteQulResource(old.id);
     }
   }
-  return resource;
+  return {
+    ...resource,
+    confirmations: { carried: carry.carried, dropped: carry.dropped, left: carry.left, skipped: written.skipped },
+  };
+}
+
+/**
+ * What an import wrote, and what became of the owner's confirmations of the
+ * collection (plan step 5): carried to the new import, dropped as unpaired
+ * (Q8), left as not this import's to carry, or skipped because another tab
+ * changed them meanwhile. The stored resource row has no `confirmations`.
+ */
+export type HadithJsonCommit = QulResource & {
+  confirmations: { carried: number; dropped: number; left: number; skipped: number };
+};
+
+/**
+ * The status line for the import screen: what became of the confirmations,
+ * or nothing when the collection had none.
+ */
+export function confirmationsCarriedNote(confirmations: HadithJsonCommit['confirmations']): string {
+  const { carried, dropped, left, skipped } = confirmations;
+  const parts: string[] = [];
+  if (carried) parts.push(`${carried} confirmation${carried === 1 ? '' : 's'} carried across`);
+  if (dropped) parts.push(`${dropped} could not be matched to the new file and ${dropped === 1 ? 'was' : 'were'} dropped (confirm ${dropped === 1 ? 'it' : 'them'} again)`);
+  if (left) parts.push(`${left} made under another numbering ${left === 1 ? 'was' : 'were'} left as ${left === 1 ? 'it was' : 'they were'}`);
+  if (skipped) parts.push(`${skipped} changed meanwhile ${skipped === 1 ? 'was' : 'were'} left alone`);
+  return parts.length ? `${parts.join('; ')}.` : '';
 }
 
 export async function listHadithJsonResources(storage: StorageAdapter): Promise<QulResource[]> {

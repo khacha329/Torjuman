@@ -6469,16 +6469,15 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       oddly.details[1], '40 cited numbers; 1 ḥadīth have no number and are found by their text only; 1 have a number of a form this app does not read, and are found by their text only.');
     const riyad = readHadithJson(sunnahFile('riyad as-salihin', 'رياض الصالحين', 1896, (i) => ({ sunnahNumber: String(i + 1) })), 'riyadussalihin.json');
     check('step 2: a converted Riyāḍ is accepted too, position = number', [riyad.sunnah?.numbers.map['1896'], riyad.entries[1895].value.number], [[1896], 1896]);
-    check('step 2: the measurement may read a refused collection (measureOnly); the app never passes it',
-      readHadithJson(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json', { measureOnly: true }).entries.length, 7277);
+    check('step 5: a converted Bukhārī is accepted now that confirmations are carried across',
+      readHadithJson(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json').entries.length, 7277);
 
     const refusal = (file: unknown, name: string) => {
       try { readHadithJson(file, name); return 'accepted'; } catch (error) { return error instanceof FormatError ? error.message.slice(0, 60) : String(error); }
     };
-    check('step 2: a converted Bukhārī is refused until confirmations are carried across (step 5)',
-      refusal(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json')
-        .startsWith("This is sunnah.com's Ṣaḥīḥ al-Bukhārī, converted from its d"),
-      true);
+    check('step 5: the refusal of a converted Bukhārī is lifted',
+      refusal(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json'),
+      'accepted');
     const damaged = (change: (file: ReturnType<typeof sunnahFile>) => void) => {
       const file = sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }));
       change(file);
@@ -6503,6 +6502,9 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     const memory = {
       async putQulEntries(list: { id: string; key: string; value: { t?: string } }[]) { for (const row of list) rows.set(row.id, row); },
       async putQulResource(resource: Record<string, unknown>) { resources.push(resource); },
+      // Plan step 5: the carry reads every confirmation; there are none here.
+      async listHadithConfirmations() { return []; },
+      async rewriteHadithConfirmations() { return { written: 0, skipped: 0 }; },
       async listQulResources() { return resources as never; },
       async deleteQulResource(id: string) { for (const key of [...rows.keys()]) if (key.startsWith(`${id}|`)) rows.delete(key); const at = resources.findIndex((r) => r.id === id); if (at !== -1) resources.splice(at, 1); },
     };
@@ -6559,6 +6561,132 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       [map.positionsOf(8), map.positionsOf(2), map.positionsOf(3), map.landing(8), map.landing(40)],
       [[28, 29, 30], [], [], { at: 28, from: 21, to: 31 }, null]);
     check('step 3: position numbering is the number itself, ±10', [POSITION_NUMBERING.positionsOf(8), POSITION_NUMBERING.positionsOf(0), POSITION_NUMBERING.landing(8)], [[8], [], { at: 8, from: -2, to: 18 }]);
+  }
+
+  // Step 5: the owner's confirmations carried across a re-import, and matched
+  // by urn (plan step 5's design). Synthetic Arabic from letter-built words;
+  // inspections made directly, so no registry length is needed.
+  {
+    const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+    const { confirmationNames, confirmedChoice } = await import('../src/retrieval/hadithChoices');
+    const { excerptKey } = await import('../src/retrieval/excerptUnits');
+    const { hadithJsonCollection } = await import('../src/retrieval/hadithJson');
+    const letters = 'بتثجحخدذرزسشصضطظعغفقكلمنهوي';
+    const word = (n: number) => `${letters[n % 27]}${letters[Math.floor(n / 27) % 27]}${letters[Math.floor(n / 729) % 27]}ا`;
+    const text = (seed: number) => Array.from({ length: 16 }, (_, k) => word(seed * 16 + k)).join(' ');
+    type Entry = import('../src/types').HadithJsonEntry;
+    const entry = (number: number, seed: number, extra: Partial<Entry> = {}): Entry => ({
+      t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${seed}`, arabic: text(seed), ...extra,
+    });
+    type Row = import('../src/types').HadithConfirmation;
+    const rows = new Map<string, { resourceId: string; key: string; value: unknown }>();
+    const resources: import('../src/types').QulResource[] = [];
+    const confirmations = new Map<string, Row>();
+    let importedAt = 1;
+    const memory = {
+      async putQulEntries(list: { id: string; resourceId: string; key: string; value: unknown }[]) { for (const row of list) rows.set(row.id, row); },
+      async getQulEntries(resourceId: string, keys: string[]) { return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter(Boolean); },
+      async putQulResource(resource: import('../src/types').QulResource) { resources.push({ ...resource, importedAt: importedAt++ }); },
+      async listQulResources() { return [...resources]; },
+      async deleteQulResource(id: string) {
+        for (const key of [...rows.keys()]) if (key.startsWith(`${id}|`)) rows.delete(key);
+        const at = resources.findIndex((r) => r.id === id);
+        if (at !== -1) resources.splice(at, 1);
+      },
+      async listHadithConfirmations() { return [...confirmations.values()]; },
+      async rewriteHadithConfirmations(changes: { key: string; expected: Row; next: Row | null }[]) {
+        let written = 0, skipped = 0;
+        for (const change of changes) {
+          const now = confirmations.get(change.key);
+          if (!now || JSON.stringify(now) !== JSON.stringify(change.expected)) { skipped++; continue; }
+          if (change.next) confirmations.set(change.key, change.next); else confirmations.delete(change.key);
+          written++;
+        }
+        return { written, skipped };
+      },
+    };
+    const commit = (slug: string, values: Entry[], sunnah: boolean) => {
+      const collection = hadithJsonCollection(slug)!;
+      return commitHadithJsonImport(memory as never, {
+        collection, name: `${collection.displayName} — test`, fileName: `${slug}.json`, byteSize: 1, details: [], sample: '',
+        entries: values.map((value) => ({ key: `${slug}:${value.number}`, value })),
+        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', honorifics: 'normalize' as const, numbers: { t: 'hadith-numbers' as const, v: 2, collection: slug, map: {} } } } : {}),
+      });
+    };
+    const confirm = (key: string, name: string, extra: Partial<Row> = {}) =>
+      confirmations.set(key, { key, bookId: key.split('|')[0], blockId: 'b1', quote: 'q', name, confirmedAt: 7, ...extra });
+    const tirmidhi = 'Jāmiʿ at-Tirmidhī';
+
+    // A hadith-json Tirmidhī: entry n holds text n.
+    await commit('tirmidhi', Array.from({ length: 30 }, (_, i) => entry(i + 1, i + 1)), false);
+    confirm('book1|carry', `a ḥadīth of ${tirmidhi}`, { position: 5 });
+    confirm('book1|drop', `a ḥadīth of ${tirmidhi}`, { position: 9 });
+    confirm('gone|carry', `a ḥadīth of ${tirmidhi}`, { position: 6 });
+    confirm('book1|riyad', 'Riyāḍ aṣ-Ṣāliḥīn 4');
+    confirm('book1|left', `${tirmidhi} 12`);
+    // The dump: reordered (text n at position 31 − n), text 9 gone, a repeated number «20» twice.
+    const dump1 = Array.from({ length: 30 }, (_, i) => {
+      const seed = 30 - i;
+      return entry(i + 1, seed === 9 ? 900 : seed, { urn: 9000 + seed, sunnahNumber: seed === 21 ? '20' : String(seed) });
+    });
+    const first = await commit('tirmidhi', dump1, true);
+    check('step 5: hadith-json to dump: carried by text (a book not on this device too), one unpaired dropped, one not this import\'s left; another collection untouched',
+      [first.confirmations, confirmations.get('book1|carry'), confirmations.has('book1|drop'), confirmations.get('gone|carry')?.urn, confirmations.get('book1|riyad'), confirmations.get('book1|left')?.name],
+      [{ carried: 2, dropped: 1, left: 1, skipped: 0 },
+        { key: 'book1|carry', bookId: 'book1', blockId: 'b1', quote: 'q', name: `${tirmidhi} 5`, urn: 9005, confirmedAt: 7 },
+        false, 9006,
+        { key: 'book1|riyad', bookId: 'book1', blockId: 'b1', quote: 'q', name: 'Riyāḍ aṣ-Ṣāliḥīn 4', confirmedAt: 7 },
+        `${tirmidhi} 12`]);
+    check('step 5:   and the old import is gone', resources.length, 1);
+
+    // A dump to a dump: texts altered (no text would pair), positions moved; the urn carries it.
+    confirm('book1|old-card', `a ḥadīth of ${tirmidhi}`, { position: 3 });
+    const dump2 = dump1.map((value, i) => ({ ...value, number: ((i + 3) % 30) + 1, arabic: `${value.arabic} زيادة` }));
+    const second = await commit('tirmidhi', dump2, true);
+    check('step 5: dump to dump: carried by urn alone; a row with a hadith-json position and no hadith-json import left untouched',
+      [second.confirmations, confirmations.get('book1|carry')?.urn, confirmations.get('book1|old-card')],
+      [{ carried: 2, dropped: 0, left: 2, skipped: 0 }, 9005,
+        { key: 'book1|old-card', bookId: 'book1', blockId: 'b1', quote: 'q', name: `a ḥadīth of ${tirmidhi}`, confirmedAt: 7, position: 3 }]);
+
+    // The vote's ties: two new entries with the old text; the same English settles it, else the old position.
+    const tie = (english: boolean) => {
+      confirmations.clear();
+      resources.splice(0);
+      rows.clear();
+      return (async () => {
+        await commit('tirmidhi', [entry(1, 1), entry(2, 2), entry(3, 3)], false);
+        confirm('book1|tie', `a ḥadīth of ${tirmidhi}`, { position: 2 });
+        const twins = [entry(1, 3, { urn: 1 }), entry(2, 2, { urn: 2, text: english ? 'other' : 'english 2' }), entry(3, 2, { urn: 3 })];
+        await commit('tirmidhi', twins.map((value) => ({ ...value, sunnahNumber: String(value.number) })), true);
+        return confirmations.get('book1|tie')?.urn;
+      })();
+    };
+    check('step 5: a tie at the top goes to the one with the same English, else to the one at the old position',
+      [await tie(true), await tie(false)], [3, 2]);
+
+    // Riyāḍ: its number is its position, so a row with no position is read by its name.
+    confirmations.clear();
+    await commit('riyadussalihin', [entry(1, 41), entry(2, 42), entry(3, 43), entry(4, 44)], false);
+    confirm('book1|riyad', 'Riyāḍ aṣ-Ṣāliḥīn 4');
+    const riyad = await commit('riyadussalihin', [entry(1, 41), entry(2, 42), entry(3, 43), entry(4, 44)].map((value) => ({ ...value, urn: 7000 + value.number, sunnahNumber: String(value.number) })), true);
+    check('step 5: Riyāḍ, hadith-json to dump: a confirmation by name is carried, gaining its urn', [riyad.confirmations.carried, confirmations.get('book1|riyad')?.urn], [1, 7004]);
+
+    // Matching across the urn line (the storage review's rule).
+    const choice = (name: string, extra: Record<string, unknown> = {}) => ({ name, words: '', english: 'e', source: 'hadith-json' as const, ...extra });
+    check('step 5: matching: equal urns; different urns; Riyāḍ across the urn line by name; an unnumbered dump row never confirms an old card at the same position; neither as before',
+      [
+        confirmationNames(choice(`${tirmidhi} 20`, { urn: 9020 }), { name: `${tirmidhi} 20`, urn: 9020 }),
+        confirmationNames(choice(`${tirmidhi} 20`, { urn: 9021 }), { name: `${tirmidhi} 20`, urn: 9020 }),
+        confirmationNames(choice('Riyāḍ aṣ-Ṣāliḥīn 60'), { name: 'Riyāḍ aṣ-Ṣāliḥīn 60', urn: 7060 }),
+        confirmationNames(choice('a ḥadīth of Sunan an-Nasāʾī', { position: 7 }), { name: 'a ḥadīth of Sunan an-Nasāʾī', position: 7, urn: 5 }),
+        confirmationNames(choice('a ḥadīth of Sunan an-Nasāʾī', { position: 7 }), { name: 'a ḥadīth of Sunan an-Nasāʾī', position: 7 }),
+        confirmationNames(choice(`${tirmidhi} 20`, { urn: 9020 }), { name: `${tirmidhi} 20` }),
+      ],
+      [true, false, true, false, true, false]);
+    check('step 5: of two rows of a repeated number, the confirmation picks the one with its urn',
+      confirmedChoice([choice(`${tirmidhi} 20`, { urn: 9020 }), choice(`${tirmidhi} 20`, { urn: 9021 })], { name: `${tirmidhi} 20`, urn: 9021 }), 1);
+    check('step 5: an excerpt of a dump entry is keyed by its urn, not its position',
+      [excerptKey('muslim', 29, 'كلمة', 5029), excerptKey('muslim', 29, 'كلمة')], ['muslim:u5029|كلمه', 'muslim:29|كلمه']);
   }
 
   // Step 4: names, links and attribution (plan Design 4; forms checked on sunnah.com 2026-12-02).

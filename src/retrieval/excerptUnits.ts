@@ -254,9 +254,15 @@ export function checkExcerpt(
   return { ok: true, english };
 }
 
-/** `${collection}:${number}|${folded quotation}`: an excerpt asked for once is not asked again for the same words. */
-export function excerptKey(collection: string, number: number, quotation: string): string {
-  return `${collection}:${number}|${quotationWords(quotation).join(' ')}`;
+/**
+ * `${collection}:${number}|${folded quotation}`: an excerpt asked for once is
+ * not asked again for the same words. An entry of sunnah.com's dump is keyed
+ * by its `urn` («muslim:u5029|…», plan step 5), not by its position, so an
+ * excerpt chosen under one import's numbering is never reused for the ḥadīth
+ * at that position in another.
+ */
+export function excerptKey(collection: string, number: number, quotation: string, urn?: number): string {
+  return `${collection}:${urn !== undefined ? `u${urn}` : number}|${quotationWords(quotation).join(' ')}`;
 }
 
 /** The label over an excerpt: «Excerpt from Riyāḍ aṣ-Ṣāliḥīn 60», «Excerpt from a ḥadīth of Ṣaḥīḥ al-Bukhārī». */
