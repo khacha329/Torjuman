@@ -356,7 +356,7 @@ export const CACHE_WRITE_MULTIPLIER = 2.0;
 /**
  * USD estimate from the token counts the API reported.
  *
- * `usage` can be the sum of several requests (dig deeper, Explain). A model
+ * `usage` can be the sum of several requests (the research pass, Explain). A model
  * with long-context pricing is priced at the higher rate when the summed prompt
  * crosses its threshold, which is exact for one request and an upper bound for
  * several. Only Haiku 5.5 has such a tier, at 100,000 prompt tokens.

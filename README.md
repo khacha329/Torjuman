@@ -876,7 +876,10 @@ call's input matches the schema; it cannot guarantee the call happens. So every
 such path falls back to parsing JSON out of the reply's text before giving up —
 a reply that has been paid for is never thrown away.
 
-**Dig deeper runs as two passes.** Pass 1 searches and reasons in prose with
+**The research pass runs as two passes.** A profile with "Allow external
+lookup on every request" (`allowExternalLookup`) sends Claude translations
+through it; it was once the per-card "dig deeper" toggle, which Explain
+replaced (FOUND_ISSUES 36, 56). Pass 1 searches and reasons in prose with
 `tool_choice: auto`; pass 2 turns those notes into segments with the tool and no
 search. Pass 2 is short in and short out. The split was needed when the tool was
 forced, since that prevented search entirely; with `auto` one pass would now
@@ -2087,8 +2090,9 @@ verification reads those files and stays a local gate. Run it before pushing.
 ## What is deliberately not built
 
 Per the spec's non-goals: highlights, notes, PDF, OCR, external scholarly lookup
-beyond the per-card "dig deeper" toggle, multi-user support, document export, and
-full-book batch translation.
+beyond a profile's external lookup and Sources and Explain, multi-user support,
+document export, and full-book batch translation. (This named the per-card "dig
+deeper" toggle until fix batch 4; Explain replaced it: FOUND_ISSUES 56.)
 
 `TranslationCard` extends a shared `CardBase` carrying the anchor fields, and the
 card panel sorts and renders against those rather than against translation

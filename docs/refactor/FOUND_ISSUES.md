@@ -1155,7 +1155,7 @@ returned, the error is not a `TranslationError`, so `failedCard` sets no
 `rawResponse` and the paid reply is not kept on the failed card. Left
 unfixed.
 
-## 56. README still names the per-card "dig deeper" toggle (2026-11-17, by reading)
+## 56. README still names the per-card "dig deeper" toggle (2026-11-17, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B: README.md ~1108 says "beyond the per-card 'dig
 deeper' toggle", stale since Explain replaced it (FOUND_ISSUES 36). The name
@@ -1165,6 +1165,18 @@ as two passes"), the comment in `translation/providers/AnthropicProvider.ts`
 (`translate`), `translation/models.ts` ("(dig deeper, Explain)"), and check Q's `anthropic.translate.dig-deeper*` scenario ids
 (which should keep their names; renaming means a re-record for no behaviour
 change). Lane D material. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Checked first whether it was already
+gone: it was not. README's "What is deliberately not built" still said
+"beyond the per-card 'dig deeper' toggle", and README's "Dig deeper runs as
+two passes", `AnthropicProvider.translate`'s comment and `models.ts`'s
+`costOf` comment still used the name. The non-goal now reads "beyond a
+profile's external lookup and Sources and Explain"; the other three call it
+the research pass and say what reaches it (a profile with "Allow external
+lookup on every request"). README's "Dig deeper used to re-translate…" at
+the head of *Sources and Explain* is history and stays. Check Q's
+`anthropic.translate.dig-deeper*` ids keep their names, as this entry
+asked; the provider's comment says why.
 
 ## 57. Consequences of 41 and 42 as decided (2026-11-17, by reading)
 
