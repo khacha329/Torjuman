@@ -125,7 +125,12 @@ for (const name of readdirSync(convertedDir).filter((file) => file.endsWith('.js
   // Every spelling the dump uses: «Allah's», «Allah’s», «Allah 's», «Allah s».
   const apostle = count(/\bAllah\s?['’]?\s?s Apostle\b/gi);
   // «(ﷺ)» after another prophet or an angel: must be 0 (it is the Prophet's alone).
-  const wrongName = count(new RegExp(String.raw`${NOT_THE_PROPHET as string}\s*[^\w\s(]{0,2}\s*\(ﷺ\)`, 'g'));
+  // Directly after the name, or after a title in apposition to it («David,
+  // the Messenger of Allah (ﷺ)», «Moses, Allah's Messenger (ﷺ)»).
+  const wrongName = count(new RegExp(
+    String.raw`${NOT_THE_PROPHET as string}(?:,?\s+(?:the\s+|Allah\s?['’]?\s?s\s+)?(?:Prophet|Messenger|Apostle)(?:\s+of\s+All(?:a|aa)h)?)?\s*[^\w\s(]{0,2}\s*\(ﷺ\)`,
+    'g',
+  ));
   const rendered = count(/\(ﷺ\)/g);
   say(`- Honorifics (file written with --honorifics ${raw.metadata?.honorifics ?? '(not recorded)'}): tokens ${tokens}, «Allah's Apostle» ${apostle}, «(ﷺ)» ${rendered}, double «(ﷺ)» ${doubles}, «(ﷺ)» after another prophet or an angel ${wrongName}.`);
   const narrators = entries.filter((entry) => entry.narrator.trim() !== '').length;

@@ -88,6 +88,12 @@ export const HONORIFIC_TOKEN =
   /\s*(?:\((?:may\s+)?peace(?:\s+and\s+blessings)?\s+be\s+upon\s+him\)|\(\s*p\.?\s*b\.?\s*u\.?\s*h\.?\s*\)|\(\s*s\.?\s*a\.?\s*w\.?\s*s?\.?\s*\)|\[\s*s\.?\s*a\.?\s*w\.?\s*s?\.?\s*\])/gi;
 
 /**
+ * Names after which «(ﷺ)» is wrong: the other prophets and the angels, as the
+ * dump's English spells them. For the measurement's count, which must be 0.
+ */
+export const NOT_THE_PROPHET = String.raw`\b(?:Moses|Musa|Ibrahim|Abraham|Gabriel|Jibril|Jibreel|Jesus|'Isa|Isa|son of Mary|David|Dawud|Dawood|Adam|Noah|Nuh|Joseph|Yusuf|Solomon|Sulaiman|Sulayman|Jonah|Yunus|Aaron|Harun|Lot|Lut|Ishmael|Isma'il|Ismail|Isaac|Ishaq|Jacob|Ya'qub|Yaqub|Zakariya|Zechariah|Yahya|John|Idris|Hud|Salih|Shu'aib|Shuaib|Ayyub|Job|Elias|Ilyas|Al-Khidr|Khidr|Michael|Mika'il)(?:['’]s)?`;
+
+/**
  * A title of the Prophet a token may follow: «the Prophet», «Messenger»,
  * «Apostle», «Muhammad», «Messenger of Allah», «Apostle of Allaah», with or
  * without a possessive.
@@ -99,7 +105,18 @@ const PROPHET_TITLE = String.raw`\b(?:Prophet|Messenger|Apostle|Muhammad|(?:Mess
  * («Allah's Apostle. (may peace…)», «Apostle' (PBUH)»): the only ones
  * `normalize` turns into «(ﷺ)».
  */
-const TOKEN_AFTER_TITLE = new RegExp(String.raw`(?<=${PROPHET_TITLE}\s*[^\w\s(]{0,2})` + HONORIFIC_TOKEN.source, 'gi');
+/**
+ * A title standing in apposition to another prophet: «David, the Messenger of
+ * Allah», «Moses, Allah's Messenger». The title is his there, not the
+ * Prophet's, so nothing after it becomes «(ﷺ)» (the review of b495157 found
+ * one of each).
+ */
+const APPOSED = String.raw`${NOT_THE_PROPHET},?\s+(?:the\s+|Allah\s?['’]?\s?s\s+)?`;
+
+const TOKEN_AFTER_TITLE = new RegExp(
+  String.raw`(?<!${APPOSED}${PROPHET_TITLE}\s*[^\w\s(]{0,2})(?<=${PROPHET_TITLE}\s*[^\w\s(]{0,2})` + HONORIFIC_TOKEN.source,
+  'gi',
+);
 
 /** «Allah's», as the dump spells it: «Allah's», «Allah’s», «Allah 's», «Allah s». */
 const ALLAHS = String.raw`\bAllah\s?['’]?\s?s`;
@@ -123,17 +140,12 @@ export function normalizeHonorifics(text) {
   return text
     .replace(TOKEN_AFTER_TITLE, ' (ﷺ)')
     .replace(/\(ﷺ\)(?:\s*\(ﷺ\))+/g, '(ﷺ)')
-    .replace(new RegExp(`${ALLAHS} Apostle\\b(?!['’]s)(?!\\s*[^\\w\\s(]{0,2}\\s*\\(ﷺ\\))`, 'gi'), "Allah's Messenger (ﷺ)")
+    .replace(new RegExp(String.raw`(?<!${NOT_THE_PROPHET},?\s+)${ALLAHS} Apostle\b(?!['’]s)(?!\s*[^\w\s(]{0,2}\s*\(ﷺ\))`, 'gi'), "Allah's Messenger (ﷺ)")
     .replace(new RegExp(`${ALLAHS} Apostle\\b`, 'gi'), "Allah's Messenger")
     .replace(/\bApostle of Allah\b/gi, 'Messenger of Allah')
     .replace(/^ /, '');
 }
 
-/**
- * Names after which «(ﷺ)» is wrong: the other prophets and the angels, as the
- * dump's English spells them. For the measurement's count, which must be 0.
- */
-export const NOT_THE_PROPHET = String.raw`\b(?:Moses|Musa|Ibrahim|Abraham|Gabriel|Jibril|Jibreel|Jesus|'Isa|Isa|son of Mary|David|Dawud|Dawood|Adam|Noah|Nuh|Joseph|Yusuf|Solomon|Sulaiman|Sulayman|Jonah|Yunus|Aaron|Harun|Lot|Lut|Ishmael|Isma'il|Ismail|Isaac|Ishaq|Jacob|Ya'qub|Yaqub|Zakariya|Zechariah|Yahya|John|Idris|Hud|Salih|Shu'aib|Shuaib|Ayyub|Job|Elias|Ilyas|Al-Khidr|Khidr|Michael|Mika'il)(?:['’]s)?`;
 
 /**
  * The English as text, with the narrator line taken off where the dump itself
