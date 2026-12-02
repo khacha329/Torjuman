@@ -217,16 +217,24 @@ export function AnchoredPanel({
     let frame = 0;
     let last: DOMRect | null = null;
     const watch = () => {
-      if (anchor.isConnected) {
-        const rect = anchor.getBoundingClientRect();
-        if (
-          last !== null &&
-          (rect.top !== last.top || rect.left !== last.left || rect.bottom !== last.bottom || rect.right !== last.right)
-        ) {
-          reposition();
-        }
-        last = rect;
+      // An anchor taken out of the page with no scroll (the virtualizer
+      // dropping its row after a re-measure, say) closes the popover here.
+      // Only `reposition` used to notice, and nothing runs it without a
+      // scroll, a resize or a change of size, so the popover stayed open over
+      // nothing until the next scroll (FOUND_ISSUES 83). No further frame is
+      // asked for: the owner unmounts the panel on close.
+      if (!anchor.isConnected) {
+        onCloseRef.current();
+        return;
       }
+      const rect = anchor.getBoundingClientRect();
+      if (
+        last !== null &&
+        (rect.top !== last.top || rect.left !== last.left || rect.bottom !== last.bottom || rect.right !== last.right)
+      ) {
+        reposition();
+      }
+      last = rect;
       frame = requestAnimationFrame(watch);
     };
     frame = requestAnimationFrame(watch);

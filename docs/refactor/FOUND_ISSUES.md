@@ -1742,7 +1742,7 @@ carries; `BackupSection`'s own description still says "translation cards,
 explanations, marks, notes, glossary and profiles". Not 16 as written (README
 only); left as is.
 
-## 83. A popover whose anchor is unmounted without a scroll stays open (2026-11-26, by reading)
+## 83. A popover whose anchor is unmounted without a scroll stays open (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 `AnchoredPanel` closes when its anchor is no longer connected, but only from
 `reposition`, which runs on a scroll, a resize, a change of the panel's size,
@@ -1752,6 +1752,13 @@ an anchor taken out of the DOM with no scroll (the virtualizer dropping its
 row after a re-measure, say) leaves the popover open over nothing until the
 next scroll closes it. The same before 49. No concrete trigger was found.
 Found by the review of lane A2's 49. Left unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a probe page that
+mounts `AnchoredPanel` as a popover at 960×600 and then takes its anchor out
+of the DOM with no scroll: the popover stayed open and `onClose` was never
+called. The frame loop that 49 added now closes the panel itself when it
+finds the anchor disconnected, and asks for no further frame. The same probe
+then saw `onClose` run and the popover go.
 
 ## 84. A popover that becomes the sheet remounts its content (2026-11-26, by reading)
 
