@@ -2186,7 +2186,7 @@ for a QUL resource. Both sections are on Settings' Library tab, which its
 "Open Settings" button opens since lane UI-1, so the button lands on the
 right tab either way. Pre-existing. Left unfixed.
 
-## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured)
+## 104. Check U's screenshots of a tall Settings section are cut off (2026-11-26, measured; fixed in fix batch 4, 2026-12-02)
 
 Found by the same review as 103. A section taller than the visible part of
 Settings' scrolling area comes out of an element screenshot clipped at that
@@ -2196,6 +2196,30 @@ tab bar, above the scrolling area, moves it up to about 496 px, so such
 PNGs show about 46 px less. The "Not captured" list in
 `scripts/verify-markup.mjs` already records the case for
 `settings--translation-profiles--claude.png`. Left as it is.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with a U dump of main
+made on this PC (`VERIFY_OUT=.verify/markup/before`): 960x600
+`settings--translation-profiles.png` is 1536×1478 px, the section's whole
+size, but its content stops under the system prompt, at the scrolling
+area's bottom edge, and the rest is the page's background; the
+`settings-proxy-tab-*` captures, each a whole tab panel, are cut the same
+way at both sizes. U now gives an element screenshot whose element sits in
+Settings' scrolling area and is taller than its visible height a
+screenshot style (`SETTINGS_UNCLIPPED`, Playwright's `style` option) that
+stops that area scrolling, so the element spills onto the page and the page
+scrolls instead; the page itself and the `.html` are untouched. A first
+version gave the style to every element screenshot, and changed 67 PNGs:
+text inside a scrolling box is anti-aliased differently, so sections that
+fit changed too; it is now given to the tall ones only. Confirmed with a
+second dump (`--compare` of the two): 368 of 386 files identical, every
+`.html` among them, and 18 PNGs changed, each now showing its section or
+panel whole (read: the profile section ends with "This profile runs on
+Gemini"; the Data panel at 600x960 down to Published chapters' last line) —
+listed in DECISIONS, "Questions from fix batch 4". Their lines in
+`markup.sha256` (six of the 18 have one) were not re-recorded: the record's
+PNG lines are the container's, which this PC cannot reproduce (98), so they
+wait for a container `--write-manifest`. U against the record fails here as
+on main, 194/386, every `.html` matching.
 
 ## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 

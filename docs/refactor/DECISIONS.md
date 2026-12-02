@@ -1389,3 +1389,36 @@ can be reversed in its own change. D-numbers are the plan's.
   through the real reader (only the prose sent, the verse from the muṣḥaf,
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
+
+## Questions from fix batch 4, 2026-12-02
+
+- **104. Check U's PNG lines for the sections it now captures whole.** U
+  now lets a Settings section, or a whole tab panel, that is taller than
+  Settings' scrolling area spill onto the page for its screenshot, so the
+  PNG shows all of it instead of stopping at the area's bottom edge
+  (FOUND_ISSUES 104). On this PC that changes 18 PNGs and nothing else
+  (all 193 `.html` and the other 175 PNGs byte-identical between a dump of
+  main and one of the branch, both made here): at 960x600
+  settings--api-keys, settings--glossary--open, settings--glossary--search,
+  settings--hadith-source, settings--reading, settings--translation-profiles,
+  settings--translation-profiles--claude, settings--what-works-offline; and
+  settings-proxy-tab-about, -data, -library, -reading and -translation at
+  both sizes. Six of them have a line in `docs/refactor/phase2/markup.sha256`
+  (960x600 settings--api-keys, settings--hadith-source, settings--reading,
+  settings--translation-profiles, settings--translation-profiles--claude and
+  settings--what-works-offline; at 600x960 those six fit and do not change);
+  the twelve others have none (left out by earlier lanes). The record's PNG lines were
+  written in the Linux container and none of these matched on this PC before
+  the change either (item 98), so a hash written here would be this PC's
+  renderer, not the record's. The manifest was therefore **not** edited.
+  Options:
+  1. A container `--write-manifest` (with item 98's list), then keep only
+     the PNG lines this change moves, checking the others are unchanged
+     there too.
+  2. Write this PC's hashes for those six lines now, knowing they fail in
+     the container as all PNG lines fail here.
+  *Recommended*: 1. Which captures change in the container may differ at
+  the margin: the rule is "taller than the scrolling area's visible height",
+  and with Linux's font metrics a section within a few pixels of it (600x960
+  settings--translation-profiles: 853 CSS px against about 856) may land on
+  the other side.
