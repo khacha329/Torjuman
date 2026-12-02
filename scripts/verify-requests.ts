@@ -1140,6 +1140,13 @@ await scenario(
   [openBracket('RECITATION'), piecesOk(HALF), ...times(4, () => ({ ...geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED'), headers: { 'content-type': 'application/json', 'retry-after': '0' } }))],
   translateGemini(stopsRequest()),
 );
+// FOUND_ISSUES 101: the first half after a RECITATION split fails before any
+// whole segment came back. The RECITATION reply's text stays on the error.
+await scenario(
+  'gemini.translate.recitation-then-first-half-429',
+  [openBracket('RECITATION'), ...times(4, () => ({ ...geminiError(429, 'Resource has been exhausted.', 'RESOURCE_EXHAUSTED'), headers: { 'content-type': 'application/json', 'retry-after': '0' } }))],
+  translateGemini(stopsRequest()),
+);
 
 // ------------------------------------------------- Gemini: validateKey
 
@@ -2076,6 +2083,21 @@ await scenario(
 );
 // Not an overload: no fallback at all.
 await scenario('fallback.gemini.401-no-fallback', [geminiError(401, 'Request had invalid authentication credentials.', 'UNAUTHENTICATED')], translateChain('gemini', FLASH_LITE_3_5));
+// FOUND_ISSUES 101: an overload of the first half after a RECITATION split.
+// The RECITATION reply's text is on the error, so no other model is asked.
+await scenario(
+  'fallback.gemini.recitation-then-first-half-busy',
+  [openBracket('RECITATION'), ...times(3, gemini503)],
+  (context) =>
+    translateWithFallback({
+      request: translationRequest({ model: FLASH_LITE_3_5, targetText: STOPS_TARGET }),
+      providerId: 'gemini',
+      keyFor: (id) => (id === 'gemini' ? GEMINI_KEY : ANTHROPIC_KEY),
+      crossProvider: true,
+      onChunk: context.progress,
+      onRequest: context.onRequest,
+    }),
+);
 await scenario('fallback.gemini.retired-profile-model-no-fallback', [geminiRetired('gemini-2.5-flash')], translateChain('gemini', 'gemini-2.5-flash'));
 
 await scenario('fallback.anthropic.529-then-haiku', [...claude529(), emitTool(HAIKU)], translateChain('anthropic', SONNET));

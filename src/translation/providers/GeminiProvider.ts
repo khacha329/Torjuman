@@ -237,13 +237,24 @@ export class GeminiProvider implements TranslationProvider {
           if (segments.length > 0) {
             return partial('none', caught.message, resumeOffset(text, part, read));
           }
-          throw caught;
+          // Every part's text so far, not only this one's (FOUND_ISSUES 101).
+          throw caught.with({ raw: raws.join('\n') });
         }
         // A later part that fails (a rate limit after the split, say) costs
         // the parts before it nothing. No stop reason: no reply ended, so the
         // card must not say "the stream ended without one".
         if (segments.length > 0 && caught instanceof TranslationError) {
           return partial(caught.stopReason, caught.message, part.start);
+        }
+        // A part after a RECITATION split that fails before any whole
+        // segment came back: the replies before it are still on the error,
+        // as raw, so the failed card shows them. They were dropped until
+        // FOUND_ISSUES 101. With raw text on it, an overload here no longer
+        // starts the fallback (providers/fallback.ts asks another model only
+        // when nothing came back), so the card fails with Retry instead; see
+        // DECISIONS, "Questions from fix batch 4".
+        if (raws.length > 0 && caught instanceof TranslationError) {
+          throw caught.with({ raw: [...raws, caught.raw ?? ''].filter((text) => text !== '').join('\n') || null });
         }
         throw caught;
       }

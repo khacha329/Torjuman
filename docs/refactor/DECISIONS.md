@@ -1408,3 +1408,19 @@ may want otherwise. Numbers are `FOUND_ISSUES.md` section numbers.
      per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
      instead of one, and a failed translation would have to decide which it
      adds to.
+- **101. Does a Gemini reply's text stop the fallback?** Since the fix, a
+  part after a RECITATION split that fails before any whole segment came
+  back keeps the earlier replies' text on its error. The fallback starts
+  only on an overload with nothing on it (`providers/fallback.ts`: "an
+  overload in the middle of a Claude reply has billed tokens"), so a busy
+  first half now ends in a failed card showing that text (`[ {`, a fragment
+  with no whole segment) and Retry, where before another model answered the
+  whole passage. The options:
+  1. **As now**: any raw text stops the fallback, on both providers. A
+     Retry asks the profile's model again, and a busy one then falls back.
+  2. **Only paid text stops it**: a free provider's (Gemini's) raw text is
+     dropped when another model answers, so the reader gets a translation.
+     A rule in `fallback.ts` by `isFree`, a behaviour change of its own.
+     *Recommended*: the text a RECITATION fragment holds is rarely worth a
+     failed card, and nothing was paid for it; but it changes the chain
+     the owner set, so it waits for his word.

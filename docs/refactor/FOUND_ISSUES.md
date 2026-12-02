@@ -2185,7 +2185,7 @@ each is one request: a verified excerpt (`maxRetries: 0`), a vowelling, a
 quick row's vowelling. Explain's and Sources' requests come in with 159. Word
 gloss and QUL compile are not in the session line at all.
 
-## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading)
+## 101. A RECITATION split loses the first part's raw text if the second fails first (2026-11-26, by reading; fixed in fix batch 4, 2026-12-02)
 
 Found by the review of lane B2. In `GeminiProvider.translate`, when a part
 after a RECITATION split fails before any whole segment has come back, the
@@ -2194,6 +2194,22 @@ error is thrown without the raw text of the parts before it
 Free tier, so nothing is billed; but the text is lost, and since lane B2 an
 overload there lets another model answer instead. Older than lane B2. Left
 unfixed.
+
+**Fixed (fix batch 4, 2026-12-02).** Reproduced first with two new check Q
+scenarios on the code before the fix: a RECITATION reply with no whole
+segment (`[ {`), then the first half rate-limited four times
+(`gemini.translate.recitation-then-first-half-429`): the error's raw was
+null. And the same split with the first half busy (three 503s) through the
+fallback chain (`fallback.gemini.recitation-then-first-half-busy`): the
+chain went on to Flash 3.8, which answered. The catch now throws the error
+with every earlier part's text joined as its raw, the connection-drop branch
+as well (it kept only its own part's). The same scenarios then gave raw
+`[ {` on the rate-limit error, and on the overload, which with raw text on
+it no longer starts the fallback: the card fails with that text and Retry,
+four requests instead of eight. Whether a Gemini reply's text should stop
+the fallback, as Claude's paid text does, is the owner's to say (DECISIONS,
+"Questions from fix batch 4"). Q re-recorded for the two new scenarios
+only; every other entry is unchanged.
 
 ## 102. A profile moved off a retired model misses the cache for passages already translated (2026-11-26, by reading)
 
