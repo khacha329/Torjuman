@@ -78,6 +78,13 @@ jobs:
       - name: Check the layer rules
         run: npm run layers -- --check
 
+      # The layer map in docs/ARCHITECTURE.md is written from the same imports
+      # (scripts/docs-map.mjs). A tag whose map no longer matches them stops
+      # here, so the released code and its drawn architecture never disagree.
+      # The fix is  and a commit.
+      - name: Check the architecture map is current
+        run: npm run docs:map -- --check
+
       # `npm run build` is `tsc -b && vite build`, so this is the typecheck gate
       # as well as the build.
       #
