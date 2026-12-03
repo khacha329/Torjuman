@@ -1,0 +1,109 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import type { ThemeChoice } from '../types';
+import { useApp } from './AppContext';
+import { useRoute } from './router';
+
+// The theme: which palette the page is drawn in (docs/plans/dark-mode.md, D1,
+// D4 and D6). `src/index.css` keeps the light values in `@theme` and
+// overrides the same custom properties under `<html data-theme="dark">`, so
+// the theme is one attribute on the root and no component knows which one is
+// showing.
+//
+// The choice lives in `AppSettings.theme`, in IndexedDB, which cannot be read
+// before React mounts: settings load asynchronously after `storage.init()`.
+// Waiting for them would paint the page light first and then switch, the
+// white flash at night the owner asked not to see. So the choice is mirrored
+// in localStorage under THEME_KEY, which the inline script in `index.html`
+// reads synchronously before the first paint. IndexedDB stays the source of
+// truth: ThemeSync rewrites the mirror whenever the setting differs from it
+// (a change in Settings, a work-backup import, a whole-tablet restore).
+
+/**
+ * The localStorage entry the pre-paint script in `index.html` reads. The
+ * script holds its own copy of this string, since it runs before any module;
+ * keep the two equal.
+ */
+export const THEME_KEY = 'shamela-reader.theme';
+
+/** The palette actually drawn: the choice with System resolved. */
+export type ResolvedTheme = 'light' | 'dark';
+
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+/**
+ * Which palette to draw. A shared chapter follows only the visitor's system
+ * setting, whatever this device has chosen (D6, the owner's rule): the
+ * pre-paint script applies the same rule by testing the hash for `#/share/`,
+ * the prefix `parseHash` in router.ts matches.
+ */
+export function resolveTheme(
+  choice: ThemeChoice,
+  systemDark: boolean,
+  onShareRoute: boolean,
+): ResolvedTheme {
+  const effective = onShareRoute ? 'system' : choice;
+  if (effective === 'dark') return 'dark';
+  if (effective === 'light') return 'light';
+  return systemDark ? 'dark' : 'light';
+}
+
+/** Puts the resolved theme on `<html>`, where index.css looks for it. */
+export function applyTheme(resolved: ResolvedTheme): void {
+  document.documentElement.setAttribute('data-theme', resolved);
+}
+
+function subscribeSystem(onChange: () => void): () => void {
+  // `matchMedia` is missing only in environments that are not a browser; the
+  // app then simply draws light.
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function systemIsDark(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DARK_QUERY).matches;
+}
+
+/** Whether the device asks for a dark page right now, kept current. */
+function useSystemDark(): boolean {
+  return useSyncExternalStore(subscribeSystem, systemIsDark);
+}
+
+function writeMirror(choice: ThemeChoice): void {
+  try {
+    if (localStorage.getItem(THEME_KEY) !== choice) localStorage.setItem(THEME_KEY, choice);
+  } catch {
+    // Non-fatal: the next opening paints its first frame from the system
+    // setting, and this component corrects it as soon as settings load.
+  }
+}
+
+/**
+ * Keeps `<html data-theme>` and the localStorage mirror in step with the
+ * setting, the route and the system. Renders nothing; App renders it first
+ * inside AppProvider, which shows its children only once settings have
+ * loaded, so until then the pre-paint script's attribute stands.
+ */
+export function ThemeSync(): null {
+  const { settings } = useApp();
+  const route = useRoute();
+  const systemDark = useSystemDark();
+  const onShareRoute = route.name === 'share';
+  const choice = settings.theme;
+
+  useEffect(() => {
+    applyTheme(resolveTheme(choice, systemDark, onShareRoute));
+  }, [choice, systemDark, onShareRoute]);
+
+  useEffect(() => {
+    // Never from a share: the visitor's view of someone else's chapter has
+    // nothing to say about this device's choice, and in a share the settings
+    // in context are still this device's own (StorageOverride passes them
+    // through), so writing here would only ever rewrite the same value. The
+    // rule keeps the mirror's one writer obviously the visitor's own app.
+    if (!onShareRoute) writeMirror(choice);
+  }, [choice, onShareRoute]);
+
+  return null;
+}

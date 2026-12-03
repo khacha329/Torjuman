@@ -11,6 +11,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>مكتبة — Shamela Reader</title>
+    <!--
+      The theme, before the first paint (docs/plans/dark-mode.md, D5). The
+      choice lives in IndexedDB, which loads only after React mounts; waiting
+      for it would paint the page light and then switch, a white flash at
+      night. src/app/theme.ts mirrors the choice in localStorage under the key
+      below (THEME_KEY there: keep the two equal) and holds the same rules in
+      resolveTheme. A shared chapter follows the visitor's system setting
+      only; "#/share/" is the prefix parseHash in src/app/router.ts matches.
+      Without the attribute the page is light, so if this script fails the
+      app looks as it did before dark mode.
+    -->
+    <script>
+      (function () {
+        var choice = 'system';
+        try {
+          choice = localStorage.getItem('shamela-reader.theme') || 'system';
+        } catch (e) {}
+        if (/^#\/share\//.test(location.hash)) choice = 'system';
+        var dark =
+          choice === 'dark' ||
+          (choice !== 'light' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -57,6 +57,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   translateAhead: 2,
   machineVowelling: false,
   showVowelling: true,
+  // Dark mode (2026-12-03): follow the device unless the owner picks one.
+  theme: 'system',
 };
 
 interface AppServices {
