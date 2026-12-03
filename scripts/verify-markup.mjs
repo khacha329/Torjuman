@@ -233,13 +233,16 @@
 // move the record. Two more profiles, 960x600-dark and 600x960-dark, run the
 // plain build again with `colorScheme: 'dark'` and the default settings
 // (Theme: System), so the app draws dark wherever it would draw light (the
-// owner's Q7: every plain-build capture, about two more minutes). The theme
+// owner's Q7: every plain-build capture; the whole run took 731 s on the
+// Windows PC with them). The theme
 // lives only in CSS and in `<html data-theme>`, which no capture holds
 // (body.innerHTML or an element's outerHTML), so a dark capture's .html must
 // be byte-identical to its light twin's: the run asserts it, file by file,
 // and a difference fails the run before the manifest is read. The .png files
 // are what differ once index.css has dark values; until then they equal the
-// light ones too (step 1b's check, by --compare on the two directories).
+// light ones too (step 1b measured it: each dark .png's hash against its
+// twin's, 171 of 171 equal. `--compare` on the two directories cannot say
+// so alone, since the light one also holds the proxy build's captures).
 // The dark .html lines are in the manifest; the dark .png lines are written
 // in the container like every other PNG line (DECISIONS item 98).
 //

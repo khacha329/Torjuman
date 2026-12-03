@@ -539,7 +539,10 @@ until it is in. The owner's word comes before each step merges.
   does not capture). The dark `.html` lines go into the manifest (they
   reproduce on any machine); dark PNG lines wait for step 5's container run,
   so until then U reports them "not in the manifest" alongside the 68
-  already owed — the step's acceptance names both lists.
+  already owed — the step's acceptance names both lists. (Measured at
+  68d7612: 70 owed, not 68 — selection P2's `settings--selection-log.png` at
+  both sizes, which the STATUS release row already names — plus the 171 dark
+  PNGs; the 124 light PNGs that differ are main's set on this PC.)
 - `--compare <A> <B> --rename <map.json>`: rewrites each class token in A's
   `.html` through the map before comparing; PNGs stay byte-for-byte. Used by
   step 2.
