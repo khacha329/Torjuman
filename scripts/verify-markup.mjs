@@ -389,9 +389,13 @@ function seedHadithJson() {
       resource('qul-u-stale', 'bukhari', 'Synthetic dump collection converted long ago', 7277, 9 * 1048576, { updated: '2026-01-15 16:22:35', days: 40 }),
     ],
     qulEntries: [
+      // `v` is INDEX_VERSION (src/retrieval/hadithText.ts), copied because this
+      // script cannot import TypeScript: a row of another version reads as
+      // stale, "not built yet", and the "80,222 positions" capture below never
+      // appears. It was 1 until FOUND_ISSUES 186 (#58) made it 2.
       {
         id: 'qul-u-built|idx:riyadussalihin:0', resourceId: 'qul-u-built', key: 'idx:riyadussalihin:0',
-        value: { t: 'hadith-index', v: 1, collection: 'riyadussalihin', part: 0, keys: '', values: '', entries: 1896, positions: 80222, builtMs: 1234 },
+        value: { t: 'hadith-index', v: 2, collection: 'riyadussalihin', part: 0, keys: '', values: '', entries: 1896, positions: 80222, builtMs: 1234 },
       },
     ],
   };
