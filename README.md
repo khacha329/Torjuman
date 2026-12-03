@@ -1463,7 +1463,9 @@ Selection goes wrong on the tablet, in DuckDuckGo's WebView, which cannot be
 inspected. So while **Experimental features** is on, the reader keeps a log
 of what it saw (`services/selectionLog.ts`), and Settings → About → Selection
 log copies it out as plain text with the version ("Copy selection report"),
-for a bug report or a PR.
+for a bug report or a PR. Its excerpts are book text and the repository is
+public, so a report goes into a PR only when it was made on the synthetic
+books the checks build, never on a real book.
 
 - **What it records:** each touch, pen or mouse pointer that goes down on the
   text (type, rounded position, how long, how far it moved), the clicks,

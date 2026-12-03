@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)), the whole ḥadīth's Arabic ([#52](https://github.com/khacha329/Torjuman/pull/52)) · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)), the whole ḥadīth's Arabic ([#52](https://github.com/khacha329/Torjuman/pull/52)), selection P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -39,7 +39,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Decision | Where it is written | What is asked |
 | --- | --- | --- |
-| Release v0.6.34 | `main` after fix batches 3 and 4 | Re-record check U's PNGs in a cloud session, by the steps in [FOUND_ISSUES](refactor/FOUND_ISSUES.md) 104, "The container re-record" (they cover item 98's, Reading mode's and the faster import's owed lines too); run V; then tag |
+| Release v0.6.34 | `main` after fix batches 3 and 4 | Re-record check U's PNGs in a cloud session, by the steps in [FOUND_ISSUES](refactor/FOUND_ISSUES.md) 104, "The container re-record" (they cover item 98's, Reading mode's and the faster import's owed lines too, and selection P2's `settings--selection-log.png` at both sizes); run V; then tag |
 | Reading mode and vowelling choices | [DECISIONS](refactor/DECISIONS.md): "Decided for Lecture mode…" and "Decided for Reading mode and vowelling on cards…" | Object or accept; e.g. refuse the dagger alif? the book's own letters vowelled from the muṣḥaf? Vowels behind Experimental alone? |
 | Sources and Explain split | [DECISIONS](refactor/DECISIONS.md): "Sources and Explain, split" | Confirm the choices as built |
 | Explain's sources: rate-limit readings, turath's own books | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 4; "Explain with turath" | Retry rule right? Filter turath books with no Shamela page? |

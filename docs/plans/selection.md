@@ -916,6 +916,12 @@ follow the table.
 
 **Changes:**
 
+- **Peek records carry the anchor** (found reviewing P2): P2's peek records
+  hold only an excerpt, so W1 could not assert offsets from a peek. P3 adds
+  the resolved anchor to the peek record while recording, through a ref to
+  `blocks` in `ReaderScreen.tsx`'s `selectionchange` effect (its deps are
+  `[]`). `ReaderScreen.tsx` joins P3's files.
+
 - **`vite.config.ts`** gets the `selection-log-sink` plugin (Design 1):
   - `apply: 'serve'`, `configureServer` as its only hook;
   - loopback only (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`), no CORS
