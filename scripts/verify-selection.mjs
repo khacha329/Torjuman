@@ -28,6 +28,12 @@
 // paragraph against Block.text, and a dozen selections over the seams between
 // them read back through the same Translate.
 //
+// Last, the selection log (services/selectionLog.ts, selection plan P2):
+// with Experimental features off nothing is recorded and its section is
+// hidden; turned on, a tap and a selection translated are recorded, and
+// "Copy selection report" copies the anchor the action resolved, as its
+// length and two ends, with no key and never the whole selection.
+//
 // Runs every case on a desktop profile and on touch-tablet profiles in
 // landscape and portrait (hasTouch + isMobile).
 // Against a running build:  VERIFY_URL=http://localhost:4173/ node scripts/verify-selection.mjs
@@ -799,9 +805,93 @@ async function renderedText(page, base, touch) {
   await page.evaluate((book) => localStorage.removeItem(`shamela-reader.reading-mode.${book}`), RENDERED_BOOK);
 }
 
+/**
+ * The selection log, end to end: off by default and recording nothing, then
+ * on, a tap and a translated selection in the reader, and the report copied
+ * from Settings → About through the real clipboard.
+ */
+async function selectionReport(page, base, touch) {
+  console.log('  -- selection log --');
+  const toHash = (hash) => page.evaluate((next) => { window.location.hash = next; }, hash);
+  const heading = page.getByRole('heading', { name: 'Selection log', exact: true });
+  const count = page.getByText(/^\d+ records? kept/);
+
+  await toHash('#/settings/about');
+  const experimental = page.getByRole('checkbox', { name: /Show experimental features/ });
+  await experimental.waitFor();
+  check('selection log: its section is hidden while Experimental features is off', await heading.count(), 0);
+  await experimental.check();
+  await heading.waitFor();
+  // Every case above ran with the switch off, double-taps and Reading-mode
+  // taps included (the page was last reloaded by "rendered text").
+  check('  nothing was recorded while it was off', await count.textContent(), '0 records kept (the last 500).');
+
+  await toHash(`#/read/${encodeURIComponent(BOOK)}`);
+  await page.locator(`[data-block-id="${blockId(5)}"]`).waitFor();
+  await page.waitForTimeout(300);
+  // A tap on plain text first (Study: it opens nothing), then a selection
+  // from block 5 to block 8 translated from the rail.
+  const tapped = page.locator(`[data-block-id="${blockId(9)}"]`);
+  if (touch) await tapped.tap();
+  else await tapped.click();
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await select(page, blockId(5), 4, blockId(8), 6);
+  const card = await translateAndRead(page);
+  check('  the selection was translated', anchorsOf(card),
+    { startBlockId: blockId(5), startOffset: 4, endBlockId: blockId(8), endOffset: 6 });
+
+  await toHash('#/settings/about');
+  await heading.waitFor();
+  let prompted = null;
+  const onDialog = (dialog) => {
+    prompted = dialog.message();
+    void dialog.dismiss();
+  };
+  page.on('dialog', onDialog);
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await page.getByRole('button', { name: 'Copy selection report', exact: true }).click();
+  await page.getByText('Copied to the clipboard.').waitFor({ timeout: 3000 }).catch(() => {});
+  page.off('dialog', onDialog);
+  // The system clipboard's line endings are the platform's: Windows hands the
+  // text back with CRLF.
+  const report = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
+  if (prompted) console.log(`  (the clipboard was refused; the prompt said: ${prompted})`);
+  console.log(`  (report: ${report.split('\n').length} lines)`);
+
+  const text = expectedText(5, 4, 8, 6);
+  const characters = Array.from(text);
+  const action =
+    `action  action="translate" start="${blockId(5)}@4" end="${blockId(8)}@6" ` +
+    `length=${characters.length} first=${JSON.stringify(characters.slice(0, 12).join(''))} ` +
+    `last=${JSON.stringify(characters.slice(-12).join(''))}`;
+  check('  the report opens with the version', /^Ḥāshiya selection report\nversion   \S+/.test(report), true);
+  check('  and names the browser once per session', report.match(/  session  agent="/g)?.length ?? 0, 1);
+  check(`  it has the tap, as a ${touch ? 'touch' : 'mouse'} pointer on block 9, down and up`,
+    [`pointerdown  type="${touch ? 'touch' : 'mouse'}"`, `pointerup  type="${touch ? 'touch' : 'mouse'}"`]
+      .map((start) => report.split('\n').some((line) => line.includes(start) && line.includes(`block="${blockId(9)}"`))),
+    [true, true]);
+  check('  and the debounced peek of the selection, with its raw events counted',
+    report.split('\n').some((line) => /  selectionchange  raw=[1-9]\d* active=true /.test(line)),
+    true);
+  check('  and the anchor Translate resolved, as its length and its first and last 12 characters',
+    report.split('\n').some((line) => line.endsWith(action)), true);
+  const keys = await page.evaluate(() =>
+    Object.keys(localStorage).filter((key) => /key/i.test(key)).map((key) => localStorage.getItem(key)));
+  check('  no API key in it (the fake test-key-never-sent included)',
+    { keysSaved: keys.length > 0, inReport: keys.filter((value) => value && report.includes(value)).length, testKey: report.includes('test-key') },
+    { keysSaved: true, inReport: 0, testKey: false });
+  check('  and never the whole selection', report.includes(text), false);
+
+  // Its own Clear: Retrieval, above it, has one too.
+  await page.locator('section', { has: heading }).getByRole('button', { name: 'Clear', exact: true }).click();
+  check('  Clear empties it', await count.textContent(), '0 records kept (the last 500).');
+}
+
 async function runProfile(browser, base, name, contextOptions, screenshot) {
   console.log(`\n=== ${name} ===`);
   const context = await browser.newContext(contextOptions);
+  // For "Copy selection report", read back through the real clipboard.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  pageerror: ${error.message}`));
   // No translation leaves the machine: the provider's network is cut, so the
@@ -950,6 +1040,7 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await page.evaluate(() => window.getSelection().removeAllRanges());
 
   await renderedText(page, base, contextOptions.hasTouch === true);
+  await selectionReport(page, base, contextOptions.hasTouch === true);
 
   await context.close();
 }

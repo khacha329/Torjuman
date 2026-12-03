@@ -1496,6 +1496,36 @@ over the app.
 Double-tap on a word skips the bar entirely and opens the dictionary sheet
 directly, since the intent there is unambiguous.
 
+### Selection log
+
+Selection goes wrong on the tablet, in DuckDuckGo's WebView, which cannot be
+inspected. So while **Experimental features** is on, the reader keeps a log
+of what it saw (`services/selectionLog.ts`), and Settings → About → Selection
+log copies it out as plain text with the version ("Copy selection report"),
+for a bug report or a PR. Its excerpts are book text and the repository is
+public, so a report goes into a PR only when it was made on the synthetic
+books the checks build, never on a real book.
+
+- **What it records:** each touch, pen or mouse pointer that goes down on the
+  text (type, rounded position, how long, how far it moved), the clicks,
+  double-clicks and context menus, the debounced selection peek with the raw
+  `selectionchange` events counted since the last, every action tapped with
+  the anchor it resolved (block ids and offsets), viewport and orientation
+  changes, and the browser's user agent once per session. Each pointer and
+  click record says whether a selection existed at that moment.
+- **What it never records:** an API key, or a whole selection. A selection
+  is its length and its first and last 12 characters. The retrieval log's
+  rules apply as written.
+- **Where it lives:** memory only, the last 500 records. It survives moving
+  to Settings, not a reload.
+- **What it costs:** with the switch off, one boolean test per
+  `selectionchange`; its pointer, click and viewport listeners are not
+  attached at all.
+
+The selection controller's states (step P4 of `docs/plans/selection.md`)
+and restored or lost selections (P6) will be recorded too; the record kinds
+for them are already named.
+
 ## Reading marks
 
 Preparation marks mirroring the practice with a printed copy: **skip** is a
