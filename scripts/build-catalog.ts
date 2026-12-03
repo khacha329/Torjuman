@@ -13,8 +13,19 @@
 //
 // The editorial fields — role, why this book, whether it is recommended — are
 // judgements and are stated here. Everything factual comes from the source.
+//
+//   CATALOG_ONLY=239,11257 npm run catalog
+//
+// re-reads only the IDs named and keeps every other entry's factual fields
+// (title, author, category, pages) as public/catalog.json last recorded
+// them, with its editorial fields from SEEDS as they now stand. For adding
+// books while another entry cannot be re-read: on 2026-12-03 Shamela's book
+// pages had stopped listing collapsed contents inline (FOUND_ISSUES 193), so
+// the biographies' contents fingerprints failed and nothing could be
+// written. A named ID gets every check; an entry kept is not re-checked, so
+// a full run is still what proves the whole list.
 
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 
@@ -38,6 +49,8 @@ interface Seed {
   titleEn: string;
   role: 'reading' | 'dictionary' | 'reference';
   group: string;
+  /** Other groups that also list it (`CatalogEntry.alsoIn`). */
+  alsoIn?: string[];
   description: string;
   recommended: boolean;
   /**
@@ -64,6 +77,7 @@ const SEEDS: Seed[] = [
     titleEn: "Ibn ʿUthaymīn's commentary on Riyāḍ aṣ-Ṣāliḥīn",
     role: 'reading',
     group: 'Texts to study',
+    alsoIn: ['Tester books'],
     description:
       'The primary text this app was built around. Six volumes of accessible commentary on an-Nawawī’s collection.',
     recommended: true,
@@ -73,6 +87,7 @@ const SEEDS: Seed[] = [
     titleEn: "Ibn ʿUthaymīn's commentary on the Forty Ḥadīth",
     role: 'reading',
     group: 'Texts to study',
+    alsoIn: ['Tester books'],
     description:
       'Short, self-contained, and the same author and register as the sharḥ above — the sensible place to start.',
     recommended: true,
@@ -100,6 +115,7 @@ const SEEDS: Seed[] = [
     titleEn: 'Al-Miṣbāḥ al-Munīr — al-Fayyūmī',
     role: 'dictionary',
     group: 'Dictionaries',
+    alsoIn: ['Tester books'],
     description:
       'Concise and oriented to the vocabulary of fiqh and ḥadīth, which is the register of these texts. Looked up by root, entirely offline.',
     recommended: true,
@@ -192,6 +208,53 @@ const SEEDS: Seed[] = [
       'The fullest Companion dictionary, and the largest contents of the three at nearly fourteen thousand entries. Overlaps Usd al-Ghāba; import both only if you want to compare them.',
     recommended: false,
   },
+
+  // --------------------------------------------------------------------
+  // Tester books (docs/plans/tester-bundle.md, the owner's answers of
+  // 2026-12-03: Q1 al-Fawzān, Q2 239, Q3 12836)
+  //
+  // Short books in which verses and ḥadīth are tappable, for friends testing
+  // a live tag. 9260, 21812 and 12145 join the group through `alsoIn` above.
+  // Each ID was checked on shamela.ws and on turath.io's book files
+  // (files.turath.io/books-v3/<id>.json) on 2026-12-03, so the fast import
+  // has every one. Ibn ʿUthaymīn has no sharḥ of al-Qawāʿid al-Arbaʿ on
+  // Shamela; al-Fawzān's is the one the owner chose.
+  // --------------------------------------------------------------------
+  {
+    shamelaId: 239,
+    titleEn: 'Ibn ʿAbd al-Wahhāb — Thalāthat al-Uṣūl, Shurūṭ aṣ-Ṣalāh, al-Qawāʿid al-Arbaʿ',
+    role: 'reading',
+    group: 'Tester books',
+    description:
+      'The two short matns the commentaries below explain, in one small book, with Shurūṭ aṣ-Ṣalāh between them.',
+    recommended: false,
+  },
+  {
+    shamelaId: 11257,
+    titleEn: "Ibn ʿUthaymīn's commentary on Thalāthat al-Uṣūl",
+    role: 'reading',
+    group: 'Tester books',
+    description:
+      'The same author and register as the Riyāḍ sharḥ, short, and full of verses quoted as proof.',
+    recommended: false,
+  },
+  {
+    shamelaId: 11252,
+    titleEn: "Al-Fawzān's commentary on al-Qawāʿid al-Arbaʿ",
+    role: 'reading',
+    group: 'Tester books',
+    description: 'A brief modern commentary on the four principles, readable in one sitting.',
+    recommended: false,
+  },
+  {
+    shamelaId: 12836,
+    titleEn: "An-Nawawī's Forty",
+    role: 'reading',
+    group: 'Tester books',
+    description:
+      'The plain matn of the Forty, without Ibn Rajab’s additions: read beside Ibn ʿUthaymīn’s commentary on it.',
+    recommended: false,
+  },
 ];
 
 interface CatalogEntry extends Omit<Seed, 'group'> {
@@ -214,7 +277,46 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const entries: CatalogEntry[] = [];
 let failures = 0;
 
+const only = process.env.CATALOG_ONLY
+  ? new Set(process.env.CATALOG_ONLY.split(',').map((id) => Number(id.trim())))
+  : null;
+const target = join(process.cwd(), 'public', 'catalog.json');
+const recorded = only
+  ? new Map(
+      (JSON.parse(readFileSync(target, 'utf8')) as { entries: CatalogEntry[] }).entries.map((entry) => [entry.shamelaId, entry]),
+    )
+  : null;
+if (only) {
+  const unknown = [...only].filter((id) => !SEEDS.some((seed) => seed.shamelaId === id));
+  if (unknown.length > 0) throw new Error(`CATALOG_ONLY names IDs that are not seeds: ${unknown.join(', ')}`);
+}
+
 for (const seed of SEEDS) {
+  if (only && recorded && !only.has(seed.shamelaId)) {
+    const kept = recorded.get(seed.shamelaId);
+    if (!kept) {
+      failures++;
+      console.log(`  FAIL  ${String(seed.shamelaId).padEnd(7)} not in public/catalog.json, so it must be named in CATALOG_ONLY`);
+      continue;
+    }
+    entries.push({
+      shamelaId: seed.shamelaId,
+      title: kept.title,
+      titleEn: seed.titleEn,
+      author: kept.author,
+      role: seed.role,
+      category: kept.category,
+      group: seed.group,
+      ...(seed.alsoIn ? { alsoIn: seed.alsoIn } : {}),
+      approxPages: kept.approxPages,
+      description: seed.description,
+      recommended: seed.recommended,
+      ...(seed.edition ? { edition: seed.edition } : {}),
+      ...(seed.tocNodes !== undefined ? { tocNodes: seed.tocNodes } : {}),
+    });
+    console.log(`  kept  ${String(seed.shamelaId).padEnd(7)} ${kept.title} (as recorded; not re-read)`);
+    continue;
+  }
   try {
     const meta = parseBookPage(await get(`/book/${seed.shamelaId}`), seed.shamelaId);
     if (!meta) throw new Error('the book page did not parse');
@@ -255,6 +357,7 @@ for (const seed of SEEDS) {
       role: seed.role,
       category: meta.category,
       group: seed.group,
+      ...(seed.alsoIn ? { alsoIn: seed.alsoIn } : {}),
       approxPages,
       description: seed.description,
       recommended: seed.recommended,
@@ -286,6 +389,5 @@ const catalog = {
   entries,
 };
 
-const target = join(process.cwd(), 'public', 'catalog.json');
 writeFileSync(target, `${JSON.stringify(catalog, null, 2)}\n`, 'utf8');
 console.log(`\nWrote ${entries.length} entries to public/catalog.json`);

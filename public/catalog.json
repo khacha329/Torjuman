@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-03",
   "entries": [
     {
       "shamelaId": 9260,
@@ -10,6 +10,9 @@
       "role": "reading",
       "category": "شروح الحديث",
       "group": "Texts to study",
+      "alsoIn": [
+        "Tester books"
+      ],
       "approxPages": 3784,
       "description": "The primary text this app was built around. Six volumes of accessible commentary on an-Nawawī’s collection.",
       "recommended": true
@@ -22,6 +25,9 @@
       "role": "reading",
       "category": "شروح الحديث",
       "group": "Texts to study",
+      "alsoIn": [
+        "Tester books"
+      ],
       "approxPages": 403,
       "description": "Short, self-contained, and the same author and register as the sharḥ above — the sensible place to start.",
       "recommended": true
@@ -58,6 +64,9 @@
       "role": "dictionary",
       "category": "الغريب والمعاجم",
       "group": "Dictionaries",
+      "alsoIn": [
+        "Tester books"
+      ],
       "approxPages": 3532,
       "description": "Concise and oriented to the vocabulary of fiqh and ḥadīth, which is the register of these texts. Looked up by root, entirely offline.",
       "recommended": true
@@ -141,6 +150,54 @@
       "recommended": false,
       "edition": "دار الكتب العلمية",
       "tocNodes": 13854
+    },
+    {
+      "shamelaId": 239,
+      "title": "ثلاثة الأصول وأدلتها - وشروط الصلاة - والقواعد الأربع",
+      "titleEn": "Ibn ʿAbd al-Wahhāb — Thalāthat al-Uṣūl, Shurūṭ aṣ-Ṣalāh, al-Qawāʿid al-Arbaʿ",
+      "author": "محمد بن عبد الوهاب بن سليمان التميمي النجدي (ت ١٢٠٦هـ)",
+      "role": "reading",
+      "category": "العقيدة",
+      "group": "Tester books",
+      "approxPages": 46,
+      "description": "The two short matns the commentaries below explain, in one small book, with Shurūṭ aṣ-Ṣalāh between them.",
+      "recommended": false
+    },
+    {
+      "shamelaId": 11257,
+      "title": "شرح ثلاثة الأصول",
+      "titleEn": "Ibn ʿUthaymīn's commentary on Thalāthat al-Uṣūl",
+      "author": "محمد بن صالح بن محمد العثيمين (ت ١٤٢١هـ)",
+      "role": "reading",
+      "category": "العقيدة",
+      "group": "Tester books",
+      "approxPages": 236,
+      "description": "The same author and register as the Riyāḍ sharḥ, short, and full of verses quoted as proof.",
+      "recommended": false
+    },
+    {
+      "shamelaId": 11252,
+      "title": "شرح القواعد الأربع",
+      "titleEn": "Al-Fawzān's commentary on al-Qawāʿid al-Arbaʿ",
+      "author": "صالح بن فوزان بن عبد الله الفوزان",
+      "role": "reading",
+      "category": "العقيدة",
+      "group": "Tester books",
+      "approxPages": 30,
+      "description": "A brief modern commentary on the four principles, readable in one sitting.",
+      "recommended": false
+    },
+    {
+      "shamelaId": 12836,
+      "title": "الأربعون النووية",
+      "titleEn": "An-Nawawī's Forty",
+      "author": "أبو زكريا محيي الدين يحيى بن شرف النووي (ت ٦٧٦هـ)",
+      "role": "reading",
+      "category": "الرقائق والآداب والأذكار",
+      "group": "Tester books",
+      "approxPages": 81,
+      "description": "The plain matn of the Forty, without Ibn Rajab’s additions: read beside Ibn ʿUthaymīn’s commentary on it.",
+      "recommended": false
     }
   ]
 }
