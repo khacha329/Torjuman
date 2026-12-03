@@ -6177,6 +6177,757 @@
         ]
       }
     },
+    "starter-pack": {
+      "pack-export": {
+        "schema": {"version":14,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "packLicence of every resource here",
+            {
+              "value": [
+                {"id":"qul_src_tirmidhi","status":"not-confirmed","note":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","mayCarry":true},
+                {"id":"qul-seed-matching-ayah","status":"not-needed","note":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","mayCarry":true},
+                {"id":"qul_src_malik","status":"personal-use","note":"The hadith-json dataset, scraped from sunnah.com: personal use; a legitimate distribution method is a later decision (docs/RESOURCES.md).","mayCarry":false},
+                {"id":"qul_src_bukhari","status":"not-confirmed","note":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","mayCarry":true},
+                {"id":"qul-seed-surah-info-en","status":"in-copyright","note":"Mawdūdī, Tafhīm al-Qurʾān sūrah introductions — in copyright. Each tester installs it from QUL.","mayCarry":false},
+                {"id":"qul-d1","status":"not-confirmed","note":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","mayCarry":true},
+                {"id":"qul-d1-b","status":"not-confirmed","note":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","mayCarry":true}
+              ]
+            }
+          ],
+          [
+            "exportStarterPack, in copyright",
+            {
+              "rejected": "Error: \"Surah info\" may not go in a starter pack: Mawdūdī, Tafhīm al-Qurʾān sūrah introductions — in copyright. Each tester installs it from QUL."
+            }
+          ],
+          [
+            "exportStarterPack, personal use",
+            {
+              "rejected": "Error: \"Muwaṭṭaʾ Mālik — hadith-json\" may not go in a starter pack: The hadith-json dataset, scraped from sunnah.com: personal use; a legitimate distribution method is a later decision (docs/RESOURCES.md)."
+            }
+          ],
+          [
+            "exportStarterPack, not on this tablet",
+            {
+              "rejected": "Error: A resource chosen for the starter pack is no longer on this tablet. Reopen the list and try again."
+            }
+          ],
+          [
+            "exportStarterPack, nothing ticked",
+            {
+              "value": [
+                "{\"kind\":\"header\",\"format\":\"hashiya-starter\",\"version\":1,\"schemaVersion\":14,\"appVersion\":\"d-check\",\"exportedAt\":1772357400000,\"stores\":[\"qulResources\",\"qulEntries\",\"glossary\",\"profiles\"],\"resources\":[]}",
+                "rows glossary 2",
+                "rows profiles 1",
+                "{\"kind\":\"end\",\"counts\":{\"qulResources\":0,\"qulEntries\":0,\"glossary\":2,\"profiles\":1}}"
+              ]
+            }
+          ],
+          [
+            "exportStarterPack",
+            {"value":{"name":"hashiya-starter-2026-03-01.hashiya-pack.gz","type":"application/gzip"}}
+          ]
+        ],
+        "files": {
+          "pack": {
+            "type": "application/gzip",
+            "bytes": 59561,
+            "sha256": "093d2d7c690b88a8a6c0cedf4bae3dbc63f5bf93a03443922ddc73e5c9ad5658",
+            "lines": [
+              "{\"kind\":\"header\",\"format\":\"hashiya-starter\",\"version\":1,\"schemaVersion\":14,\"appVersion\":\"d-check\",\"exportedAt\":1772357400000,\"stores\":[\"qulResources\",\"qulEntries\",\"glossary\",\"profiles\"],\"resources\":[{\"id\":\"qul_src_tirmidhi\",\"kind\":\"hadith-json\",\"name\":\"Jāmiʿ at-Tirmidhī — sunnah.com\",\"collection\":\"tirmidhi\",\"entryCount\":2,\"licenceNote\":\"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.\"},{\"id\":\"qul-seed-matching-ayah\",\"kind\":\"ayah-matching\",\"name\":\"Matching ayah\",\"seed\":{\"slug\":\"matching-ayah\",\"version\":1},\"entryCount\":1,\"licenceNote\":\"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.\"},{\"id\":\"qul_src_bukhari\",\"kind\":\"hadith-json\",\"name\":\"Ṣaḥīḥ al-Bukhārī — sunnah.com\",\"collection\":\"bukhari\",\"entryCount\":501,\"licenceNote\":\"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.\"},{\"id\":\"qul-d1\",\"kind\":\"tafsir\",\"name\":\"Synthetic tafsir\",\"entryCount\":2,\"licenceNote\":\"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.\"}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul_src_tirmidhi|idx:tirmidhi:0\",\"resourceId\":\"qul_src_tirmidhi\",\"key\":\"idx:tirmidhi:0\",\"value\":{\"t\":\"hadith-index\",\"v\":1,\"part\":0,\"hashes\":\"AAAA\",\"postings\":\"AAAA\"}},{\"id\":\"qul_src_tirmidhi|num:tirmidhi\",\"resourceId\":\"qul_src_tirmidhi\",\"key\":\"num:tirmidhi\",\"value\":{\"t\":\"hadith-numbers\",\"v\":2,\"collection\":\"tirmidhi\",\"map\":{\"1\":[1],\"2\":[2]}}},{\"id\":\"qul_src_tirmidhi|tirmidhi:1\",\"resourceId\":\"qul_src_tirmidhi\",\"key\":\"tirmidhi:1\",\"value\":{\"t\":\"hadith-json\",\"number\":1,\"arabic\":\"حديث تجريبي 1\",\"text\":\"report 1\"}},{\"id\":\"qul_src_tirmidhi|tirmidhi:2\",\"resourceId\":\"qul_src_tirmidhi\",\"key\":\"tirmidhi:2\",\"value\":{\"t\":\"hadith-json\",\"number\":2,\"arabic\":\"حديث تجريبي 2\",\"text\":\"report 2\"}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulResources\",\"rows\":[{\"id\":\"qul_src_tirmidhi\",\"kind\":\"hadith-json\",\"name\":\"Jāmiʿ at-Tirmidhī — sunnah.com\",\"fileName\":\"tirmidhi.json\",\"byteSize\":100,\"entryCount\":2,\"format\":\"json\",\"importedAt\":1772000000000,\"collection\":\"tirmidhi\",\"numbering\":\"sunnah\",\"sourceUpdatedAt\":\"2026-06-17\",\"honorifics\":\"normalize\"}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul-seed-matching-ayah|112:1\",\"resourceId\":\"qul-seed-matching-ayah\",\"key\":\"112:1\",\"value\":{\"matches\":[]}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulResources\",\"rows\":[{\"id\":\"qul-seed-matching-ayah\",\"kind\":\"ayah-matching\",\"name\":\"Matching ayah\",\"fileName\":\"matching-ayah.json\",\"byteSize\":10,\"entryCount\":1,\"format\":\"json\",\"importedAt\":1772000000000,\"seed\":{\"slug\":\"matching-ayah\",\"version\":1}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul_src_bukhari|bukhari:1\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:1\",\"value\":{\"number\":1}},{\"id\":\"qul_src_bukhari|bukhari:10\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:10\",\"value\":{\"number\":10}},{\"id\":\"qul_src_bukhari|bukhari:100\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:100\",\"value\":{\"number\":100}},{\"id\":\"qul_src_bukhari|bukhari:101\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:101\",\"value\":{\"number\":101}},{\"id\":\"qul_src_bukhari|bukhari:102\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:102\",\"value\":{\"number\":102}},{\"id\":\"qul_src_bukhari|bukhari:103\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:103\",\"value\":{\"number\":103}},{\"id\":\"qul_src_bukhari|bukhari:104\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:104\",\"value\":{\"number\":104}},{\"id\":\"qul_src_bukhari|bukhari:105\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:105\",\"value\":{\"number\":105}},{\"id\":\"qul_src_bukhari|bukhari:106\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:106\",\"value\":{\"number\":106}},{\"id\":\"qul_src_bukhari|bukhari:107\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:107\",\"value\":{\"number\":107}},{\"id\":\"qul_src_bukhari|bukhari:108\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:108\",\"value\":{\"number\":108}},{\"id\":\"qul_src_bukhari|bukhari:109\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:109\",\"value\":{\"number\":109}},{\"id\":\"qul_src_bukhari|bukhari:11\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:11\",\"value\":{\"number\":11}},{\"id\":\"qul_src_bukhari|bukhari:110\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:110\",\"value\":{\"number\":110}},{\"id\":\"qul_src_bukhari|bukhari:111\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:111\",\"value\":{\"number\":111}},{\"id\":\"qul_src_bukhari|bukhari:112\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:112\",\"value\":{\"number\":112}},{\"id\":\"qul_src_bukhari|bukhari:113\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:113\",\"value\":{\"number\":113}},{\"id\":\"qul_src_bukhari|bukhari:114\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:114\",\"value\":{\"number\":114}},{\"id\":\"qul_src_bukhari|bukhari:115\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:115\",\"value\":{\"number\":115}},{\"id\":\"qul_src_bukhari|bukhari:116\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:116\",\"value\":{\"number\":116}},{\"id\":\"qul_src_bukhari|bukhari:117\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:117\",\"value\":{\"number\":117}},{\"id\":\"qul_src_bukhari|bukhari:118\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:118\",\"value\":{\"number\":118}},{\"id\":\"qul_src_bukhari|bukhari:119\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:119\",\"value\":{\"number\":119}},{\"id\":\"qul_src_bukhari|bukhari:12\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:12\",\"value\":{\"number\":12}},{\"id\":\"qul_src_bukhari|bukhari:120\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:120\",\"value\":{\"number\":120}},{\"id\":\"qul_src_bukhari|bukhari:121\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:121\",\"value\":{\"number\":121}},{\"id\":\"qul_src_bukhari|bukhari:122\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:122\",\"value\":{\"number\":122}},{\"id\":\"qul_src_bukhari|bukhari:123\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:123\",\"value\":{\"number\":123}},{\"id\":\"qul_src_bukhari|bukhari:124\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:124\",\"value\":{\"number\":124}},{\"id\":\"qul_src_bukhari|bukhari:125\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:125\",\"value\":{\"number\":125}},{\"id\":\"qul_src_bukhari|bukhari:126\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:126\",\"value\":{\"number\":126}},{\"id\":\"qul_src_bukhari|bukhari:127\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:127\",\"value\":{\"number\":127}},{\"id\":\"qul_src_bukhari|bukhari:128\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:128\",\"value\":{\"number\":128}},{\"id\":\"qul_src_bukhari|bukhari:129\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:129\",\"value\":{\"number\":129}},{\"id\":\"qul_src_bukhari|bukhari:13\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:13\",\"value\":{\"number\":13}},{\"id\":\"qul_src_bukhari|bukhari:130\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:130\",\"value\":{\"number\":130}},{\"id\":\"qul_src_bukhari|bukhari:131\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:131\",\"value\":{\"number\":131}},{\"id\":\"qul_src_bukhari|bukhari:132\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:132\",\"value\":{\"number\":132}},{\"id\":\"qul_src_bukhari|bukhari:133\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:133\",\"value\":{\"number\":133}},{\"id\":\"qul_src_bukhari|bukhari:134\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:134\",\"value\":{\"number\":134}},{\"id\":\"qul_src_bukhari|bukhari:135\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:135\",\"value\":{\"number\":135}},{\"id\":\"qul_src_bukhari|bukhari:136\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:136\",\"value\":{\"number\":136}},{\"id\":\"qul_src_bukhari|bukhari:137\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:137\",\"value\":{\"number\":137}},{\"id\":\"qul_src_bukhari|bukhari:138\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:138\",\"value\":{\"number\":138}},{\"id\":\"qul_src_bukhari|bukhari:139\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:139\",\"value\":{\"number\":139}},{\"id\":\"qul_src_bukhari|bukhari:14\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:14\",\"value\":{\"number\":14}},{\"id\":\"qul_src_bukhari|bukhari:140\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:140\",\"value\":{\"number\":140}},{\"id\":\"qul_src_bukhari|bukhari:141\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:141\",\"value\":{\"number\":141}},{\"id\":\"qul_src_bukhari|bukhari:142\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:142\",\"value\":{\"number\":142}},{\"id\":\"qul_src_bukhari|bukhari:143\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:143\",\"value\":{\"number\":143}},{\"id\":\"qul_src_bukhari|bukhari:144\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:144\",\"value\":{\"number\":144}},{\"id\":\"qul_src_bukhari|bukhari:145\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:145\",\"value\":{\"number\":145}},{\"id\":\"qul_src_bukhari|bukhari:146\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:146\",\"value\":{\"number\":146}},{\"id\":\"qul_src_bukhari|bukhari:147\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:147\",\"value\":{\"number\":147}},{\"id\":\"qul_src_bukhari|bukhari:148\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:148\",\"value\":{\"number\":148}},{\"id\":\"qul_src_bukhari|bukhari:149\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:149\",\"value\":{\"number\":149}},{\"id\":\"qul_src_bukhari|bukhari:15\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:15\",\"value\":{\"number\":15}},{\"id\":\"qul_src_bukhari|bukhari:150\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:150\",\"value\":{\"number\":150}},{\"id\":\"qul_src_bukhari|bukhari:151\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:151\",\"value\":{\"number\":151}},{\"id\":\"qul_src_bukhari|bukhari:152\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:152\",\"value\":{\"number\":152}},{\"id\":\"qul_src_bukhari|bukhari:153\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:153\",\"value\":{\"number\":153}},{\"id\":\"qul_src_bukhari|bukhari:154\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:154\",\"value\":{\"number\":154}},{\"id\":\"qul_src_bukhari|bukhari:155\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:155\",\"value\":{\"number\":155}},{\"id\":\"qul_src_bukhari|bukhari:156\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:156\",\"value\":{\"number\":156}},{\"id\":\"qul_src_bukhari|bukhari:157\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:157\",\"value\":{\"number\":157}},{\"id\":\"qul_src_bukhari|bukhari:158\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:158\",\"value\":{\"number\":158}},{\"id\":\"qul_src_bukhari|bukhari:159\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:159\",\"value\":{\"number\":159}},{\"id\":\"qul_src_bukhari|bukhari:16\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:16\",\"value\":{\"number\":16}},{\"id\":\"qul_src_bukhari|bukhari:160\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:160\",\"value\":{\"number\":160}},{\"id\":\"qul_src_bukhari|bukhari:161\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:161\",\"value\":{\"number\":161}},{\"id\":\"qul_src_bukhari|bukhari:162\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:162\",\"value\":{\"number\":162}},{\"id\":\"qul_src_bukhari|bukhari:163\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:163\",\"value\":{\"number\":163}},{\"id\":\"qul_src_bukhari|bukhari:164\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:164\",\"value\":{\"number\":164}},{\"id\":\"qul_src_bukhari|bukhari:165\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:165\",\"value\":{\"number\":165}},{\"id\":\"qul_src_bukhari|bukhari:166\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:166\",\"value\":{\"number\":166}},{\"id\":\"qul_src_bukhari|bukhari:167\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:167\",\"value\":{\"number\":167}},{\"id\":\"qul_src_bukhari|bukhari:168\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:168\",\"value\":{\"number\":168}},{\"id\":\"qul_src_bukhari|bukhari:169\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:169\",\"value\":{\"number\":169}},{\"id\":\"qul_src_bukhari|bukhari:17\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:17\",\"value\":{\"number\":17}},{\"id\":\"qul_src_bukhari|bukhari:170\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:170\",\"value\":{\"number\":170}},{\"id\":\"qul_src_bukhari|bukhari:171\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:171\",\"value\":{\"number\":171}},{\"id\":\"qul_src_bukhari|bukhari:172\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:172\",\"value\":{\"number\":172}},{\"id\":\"qul_src_bukhari|bukhari:173\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:173\",\"value\":{\"number\":173}},{\"id\":\"qul_src_bukhari|bukhari:174\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:174\",\"value\":{\"number\":174}},{\"id\":\"qul_src_bukhari|bukhari:175\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:175\",\"value\":{\"number\":175}},{\"id\":\"qul_src_bukhari|bukhari:176\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:176\",\"value\":{\"number\":176}},{\"id\":\"qul_src_bukhari|bukhari:177\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:177\",\"value\":{\"number\":177}},{\"id\":\"qul_src_bukhari|bukhari:178\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:178\",\"value\":{\"number\":178}},{\"id\":\"qul_src_bukhari|bukhari:179\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:179\",\"value\":{\"number\":179}},{\"id\":\"qul_src_bukhari|bukhari:18\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:18\",\"value\":{\"number\":18}},{\"id\":\"qul_src_bukhari|bukhari:180\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:180\",\"value\":{\"number\":180}},{\"id\":\"qul_src_bukhari|bukhari:181\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:181\",\"value\":{\"number\":181}},{\"id\":\"qul_src_bukhari|bukhari:182\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:182\",\"value\":{\"number\":182}},{\"id\":\"qul_src_bukhari|bukhari:183\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:183\",\"value\":{\"number\":183}},{\"id\":\"qul_src_bukhari|bukhari:184\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:184\",\"value\":{\"number\":184}},{\"id\":\"qul_src_bukhari|bukhari:185\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:185\",\"value\":{\"number\":185}},{\"id\":\"qul_src_bukhari|bukhari:186\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:186\",\"value\":{\"number\":186}},{\"id\":\"qul_src_bukhari|bukhari:187\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:187\",\"value\":{\"number\":187}},{\"id\":\"qul_src_bukhari|bukhari:188\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:188\",\"value\":{\"number\":188}},{\"id\":\"qul_src_bukhari|bukhari:189\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:189\",\"value\":{\"number\":189}},{\"id\":\"qul_src_bukhari|bukhari:19\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:19\",\"value\":{\"number\":19}},{\"id\":\"qul_src_bukhari|bukhari:190\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:190\",\"value\":{\"number\":190}},{\"id\":\"qul_src_bukhari|bukhari:191\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:191\",\"value\":{\"number\":191}},{\"id\":\"qul_src_bukhari|bukhari:192\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:192\",\"value\":{\"number\":192}},{\"id\":\"qul_src_bukhari|bukhari:193\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:193\",\"value\":{\"number\":193}},{\"id\":\"qul_src_bukhari|bukhari:194\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:194\",\"value\":{\"number\":194}},{\"id\":\"qul_src_bukhari|bukhari:195\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:195\",\"value\":{\"number\":195}},{\"id\":\"qul_src_bukhari|bukhari:196\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:196\",\"value\":{\"number\":196}},{\"id\":\"qul_src_bukhari|bukhari:197\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:197\",\"value\":{\"number\":197}},{\"id\":\"qul_src_bukhari|bukhari:198\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:198\",\"value\":{\"number\":198}},{\"id\":\"qul_src_bukhari|bukhari:199\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:199\",\"value\":{\"number\":199}},{\"id\":\"qul_src_bukhari|bukhari:2\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:2\",\"value\":{\"number\":2}},{\"id\":\"qul_src_bukhari|bukhari:20\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:20\",\"value\":{\"number\":20}},{\"id\":\"qul_src_bukhari|bukhari:200\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:200\",\"value\":{\"number\":200}},{\"id\":\"qul_src_bukhari|bukhari:201\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:201\",\"value\":{\"number\":201}},{\"id\":\"qul_src_bukhari|bukhari:202\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:202\",\"value\":{\"number\":202}},{\"id\":\"qul_src_bukhari|bukhari:203\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:203\",\"value\":{\"number\":203}},{\"id\":\"qul_src_bukhari|bukhari:204\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:204\",\"value\":{\"number\":204}},{\"id\":\"qul_src_bukhari|bukhari:205\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:205\",\"value\":{\"number\":205}},{\"id\":\"qul_src_bukhari|bukhari:206\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:206\",\"value\":{\"number\":206}},{\"id\":\"qul_src_bukhari|bukhari:207\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:207\",\"value\":{\"number\":207}},{\"id\":\"qul_src_bukhari|bukhari:208\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:208\",\"value\":{\"number\":208}},{\"id\":\"qul_src_bukhari|bukhari:209\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:209\",\"value\":{\"number\":209}},{\"id\":\"qul_src_bukhari|bukhari:21\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:21\",\"value\":{\"number\":21}},{\"id\":\"qul_src_bukhari|bukhari:210\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:210\",\"value\":{\"number\":210}},{\"id\":\"qul_src_bukhari|bukhari:211\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:211\",\"value\":{\"number\":211}},{\"id\":\"qul_src_bukhari|bukhari:212\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:212\",\"value\":{\"number\":212}},{\"id\":\"qul_src_bukhari|bukhari:213\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:213\",\"value\":{\"number\":213}},{\"id\":\"qul_src_bukhari|bukhari:214\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:214\",\"value\":{\"number\":214}},{\"id\":\"qul_src_bukhari|bukhari:215\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:215\",\"value\":{\"number\":215}},{\"id\":\"qul_src_bukhari|bukhari:216\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:216\",\"value\":{\"number\":216}},{\"id\":\"qul_src_bukhari|bukhari:217\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:217\",\"value\":{\"number\":217}},{\"id\":\"qul_src_bukhari|bukhari:218\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:218\",\"value\":{\"number\":218}},{\"id\":\"qul_src_bukhari|bukhari:219\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:219\",\"value\":{\"number\":219}},{\"id\":\"qul_src_bukhari|bukhari:22\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:22\",\"value\":{\"number\":22}},{\"id\":\"qul_src_bukhari|bukhari:220\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:220\",\"value\":{\"number\":220}},{\"id\":\"qul_src_bukhari|bukhari:221\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:221\",\"value\":{\"number\":221}},{\"id\":\"qul_src_bukhari|bukhari:222\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:222\",\"value\":{\"number\":222}},{\"id\":\"qul_src_bukhari|bukhari:223\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:223\",\"value\":{\"number\":223}},{\"id\":\"qul_src_bukhari|bukhari:224\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:224\",\"value\":{\"number\":224}},{\"id\":\"qul_src_bukhari|bukhari:225\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:225\",\"value\":{\"number\":225}},{\"id\":\"qul_src_bukhari|bukhari:226\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:226\",\"value\":{\"number\":226}},{\"id\":\"qul_src_bukhari|bukhari:227\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:227\",\"value\":{\"number\":227}},{\"id\":\"qul_src_bukhari|bukhari:228\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:228\",\"value\":{\"number\":228}},{\"id\":\"qul_src_bukhari|bukhari:229\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:229\",\"value\":{\"number\":229}},{\"id\":\"qul_src_bukhari|bukhari:23\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:23\",\"value\":{\"number\":23}},{\"id\":\"qul_src_bukhari|bukhari:230\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:230\",\"value\":{\"number\":230}},{\"id\":\"qul_src_bukhari|bukhari:231\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:231\",\"value\":{\"number\":231}},{\"id\":\"qul_src_bukhari|bukhari:232\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:232\",\"value\":{\"number\":232}},{\"id\":\"qul_src_bukhari|bukhari:233\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:233\",\"value\":{\"number\":233}},{\"id\":\"qul_src_bukhari|bukhari:234\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:234\",\"value\":{\"number\":234}},{\"id\":\"qul_src_bukhari|bukhari:235\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:235\",\"value\":{\"number\":235}},{\"id\":\"qul_src_bukhari|bukhari:236\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:236\",\"value\":{\"number\":236}},{\"id\":\"qul_src_bukhari|bukhari:237\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:237\",\"value\":{\"number\":237}},{\"id\":\"qul_src_bukhari|bukhari:238\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:238\",\"value\":{\"number\":238}},{\"id\":\"qul_src_bukhari|bukhari:239\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:239\",\"value\":{\"number\":239}},{\"id\":\"qul_src_bukhari|bukhari:24\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:24\",\"value\":{\"number\":24}},{\"id\":\"qul_src_bukhari|bukhari:240\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:240\",\"value\":{\"number\":240}},{\"id\":\"qul_src_bukhari|bukhari:241\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:241\",\"value\":{\"number\":241}},{\"id\":\"qul_src_bukhari|bukhari:242\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:242\",\"value\":{\"number\":242}},{\"id\":\"qul_src_bukhari|bukhari:243\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:243\",\"value\":{\"number\":243}},{\"id\":\"qul_src_bukhari|bukhari:244\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:244\",\"value\":{\"number\":244}},{\"id\":\"qul_src_bukhari|bukhari:245\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:245\",\"value\":{\"number\":245}},{\"id\":\"qul_src_bukhari|bukhari:246\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:246\",\"value\":{\"number\":246}},{\"id\":\"qul_src_bukhari|bukhari:247\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:247\",\"value\":{\"number\":247}},{\"id\":\"qul_src_bukhari|bukhari:248\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:248\",\"value\":{\"number\":248}},{\"id\":\"qul_src_bukhari|bukhari:249\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:249\",\"value\":{\"number\":249}},{\"id\":\"qul_src_bukhari|bukhari:25\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:25\",\"value\":{\"number\":25}},{\"id\":\"qul_src_bukhari|bukhari:250\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:250\",\"value\":{\"number\":250}},{\"id\":\"qul_src_bukhari|bukhari:251\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:251\",\"value\":{\"number\":251}},{\"id\":\"qul_src_bukhari|bukhari:252\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:252\",\"value\":{\"number\":252}},{\"id\":\"qul_src_bukhari|bukhari:253\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:253\",\"value\":{\"number\":253}},{\"id\":\"qul_src_bukhari|bukhari:254\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:254\",\"value\":{\"number\":254}},{\"id\":\"qul_src_bukhari|bukhari:255\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:255\",\"value\":{\"number\":255}},{\"id\":\"qul_src_bukhari|bukhari:256\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:256\",\"value\":{\"number\":256}},{\"id\":\"qul_src_bukhari|bukhari:257\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:257\",\"value\":{\"number\":257}},{\"id\":\"qul_src_bukhari|bukhari:258\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:258\",\"value\":{\"number\":258}},{\"id\":\"qul_src_bukhari|bukhari:259\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:259\",\"value\":{\"number\":259}},{\"id\":\"qul_src_bukhari|bukhari:26\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:26\",\"value\":{\"number\":26}},{\"id\":\"qul_src_bukhari|bukhari:260\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:260\",\"value\":{\"number\":260}},{\"id\":\"qul_src_bukhari|bukhari:261\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:261\",\"value\":{\"number\":261}},{\"id\":\"qul_src_bukhari|bukhari:262\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:262\",\"value\":{\"number\":262}},{\"id\":\"qul_src_bukhari|bukhari:263\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:263\",\"value\":{\"number\":263}},{\"id\":\"qul_src_bukhari|bukhari:264\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:264\",\"value\":{\"number\":264}},{\"id\":\"qul_src_bukhari|bukhari:265\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:265\",\"value\":{\"number\":265}},{\"id\":\"qul_src_bukhari|bukhari:266\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:266\",\"value\":{\"number\":266}},{\"id\":\"qul_src_bukhari|bukhari:267\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:267\",\"value\":{\"number\":267}},{\"id\":\"qul_src_bukhari|bukhari:268\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:268\",\"value\":{\"number\":268}},{\"id\":\"qul_src_bukhari|bukhari:269\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:269\",\"value\":{\"number\":269}},{\"id\":\"qul_src_bukhari|bukhari:27\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:27\",\"value\":{\"number\":27}},{\"id\":\"qul_src_bukhari|bukhari:270\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:270\",\"value\":{\"number\":270}},{\"id\":\"qul_src_bukhari|bukhari:271\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:271\",\"value\":{\"number\":271}},{\"id\":\"qul_src_bukhari|bukhari:272\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:272\",\"value\":{\"number\":272}},{\"id\":\"qul_src_bukhari|bukhari:273\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:273\",\"value\":{\"number\":273}},{\"id\":\"qul_src_bukhari|bukhari:274\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:274\",\"value\":{\"number\":274}},{\"id\":\"qul_src_bukhari|bukhari:275\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:275\",\"value\":{\"number\":275}},{\"id\":\"qul_src_bukhari|bukhari:276\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:276\",\"value\":{\"number\":276}},{\"id\":\"qul_src_bukhari|bukhari:277\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:277\",\"value\":{\"number\":277}},{\"id\":\"qul_src_bukhari|bukhari:278\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:278\",\"value\":{\"number\":278}},{\"id\":\"qul_src_bukhari|bukhari:279\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:279\",\"value\":{\"number\":279}},{\"id\":\"qul_src_bukhari|bukhari:28\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:28\",\"value\":{\"number\":28}},{\"id\":\"qul_src_bukhari|bukhari:280\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:280\",\"value\":{\"number\":280}},{\"id\":\"qul_src_bukhari|bukhari:281\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:281\",\"value\":{\"number\":281}},{\"id\":\"qul_src_bukhari|bukhari:282\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:282\",\"value\":{\"number\":282}},{\"id\":\"qul_src_bukhari|bukhari:283\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:283\",\"value\":{\"number\":283}},{\"id\":\"qul_src_bukhari|bukhari:284\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:284\",\"value\":{\"number\":284}},{\"id\":\"qul_src_bukhari|bukhari:285\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:285\",\"value\":{\"number\":285}},{\"id\":\"qul_src_bukhari|bukhari:286\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:286\",\"value\":{\"number\":286}},{\"id\":\"qul_src_bukhari|bukhari:287\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:287\",\"value\":{\"number\":287}},{\"id\":\"qul_src_bukhari|bukhari:288\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:288\",\"value\":{\"number\":288}},{\"id\":\"qul_src_bukhari|bukhari:289\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:289\",\"value\":{\"number\":289}},{\"id\":\"qul_src_bukhari|bukhari:29\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:29\",\"value\":{\"number\":29}},{\"id\":\"qul_src_bukhari|bukhari:290\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:290\",\"value\":{\"number\":290}},{\"id\":\"qul_src_bukhari|bukhari:291\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:291\",\"value\":{\"number\":291}},{\"id\":\"qul_src_bukhari|bukhari:292\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:292\",\"value\":{\"number\":292}},{\"id\":\"qul_src_bukhari|bukhari:293\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:293\",\"value\":{\"number\":293}},{\"id\":\"qul_src_bukhari|bukhari:294\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:294\",\"value\":{\"number\":294}},{\"id\":\"qul_src_bukhari|bukhari:295\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:295\",\"value\":{\"number\":295}},{\"id\":\"qul_src_bukhari|bukhari:296\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:296\",\"value\":{\"number\":296}},{\"id\":\"qul_src_bukhari|bukhari:297\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:297\",\"value\":{\"number\":297}},{\"id\":\"qul_src_bukhari|bukhari:298\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:298\",\"value\":{\"number\":298}},{\"id\":\"qul_src_bukhari|bukhari:299\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:299\",\"value\":{\"number\":299}},{\"id\":\"qul_src_bukhari|bukhari:3\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:3\",\"value\":{\"number\":3}},{\"id\":\"qul_src_bukhari|bukhari:30\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:30\",\"value\":{\"number\":30}},{\"id\":\"qul_src_bukhari|bukhari:300\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:300\",\"value\":{\"number\":300}},{\"id\":\"qul_src_bukhari|bukhari:301\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:301\",\"value\":{\"number\":301}},{\"id\":\"qul_src_bukhari|bukhari:302\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:302\",\"value\":{\"number\":302}},{\"id\":\"qul_src_bukhari|bukhari:303\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:303\",\"value\":{\"number\":303}},{\"id\":\"qul_src_bukhari|bukhari:304\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:304\",\"value\":{\"number\":304}},{\"id\":\"qul_src_bukhari|bukhari:305\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:305\",\"value\":{\"number\":305}},{\"id\":\"qul_src_bukhari|bukhari:306\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:306\",\"value\":{\"number\":306}},{\"id\":\"qul_src_bukhari|bukhari:307\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:307\",\"value\":{\"number\":307}},{\"id\":\"qul_src_bukhari|bukhari:308\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:308\",\"value\":{\"number\":308}},{\"id\":\"qul_src_bukhari|bukhari:309\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:309\",\"value\":{\"number\":309}},{\"id\":\"qul_src_bukhari|bukhari:31\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:31\",\"value\":{\"number\":31}},{\"id\":\"qul_src_bukhari|bukhari:310\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:310\",\"value\":{\"number\":310}},{\"id\":\"qul_src_bukhari|bukhari:311\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:311\",\"value\":{\"number\":311}},{\"id\":\"qul_src_bukhari|bukhari:312\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:312\",\"value\":{\"number\":312}},{\"id\":\"qul_src_bukhari|bukhari:313\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:313\",\"value\":{\"number\":313}},{\"id\":\"qul_src_bukhari|bukhari:314\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:314\",\"value\":{\"number\":314}},{\"id\":\"qul_src_bukhari|bukhari:315\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:315\",\"value\":{\"number\":315}},{\"id\":\"qul_src_bukhari|bukhari:316\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:316\",\"value\":{\"number\":316}},{\"id\":\"qul_src_bukhari|bukhari:317\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:317\",\"value\":{\"number\":317}},{\"id\":\"qul_src_bukhari|bukhari:318\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:318\",\"value\":{\"number\":318}},{\"id\":\"qul_src_bukhari|bukhari:319\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:319\",\"value\":{\"number\":319}},{\"id\":\"qul_src_bukhari|bukhari:32\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:32\",\"value\":{\"number\":32}},{\"id\":\"qul_src_bukhari|bukhari:320\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:320\",\"value\":{\"number\":320}},{\"id\":\"qul_src_bukhari|bukhari:321\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:321\",\"value\":{\"number\":321}},{\"id\":\"qul_src_bukhari|bukhari:322\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:322\",\"value\":{\"number\":322}},{\"id\":\"qul_src_bukhari|bukhari:323\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:323\",\"value\":{\"number\":323}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul_src_bukhari|bukhari:324\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:324\",\"value\":{\"number\":324}},{\"id\":\"qul_src_bukhari|bukhari:325\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:325\",\"value\":{\"number\":325}},{\"id\":\"qul_src_bukhari|bukhari:326\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:326\",\"value\":{\"number\":326}},{\"id\":\"qul_src_bukhari|bukhari:327\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:327\",\"value\":{\"number\":327}},{\"id\":\"qul_src_bukhari|bukhari:328\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:328\",\"value\":{\"number\":328}},{\"id\":\"qul_src_bukhari|bukhari:329\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:329\",\"value\":{\"number\":329}},{\"id\":\"qul_src_bukhari|bukhari:33\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:33\",\"value\":{\"number\":33}},{\"id\":\"qul_src_bukhari|bukhari:330\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:330\",\"value\":{\"number\":330}},{\"id\":\"qul_src_bukhari|bukhari:331\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:331\",\"value\":{\"number\":331}},{\"id\":\"qul_src_bukhari|bukhari:332\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:332\",\"value\":{\"number\":332}},{\"id\":\"qul_src_bukhari|bukhari:333\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:333\",\"value\":{\"number\":333}},{\"id\":\"qul_src_bukhari|bukhari:334\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:334\",\"value\":{\"number\":334}},{\"id\":\"qul_src_bukhari|bukhari:335\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:335\",\"value\":{\"number\":335}},{\"id\":\"qul_src_bukhari|bukhari:336\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:336\",\"value\":{\"number\":336}},{\"id\":\"qul_src_bukhari|bukhari:337\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:337\",\"value\":{\"number\":337}},{\"id\":\"qul_src_bukhari|bukhari:338\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:338\",\"value\":{\"number\":338}},{\"id\":\"qul_src_bukhari|bukhari:339\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:339\",\"value\":{\"number\":339}},{\"id\":\"qul_src_bukhari|bukhari:34\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:34\",\"value\":{\"number\":34}},{\"id\":\"qul_src_bukhari|bukhari:340\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:340\",\"value\":{\"number\":340}},{\"id\":\"qul_src_bukhari|bukhari:341\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:341\",\"value\":{\"number\":341}},{\"id\":\"qul_src_bukhari|bukhari:342\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:342\",\"value\":{\"number\":342}},{\"id\":\"qul_src_bukhari|bukhari:343\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:343\",\"value\":{\"number\":343}},{\"id\":\"qul_src_bukhari|bukhari:344\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:344\",\"value\":{\"number\":344}},{\"id\":\"qul_src_bukhari|bukhari:345\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:345\",\"value\":{\"number\":345}},{\"id\":\"qul_src_bukhari|bukhari:346\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:346\",\"value\":{\"number\":346}},{\"id\":\"qul_src_bukhari|bukhari:347\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:347\",\"value\":{\"number\":347}},{\"id\":\"qul_src_bukhari|bukhari:348\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:348\",\"value\":{\"number\":348}},{\"id\":\"qul_src_bukhari|bukhari:349\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:349\",\"value\":{\"number\":349}},{\"id\":\"qul_src_bukhari|bukhari:35\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:35\",\"value\":{\"number\":35}},{\"id\":\"qul_src_bukhari|bukhari:350\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:350\",\"value\":{\"number\":350}},{\"id\":\"qul_src_bukhari|bukhari:351\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:351\",\"value\":{\"number\":351}},{\"id\":\"qul_src_bukhari|bukhari:352\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:352\",\"value\":{\"number\":352}},{\"id\":\"qul_src_bukhari|bukhari:353\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:353\",\"value\":{\"number\":353}},{\"id\":\"qul_src_bukhari|bukhari:354\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:354\",\"value\":{\"number\":354}},{\"id\":\"qul_src_bukhari|bukhari:355\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:355\",\"value\":{\"number\":355}},{\"id\":\"qul_src_bukhari|bukhari:356\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:356\",\"value\":{\"number\":356}},{\"id\":\"qul_src_bukhari|bukhari:357\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:357\",\"value\":{\"number\":357}},{\"id\":\"qul_src_bukhari|bukhari:358\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:358\",\"value\":{\"number\":358}},{\"id\":\"qul_src_bukhari|bukhari:359\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:359\",\"value\":{\"number\":359}},{\"id\":\"qul_src_bukhari|bukhari:36\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:36\",\"value\":{\"number\":36}},{\"id\":\"qul_src_bukhari|bukhari:360\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:360\",\"value\":{\"number\":360}},{\"id\":\"qul_src_bukhari|bukhari:361\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:361\",\"value\":{\"number\":361}},{\"id\":\"qul_src_bukhari|bukhari:362\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:362\",\"value\":{\"number\":362}},{\"id\":\"qul_src_bukhari|bukhari:363\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:363\",\"value\":{\"number\":363}},{\"id\":\"qul_src_bukhari|bukhari:364\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:364\",\"value\":{\"number\":364}},{\"id\":\"qul_src_bukhari|bukhari:365\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:365\",\"value\":{\"number\":365}},{\"id\":\"qul_src_bukhari|bukhari:366\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:366\",\"value\":{\"number\":366}},{\"id\":\"qul_src_bukhari|bukhari:367\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:367\",\"value\":{\"number\":367}},{\"id\":\"qul_src_bukhari|bukhari:368\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:368\",\"value\":{\"number\":368}},{\"id\":\"qul_src_bukhari|bukhari:369\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:369\",\"value\":{\"number\":369}},{\"id\":\"qul_src_bukhari|bukhari:37\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:37\",\"value\":{\"number\":37}},{\"id\":\"qul_src_bukhari|bukhari:370\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:370\",\"value\":{\"number\":370}},{\"id\":\"qul_src_bukhari|bukhari:371\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:371\",\"value\":{\"number\":371}},{\"id\":\"qul_src_bukhari|bukhari:372\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:372\",\"value\":{\"number\":372}},{\"id\":\"qul_src_bukhari|bukhari:373\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:373\",\"value\":{\"number\":373}},{\"id\":\"qul_src_bukhari|bukhari:374\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:374\",\"value\":{\"number\":374}},{\"id\":\"qul_src_bukhari|bukhari:375\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:375\",\"value\":{\"number\":375}},{\"id\":\"qul_src_bukhari|bukhari:376\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:376\",\"value\":{\"number\":376}},{\"id\":\"qul_src_bukhari|bukhari:377\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:377\",\"value\":{\"number\":377}},{\"id\":\"qul_src_bukhari|bukhari:378\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:378\",\"value\":{\"number\":378}},{\"id\":\"qul_src_bukhari|bukhari:379\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:379\",\"value\":{\"number\":379}},{\"id\":\"qul_src_bukhari|bukhari:38\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:38\",\"value\":{\"number\":38}},{\"id\":\"qul_src_bukhari|bukhari:380\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:380\",\"value\":{\"number\":380}},{\"id\":\"qul_src_bukhari|bukhari:381\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:381\",\"value\":{\"number\":381}},{\"id\":\"qul_src_bukhari|bukhari:382\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:382\",\"value\":{\"number\":382}},{\"id\":\"qul_src_bukhari|bukhari:383\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:383\",\"value\":{\"number\":383}},{\"id\":\"qul_src_bukhari|bukhari:384\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:384\",\"value\":{\"number\":384}},{\"id\":\"qul_src_bukhari|bukhari:385\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:385\",\"value\":{\"number\":385}},{\"id\":\"qul_src_bukhari|bukhari:386\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:386\",\"value\":{\"number\":386}},{\"id\":\"qul_src_bukhari|bukhari:387\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:387\",\"value\":{\"number\":387}},{\"id\":\"qul_src_bukhari|bukhari:388\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:388\",\"value\":{\"number\":388}},{\"id\":\"qul_src_bukhari|bukhari:389\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:389\",\"value\":{\"number\":389}},{\"id\":\"qul_src_bukhari|bukhari:39\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:39\",\"value\":{\"number\":39}},{\"id\":\"qul_src_bukhari|bukhari:390\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:390\",\"value\":{\"number\":390}},{\"id\":\"qul_src_bukhari|bukhari:391\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:391\",\"value\":{\"number\":391}},{\"id\":\"qul_src_bukhari|bukhari:392\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:392\",\"value\":{\"number\":392}},{\"id\":\"qul_src_bukhari|bukhari:393\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:393\",\"value\":{\"number\":393}},{\"id\":\"qul_src_bukhari|bukhari:394\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:394\",\"value\":{\"number\":394}},{\"id\":\"qul_src_bukhari|bukhari:395\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:395\",\"value\":{\"number\":395}},{\"id\":\"qul_src_bukhari|bukhari:396\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:396\",\"value\":{\"number\":396}},{\"id\":\"qul_src_bukhari|bukhari:397\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:397\",\"value\":{\"number\":397}},{\"id\":\"qul_src_bukhari|bukhari:398\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:398\",\"value\":{\"number\":398}},{\"id\":\"qul_src_bukhari|bukhari:399\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:399\",\"value\":{\"number\":399}},{\"id\":\"qul_src_bukhari|bukhari:4\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:4\",\"value\":{\"number\":4}},{\"id\":\"qul_src_bukhari|bukhari:40\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:40\",\"value\":{\"number\":40}},{\"id\":\"qul_src_bukhari|bukhari:400\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:400\",\"value\":{\"number\":400}},{\"id\":\"qul_src_bukhari|bukhari:401\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:401\",\"value\":{\"number\":401}},{\"id\":\"qul_src_bukhari|bukhari:402\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:402\",\"value\":{\"number\":402}},{\"id\":\"qul_src_bukhari|bukhari:403\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:403\",\"value\":{\"number\":403}},{\"id\":\"qul_src_bukhari|bukhari:404\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:404\",\"value\":{\"number\":404}},{\"id\":\"qul_src_bukhari|bukhari:405\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:405\",\"value\":{\"number\":405}},{\"id\":\"qul_src_bukhari|bukhari:406\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:406\",\"value\":{\"number\":406}},{\"id\":\"qul_src_bukhari|bukhari:407\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:407\",\"value\":{\"number\":407}},{\"id\":\"qul_src_bukhari|bukhari:408\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:408\",\"value\":{\"number\":408}},{\"id\":\"qul_src_bukhari|bukhari:409\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:409\",\"value\":{\"number\":409}},{\"id\":\"qul_src_bukhari|bukhari:41\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:41\",\"value\":{\"number\":41}},{\"id\":\"qul_src_bukhari|bukhari:410\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:410\",\"value\":{\"number\":410}},{\"id\":\"qul_src_bukhari|bukhari:411\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:411\",\"value\":{\"number\":411}},{\"id\":\"qul_src_bukhari|bukhari:412\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:412\",\"value\":{\"number\":412}},{\"id\":\"qul_src_bukhari|bukhari:413\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:413\",\"value\":{\"number\":413}},{\"id\":\"qul_src_bukhari|bukhari:414\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:414\",\"value\":{\"number\":414}},{\"id\":\"qul_src_bukhari|bukhari:415\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:415\",\"value\":{\"number\":415}},{\"id\":\"qul_src_bukhari|bukhari:416\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:416\",\"value\":{\"number\":416}},{\"id\":\"qul_src_bukhari|bukhari:417\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:417\",\"value\":{\"number\":417}},{\"id\":\"qul_src_bukhari|bukhari:418\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:418\",\"value\":{\"number\":418}},{\"id\":\"qul_src_bukhari|bukhari:419\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:419\",\"value\":{\"number\":419}},{\"id\":\"qul_src_bukhari|bukhari:42\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:42\",\"value\":{\"number\":42}},{\"id\":\"qul_src_bukhari|bukhari:420\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:420\",\"value\":{\"number\":420}},{\"id\":\"qul_src_bukhari|bukhari:421\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:421\",\"value\":{\"number\":421}},{\"id\":\"qul_src_bukhari|bukhari:422\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:422\",\"value\":{\"number\":422}},{\"id\":\"qul_src_bukhari|bukhari:423\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:423\",\"value\":{\"number\":423}},{\"id\":\"qul_src_bukhari|bukhari:424\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:424\",\"value\":{\"number\":424}},{\"id\":\"qul_src_bukhari|bukhari:425\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:425\",\"value\":{\"number\":425}},{\"id\":\"qul_src_bukhari|bukhari:426\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:426\",\"value\":{\"number\":426}},{\"id\":\"qul_src_bukhari|bukhari:427\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:427\",\"value\":{\"number\":427}},{\"id\":\"qul_src_bukhari|bukhari:428\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:428\",\"value\":{\"number\":428}},{\"id\":\"qul_src_bukhari|bukhari:429\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:429\",\"value\":{\"number\":429}},{\"id\":\"qul_src_bukhari|bukhari:43\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:43\",\"value\":{\"number\":43}},{\"id\":\"qul_src_bukhari|bukhari:430\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:430\",\"value\":{\"number\":430}},{\"id\":\"qul_src_bukhari|bukhari:431\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:431\",\"value\":{\"number\":431}},{\"id\":\"qul_src_bukhari|bukhari:432\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:432\",\"value\":{\"number\":432}},{\"id\":\"qul_src_bukhari|bukhari:433\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:433\",\"value\":{\"number\":433}},{\"id\":\"qul_src_bukhari|bukhari:434\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:434\",\"value\":{\"number\":434}},{\"id\":\"qul_src_bukhari|bukhari:435\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:435\",\"value\":{\"number\":435}},{\"id\":\"qul_src_bukhari|bukhari:436\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:436\",\"value\":{\"number\":436}},{\"id\":\"qul_src_bukhari|bukhari:437\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:437\",\"value\":{\"number\":437}},{\"id\":\"qul_src_bukhari|bukhari:438\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:438\",\"value\":{\"number\":438}},{\"id\":\"qul_src_bukhari|bukhari:439\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:439\",\"value\":{\"number\":439}},{\"id\":\"qul_src_bukhari|bukhari:44\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:44\",\"value\":{\"number\":44}},{\"id\":\"qul_src_bukhari|bukhari:440\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:440\",\"value\":{\"number\":440}},{\"id\":\"qul_src_bukhari|bukhari:441\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:441\",\"value\":{\"number\":441}},{\"id\":\"qul_src_bukhari|bukhari:442\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:442\",\"value\":{\"number\":442}},{\"id\":\"qul_src_bukhari|bukhari:443\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:443\",\"value\":{\"number\":443}},{\"id\":\"qul_src_bukhari|bukhari:444\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:444\",\"value\":{\"number\":444}},{\"id\":\"qul_src_bukhari|bukhari:445\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:445\",\"value\":{\"number\":445}},{\"id\":\"qul_src_bukhari|bukhari:446\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:446\",\"value\":{\"number\":446}},{\"id\":\"qul_src_bukhari|bukhari:447\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:447\",\"value\":{\"number\":447}},{\"id\":\"qul_src_bukhari|bukhari:448\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:448\",\"value\":{\"number\":448}},{\"id\":\"qul_src_bukhari|bukhari:449\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:449\",\"value\":{\"number\":449}},{\"id\":\"qul_src_bukhari|bukhari:45\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:45\",\"value\":{\"number\":45}},{\"id\":\"qul_src_bukhari|bukhari:450\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:450\",\"value\":{\"number\":450}},{\"id\":\"qul_src_bukhari|bukhari:451\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:451\",\"value\":{\"number\":451}},{\"id\":\"qul_src_bukhari|bukhari:452\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:452\",\"value\":{\"number\":452}},{\"id\":\"qul_src_bukhari|bukhari:453\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:453\",\"value\":{\"number\":453}},{\"id\":\"qul_src_bukhari|bukhari:454\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:454\",\"value\":{\"number\":454}},{\"id\":\"qul_src_bukhari|bukhari:455\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:455\",\"value\":{\"number\":455}},{\"id\":\"qul_src_bukhari|bukhari:456\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:456\",\"value\":{\"number\":456}},{\"id\":\"qul_src_bukhari|bukhari:457\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:457\",\"value\":{\"number\":457}},{\"id\":\"qul_src_bukhari|bukhari:458\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:458\",\"value\":{\"number\":458}},{\"id\":\"qul_src_bukhari|bukhari:459\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:459\",\"value\":{\"number\":459}},{\"id\":\"qul_src_bukhari|bukhari:46\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:46\",\"value\":{\"number\":46}},{\"id\":\"qul_src_bukhari|bukhari:460\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:460\",\"value\":{\"number\":460}},{\"id\":\"qul_src_bukhari|bukhari:461\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:461\",\"value\":{\"number\":461}},{\"id\":\"qul_src_bukhari|bukhari:462\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:462\",\"value\":{\"number\":462}},{\"id\":\"qul_src_bukhari|bukhari:463\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:463\",\"value\":{\"number\":463}},{\"id\":\"qul_src_bukhari|bukhari:464\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:464\",\"value\":{\"number\":464}},{\"id\":\"qul_src_bukhari|bukhari:465\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:465\",\"value\":{\"number\":465}},{\"id\":\"qul_src_bukhari|bukhari:466\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:466\",\"value\":{\"number\":466}},{\"id\":\"qul_src_bukhari|bukhari:467\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:467\",\"value\":{\"number\":467}},{\"id\":\"qul_src_bukhari|bukhari:468\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:468\",\"value\":{\"number\":468}},{\"id\":\"qul_src_bukhari|bukhari:469\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:469\",\"value\":{\"number\":469}},{\"id\":\"qul_src_bukhari|bukhari:47\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:47\",\"value\":{\"number\":47}},{\"id\":\"qul_src_bukhari|bukhari:470\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:470\",\"value\":{\"number\":470}},{\"id\":\"qul_src_bukhari|bukhari:471\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:471\",\"value\":{\"number\":471}},{\"id\":\"qul_src_bukhari|bukhari:472\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:472\",\"value\":{\"number\":472}},{\"id\":\"qul_src_bukhari|bukhari:473\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:473\",\"value\":{\"number\":473}},{\"id\":\"qul_src_bukhari|bukhari:474\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:474\",\"value\":{\"number\":474}},{\"id\":\"qul_src_bukhari|bukhari:475\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:475\",\"value\":{\"number\":475}},{\"id\":\"qul_src_bukhari|bukhari:476\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:476\",\"value\":{\"number\":476}},{\"id\":\"qul_src_bukhari|bukhari:477\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:477\",\"value\":{\"number\":477}},{\"id\":\"qul_src_bukhari|bukhari:478\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:478\",\"value\":{\"number\":478}},{\"id\":\"qul_src_bukhari|bukhari:479\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:479\",\"value\":{\"number\":479}},{\"id\":\"qul_src_bukhari|bukhari:48\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:48\",\"value\":{\"number\":48}},{\"id\":\"qul_src_bukhari|bukhari:480\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:480\",\"value\":{\"number\":480}},{\"id\":\"qul_src_bukhari|bukhari:481\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:481\",\"value\":{\"number\":481}},{\"id\":\"qul_src_bukhari|bukhari:482\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:482\",\"value\":{\"number\":482}},{\"id\":\"qul_src_bukhari|bukhari:483\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:483\",\"value\":{\"number\":483}},{\"id\":\"qul_src_bukhari|bukhari:484\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:484\",\"value\":{\"number\":484}},{\"id\":\"qul_src_bukhari|bukhari:485\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:485\",\"value\":{\"number\":485}},{\"id\":\"qul_src_bukhari|bukhari:486\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:486\",\"value\":{\"number\":486}},{\"id\":\"qul_src_bukhari|bukhari:487\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:487\",\"value\":{\"number\":487}},{\"id\":\"qul_src_bukhari|bukhari:488\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:488\",\"value\":{\"number\":488}},{\"id\":\"qul_src_bukhari|bukhari:489\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:489\",\"value\":{\"number\":489}},{\"id\":\"qul_src_bukhari|bukhari:49\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:49\",\"value\":{\"number\":49}},{\"id\":\"qul_src_bukhari|bukhari:490\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:490\",\"value\":{\"number\":490}},{\"id\":\"qul_src_bukhari|bukhari:491\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:491\",\"value\":{\"number\":491}},{\"id\":\"qul_src_bukhari|bukhari:492\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:492\",\"value\":{\"number\":492}},{\"id\":\"qul_src_bukhari|bukhari:493\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:493\",\"value\":{\"number\":493}},{\"id\":\"qul_src_bukhari|bukhari:494\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:494\",\"value\":{\"number\":494}},{\"id\":\"qul_src_bukhari|bukhari:495\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:495\",\"value\":{\"number\":495}},{\"id\":\"qul_src_bukhari|bukhari:496\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:496\",\"value\":{\"number\":496}},{\"id\":\"qul_src_bukhari|bukhari:497\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:497\",\"value\":{\"number\":497}},{\"id\":\"qul_src_bukhari|bukhari:498\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:498\",\"value\":{\"number\":498}},{\"id\":\"qul_src_bukhari|bukhari:499\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:499\",\"value\":{\"number\":499}},{\"id\":\"qul_src_bukhari|bukhari:5\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:5\",\"value\":{\"number\":5}},{\"id\":\"qul_src_bukhari|bukhari:50\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:50\",\"value\":{\"number\":50}},{\"id\":\"qul_src_bukhari|bukhari:500\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:500\",\"value\":{\"number\":500}},{\"id\":\"qul_src_bukhari|bukhari:501\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:501\",\"value\":{\"number\":501}},{\"id\":\"qul_src_bukhari|bukhari:51\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:51\",\"value\":{\"number\":51}},{\"id\":\"qul_src_bukhari|bukhari:52\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:52\",\"value\":{\"number\":52}},{\"id\":\"qul_src_bukhari|bukhari:53\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:53\",\"value\":{\"number\":53}},{\"id\":\"qul_src_bukhari|bukhari:54\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:54\",\"value\":{\"number\":54}},{\"id\":\"qul_src_bukhari|bukhari:55\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:55\",\"value\":{\"number\":55}},{\"id\":\"qul_src_bukhari|bukhari:56\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:56\",\"value\":{\"number\":56}},{\"id\":\"qul_src_bukhari|bukhari:57\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:57\",\"value\":{\"number\":57}},{\"id\":\"qul_src_bukhari|bukhari:58\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:58\",\"value\":{\"number\":58}},{\"id\":\"qul_src_bukhari|bukhari:59\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:59\",\"value\":{\"number\":59}},{\"id\":\"qul_src_bukhari|bukhari:6\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:6\",\"value\":{\"number\":6}},{\"id\":\"qul_src_bukhari|bukhari:60\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:60\",\"value\":{\"number\":60}},{\"id\":\"qul_src_bukhari|bukhari:61\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:61\",\"value\":{\"number\":61}},{\"id\":\"qul_src_bukhari|bukhari:62\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:62\",\"value\":{\"number\":62}},{\"id\":\"qul_src_bukhari|bukhari:63\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:63\",\"value\":{\"number\":63}},{\"id\":\"qul_src_bukhari|bukhari:64\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:64\",\"value\":{\"number\":64}},{\"id\":\"qul_src_bukhari|bukhari:65\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:65\",\"value\":{\"number\":65}},{\"id\":\"qul_src_bukhari|bukhari:66\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:66\",\"value\":{\"number\":66}},{\"id\":\"qul_src_bukhari|bukhari:67\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:67\",\"value\":{\"number\":67}},{\"id\":\"qul_src_bukhari|bukhari:68\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:68\",\"value\":{\"number\":68}},{\"id\":\"qul_src_bukhari|bukhari:69\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:69\",\"value\":{\"number\":69}},{\"id\":\"qul_src_bukhari|bukhari:7\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:7\",\"value\":{\"number\":7}},{\"id\":\"qul_src_bukhari|bukhari:70\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:70\",\"value\":{\"number\":70}},{\"id\":\"qul_src_bukhari|bukhari:71\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:71\",\"value\":{\"number\":71}},{\"id\":\"qul_src_bukhari|bukhari:72\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:72\",\"value\":{\"number\":72}},{\"id\":\"qul_src_bukhari|bukhari:73\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:73\",\"value\":{\"number\":73}},{\"id\":\"qul_src_bukhari|bukhari:74\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:74\",\"value\":{\"number\":74}},{\"id\":\"qul_src_bukhari|bukhari:75\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:75\",\"value\":{\"number\":75}},{\"id\":\"qul_src_bukhari|bukhari:76\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:76\",\"value\":{\"number\":76}},{\"id\":\"qul_src_bukhari|bukhari:77\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:77\",\"value\":{\"number\":77}},{\"id\":\"qul_src_bukhari|bukhari:78\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:78\",\"value\":{\"number\":78}},{\"id\":\"qul_src_bukhari|bukhari:79\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:79\",\"value\":{\"number\":79}},{\"id\":\"qul_src_bukhari|bukhari:8\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:8\",\"value\":{\"number\":8}},{\"id\":\"qul_src_bukhari|bukhari:80\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:80\",\"value\":{\"number\":80}},{\"id\":\"qul_src_bukhari|bukhari:81\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:81\",\"value\":{\"number\":81}},{\"id\":\"qul_src_bukhari|bukhari:82\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:82\",\"value\":{\"number\":82}},{\"id\":\"qul_src_bukhari|bukhari:83\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:83\",\"value\":{\"number\":83}},{\"id\":\"qul_src_bukhari|bukhari:84\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:84\",\"value\":{\"number\":84}},{\"id\":\"qul_src_bukhari|bukhari:85\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:85\",\"value\":{\"number\":85}},{\"id\":\"qul_src_bukhari|bukhari:86\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:86\",\"value\":{\"number\":86}},{\"id\":\"qul_src_bukhari|bukhari:87\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:87\",\"value\":{\"number\":87}},{\"id\":\"qul_src_bukhari|bukhari:88\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:88\",\"value\":{\"number\":88}},{\"id\":\"qul_src_bukhari|bukhari:89\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:89\",\"value\":{\"number\":89}},{\"id\":\"qul_src_bukhari|bukhari:9\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:9\",\"value\":{\"number\":9}},{\"id\":\"qul_src_bukhari|bukhari:90\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:90\",\"value\":{\"number\":90}},{\"id\":\"qul_src_bukhari|bukhari:91\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:91\",\"value\":{\"number\":91}},{\"id\":\"qul_src_bukhari|bukhari:92\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:92\",\"value\":{\"number\":92}},{\"id\":\"qul_src_bukhari|bukhari:93\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:93\",\"value\":{\"number\":93}},{\"id\":\"qul_src_bukhari|bukhari:94\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:94\",\"value\":{\"number\":94}},{\"id\":\"qul_src_bukhari|bukhari:95\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:95\",\"value\":{\"number\":95}},{\"id\":\"qul_src_bukhari|bukhari:96\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:96\",\"value\":{\"number\":96}},{\"id\":\"qul_src_bukhari|bukhari:97\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:97\",\"value\":{\"number\":97}},{\"id\":\"qul_src_bukhari|bukhari:98\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:98\",\"value\":{\"number\":98}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul_src_bukhari|bukhari:99\",\"resourceId\":\"qul_src_bukhari\",\"key\":\"bukhari:99\",\"value\":{\"number\":99}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulResources\",\"rows\":[{\"id\":\"qul_src_bukhari\",\"kind\":\"hadith-json\",\"name\":\"Ṣaḥīḥ al-Bukhārī — sunnah.com\",\"fileName\":\"bukhari.json\",\"byteSize\":100,\"entryCount\":501,\"format\":\"json\",\"importedAt\":1772000000000,\"collection\":\"bukhari\",\"numbering\":\"sunnah\",\"sourceUpdatedAt\":\"2026-06-17\",\"honorifics\":\"normalize\"}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulEntries\",\"rows\":[{\"id\":\"qul-d1|112:1\",\"resourceId\":\"qul-d1\",\"key\":\"112:1\",\"value\":{\"text\":\"تفسير تجريبي\"}},{\"id\":\"qul-d1|112:2\",\"resourceId\":\"qul-d1\",\"key\":\"112:2\",\"value\":{\"text\":\"تفسير آخر\"}}]}",
+              "{\"kind\":\"rows\",\"store\":\"qulResources\",\"rows\":[{\"id\":\"qul-d1\",\"kind\":\"tafsir\",\"name\":\"Synthetic tafsir\",\"fileName\":\"synthetic.json\",\"byteSize\":100,\"entryCount\":2,\"format\":\"json\",\"importedAt\":1772000000000}]}",
+              "{\"kind\":\"rows\",\"store\":\"glossary\",\"rows\":[{\"id\":\"gloss-1\",\"arabic\":\"الإخلاص\",\"english\":\"sincerity\",\"note\":\"synthetic\",\"addedAt\":1772000000001},{\"id\":\"gloss-2\",\"arabic\":\"النية\",\"english\":\"intention\",\"note\":null,\"addedAt\":1772000000002}]}",
+              "{\"kind\":\"rows\",\"store\":\"profiles\",\"rows\":[{\"id\":\"profile-d\",\"name\":\"Synthetic profile\",\"systemPrompt\":\"Translate.\",\"providerId\":\"gemini\",\"model\":\"synthetic-model\"}]}",
+              "{\"kind\":\"end\",\"counts\":{\"qulResources\":4,\"qulEntries\":508,\"glossary\":2,\"profiles\":1}}",
+              ""
+            ]
+          }
+        },
+        "progress": [
+          "writing 0 Reading what to pack…",
+          "writing 4 Packing Jāmiʿ at-Tirmidhī — sunnah.com — 4 records…",
+          "writing 5 Packing Jāmiʿ at-Tirmidhī — sunnah.com — 5 records…",
+          "writing 6 Packing Matching ayah — 6 records…",
+          "writing 7 Packing Matching ayah — 7 records…",
+          "writing 257 Packing Ṣaḥīḥ al-Bukhārī — sunnah.com — 257 records…",
+          "writing 507 Packing Ṣaḥīḥ al-Bukhārī — sunnah.com — 507 records…",
+          "writing 508 Packing Ṣaḥīḥ al-Bukhārī — sunnah.com — 508 records…",
+          "writing 509 Packing Ṣaḥīḥ al-Bukhārī — sunnah.com — 509 records…",
+          "writing 511 Packing Synthetic tafsir — 511 records…",
+          "writing 512 Packing Synthetic tafsir — 512 records…",
+          "writing 514 Packing the glossary — 514 records…",
+          "writing 515 Packing the profiles — 515 records…",
+          "done 515 Ready to send."
+        ],
+        "rows": {
+          "biographyEntries": [
+            {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
+          ],
+          "blocks": [
+            {"id":"shamela-990001:p1:0","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":0,"type":"body","text":"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.","normalized":"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"shamela-990001:p1:1","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":1,"type":"body","text":"الطهارة شرط الصلاة في هذا المثال.","normalized":"الطهاره شرط الصلاه في هذا المثال.","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"shamela-990001:p2:2","bookId":"shamela-990001","pageId":"shamela-990001:p2","order":2,"type":"body","text":"باب آخر من النص التجريبي.","normalized":"باب اخر من النص التجريبي.","contentHash":"hash-2","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+          ],
+          "bookPlacements": [
+            {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+            {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+            {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+          ],
+          "books": [
+            {"id":"shamela-990001","shamelaId":990001,"title":"كتاب المثال","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"},
+            {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+          ],
+          "cards": [
+            {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+            {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+          ],
+          "crawlStates": [
+            {"bookId":"shamela-990001","status":"complete","nextPage":3,"failedPages":[],"updatedAt":1772000000000}
+          ],
+          "dictionaryEntries": [
+            {"id":"dict-b1","bookId":"shamela-990002","root":"كتب","rootDisplay":"كتب","pageIndex":1,"volume":1,"printPage":11}
+          ],
+          "entities": [
+            {"id":"ent-a1","bookId":"shamela-990001","kind":"quran","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"reference":"112:1","confidence":1}
+          ],
+          "explanationCards": [
+            {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+          ],
+          "glossary": [
+            {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+            {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
+          "hadiths": [
+            {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+          ],
+          "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+          "marks": [
+            {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "narratorProfiles": [
+            {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
+            {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
+          ],
+          "pages": [
+            {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+            {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":1,"printPage":12,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
+            {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
+          ],
+          "positions": [
+            {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+            {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+          ],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
+          "qulCompilations": [
+            {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+          ],
+          "qulEntries": {
+            "count": 511,
+            "first": {"id":"qul-d1-b|112:1","resourceId":"qul-d1-b","key":"112:1","value":{"text":"تفسير لم يختر"}},
+            "last": {
+              "id": "qul_src_tirmidhi|tirmidhi:2",
+              "resourceId": "qul_src_tirmidhi",
+              "key": "tirmidhi:2",
+              "value": {"t":"hadith-json","number":2,"arabic":"حديث تجريبي 2","text":"report 2"}
+            },
+            "sha256": "de53c0078c04c75d85e77c7aca44b13c23472ec845a6d77a4a535e8a3659b5df"
+          },
+          "qulResources": [
+            {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000},
+            {"id":"qul-d1-b","kind":"tafsir","name":"Synthetic tafsir B","fileName":"b.json","byteSize":10,"entryCount":1,"format":"json","importedAt":1772000000000},
+            {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","fileName":"matching-ayah.json","byteSize":10,"entryCount":1,"format":"json","importedAt":1772000000000,"seed":{"slug":"matching-ayah","version":1}},
+            {"id":"qul-seed-surah-info-en","kind":"surah-info","name":"Surah info","fileName":"surah-info-en.json","byteSize":10,"entryCount":1,"format":"json","importedAt":1772000000000,"seed":{"slug":"surah-info-en","version":1}},
+            {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","fileName":"bukhari.json","byteSize":100,"entryCount":501,"format":"json","importedAt":1772000000000,"collection":"bukhari","numbering":"sunnah","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"},
+            {"id":"qul_src_malik","kind":"hadith-json","name":"Muwaṭṭaʾ Mālik — hadith-json","fileName":"malik.json","byteSize":100,"entryCount":1,"format":"json","importedAt":1772000000000,"collection":"malik","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"},
+            {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","fileName":"tirmidhi.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000,"collection":"tirmidhi","numbering":"sunnah","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"}
+          ],
+          "quranVerses": [
+            {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+          ],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [
+            {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+          ],
+          "tocNodes": [
+            {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
+            {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الباب الثاني","pageIndex":2,"order":1,"depth":0},
+            {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0}
+          ],
+          "wordGlosses": [
+            {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+          ]
+        },
+        "localStorage": [
+          ["other-app.note","not this app"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-not-a-real-key"],
+          ["shamela-reader.gemini-api-key","AIza-d-check-not-a-real-key"],
+          ["shamela-reader.onboarded","1"],
+          ["shamela-reader.sunnah-api-key","sunnah-d-check-not-a-real-key"]
+        ]
+      },
+      "pack-import-fresh": {
+        "schema": {"version":14,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "inspectStarterPack",
+            {
+              "value": {
+                "packVersion": 1,
+                "schemaVersion": 14,
+                "appVersion": "d-check",
+                "exportedAt": 1772357400000,
+                "resources": [
+                  {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","collection":"tirmidhi","entryCount":2,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":5,"action":"add"},
+                  {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","entryCount":1,"licenceNote":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","rows":2,"action":"add"},
+                  {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","collection":"bukhari","entryCount":501,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":502,"action":"add"},
+                  {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","entryCount":2,"licenceNote":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","rows":3,"action":"add"}
+                ],
+                "glossary": {"inFile":2,"added":2,"updated":0,"skipped":0},
+                "profiles": {"replaced":[],"added":[{"id":"profile-d","name":"Synthetic profile"}]},
+                "counts": {"qulResources":4,"qulEntries":508,"glossary":2,"profiles":1},
+                "totalRows": 515,
+                "fileBytes": "the file’s size",
+                "uncompressedBytes": 59561,
+                "room": null
+              }
+            }
+          ],
+          [
+            "importStarterPack",
+            {
+              "value": {
+                "packVersion": 1,
+                "schemaVersion": 14,
+                "appVersion": "d-check",
+                "exportedAt": 1772357400000,
+                "resources": [
+                  {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","collection":"tirmidhi","entryCount":2,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":5,"action":"add"},
+                  {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","entryCount":1,"licenceNote":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","rows":2,"action":"add"},
+                  {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","collection":"bukhari","entryCount":501,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":502,"action":"add"},
+                  {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","entryCount":2,"licenceNote":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","rows":3,"action":"add"}
+                ],
+                "glossary": {"inFile":2,"added":2,"updated":0,"skipped":0},
+                "profiles": {"replaced":[],"added":[{"id":"profile-d","name":"Synthetic profile"}]},
+                "counts": {"qulResources":4,"qulEntries":508,"glossary":2,"profiles":1},
+                "totalRows": 515,
+                "fileBytes": "the file’s size",
+                "uncompressedBytes": 59561,
+                "room": null
+              }
+            }
+          ],
+          [
+            "importStarterPack again",
+            {
+              "value": {
+                "packVersion": 1,
+                "schemaVersion": 14,
+                "appVersion": "d-check",
+                "exportedAt": 1772357400000,
+                "resources": [
+                  {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","collection":"tirmidhi","entryCount":2,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":5,"action":"keep","keeps":{"id":"qul_src_tirmidhi","name":"Jāmiʿ at-Tirmidhī — sunnah.com","by":"collection"}},
+                  {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","entryCount":1,"licenceNote":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","rows":2,"action":"keep","keeps":{"id":"qul-seed-matching-ayah","name":"Matching ayah","by":"seed"}},
+                  {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","collection":"bukhari","entryCount":501,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":502,"action":"keep","keeps":{"id":"qul_src_bukhari","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","by":"collection"}},
+                  {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","entryCount":2,"licenceNote":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","rows":3,"action":"keep","keeps":{"id":"qul-d1","name":"Synthetic tafsir","by":"id"}}
+                ],
+                "glossary": {"inFile":2,"added":0,"updated":2,"skipped":0},
+                "profiles": {
+                  "replaced": [{"id":"profile-d","name":"Synthetic profile","packName":"Synthetic profile"}],
+                  "added": []
+                },
+                "counts": {"qulResources":4,"qulEntries":508,"glossary":2,"profiles":1},
+                "totalRows": 515,
+                "fileBytes": "the file’s size",
+                "uncompressedBytes": 59561,
+                "room": null
+              }
+            }
+          ]
+        ],
+        "inspectWroteNothing": true,
+        "otherStoresUntouched": true,
+        "localStorageUntouched": true,
+        "glossaryOneEntryPerTerm": true,
+        "progress": [
+          "checking 4 Checking the starter pack — 4 records read…",
+          "checking 5 Checking the starter pack — 5 records read…",
+          "checking 6 Checking the starter pack — 6 records read…",
+          "checking 7 Checking the starter pack — 7 records read…",
+          "checking 257 Checking the starter pack — 257 records read…",
+          "checking 507 Checking the starter pack — 507 records read…",
+          "checking 508 Checking the starter pack — 508 records read…",
+          "checking 509 Checking the starter pack — 509 records read…",
+          "checking 511 Checking the starter pack — 511 records read…",
+          "checking 512 Checking the starter pack — 512 records read…",
+          "checking 514 Checking the starter pack — 514 records read…",
+          "checking 515 Checking the starter pack — 515 records read…",
+          "importing 4 Adding Jāmiʿ at-Tirmidhī — sunnah.com — 4 records…",
+          "importing 6 Adding Matching ayah — 6 records…",
+          "importing 257 Adding Ṣaḥīḥ al-Bukhārī — sunnah.com — 257 records…",
+          "importing 507 Adding Ṣaḥīḥ al-Bukhārī — sunnah.com — 507 records…",
+          "importing 508 Adding Ṣaḥīḥ al-Bukhārī — sunnah.com — 508 records…",
+          "importing 511 Adding Synthetic tafsir — 511 records…",
+          "importing 512 Merging the glossary…",
+          "done 515 Done."
+        ],
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [],
+          "books": [],
+          "cards": [],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [],
+          "glossary": [
+            {"id":"gloss_mm7ju280001qbw","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772357400000},
+            {"id":"gloss_mm7ju2800021b2z","arabic":"النية","english":"intention","note":null,"addedAt":1772357400000}
+          ],
+          "hadithConfirmations": [],
+          "hadiths": [],
+          "libraryFolders": [],
+          "marks": [],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [],
+          "qulCompilations": [],
+          "qulEntries": {
+            "count": 508,
+            "first": {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+            "last": {
+              "id": "qul_src_tirmidhi|tirmidhi:2",
+              "resourceId": "qul_src_tirmidhi",
+              "key": "tirmidhi:2",
+              "value": {"t":"hadith-json","number":2,"arabic":"حديث تجريبي 2","text":"report 2"}
+            },
+            "sha256": "8218e3751e582b6f3eafbdbc566240a9e47b692a9531d966372ad17cd4780aea"
+          },
+          "qulResources": [
+            {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000},
+            {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","fileName":"matching-ayah.json","byteSize":10,"entryCount":1,"format":"json","importedAt":1772000000000,"seed":{"slug":"matching-ayah","version":1}},
+            {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","fileName":"bukhari.json","byteSize":100,"entryCount":501,"format":"json","importedAt":1772000000000,"collection":"bukhari","numbering":"sunnah","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"},
+            {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","fileName":"tirmidhi.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000,"collection":"tirmidhi","numbering":"sunnah","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"}
+          ],
+          "quranVerses": [],
+          "settings": [],
+          "shareRecords": [],
+          "sharhCards": [],
+          "tocNodes": [],
+          "wordGlosses": []
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      },
+      "pack-import-merge": {
+        "schema": {"version":14,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "inspectStarterPack",
+            {
+              "value": {
+                "packVersion": 1,
+                "schemaVersion": 14,
+                "appVersion": "d-check",
+                "exportedAt": 1772357400000,
+                "resources": [
+                  {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","collection":"tirmidhi","entryCount":2,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":5,"action":"keep","keeps":{"id":"qul_target_tirmidhi","name":"Jāmiʿ at-Tirmidhī — the tester’s own","by":"collection"}},
+                  {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","entryCount":1,"licenceNote":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","rows":2,"action":"keep","keeps":{"id":"qul-seed-matching-ayah","name":"Matching ayah (seeded here)","by":"seed"}},
+                  {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","collection":"bukhari","entryCount":501,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":502,"action":"add"},
+                  {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","entryCount":2,"licenceNote":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","rows":3,"action":"add"}
+                ],
+                "glossary": {"inFile":2,"added":1,"updated":1,"skipped":0},
+                "profiles": {
+                  "replaced": [{"id":"profile-d","name":"The tester’s own edit","packName":"Synthetic profile"}],
+                  "added": []
+                },
+                "counts": {"qulResources":4,"qulEntries":508,"glossary":2,"profiles":1},
+                "totalRows": 515,
+                "fileBytes": "the file’s size",
+                "uncompressedBytes": 59561,
+                "room": null
+              }
+            }
+          ],
+          [
+            "importStarterPack",
+            {
+              "value": {
+                "packVersion": 1,
+                "schemaVersion": 14,
+                "appVersion": "d-check",
+                "exportedAt": 1772357400000,
+                "resources": [
+                  {"id":"qul_src_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — sunnah.com","collection":"tirmidhi","entryCount":2,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":5,"action":"keep","keeps":{"id":"qul_target_tirmidhi","name":"Jāmiʿ at-Tirmidhī — the tester’s own","by":"collection"}},
+                  {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah","entryCount":1,"licenceNote":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","rows":2,"action":"keep","keeps":{"id":"qul-seed-matching-ayah","name":"Matching ayah (seeded here)","by":"seed"}},
+                  {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","collection":"bukhari","entryCount":501,"licenceNote":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","rows":502,"action":"add"},
+                  {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","entryCount":2,"licenceNote":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","rows":3,"action":"add"}
+                ],
+                "glossary": {"inFile":2,"added":1,"updated":1,"skipped":0},
+                "profiles": {
+                  "replaced": [{"id":"profile-d","name":"The tester’s own edit","packName":"Synthetic profile"}],
+                  "added": []
+                },
+                "counts": {"qulResources":4,"qulEntries":508,"glossary":2,"profiles":1},
+                "totalRows": 515,
+                "fileBytes": "the file’s size",
+                "uncompressedBytes": 59561,
+                "room": null
+              }
+            }
+          ]
+        ],
+        "inspectWroteNothing": true,
+        "otherStoresUntouched": true,
+        "localStorageUntouched": true,
+        "glossaryOneEntryPerTerm": true,
+        "ownCopiesKept": true,
+        "packCopyOfKeptCollectionAbsent": true,
+        "interruptedRowsGone": true,
+        "progress": [
+          "checking 4 Checking the starter pack — 4 records read…",
+          "checking 5 Checking the starter pack — 5 records read…",
+          "checking 6 Checking the starter pack — 6 records read…",
+          "checking 7 Checking the starter pack — 7 records read…",
+          "checking 257 Checking the starter pack — 257 records read…",
+          "checking 507 Checking the starter pack — 507 records read…",
+          "checking 508 Checking the starter pack — 508 records read…",
+          "checking 509 Checking the starter pack — 509 records read…",
+          "checking 511 Checking the starter pack — 511 records read…",
+          "checking 512 Checking the starter pack — 512 records read…",
+          "checking 514 Checking the starter pack — 514 records read…",
+          "checking 515 Checking the starter pack — 515 records read…",
+          "importing 4 Skipping Jāmiʿ at-Tirmidhī — sunnah.com: this tablet has its own…",
+          "importing 6 Skipping Matching ayah: this tablet has its own…",
+          "importing 257 Adding Ṣaḥīḥ al-Bukhārī — sunnah.com — 257 records…",
+          "importing 507 Adding Ṣaḥīḥ al-Bukhārī — sunnah.com — 507 records…",
+          "importing 508 Adding Ṣaḥīḥ al-Bukhārī — sunnah.com — 508 records…",
+          "importing 511 Adding Synthetic tafsir — 511 records…",
+          "importing 512 Merging the glossary…",
+          "done 515 Done."
+        ],
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [
+            {"id":"shamela-990001:p1:0","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":0,"type":"body","text":"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.","normalized":"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"shamela-990001:p1:1","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":1,"type":"body","text":"الطهارة شرط الصلاة في هذا المثال.","normalized":"الطهاره شرط الصلاه في هذا المثال.","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"shamela-990001:p2:2","bookId":"shamela-990001","pageId":"shamela-990001:p2","order":2,"type":"body","text":"باب آخر من النص التجريبي.","normalized":"باب اخر من النص التجريبي.","contentHash":"hash-2","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+            {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+          ],
+          "bookPlacements": [],
+          "books": [
+            {"id":"shamela-990001","shamelaId":990001,"title":"كتاب المثال","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"},
+            {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+          ],
+          "cards": [
+            {"id":"card-target","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-target","status":"complete"}
+          ],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [],
+          "glossary": [
+            {"id":"gloss-target","arabic":"كلمة","english":"word","note":null,"addedAt":1772000000000},
+            {"id":"gloss-target-ikhlas","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000005},
+            {"id":"gloss_mm7ju280001qbw","arabic":"النية","english":"intention","note":null,"addedAt":1772357400000}
+          ],
+          "hadithConfirmations": [],
+          "hadiths": [],
+          "libraryFolders": [],
+          "marks": [
+            {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
+          "qulCompilations": [],
+          "qulEntries": {
+            "count": 505,
+            "first": {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+            "last": {
+              "id": "qul_target_tirmidhi|tirmidhi:1",
+              "resourceId": "qul_target_tirmidhi",
+              "key": "tirmidhi:1",
+              "value": {"t":"hadith-json","number":1,"arabic":"نص الجهاز 1","text":"report 1"}
+            },
+            "sha256": "6f7e5beeb47cfd07e52a11fc5e3e91886f29b0916f987ca8f8036ab82f7d2423"
+          },
+          "qulResources": [
+            {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000},
+            {"id":"qul-seed-matching-ayah","kind":"ayah-matching","name":"Matching ayah (seeded here)","fileName":"matching-ayah.json","byteSize":10,"entryCount":1,"format":"json","importedAt":1772000000009,"seed":{"slug":"matching-ayah","version":1}},
+            {"id":"qul_src_bukhari","kind":"hadith-json","name":"Ṣaḥīḥ al-Bukhārī — sunnah.com","fileName":"bukhari.json","byteSize":100,"entryCount":501,"format":"json","importedAt":1772000000000,"collection":"bukhari","numbering":"sunnah","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"},
+            {"id":"qul_target_tirmidhi","kind":"hadith-json","name":"Jāmiʿ at-Tirmidhī — the tester’s own","fileName":"tirmidhi.json","byteSize":100,"entryCount":1,"format":"json","importedAt":1772000000009,"collection":"tirmidhi","numbering":"sunnah","sourceUpdatedAt":"2026-06-17","honorifics":"normalize"}
+          ],
+          "quranVerses": [],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [],
+          "tocNodes": [],
+          "wordGlosses": []
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      },
+      "pack-refusals": {
+        "schema": {"version":14,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "inspectStarterPack, a newer pack version",
+            {
+              "rejected": "Error: That starter pack was written by a newer version of the app (pack version 2; this app reads up to 1). Update this app and open it again."
+            }
+          ],
+          [
+            "importStarterPack, a newer pack version",
+            {
+              "rejected": "Error: That starter pack was written by a newer version of the app (pack version 2; this app reads up to 1). Update this app and open it again."
+            }
+          ],
+          [
+            "inspectStarterPack, a local line",
+            {
+              "rejected": "Error: That file carries settings or keys from the tablet that made it. A starter pack never does, so it is refused."
+            }
+          ],
+          [
+            "importStarterPack, a local line",
+            {
+              "rejected": "Error: That file carries settings or keys from the tablet that made it. A starter pack never does, so it is refused."
+            }
+          ],
+          [
+            "inspectStarterPack, a cards rows line",
+            {
+              "rejected": "Error: That file holds \"cards\", which a starter pack never carries, so it is refused."
+            }
+          ],
+          [
+            "importStarterPack, a cards rows line",
+            {
+              "rejected": "Error: That file holds \"cards\", which a starter pack never carries, so it is refused."
+            }
+          ],
+          [
+            "inspectStarterPack, a header that names cards",
+            {
+              "rejected": "Error: That file holds \"cards\", which a starter pack never carries, so it is refused."
+            }
+          ],
+          [
+            "importStarterPack, a header that names cards",
+            {
+              "rejected": "Error: That file holds \"cards\", which a starter pack never carries, so it is refused."
+            }
+          ],
+          [
+            "inspectStarterPack, a whole-tablet file",
+            {
+              "rejected": "Error: That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Move to another tablet, and it replaces everything on this tablet."
+            }
+          ],
+          [
+            "importStarterPack, a whole-tablet file",
+            {
+              "rejected": "Error: That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Move to another tablet, and it replaces everything on this tablet."
+            }
+          ],
+          [
+            "inspectStarterPack, a work backup",
+            {
+              "rejected": "Error: That is a work backup, not a starter pack. It goes under Settings → Work backup."
+            }
+          ],
+          [
+            "importStarterPack, a work backup",
+            {
+              "rejected": "Error: That is a work backup, not a starter pack. It goes under Settings → Work backup."
+            }
+          ],
+          [
+            "inspectStarterPack, a single book file",
+            {
+              "rejected": "Error: That is a single book file, not a starter pack. It goes under Settings → Library transfer."
+            }
+          ],
+          [
+            "importStarterPack, a single book file",
+            {
+              "rejected": "Error: That is a single book file, not a starter pack. It goes under Settings → Library transfer."
+            }
+          ],
+          [
+            "inspectStarterPack, a file cut short (gzip)",
+            {
+              "rejected": "Error: The starter pack is incomplete: it was probably cut short while being sent. Ask for it again."
+            }
+          ],
+          [
+            "importStarterPack, a file cut short (gzip)",
+            {
+              "rejected": "Error: The starter pack is incomplete: it was probably cut short while being sent. Ask for it again."
+            }
+          ],
+          [
+            "inspectStarterPack, no end marker",
+            {
+              "rejected": "Error: The starter pack is incomplete: it was probably cut short while being sent. Ask for it again."
+            }
+          ],
+          [
+            "importStarterPack, no end marker",
+            {
+              "rejected": "Error: The starter pack is incomplete: it was probably cut short while being sent. Ask for it again."
+            }
+          ],
+          [
+            "inspectStarterPack, counts that disagree with the end marker",
+            {
+              "rejected": "Error: The starter pack is damaged: it holds 2 glossary records and its end marker says 3. Ask for it again."
+            }
+          ],
+          [
+            "importStarterPack, counts that disagree with the end marker",
+            {
+              "rejected": "Error: The starter pack is damaged: it holds 2 glossary records and its end marker says 3. Ask for it again."
+            }
+          ],
+          [
+            "inspectStarterPack, a line after the end marker",
+            {"rejected":"Error: The starter pack continues past its end marker, so it is refused."}
+          ],
+          [
+            "importStarterPack, a line after the end marker",
+            {"rejected":"Error: The starter pack continues past its end marker, so it is refused."}
+          ],
+          [
+            "inspectStarterPack, rows of a resource the header does not list",
+            {
+              "rejected": "Error: The starter pack is damaged: it holds rows of a resource its header does not list."
+            }
+          ],
+          [
+            "importStarterPack, rows of a resource the header does not list",
+            {
+              "rejected": "Error: The starter pack is damaged: it holds rows of a resource its header does not list."
+            }
+          ]
+        ],
+        "untouched": {
+          "after inspect, a newer pack version": true,
+          "after import, a newer pack version": true,
+          "after inspect, a local line": true,
+          "after import, a local line": true,
+          "after inspect, a cards rows line": true,
+          "after import, a cards rows line": true,
+          "after inspect, a header that names cards": true,
+          "after import, a header that names cards": true,
+          "after inspect, a whole-tablet file": true,
+          "after import, a whole-tablet file": true,
+          "after inspect, a work backup": true,
+          "after import, a work backup": true,
+          "after inspect, a single book file": true,
+          "after import, a single book file": true,
+          "after inspect, a file cut short (gzip)": true,
+          "after import, a file cut short (gzip)": true,
+          "after inspect, no end marker": true,
+          "after import, no end marker": true,
+          "after inspect, counts that disagree with the end marker": true,
+          "after import, counts that disagree with the end marker": true,
+          "after inspect, a line after the end marker": true,
+          "after import, a line after the end marker": true,
+          "after inspect, rows of a resource the header does not list": true,
+          "after import, rows of a resource the header does not list": true
+        },
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [],
+          "books": [
+            {"id":"shamela-990009","shamelaId":990009,"title":"كتاب على الجهاز الآخر","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+          ],
+          "cards": [],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [],
+          "glossary": [{"id":"gloss-target","arabic":"كلمة","english":"word","note":null,"addedAt":1772000000000}],
+          "hadithConfirmations": [],
+          "hadiths": [],
+          "libraryFolders": [],
+          "marks": [],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [],
+          "profiles": [],
+          "quickTranslations": [],
+          "qulCompilations": [],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [],
+          "settings": [],
+          "shareRecords": [],
+          "sharhCards": [],
+          "tocNodes": [],
+          "wordGlosses": []
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      }
+    },
     "share-adapter": {
       "schema": {"version":14,"stores":"as today"},
       "steps": [

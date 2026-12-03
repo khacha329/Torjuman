@@ -39,7 +39,8 @@
 //      .verify/storage/ and served from /__dcheck/ on the same origin, so the
 //      per-book import's verse detection fetches quran/uthmani.json from
 //      dist/. It imports the real IdbStorageAdapter, library/transfer,
-//      library/deviceTransfer and share/ShareStorageAdapter, and returns each
+//      library/deviceTransfer, library/starterPack (since step 2b of
+//      docs/plans/tester-bundle.md) and share/ShareStorageAdapter, and returns each
 //      call's value or error; this script then dumps the schema and every
 //      store's rows with raw IndexedDB helpers it injects into the page, so no
 //      dump goes through the code being checked.
@@ -58,9 +59,11 @@
 //   - results: each call in order, its JSON value, or `rejected` with the
 //     error's name and message, or `threw` when it threw synchronously;
 //   - files: the work backup's SHA-256 and length (its content is the
-//     exportWork value beside it); the per-book and whole-tablet files
-//     DECOMPRESSED — line by line, with SHA-256 and length — since the gzip
-//     bytes are the browser's, not this code's.
+//     exportWork value beside it); the per-book, whole-tablet and starter-pack
+//     files DECOMPRESSED — line by line, with SHA-256 and length — since the
+//     gzip bytes are the browser's, not this code's (for the same reason a
+//     starter pack's summary records its `fileBytes` only as equal to the
+//     file's size).
 //
 // Asserted on every run, --write included (a failure is never recorded):
 //   - the three fake API keys (harness FAKE_KEYS) are in no work backup, no
@@ -71,6 +74,14 @@
 //     translations (version 14) equal to the rows it was made from, and one
 //     without the field restores none;
 //   - every refused whole-tablet file left rows and localStorage untouched;
+//   - the starter pack (Design 2.7 of docs/plans/tester-bundle.md) holds no
+//     fake key, no `local` line, no row of a store but its four, no QUL row
+//     of a resource not ticked, and no share key; its imports, fresh and over
+//     an install with its own data, left every other store and localStorage
+//     as they were, kept the install's own collection and seeded resource,
+//     removed an interrupted import's rows, and left one glossary entry per
+//     term; every refused pack was refused by both passes and left rows and
+//     localStorage untouched;
 //   - the share adapter's ignored writes left the visitor's database untouched;
 //   - the code's BOOK_STORES is EXPECTED_BOOK_STORES below, name for name and
 //     in order;
@@ -411,6 +422,22 @@ const HARNESS_SCENARIOS = [
       { name: 'refusals', run: 'device-refusals', input: (out) => ({ text: out.export.result.files['without-keys'].text }) },
     ],
   },
+  // Design 2.7 of docs/plans/tester-bundle.md. The plan's four scenarios are
+  // four phases of one, as the whole-tablet transfer's are: a phase's file
+  // reaches the next only within a scenario.
+  {
+    id: 'starter-pack',
+    phases: [
+      { name: 'pack-export', run: 'pack-export' },
+      { name: 'pack-import-fresh', run: 'pack-import', input: (out) => ({ base64: out['pack-export'].result.files.pack.base64, mode: 'fresh' }) },
+      { name: 'pack-import-merge', run: 'pack-import', input: (out) => ({ base64: out['pack-export'].result.files.pack.base64, mode: 'merge' }) },
+      {
+        name: 'pack-refusals',
+        run: 'pack-refusals',
+        input: (out) => ({ text: out['pack-export'].result.files.pack.text, base64: out['pack-export'].result.files.pack.base64 }),
+      },
+    ],
+  },
   { id: 'share-adapter', phases: [{ run: 'share' }] },
   // Plan step 5 of docs/plans/sunnah-dump-import.md: confirmations carried
   // across a re-import, then through a work backup.
@@ -602,7 +629,7 @@ const EXPECTED_BOOK_STORES = [
 let bookStoresChecked = false;
 
 /** The scenarios whose outputs the per-run assertions below read by id. */
-const KEYED_ASSERTIONS = ['work-backup', 'book-transfer', 'device-transfer', 'share-adapter'];
+const KEYED_ASSERTIONS = ['work-backup', 'book-transfer', 'device-transfer', 'starter-pack', 'share-adapter'];
 const keyedRan = new Set();
 function assert(label, ok) {
   if (!ok) failures.push(label);
@@ -736,6 +763,32 @@ try {
         JSON.stringify(actual) === JSON.stringify(EXPECTED_BOOK_STORES),
       );
       bookStoresChecked = true;
+    }
+    if (scenario.id === 'starter-pack') {
+      const text = outputs['pack-export'].result.files.pack.text;
+      checkKeys('starter pack', text, keys, false);
+      const lines = text.split('\n').filter((line) => line !== '').map((line) => JSON.parse(line));
+      const ticked = new Set(lines[0].resources.map((resource) => resource.id));
+      assert('starter pack: the header lists exactly the ticked resources', JSON.stringify([...ticked].sort()) === JSON.stringify(['qul-d1', 'qul-seed-matching-ayah', 'qul_src_bukhari', 'qul_src_tirmidhi']));
+      assert('starter pack: no local line', !lines.some((line) => line.kind === 'local'));
+      assert('starter pack: no rows of a store but the four', lines.every((line) => line.kind !== 'rows' || ['qulResources', 'qulEntries', 'glossary', 'profiles'].includes(line.store)));
+      assert('starter pack: no QUL row of a resource not ticked', lines.every((line) => line.kind !== 'rows' || !line.store.startsWith('qul') || line.rows.every((row) => ticked.has(row.resourceId ?? row.id))));
+      assert('starter pack: no share key', !text.includes('share-key-'));
+      for (const phase of ['pack-import-fresh', 'pack-import-merge']) {
+        const extra = outputs[phase].result;
+        for (const field of ['inspectWroteNothing', 'otherStoresUntouched', 'localStorageUntouched', 'glossaryOneEntryPerTerm']) {
+          assert(`${phase}: ${field}`, extra[field] === true);
+        }
+      }
+      for (const field of ['ownCopiesKept', 'packCopyOfKeptCollectionAbsent', 'interruptedRowsGone']) {
+        assert(`pack-import-merge: ${field}`, outputs['pack-import-merge'].result[field] === true);
+      }
+      const refusals = Object.entries(outputs['pack-refusals'].result.untouched);
+      assert('pack-refusals: every variant ran', refusals.length === 24);
+      for (const [label, untouched] of refusals) assert(`pack-refusals: rows and localStorage untouched ${label}`, untouched === true);
+      for (const [label, outcome] of outputs['pack-refusals'].result.steps) {
+        if (label.includes('StarterPack')) assert(`pack-refusals: ${label} refused`, 'rejected' in outcome);
+      }
     }
     if (scenario.id === 'share-adapter') {
       assert('share adapter: ignored writes left the database untouched', outputs.share.result.ignoredLeftDatabaseUnchanged === true);
