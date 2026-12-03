@@ -169,7 +169,7 @@ are all class-coloured.
 `dist/assets/*` (main chunk ±2 KB unless explained); **L** `npm run layers`
 (and `-- --check`): no directory edge the plan does not name, all eleven
 rules; **S** `npm run verify:selection`; **R** `npm run verify:reader`
-(28 scroll checks + 27 control scenarios = 55 when RESTRUCTURE §5 was written; 116 at 9249be5, 28 scroll + 88 controls, measured in step 1; and the performance report);
+(28 scroll checks and the control scenarios, and the performance report; RESTRUCTURE §5 counted 55, and step 1 measured 116 at 9249be5: 28 scroll + 88 controls);
 **U** `npm run verify:markup`: normalized DOM and screenshots of 193 captures
 at 960×600 and 600×960 touch, in a build without and a build with a proxy,
 against `docs/refactor/phase2/markup.sha256` (322 lines: 195 `.html`, 125

@@ -94,9 +94,11 @@ export function ThemeSync(): null {
 
   // A layout effect, so a stale mirror (cleared storage, a restore from a
   // tablet on an older build) is corrected before the first screen is
-  // painted, not one frame after it. ThemeSync is App's first child, so this
-  // runs before the screens' own layout effects; colour moves nothing they
-  // measure, so the order is for the painted frame only.
+  // painted, not one frame after it ("Opening library…", painted earlier,
+  // stands under the pre-paint script's attribute). ThemeSync is
+  // AppProvider's first child, so this runs before the screens' own layout
+  // effects; colour moves nothing they measure, so the order is for the
+  // painted frame only.
   useLayoutEffect(() => {
     applyTheme(resolveTheme(choice, systemDark, onShareRoute));
   }, [choice, systemDark, onShareRoute]);
