@@ -22,6 +22,12 @@
 // sourceText that readSelection produced. No API key is spent and no test hook
 // exists in the app.
 //
+// A second synthetic book then checks what a paragraph renders against what is
+// stored ("rendered text", below): every annotation layer, turath's honorific
+// ligatures and a run of spaces in one place, the text content of every
+// paragraph against Block.text, and a dozen selections over the seams between
+// them read back through the same Translate.
+//
 // Runs every case on a desktop profile and on touch-tablet profiles in
 // landscape and portrait (hasTouch + isMobile).
 // Against a running build:  VERIFY_URL=http://localhost:4173/ node scripts/verify-selection.mjs
@@ -282,6 +288,424 @@ function anchorsOf(card) {
   };
 }
 
+// ---- rendered text ------------------------------------------------------------
+//
+// Selection offsets count the characters of a paragraph's text nodes
+// (selection.ts, offsetWithin), so they mean Block.text only while the page
+// shows Block.text verbatim, under every layer BlockText draws (BlockText's
+// own comment says why). This book puts every layer in a few paragraphs: the
+// parser's four inline span kinds; a verse entity and a name entity under one
+// span mark that starts inside the one and ends inside the other; a ḥadīth
+// entity across two paragraphs with a narrator inside it; a block mark;
+// digits, Latin and tatweel; turath's honorific ligatures, one glued to a name
+// inside a name entity and ﷺ opening a segment right where a span mark ends,
+// with their words drawn by CSS (index.css, `.honorific`); a turath-style
+// paragraph with runs of two and three spaces, which turath does not collapse
+// (ingest/turathBook.ts); vowelled paragraphs with tanwīn; and a search
+// match. Every sentence was written for this check and is from no book.
+// Measured first on c509596 and e97fb41 (docs/plans/selection.md, M1–M5).
+
+const RENDERED_BOOK = 'shamela-434343';
+const renderedId = (index) => `${RENDERED_BOOK}:p1:${index}`;
+const RADI = '﵁'; // ﵁ رضي الله عنه
+const RAHIMA = '﵀'; // ﵀ رحمه الله
+const SALLA = 'ﷺ'; // ﷺ صلى الله عليه وسلم
+const JALLA = 'ﷻ'; // ﷻ جل جلاله
+const RENDERED_TEXTS = [
+  'تنبيه: قال الشيخ في درسه إن قوله تعالى ﴿وقل رب زدني علما﴾ [طه: ١١٤] أصل في طلب المزيد، وذكر خالد بن سعيد قول بعضهم ((من صبر على الدرس فهم)) ثم مضى.',
+  'حدثنا يوسف بن حماد قال: كان شيخنا يقول للطلاب: «اجلسوا للعلم بسكينة،',
+  'واسألوا عما لا تعلمون» ثم يبدأ الدرس بعد ذلك.',
+  'باب في آداب المجلس وفي العمل بالعلم، وفيه مسائل يذكرها المعلم لطلابه أول كل درس.',
+  'سنة ١٤٤٥ هـ (2024 م) قرأنا الجـــزء 3 من كتاب Notes على الشيـخ، وعدد صفحاته ٢٥ صفحة.',
+  `وذكر الشيخ أبا هريرة${RADI} في درسه، وكان يصلي على النبي ${SALLA} في أوله، وذكر مالكا${RAHIMA} ثم قال: الله ${JALLA} أعلم.`,
+  'قال  المعلم   لطلابه:  اقرؤوا   الدرس  قبل   المجلس.',
+  `قَالَ شَيْخٌ${RAHIMA}: طَالِبٌ صَادِقٌ يَجِدُ عِلْمًا نَافِعًا، وَذَكَرَ أَنَسًا${RADI} فِي دَرْسِهِ.`,
+  'كَتَبَ طَالِبٌ دَرْسًا جَدِيدًا فِي دَفْتَرٍ صَغِيرٍ.',
+  'وفي آخر المجلس قدم المضيف سفرجلا للحاضرين ثم انصرفوا.',
+  ...Array.from({ length: 14 }, (_, i) => `فقرة ${i + 10} من الكتاب الثاني، كتبت للتحقق من النص المعروض وليست من كتاب حقيقي.`),
+];
+/** Where `phrase` starts in a paragraph of the rendered-text book (the first occurrence). */
+function at(index, phrase) {
+  const offset = RENDERED_TEXTS[index].indexOf(phrase);
+  if (offset === -1) throw new Error(`"${phrase}" is not in paragraph ${index}`);
+  return offset;
+}
+/** Where `phrase` ends in a paragraph of the rendered-text book. */
+const after = (index, phrase) => at(index, phrase) + phrase.length;
+const SEARCH_WORD = 'سفرجل';
+const SEARCH_BLOCK = 9;
+/** A word whose root is the dictionary's one entry, for the double-tap control. */
+const WORD = 'العمل';
+const WORD_BLOCK = 3;
+const RENDERED_DICTIONARY = 'shamela-535353';
+/** The paragraph Reading mode's quick translation opens under: plain text under a block mark. */
+const QUICK_BLOCK = 3;
+
+function renderedRows() {
+  const range = (index, phrase) => ({ startBlockId: renderedId(index), startOffset: at(index, phrase), endBlockId: renderedId(index), endOffset: after(index, phrase) });
+  const entity = (id, type, reference, anchors) => ({
+    id, bookId: RENDERED_BOOK, ...anchors, type, reference, label: reference, matchQuality: 'exact', detectedAt: 1,
+  });
+  const mark = (id, kind, scope, anchors) => ({
+    id, bookId: RENDERED_BOOK, ...anchors, kind, scope, note: null, createdAt: 1, collapsed: false,
+  });
+  const spans = [
+    { start: at(0, 'تنبيه:'), end: after(0, 'تنبيه:'), kind: 'emphasis' },
+    { start: at(0, 'وقل رب زدني علما'), end: after(0, 'وقل رب زدني علما'), kind: 'quran' },
+    { start: at(0, '[طه: ١١٤]'), end: after(0, '[طه: ١١٤]'), kind: 'quran_ref', reference: '20:114' },
+    { start: at(0, '((من صبر'), end: after(0, 'فهم))'), kind: 'quote' },
+  ];
+  const blank = (index) => ({
+    id: renderedId(index), bookId: RENDERED_BOOK, pageId: `${RENDERED_BOOK}:p1`, order: index, type: 'body',
+    text: RENDERED_TEXTS[index], normalized: RENDERED_TEXTS[index], contentHash: `r${index}`, hadithNumber: null,
+    tocNodeId: null, spans: index === 0 ? spans : [], anchor: null,
+  });
+  // The dictionary: one page, one root entry (ع م ل), as check R seeds it. Synthetic.
+  const entryText = '(ع م ل) : مدخل تجريبي للتحقق من المعجم، وليس من كتاب حقيقي.';
+  return {
+    books: [
+      {
+        id: RENDERED_BOOK, shamelaId: 434343, title: 'كتاب النص المعروض', author: '', publisher: '', edition: '',
+        volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 2, importStatus: 'complete',
+        totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null, nameIndexSize: 0,
+      },
+      {
+        id: RENDERED_DICTIONARY, shamelaId: 535353, title: 'معجم تجريبي', author: '', publisher: '', edition: '',
+        volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 3, importStatus: 'complete',
+        totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null, role: 'dictionary',
+      },
+    ],
+    pages: [
+      { id: `${RENDERED_BOOK}:p1`, bookId: RENDERED_BOOK, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 },
+      { id: `${RENDERED_DICTIONARY}:p1`, bookId: RENDERED_DICTIONARY, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 },
+    ],
+    blocks: [
+      ...RENDERED_TEXTS.map((_, index) => blank(index)),
+      {
+        id: `${RENDERED_DICTIONARY}:p1:0`, bookId: RENDERED_DICTIONARY, pageId: `${RENDERED_DICTIONARY}:p1`, order: 0, type: 'body',
+        text: entryText, normalized: entryText, contentHash: 'd0', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      },
+    ],
+    dictionaryEntries: [{ id: 'dict-r', bookId: RENDERED_DICTIONARY, root: 'عمل', rootDisplay: 'ع م ل', pageIndex: 1, volume: 1, printPage: 1 }],
+    entities: [
+      entity('r-verse', 'quran', '20:114', range(0, 'وقل رب زدني علما')),
+      entity('r-name', 'person', 'خالد بن سعيد', range(0, 'خالد بن سعيد')),
+      entity('r-hadith', 'hadith', 'synthetic:1', {
+        startBlockId: renderedId(1), startOffset: at(1, '«'), endBlockId: renderedId(2), endOffset: after(2, '»'),
+      }),
+      entity('r-narrator', 'narrator', 'يوسف بن حماد', range(1, 'يوسف بن حماد')),
+      entity('r-glued', 'person', 'أبا هريرة', range(5, `أبا هريرة${RADI}`)),
+    ],
+    marks: [
+      // Starts inside the verse and ends inside the name.
+      mark('r-read-across', 'read', 'span', {
+        startBlockId: renderedId(0), startOffset: at(0, 'زدني'), endBlockId: renderedId(0), endOffset: after(0, 'خالد بن'),
+      }),
+      mark('r-skip-block', 'skip', 'block', {
+        startBlockId: renderedId(3), startOffset: 0, endBlockId: renderedId(3), endOffset: RENDERED_TEXTS[3].length,
+      }),
+      // Ends exactly where ﷺ starts, so the sign opens the next segment.
+      mark('r-read-before-sign', 'read', 'span', {
+        startBlockId: renderedId(5), startOffset: at(5, 'يصلي'), endBlockId: renderedId(5), endOffset: at(5, SALLA),
+      }),
+    ],
+  };
+}
+
+/** Write synthetic rows ({ store: [row, …] }) straight into the app's database. */
+async function putRows(page, rows) {
+  await page.evaluate(async (rows) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('shamela-reader');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    for (const [store, list] of Object.entries(rows)) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(store, 'readwrite');
+        for (const row of list) tx.objectStore(store).put(row);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    db.close();
+  }, rows);
+}
+
+/** Every mounted paragraph of the rendered-text book whose text content is not its Block.text. */
+async function renderedMismatches(page) {
+  return page.evaluate(({ book, texts }) => {
+    const mismatched = [];
+    let mounted = 0;
+    for (const element of document.querySelectorAll(`[data-block-id^="${book}:"]`)) {
+      const index = Number(element.getAttribute('data-block-id').split(':').pop());
+      mounted++;
+      if (element.textContent !== texts[index]) mismatched.push({ index, shown: element.textContent });
+    }
+    return { mounted, mismatched };
+  }, { book: RENDERED_BOOK, texts: RENDERED_TEXTS });
+}
+
+/**
+ * The point at the middle of `phrase` in a paragraph, or, given `sign`, of
+ * the drawn words of the honorific holding that sign.
+ */
+async function pointOn(page, index, phrase, sign = null) {
+  return page.evaluate(({ id, phrase, sign }) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    element.scrollIntoView({ block: 'center' });
+    let rect;
+    if (sign !== null) {
+      // The widest of its line boxes: the words can wrap, and the middle of
+      // the box round both lines is someone else's text.
+      const honorific = Array.from(element.querySelectorAll('.honorific')).find((candidate) => candidate.textContent === sign);
+      rect = Array.from(honorific?.getClientRects() ?? []).sort((a, b) => b.width - a.width)[0];
+    } else {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const found = walker.currentNode.textContent.indexOf(phrase);
+        if (found === -1) continue;
+        const range = document.createRange();
+        range.setStart(walker.currentNode, found);
+        range.setEnd(walker.currentNode, found + phrase.length);
+        rect = range.getBoundingClientRect();
+        break;
+      }
+    }
+    return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width } : null;
+  }, { id: renderedId(index), phrase, sign });
+}
+
+/**
+ * Double-tap a word, then the drawn words of ﷺ in paragraph 5 (outside any
+ * entity, so a tap there opens no sheet of its own): whether each opened the
+ * dictionary sheet, and what the browser had selected when the double-tap
+ * arrived (trimmed: Chromium on Windows takes the space after a word too).
+ */
+async function doubleTaps(page) {
+  const sheet = page.locator('[role="dialog"]', { hasText: 'Dictionary' });
+  const opens = async (point) => {
+    await page.evaluate(() => {
+      window.__selectedAtDoubleTap = null;
+      window.addEventListener('dblclick', () => {
+        window.__selectedAtDoubleTap = window.getSelection()?.toString().trim() ?? '';
+      }, { capture: true, once: true });
+    });
+    await page.mouse.dblclick(point.x, point.y);
+    const opened = await sheet.waitFor({ timeout: 3000 }).then(() => true, () => false);
+    const selected = await page.evaluate(() => window.__selectedAtDoubleTap);
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await page.waitForTimeout(300);
+    return { opened, selected };
+  };
+  const word = await opens(await pointOn(page, WORD_BLOCK, WORD));
+  const drawn = await pointOn(page, 5, null, SALLA);
+  const sign = await opens(drawn);
+  return { word, sign, drawnWidth: Math.round(drawn.width) };
+}
+
+/** Select inside the rendered-text book, tap Translate, and read back what the card stored. */
+async function translateRendered(page, [from, fromOffset], [to, toOffset]) {
+  await clearCards(page);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await select(page, renderedId(from), fromOffset, renderedId(to), toOffset);
+  const card = await translateAndRead(page);
+  return card && { ...anchorsOf(card), sourceText: card.sourceText };
+}
+
+/** What a selection from (from, offset) to (to, offset) must store, in reading order. */
+function expectedRendered([from, fromOffset], [to, toOffset], sourceText) {
+  const [start, end] = from < to || (from === to && fromOffset <= toOffset)
+    ? [[from, fromOffset], [to, toOffset]]
+    : [[to, toOffset], [from, fromOffset]];
+  return {
+    startBlockId: renderedId(start[0]), startOffset: start[1], endBlockId: renderedId(end[0]), endOffset: end[1],
+    sourceText: sourceText ?? (start[0] === end[0]
+      ? RENDERED_TEXTS[start[0]].slice(start[1], end[1])
+      : [RENDERED_TEXTS[start[0]].slice(start[1]), ...RENDERED_TEXTS.slice(start[0] + 1, end[0]), RENDERED_TEXTS[end[0]].slice(0, end[1])].join('\n\n')),
+  };
+}
+
+async function renderedText(page, base, touch) {
+  console.log('  -- rendered text --');
+  await putRows(page, renderedRows());
+  await page.goto(`${base}#/read/${encodeURIComponent(RENDERED_BOOK)}`);
+  await page.reload();
+  await page.locator(`[data-block-id="${renderedId(0)}"]`).waitFor();
+  await page.waitForTimeout(500);
+
+  // ---- every layer is drawn, and the text is still Block.text -------------
+  const layers = await page.evaluate((book) => {
+    const inBlock = (index, selector) =>
+      document.querySelector(`[data-block-id="${book}:p1:${index}"]`)?.querySelectorAll(selector).length ?? 0;
+    const entitiesIn = (index) =>
+      [...new Set(Array.from(
+        document.querySelector(`[data-block-id="${book}:p1:${index}"]`)?.querySelectorAll('[data-entity-id]') ?? [],
+        (element) => element.getAttribute('data-entity-id'),
+      ))].sort();
+    return {
+      // emphasis, quran, quran_ref, quote: SPAN_CLASS in annotations.ts.
+      spanKinds: ['.font-bold', '.text-verse.font-medium', '[class*="text-[0.8em]"]', '[class*="text-ink/90"]']
+        .map((selector) => inBlock(0, selector) > 0),
+      entities: [0, 1, 2, 5].map(entitiesIn),
+      read: [inBlock(0, '.mark-read') > 0, inBlock(5, '.mark-read') > 0],
+      skip: inBlock(3, '.mark-skip') > 0,
+      honorifics: document.querySelectorAll(`[data-block-id^="${book}:"] .honorific`).length,
+    };
+  }, RENDERED_BOOK);
+  check(
+    'rendered text: every layer is drawn (four span kinds, five entities, two span marks and a block mark, six honorifics)',
+    layers,
+    {
+      spanKinds: [true, true, true, true],
+      entities: [['r-name', 'r-verse'], ['r-hadith', 'r-narrator'], ['r-hadith'], ['r-glued']],
+      read: [true, true],
+      skip: true,
+      honorifics: 6,
+    },
+  );
+  const study = await renderedMismatches(page);
+  check('  every mounted paragraph\'s text content is its Block.text, in Study', study, { mounted: RENDERED_TEXTS.length, mismatched: [] });
+  const signs = await page.evaluate((book) =>
+    Array.from(document.querySelectorAll(`[data-block-id^="${book}:"] .honorific`), (element) => element.textContent),
+  RENDERED_BOOK);
+  check('  each honorific holds exactly its one sign, its words drawn by CSS', signs, [RADI, SALLA, RAHIMA, JALLA, RAHIMA, RADI]);
+
+  // ---- FOUND_ISSUES 190, pinned as today's behaviour -----------------------
+  // The drawn words are generated content, with no text of their own to hit.
+  // In Study the browser's double-click word selection takes the zero-size
+  // sign beside them, so the dictionary is asked for «ﷺ»; in Reading mode
+  // (below) wordAtPoint finds no character under them and nothing opens. A
+  // double-tap on a word opens the sheet in both, so the dictionary is there.
+  // To change only on the owner's answer to the plan's Q20.
+  const studyTaps = await doubleTaps(page);
+  check(
+    '  190 today: in Study a double-tap on the drawn words of ﷺ selects the sign itself, and the dictionary is asked for it',
+    { word: studyTaps.word.opened, sign: studyTaps.sign, drawn: studyTaps.drawnWidth > 20 },
+    { word: true, sign: { opened: true, selected: SALLA }, drawn: true },
+  );
+  const signOnly = await page.evaluate(({ id, offset }) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    while (walker.nextNode()) {
+      const length = walker.currentNode.textContent.length;
+      if (seen + length > offset) {
+        const range = document.createRange();
+        range.setStart(walker.currentNode, offset - seen);
+        range.setEnd(walker.currentNode, offset - seen + 1);
+        return { text: range.toString(), widths: Array.from(range.getClientRects(), (rect) => rect.width) };
+      }
+      seen += length;
+    }
+    return null;
+  }, { id: renderedId(5), offset: at(5, SALLA) });
+  check(
+    '  190 today: a range over exactly ﷺ is the sign, and is drawn 0 px wide (nothing to highlight)',
+    { text: signOnly?.text, wide: signOnly?.widths.some((width) => width > 0.5) },
+    { text: SALLA, wide: false },
+  );
+
+  // ---- a search match ------------------------------------------------------
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByPlaceholder('بحث في هذا الكتاب…').fill(SEARCH_WORD);
+  await page.getByText('1 result').waitFor({ timeout: 10_000 });
+  await page.locator('button', { hasText: SEARCH_WORD }).first().click();
+  await page.waitForTimeout(600);
+  const highlighted = await page.evaluate((id) => document.querySelector(`[data-block-id="${id}"] mark`)?.textContent ?? null, renderedId(SEARCH_BLOCK));
+  const searched = await renderedMismatches(page);
+  check(
+    '  with a search match opened through the search panel, the match is marked and every paragraph is still its Block.text',
+    { highlighted, ...searched },
+    { highlighted: SEARCH_WORD, mounted: RENDERED_TEXTS.length, mismatched: [] },
+  );
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+
+  // ---- selections over the seams store exactly the offsets selected --------
+  const cases = [
+    ['from the emphasis into the verse', [0, 2], [0, at(0, 'رب')]],
+    ['from inside the verse to inside the name, across the mark\'s start, the citation and the quotation', [0, at(0, 'زدني') - 2], [0, after(0, 'خالد') - 1]],
+    ['exactly the span mark', [0, at(0, 'زدني')], [0, after(0, 'خالد بن')]],
+    ['backwards, from the quotation back into the citation', [0, after(0, 'الدرس')], [0, at(0, '١١٤')]],
+    ['across two paragraphs, through the ḥadīth', [1, at(1, 'حماد')], [2, after(2, 'تعلمون»')]],
+    ['from the narrator into the ḥadīth', [1, at(1, 'بن حماد')], [1, after(1, 'للعلم')]],
+    ['inside the block mark', [3, at(3, 'آداب')], [3, after(3, 'المعلم')]],
+    ['from inside the tatweel to inside the Latin', [4, at(4, 'ـــ') + 1], [4, at(4, 'Notes') + 3]],
+    ['from inside the glued name to just after its sign', [5, at(5, 'هريرة') + 2], [5, after(5, RADI)]],
+    ['from the sign that opens a segment where the mark ends', [5, at(5, SALLA)], [5, after(5, 'أوله')]],
+    ['from just after ﵀ to just after ﷻ', [5, after(5, RAHIMA)], [5, after(5, JALLA)]],
+    ['across the vowelled paragraph\'s signs, word to word', [7, at(7, 'شَيْخٌ')], [7, after(7, 'طَالِبٌ')]],
+  ];
+  for (const [label, from, to] of cases) {
+    check(`  a selection ${label} stores exactly its offsets and text`, await translateRendered(page, from, to), expectedRendered(from, to));
+  }
+
+  // ---- FOUND_ISSUES 187: a one-paragraph selection's text -------------------
+  // Today readSelection takes one paragraph's text from Selection.toString(),
+  // which is not Block.text sliced at the same offsets where an end splits a
+  // letter from its harakah, or across a run of spaces the browser draws as
+  // one. These expect TODAY's values (the offsets are right; the text is not).
+  const tanwin = [[8, 0], [8, at(8, 'طَالِبٌ') + 'طَالِب'.length]];
+  check(
+    '  187 today: a selection ending between a letter and its tanwīn takes its text from the DOM',
+    await translateRendered(page, ...tanwin),
+    // The DOM's text runs on to the end of the letter's cluster, the tanwīn
+    // included: one character more than the offsets hold.
+    expectedRendered(...tanwin, 'كَتَبَ طَالِبٌ'),
+  );
+  const spaces = [[6, 0], [6, after(6, 'لطلابه:')]];
+  check(
+    '  187 today: a selection across runs of spaces takes the collapsed text the DOM gives',
+    await translateRendered(page, ...spaces),
+    // Each run of two or three spaces comes back as one.
+    expectedRendered(...spaces, 'قال المعلم لطلابه:'),
+  );
+  const inRuns = [[6, at(6, '   لطلابه') + 1], [6, at(6, '   الدرس') + 2]];
+  check(
+    '  187 today: a selection from inside one run of spaces to inside another keeps its offsets, not its text',
+    await translateRendered(page, ...inRuns),
+    // The spaces before the start are dropped, the run between collapsed, one
+    // kept at the end: Block.text has two, two and two.
+    expectedRendered(...inRuns, 'لطلابه: اقرؤوا '),
+  );
+  const sign = [[5, at(5, 'أبا')], [5, after(5, RADI)]];
+  check(
+    '  187: a selection over a name and its glued sign has Block.text\'s text (the sign, not its words)',
+    await translateRendered(page, ...sign),
+    expectedRendered(...sign),
+  );
+
+  // ---- Reading mode, a quick translation open --------------------------------
+  // The network is cut, so the quick translation shows its error panel, in
+  // the paragraph's row and outside the paragraph.
+  await clearCards(page);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await page.evaluate((book) => localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading'), RENDERED_BOOK);
+  await page.reload();
+  await page.locator(`[data-block-id="${renderedId(0)}"]`).waitFor();
+  await page.waitForTimeout(500);
+  const tap = await pointOn(page, QUICK_BLOCK, 'مسائل');
+  if (touch) await page.touchscreen.tap(tap.x, tap.y);
+  else await page.mouse.click(tap.x, tap.y);
+  const quick = page.locator(`[data-quick-translation="${renderedId(QUICK_BLOCK)}"]`);
+  const failed = await quick.getByRole('button', { name: /Retry/ }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  const reading = await renderedMismatches(page);
+  check(
+    '  in Reading mode with a quick translation open (its error panel), every paragraph is still its Block.text',
+    { failed, ...reading },
+    { failed: true, mounted: RENDERED_TEXTS.length, mismatched: [] },
+  );
+  const readingTaps = await doubleTaps(page);
+  check(
+    '  190 today: in Reading mode too, a double-tap on a word opens the dictionary, on the drawn words nothing (wordAtPoint)',
+    { word: readingTaps.word.opened, sign: readingTaps.sign.opened },
+    { word: true, sign: false },
+  );
+  await page.evaluate((book) => localStorage.removeItem(`shamela-reader.reading-mode.${book}`), RENDERED_BOOK);
+}
+
 async function runProfile(browser, base, name, contextOptions, screenshot) {
   console.log(`\n=== ${name} ===`);
   const context = await browser.newContext(contextOptions);
@@ -428,6 +852,8 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   check('  but not for the honorific alone', await offersBiography(HONORIFIC), false);
   check('  nor for six words that are not a name', await offersBiography('وإنما لكل امرئ ما نوى، فمن'), false);
   await page.evaluate(() => window.getSelection().removeAllRanges());
+
+  await renderedText(page, base, contextOptions.hasTouch === true);
 
   await context.close();
 }

@@ -79,6 +79,9 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   const endBlockId = endBlock.getAttribute(BLOCK_ATTRIBUTE)!;
   const endOffset = offsetWithin(endBlock, range.endContainer, range.endOffset);
 
+  // One block's text is the DOM's, and that is not always Block.text at these
+  // offsets: an end between a letter and its harakah, or a run of spaces,
+  // gives different text (FOUND_ISSUES 187; check S, "rendered text").
   const sourceText =
     startBlockId === endBlockId
       ? selection.toString()
