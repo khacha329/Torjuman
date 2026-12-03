@@ -91,12 +91,12 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   // with its tanwīn), and a run of spaces, which turath keeps inside a
   // paragraph, comes back as one space or none at its edges (317 of 2,433).
   // `cacheKeyFor` hashes the offsets, not this text (translation/prompt.ts),
-  // so no card's cache key changes. The DOM is the fallback only for a block
-  // not in `blocks`, as for several blocks.
+  // so no card's cache key changes. The DOM is the fallback for a block not
+  // in `blocks`, as for several blocks, and for offsets that do not make a
+  // range (`storedSlice`).
   const sourceText =
     startBlockId === endBlockId
-      ? (blocks.find((block) => block.id === startBlockId)?.text.slice(startOffset, endOffset) ??
-        selection.toString())
+      ? (storedSlice(blocks, startBlockId, startOffset, endOffset) ?? selection.toString())
       : (storedText(blocks, startBlockId, startOffset, endBlockId, endOffset) ??
         selection.toString());
   if (sourceText.trim() === '') return null;
@@ -195,6 +195,28 @@ export function wordAtPoint(
   if (!best) return null;
   const found = wordAt(block.text, best.offset);
   return found ? { word: found.word, blockId, element } : null;
+}
+
+/**
+ * A one-block selection's text, from storage: Block.text between its offsets.
+ *
+ * Null when the block is not in `blocks`, or when the offsets do not make a
+ * range inside it (start not before end, or end past the text), and the
+ * caller then takes the DOM's text, as it did for every one-block selection
+ * before FOUND_ISSUES 187 was fixed. Such offsets come from an end on an
+ * element rather than a text node, which `offsetWithin` counts as the
+ * block's end (FOUND_ISSUES 191): a range set on the paragraph itself reads
+ * as starting and ending at the text's end, and a start at (paragraph, 0)
+ * as starting after its own end (check S). The slice there is empty,
+ * so without this fallback every action on such a selection (Translate,
+ * Dictionary, Meaning, Biography, Study's double-tap) would do nothing,
+ * where the DOM's text still gives them the words selected. The anchors stay
+ * as wrong as they were; 191 is left for its own fix.
+ */
+function storedSlice(blocks: Block[], blockId: string, start: number, end: number): string | null {
+  const block = blocks.find((candidate) => candidate.id === blockId);
+  if (!block || start < 0 || start >= end || end > block.text.length) return null;
+  return block.text.slice(start, end);
 }
 
 /**

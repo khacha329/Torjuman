@@ -345,6 +345,8 @@ const WORD_BLOCK = 3;
 const RENDERED_DICTIONARY = 'shamela-535353';
 /** The paragraph Reading mode's quick translation opens under: plain text under a block mark. */
 const QUICK_BLOCK = 3;
+/** A plain paragraph (one text node, no layer) for FOUND_ISSUES 191's element ends. */
+const ELEMENT_BLOCK = 12;
 
 function renderedRows() {
   const range = (index, phrase) => ({ startBlockId: renderedId(index), startOffset: at(index, phrase), endBlockId: renderedId(index), endOffset: after(index, phrase) });
@@ -690,6 +692,41 @@ async function renderedText(page, base, touch) {
     "  187: a selection over a name and its glued sign has Block.text's text (the sign, not its words), as the browser's",
     ...sign,
     RENDERED_TEXTS[5].slice(sign[0][1], sign[1][1]),
+  );
+
+  // ---- FOUND_ISSUES 191: an end on the paragraph element, not a text node --
+  // offsetWithin counts such an end as the block's end, so the offsets come
+  // out empty or inverted. 187's fix must not leave the actions with nothing
+  // there: readSelection falls back to the browser's text, as before the fix,
+  // and the card is still made with it. The anchors are as wrong as before
+  // (pinned so a change to them is seen); 191 is left for its own fix.
+  const elementEnds = async (setEnds) => {
+    await clearCards(page);
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await page.evaluate(({ id, setEnds }) => {
+      const paragraph = document.querySelector(`[data-block-id="${id}"]`);
+      const range = document.createRange();
+      if (setEnds === 'whole') range.selectNodeContents(paragraph);
+      else {
+        range.setStart(paragraph, 0);
+        range.setEnd(paragraph.firstChild, 10);
+      }
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    }, { id: renderedId(ELEMENT_BLOCK), setEnds });
+    const card = await translateAndRead(page);
+    return card && { ...anchorsOf(card), sourceText: card.sourceText };
+  };
+  const plain = RENDERED_TEXTS[ELEMENT_BLOCK];
+  check(
+    '  191: a range set on the paragraph element still makes a card with the browser\'s text (its anchors as before, end to end)',
+    await elementEnds('whole'),
+    { startBlockId: renderedId(ELEMENT_BLOCK), startOffset: plain.length, endBlockId: renderedId(ELEMENT_BLOCK), endOffset: plain.length, sourceText: plain },
+  );
+  check(
+    '  191: a start on the paragraph element still makes a card with the browser\'s text (its start after its end, as before)',
+    await elementEnds('start'),
+    { startBlockId: renderedId(ELEMENT_BLOCK), startOffset: plain.length, endBlockId: renderedId(ELEMENT_BLOCK), endOffset: 10, sourceText: plain.slice(0, 10) },
   );
 
   // ---- Reading mode, a quick translation open --------------------------------

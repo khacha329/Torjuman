@@ -6602,8 +6602,11 @@ changes.
 **Fixed** (2026-12-03, the owner's answer to the plan's Q1) in the commit
 "Selection P1: one paragraph's selected text is Block.text (FOUND_ISSUES
 187)" on `claude/selection-guard`: `readSelection` takes one block's text
-from `Block.text` between its offsets, and falls back to the DOM only for a
-block not in `blocks`, as the several-block path does. Check S's four
+from `Block.text` between its offsets, and falls back to the DOM for a
+block not in `blocks`, as the several-block path does, and (since the
+commit "Selection P1: an element end keeps the browser's text (FOUND_ISSUES
+191)") for offsets that make no range inside the block, which is 191's case.
+Check S's four
 cases now expect the stored text, and still check that the browser's own
 text differs. Cards stored before keep the text they were made with: where
 it is the browser's, "Translate the rest" cannot walk it back
@@ -6701,19 +6704,23 @@ through the rail's Translate, on the code before and after 187's fix:
   the card covers both paragraphs whole, where the reader meant one.
 - **A range set on the paragraph element** (`selectNodeContents`, or a start
   at (paragraph, 0)) puts the start at the block's end: anchors 58–58 with
-  the whole paragraph as text, or an inverted 58–10. Since 187's fix the
-  text is the stored slice between those offsets, empty, so the action does
-  nothing at all; before it, a card with broken anchors was made. The same
-  holds for every action that takes the selection's text alone: Dictionary,
-  Meaning and its gloss, Biography and Study's double-tap got the right
-  text from the browser before the fix, and now silently do nothing. That
-  is the one way 187's fix makes a case worse, as far as is known.
+  the whole paragraph as text, or an inverted 58–10, a card with broken
+  anchors and the browser's text. 187's fix first took the stored slice
+  between those offsets, which is empty, so every action (Translate,
+  Dictionary, Meaning and its gloss, Biography, Study's double-tap) did
+  nothing there. The commit "Selection P1: an element end keeps the
+  browser's text (FOUND_ISSUES 191)" puts the old behaviour back for this
+  case: when the offsets make no range inside the block (start not before
+  end, or end past the text), `readSelection` takes the browser's text, as
+  before 187's fix, with the same broken offsets. Check S pins both ends on
+  the paragraph (offsets at the text's end, the whole text) and a start on
+  it (start after end, the browser's ten characters). The bug itself is
+  unchanged.
 
 Whether a long-press or a handle drag on the tablet ever leaves an end on
 an element is unmeasured, and a triple-tap is not a gesture there, so the
 reach on the owner's device is unknown: the plan's W harness (P3) can show
-it. Found
-while checking readSelection's callers for 187's fix. Left. `offsetWithin`'s
+it. Found while checking readSelection's callers for 187's fix. Left. `offsetWithin`'s
 own comment says the clamp is right for a triple-click, which this
 disputes; a fix counts an element position as the characters of the
 children before its offset, and an end at (next block, 0) as the previous
