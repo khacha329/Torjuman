@@ -463,6 +463,16 @@ hover underline 2.85 / 3.44; matn edge accent 50% on matn 2.08 / 2.83;
 | Markers: madhhab + marks (10) | Mālikī/skip band 15.0, Mālikī/read band 15.6, skip/read band 16.0, Shāfiʿī/name 19.6, Ḥanafī/verse 20.2 | Ḥanafī/verse 14.8, Mālikī/skip band 15.3, Shāfiʿī/name 15.4, skip/read band 16.2 |
 | Tints on the page (3) | matn/ḥadīth 1.9 (exempt: same meaning), page/ḥadīth 3.1, page/matn 3.7, flash/Mālikī 4.0, skip/Mālikī 4.0, verse/ḥadīth 4.3 | matn/ḥadīth 2.3 (exempt), page/matn 3.3, skip/flash 3.4, flash/Mālikī 3.5, verse/Ḥanafī 4.7 |
 
+**Measured by check C** (step 6; `npm run verify:contrast` prints the whole
+table): where C's figures differ from the ones above, C's hold. Row 45 is on
+its real background (skip 25% over skip 6% over the page, the note card
+having no surface): 4.90 / 5.89, and 5.06 / 6.53 on an active card (45a).
+The quiet rows in dark: strip 2.42, narrator underline 3.51, matn edge 2.95.
+Tints, light: page/ḥadīth 3.0 (at the floor, unrounded), flash/Mālikī 3.9;
+dark: skip/flash 3.2, flash/Mālikī 3.6. After step 4b rows 15, 46, 47 and 48
+read 3.38 / 7.72, 4.50 / 6.71, 7.39 / 8.80 and 4.73 / 6.24, and the light
+markers' closest pair is Mālikī/skip band at 10.9.
+
 The madhhab colours are **markers and tints, not text colours**: yellow as
 text on parchment must be darkened until it is the accent's brown (a first
 try, `#8a6500`, sat 4.9 ΔE OKLab from the accent). As markers, Mālikī is an
@@ -768,8 +778,8 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
     ThemeSync put "system" back over it, so the reload drew light under
     Dark. A test artefact: the app writes both together. A work-backup
     import writes the settings row alone but calls `reload()` in the same
-    page (a book transfer writes no settings), so ThemeSync rewrites the mirror; a
-    whole-tablet restore writes the row and the mirror together (it copies
+    page (a book transfer writes no settings), so ThemeSync rewrites the
+    mirror; a whole-tablet restore writes the row and the mirror together (it copies
     the `shamela-reader.*` localStorage entries) before loading the page
     again. The one exception is a file from a build before dark mode, which
     has neither: the first load keeps this tablet's old mirror until

@@ -86,6 +86,15 @@ jobs:
       - name: Check the architecture map is current
         run: npm run docs:map -- --check
 
+      # Check C (scripts/verify-contrast.mjs, docs/plans/dark-mode.md): every
+      # colour is a token in src/index.css with a light and a dark value, the
+      # listed pairs meet WCAG contrast in both themes, and index.html's
+      # pre-paint script agrees with app/theme.ts and the router. A tag that
+      # writes a colour into a component, or moves a token below its floor,
+      # stops here. No browser and no book data: it reads source files only.
+      - name: Check colours and contrast in both themes
+        run: npm run verify:contrast
+
       # `npm run build` is `tsc -b && vite build`, so this is the typecheck gate
       # as well as the build.
       #

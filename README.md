@@ -1553,10 +1553,12 @@ layer introduces, sorts them, and emits one element per gap carrying the union
 of the styles over it. The DOM stays flat, selection works across the whole
 block, and a seventh layer is one more field.
 
-Each layer gets its own channel: skip is a warm amber background plus a margin
-band, read is an accent underline offset clear of Arabic descenders, entities
-are a cool green tint, translated ranges are a border in the *left* margin, and
-block type is text style. Skip's real signal is the band, which lets its
+Each layer gets its own channel: skip is a warm amber background
+(`--tint-skip`) plus a margin band (`--color-skip-band`), read is an
+`accent` underline offset clear of Arabic descenders, verses and ḥadīth are
+tints (`--tint-verse`, `--tint-hadith`), translated ranges are a border in
+the *left* margin, and block type is text style. Each is a token with a light
+and a dark value (see "Dark mode"). Skip's real signal is the band, which lets its
 background stay faint enough that a skipped passage is still comfortable to read
 — which matters, since the user may still be asked about one.
 
@@ -1569,6 +1571,116 @@ Two subtleties worth knowing:
   is applied only when a segment covers its entity whole — isolating each
   fragment separately would split one quotation across several isolates and
   change how it resolves, the opposite of the intent.
+
+## Dark mode
+
+Settings → Display → **Theme**: System (the default), Light or Dark, kept per
+device. The plan, with every measurement and the owner's answers, is
+[docs/plans/dark-mode.md](docs/plans/dark-mode.md).
+
+### Tokens, not `dark:` classes
+
+Every colour is a token in `src/index.css`. The `@theme` block holds the light
+values, and Tailwind v4 compiles a utility such as `bg-surface` to
+`var(--color-surface)`; `:root[data-theme='dark']` gives every token its dark
+value. A component writes `bg-surface`, never `bg-white` and never
+`dark:bg-…`. One class per element means the two themes cannot drift apart:
+a theme is a second set of values, not a second set of classes to keep in
+step by hand across some fifty files. The reading tints (verse, ḥadīth, skip,
+selection) are custom properties in the same two blocks, because dark draws
+them at other strengths. Check C fails on any palette class or colour literal
+outside `index.css`; the two black shadows are its only exception.
+
+Tailwind orders utilities of one property by name, not by where they appear
+in `className`, so renaming a class can change which of two conflicting ones
+wins. Step 2 of the plan renamed every colour class and compared U's dumps
+through the rename map to show that nothing else changed: the light theme
+stayed byte-identical.
+
+### Before the first paint
+
+Settings live in IndexedDB, which opens only after React has mounted. Waiting
+for it would paint the page light and then switch, a white flash at night.
+So `ThemeSync` (`src/app/theme.ts`) mirrors the choice into localStorage
+(`shamela-reader.theme`), and an inline script in `index.html` reads it and
+sets `<html data-theme>` before the body is parsed. Without the attribute the
+page is light, so a failed script leaves the app as it looked before dark
+mode. Check U loads every page it captures this way and requires the
+resolved theme on `<html>` when `<body>` is inserted, and no other value
+after. Headless Chromium on the owner's PC paints only for a screenshot, so
+the frame itself cannot be caught; nothing paints before `<body>`, and the
+colours follow the attribute alone.
+
+The mirror is out of step with the settings row only after a whole-tablet
+file from a build before dark mode is restored: that file has neither, so
+the next load is drawn in this tablet's old theme until ThemeSync runs. A
+work-backup import calls `reload()` in the same page, and a whole-tablet
+restore copies the mirror with the row.
+
+### Shares and the status bar
+
+A shared chapter (`#/share/<id>/<key>`) follows the visitor's system setting,
+whatever this device has chosen: it is someone else's text, read in the
+visitor's own light. The pre-paint script tests the hash with the same
+pattern `parseHash` uses, and check C holds the two equal.
+
+Android's status bar takes its colour from two `theme-color` metas with
+`prefers-color-scheme` media queries, which serve System with no script. An
+explicit Light or Dark, which a media query cannot express, is written into
+both by the script and by `applyTheme`; each meta keeps its own colour in
+`data-own` for a return to System. The installed app's splash comes from the
+manifest's single `background_color`, which stays light until the tablet
+check decides otherwise (the plan's Q9).
+
+### The palette
+
+A warm dark grey, not black: page `#1c1a17`, cards `#25221e`, text
+`#e8e1d4`. Arabic body text is 13.35:1 (light 15.43:1), inside the 12–15:1
+band that keeps ḥarakāt crisp without the halation of near-white on black,
+which on a dimmed tablet smears thin strokes. Pure black was rejected: the
+screen is not known to be OLED, and maximum contrast is the night-reading
+failure, not the goal. Verse teal, name indigo and the accent's brown keep
+their hues, lightened until each reads at 7–9:1. Tints are stronger than in
+light (verse 12%, ḥadīth 9%) because a faint tint vanishes on a dark page,
+and the selection turns slate (`#7f9cc0` at 30%) because brown sat too close
+to the skip highlight. The values are a starting point; the tablet check may
+move them.
+
+### Check C
+
+`npm run verify:contrast` (`scripts/verify-contrast.mjs`, about 2 s, no
+browser) reads the tokens from `index.css` and computes, in both themes:
+
+- **WCAG contrast** for every listed pair: 54 held to a floor (4.5:1 for
+  text, 3:1 for marks) and six quiet ones reported only (rules, the
+  translated-range strip, the hovered marker count, FOUND_ISSUES 200). The
+  tightest is `muted` on the page in light, 4.50 (4.501), shared by takhrīj,
+  footnotes and the ج/ص numbers.
+- **CIEDE2000 distinctness**: at least 10 between the column's text colours
+  and between the markers (madhhab, the skip and read bands, verse, name), at
+  least 3 between tints that sit side by side on the page.
+- **The sources**: no colour outside `index.css`; `index.html`'s key, share
+  pattern and theme-color metas against `theme.ts`, `router.ts` and the page
+  colours.
+
+`ALLOWED` lists a shortfall C lets pass while it gets no worse, each with its
+FOUND_ISSUES entry. It is empty: the four light shortfalls C found when it
+was written (the skip band, ص, the verse reference, the marker count:
+FOUND_ISSUES 196–199) were fixed, which is why the light skip band is now
+darker than the other skip marks (`--color-skip-band`). The deploy workflow
+runs C beside the layer and map checks.
+
+### What check U can and cannot show
+
+U's `.html` is the same in both themes, because the theme lives in CSS and on
+`<html>`, which no capture holds. So U asserts that each dark `.html` equals
+its light twin (Settings' "Right now: dark." hint excepted), and that a
+chosen theme draws, pixel for pixel, what that theme's system setting draws.
+The colours themselves are only in the PNGs, and PNG lines are written in
+the Linux container (DECISIONS item 98), so on the PC a dark screenshot is
+compared with nothing. U's synthetic book has no verse reference, no light
+skip band and no marker count above one in view, so those three fixes are
+C's arithmetic and the tablet's to see.
 
 ## The card panel
 
