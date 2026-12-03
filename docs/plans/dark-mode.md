@@ -680,6 +680,29 @@ rename, the record the reviewer and `--rename` both read.
 One commit per fix, each a single class or token change, its light PNGs
 listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
 
+- **As built**: 7a0a912 (196, ص in full `text-muted`), 55bf541 (197, the
+  verse reference in full `text-verse`), 1cb2636 (198, the marker count in
+  full `text-accent`; its `hover:text-accent`, now the base class, went with
+  it), c99f937 (195, `--color-skip-band`: `#b07f22` light, `#d9a441`
+  dark), then 7021f34 (C compares the share pattern with parseHash's) and
+  the manifest's .html lines. C: `ALLOWED` is empty; pairs 15, 46, 47, 48
+  measure 3.38/7.72, 4.50/6.71, 7.39/8.80, 4.73/6.24 (light/dark). The
+  marker group's closest light pair is now Mālikī/skip band, 10.9 ΔE00
+  against the floor of 10.
+  - **U, dump to dump against step 4's on the owner's PC**: the .html of
+    reader-page, reader-page-cards, reader-quick-tab, reader-reading-mode
+    and reader-reading-mode-vowelled changed, light and dark, both sizes
+    (20 lines), each only by ص's class (196) and, in reader-page-cards, the
+    marker's (198). Light PNGs changed only at 960×600, for those five and
+    reader-toc (whose screenshot shows the page behind it), all in one
+    region, the ص number: at 600×960 the page numbers are `hidden sm:block`
+    and not drawn. **197, 198 and 195 change no PNG**: U's synthetic book
+    has no verse reference and no skip band in view, and its card markers
+    are all single dots, which take no text colour. Those three are shown by
+    C's measurements and by the built CSS (`.bg-skip-band` and both
+    `--color-skip-band` values present), and are for the tablet to see.
+  - S 171/171, R 117/117.
+
 ### Step 5 — U in both themes, recorded in the container
 
 - Override captures (plain build, both sizes): `theme-dark-chosen`
