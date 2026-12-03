@@ -6862,6 +6862,46 @@ the isnād off a matn excerpt («عن أبي هريرة ﵁ قال:») probably 
 Inferred by reading, not run. Only turath books; a Shamela book has none.
 A fix adds the ligatures beside the words in both, as structure.ts does.
 
+**Fixed** (2026-12-03, step 0 of docs/plans/tester-bundle.md, the owner's
+answer to its Q24) on `claude/fix-186`. Measured, not only inferred: the
+app's own matn report (`matchBookAgainstCollection`) over turath's 9260
+against Riyāḍ's hadith-json file confirmed 1,295 of 1,659 numbered matn
+blocks before the fix (364 unmatched) where the crawled copy confirms 1,600
+of 1,654 (54 unmatched); 316 numbers were missed only by the turath copy.
+After it, the turath copy confirms 1,602 (57 unmatched); three numbers (6,
+613, 1252) are still missed only by it, and the crawled copy's numbers did
+not move (`npm run measure:turath-import`, which now prints this). What
+changed:
+
+- `ISNAD_CLOSER` reads ﵁ ﵂ ﵃ ﵄ ﵅ beside the spelled «رضي الله عنه…».
+- `HONORIFICS` (`retrieval/hadithText.ts`) is derived from every entry of
+  `HONORIFIC_LIGATURES`, not the six spelled forms of ﷺ ﵊ ﵄ ﵃ ﵂ ﵁ it
+  named, so «عز وجل», «عليه السلام», «تبارك وتعالى» and the rest are deleted
+  on both sides of the text search. Counted first over the owner's
+  hadith-json files: every collection holds some of the twelve added phrases
+  (an-Nasāʾī 454 of 5,768 entries), so `INDEX_VERSION` is 2 and each
+  tablet rebuilds its index once, on first use.
+- The book-side folds that compared a matn with the dataset's spelled text
+  write the signs out first (`expandHonorifics`) rather than drop them:
+  `matnFold` (so `matnShingles` and `agreement`), `shortQuoteHolds`,
+  `shortQuotePhrase` and the miss report's `words`. A crawled book has no
+  sign, so it folds as before. Writing out rather than deleting on both sides
+  departs from the plan's step 0 (which said each fold gets the derived list
+  or a reason): the dataset's text is left as it is, and a turath page folds
+  exactly as its crawled copy. A side effect: the commentary lookup
+  (`findSharh`, through `matnShingles`) now finds a turath matn's sharḥ
+  across a sign, which it missed before.
+- The owner's ḥadīth confirmations are keyed by the quotation's folded words
+  (`hadithPassageKey`), so the wider `HONORIFICS` changed the key of any
+  quotation holding one of the twelve added phrases (a ḥadīth qudsī's «إن
+  الله تبارك وتعالى»). A confirmation saved before is still found: the key
+  under the earlier six-phrase fold is tried after the new one
+  (`earlierKey`, `foldForMatchBefore186`); a new confirmation is saved under
+  the new key. Not covered: a confirmation saved before whose quotation,
+  from a turath book, also held a ﵁-type sign followed by «قال:», where the
+  new isnād closer now cuts the chain and so changes the words too. Turath
+  imports shipped in v0.6.34, two days before; by reading, such a row is rare.
+
 ## 187. A one-paragraph selection's text is not Block.text at a harakah edge or across a run of spaces (2026-12-03, measured)
 
 `readSelection` (`ui/reader/selection.ts:68-93` at 0a1ae43, before the fix) resolves both ends of a
@@ -7053,7 +7093,38 @@ asked, and the sheet show the key prompt only then. It changes the note's
 text in check U's reader captures. Left: outside the order, and harmless
 beyond a misleading link.
 
-## 193. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
+
+## 193. Shamela's contents expander is now a `<button>`, so a crawled book gets only its top-level contents (2026-12-03, measured; found while rebuilding the catalog for the tester books)
+
+`parseBookPage` (`shamela/parseBook.ts:170-175`) finds a collapsed contents
+branch by its expander, `child.tagName === 'A' && classList.contains('exp_bu')`,
+and the importer then fetches each branch from `/ajax/titlechilds/<book>/<id>`
+(`ingest/importer.ts:105-114`). On 2026-12-03 shamela.ws writes the expander
+as `<button type="button" data-id="20" data-book-id="1110" class="exp_bu">`.
+The recorded fixtures (`fixtures/book-12145.html` and the others) have the old
+`<a href="javascript:;" … class="… exp_bu">`, so check V still passes. With
+the live page no branch is found, so no branch is fetched. Measured on 1110
+(Usd al-Ghāba): the landing page parses to 38 contents entries where the
+catalog records 8,148. The same for 8609 (42 against 249) and 10906 (26
+against 6,162). The branch endpoint itself still answers: `titlechilds/1110/20`
+returned its `<ul>` of entries. Whether 9260's contents are still all inline
+was not checked.
+
+Effect, by reading: every book crawled from Shamela from now on, Add book or
+a catalog batch, gets only its top-level contents. The contents panel and
+contents jumps are thinner, and a biography's name index, which is built from
+its contents entries, finds almost nothing. Books already imported are not
+affected, and neither is the fast import from turath, which builds the
+contents from turath's own file. `npm run catalog` fails its edition
+fingerprint on the four biographies for the same reason. This is why
+`CATALOG_ONLY` exists (`scripts/build-catalog.ts`). A fix accepts the
+expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
+`parseTocBranch`, and needs a recorded landing page in the new markup for V.
+`build-catalog.ts` counts only the landing page's contents, so its fingerprint
+would also have to expand branches as the importer does. Left: outside step
+1a of docs/plans/tester-bundle.md.
+
+## 194. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
 
 `src/index.css` has `@import 'tailwindcss'` and no `@source`, so Tailwind
 v4's automatic source detection scans every file git does not ignore,
@@ -7074,7 +7145,7 @@ becomes a rule as well (the review of dark mode's 2a), so the fix needs
 `@source not "../scripts";` beside it, or an explicit `source()`. Left: its
 own change.
 
-## 194. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
+## 195. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
 
 A jump (search result, card, contents) marks the paragraph it lands on
 with a brief tint, `bg-flash/70` (`ui/reader/BlockRow.tsx:131`, before dark
@@ -7089,7 +7160,7 @@ the colour, so it cannot catch it. A fix puts the flash on an overlay or
 gives it an `!important`-free higher-specificity rule in `index.css`. Left:
 its own change.
 
-## 195. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
+## 196. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
 
 The band that marks a skipped block in the margin (`ui/reader/BlockRow.tsx`,
 `bg-skip`, `#d9a441` on `#fbf9f4`) measures 2.14:1, below WCAG 1.4.11's 3:1
@@ -7108,7 +7179,7 @@ measures 3.38 light and 7.72 dark (3:1 for a mark) and allows it no longer.
 The marker group's closest light pair is now Mālikī/skip band, 10.9 ΔE00
 against its floor of 10.
 
-## 196. The ص page number is 2.63:1 (2026-12-03, measured)
+## 197. The ص page number is 2.63:1 (2026-12-03, measured)
 
 The printed-page number in the reader's left margin
 (`ui/reader/BlockRow.tsx`, `text-muted/70` at 11 px) measures 2.63:1 on the
@@ -7122,7 +7193,7 @@ by a thousandth: muted on the page is the palette's tightest text pair
 number is full `text-muted`, in BlockRow.tsx; check C measures 4.50 (4.501)
 light and 6.71 dark and allows it no longer.
 
-## 197. The verse reference is 3.62:1 (2026-12-03, measured)
+## 198. The verse reference is 3.62:1 (2026-12-03, measured)
 
 A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,
 `text-verse/70` at 0.8em) measures 3.62:1 on the page, below 4.5:1 for small
@@ -7133,7 +7204,7 @@ step 4b (7.39 light, 8.80 dark). Allowed in C until then.
 reference is full `text-verse`, in annotations.ts; check C measures 7.39
 light and 8.80 dark and allows it no longer.
 
-## 198. The card-marker count is 2.75:1 (2026-12-03, measured)
+## 199. The card-marker count is 2.75:1 (2026-12-03, measured)
 
 When several cards start in one block, the margin marker shows their count
 (`CardMarkerDot` in `ui/reader/BlockRow.tsx`, `text-accent/70` on
@@ -7144,9 +7215,9 @@ dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
 **Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the
 card-marker count is full `text-accent`, in BlockRow.tsx; check C measures
 4.73 light and 6.24 dark on the count's own accent/15 pill and allows it no
-longer. The pill on the button's hover tint is a separate state, 199.
+longer. The pill on the button's hover tint is a separate state, 200.
 
-## 199. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
+## 200. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
 
 When several cards start in one block, CardMarkerDot (`ui/reader/BlockRow.tsx`)
 draws the count in `text-accent` on its own `bg-accent/15` pill, and the

@@ -2056,14 +2056,23 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   absent on older books, which are Shamela's), and Resume continues a turath
   book from turath, never by crawling its gaps from Shamela. A whole-tablet or
   per-book transfer carries the field with the book row.
-- **The ligatures are written out only where text is shown and searched.** In
+- **The ligatures are written out where text is shown, searched, or compared
+  with a ḥadīth dataset; `Block.text` keeps them.** In
   the reader each sign stays in the page, drawn at no size, and its words are
   CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
   `BlockText.tsx`), so the text content still equals `Block.text` character for
   character and selection offsets are untouched; Android's fonts lack most of
   these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
   with them expanded (`blockSearchText`), contents titles are expanded at
-  import, and search snippets expand them.
+  import, and search snippets expand them. Where a book's matn is compared
+  with a dataset's spelled text, the signs are written out before folding
+  (`matnFold`, so `agreement` and the commentary lookup `findSharh`, and the
+  short-quote checks), so a turath page compares as the crawled copy does;
+  the text search deletes every honorific phrase on both sides
+  (`HONORIFICS`, derived from the ligature table). Before FOUND_ISSUES 186
+  neither did, and turath's 9260 confirmed 1,295 of its numbered matns
+  against Riyāḍ's dataset where the crawled copy confirms 1,600; it now
+  confirms 1,602 (`npm run measure:turath-import`).
 - **Conversion** (`ingest/turathBook.ts`): keys decoded (single diacritics
   U+064B–U+065F standing for turath's field names), headings → contents, each
   line → a paragraph, a title `<span>` covering a line → a heading, verses in
@@ -2071,8 +2080,10 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   Shamela parser's test, applied here to every parenthesis) → verse runs, «…» → quoted
   speech, and the lines after the `_________` rule → `footnote` blocks (a new
   block type, small and ruled off under the text). Structure detection reads
-  the ligature forms of «رضي الله عنه» and the ṣalāh, as does the narrator
-  finder. Block ids, order and contents nodes are formed exactly as the crawl
+  the ligature forms of «رضي الله عنه» and the ṣalāh, as do the narrator
+  finder and the isnād closer that cuts a matn's chain before it is
+  compared (`ISNAD_CLOSER`, since FOUND_ISSUES 186). Block ids, order and
+  contents nodes are formed exactly as the crawl
   forms them.
 - **Nothing is written until the whole file is converted.** When turath has no
   file, cannot be reached, or sends something unreadable, the book is crawled
@@ -2092,7 +2103,7 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
 
 First run offers a **Suggested library**: a short list of recommended works with
 their Shamela IDs already looked up, grouped by purpose — *Texts to study*,
-*Dictionaries*, *Reference for Sources*. Recommended entries are pre-selected,
+*Dictionaries*, *Reference for Sources*, *Biographies*, *Tester books*. Recommended entries are pre-selected,
 everything is optional, it is skippable, and it is reachable afterwards from
 Settings → Add from catalog.
 
@@ -2129,6 +2140,29 @@ Confirmed IDs, with authors verified:
 | 12145 | المصباح المنير — al-Fayyūmī | dictionary | 3,532 |
 | 1673 | فتح الباري — Ibn Ḥajar | reference | 7,996 |
 | 1711 | المنهاج شرح صحيح مسلم — an-Nawawī | reference | 4,086 |
+| 239 | ثلاثة الأصول وأدلتها - وشروط الصلاة - والقواعد الأربع — Ibn ʿAbd al-Wahhāb | reading | 46 |
+| 11257 | شرح ثلاثة الأصول — Ibn ʿUthaymīn | reading | 236 |
+| 11252 | شرح القواعد الأربع — al-Fawzān | reading | 30 |
+| 12836 | الأربعون النووية — an-Nawawī | reading | 81 |
+
+**Tester books** (docs/plans/tester-bundle.md): short books in which verses
+and ḥadīth are tappable, for friends testing a live tag. The last four rows
+above, and 9260, 21812 and 12145, which keep their own group and are listed
+again here through `alsoIn`, so the file names each book once. The screen
+keys a row by group and ID, its selection is a set of IDs, so ticking a book in
+one group ticks it in the other and the batch imports it once. "Select the
+tester books" ticks the whole group; the `recommended` flags are unchanged. A
+build older than `alsoIn` reads the catalog from main and shows those three
+in their own group only. Every ID was checked on shamela.ws and on turath's
+book files on 2026-12-03. Ibn ʿUthaymīn has no sharḥ of al-Qawāʿid al-Arbaʿ on
+Shamela, so al-Fawzān's is listed (the owner's choice).
+
+`CATALOG_ONLY=239,11257 npm run catalog` re-reads only the IDs named and keeps
+every other entry's facts as last recorded. It exists because on 2026-12-03
+Shamela's book pages stopped listing collapsed contents inline (FOUND_ISSUES
+193), so the biographies' contents fingerprints fail and a full run writes
+nothing; the tester books were added that way, with every other non-biography
+ID re-read too.
 
 The catalog is refreshed from `raw.githubusercontent.com` when online and falls
 back to the bundled copy otherwise, so the recommended set can be corrected by

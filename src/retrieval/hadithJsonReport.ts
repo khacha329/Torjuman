@@ -1,6 +1,6 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Book, HadithJsonEntry, QulResource } from '../types';
-import { letterFold } from '../lib/arabic';
+import { expandHonorifics, letterFold } from '../lib/arabic';
 import {
   agreement,
   agrees,
@@ -116,8 +116,9 @@ export function firstWords(matn: string, count = 8): string {
   return matn.replace(BOOK_NUMBER, '').trim().split(/\s+/).slice(0, count).join(' ');
 }
 
+/** A book matn's words, its honorific signs written out as `matnShingles` writes them (FOUND_ISSUES 186). */
 function words(text: string): string[] {
-  return letterFold(text).split(' ').filter(Boolean);
+  return letterFold(expandHonorifics(text)).split(' ').filter(Boolean);
 }
 
 /** `matnShingles`' sampling over words already chosen — here, unstripped. */

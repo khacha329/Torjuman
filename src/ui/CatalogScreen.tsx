@@ -4,6 +4,7 @@ import {
   estimateMinutes,
   groupEntries,
   loadCatalog,
+  TESTER_GROUP,
   totalPages,
   type CatalogResult,
 } from '../catalog/catalogService';
@@ -74,6 +75,10 @@ export function CatalogScreen({
   const pages = totalPages(chosen);
   const started = batch.rows.length > 0;
 
+  const selectAll = (list: CatalogEntry[]) => {
+    setSelected((previous) => new Set([...previous, ...list.map((entry) => entry.shamelaId)]));
+  };
+
   const toggle = (shamelaId: number) => {
     setSelected((previous) => {
       const next = new Set(previous);
@@ -123,11 +128,27 @@ export function CatalogScreen({
           <>
             {groupEntries(entries).map(([group, groupEntriesList]) => (
               <section key={group} className="mb-5">
-                <h2 className="mb-2 text-sm font-semibold">{group}</h2>
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-semibold">{group}</h2>
+                  {/* One tap for the set the tester guide will describe (step 4
+                      of docs/plans/tester-bundle.md writes that guide and
+                      tells testers to press this). The recommended flags are
+                      left alone: the owner's own first run is unchanged. */}
+                  {group === TESTER_GROUP && (
+                    <Button
+                      disabled={groupEntriesList.every((entry) => selected.has(entry.shamelaId))}
+                      onClick={() => selectAll(groupEntriesList)}
+                    >
+                      Select the tester books
+                    </Button>
+                  )}
+                </div>
                 <div className="space-y-2">
                   {groupEntriesList.map((entry) => (
                     <EntryRow
-                      key={entry.shamelaId}
+                      // By group and ID: a book can be listed in two groups
+                      // (`alsoIn`), and two rows with one key would be merged.
+                      key={`${group}:${entry.shamelaId}`}
                       entry={entry}
                       checked={selected.has(entry.shamelaId)}
                       onToggle={() => toggle(entry.shamelaId)}

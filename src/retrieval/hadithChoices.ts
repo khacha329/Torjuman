@@ -11,7 +11,7 @@ import {
   type HadithJsonCollection,
 } from './hadithJson';
 import { stripApparatus } from './sharh';
-import { foldForMatch, type TextCandidate, type TextMatchResult } from './hadithText';
+import { foldForMatch, foldForMatchBefore186, type TextCandidate, type TextMatchResult } from './hadithText';
 
 // ---------------------------------------------------------------------------
 // The ḥadīth a part may be from, when the search cannot stand behind its
@@ -200,21 +200,68 @@ export function hadithChoicesFor(
 // in another block is another passage and is not confirmed by this one.
 // ---------------------------------------------------------------------------
 
-/** Where a quotation is, as a confirmation is keyed; null when no one block holds all its words. */
+/**
+ * Where a quotation is, as a confirmation is keyed; null when no one block
+ * holds all its words.
+ *
+ * `earlierKey` is the key the same quotation had before FOUND_ISSUES 186
+ * widened the honorifics `foldForMatch` deletes, when it differs: «عز وجل»,
+ * «عليه السلام», «تبارك وتعالى» and the rest were words of the key then and
+ * are not now. A confirmation saved before is looked up by it, so it keeps
+ * applying (`withHadithConfirmations`); a new one is saved under `key`.
+ */
 export function hadithPassageKey(
   bookId: string,
   blocks: readonly { id: string; text: string }[],
   quotation: string,
+): { key: string; blockId: string; quote: string; earlierKey?: string } | null {
+  const place = passageWith(foldForMatch, bookId, blocks, quotation);
+  if (!place) return null;
+  const earlier = passageWith(foldForMatchBefore186, bookId, blocks, quotation);
+  return earlier && earlier.key !== place.key ? { ...place, earlierKey: earlier.key } : place;
+}
+
+function passageWith(
+  fold: (text: string) => { words: string[] },
+  bookId: string,
+  blocks: readonly { id: string; text: string }[],
+  quotation: string,
 ): { key: string; blockId: string; quote: string } | null {
-  const words = foldForMatch(stripApparatus(quotation.replace(BOOK_NUMBER, ''))).words;
+  const words = fold(stripApparatus(quotation.replace(BOOK_NUMBER, ''))).words;
   if (words.length === 0) return null;
   const quote = words.join(' ');
   for (const block of blocks) {
-    if (` ${foldForMatch(block.text).words.join(' ')} `.includes(` ${quote} `)) {
+    if (` ${fold(block.text).words.join(' ')} `.includes(` ${quote} `)) {
       return { key: `${bookId}|${block.id}|${quote}`, blockId: block.id, quote };
     }
   }
   return null;
+}
+
+/**
+ * The keys a passage's confirmation is to be removed from when the owner
+ * confirms a choice for it (`confirming`) or takes the confirmation back: the
+ * earlier key always, so a confirmation saved before FOUND_ISSUES 186 cannot
+ * come back through `earlierKey` once it is taken back or replaced, and the
+ * current key only when taken back (a confirmation is then written there).
+ */
+export function confirmationKeysToClear(
+  place: { key: string; earlierKey?: string },
+  confirming: boolean,
+): string[] {
+  return [...(confirming ? [] : [place.key]), ...(place.earlierKey ? [place.earlierKey] : [])];
+}
+
+/** `confirmations` once the owner confirms `row` for the passage at `place`, or takes it back (`row` absent). */
+export function withConfirmationChange<C extends { key: string }>(
+  confirmations: ReadonlyMap<string, C>,
+  place: { key: string; earlierKey?: string },
+  row?: C,
+): Map<string, C> {
+  const next = new Map(confirmations);
+  for (const key of confirmationKeysToClear(place, row !== undefined)) next.delete(key);
+  if (row) next.set(row.key, row);
+  return next;
 }
 
 /** The registry collection a choice's or a confirmation's name names («X …» or «a ḥadīth of X»). */
@@ -270,7 +317,7 @@ export function withHadithConfirmations<T extends TranslatedSegment>(
   const out = segments.map((segment) => {
     if (segment.type !== 'hadith' || !segment.hadithChoices?.length || segment.hadithPicked !== undefined) return segment;
     const place = hadithPassageKey(bookId, blocks, segment.arabic);
-    const row = place ? confirmations.get(place.key) : undefined;
+    const row = place ? confirmations.get(place.key) ?? (place.earlierKey ? confirmations.get(place.earlierKey) : undefined) : undefined;
     const index = row ? confirmedChoice(segment.hadithChoices, row) : -1;
     if (index < 0) return segment;
     changed = true;

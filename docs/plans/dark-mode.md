@@ -608,9 +608,9 @@ rename, the record the reviewer and `--rename` both read.
 - The five light shortfalls (rows 3 at the edge but passing; 15, 46, 47, 48
   failing) become FOUND_ISSUES entries at the next free numbers, each with
   its ratio, and C's `ALLOWED` names them.
-- **As built** (d5755c3 and its review notes): four entries, 195–198, for
+- **As built** (d5755c3 and its review notes): four entries, 196–199, for
   the failing rows 15, 46, 47 and 48; row 3 (4.501, passing) is recorded in
-  196 beside the ص number, which uses the same colour. Pair 45 is measured
+  197 beside the ص number, which uses the same colour. Pair 45 is measured
   on its real background, skip/25 over skip/[0.06] over the page (the note
   card has no surface): 4.90 in light, not D8's 5.27 (5.06 on an active
   card, 45a). C also measures 18p (a search hit in the page) and the error
@@ -680,10 +680,10 @@ rename, the record the reviewer and `--rename` both read.
 One commit per fix, each a single class or token change, its light PNGs
 listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
 
-- **As built**: 7a0a912 (196, ص in full `text-muted`), 55bf541 (197, the
-  verse reference in full `text-verse`), 1cb2636 (198, the marker count in
+- **As built**: 7a0a912 (197, ص in full `text-muted`), 55bf541 (198, the
+  verse reference in full `text-verse`), 1cb2636 (199, the marker count in
   full `text-accent`; its `hover:text-accent`, now the base class, went with
-  it), c99f937 (195, `--color-skip-band`: `#b07f22` light, `#d9a441`
+  it), c99f937 (196, `--color-skip-band`: `#b07f22` light, `#d9a441`
   dark), then 7021f34 (C compares the share pattern with parseHash's) and
   the manifest's .html lines. C: `ALLOWED` is empty; pairs 15, 46, 47, 48
   measure 3.38/7.72, 4.50/6.71, 7.39/8.80, 4.73/6.24 (light/dark). The
@@ -692,11 +692,11 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
   - **U, dump to dump against step 4's on the owner's PC**: the .html of
     reader-page, reader-page-cards, reader-quick-tab, reader-reading-mode
     and reader-reading-mode-vowelled changed, light and dark, both sizes
-    (20 lines), each only by ص's class (196) and, in reader-page-cards, the
-    marker's (198). Light PNGs changed only at 960×600, for those five and
+    (20 lines), each only by ص's class (197) and, in reader-page-cards, the
+    marker's (199). Light PNGs changed only at 960×600, for those five and
     reader-toc (whose screenshot shows the page behind it), all in one
     region, the ص number: at 600×960 the page numbers are `hidden sm:block`
-    and not drawn. **197, 198 and 195 change no PNG**: U's synthetic book
+    and not drawn. **198, 199 and 196 change no PNG**: U's synthetic book
     has no verse reference and no skip band in view, and its card markers
     are all single dots, which take no text colour. Those three are shown by
     C's measurements and by the built CSS (`.bg-skip-band` and both
@@ -704,7 +704,7 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
   - S 171/171, R 117/117.
   - **From the review**: the count's hovered state (its pill on the
     button's hover tint) is 3.92 light, 4.63 dark; C reports it as q6, with
-    no floor, and FOUND_ISSUES 199 leaves it to the owner (it predates 4b).
+    no floor, and FOUND_ISSUES 200 leaves it to the owner (it predates 4b).
     **For the madhhab feature**: Q3 chose Mālikī at ≥ 15 ΔE00 from the skip
     mark; the light skip band is now 10.9 from it (above C's floor of 10,
     and the skip colour itself is still 15.0). That feature's plan should

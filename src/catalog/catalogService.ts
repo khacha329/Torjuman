@@ -91,18 +91,39 @@ export function clearCatalogCache(): void {
 }
 
 /**
+ * The group of short books with verses and ḥadīth to tap, for the friends
+ * testing a live tag (docs/plans/tester-bundle.md). The catalog screen gives
+ * it a button that selects all of it.
+ */
+export const TESTER_GROUP = 'Tester books';
+
+/**
  * Group entries for display, preserving the order the catalog declares.
  *
  * Grouped by purpose — Texts to study, Dictionaries, Reference for Sources —
  * rather than by Shamela's own taxonomy, because the question at first run is
  * "what is this for", not "how does Shamela file it".
+ *
+ * An entry is listed in its own group, then again in each group it names in
+ * `alsoIn`, after that group's own entries. The same entry object appears
+ * twice, so the screen keys a row by group and ID, and its selection, a set
+ * of IDs, ticks both rows and imports the book once.
  */
 export function groupEntries(entries: CatalogEntry[]): [group: string, entries: CatalogEntry[]][] {
   const groups = new Map<string, CatalogEntry[]>();
-  for (const entry of entries) {
-    const list = groups.get(entry.group);
+  const add = (group: string, entry: CatalogEntry) => {
+    const list = groups.get(group);
     if (list) list.push(entry);
-    else groups.set(entry.group, [entry]);
+    else groups.set(group, [entry]);
+  };
+  for (const entry of entries) add(entry.group, entry);
+  for (const entry of entries) {
+    // A remote catalog is shape-checked only for the fields every build
+    // needs (`isCatalog`), so a malformed `alsoIn` is skipped, not trusted.
+    if (!Array.isArray(entry.alsoIn)) continue;
+    for (const group of entry.alsoIn) {
+      if (typeof group === 'string' && group !== entry.group && !groups.get(group)?.includes(entry)) add(group, entry);
+    }
   }
   return [...groups.entries()];
 }
