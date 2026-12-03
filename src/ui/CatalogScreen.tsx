@@ -265,7 +265,7 @@ function EntryRow({
             {entry.title}
           </span>
           {entry.recommended && (
-            <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+            <span className="rounded-full bg-ok-strong px-1.5 py-0.5 text-[10px] text-ok-ink">
               recommended
             </span>
           )}
@@ -314,7 +314,7 @@ function ProgressRow({ row }: { row: EntryState }) {
             row.status === 'failed'
               ? 'text-danger-text'
               : row.status === 'done'
-                ? 'text-emerald-700'
+                ? 'text-ok-text'
                 : 'text-muted'
           }`}
         >

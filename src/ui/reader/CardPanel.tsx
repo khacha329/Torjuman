@@ -461,7 +461,7 @@ function SessionTotals({ stats }: { stats: SessionStats }) {
           </span>
         )}
         {stats.cacheReadTokens > 0 && (
-          <span className="rounded bg-emerald-50 px-1.5 text-emerald-800">
+          <span className="rounded bg-ok px-1.5 text-ok-ink-mid">
             {stats.cacheReadTokens.toLocaleString()} tokens from cache
           </span>
         )}

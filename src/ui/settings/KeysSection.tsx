@@ -83,7 +83,7 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
         <span className="text-sm font-medium">{provider.displayName}</span>
         <span
           className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-            provider.isFree ? 'bg-emerald-100 text-emerald-900' : 'bg-accent/15 text-accent'
+            provider.isFree ? 'bg-ok-strong text-ok-ink' : 'bg-accent/15 text-accent'
           }`}
         >
           {provider.isFree ? 'free' : 'paid'}
@@ -117,7 +117,7 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
           {state === 'testing' ? 'Testing…' : 'Test key'}
         </Button>
         {state === 'valid' && (
-          <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-800">
+          <span className="rounded bg-ok px-2 py-1 text-ok-ink-mid">
             ✓ Key works
           </span>
         )}

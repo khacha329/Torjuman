@@ -58,7 +58,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
             <>
               <div className="mb-1 flex items-center gap-2">
                 <h2 className="font-medium">Start with Gemini</h2>
-                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+                <span className="rounded-full bg-ok-strong px-1.5 py-0.5 text-[10px] text-ok-ink">
                   free
                 </span>
               </div>

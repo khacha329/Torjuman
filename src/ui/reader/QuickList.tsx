@@ -126,7 +126,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
             <footer className="mt-2 flex items-center gap-2 text-[11px]">
               {row.status === 'complete' &&
                 (kept ? (
-                  <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-900">Kept as card</span>
+                  <span className="rounded bg-ok px-2 py-1 text-ok-ink">Kept as card</span>
                 ) : (
                   <button
                     onClick={() => onKeep(row)}

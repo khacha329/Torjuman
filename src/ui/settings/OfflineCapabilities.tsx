@@ -76,7 +76,7 @@ export function OfflineCapabilities() {
         <span
           className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
             online
-              ? 'bg-emerald-100 text-emerald-900'
+              ? 'bg-ok-strong text-ok-ink'
               : 'bg-slate-200 text-slate-700'
           }`}
         >
@@ -93,7 +93,7 @@ export function OfflineCapabilities() {
             <span
               className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
                 capability.offline === 'yes'
-                  ? 'bg-emerald-100 text-emerald-900'
+                  ? 'bg-ok-strong text-ok-ink'
                   : capability.offline === 'no'
                     ? 'bg-danger-strong text-danger-ink'
                     : 'bg-notice-strong text-notice-ink'

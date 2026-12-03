@@ -124,6 +124,15 @@
   --color-failed: oklch(96.9% 0.015 12.422);
   --color-failed-edge: oklch(89.2% 0.058 10.001);
   --color-failed-ink: oklch(41% 0.159 10.272);
+  /* Success and "free" or "ready": Tailwind's emerald 50/100/200/300 for
+     fills and borders, 700/800/900 for text. */
+  --color-ok: oklch(97.9% 0.021 166.113);
+  --color-ok-strong: oklch(95% 0.052 163.051);
+  --color-ok-edge: oklch(90.5% 0.093 164.15);
+  --color-ok-edge-strong: oklch(84.5% 0.143 164.978);
+  --color-ok-text: oklch(50.8% 0.118 165.612);
+  --color-ok-ink-mid: oklch(43.2% 0.095 166.913);
+  --color-ok-ink: oklch(37.8% 0.077 168.94);
 }
 
 html,

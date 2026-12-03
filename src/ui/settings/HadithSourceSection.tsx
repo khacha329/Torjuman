@@ -81,7 +81,7 @@ export function HadithSourceSection() {
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                     source.providesEnglish
-                      ? 'bg-emerald-100 text-emerald-900'
+                      ? 'bg-ok-strong text-ok-ink'
                       : 'bg-slate-200 text-slate-700'
                   }`}
                 >

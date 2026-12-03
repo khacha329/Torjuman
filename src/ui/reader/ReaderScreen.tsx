@@ -1115,7 +1115,7 @@ function NoKeyBanner() {
   return (
     <div
       dir="ltr"
-      className="ltr-isolate flex shrink-0 flex-wrap items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] text-emerald-900"
+      className="ltr-isolate flex shrink-0 flex-wrap items-center gap-2 border-b border-ok-edge bg-ok px-3 py-1.5 text-[11px] text-ok-ink"
     >
       <span>
         No translation key yet. Gemini's is free, needs no payment method, and takes about
@@ -1123,7 +1123,7 @@ function NoKeyBanner() {
       </span>
       <a
         href={hrefFor({ name: 'settings', tab: 'translation' })}
-        className="rounded border border-emerald-300 bg-surface px-2 py-0.5 font-medium hover:bg-emerald-100"
+        className="rounded border border-ok-edge-strong bg-surface px-2 py-0.5 font-medium hover:bg-ok-strong"
       >
         Add a key
       </a>

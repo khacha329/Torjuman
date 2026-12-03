@@ -426,7 +426,7 @@ function CompactBadge({ card }: { card: TranslationCard }) {
     card.providerId === 'offline'
       ? 'border-slate-400 bg-slate-100 text-slate-700'
       : badge.isFree
-        ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+        ? 'border-ok-edge-strong bg-ok text-ok-ink'
         : 'border-accent/40 bg-accent/10 text-accent';
 
   return (
@@ -452,7 +452,7 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
   const tone = offline
     ? 'border-slate-400 bg-slate-100 text-slate-700'
     : badge.isFree
-      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+      ? 'border-ok-edge-strong bg-ok text-ok-ink'
       : 'border-accent/40 bg-accent/10 text-accent';
 
   return (
@@ -519,7 +519,7 @@ function CostLabel({ card }: { card: TranslationCard }) {
       )}
       {cached && (
         <span
-          className="rounded bg-emerald-50 px-1 text-emerald-800"
+          className="rounded bg-ok px-1 text-ok-ink-mid"
           title={`${card.usage.cacheReadTokens.toLocaleString()} tokens served from the prompt cache instead of being re-billed as fresh input`}
         >
           cached ×{card.usage.cacheReadTokens.toLocaleString()}

@@ -21,5 +21,12 @@
   "text-red-900": "text-danger-ink",
   "bg-rose-50": "bg-failed",
   "border-rose-200": "border-failed-edge",
-  "text-rose-900": "text-failed-ink"
+  "text-rose-900": "text-failed-ink",
+  "bg-emerald-50": "bg-ok",
+  "bg-emerald-100": "bg-ok-strong",
+  "border-emerald-200": "border-ok-edge",
+  "border-emerald-300": "border-ok-edge-strong",
+  "text-emerald-700": "text-ok-text",
+  "text-emerald-800": "text-ok-ink-mid",
+  "text-emerald-900": "text-ok-ink"
 }
