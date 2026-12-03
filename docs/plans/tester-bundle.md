@@ -41,8 +41,9 @@ books in which verses **and** ḥadīth are tappable. Four parts:
   entities: `ingest/crawler.ts:666-667`). The numbered matn of the Forty's
   sharḥ (21812) and of 9260 is tappable with no collection imported
   (`nawawi40:<n>` / `riyadussalihin:<n>`, `exact`:
-  `quran/detectEntities.ts:424-445`, `:549-561`); its sheet asks for a
-  sunnah.com key until FOUND_ISSUES 192 is fixed (Q27). Ḥadīth quoted
+  `quran/detectEntities.ts:424-445`, `:549-561`); with no collection imported
+  its sheet asks, accurately, for a sunnah.com key (FOUND_ISSUES 192, Q27,
+  matters only once a pack carries the dump). Ḥadīth quoted
   mid-text, the only kind al-Uṣūl ath-Thalātha's sharḥ has (inferred from
   its structure profile, not read), need ḥadīth collections in the pack,
   which waits on sunnah.com's answer (Q8). Checked by the owner on a tablet in Chrome and
@@ -580,7 +581,9 @@ Proposed list, tuned by the harness (Q17):
 - **His word, referred to:** قوله · لقوله · كقوله · ومنه قوله · في قوله —
   **but not** when «تعالى», «سبحانه», «عز وجل», «جل جلاله», «تبارك» or
   «الله» follows within two words of the cue fold (that is a verse cue, and
-  verses are already found)
+  verses are already found) — except «الله» preceded by «صلى», a blessing
+  on the Prophet that the cue fold keeps when it is not in the table
+  («قوله صلى الله عليه وعلى آله وسلم» stays a cue; check H, step 3a)
 - **Reference to a report:** في الحديث · وفي الحديث · في حديث · كما في
   حديث · جاء في الحديث · ثبت عن النبي · صح عن النبي · وفي الصحيحين · في
   الصحيح
@@ -1082,10 +1085,13 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
   cut-short refusal.
 - **R15. The batch's turath road** differs from Add book's in one place: it
   waits on 'busy'. *Caught by:* the 1b scenario if feasible, else M.
-- **Related, not in this plan: FOUND_ISSUES 192.** A friend has no
-  sunnah.com key, so the ḥadīth sheet's note will send them to add one
-  where it would not be used. Q27 asks whether to fix it before the testers
-  start.
+- **Related, not in this plan: FOUND_ISSUES 192.** 192 is the prompt for a
+  sunnah.com key appearing where the key would not be used: Mālik and
+  Aḥmad, or a collection whose newest import is sunnah.com's dump. A friend
+  with no collection imported who opens a numbered matn of 21812 or 9260 is
+  asked for a key accurately, since sunnah.com would be asked, and that
+  stays after 192 is fixed. 192 matters to testers only once a pack carries
+  the dump (Q8). Q27 asks whether to fix it before then.
 
 ## Questions
 
@@ -1205,8 +1211,8 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
     Experimental features is on? *Recommended: yes; it is your tool, not
     the testers'.*
 27. **FOUND_ISSUES 192** (the sheet's misleading sunnah.com key prompt).
-    Fix it before the testers start, as its own small change?
-    *Recommended: yes.*
+    Fix it as its own small change before a pack carries the dump (it
+    does not affect testers until then)? *Recommended: yes.*
 28. **dorar for an inline match.** The approved old plan says no
     sunnah.com or dorar lookup for an inline match
     (`docs/plans/hadith-text-matching.md:86`). Keep that, so an inline mark's
