@@ -1,5 +1,5 @@
 # Selection as reliable as it can be
-Status: draft — awaiting the owner's approval
+Status: approved by the owner on 2026-12-03 (answers below); P1 in progress
 Base commit: a21d267 (main e97fb41 merged into the plan's first commit a89028c)   Branch: claude/selection-plan (this plan); one `claude/<topic>` branch per step below
 
 All `file:line` references are at a21d267.
@@ -1484,3 +1484,35 @@ could treat the sign as its own word.
 
 ## Owner's answers
 
+Given on 2026-12-03, in the owner's words where quoted. **Q1–Q20 as
+recommended**, with these stated in particular:
+
+- **Q1.** Yes: P1 fixes 187 in its own commit after the guard.
+- **Q2.** Yes: the dev-only sink and `app/devHooks.ts`, kept out of builds
+  and proved so by `check-dev-only`.
+- **Q3.** Yes: WebKit, report-only; adb and DuckDuckGo are the only device
+  tools.
+- **Q4, Q5.** As recommended: Settings → About under Experimental features;
+  length plus the first and last 12 characters.
+- **Q6.** Study's full rail in Reading mode.
+- **Q7.** Yes, marks from the rail in Reading mode; the margin stays inert.
+- **Q8.** The chips line inside the quick translation.
+- **Q9.** As recommended: keep both the freeze and the restore.
+- **Q10.** One Grow button.
+- **Q11.** As recommended.
+- **Q12.** Snap at action time.
+- **Q13.** No `DB_VERSION` bump. "An optional value field is not a schema
+  change in the Never rule's sense (no store, index or key path changes)."
+  That reading is written into CLAUDE.md's trap 6 so it is settled.
+- **Q14.** "Moved", with the owner's tap to keep the new place.
+- **Q15, Q16.** As recommended.
+- **Q17.** This order, P8 included.
+- **Q18.** Yes: W must pass on the owner's PC before P4c, P5, P6 and P7
+  merge.
+- **Q19.** As recommended: file 187–190 in P1 and leave 188–190.
+- **Q20.** Leave the drawing for now; decide after W12.
+
+The owner's word, also given: merge each step when its checks are green (W
+included where Q18 requires it); one branch per step as planned; do not tag.
+For P3 the tablet is connected by USB with adb, and the owner is to be told
+when the dev server must be running and `adb reverse` set.

@@ -243,6 +243,12 @@ Things that have already gone wrong once. Most have a README section; 5, 6,
    fresh installs get it and every existing tablet does not. The
    whole-tablet transfer copies every store raw and refuses a different
    schema version, so both tablets must run the same app version.
+   **An optional value field inside rows of an existing store is not a
+   schema change** in the Never rule's sense: no store, index or key path
+   changes, so no `DB_VERSION` bump and no `STORES` edit (the owner's ruling,
+   `docs/plans/selection.md` Q13). Old rows simply lack the field, so the
+   code reading it must treat it as optional, and any backfill is the
+   feature's own code, not the upgrade branch.
 7. **The reader scrolls the page, not a box.** `useWindowVirtualizer` with
    `scrollMargin` measured from the screen root (observing `body` never fires:
    `html, body { height: 100% }`), a sticky header, a sticky card-panel
