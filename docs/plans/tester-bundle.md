@@ -35,10 +35,12 @@ books in which verses **and** ḥadīth are tappable. Four parts:
 **Done when:**
 
 - A friend on a fresh install, following `docs/TESTER_GUIDE.md` alone, ends
-  with the tester books imported from turath, the starter pack's
-  resources and collections in Settings, a working Gemini key, and tappable
-  verses and ḥadīth in al-Uṣūl ath-Thalātha's sharḥ and the Forty's sharḥ.
-  Checked by the owner on a tablet in Chrome and in DuckDuckGo (M).
+  with the tester books imported from turath, whatever the starter pack
+  carries in Settings, a working Gemini key, and tappable verses in every
+  tester book. Tappable ḥadīth in al-Uṣūl ath-Thalātha's sharḥ and the
+  Forty's sharḥ need ḥadīth collections in the pack, which waits on
+  sunnah.com's answer (Q8). Checked by the owner on a tablet in Chrome and
+  in DuckDuckGo (M).
 - Check D proves that a starter pack carries no key, no localStorage entry
   and no row of any excluded store, and that its import leaves every other
   store untouched.
@@ -64,7 +66,7 @@ books in which verses **and** ḥadīth are tappable. Four parts:
   changes. Check D must come out identical on the schema.
 - **No change to the whole-tablet transfer's behaviour.** It stays a full
   replace with the same-schema refusal. The pack is a separate format; step
-  2a only moves the shared NDJSON helpers, structure only.
+  2a only moves the shared NDJSON helpers, with the two adaptations it names.
 - **No key path at all in the pack.** The pack module does not import
   `services/secrets.ts` and writes no `local` line. There is no "include my
   keys" box.
@@ -230,7 +232,9 @@ catalogue** (his author page, id 57, was searched). Q1 proposes Fawzān's.
   (`candidateNumbers`, `:741-755`). Scan mode was built for "step 6" of
   `docs/plans/hadith-text-matching.md` (approved 2026-11-20, "Marks and
   offline"), which was never built. **Part 3 of this plan is that step 6,
-  with the owner's new cue gate, and its step 7's dorar rule (R6 there).**
+  with the owner's new cue gate, and that plan's rule that an inline match
+  asks neither sunnah.com nor dorar (its R6; `hadith-text-matching.md:86`;
+  Q28).**
 - **The index.** Per collection, sixteen `idx:` rows under the resource,
   base64 so the whole-tablet transfer's JSON keeps them, rebuilt when a part
   is missing or of another `INDEX_VERSION` (`hadithText.ts:78`,
@@ -273,6 +277,9 @@ catalogue** (his author page, id 57, was searched). Q1 proposes Fawzān's.
     `HONORIFIC_LIGATURES` (`lib/arabic.ts:521-540`) — a turath book loses
     the words while the dataset keeps them. Each such phrase inside a quoted
     ḥadīth breaks the windows it falls in.
+  - The same drop hides a divine honorific from anything reading folded
+    words: in a turath book «قوله ﷿» folds to «قوله» alone. Design 3.2
+    reads the cues on expanded text for that reason.
   - `ISNAD_CLOSER` needs «رضي الله عنه» spelled out. So in a turath book,
     «عن أبي هريرة ﵁ قال:» keeps its isnād, and `stripApparatus` hands the
     isnād to `matnShingles` and to `agreement`, the test that confirms
@@ -322,8 +329,13 @@ import the book twice in one batch.
 **1.2 The batch takes the fast road.** `importOne` asks `turathHasBook`
 (`ingest/turathImport.ts:38`) after the preview. When turath has the book
 and it is not in the library (`turathRefusal` null), the batch calls
-`crawler.startTurath(preview)` instead of `createBookFromPreview` +
-`crawler.start`. `turathInto` already falls back to the Shamela crawl, with
+`crawler.startTurath({ ...preview, role: entry.role })` instead of
+`createBookFromPreview` + `crawler.start`. The role is spread in on purpose,
+as `importOne` already does for the crawl (`importBatch.ts:239-246`):
+`turathInto` builds the book row from the preview it is given
+(`crawler.ts:624`, `:637-640`), and a dictionary gets its root index only
+from that role (`:666`). Passed the bare preview, 12145 could arrive with
+the importer's guessed role and no root index. `turathInto` already falls back to the Shamela crawl, with
 the reason in the progress, when turath cannot supply the file. A book
 already in the library resumes as today. The 'busy' wait and the stop
 buttons are unchanged. `estimateMinutes` stays the crawl's estimate, and
@@ -362,9 +374,11 @@ compared for equality.
   stores exist since version 7, and their key paths have not changed.
   - Rows from an older app lack later optional fields. Readers already
     treat those as absent (`numbering`, `sourceConvertedAt`, `grade`, …).
-  - Derived rows of another version (`idx:` parts under another
-    `INDEX_VERSION`, `num:` rows of another `v`) are rebuilt on first use
-    by the self-heal (`hadithTextIndex.ts:28-33`).
+  - `idx:` parts of another `INDEX_VERSION` are rebuilt and written back on
+    first use by the stored self-heal (`hadithTextIndex.ts:28-33`).
+  - A `num:` row that is missing or of another `v` is different: it is
+    rebuilt **in memory** on each read and never written back
+    (`types/qul.ts:205-209`). Correct either way, only repeated work.
 - **A friend on an older tag than the pack**, with the same pack version,
   gets rows with fields that tag does not read. IndexedDB keeps them, and
   nothing breaks.
@@ -381,18 +395,29 @@ compared for equality.
     the import deletes any rows under the same resource id
     (`deleteQulResource`), so a retry starts clean.
   - **A collection the install already has is kept, not replaced** (Q12).
-    The pack's copy is skipped and the summary says so. Replacing would
+    "Already has" means a `hadith-json` resource with the same `collection`
+    slug (as `hadithResourceFor` picks one), not the same resource id: ids
+    are random per import (`newId('qul')`, `hadithJsonImport.ts:58`), so
+    the owner's id never matches a friend's. Other QUL resources are
+    matched by `seed.slug` where they have one, else by id. The pack's copy
+    is skipped and the summary says so. Replacing would
     need the confirmation carry (`planConfirmationCarry`) and a new
     library → retrieval edge. A fresh install has nothing to keep.
 - **Glossary.** Merged by normalized Arabic, as Settings → Glossary →
   Import JSON merges (`ui/settings/GlossaryTable.tsx:44-95`). That merge is
-  moved first, structure only, into a pure `mergeGlossary` in `lib/`
-  (step 2a), so the pack and the Settings import share one rule.
-- **Profiles.** Put by id. The owner's version of the default profile
-  (`DEFAULT_PROFILE_ID`, `translation/profiles.ts:66-77`) replaces the
-  friend's untouched default; Q10 is about profiles pinned to Claude. After
-  the write the app reloads its state, so `loadAll`'s profile migration
-  (`app/AppContext.tsx:144-176`) runs on them.
+  moved first into a pure `mergeGlossary` in `lib/` (step 2a), so the pack
+  and the Settings import share one rule.
+- **Profiles.** Put by id: a pack profile replaces the install's profile
+  with the same id, whatever was edited there. That always includes the
+  default (`DEFAULT_PROFILE_ID`, `translation/profiles.ts:66-77`), which
+  every install has. The confirm screen names each profile it replaces.
+  - **This changes cache keys, as the glossary does.** The profile's id and
+    version are inputs of `cacheKeyFor` (trap 5). A replaced profile at
+    another version makes cards made with it show as stale (R9). A fresh
+    install has no cards.
+  - Q10 is about profiles pinned to Claude.
+  - After the write the app reloads its state, so `loadAll`'s profile
+    migration (`app/AppContext.tsx:144-176`) runs on them.
 - **Nothing else is touched**, and D proves it (2.7).
 
 **2.5 Export.** A Settings section, "Starter pack for testers", shown only
@@ -419,7 +444,7 @@ rule the export screen applies.
 | `surah-info-en` (QUL) | Mawdūdī's Tafhīm sūrah introductions | "in copyright" (`seed.ts:107-121`) | **must stay out**: the tick is disabled |
 | topics (QUL `topics.db`) | QUL's editorial topic grouping | none recorded | **not confirmed**: off by default; Q9 |
 | any other tafsīr the owner imported (Ibn Kathīr, as-Saʿdī, …) | varies | none recorded | **not confirmed**: off by default. A classical work's age does not settle the terms of QUL's edition of it |
-| sunnah.com dump: Bukhārī, Muslim, Tirmidhī, Abū Dāwūd, Nasāʾī, Ibn Mājah, Riyāḍ, the Forty | Arabic, with English translations (publishers' editions) | terms by email: an offline copy refreshed monthly; giving it to others not recorded | **not confirmed**: Q8 |
+| sunnah.com dump: Bukhārī, Muslim, Tirmidhī, Abū Dāwūd, Nasāʾī, Ibn Mājah, Riyāḍ, the Forty | Arabic, with English translations (publishers' editions) | terms by email, covering the whole dump: an offline copy refreshed monthly; giving it to others not recorded | **not confirmed**: off, Arabic included, until sunnah.com answers (Q8) |
 | hadith-json: Mālik, Aḥmad | scraped from sunnah.com | "personal use; a legitimate distribution method is a later decision" (`docs/RESOURCES.md`) | **out** unless Q8 settles it with sunnah.com |
 
 Giving a copy privately to a few friends is still distribution. "Private"
@@ -511,12 +536,35 @@ The scope is every imported collection, in the order the owner chose for the
 text search (Q3 of the old plan): the book's own collection, then Bukhārī,
 Muslim, the rest.
 
-**3.2 The cues.** Read on folded words: `foldForMatch` output, honorifics
-already deleted and ligatures dropped, so Shamela's «صلى الله عليه وسلم»,
-turath's ﷺ and a bare mention look the same. Up to `CUE_SLACK_WORDS` (3)
-other words may sit inside a cue, for «عليه السلام» and «صلى الله عليه وعلى
-آله وسلم», which `HONORIFICS` does not delete, and for a name. Proposed
-list, tuned by the harness (Q17):
+**3.2 The cues.** Not read on `foldForMatch` output. After step 0 that
+deletes every phrase of `HONORIFIC_LIGATURES`, «عز وجل», «جل جلاله»,
+«سبحانه وتعالى» and «تبارك وتعالى» included. And `letterFold` alone drops
+turath's ﷿ and ﷻ. Either way the verse exclusion below could no longer
+see them, and «قوله عز وجل» would become a ḥadīth cue.
+
+So the cues have their own fold, made from the same per-word tokens
+(3.1), so both views map to the same offsets:
+
+1. `expandHonorifics` first, so a ligature becomes its words;
+2. then `letterFold` per word;
+3. then the **honorifics of persons** are deleted: the ṣalāh, «رضي الله
+   عنه» and its forms, «عليه السلام» and its forms, «رحمه الله» and
+   «رحمهم الله»;
+4. the **four divine honorifics** («عز وجل», «جل جلاله», «سبحانه وتعالى»,
+   «تبارك وتعالى») are **kept**, for the exclusion to read.
+
+The matcher itself still reads `foldForMatch` words, everything deleted.
+Shamela's «صلى الله عليه وسلم», turath's ﷺ and a bare mention look the
+same to both. Up to `CUE_SLACK_WORDS` (3) other words may sit inside a cue:
+for a name, and for a form of the ṣalāh the table does not hold («صلى الله
+عليه وعلى آله وسلم»).
+
+*Rejected:* keeping the divine phrases out of step 0's derived
+`HONORIFICS`. The cue fold would still see «قوله» alone wherever turath
+writes ﷿, because `letterFold` drops it; and the matcher would again lose
+those words on one side only, which is half of 186. Q24 asks.
+
+Proposed list, tuned by the harness (Q17):
 
 - **The Prophet's speech:** قال رسول الله · قال النبي · وقال/فقال رسول
   الله · يقول رسول الله · قول النبي · قول الرسول · سمعت رسول الله (يقول) ·
@@ -524,8 +572,9 @@ list, tuned by the harness (Q17):
 - **Transmission:** عن النبي (أنه قال) · عن رسول الله · أن النبي · أن رسول
   الله · أنه قال (after a Companion's name within the slack)
 - **His word, referred to:** قوله · لقوله · كقوله · ومنه قوله · في قوله —
-  **but not** when «تعالى», «سبحانه», «عز وجل» or «الله» follows within two
-  words (that is a verse cue, and verses are already found)
+  **but not** when «تعالى», «سبحانه», «عز وجل», «جل جلاله», «تبارك» or
+  «الله» follows within two words of the cue fold (that is a verse cue, and
+  verses are already found)
 - **Reference to a report:** في الحديث · وفي الحديث · في حديث · كما في
   حديث · جاء في الحديث · ثبت عن النبي · صح عن النبي · وفي الصحيحين · في
   الصحيح
@@ -544,7 +593,8 @@ list, tuned by the harness (Q17):
 - **Matched but not confident, or `ambiguous`:** `matchQuality: 'partial'`,
   `reference: ''`. The sheet re-runs the text search on the span and shows
   the candidates (the scoped ambiguous state the T1 sheet already has),
-  never one English chosen for the reader (Q20).
+  never one English chosen for the reader (Q20). It is a mark, so
+  `markableByBlock` keeps it.
 - **A cue whose quotation matched nothing:** Q19. Recommended:
   - an entity only when the cue is followed by a delimited quotation («…»,
     ((…)), or after a colon to the sentence's end) of at least
@@ -567,12 +617,18 @@ list, tuned by the harness (Q17):
 - `segmentSelection` cuts it like any `hadith` entity.
 
 Two changes are needed:
-- **The dorar cache rule (R6 of the old plan).** For an entity with
-  `matchedBy: 'text'`, `lookupHadith` caches dorar's record under a key
-  scoped to the span, `<bookId>#t:<hash of the span's folded words>`, never
-  under the dataset reference. So a fragment's Arabic is never stored as the
-  whole ḥadīth's. **The marks do not ship without this** (it is in the same
-  PR as the wiring).
+- **No sunnah.com or dorar lookup for an inline match**, the approved old
+  plan's own rule (`docs/plans/hadith-text-matching.md:86`, "No sunnah.com
+  or dorar lookup *for* an inline match (R6)"). For an entity with
+  `matchedBy: 'text'`, `lookupHadith` answers from the imported collection
+  only: it asks neither sunnah.com nor dorar, and it writes nothing to
+  `hadiths`. So a fragment's Arabic is never stored as a whole ḥadīth's
+  (R6), and the sheet shows no grading for an inline mark. **The marks do
+  not ship without this** (step 3d, in the same PR as the wiring).
+  - *The alternative, a departure from that rule:* let the sheet ask dorar,
+    for gradings, and cache its record under a key scoped to the span
+    (`<bookId>#t:<hash of the span's folded words>`), never under the
+    dataset reference. Q28 asks. *Recommended: keep the old rule.*
 - **Two entities with one reference** in one on-device selection.
   `references` is a Map keyed by reference (`useTranslator.ts:236`), so the
   second span replaces the first as the matn the import is confirmed
@@ -598,9 +654,11 @@ Two changes are needed:
 - **The harness.** `npm run measure:inline-hadith`, PC only, like the other
   `measure:` scripts.
 - **Inputs, all gitignored:**
-  - turath's files for the seven tester IDs in
+  - turath's files for the six tester IDs that get entities (239, 11257,
+    11252, 12836, 21812, 9260) in
     `fixtures/sources/turath/file-books-v3-<id>.json` (9260's is already
-    there);
+    there). 12145 is not measured and not in the table below: a dictionary
+    gets a root index, not entities (`crawler.ts:666-667`);
   - the sunnah dump converter's output folder (`--dump <folder>`);
   - a labels file `local-data/inline-hadith-labels.json`.
 - **What it does.** It converts each book with `convertTurathBook`, builds
@@ -659,8 +717,9 @@ Playwright scripts if any are needed). Outline:
    the free tier there; the guide does not paraphrase them. The key stays on
    your tablet. **Never send it to anyone, the owner included**; no report
    needs it.
-5. **The tester books.** Settings → Add from catalog → Tester books →
-   "Select the tester books" → Import. Seconds per book from turath; the
+5. **The tester books.** Settings → Library → Add from catalog (the path
+   the app itself names, `ui/reader/BiographySheet.tsx:177`) → Tester books
+   → "Select the tester books" → Import. Seconds per book from turath; the
    Riyāḍ sharḥ and the dictionary take longer.
 6. **What to test**, as a checklist: tap a verse; tap a ḥadīth in the
    Uṣūl sharḥ and in the Forty's sharḥ; select a passage and translate;
@@ -668,7 +727,9 @@ Playwright scripts if any are needed). Outline:
    selection; look a word up in al-Miṣbāḥ; both orientations.
 7. **How to report** (Q25): what you did, what you expected, what happened,
    the app version (Settings → About), the browser, a screenshot. For a
-   selection problem, Experimental features → Copy selection report. It
+   selection problem, turn on Experimental features, then Settings → About →
+   Selection log → Copy selection report
+   (`ui/settings/SelectionLogSection.tsx:41`, `:50`). It
    holds no key, but it does hold a few words of the book, so send it
    privately, never post it publicly.
 
@@ -679,13 +740,13 @@ Playwright scripts if any are needed). Outline:
 | 0 | `claude/fix-186` | `retrieval/sharh.ts`, `retrieval/hadithText.ts`, `scripts/verify-hadith-text.ts`, FOUND_ISSUES | 186: the closer reads ﵁…﵅; `HONORIFICS` derived from `HONORIFIC_LIGATURES`; `INDEX_VERSION` 2 if the count says so | T B L H P Q, V + turath measurement (owner), X | R7, R12 |
 | 1a | `claude/tester-catalog` | `types/catalog.ts`, `catalog/catalogService.ts`, `ui/CatalogScreen.tsx`, `scripts/build-catalog.ts`, `public/catalog.json`, README | four seeds, `alsoIn`, group button | T B L U, `npm run catalog`, V (owner), X | R11 |
 | 1b | `claude/catalog-fast-import` | `catalog/importBatch.ts`, `ui/CatalogScreen.tsx` (row text) | batch takes turath when it can | T B L U, + a catalog scenario if feasible, M, X | R15 |
-| 2a | `claude/starter-pack` (commit 1) | new `library/ndjsonFile.ts`, `library/deviceTransfer.ts`; new `lib/glossaryMerge.ts`, `ui/settings/GlossaryTable.tsx` | structure only: move the NDJSON helpers and the glossary merge | T B L D (identical), X | none |
-| 2b | `claude/starter-pack` (commit 2) | new `library/starterPack.ts`, `scripts/verify-storage-harness.ts`, `scripts/verify-storage.mjs`, `docs/refactor/phase4/storage.json` | export, inspect, import; D scenarios | T B L D (re-baseline: new scenarios only), X | R1, R2, R3, R14 |
-| 2c | `claude/starter-pack` (commit 3) | new `ui/settings/StarterPack.tsx`, `ui/settings/SettingsScreen.tsx`, `ui/ReceiveTransferScreen.tsx`, `ui/OnboardingScreen.tsx`, `.gitignore`, README, ARCHITECTURE | export section, third file kind, onboarding link | T B L U (re-baseline) D, M, X | R4, R9 |
+| 2a | `claude/starter-pack` (commits 1 and 2) | commit 1: new `library/ndjsonFile.ts`, `library/deviceTransfer.ts`; commit 2: new `lib/glossaryMerge.ts`, `ui/settings/GlossaryTable.tsx` | structure only, with the named adaptations: the NDJSON helpers, then the glossary merge | T B L D (identical), X, each commit | none |
+| 2b | `claude/starter-pack` (commit 3) | new `library/starterPack.ts`, `scripts/verify-storage-harness.ts`, `scripts/verify-storage.mjs`, `docs/refactor/phase4/storage.json` | export, inspect, import; D scenarios | T B L D (re-baseline: new scenarios only), X | R1, R2, R3, R14 |
+| 2c | `claude/starter-pack` (commit 4) | new `ui/settings/StarterPack.tsx`, `ui/settings/SettingsScreen.tsx`, `ui/ReceiveTransferScreen.tsx`, `ui/OnboardingScreen.tsx`, `.gitignore`, README, ARCHITECTURE | export section, third file kind, onboarding link | T B L U (re-baseline) D, M, X | R4, R9 |
 | 3a | `claude/inline-hadith` (commit 1) | new `quran/inlineHadith.ts`, `scripts/verify-hadith-text.ts`, new `scripts/measure-inline-hadith.ts`, `package.json` | pure detector and harness; no caller in the app | T B L H, harness (owner), X | R5 |
 | 3b | same branch (commit 2) | `quran/inlineHadith.ts` | thresholds and cue list as the owner's labels decide | T H, harness (owner), X | R5 |
 | 3c | same branch (commit 3) | `types/entities.ts`, `types/book.ts`, `quran/entityService.ts`, `ui/settings/EntitySection.tsx`, `scripts/verify-parsers.ts` | wiring, stamp, staleness, Settings counts, V's Riyāḍ guard | T B L H S R U P D, V (owner), M, X | R7, R8, R13 |
-| 3d | same branch (commit 4) | `retrieval/HadithSource.ts`, `ui/reader/ReaderSheets.tsx`, `ui/reader/useTranslator.ts`, `translation/offline/segmentSelection.ts` (comments only, if nothing else changes) | dorar's scoped cache key; references by entity id | T B L U P, M, X | R6 |
+| 3d | same branch (commit 4) | `retrieval/HadithSource.ts`, `ui/reader/ReaderSheets.tsx`, `ui/reader/useTranslator.ts`, `translation/offline/segmentSelection.ts` (comments only, if nothing else changes) | no sunnah.com or dorar lookup for an inline match (or Q28's scoped key); references by entity id | T B L U P, M, X | R6 |
 | 4 | `claude/tester-guide` | new `docs/TESTER_GUIDE.md`, README, STATUS | the guide | `docs:map --check`, X; the owner follows it on a fresh install (M) | R10 |
 
 **Order:** 0 → 1a → 1b → 2a → 2b → 2c → 3a → (owner labels) → 3b → 3c → 3d →
@@ -703,10 +764,13 @@ re-baselined check goes in its own commit of the same step, as before.
   «أن رسول الله ﷺ» already passes: the sign is a letter inside the
   40-letter run.
 - **`HONORIFICS`** becomes the folded spelled form of **every** entry of
-  `HONORIFIC_LIGATURES`, plus the two it has that the table lacks
-  («عليه الصلاة والسلام» is in both). Then a turath book, which drops the
-  sign, and a dataset or Shamela book, which spells the words, lose the same
-  words.
+  `HONORIFIC_LIGATURES`. Its six entries today (`hadithText.ts:197-204`)
+  are the spelled forms of ﷺ ﵊ ﵄ ﵃ ﵂ ﵁; the other twelve of the table's
+  eighteen are added, «عز وجل», «جل جلاله», «سبحانه وتعالى» and «تبارك
+  وتعالى» among them. Then a turath book, which drops the sign, and a
+  dataset or Shamela book, which spells the words, lose the same words.
+  Design 3.2 says why the cues use their own fold, which keeps the four
+  divine phrases.
   - **Measured first**, on the owner's PC: how many entries of each
     imported collection contain any of the newly deleted phrases. If any
     do, the dataset side's windows change, so `INDEX_VERSION` goes to 2
@@ -746,8 +810,11 @@ re-baselined check goes in its own commit of the same step, as before.
 
 - **Changes.** `importOne` after `fetchBookPreview`:
   1. `turathHasBook`;
-  2. if true and the book is not in the library, `crawler.startTurath(preview)`
-     inside the same busy-wait loop;
+  2. if true and the book is not in the library,
+     `crawler.startTurath({ ...preview, role: entry.role })` inside the same
+     busy-wait loop. The catalog's role must reach the book row (Design
+     1.2); the scenario below asserts a dictionary entry arrives as
+     `role: 'dictionary'` with its root index;
   3. otherwise as today.
 
   A `TurathRefusedError` cannot happen there (the book was checked), but is
@@ -760,19 +827,52 @@ re-baselined check goes in its own commit of the same step, as before.
     them, the PR says so, and the step rests on M.
 - **Owner (M):** a tester-group batch on the tablet in Chrome and
   DuckDuckGo.
-- **Docs:** ARCHITECTURE flow 3 (the batch now reaches the turath road),
-  README "Importing is sequential…".
+- **Docs.** `docs/ARCHITECTURE.md` flow 3 is **already stale**. It draws
+  the catalog batch (`ui/useCatalogImport.ts, catalog/`) going through the
+  turath HEAD check, which `importOne` never makes. Step 1b makes the
+  diagram true; the PR says so. Also README "Importing is sequential…".
+- **Proposed FOUND_ISSUES note** (for the step's PR to file at the next
+  free number, 193 today; this plan does not edit FOUND_ISSUES.md):
+  "ARCHITECTURE flow 3 draws the catalog batch through turath's HEAD check
+  and the fast import, but `CatalogImportBatch.importOne`
+  (`catalog/importBatch.ts:229-292`) only crawls Shamela. Found by the
+  review of the tester-bundle plan. Fixed by its step 1b, which makes the
+  batch take the turath road."
 
-### Step 2a — structure only
+### Step 2a — structure, with named adaptations (two commits)
 
-- **Moves.** `readLines`, `parseLine` and `toLine` move verbatim from
-  `deviceTransfer.ts:414-510` to `library/ndjsonFile.ts`, comments with
-  them. `deviceTransfer.ts` imports them.
-- **The glossary merge loop** in `GlossaryTable.tsx:44-95` becomes a pure
-  `mergeGlossary(existing, rows, now, newId)` in `lib/glossaryMerge.ts`,
-  returning the entries to put and the counts. The component writes them.
-  `lib` → `types` only, so no new edge.
-- **Checks.** D identical; B within ±2 KB; L no new directory edge.
+Neither move can be verbatim, so this is not a pure move. Each commit
+changes structure only, and the adaptations below are the only non-verbatim
+lines. Behaviour, messages and D's record stay identical.
+
+- **Commit 1, the NDJSON helpers.** `readLines`, `parseLine` and `toLine`
+  move from `deviceTransfer.ts` to `library/ndjsonFile.ts`, comments with
+  them.
+  - `totalOf` and `parseHeader` **stay** in `deviceTransfer.ts`, although
+    they sit inside `:414-510`. They are the tablet file's own rules.
+  - **Adaptation 1, a type parameter.** `toLine` and `readLines` are typed
+    with the device file's `Line` union (`:74`, `:414`, `:448`).
+    `ndjsonFile.ts` must not import `Line` back from `deviceTransfer.ts`:
+    the two files would import each other, a file-level cycle. So the
+    helpers take a type parameter (`readLines<L extends { kind: string }>`,
+    `toLine(value: { kind: string })`), and `deviceTransfer.ts` passes
+    `Line`. The `Line` types stay where they are.
+  - **Adaptation 2, a messages argument.** `parseLine` and `readLines`
+    throw text that names the tablet transfer (`:473`, `:494`, `:509`).
+    They take `{ notThisFormat, cutShort }` strings, and `deviceTransfer.ts`
+    passes today's sentences word for word.
+- **Commit 2, the glossary merge.** The loop in `GlossaryTable.tsx:44-95`
+  becomes a pure `mergeGlossary(existing, rows, { now, newId })` in
+  `lib/glossaryMerge.ts`, returning the entries to put and the counts. The
+  component writes them.
+  - **Adaptation: a clock, not a time.** Today each new row gets its own
+    `Date.now()` (`GlossaryTable.tsx:80`). So `now` is a function, called
+    once per new row as today; passing one number would give every row one
+    `addedAt`, a behaviour change.
+  - `newId` is passed in the same way. `lib` → `types` only, so no new
+    edge.
+- **Checks, each commit.** D identical; B within ±2 KB; L: no new
+  directory edge and no file-level cycle.
 
 ### Step 2b — the pack module
 
@@ -817,7 +917,7 @@ re-baselined check goes in its own commit of the same step, as before.
   - `quran/inlineHadith.ts`: windows, cues, the mapping from chain to
     offsets, the entity builder, all pure.
   - H gains synthetic cases: a cue and a quotation found; a quotation with
-    no cue not found; «قوله تعالى» not a cue; a ḥadīth inside a matn block
+    no cue not found; «قوله تعالى», and a turath-style «قوله ﷿», not a cue; a ḥadīth inside a matn block
     never scanned; the slack across «عليه السلام»; an unidentified
     delimited quotation.
   - `measure-inline-hadith.ts`.
@@ -833,7 +933,17 @@ measurement, in the project's style. H updated.
 ### Step 3c — wiring
 
 - **`regenerateEntities`:** loads the indexes, runs both phases, merges
-  the entities, stamps the book.
+  the entities, and stamps the book **only when at least one ḥadīth
+  collection is imported**. With none, the book row is written exactly as
+  today.
+- **What D expects of `books` rows.** `storage.json` records book rows,
+  `nameIndexSize` included, written by `importBookFile` →
+  `regenerateEntities`. Its only seeded QUL resource is a tafsīr
+  (`verify-storage-harness.ts:262`), by my reading. So with the stamp
+  written only when a collection exists, those rows and D stay identical.
+  If the step finds a `hadith-json` resource present when that scenario
+  runs, the book rows change (and the self-heal may write `idx:` rows).
+  Then D gets a new baseline in its own commit, with that reason.
 - **`ensureEntities`:** compares the stamp.
 - **Types:** `DetectionDeps` is untouched; the inline pass runs after
   `detectEntities`, in `entityService`, so the verify scripts and the share
@@ -852,8 +962,10 @@ measurement, in the project's style. H updated.
 
 ### Step 3d — the sheet and the offline map
 
-- **The cache rule** from Design 3.4, so dorar's record for a text-matched
-  span goes under the span-scoped key. `ReaderSheets` passes `matchedBy`.
+- **The lookup rule** from Design 3.4: for `matchedBy: 'text'` no
+  sunnah.com or dorar lookup and no `putHadith`; or, if the owner chooses
+  Q28's alternative, dorar's record under the span-scoped key.
+  `ReaderSheets` passes `matchedBy`.
 - **`runOffline`'s map** keyed by entity id.
 - **Checks.** U (the sheet), P, M (a tap on an inline mark, online and
   offline).
@@ -921,17 +1033,19 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
 - **R5. False ḥadīth marks.** *Caught by:* the cue gate, the harness's ✓/✗
   list read by the owner, and precision reported per book before step 3c.
 - **R6. A fragment cached as a ḥadīth's Arabic** in `hadiths`. *Caught
-  by:* step 3d, in the same PR as the marks; P and U.
+  by:* step 3d, in the same PR as the marks (no lookup for an inline match,
+  or Q28's scoped key); P and U.
 - **R7. Regression on Riyāḍ's numbered matn.** *Caught by:* the inline
   pass skips `hadith_matn` blocks; the harness and V assert identical matn
   entities; step 0's turath-versus-crawl confirmation count.
 - **R8. Detection cost on the tablet** (first open after a pack, a
   six-volume book). *Caught by:* the harness's timings, Settings' "detected
   in N s", and M.
-- **R9. The glossary changes cache keys.** A merged glossary makes existing
-  cards on a non-empty install stale (the glossary hash is in
-  `cacheKeyFor`). *Caught by:* the confirm screen saying so. A fresh
-  install has no cards.
+- **R9. The glossary and profiles change cache keys.** A merged glossary,
+  or a replaced profile at another version, makes existing cards on a
+  non-empty install stale (the glossary hash and the profile id and version
+  are inputs of `cacheKeyFor`, trap 5). *Caught by:* the confirm screen
+  saying so. A fresh install has no cards.
 - **R10. The monthly refresh** sunnah.com's terms ask for. A friend's copy
   ages from the owner's conversion date (`sourceConvertedAt`). Settings'
   reminder tells the friend to download the dump and run the converter,
@@ -987,9 +1101,14 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
      Arabic and the honest note.
    - (c) Carry none.
 
-   *Recommended: ask sunnah.com now; build the pack with (b) as the
-   default and (a) behind a tick that you turn on only after they agree.*
-   Mālik and Aḥmad (hadith-json) stay out either way.
+   *Recommended: ask sunnah.com now, in your existing email thread with
+   them, and carry no ḥadīth collection until they answer.* That agrees
+   with 2.5 and 2.6: "not confirmed" means off. Their emailed terms cover
+   the whole dump, Arabic included, so (b) is not a safe default either; it
+   is an option only if their answer allows the Arabic and not the English.
+   Until they answer, friends get no collections: verses are tappable, but
+   ḥadīth found by text and inline ḥadīth marks are not, so Part 3's tablet
+   check waits too. Mālik and Aḥmad (hadith-json) stay out either way.
 9. **QUL resources.** al-Muyassar and topics are "not confirmed"; Mawdūdī's
    sūrah introductions must stay out; any other tafsīr you imported is "not
    confirmed". Will you read each one's QUL page (QUL was down for
@@ -1006,9 +1125,10 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
     rebuild per collection on first use)? *Recommended: carry them;
     detection at the first import needs them all at once.*
 12. **Importing into a non-empty install.** Merge, keeping a collection the
-    install already has, merging the glossary by Arabic, putting profiles
-    by id; or refuse unless the install is fresh? *Recommended: merge, as
-    described.*
+    install already has (matched by `collection` slug), merging the
+    glossary by Arabic, putting profiles by id (replacing the default and
+    any same-id profile, which makes cards made with them stale); or refuse
+    unless the install is fresh? *Recommended: merge, as described.*
 13. **Version policy.** The pack's own version is the only gate, and any
     app with the four stores reads any older pack? *Recommended: yes.*
 14. **How friends get the file.**
@@ -1050,9 +1170,16 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
 23. **The bar for shipping step 3c.** *Recommended: precision ≥ 0.95 on
     your labels for every tester book, recall reported (no floor), and the
     Riyāḍ guard identical.*
-24. **186's `HONORIFICS`.** Derived from `HONORIFIC_LIGATURES`, so every
-    phrase with a ligature is deleted on both sides, with `INDEX_VERSION` 2
-    if the count finds any in the collections? *Recommended: yes.*
+24. **186's `HONORIFICS`, and the cues.** `HONORIFICS` derived from all
+    of `HONORIFIC_LIGATURES`, so every phrase with a ligature is deleted on
+    both sides of the match, with `INDEX_VERSION` 2 if the count finds any
+    in the collections. The four divine phrases are then deleted from the
+    matcher's words too, so the cues get their own fold: expanded first,
+    persons' honorifics deleted, the divine ones kept for the verse
+    exclusion (Design 3.2). The alternative is to keep the divine phrases
+    out of the derived list; it fails on turath's ﷿ and ﷻ, which
+    `letterFold` drops anyway. *Recommended: the derived list, and the
+    separate cue fold.*
 25. **Reports.** By email or a private message with the guide's template,
     not GitHub issues: the repository is public, and a report can hold book
     text. *Recommended: private message.*
@@ -1062,5 +1189,11 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
 27. **FOUND_ISSUES 192** (the sheet's misleading sunnah.com key prompt).
     Fix it before the testers start, as its own small change?
     *Recommended: yes.*
+28. **dorar for an inline match.** The approved old plan says no
+    sunnah.com or dorar lookup for an inline match
+    (`docs/plans/hadith-text-matching.md:86`). Keep that, so an inline mark's
+    sheet shows the collection's text and no grading; or depart from it and
+    let the sheet ask dorar for gradings, caching its record only under a
+    key scoped to the span? *Recommended: keep the old rule.*
 
 ## Owner's answers
