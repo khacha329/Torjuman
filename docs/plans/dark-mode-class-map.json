@@ -28,5 +28,14 @@
   "border-emerald-300": "border-ok-edge-strong",
   "text-emerald-700": "text-ok-text",
   "text-emerald-800": "text-ok-ink-mid",
-  "text-emerald-900": "text-ok-ink"
+  "text-emerald-900": "text-ok-ink",
+  "bg-slate-50": "bg-neutral",
+  "bg-slate-100": "bg-neutral-mid",
+  "bg-slate-200": "bg-neutral-strong",
+  "border-slate-200": "border-neutral-edge",
+  "divide-slate-200": "divide-neutral-edge",
+  "border-slate-300": "border-neutral-edge-mid",
+  "border-slate-400": "border-neutral-edge-strong",
+  "text-slate-600": "text-neutral-ink",
+  "text-slate-700": "text-neutral-ink-strong"
 }

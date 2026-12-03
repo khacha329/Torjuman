@@ -77,7 +77,7 @@ export function OfflineCapabilities() {
           className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
             online
               ? 'bg-ok-strong text-ok-ink'
-              : 'bg-slate-200 text-slate-700'
+              : 'bg-neutral-strong text-neutral-ink-strong'
           }`}
         >
           {online ? 'online now' : 'offline now'}

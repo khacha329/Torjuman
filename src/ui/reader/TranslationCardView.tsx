@@ -424,7 +424,7 @@ function CompactBadge({ card }: { card: TranslationCard }) {
   const badge = badgeFor(card.providerId);
   const tone =
     card.providerId === 'offline'
-      ? 'border-slate-400 bg-slate-100 text-slate-700'
+      ? 'border-neutral-edge-strong bg-neutral-mid text-neutral-ink-strong'
       : badge.isFree
         ? 'border-ok-edge-strong bg-ok text-ok-ink'
         : 'border-accent/40 bg-accent/10 text-accent';
@@ -450,7 +450,7 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
   // An offline card must never be mistaken for a Sonnet card when preparing a
   // lesson from it, so it gets its own colour rather than sharing the free tier's.
   const tone = offline
-    ? 'border-slate-400 bg-slate-100 text-slate-700'
+    ? 'border-neutral-edge-strong bg-neutral-mid text-neutral-ink-strong'
     : badge.isFree
       ? 'border-ok-edge-strong bg-ok text-ok-ink'
       : 'border-accent/40 bg-accent/10 text-accent';
@@ -462,7 +462,7 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
       </span>
       {offline && (
         <span
-          className="text-[10px] text-slate-600"
+          className="text-[10px] text-neutral-ink"
           title="Translated on this device by a machine-translation model. Good for the gist; not for a passage you will teach from."
         >
           on-device — for the gist

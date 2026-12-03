@@ -133,6 +133,18 @@
   --color-ok-text: oklch(50.8% 0.118 165.612);
   --color-ok-ink-mid: oklch(43.2% 0.095 166.913);
   --color-ok-ink: oklch(37.8% 0.077 168.94);
+  /* Neutral chips and panels that are neither good nor bad (dorar's
+     diagnostics, a provider's "paid" chip): Tailwind's slate 50/100/200
+     fills, 200/300/400 borders, 600/700 text. slate-200 is both a fill and
+     a border, so it is two tokens. */
+  --color-neutral: oklch(98.4% 0.003 247.858);
+  --color-neutral-mid: oklch(96.8% 0.007 247.896);
+  --color-neutral-strong: oklch(92.9% 0.013 255.508);
+  --color-neutral-edge: oklch(92.9% 0.013 255.508);
+  --color-neutral-edge-mid: oklch(86.9% 0.022 252.894);
+  --color-neutral-edge-strong: oklch(70.4% 0.04 256.788);
+  --color-neutral-ink: oklch(44.6% 0.043 257.281);
+  --color-neutral-ink-strong: oklch(37.2% 0.044 257.287);
 }
 
 html,

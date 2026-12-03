@@ -150,9 +150,9 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
               (2026-11-30), and "Skip for now" above stays the way past this
               screen. */}
           {settings.experimentalFeatures && (
-            <div className="mt-4 rounded-md border border-slate-300 bg-slate-50 p-3">
+            <div className="mt-4 rounded-md border border-neutral-edge-mid bg-neutral p-3">
               <p className="mb-1 text-sm font-medium">Or translate on this device</p>
-              <p className="mb-2 text-xs text-slate-600">
+              <p className="mb-2 text-xs text-neutral-ink">
                 No account and no key. Download a translation model once (about 75 MB) and it
                 works with no network at all. Lower quality than either option above — good
                 for reading along and getting the gist, not for a passage you will teach

@@ -82,7 +82,7 @@ export function HadithSourceSection() {
                   className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                     source.providesEnglish
                       ? 'bg-ok-strong text-ok-ink'
-                      : 'bg-slate-200 text-slate-700'
+                      : 'bg-neutral-strong text-neutral-ink-strong'
                   }`}
                 >
                   {source.providesEnglish ? 'has English' : 'Arabic only'}
