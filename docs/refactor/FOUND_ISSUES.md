@@ -7160,3 +7160,15 @@ reads still imports, as that button says. A first fix tested `cancelled`
 and broke this; the review of f29bab5 caught it. Checked by
 `verify:catalog-batch`: "stopped in the preview" (fails with the look
 removed) and "finish during the preview".
+
+## 196. "Finish this book, then stop" pressed while a catalog book waits its turn ends the wait, so that book is not imported (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
+
+A batch book whose import answers 'busy' (another import holds the crawler:
+Add book, or a book resumed from the Library) waits in
+`CatalogImportBatch.importOne`'s loop, `while (outcome === 'busy' &&
+!this.cancelled)`. `finishCurrentThenStop` sets `cancelled`, so the wait ends
+and the book in hand is never started. On the crawl road it is left
+'partial' with an empty book row; on the turath road (step 1b) it is
+'skipped'. The button says the book in progress will finish. The crawl road
+behaved the same on main before step 1b. A fix waits on in that loop unless
+`haltNow` (Stop now) is set. Left: it is older than step 1b and outside it.

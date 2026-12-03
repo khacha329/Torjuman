@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **36** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -18,7 +18,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | --- | --- | --- | --- |
 | Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/device-harness` (P3; local, not pushed; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35. P3, the adb/DuckDuckGo harness: one commit (check S takes its books from `scripts/selectionFixture.mjs`) and uncommitted edits (dev hooks, `check-dev-only`, `vite.config.ts`); then the baseline W run (H1–H10) on the owner's PC and tablet; last touched 3 Dec 16:29 |
 | Tester bundle: tester books in the catalog, a private starter pack, ḥadīth found mid-text, a tester guide | Library, Ḥadīth | `claude/catalog-fast-import` (step 1b; plan `docs/plans/tester-bundle.md`, approved 2026-12-03); step 0 (FOUND_ISSUES 186) merged in [#58](https://github.com/khacha329/Torjuman/pull/58), step 1a (the "Tester books" group and its select button) in [#60](https://github.com/khacha329/Torjuman/pull/60) | 1b: the catalog batch takes the turath road for every book turath.io has (FOUND_ISSUES 194); then the starter pack (2a–2c) and ḥadīth found mid-text (3a–3d). Q8 waits on sunnah.com's answer |
-| Open found issues | Maintenance | — | 36 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192, 193 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review, 193 from rebuilding the catalog: Shamela's contents expander is now a button) |
+| Open found issues | Maintenance | — | 37 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192, 193, 196 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review, 193 from rebuilding the catalog: Shamela's contents expander is now a button, 196 from step 1b's review: "Finish this book" ends a catalog book's wait) |
 
 ## Merged, next release
 
