@@ -7053,3 +7053,19 @@ asked, and the sheet show the key prompt only then. It changes the note's
 text in check U's reader captures. Left: outside the order, and harmless
 beyond a misleading link.
 
+## 193. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
+
+`src/index.css` has `@import 'tailwindcss'` and no `@source`, so Tailwind
+v4's automatic source detection scans every file git does not ignore,
+`docs/` included. A word in a plan that happens to be a utility's name
+becomes CSS: dark mode's plan (038baa3) mentions "sepia", and the next
+build's stylesheet grew by 216 B, one unused `.sepia` rule (the verifier's
+build of 24403fa against 9249be5; no file in `src/` uses it). It is
+harmless on screen, but it means a docs-only commit changes the CSS bundle,
+so a CSS byte comparison must be against the parent on the same branch;
+and once dark mode's step 2 moves the palette classes to tokens, the class
+map it keeps in `docs/plans/` will hold every old class (`bg-amber-50`, …)
+in the bundle. Found by the review of 24403fa. A fix is one line in
+`src/index.css`, `@source not "../docs";` (or an explicit `source()`),
+which drops those rules from the bundle and moves nothing on screen; check
+U would show it. Left: its own change.

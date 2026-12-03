@@ -169,7 +169,7 @@ are all class-coloured.
 `dist/assets/*` (main chunk ±2 KB unless explained); **L** `npm run layers`
 (and `-- --check`): no directory edge the plan does not name, all eleven
 rules; **S** `npm run verify:selection`; **R** `npm run verify:reader`
-(28 scroll checks + 27 control scenarios = 55, and the performance report);
+(28 scroll checks + 27 control scenarios = 55 when RESTRUCTURE §5 was written; 116 at 9249be5, 28 scroll + 88 controls, measured in step 1; and the performance report);
 **U** `npm run verify:markup`: normalized DOM and screenshots of 193 captures
 at 960×600 and 600×960 touch, in a build without and a build with a proxy,
 against `docs/refactor/phase2/markup.sha256` (322 lines: 195 `.html`, 125
@@ -809,8 +809,9 @@ in this change — step 2 must keep light identical; a follow-up if wanted.
 dark." / "Always dark on this device." Say if you want other words.
 
 **Q12. Add R's theme-switch scenario** (scrolled mid-book, Light → Dark →
-Light, nothing moves)? Recommended: yes, in step 4; R becomes 56 and the
-count is recorded.
+Light, nothing moves)? Recommended: yes, in step 4; R becomes 117 (116 at
+9249be5, measured in step 1; 56 was RESTRUCTURE's old count) and the count
+is recorded.
 
 **Q13. Order with the owed U re-record.** Recommended: the release
 re-record (FOUND_ISSUES 104) is done on main first, from a cloud session, and
@@ -843,7 +844,8 @@ question takes its recommended answer:
 9. Q9: leave the manifest's colours; decide after the tablet.
 10. Q10: no merging of shades and no shadow token in this change.
 11. Q11: "Theme" with System / Light / Dark and the hint as proposed.
-12. Q12: yes, R gains the theme-switch scenario in step 4 (R becomes 56).
+12. Q12: yes, R gains the theme-switch scenario in step 4 (R becomes 117:
+    116 at 9249be5, measured in step 1).
 13. Q13: the owed release re-record (FOUND_ISSUES 104) lands on main first;
     if not, it is a separate first commit with its own list.
 14. Q14: yes, the PR may propose the CLAUDE.md Style rule and Commands row.

@@ -109,8 +109,9 @@ function Routes() {
 export function App() {
   return (
     <AppProvider>
-      {/* First, so the palette follows the setting before any screen runs
-          its effects. It renders nothing. */}
+      {/* First, so its layout effect sets the palette before the screens'
+          own effects run and before the first screen is painted. It renders
+          nothing. */}
       <ThemeSync />
       <Routes />
       {/* Outside Routes on purpose: an update notice must not disappear

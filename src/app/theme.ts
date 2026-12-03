@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import type { ThemeChoice } from '../types';
 import { useApp } from './AppContext';
 import { useRoute } from './router';
@@ -92,16 +92,22 @@ export function ThemeSync(): null {
   const onShareRoute = route.name === 'share';
   const choice = settings.theme;
 
-  useEffect(() => {
+  // A layout effect, so a stale mirror (cleared storage, a restore from a
+  // tablet on an older build) is corrected before the first screen is
+  // painted, not one frame after it. ThemeSync is App's first child, so this
+  // runs before the screens' own layout effects; colour moves nothing they
+  // measure, so the order is for the painted frame only.
+  useLayoutEffect(() => {
     applyTheme(resolveTheme(choice, systemDark, onShareRoute));
   }, [choice, systemDark, onShareRoute]);
 
   useEffect(() => {
-    // Never from a share: the visitor's view of someone else's chapter has
-    // nothing to say about this device's choice, and in a share the settings
-    // in context are still this device's own (StorageOverride passes them
-    // through), so writing here would only ever rewrite the same value. The
-    // rule keeps the mirror's one writer obviously the visitor's own app.
+    // Never from a share: a share follows the system whatever is chosen
+    // (D6), and the visitor's view of someone else's chapter has nothing to
+    // say about this device's choice. The settings in context there are this
+    // device's own (StorageOverride passes them through), so a write would be
+    // correct, but keeping the share out of it leaves the mirror one writer:
+    // the visitor's own app, on its own screens.
     if (!onShareRoute) writeMirror(choice);
   }, [choice, onShareRoute]);
 
