@@ -2493,22 +2493,26 @@ What is known here, measured on the Windows PC on 2026-12-03:
 - Every `.html` line of the record matches `main` (193 of 193; the 55 that
   fix batch 4 changed on purpose were re-recorded from this PC on the
   branch that answered the questions, since DOM reproduces across
-  platforms). So in the container, no `.html` line should differ.
-- The record's PNG lines were last written in the container at `f495025`
-  (UI-1, 2026-11-26). A dump of `f495025` and one of `main` (`e97fb41`,
-  with only docs after it), both made on this PC, differ in the 64 PNG lines
-  below and in no other PNG line of the record: these are every visual
-  change merged since (Settings' tabs and sections, the Library's Source
-  row, Reading mode, item 98's six, fix batches 3 and 4, 104's whole
-  sections). The record's other 61 PNG lines should still match in the
-  container. Three of the 64 (960x600 `settings--library-transfer`,
-  `settings--published-chapters`, 600x960
-  `settings--library-transfer-exporting`) differed here by a few dozen
-  anti-aliased pixels with the same DOM, so they may well not differ in the
+  platforms). So in the container no `.html` line should differ.
+- The record's 125 PNG lines were written at six commits, in the container,
+  between 2026-11-15 and 2026-11-18: `3b15ef3` (76 lines), `23bc734` (17),
+  `5a141b6` (16), `da5d0f0` (10), `61ee5f4` (4) and `2d30f84` (2), as
+  `git blame` on the record shows. Nothing has written a PNG hash since. U
+  was dumped on this PC at each of those six commits and at `main`
+  (`e97fb41`), and each line's capture compared between its own commit and
+  `main`, both drawn by this PC's renderer: 96 of the 125 differ (every
+  visual change merged since its line was written, whether it changed the
+  DOM or only a style), and 29 are byte-identical. Those 29 should still
+  match in the container. A few of the 96 (960x600
+  `settings--library-transfer`, `settings--published-chapters`, 600x960
+  `settings--library-transfer-exporting`) differ here only by a few dozen
+  anti-aliased pixels with the same DOM, so they may not differ in the
   container; that is fine.
 - 68 PNGs that U takes have no line in the record (54 left out by earlier
   lanes, the rest new captures since); U reports them as "not in the
-  manifest", and the re-record adds them, as item 98 decided.
+  manifest", and the re-record adds them, as item 98 decided. Whether each is
+  byte-stable in the container is not known: they were left out because they
+  differed on this PC, not shown unstable there. Step 5 shows it.
 
 The steps, from a cloud session in a clone of the repository:
 
@@ -2516,15 +2520,17 @@ The steps, from a cloud session in a clone of the repository:
 git fetch origin && git switch -c claude/u-png-rerecord origin/main
 npm ci
 export LC_ALL=C                                         # one sort order for comm
-# The 64 PNG lines that may differ, listed at the end of this entry (the
+# The 96 PNG lines that may differ, listed at the end of this entry (the
 # only lines of FOUND_ISSUES.md that start with a capture's path):
 grep -E '^(600x960|960x600)/[^ ]+\.png$' docs/refactor/FOUND_ISSUES.md | sort > expected.txt
-wc -l < expected.txt                                    # 64
+wc -l < expected.txt                                    # 96
 npm run verify:markup 2>&1 | tee u-before.txt          # FAIL is expected
-# 1. No DOM line may differ and no recorded capture may be missing.
-#    This must print nothing:
-grep -E 'missing from this run|differs: .*\.html$' u-before.txt
-# 2. Every PNG that differs must be in expected.txt. This must print nothing:
+# 0. The run finished. This must print one line, "FAIL — <n>/386 files match …":
+grep -E '^(PASS|FAIL) — [0-9]+/[0-9]+ files match' u-before.txt
+# 1. No DOM line differs, none is missing, none is new, and no recorded
+#    capture is missing. This must print nothing:
+grep -E 'missing from this run|differs: .*\.html$|not in the manifest: .*\.html$' u-before.txt
+# 2. Every PNG that differs is in expected.txt. This must print nothing:
 grep -oE 'differs: [^ ]+\.png$' u-before.txt | cut -d' ' -f2 | sort > moved.txt
 comm -23 moved.txt expected.txt
 # 3. Only then, write the record from a fresh run:
@@ -2533,38 +2539,62 @@ npm run verify:markup -- --write-manifest
 #    new. Both must print nothing:
 git diff -U0 docs/refactor/phase2/markup.sha256 | grep -E '^[-+][0-9a-f]{64}  .*\.html$'
 git diff -U0 docs/refactor/phase2/markup.sha256 | grep -E '^-[0-9a-f]{64}' | awk '{print $2}' | sort | comm -23 - expected.txt
-# 5. U now passes against the record:
+# 5. A second, independent run matches the record it just wrote:
 npm run verify:markup                                   # PASS — 386/386
 ```
 
-If step 1 or 2 prints anything, stop: something changed that this list
-does not explain, and nothing is written. Otherwise commit
-`docs/refactor/phase2/markup.sha256` alone ("U: PNG lines re-recorded in
-the container, FOUND_ISSUES 104 and 98"), open a PR saying how many lines
-changed and how many were added, and say in this entry where it was done.
+If step 0 prints nothing (the run stopped, "FAIL — a capture could not be
+taken", or the build failed), or step 1 or 2 prints anything, stop: nothing
+is written, and what was printed goes to the owner. A PNG at step 2 that is
+not in the list is a change this PC could not see; it is not explained here.
+If step 5 fails, the files it names are not byte-stable in the container
+(most likely among the 68 written for the first time): do not commit, and
+report them. Otherwise commit `docs/refactor/phase2/markup.sha256` alone
+("U: PNG lines re-recorded in the container, FOUND_ISSUES 104 and 98"),
+open a PR saying how many lines changed and how many were added, and say
+in this entry where it was done.
 
-The 64 PNG lines that may differ (`expected.txt`):
+An earlier version of this section (2026-12-03, first commit) said the PNG
+lines were last written at `f495025` and listed 64 lines from a comparison
+with that commit: wrong, as its review found (f495025 only removed four PNG
+lines), and it said the other 61 should still match, though 32 of them had
+changed since their lines were written. The list below replaces it.
+
+The 96 PNG lines that may differ (`expected.txt`):
 
 ```
 600x960/catalog-proxy.png
+600x960/catalog.png
+600x960/device-transfer-relay.png
 600x960/import-crawling.png
+600x960/import.png
 600x960/library.png
 600x960/onboarding--claude.png
 600x960/onboarding.png
 600x960/reader-batch-proposal.png
+600x960/reader-biography.png
 600x960/reader-hadith.png
 600x960/reader-header.png
+600x960/reader-meaning.png
 600x960/reader-page-cards.png
 600x960/reader-page.png
+600x960/reader-quran-similar.png
 600x960/reader-rail-offline-cached.png
 600x960/reader-rail.png
 600x960/reader-retranslate.png
 600x960/reader-toc.png
+600x960/receive-proxy.png
+600x960/receive.png
+600x960/settings--add-from-catalog.png
 600x960/settings--api-keys.png
+600x960/settings--device-transfer-exporting.png
 600x960/settings--display.png
 600x960/settings--glossary-2-terms.png
 600x960/settings--hadith-source.png
 600x960/settings--library-transfer-exporting.png
+600x960/settings--library-transfer.png
+600x960/settings--move-to-another-tablet.png
+600x960/settings--narrator-profiles.png
 600x960/settings--offline-downloading.png
 600x960/settings--offline-translation.png
 600x960/settings--published-chapters.png
@@ -2578,24 +2608,43 @@ The 64 PNG lines that may differ (`expected.txt`):
 600x960/settings--translation-profiles--claude.png
 600x960/settings--translation-profiles.png
 600x960/settings--translation.png
+600x960/settings--verse-and-hadith-detection.png
 600x960/settings--what-works-offline.png
 600x960/settings--work-backup.png
+960x600/catalog.png
+960x600/device-transfer-relay.png
 960x600/import-crawling.png
+960x600/import.png
 960x600/library.png
 960x600/onboarding--claude.png
 960x600/onboarding.png
 960x600/reader-batch-proposal.png
+960x600/reader-biography.png
+960x600/reader-hadith-diagnostics.png
 960x600/reader-hadith.png
 960x600/reader-header.png
+960x600/reader-meaning.png
 960x600/reader-page-cards.png
 960x600/reader-page.png
+960x600/reader-quran-similar.png
 960x600/reader-quran.png
+960x600/reader-rail.png
 960x600/reader-retranslate.png
 960x600/reader-toc.png
+960x600/receive-proxy.png
+960x600/receive.png
+960x600/settings--add-from-catalog.png
 960x600/settings--api-keys.png
+960x600/settings--device-transfer-exporting.png
 960x600/settings--display.png
+960x600/settings--glossary-2-terms.png
 960x600/settings--hadith-source.png
+960x600/settings--library-transfer-exporting.png
 960x600/settings--library-transfer.png
+960x600/settings--move-to-another-tablet.png
+960x600/settings--narrator-profiles.png
+960x600/settings--offline-downloading.png
+960x600/settings--offline-translation.png
 960x600/settings--published-chapters.png
 960x600/settings--qul-resources.png
 960x600/settings--qur-an-translation.png
