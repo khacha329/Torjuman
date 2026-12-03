@@ -27,16 +27,19 @@ import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
 // another chain); the search's first is shown, under a heading that names
 // no number.
 //
-// The routes, in order:
+// The routes: first
 //   1. the segment's reference, where it is `collection:number` (Riyāḍ and
 //      the Forty, whose numbers are citable, and parts made on device):
 //      `findLocalHadith`, as the Vowels control reads it;
+// then, by the part's length, one of
 //   2. the text search, for a part of six words or more;
 //   3. a short quotation (three to five words, the short-quotation routes'
 //      parts): the collection the part's note names, read whole, as the card
 //      path's short-quotation search reads it, for the entry that holds the
 //      words. The text search refuses under six words (review of this
-//      change: those parts were otherwise never given the Arabic).
+//      change: those parts were otherwise never given the Arabic). Nothing
+//      is memoised: each open of such a part reads the collection again
+//      (Bukhārī's in 16 reads of 500 rows), as making the card did.
 
 /** Rows per `getQulEntries` in the whole-collection read, as the short-quotation search reads them. */
 const READ_BATCH = 500;

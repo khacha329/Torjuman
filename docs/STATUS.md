@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)) · Open found issues: **34** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)) · Open found issues: **33** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -17,7 +17,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Open found issues | Maintenance | — | 34 open; notable 149–152, 162, 165, 168–177, 178–186 (168–177 from fix batch 3's reviews, 178–186 from the faster import's) |
+| Open found issues | Maintenance | — | 33 open; notable 149–152, 162, 165, 168–177, 178–186 (168–177 from fix batch 3's reviews, 178–186 from the faster import's) |
 
 ## Merged, next release
 
