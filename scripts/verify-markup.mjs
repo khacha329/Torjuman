@@ -3,6 +3,8 @@
 //   npm run verify:markup                                  (both builds, compare to the manifest)
 //   node scripts/verify-markup.mjs --write-manifest        (once, in Phase 2 step 2a)
 //   node scripts/verify-markup.mjs --compare <dirA> <dirB> (two dumps, no build)
+//   node scripts/verify-markup.mjs --compare <dirA> <dirB> --rename <map.json>
+//                                                          (the same, A's classes renamed first)
 //   VERIFY_OUT=.verify/markup/base npm run verify:markup   (dump somewhere else)
 //
 // Why it exists. Phase 2 of the restructure (docs/refactor/plans/
@@ -225,6 +227,31 @@
 //     committed (public/qul/ holds matching-ayah only), so the Similar tab is
 //     the one QUL tab here.
 //
+// Two themes (docs/plans/dark-mode.md, step 1b). Every context states its
+// colour scheme: the two profiles above are `colorScheme: 'light'`, which was
+// Playwright's default all along, written out so a change of default cannot
+// move the record. Two more profiles, 960x600-dark and 600x960-dark, run the
+// plain build again with `colorScheme: 'dark'` and the default settings
+// (Theme: System), so the app draws dark wherever it would draw light (the
+// owner's Q7: every plain-build capture, about two more minutes). The theme
+// lives only in CSS and in `<html data-theme>`, which no capture holds
+// (body.innerHTML or an element's outerHTML), so a dark capture's .html must
+// be byte-identical to its light twin's: the run asserts it, file by file,
+// and a difference fails the run before the manifest is read. The .png files
+// are what differ once index.css has dark values; until then they equal the
+// light ones too (step 1b's check, by --compare on the two directories).
+// The dark .html lines are in the manifest; the dark .png lines are written
+// in the container like every other PNG line (DECISIONS item 98).
+//
+// `--compare <A> <B> --rename <map.json>` compares two dumps after renaming
+// classes in A's .html through the map ({ "bg-white": "bg-surface", … }),
+// for dark mode's step 2, which moves colours written in components onto
+// tokens (docs/plans/dark-mode-class-map.json): the classes change by
+// design, and this shows that nothing else did. Only the utility itself is
+// renamed: variants (`hover:`) and an opacity modifier (`/40`) are kept, so
+// `hover:bg-white/80` becomes `hover:bg-surface/80`. Screenshots are still
+// compared byte for byte.
+//
 // Like verify-reader-scroll.mjs it needs Chromium through Playwright and is
 // kept out of `npm run verify`.
 
@@ -256,9 +283,18 @@ const STABLE_MS = 1000;
 const STABLE_LIMIT_MS = 15_000;
 
 const PROFILES = [
-  { name: '960x600', viewport: { width: 960, height: 600 } },
-  { name: '600x960', viewport: { width: 600, height: 960 } },
+  { name: '960x600', viewport: { width: 960, height: 600 }, colorScheme: 'light' },
+  { name: '600x960', viewport: { width: 600, height: 960 }, colorScheme: 'light' },
 ];
+
+// The plain build again in dark (see "Two themes" above). `twin` names the
+// light profile whose .html each capture must equal.
+const DARK_PROFILES = PROFILES.map((profile) => ({
+  ...profile,
+  name: `${profile.name}-dark`,
+  colorScheme: 'dark',
+  twin: profile.name,
+}));
 
 // ------------------------------------------------------------------ environment
 
@@ -677,6 +713,7 @@ const EXPERIMENTAL_ON = { experimentalFeatures: true };
 async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
+    colorScheme: profile.colorScheme,
     hasTouch: true,
     isMobile: true,
     deviceScaleFactor: 2,
@@ -1256,7 +1293,9 @@ const ONLY_THE_DIALOG =
 const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
 
 async function readerCaptures(fresh, profile, dir) {
-  const beside = profile.name === '960x600';
+  // By size, not name: the dark profiles (960x600-dark) lay out as their
+  // light twins do.
+  const beside = profile.viewport.width === 960;
   const hash = `#/read/${encodeURIComponent(BOOK)}`;
   const open = async (options = { reader: true }) => {
     const page = await fresh(options);
@@ -1720,9 +1759,41 @@ function hashes(dir) {
   return new Map(listFiles(dir).map((file) => [file, sha256(join(dir, file))]));
 }
 
-/** The first lines where two .html dumps differ. */
-function firstDifference(a, b, context = 3) {
-  const left = readFileSync(a, 'utf8').split('\n');
+/**
+ * Renames utilities inside every class attribute of a .html dump, keeping
+ * each one's variants and opacity modifier (see "Two themes" above). A colon
+ * or slash inside brackets (`[&>p]:`, `bg-[url(a/b)]`) is part of the value,
+ * not a separator.
+ */
+function renameClasses(html, map) {
+  const outside = (token, char) => {
+    let depth = 0;
+    let at = -1;
+    for (let i = 0; i < token.length; i++) {
+      if (token[i] === '[') depth++;
+      else if (token[i] === ']') depth--;
+      else if (token[i] === char && depth === 0) at = i;
+    }
+    return at;
+  };
+  const renameOne = (token) => {
+    const colon = outside(token, ':');
+    const variants = token.slice(0, colon + 1);
+    let utility = token.slice(colon + 1);
+    const slash = outside(utility, '/');
+    const modifier = slash === -1 ? '' : utility.slice(slash);
+    utility = slash === -1 ? utility : utility.slice(0, slash);
+    return Object.hasOwn(map, utility) ? `${variants}${map[utility]}${modifier}` : token;
+  };
+  return html.replace(/(\sclass=")([^"]*)(")/g, (_, open, value, close) =>
+    open + value.split(' ').map((token) => (token ? renameOne(token) : token)).join(' ') + close,
+  );
+}
+
+/** The first lines where two .html dumps differ (A's renamed first, if given). */
+function firstDifference(a, b, context = 3, rename = null) {
+  const leftText = readFileSync(a, 'utf8');
+  const left = (rename ? renameClasses(leftText, rename) : leftText).split('\n');
   const right = readFileSync(b, 'utf8').split('\n');
   let line = 0;
   while (line < left.length && line < right.length && left[line] === right[line]) line++;
@@ -1738,8 +1809,19 @@ function firstDifference(a, b, context = 3) {
   return out.join('\n');
 }
 
-function compareDirs(a, b) {
-  const left = hashes(a);
+const sha256Of = (text) => createHash('sha256').update(text).digest('hex');
+
+function compareDirs(a, b, rename = null) {
+  const left = rename
+    ? new Map(
+        listFiles(a).map((file) => [
+          file,
+          file.endsWith('.html')
+            ? sha256Of(renameClasses(readFileSync(join(a, file), 'utf8'), rename))
+            : sha256(join(a, file)),
+        ]),
+      )
+    : hashes(a);
   const right = hashes(b);
   const files = [...new Set([...left.keys(), ...right.keys()])].sort();
   let differ = 0;
@@ -1750,7 +1832,7 @@ function compareDirs(a, b) {
     else if (!right.has(file)) console.log(`  only in ${a}: ${file}`);
     else {
       console.log(`  differs: ${file}`);
-      if (file.endsWith('.html')) console.log(firstDifference(join(a, file), join(b, file)));
+      if (file.endsWith('.html')) console.log(firstDifference(join(a, file), join(b, file), 3, rename));
     }
   }
   console.log(`\n${differ === 0 ? 'SAME' : 'DIFFERENT'} — ${files.length - differ}/${files.length} files identical`);
@@ -1820,25 +1902,59 @@ function writeManifest() {
 const compareAt = process.argv.indexOf('--compare');
 if (compareAt !== -1) {
   const [a, b] = process.argv.slice(compareAt + 1, compareAt + 3);
-  if (!a || !b) {
-    console.error('usage: node scripts/verify-markup.mjs --compare <dirA> <dirB>');
+  const renameAt = process.argv.indexOf('--rename');
+  const mapPath = renameAt === -1 ? null : process.argv[renameAt + 1];
+  if (!a || !b || a.startsWith('--') || b.startsWith('--') || (renameAt !== -1 && !mapPath)) {
+    console.error('usage: node scripts/verify-markup.mjs --compare <dirA> <dirB> [--rename <map.json>]');
     process.exit(2);
   }
-  process.exit(compareDirs(resolve(a), resolve(b)) ? 0 : 1);
+  const rename = mapPath ? JSON.parse(readFileSync(resolve(mapPath), 'utf8')) : null;
+  if (rename) console.log(`renaming ${Object.keys(rename).length} classes in ${a} through ${mapPath}`);
+  process.exit(compareDirs(resolve(a), resolve(b), rename) ? 0 : 1);
 }
 
 const started = Date.now();
 const { preview } = await import('vite');
 console.log('Building (vite build, no tsc):');
 const builds = [
-  { name: 'plain', dir: build('plain', ''), run: plainCaptures },
-  { name: 'proxy', dir: build('proxy', PROXY), run: proxyCaptures },
+  { name: 'plain', dir: build('plain', ''), run: plainCaptures, profiles: [...PROFILES, ...DARK_PROFILES] },
+  { name: 'proxy', dir: build('proxy', PROXY), run: proxyCaptures, profiles: PROFILES },
 ];
+
+/**
+ * Every dark capture's .html against its light twin's, taken in the same
+ * build (see "Two themes" above). Returns the problems, none when they agree.
+ * The twin's directory also holds the proxy build's captures once that has
+ * run, so this runs straight after the plain build, and compares the dark
+ * profile's files with the twin's plain-build files recorded then.
+ */
+function darkAgainstLight(plainFiles) {
+  const problems = [];
+  for (const dark of DARK_PROFILES) {
+    const darkFiles = listFiles(join(OUT, dark.name)).filter((file) => file.endsWith('.html'));
+    const lightFiles = plainFiles.get(dark.twin).filter((file) => file.endsWith('.html'));
+    for (const file of lightFiles) {
+      if (!darkFiles.includes(file)) problems.push(`  ${dark.name}/${file}: not captured (${dark.twin} has it)`);
+    }
+    for (const file of darkFiles) {
+      if (!lightFiles.includes(file)) {
+        problems.push(`  ${dark.name}/${file}: not captured in ${dark.twin}`);
+        continue;
+      }
+      const a = join(OUT, dark.twin, file);
+      const b = join(OUT, dark.name, file);
+      if (readFileSync(a, 'utf8') !== readFileSync(b, 'utf8')) {
+        problems.push(`  ${dark.name}/${file}: differs from ${dark.twin}\n${firstDifference(a, b)}`);
+      }
+    }
+  }
+  return problems;
+}
 
 rmSync(OUT, { recursive: true, force: true });
 const browser = await chromium.launch();
 try {
-  for (const { name, dir, run } of builds) {
+  for (const { name, dir, run, profiles } of builds) {
     const server = await preview({
       build: { outDir: dir },
       preview: { port: 4180, strictPort: false },
@@ -1846,7 +1962,7 @@ try {
     });
     const base = server.resolvedUrls.local[0];
     try {
-      for (const profile of PROFILES) {
+      for (const profile of profiles) {
         const out = join(OUT, profile.name);
         mkdirSync(out, { recursive: true });
         const before = captured;
@@ -1855,6 +1971,16 @@ try {
       }
     } finally {
       await server.close();
+    }
+    if (name === 'plain') {
+      const plainFiles = new Map(PROFILES.map((profile) => [profile.name, listFiles(join(OUT, profile.name))]));
+      const problems = darkAgainstLight(plainFiles);
+      if (problems.length > 0) {
+        console.error(`\nFAIL — ${problems.length} dark capture(s) whose markup is not their light twin's:\n${problems.join('\n')}`);
+        await browser.close();
+        process.exit(1);
+      }
+      console.log('  dark .html: every capture identical to its light twin');
     }
   }
 } catch (error) {
