@@ -36,8 +36,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Decision | Where it is written | What is asked |
 | --- | --- | --- |
-| Release v0.6.34 | `main` after fix batches 3 and 4 | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98; fix batch 4's 104 adds six PNG lines to it), run V, then tag |
-| Fix batch 4's questions | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 4" | 156: forget a deleted book's reading mode? 104: how to re-record its PNG lines; 100: "requests" in the session line; 101: keep a busy half's text? |
+| Release v0.6.34 | `main` after fix batches 3 and 4 | Re-record check U's PNGs in a cloud session, by the steps in [FOUND_ISSUES](refactor/FOUND_ISSUES.md) 104, "The container re-record" (they cover item 98's, Reading mode's and the faster import's owed lines too); run V; then tag |
 | Reading mode and vowelling choices | [DECISIONS](refactor/DECISIONS.md): "Decided for Lecture mode…" and "Decided for Reading mode and vowelling on cards…" | Object or accept; e.g. refuse the dagger alif? the book's own letters vowelled from the muṣḥaf? Vowels behind Experimental alone? |
 | Sources and Explain split | [DECISIONS](refactor/DECISIONS.md): "Sources and Explain, split" | Confirm the choices as built |
 | Explain's sources: rate-limit readings, turath's own books | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 4; "Explain with turath" | Retry rule right? Filter turath books with no Shamela page? |
