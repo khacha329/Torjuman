@@ -17,7 +17,7 @@ import { isIncomplete } from '../../translation/coverage';
 import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
 import { useApp } from '../../app/AppContext';
-import { HADITH_JSON_ATTRIBUTION } from '../../retrieval/hadithJson';
+import { importedAttribution } from '../../retrieval/hadithJson';
 import { WHOLE_HADITH_FOUND_IN, WHOLE_VERSE_PART_OF, wholeHadithLabel, wholeVerseLabel } from '../../retrieval/enrich';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { copiedEnglish, modelWordingLabel } from '../../retrieval/modelWording';
@@ -25,6 +25,7 @@ import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from
 import { excerptText, hadithExcerptChosenBy, hadithExcerptLabel, shownExcerpt } from '../../retrieval/excerptUnits';
 import { shownVowels, vowellingLabel } from '../../translation/cardVowelling';
 import type { CardVowelsControl } from './useCardVowels';
+import { useWholeHadithArabic } from './useWholeHadithArabic';
 
 /** A card with no vowelled layer shown, and no reasons to give. */
 const NO_VOWELS: ReadonlyMap<number, SegmentVowelling> = new Map();
@@ -866,30 +867,41 @@ function MarkedEnglish({
  * only for a confident choice; otherwise the part offers the candidates
  * (`HadithChoices`, below). The English is the imported
  * collection's (or, from an on-device card, a cached sunnah.com record's)
- * and is attributed as a whole ḥadīth's is in the segment's heading. Only
- * the English: the Arabic above stays the book's own words, and the whole
- * Arabic is what a tap on the ḥadīth in the page shows.
+ * and is attributed as a whole ḥadīth's is in the segment's heading. The
+ * Arabic above it stays the book's own words. Since the owner's answer 1c of
+ * 2026-12-03 (DECISIONS, "Fix batch 3", 128) the whole ḥadīth's Arabic stands
+ * under the sentence, above its English, read from the imported collection
+ * when the toggle opens and never stored (`useWholeHadithArabic`); where the
+ * collection is not imported, or no entry of it has exactly this English, it
+ * is left out and the toggle reads as it did.
  */
 function WholeHadith({
   hadith,
   whole,
+  part,
   open,
   onToggle,
 }: {
   /** The ḥadīth's name, as the part note has it (`TranslatedSegment.partOf`). */
   hadith: string;
   whole: NonNullable<TranslatedSegment['wholeHadith']>;
+  /** The part itself, which the whole ḥadīth is found again from. */
+  part: Pick<TranslatedSegment, 'arabic' | 'reference'>;
   open: boolean;
   onToggle: () => void;
 }) {
+  const arabic = useWholeHadithArabic(
+    open ? { arabic: part.arabic, reference: part.reference, partOf: hadith, wholeHadith: whole } : null,
+  );
   return (
     <WholeBehindToggle
       marker={{ 'data-whole-hadith': open ? 'open' : 'closed' }}
       showLabel="Show the full ḥadīth"
       hideLabel="Hide the full ḥadīth"
       heading={wholeHadithLabel(hadith)}
-      attribution={whole.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : whole.source}
+      attribution={whole.source === 'hadith-json' ? importedAttribution(whole.fromDump) : whole.source}
       sentence={WHOLE_HADITH_FOUND_IN}
+      arabic={arabic ?? undefined}
       english={whole.english}
       open={open}
       onToggle={onToggle}
@@ -935,7 +947,8 @@ function WholeVerse({
 
 /**
  * The button and what it opens, for a whole ḥadīth (128) or a whole verse
- * (132). With no `arabic` the markup is 128's as it was.
+ * (132). With no `arabic` the markup is 128's as it was (a whole ḥadīth whose
+ * Arabic is not on this device, or not yet read).
  */
 function WholeBehindToggle({
   marker,
@@ -1079,7 +1092,7 @@ function HadithChoices({
               <BidiText>{`${wholeHadithLabel(shown.name)}: ${hadithPickedLabel(pickedBy(picked))}`}</BidiText>
             </span>
             <span className="ml-auto rounded-full bg-parchment px-1.5 py-0.5 text-[10px] text-verse">
-              {shown.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : shown.source}
+              {shown.source === 'hadith-json' ? importedAttribution(shown.fromDump) : shown.source}
             </span>
           </div>
           <p dir="ltr" className="ltr-isolate mb-2 text-[11px] text-muted italic">
@@ -1106,14 +1119,14 @@ function HadithChoices({
  * chose the sentences and wrote none of them. Nothing here is a control: the
  * toggle under the note is unchanged.
  */
-function HadithExcerptView({ label, english, model }: { label: string; english: string; model: string }) {
+function HadithExcerptView({ label, english, model, fromDump }: { label: string; english: string; model: string; fromDump?: true }) {
   return (
     <div className="mb-2" data-hadith-excerpt="">
       <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
         <span className="font-medium">
           <BidiText>{label}</BidiText>
         </span>
-        <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">{HADITH_JSON_ATTRIBUTION}</span>
+        <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">{importedAttribution(fromDump)}</span>
       </div>
       <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
         <BidiText>{english}</BidiText>
@@ -1259,7 +1272,7 @@ export function SegmentView({
           {segment.reference && <span>{segment.reference}</span>}
           {segment.source && segment.source !== 'model' && (
             <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">
-              {segment.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : segment.source}
+              {segment.source === 'hadith-json' ? importedAttribution(segment.fromDump) : segment.source}
             </span>
           )}
         </div>
@@ -1308,6 +1321,7 @@ export function SegmentView({
           label={excerpt.picked && picked !== undefined ? `${hadithExcerptLabel(excerpt.name)}: ${hadithPickedLabel(pickedBy(picked))}` : hadithExcerptLabel(excerpt.name)}
           english={excerpt.excerpt.english}
           model={excerpt.excerpt.model}
+          fromDump={excerpt.fromDump}
         />
       )}
 
@@ -1342,7 +1356,7 @@ export function SegmentView({
       )}
 
       {whole && segment.partOf !== undefined && (
-        <WholeHadith hadith={segment.partOf} whole={whole} open={wholeOpen} onToggle={onToggleWhole} />
+        <WholeHadith hadith={segment.partOf} whole={whole} part={segment} open={wholeOpen} onToggle={onToggleWhole} />
       )}
       {wholeVerse && segment.partOf !== undefined && (
         <WholeVerse reference={segment.partOf} whole={wholeVerse} open={wholeOpen} onToggle={onToggleWhole} />

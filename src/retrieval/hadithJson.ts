@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { HadithJsonEntry, QulEntry, QulResource } from '../types';
+import type { HadithJsonEntry, HadithNumbers, QulEntry, QulResource } from '../types';
 import { letterFold, normalize } from '../lib/arabic';
 import { COMMENTARY_CATEGORY, matnShingles, stripApparatus } from './sharh';
 
@@ -344,9 +344,12 @@ function positionFor(anchors: readonly (readonly [number, number])[], cited: num
  * where the owner's earlier answer stands (Q3 of
  * docs/plans/hadith-short-quote.md: the number never chooses between two).
  */
-export function numberBreaksTies(slug: string): boolean {
+export function numberBreaksTies(slug: string, numbering?: HadithNumbering): boolean {
   const collection = hadithJsonCollection(slug);
   return (
+    // An import numbered as books cite it (a sunnah.com dump, plan step 3)
+    // lines up by construction: the owner's earlier answer stands for it too.
+    numbering?.kind !== 'sunnah' &&
     collection !== undefined &&
     !collection.numbersLineUp &&
     (collection.citedNumberWindow !== undefined || collection.citedPositions !== undefined)
@@ -378,8 +381,162 @@ export function sharhCollectionFor(book: { title: string; category: string }): s
   return named.length === 1 ? named[0].slug : null;
 }
 
+// ------------------------------------------------------------- citability
+
+/**
+ * Whether an import's numbers may be printed and linked as citations (plan
+ * step 3, owner's answer to Q3: a property of the import, not of the
+ * collection). A file converted from sunnah.com's dump is numbered as
+ * sunnah.com cites it; a hadith-json file only where its positions were
+ * checked against the book (`citableNumbers`: Riyāḍ, the Forty). With no
+ * import, the registry's answer.
+ *
+ * The number printed is the entry's citation (`hadithCitation`, plan step 4).
+ */
+export function numbersCitable(slug: string, resource?: Pick<QulResource, 'numbering'>): boolean {
+  return resource?.numbering === 'sunnah' || (hadithJsonCollection(slug)?.citableNumbers ?? false);
+}
+
+/**
+ * The same for one entry, where the entry is in hand: an entry of a
+ * sunnah.com import is citable only when it carries a number (Nasāʾī has two
+ * that do not, Q11), so it is asked of the entry rather than of its import.
+ * An entry carries `sunnahNumber` only from such an import (`dumpFields`).
+ */
+export function entryCitable(slug: string, entry: Pick<HadithJsonEntry, 'number' | 'sunnahNumber'>): boolean {
+  return hadithCitation(slug, entry) !== null;
+}
+
+/** How an entry is cited: the number as printed, and its sunnah.com page where one can be built. */
+export interface HadithCitation {
+  /** «8a», «5208, 5209», «Introduction 9», «412». */
+  number: string;
+  url: string | null;
+}
+
+/**
+ * The citation of one entry (plan step 4), or null where its number may not
+ * be cited (`numbersCitable`). An entry of a sunnah.com import is cited as
+ * sunnah.com cites it, which was checked on the site on 2026-12-02:
+ * - the number as the dump gives it, with no space before a letter: «8 a» is
+ *   «8a», «546 b-d» «546b-d», «884 b, c» «884b, c», as the site names them;
+ *   «5208, 5209» stays «5208, 5209», as the page names it (not «5208» alone,
+ *   as Design 4 had it: a reader who cited 5209 should see it in the name);
+ * - linked where `readSunnahNumber` found a page that opens it, by its first
+ *   number and letter (`muslim:8a`, `bukhari:5208`); ranges and slashes are
+ *   named and not linked;
+ * - «Introduction 9» is named so and not linked: the site addresses its
+ *   introduction by narration count (`muslim/introduction/8` is «Introduction
+ *   9»), which the dump does not give;
+ * - a form not read is printed as given and not linked.
+ * Any other citable entry (Riyāḍ, the Forty from hadith-json) is cited by its
+ * position, which is its number, as before.
+ */
+export function hadithCitation(slug: string, entry: Pick<HadithJsonEntry, 'number' | 'sunnahNumber'>): HadithCitation | null {
+  const given = entry.sunnahNumber;
+  if (given !== undefined) {
+    const intro = SUNNAH_INTRODUCTION.exec(given.trim());
+    if (intro) return { number: `Introduction ${Number(intro[1])}`, url: null };
+    const read = readSunnahNumber(given);
+    if (!read) return { number: given, url: null };
+    return {
+      number: given.trim().replace(/(\d)\s+(?=[a-z])/gi, '$1'),
+      url: read.link ? `https://sunnah.com/${slug}:${read.link}` : null,
+    };
+  }
+  return hadithJsonCollection(slug)?.citableNumbers
+    ? { number: String(entry.number), url: `https://sunnah.com/${slug}:${entry.number}` }
+    : null;
+}
+
+/**
+ * Whether an entry came from a file converted from sunnah.com's dump: every
+ * such entry carries its `urn` (`dumpFieldsValid`), and no hadith-json entry
+ * does. Its English is then attributed to the dump, not to hadith-json.
+ */
+export function fromSunnahDump(entry: Pick<HadithJsonEntry, 'urn'>): boolean {
+  return entry.urn !== undefined;
+}
+
 /** The attribution shown under the English. */
 export const HADITH_JSON_ATTRIBUTION = 'sunnah.com (via hadith-json)';
+
+/** The attribution for English from a file converted from sunnah.com's dump (plan step 4). */
+export const SUNNAH_DUMP_ATTRIBUTION = 'sunnah.com (data dump)';
+
+/** The attribution of imported English: the dump's or hadith-json's. */
+export function importedAttribution(fromDump: boolean | undefined): string {
+  return fromDump ? SUNNAH_DUMP_ATTRIBUTION : HADITH_JSON_ATTRIBUTION;
+}
+
+/**
+ * sunnah.com's terms ask that an offline copy be refreshed at least monthly
+ * (plan Design 7). The same 30 as sunnah.ts's SUNNAH_REFRESH_DAYS for the
+ * API's cache; not imported from there, since sunnah.ts imports this file.
+ */
+export const SUNNAH_REFRESH_DAYS = 30;
+
+const DAY_MS = 86_400_000;
+
+/** The local calendar day of a time, YYYY-MM-DD. */
+function localDay(at: number): string {
+  const date = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Local midnight of a time's day. */
+function localMidnight(at: number): number {
+  const date = new Date(at);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/** Where an import's English came from, and how old the copy is: what Settings lists per collection (plan step 6). */
+export interface HadithImportSource {
+  kind: 'sunnah' | 'hadith-json';
+  /** The dump's newest change to this collection (YYYY-MM-DD), as the file states it; null where it does not. */
+  updated: string | null;
+  /** The local day the converter wrote the file (YYYY-MM-DD): the copy's date. Null where the file does not state it. */
+  converted: string | null;
+  /**
+   * Calendar days from `converted` to today, in local days, so the date and
+   * «(1 day ago)» beside it agree (review of b2c26f0); never below 0, so a
+   * date after today (another clock) reads «today». Null when `converted` is.
+   */
+  ageDays: number | null;
+  /** Past SUNNAH_REFRESH_DAYS. An unknown age is never stale (step 2's decision: unknown, not old). */
+  stale: boolean;
+}
+
+/**
+ * The source and age of an import. The age is the copy's, counted from
+ * `sourceConvertedAt`, not from `sourceUpdatedAt`: the dump's dates are
+ * sunnah.com's last edits to each collection, which can be years before the
+ * download (the 2026-06 dump: the Forty 2020-12-10, Riyāḍ 2025-04-27), so
+ * counting from them would call a copy made today old. A hadith-json import
+ * has neither date and no age.
+ */
+export function hadithImportSource(
+  resource: Pick<QulResource, 'numbering' | 'sourceUpdatedAt' | 'sourceConvertedAt'>,
+  now: number,
+): HadithImportSource {
+  if (resource.numbering !== 'sunnah') return { kind: 'hadith-json', updated: null, converted: null, ageDays: null, stale: false };
+  const updated = /^\d{4}-\d{2}-\d{2}/.exec(resource.sourceUpdatedAt ?? '')?.[0] ?? null;
+  const at = resource.sourceConvertedAt ? Date.parse(resource.sourceConvertedAt) : Number.NaN;
+  if (Number.isNaN(at)) return { kind: 'sunnah', updated, converted: null, ageDays: null, stale: false };
+  // Rounded: a day across a daylight-saving change is 23 or 25 hours.
+  const ageDays = Math.max(0, Math.round((localMidnight(now) - localMidnight(at)) / DAY_MS));
+  return { kind: 'sunnah', updated, converted: localDay(at), ageDays, stale: ageDays > SUNNAH_REFRESH_DAYS };
+}
+
+/**
+ * sunnah.com's grade of an entry of its dump, as the card's note and the
+ * sheet give it: attributed, beside dorar's gradings, never judged by the
+ * app (owner's answer to Q5).
+ */
+export function sunnahGradeLine(grade: string): string {
+  return `Grade (sunnah.com): ${grade}`;
+}
 
 // ------------------------------------------------------------------ reading
 
@@ -399,6 +556,18 @@ export interface HadithJsonReading {
   collection: HadithJsonCollection;
   name: string;
   entries: HadithJsonDraftEntry[];
+  /**
+   * A file converted from sunnah.com's dump: its numbering, the dump's date
+   * and honorific mode for the resource row, and the `num:` row's map built
+   * from the entries' final positions. Absent for a hadith-json file.
+   */
+  sunnah?: {
+    sourceUpdatedAt: string;
+    /** `metadata.convertedAt` where it is a date, else '' (an unknown age; step 6). */
+    sourceConvertedAt: string;
+    honorifics: 'normalize' | 'keep';
+    numbers: HadithNumbers;
+  };
   /** Facts about what was read, so the user confirms against the real thing. */
   details: string[];
   sample: string;
@@ -409,6 +578,106 @@ interface RawHadith {
   chapterId: number;
   arabic: string;
   english: { narrator: string; text: string };
+  sunnahNumber?: unknown;
+  urn?: unknown;
+  grade?: unknown;
+  matnSpan?: unknown;
+}
+
+/** What scripts/sunnah-dump-convert.mjs writes in `metadata.source`. */
+export const SUNNAH_DUMP_SOURCE = 'sunnah.com HadithTable dump';
+
+/** The `num:` row's current version (`HadithNumbers.v`). */
+// 2 since the review of c3066df: ranges, letter ranges, double letters and
+// slashes are read (`readSunnahNumber`). A row of 1 is rebuilt in memory.
+export const HADITH_NUMBERS_VERSION = 2;
+
+/**
+ * The `num:` row's key. A resource's keys have three shapes that cannot
+ * meet: `<slug>:<n>` (a ḥadīth), `idx:<slug>:<part>` (the text index,
+ * hadithTextIndex.ts) and `num:<slug>`; no registry slug is `idx` or `num`.
+ */
+export function hadithNumbersKey(slug: string): string {
+  return `num:${slug}`;
+}
+
+/** «Introduction 92», as the dump writes Muslim's introduction (83 rows in the 2026-06 dump). */
+const SUNNAH_INTRODUCTION = /^introduction\s+(\d+)$/i;
+
+/** Widest numeric range read («3006-3014» is the widest in the 2026-06 dump). */
+const SUNNAH_RANGE_MAX = 20;
+
+/**
+ * One of sunnah.com's numbers (not an introduction) read: the numbers it
+ * answers to, and the page that opens it. Null for a form not read. The
+ * 2026-06 dump's forms (measured over the converted files after the review
+ * of c3066df: the earlier reader read 27 rows' numbers not at all), each
+ * checked on sunnah.com on 2026-12-02 («402b», the same form as «8a», was
+ * not opened itself):
+ * - «6116», «8 a», «715 aa»: one number; `muslim:8a`, `muslim:715aa`.
+ * - «5208, 5209», «8 a, 8 b»: each number; linked by the first, `bukhari:5208`.
+ * - «546 b-d», «884 b, c», «1206 b,c»: chains of one number; `muslim:546b`,
+ *   `muslim:884b` open them (the site names them «546b-d», «884b, c»).
+ * - «5709-5712», «3006-3014»: every number of the range; **not linked**.
+ *   `bukhari:5709` opens its row, but `muslim:3006` is not found and
+ *   `muslim:3006-3014` opens an unrelated page, so no range is trusted.
+ * - «1697/1698 a», «2934/2935»: both numbers; **not linked**, no form found
+ *   (`muslim:2934` is the row «2934 a», another ḥadīth).
+ */
+function readSunnahNumber(given: string): { numbers: number[]; link: string | null } | null {
+  const text = given.trim();
+  if (!/^\d+[\d\s,a-z/-]*$/i.test(text)) return null;
+  const numbers: number[] = [];
+  const add = (n: number) => {
+    if (!numbers.includes(n)) numbers.push(n);
+  };
+  let ranged = false;
+  let wide = false;
+  const rest = text.replace(/(\d+)\s*-\s*(\d+)/g, (_, a: string, b: string) => {
+    const from = Number(a);
+    const to = Number(b);
+    if (to <= from || to - from > SUNNAH_RANGE_MAX) wide = true;
+    else for (let n = from; n <= to; n++) add(n);
+    ranged = true;
+    return ' ';
+  });
+  if (wide) return null;
+  // A range written first keeps its place at the front: «5709-5712» is 5709 first.
+  for (const match of rest.matchAll(/\d+/g)) add(Number(match[0]));
+  if (numbers.length === 0) return null;
+  const lead = /^(\d+)\s*([a-z]{1,2})?(?![a-z])/i.exec(text);
+  const link = ranged || text.includes('/') || !lead ? null : `${Number(lead[1])}${(lead[2] ?? '').toLowerCase()}`;
+  return { numbers, link };
+}
+
+/**
+ * The cited numbers one of sunnah.com's numbers answers to, as `num:` map
+ * keys: «8 a» → «8»; «5208, 5209» → «5208», «5209»; «5709-5712» → «5709» …
+ * «5712»; «1697/1698 a» → «1697», «1698»; «Introduction 92» →
+ * «introduction:92»; «6116» → «6116». Empty for a form `readSunnahNumber`
+ * does not read.
+ */
+export function citedNumberKeys(sunnahNumber: string): string[] {
+  const intro = SUNNAH_INTRODUCTION.exec(sunnahNumber.trim());
+  if (intro) return [`introduction:${Number(intro[1])}`];
+  return (readSunnahNumber(sunnahNumber)?.numbers ?? []).map(String);
+}
+
+/**
+ * The imported resource for a collection: the newest by `importedAt` when
+ * there are two. There are two only in the moment of a replacement (the new
+ * one is written before the old is deleted), or for good when the tab was
+ * killed in that moment; the newest is the one the owner chose last. Before
+ * this, readers took the first by name, which a sunnah.com import
+ * («… — sunnah.com») loses to the hadith-json one it replaced.
+ */
+export function hadithResourceFor(resources: readonly QulResource[], slug: string): QulResource | undefined {
+  let best: QulResource | undefined;
+  for (const resource of resources) {
+    if (resource.kind !== 'hadith-json' || resource.collection !== slug) continue;
+    if (!best || resource.importedAt > best.importedAt) best = resource;
+  }
+  return best;
 }
 
 interface RawBook {
@@ -488,6 +757,21 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
     );
   }
 
+  const dump = (book.metadata as { source?: unknown }).source === SUNNAH_DUMP_SOURCE;
+  if (dump) {
+    const wrong = hadiths.findIndex((hadith) => !dumpFieldsValid(hadith));
+    if (wrong !== -1) {
+      throw new HadithJsonFormatError(
+        `Hadith ${wrong + 1} of ${hadiths.length} has a sunnah.com field of the wrong kind (sunnahNumber, urn, grade or matnSpan); ` +
+          'the file is not what scripts/sunnah-dump-convert.mjs writes.',
+      );
+    }
+    const urns = new Set(hadiths.map((hadith) => hadith.urn));
+    if (urns.size !== hadiths.length) {
+      throw new HadithJsonFormatError('Two ḥadīth in this file share one sunnah.com id (urn); the file is damaged.');
+    }
+  }
+
   const chapterNames = new Map((book.chapters ?? []).map((chapter) => [chapter.id, chapter.english ?? '']));
 
   // Chapter id, then idInBook within it. See the header for why not idInBook.
@@ -508,6 +792,7 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
         narrator: hadith.english.narrator,
         text: hadith.english.text,
         arabic: hadith.arabic,
+        ...(dump ? dumpFields(hadith) : {}),
       },
     };
   });
@@ -525,12 +810,107 @@ export function readHadithJson(root: unknown, fileName: string): HadithJsonReadi
   if (empty > 0) details.push(`${empty} have no English text and will show none.`);
 
   const first = entries[0].value;
+  if (!dump) {
+    return {
+      collection,
+      name: `${collection.displayName} — hadith-json`,
+      entries,
+      details,
+      sample: `${first.number}. ${composeEnglish(first)}`.slice(0, 240),
+    };
+  }
+
+  // The `num:` map, from the positions just given (never from the file).
+  const { numbers, unnumbered, unread } = buildHadithNumbers(collection.slug, entries.map((entry) => entry.value));
+  const map = numbers.map;
+  const metadata = book.metadata as { dumpUpdated?: unknown; convertedAt?: unknown; honorifics?: unknown };
+  const sourceUpdatedAt = typeof metadata.dumpUpdated === 'string' ? metadata.dumpUpdated : '';
+  const sourceConvertedAt =
+    typeof metadata.convertedAt === 'string' && !Number.isNaN(Date.parse(metadata.convertedAt)) ? metadata.convertedAt : '';
+  const honorifics = metadata.honorifics === 'keep' ? 'keep' : 'normalize';
+  const day = sourceUpdatedAt.slice(0, 10);
   return {
     collection,
-    name: `${collection.displayName} — hadith-json`,
+    name: `${collection.displayName} — sunnah.com${day ? ` (dump of ${day})` : ''}`,
     entries,
-    details,
-    sample: `${first.number}. ${composeEnglish(first)}`.slice(0, 240),
+    details: [
+      `${entries.length} ḥadīth in sunnah.com's own numbering, from its data dump${day ? ` (newest change ${day})` : ''}.`,
+      `${Object.keys(map).length} cited numbers` +
+        (unnumbered ? `; ${unnumbered} ḥadīth have no number and are found by their text only` : '') +
+        (unread ? `; ${unread} have a number of a form this app does not read, and are found by their text only` : '') +
+        '.',
+      honorifics === 'normalize'
+        ? 'The honorific after a title of the Prophet is written «(ﷺ)», as the converter normalised it.'
+        : 'The honorific is written as the dump has it.',
+      sourceConvertedAt
+        ? `Converted on the PC on ${localDay(Date.parse(sourceConvertedAt))}; Settings counts the copy’s age from that day.`
+        : 'The file does not say when it was converted, so Settings cannot tell how old the copy is.',
+    ],
+    sample: `${first.sunnahNumber ?? first.number}. ${composeEnglish(first)}`.slice(0, 240),
+    sunnah: {
+      sourceUpdatedAt,
+      sourceConvertedAt,
+      honorifics,
+      numbers,
+    },
+  };
+}
+
+/**
+ * The `num:` row for a sunnah.com import's entries, from their positions and
+ * `sunnahNumber`s: at import (`readHadithJson`), and again when a reader
+ * finds the row missing or of another version (`hadithNumberingOf`).
+ * `unnumbered` counts entries with no number (Nasāʾī's 2, Q11); `unread`,
+ * those whose number has a form `citedNumberKeys` does not read (none in
+ * the 2026-06 dump since `readSunnahNumber`; the earlier reader missed 27:
+ * ranges, letter ranges, double letters and slashes). Both are found by
+ * their text only.
+ */
+export function buildHadithNumbers(
+  slug: string,
+  entries: readonly Pick<HadithJsonEntry, 'number' | 'sunnahNumber'>[],
+): { numbers: HadithNumbers; unnumbered: number; unread: number } {
+  const map: Record<string, number[]> = {};
+  let unnumbered = 0;
+  let unread = 0;
+  for (const value of entries) {
+    const keys = value.sunnahNumber ? citedNumberKeys(value.sunnahNumber) : [];
+    if (keys.length === 0) {
+      if (value.sunnahNumber) unread++;
+      else unnumbered++;
+    }
+    for (const key of keys) (map[key] ??= []).push(value.number);
+  }
+  return { numbers: { t: 'hadith-numbers', v: HADITH_NUMBERS_VERSION, collection: slug, map }, unnumbered, unread };
+}
+
+function isWholeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+/** The optional sunnah.com fields of a converted file's row, each of the right kind if present; `urn` required. */
+function dumpFieldsValid(hadith: RawHadith): boolean {
+  if (hadith.sunnahNumber !== undefined && typeof hadith.sunnahNumber !== 'string') return false;
+  if (!isWholeNumber(hadith.urn)) return false;
+  if (hadith.grade !== undefined && typeof hadith.grade !== 'string') return false;
+  if (hadith.matnSpan !== undefined) {
+    if (!Array.isArray(hadith.matnSpan)) return false;
+    for (const span of hadith.matnSpan as unknown[]) {
+      if (!Array.isArray(span) || span.length !== 2) return false;
+      const [start, end] = span as unknown[];
+      if (!isWholeNumber(start) || !isWholeNumber(end) || start >= end || end > hadith.arabic.length) return false;
+    }
+  }
+  return true;
+}
+
+/** The sunnah.com fields copied onto an entry (validated by `dumpFieldsValid`). */
+function dumpFields(hadith: RawHadith): Partial<HadithJsonEntry> {
+  return {
+    ...(typeof hadith.sunnahNumber === 'string' && hadith.sunnahNumber.trim() !== '' ? { sunnahNumber: hadith.sunnahNumber.trim() } : {}),
+    urn: hadith.urn as number,
+    ...(typeof hadith.grade === 'string' && hadith.grade.trim() !== '' ? { grade: hadith.grade.trim() } : {}),
+    ...(Array.isArray(hadith.matnSpan) && hadith.matnSpan.length ? { matnSpan: hadith.matnSpan as [number, number][] } : {}),
   };
 }
 
@@ -626,8 +1006,7 @@ export const SHORT_QUOTE_MAX_RAW_WORDS = 12;
 function shortQuoteHolds(
   bookMatn: string,
   candidate: HadithJsonEntry,
-  number: number,
-  byNumber: (n: number) => HadithJsonEntry | undefined,
+  at: (offset: number) => readonly HadithJsonEntry[],
 ): boolean {
   const unnumbered = bookMatn.replace(BOOK_NUMBER, '');
   const raw = letterFold(unnumbered).split(' ').filter(Boolean);
@@ -637,9 +1016,13 @@ function shortQuoteHolds(
   const phrase = ` ${words.join(' ')} `;
   const holds = (entry: HadithJsonEntry) => ` ${letterFold(entry.arabic)} `.includes(phrase);
   if (!holds(candidate)) return false;
+  // An entry the cited number itself names is not its neighbour: in
+  // sunnah.com's numbering the row «100, 101» is named by 100 and by 101, so
+  // it is in `at(0)` and in `at(±1)`. Whether two rows of the cited number may
+  // both hold the phrase is `chooseAmong`'s question.
+  const own = new Set(at(0).map((entry) => entry.number));
   for (let offset = -NEIGHBOUR_WINDOW; offset <= NEIGHBOUR_WINDOW; offset++) {
-    const neighbour = offset === 0 ? undefined : byNumber(number + offset);
-    if (neighbour && holds(neighbour)) return false;
+    if (offset !== 0 && at(offset).some((entry) => !own.has(entry.number) && holds(entry))) return false;
   }
   return true;
 }
@@ -669,24 +1052,51 @@ export function chooseCandidate(
   bookMatn: string,
   byNumber: (n: number) => HadithJsonEntry | undefined,
 ): HadithMatch | null {
-  const exact = byNumber(number);
-  if (exact) {
-    const result = agreement(bookMatn, exact.arabic);
-    if (agrees(result)) return { entry: exact, offset: 0, agreement: result };
-    if (result.tried === 0 && shortQuoteHolds(bookMatn, exact, number, byNumber)) {
-      return { entry: exact, offset: 0, agreement: { hits: 1, tried: 1 }, shortQuote: true };
-    }
+  return chooseAmong(bookMatn, (offset) => {
+    const entry = byNumber(number + offset);
+    return entry ? [entry] : [];
+  });
+}
+
+/**
+ * `chooseCandidate` where a cited number may name more than one entry:
+ * `at(offset)` gives the entries the cited number plus `offset` names, in
+ * file order. In a position numbering that is one entry; in sunnah.com's,
+ * Muslim 8 is «8 a» … «8 e», the chains of one ḥadīth (plan step 3). Among
+ * the entries of one number the best-agreeing wins, the first on a tie;
+ * with one entry per number this is `chooseCandidate` exactly.
+ */
+export function chooseAmong(
+  bookMatn: string,
+  at: (offset: number) => readonly HadithJsonEntry[],
+): HadithMatch | null {
+  const ratio = (result: Agreement) => result.hits / result.tried;
+  const exact = at(0);
+  let best: HadithMatch | null = null;
+  for (const entry of exact) {
+    const result = agreement(bookMatn, entry.arabic);
+    if (agrees(result) && (!best || ratio(result) > ratio(best.agreement))) best = { entry, offset: 0, agreement: result };
+  }
+  if (best) return best;
+  // `tried` is the book's shingle count, the same for every entry.
+  if (exact.length > 0 && agreement(bookMatn, '').tried === 0) {
+    const holding = exact.filter((entry) => shortQuoteHolds(bookMatn, entry, at));
+    const [held] = holding;
+    // Rows of one cited number are of two kinds. «8 a», «8 b» are chains of
+    // one ḥadīth, and the first that holds the phrase stands for it. Two rows
+    // with the same number («55» twice in Tirmidhī; Ibn Mājah and Nasāʾī have
+    // such too: the plan's Risks) are two ḥadīth, and a phrase both hold
+    // proves neither.
+    const repeated = holding.some((other) => other !== held && other.sunnahNumber !== undefined && other.sunnahNumber === held.sunnahNumber);
+    if (held && !repeated) return { entry: held, offset: 0, agreement: { hits: 1, tried: 1 }, shortQuote: true };
   }
 
-  let best: HadithMatch | null = null;
   for (let distance = 1; distance <= NEIGHBOUR_WINDOW; distance++) {
     for (const offset of [distance, -distance]) {
-      const entry = byNumber(number + offset);
-      if (!entry) continue;
-      const result = agreement(bookMatn, entry.arabic);
-      if (!agrees(result)) continue;
-      if (!best || result.hits / result.tried > best.agreement.hits / best.agreement.tried) {
-        best = { entry, offset, agreement: result };
+      for (const entry of at(offset)) {
+        const result = agreement(bookMatn, entry.arabic);
+        if (!agrees(result)) continue;
+        if (!best || ratio(result) > ratio(best.agreement)) best = { entry, offset, agreement: result };
       }
     }
   }
@@ -697,16 +1107,143 @@ export function chooseCandidate(
 
 const REFERENCE = /^([a-z0-9]+):(\d+)$/;
 
+/**
+ * How an import turns a cited number into the file's positions (plan step 3).
+ *
+ * 'position': the cited number is taken as the file's position, as for every
+ * hadith-json import; FOUND_ISSUES 135's mapping (`citedWindowFor`,
+ * `numberBreaksTies`) still applies on top, per collection.
+ * 'sunnah': a file converted from sunnah.com's dump, numbered as books cite
+ * it; a cited number resolves through the import's `num:` row. The positions
+ * run in sunnah.com's number order (the converter writes them so), so the
+ * positions of the numbers n − w … n + w are one stretch of the file.
+ */
+export interface HadithNumbering {
+  kind: 'sunnah' | 'position';
+  /** The file's positions a cited number names, ascending; none when the import has no such number. */
+  positionsOf(cited: number): number[];
+  /**
+   * Where a cited number lands in the file: `at`, its first position, and
+   * `from` … `to`, the positions of the numbers within ±NEIGHBOUR_WINDOW of
+   * it in this numbering. Null when none of those numbers is in the file.
+   * Where the number itself is not but a neighbour is, `at` is the middle
+   * of the stretch.
+   */
+  landing(cited: number): { at: number; from: number; to: number } | null;
+}
+
+/** A hadith-json import's numbering, and the answer when nothing is imported. */
+export const POSITION_NUMBERING: HadithNumbering = {
+  kind: 'position',
+  positionsOf: (cited) => (cited >= 1 ? [cited] : []),
+  landing: (cited) => ({ at: cited, from: cited - NEIGHBOUR_WINDOW, to: cited + NEIGHBOUR_WINDOW }),
+};
+
+/** A sunnah.com import's numbering, from its `num:` map. */
+export function sunnahNumbering(map: Readonly<Record<string, readonly number[]>>): HadithNumbering {
+  const byNumber = new Map<number, number[]>();
+  // Only plain numbers are cited (`REFERENCE`); «introduction:92» is kept in
+  // the row for a later reader and not resolved here.
+  for (const [key, positions] of Object.entries(map)) if (/^\d+$/.test(key)) byNumber.set(Number(key), [...positions]);
+  const positionsOf = (cited: number) => byNumber.get(cited) ?? [];
+  return {
+    kind: 'sunnah',
+    positionsOf,
+    landing(cited) {
+      let from = Number.POSITIVE_INFINITY;
+      let to = Number.NEGATIVE_INFINITY;
+      for (let n = cited - NEIGHBOUR_WINDOW; n <= cited + NEIGHBOUR_WINDOW; n++) {
+        for (const position of positionsOf(n)) {
+          if (position < from) from = position;
+          if (position > to) to = position;
+        }
+      }
+      if (from > to) return null;
+      return { at: positionsOf(cited)[0] ?? Math.round((from + to) / 2), from, to };
+    },
+  };
+}
+
+/**
+ * A sunnah.com import whose numbers could be neither read nor rebuilt (rows
+ * lost): no cited number names a position, so the number paths find nothing
+ * and the text search alone answers. Never position numbering: in six of the
+ * eight collections a position is not the number cited.
+ */
+const UNRESOLVED_NUMBERING: HadithNumbering = { kind: 'sunnah', positionsOf: () => [], landing: () => null };
+
+/** Whether a position lies within ±NEIGHBOUR_WINDOW of a cited number, in the import's numbering. */
+export function nearCited(numbering: HadithNumbering, cited: number, position: number): boolean {
+  const landing = numbering.landing(cited);
+  return landing !== null && position >= landing.from && position <= landing.to;
+}
+
+/** Rows per `getQulEntries` when the `num:` row is rebuilt, as the index self-heal reads them. */
+const NUMBERS_READ_BATCH = 500;
+
+/** One per collection: replaced when the collection is re-imported (another id or `importedAt`). */
+const numberingMemo = new Map<string, { key: string; pending: Promise<HadithNumbering> }>();
+
+/**
+ * The numbering of one import. A sunnah.com import's `num:` row is read once
+ * and kept. The row is derived data (types/qul.ts `HadithNumbers`): missing,
+ * or of another version `v`, it is rebuilt from the entries' `sunnahNumber`
+ * in memory, never written back. Should that read fail too, the import's
+ * numbers resolve to nothing (`UNRESOLVED_NUMBERING`), not remembered, so
+ * the next call tries again. It never throws.
+ */
+export async function hadithNumberingOf(storage: StorageAdapter, resource: QulResource): Promise<HadithNumbering> {
+  const slug = resource.collection;
+  if (resource.numbering !== 'sunnah' || !slug) return POSITION_NUMBERING;
+  const key = `${resource.id}@${resource.importedAt}`;
+  const held = numberingMemo.get(slug);
+  if (held?.key === key) return held.pending;
+  const pending = loadSunnahNumbering(storage, resource, slug).catch(() => {
+    if (numberingMemo.get(slug)?.pending === pending) numberingMemo.delete(slug);
+    return UNRESOLVED_NUMBERING;
+  });
+  numberingMemo.set(slug, { key, pending });
+  return pending;
+}
+
+/** `hadithNumberingOf` for the collection's current import; position numbering when there is none. */
+export async function hadithNumberingFor(storage: StorageAdapter, slug: string): Promise<HadithNumbering> {
+  const resource = hadithResourceFor(await storage.listQulResources(), slug);
+  return resource ? hadithNumberingOf(storage, resource) : POSITION_NUMBERING;
+}
+
+async function loadSunnahNumbering(storage: StorageAdapter, resource: QulResource, slug: string): Promise<HadithNumbering> {
+  const [row] = await storage.getQulEntries(resource.id, [hadithNumbersKey(slug)]);
+  if (row?.value.t === 'hadith-numbers' && row.value.v === HADITH_NUMBERS_VERSION) return sunnahNumbering(row.value.map);
+  const entries: HadithJsonEntry[] = [];
+  for (let from = 1; from <= resource.entryCount; from += NUMBERS_READ_BATCH) {
+    const keys: string[] = [];
+    for (let n = from; n < from + NUMBERS_READ_BATCH && n <= resource.entryCount; n++) keys.push(`${slug}:${n}`);
+    for (const entry of await storage.getQulEntries(resource.id, keys)) {
+      if (entry.value.t === 'hadith-json') entries.push(entry.value);
+    }
+  }
+  // A lost row may have carried a cited number: a map built without it would
+  // send that number to a neighbour's chain. As the index's read-back does.
+  if (entries.length !== resource.entryCount) {
+    throw new Error(`${slug}: ${entries.length} of ${resource.entryCount} ḥadīth rows found; its cited numbers were not rebuilt.`);
+  }
+  entries.sort((a, b) => a.number - b.number);
+  return sunnahNumbering(buildHadithNumbers(slug, entries).numbers.map);
+}
+
 export interface LocalHadith extends HadithMatch {
   collection: string;
   /**
-   * Whether `entry.number` may be shown as a citation or used in a sunnah.com
-   * link. False for every collection but Riyāḍ and the Forty (see
-   * `citableNumbers`): their English is
-   * still text-confirmed and shown, but the number stays whatever the book or
-   * the model said it was.
+   * Whether the entry's number may be shown as a citation or used in a
+   * sunnah.com link (`entryCitable`): an entry of a sunnah.com import that
+   * carries its number, or of Riyāḍ or the Forty. Otherwise the English is
+   * still text-confirmed and shown, but the number stays whatever the book
+   * or the model said it was.
    */
   citable: boolean;
+  /** `hadithCitation`: the number to print and link; null when not `citable`. */
+  citation: HadithCitation | null;
   resource: QulResource;
   english: string;
 }
@@ -726,24 +1263,31 @@ export async function findLocalHadith(
   const slug = parsed[1];
   const number = Number(parsed[2]);
 
-  const resources = await storage.listQulResources();
-  const resource = resources.find((r) => r.kind === 'hadith-json' && r.collection === slug);
+  const resource = hadithResourceFor(await storage.listQulResources(), slug);
   if (!resource) return null;
 
-  const keys: string[] = [];
-  for (let n = Math.max(1, number - NEIGHBOUR_WINDOW); n <= number + NEIGHBOUR_WINDOW; n++) {
-    keys.push(`${slug}:${n}`);
+  // The cited number and its neighbours ±NEIGHBOUR_WINDOW, in the import's
+  // own numbering (plan step 3): for a hadith-json import the positions
+  // themselves, as before; for a sunnah.com import each number's chains
+  // through the `num:` row. `offset` is then counted in sunnah.com's numbers.
+  const numbering = await hadithNumberingOf(storage, resource);
+  const byOffset = new Map<number, number[]>();
+  for (let offset = -NEIGHBOUR_WINDOW; offset <= NEIGHBOUR_WINDOW; offset++) {
+    if (number + offset >= 1) byOffset.set(offset, numbering.positionsOf(number + offset));
   }
-  const rows: QulEntry[] = await storage.getQulEntries(resource.id, keys);
+  const keys = [...new Set([...byOffset.values()].flat())].map((position) => `${slug}:${position}`);
+  const rows: QulEntry[] = keys.length > 0 ? await storage.getQulEntries(resource.id, keys) : [];
   const entries = new Map<number, HadithJsonEntry>();
   for (const row of rows) {
     if (row.value.t === 'hadith-json') entries.set(row.value.number, row.value);
   }
 
-  const match = chooseCandidate(number, bookMatn, (n) => entries.get(n));
+  const match = chooseAmong(bookMatn, (offset) =>
+    (byOffset.get(offset) ?? []).flatMap((position) => entries.get(position) ?? []),
+  );
   if (!match) return null;
   const english = composeEnglish(match.entry);
   if (english === '') return null;
-  const citable = hadithJsonCollection(slug)?.citableNumbers ?? false;
-  return { ...match, collection: slug, citable, resource, english };
+  const citation = hadithCitation(slug, match.entry);
+  return { ...match, collection: slug, citable: citation !== null, citation, resource, english };
 }

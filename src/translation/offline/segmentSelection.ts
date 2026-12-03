@@ -58,6 +58,8 @@ export interface VerifiedHadith {
   /** The whole ḥadīth's verified English. */
   english: string;
   source?: 'sunnah.com' | 'hadith-json';
+  /** `source` 'hadith-json' from sunnah.com's dump (plan step 4): attributed to the dump. */
+  fromDump?: true;
   /** The ḥadīth as the part note names it (`hadithNameForPart` in retrieval/enrich.ts). */
   name: string;
   /**
@@ -409,7 +411,7 @@ export function segmentSelection(options: {
         partOf: verified.name,
         ...(verified.english.trim() === ''
           ? {}
-          : { wholeHadith: { english: verified.english, source: verified.source ?? 'sunnah.com' } }),
+          : { wholeHadith: { english: verified.english, source: verified.source ?? 'sunnah.com', ...(verified.fromDump ? { fromDump: true as const } : {}) } }),
         note: hadithPartNote(verified.name),
       });
       return;
@@ -420,6 +422,7 @@ export function segmentSelection(options: {
       arabic: verified?.arabic || sourceText,
       english: verified?.english ?? '',
       source: verified ? (verified.source ?? 'sunnah.com') : undefined,
+      ...(verified?.fromDump ? { fromDump: true as const } : {}),
       reference: reference || undefined,
       note: verified ? undefined : HADITH_NO_OFFLINE_SOURCE,
     });

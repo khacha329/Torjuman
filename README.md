@@ -188,6 +188,45 @@ hold wherever its English is shown (card, sheet, on-device cut):
   or if the fetch fails, the cached copy is shown. Nothing is fetched in the
   background.
 
+### Ḥadīth English from sunnah.com's own data dump
+
+sunnah.com publishes its database as a dump (`HadithTable.sql.gz`, downloaded
+in a browser; its Cloudflare check refuses scripts). On the PC,
+
+    node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <folder> --books <books.json>
+
+writes one file per collection in the shape Settings → Ḥadīth English imports,
+for Bukhārī, Muslim, Tirmidhī, Abū Dāwūd, Nasāʾī, Ibn Mājah, Riyāḍ and the
+Forty. Importing one replaces that collection's hadith-json file. Mālik is not
+in the dump, and Aḥmad stays on hadith-json until its 15 unmatched entries are
+looked at. Nothing of the dump, or made from it, is committed.
+`docs/plans/sunnah-dump-import.md` is the design and its measurements.
+
+What changes with a dump file:
+
+- **Numbers are sunnah.com's.** A cited «Ṣaḥīḥ Muslim 8» reaches «8a» … «8e»
+  and «Ṣaḥīḥ al-Bukhārī 6116» its row, and the ḥadīth is named and linked as
+  sunnah.com names it («Ṣaḥīḥ Muslim 8a», `sunnah.com/muslim:8a`). A number is
+  still never trusted alone: the text must agree, at the number or within ten
+  of it, or found by its text. With a hadith-json file only Riyāḍ's and the
+  Forty's numbers are citable.
+- **Attributed to the dump**, «sunnah.com (data dump)», with sunnah.com's grade
+  where it gives one («Grade (sunnah.com): Sahih»), beside dorar's.
+- **Your confirmations are carried** across the re-import: each is matched to
+  the new file by its Arabic and renamed. One that cannot be matched is
+  dropped and counted, never pointed at another ḥadīth. Make a work backup
+  first; Settings says so. Cards made before the switch keep their own pick
+  but no longer show a carried confirmation until retranslated. A part's
+  «Show the full ḥadīth» on such a card loses the whole ḥadīth's Arabic,
+  because its stored English is hadith-json's wording, not the dump's; no
+  other ḥadīth's Arabic is shown in its place. Retranslating normally
+  restores it, where the part is again found as a part of that ḥadīth.
+- **Settings shows each collection's source and age.** The age is counted
+  from the day the file was converted. sunnah.com's terms ask that an offline
+  copy be refreshed at least monthly, so past 30 days Settings says how:
+  download the dump again, convert it, import the files. Nothing is fetched
+  for you.
+
 ### Ḥadīth English from hadith-json, found by text
 
 sunnah.com's English is also available as the hadith-json dataset, which the
@@ -273,9 +312,18 @@ before):
   is not a translation of the quoted words alone.» That wording is on
   purpose: the text search sometimes names a different ḥadīth (FOUND_ISSUES
   125), and then it is that ḥadīth's English that is shown; since 125's fix
-  the button is there only for a confident choice (next item). Only the
-  English; the Arabic above stays the book's words, and the whole Arabic is
-  what a tap on the ḥadīth in the page shows. The English is kept on the
+  the button is there only for a confident choice (next item). The Arabic
+  above stays the book's words. Since the owner's answer of 2026-12-03 the
+  whole ḥadīth's Arabic stands above its English, read from the imported
+  collection when the button opens and never stored on the card: the entry
+  is found again (by the part's reference where it names one, by the text
+  search, or, for a quotation of three to five words, by reading the
+  collection its note names) and taken only when its English is exactly the
+  English the part keeps. Where the collection is not imported, or no entry
+  has that English, it is left out and the toggle reads as before
+  (`retrieval/wholeHadithArabic.ts`). A quick translation in Reading mode
+  draws the same toggle and shows it too. The
+  English is kept on the
   segment (`wholeHadith`: the text and whose it is), set where the part is
   made and never by a model; a ḥadīth with no English stores nothing and has
   no button, and neither has a card made before this until it is
@@ -1447,6 +1495,36 @@ over the app.
 
 Double-tap on a word skips the bar entirely and opens the dictionary sheet
 directly, since the intent there is unambiguous.
+
+### Selection log
+
+Selection goes wrong on the tablet, in DuckDuckGo's WebView, which cannot be
+inspected. So while **Experimental features** is on, the reader keeps a log
+of what it saw (`services/selectionLog.ts`), and Settings → About → Selection
+log copies it out as plain text with the version ("Copy selection report"),
+for a bug report or a PR. Its excerpts are book text and the repository is
+public, so a report goes into a PR only when it was made on the synthetic
+books the checks build, never on a real book.
+
+- **What it records:** each touch, pen or mouse pointer that goes down on the
+  text (type, rounded position, how long, how far it moved), the clicks,
+  double-clicks and context menus, the debounced selection peek with the raw
+  `selectionchange` events counted since the last, every action tapped with
+  the anchor it resolved (block ids and offsets), viewport and orientation
+  changes, and the browser's user agent once per session. Each pointer and
+  click record says whether a selection existed at that moment.
+- **What it never records:** an API key, or a whole selection. A selection
+  is its length and its first and last 12 characters. The retrieval log's
+  rules apply as written.
+- **Where it lives:** memory only, the last 500 records. It survives moving
+  to Settings, not a reload.
+- **What it costs:** with the switch off, one boolean test per
+  `selectionchange`; its pointer, click and viewport listeners are not
+  attached at all.
+
+The selection controller's states (step P4 of `docs/plans/selection.md`)
+and restored or lost selections (P6) will be recorded too; the record kinds
+for them are already named.
 
 ## Reading marks
 

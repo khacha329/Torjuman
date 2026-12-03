@@ -11,6 +11,7 @@ import {
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
 import { secrets } from '../../services/secrets';
+import * as selectionLog from '../../services/selectionLog';
 import { hrefFor } from '../../app/router';
 import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
@@ -410,6 +411,18 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   }, [storage]);
 
   /**
+   * The selection log records while Experimental features is on, and only
+   * while the reader is open: the module reads no settings, so the reader
+   * passes the flag (services/selectionLog.ts). The records stay after the
+   * reader closes, for Settings → About → Selection log to copy.
+   */
+  const logSelection = settings.experimentalFeatures;
+  useEffect(() => {
+    selectionLog.setRecording(logSelection);
+    return () => selectionLog.setRecording(false);
+  }, [logSelection]);
+
+  /**
    * Track whether a selection exists, so the selection rail can show.
    *
    * `selectionchange` on `document`, not `pointerup` on the reader: on Android
@@ -428,8 +441,23 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     let timer: number;
 
     const onSelectionChange = () => {
+      // The selection log counts every raw event and records each peek
+      // (services/selectionLog.ts): one boolean test each while it is off.
+      selectionLog.noteSelectionChange();
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setSelection(peekSelection()), 150);
+      timer = window.setTimeout(() => {
+        const peek = peekSelection();
+        setSelection(peek);
+        if (selectionLog.isRecording()) {
+          selectionLog.record('selectionchange', {
+            active: peek.active,
+            singleWord: peek.singleWord,
+            short: peek.shortSelection,
+            centerY: peek.centerY === null ? null : Math.round(peek.centerY),
+            ...selectionLog.excerpt(peek.text),
+          });
+        }
+      }, 150);
     };
 
     document.addEventListener('selectionchange', onSelectionChange);
@@ -439,10 +467,17 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     };
   }, []);
 
-  /** Run an action against the selection as it stands right now. */
+  /**
+   * Run an action against the selection as it stands right now. `action`
+   * names it for the selection log, with the anchor it resolved to (the
+   * rail's ids, as the selection plan's SelectionActionId will name them).
+   */
   const withSelection = useCallback(
-    (act: (anchor: SelectionAnchor) => void) => {
+    (action: string, act: (anchor: SelectionAnchor) => void) => {
       const resolved = readSelection(blocks);
+      if (selectionLog.isRecording()) {
+        selectionLog.record('action', { action, ...selectionLog.describeAnchor(resolved) });
+      }
       if (!resolved) return;
       act(resolved);
       window.getSelection()?.removeAllRanges();
@@ -476,12 +511,28 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
       if (inReadingMode) {
         const found = wordAtPoint(blocks, event.clientX, event.clientY);
-        if (found && isSingleWord(found.word)) lookUpWord(found.word, found.element);
+        if (found && isSingleWord(found.word)) {
+          if (selectionLog.isRecording()) {
+            selectionLog.record('action', {
+              action: 'dictionary',
+              via: 'dblclick, Reading mode',
+              ...selectionLog.excerpt(found.word),
+            });
+          }
+          lookUpWord(found.word, found.element);
+        }
         return;
       }
 
       const found = readSelection(blocks);
       if (!found || !isSingleWord(found.sourceText)) return;
+      if (selectionLog.isRecording()) {
+        selectionLog.record('action', {
+          action: 'dictionary',
+          via: 'dblclick',
+          ...selectionLog.describeAnchor(found),
+        });
+      }
 
       const element = target.closest('[data-block-id]');
       if (element instanceof HTMLElement) {
@@ -918,6 +969,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               handleRef={listRef}
               topInset={headerHeight}
               bottomInset={bottomInset}
+              logSelection={logSelection}
             />
           )}
         </div>

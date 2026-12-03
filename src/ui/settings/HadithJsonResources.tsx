@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
-import { HADITH_JSON_ATTRIBUTION, HADITH_JSON_COLLECTIONS, HadithJsonFormatError } from '../../retrieval/hadithJson';
+import {
+  HADITH_JSON_ATTRIBUTION,
+  HADITH_JSON_COLLECTIONS,
+  HadithJsonFormatError,
+  hadithImportSource,
+  hadithResourceFor,
+  SUNNAH_DUMP_ATTRIBUTION,
+  SUNNAH_REFRESH_DAYS,
+  type HadithImportSource,
+} from '../../retrieval/hadithJson';
+import { namedCollection } from '../../retrieval/hadithChoices';
 import {
   commitHadithJsonImport,
+  confirmationsCarriedNote,
   inspectHadithJsonFile,
   listHadithJsonResources,
   type HadithJsonInspection,
@@ -20,13 +31,19 @@ import { formatBytes } from '../../lib/format';
 import type { Book, QulResource } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
 
-// Settings → Ḥadīth English (hadith-json).
+// Settings → Ḥadīth English.
 //
 // The English of the collections in HADITH_JSON_COLLECTIONS (Riyāḍ, the Forty
-// and the nine books but ad-Dārimī) from the hadith-json dataset, imported
-// from files the user downloads. Nothing is fetched from here and nothing is
-// bundled or committed: the text is sunnah.com's, the repository is public,
-// and how to distribute it legitimately is a later decision.
+// and the nine books but ad-Dārimī), imported from files the user brings:
+// hadith-json's, or files converted on the PC from sunnah.com's own data dump
+// (scripts/sunnah-dump-convert.mjs; docs/plans/sunnah-dump-import.md). Nothing
+// is fetched from here and nothing is bundled or committed: the text is
+// sunnah.com's, the repository is public, and how to distribute it
+// legitimately is a later decision.
+//
+// Each import says where it came from, and a converted one how old the copy
+// is (plan step 6): sunnah.com's terms ask that an offline copy be refreshed
+// at least monthly. The section reminds; nothing enforces it or fetches.
 //
 // Two steps, as the QUL import is: what was detected is shown first, with real
 // counts and a real excerpt, and only then is anything written.
@@ -54,6 +71,17 @@ function reportText(report: DeviceMatchReport): string {
   ].join('\n');
 }
 
+/** An import's source, and for a converted file the copy's age, in one line. */
+function describeSource(source: HadithImportSource): string {
+  if (source.kind === 'hadith-json') return 'Source: hadith-json.';
+  const updated = source.updated ? `, newest change ${source.updated}` : '';
+  if (source.converted === null || source.ageDays === null) {
+    return `Source: sunnah.com data dump${updated}. The file does not say when it was converted, so its age is unknown.`;
+  }
+  const ago = source.ageDays === 0 ? 'today' : source.ageDays === 1 ? '1 day ago' : `${source.ageDays} days ago`;
+  return `Source: sunnah.com data dump${updated}. Converted ${source.converted} (${ago})${source.stale ? `: over ${SUNNAH_REFRESH_DAYS} days old.` : '.'}`;
+}
+
 /** The collection's text index in one line. */
 function describeIndex(status: IndexStatus): string {
   if (!status.built) {
@@ -69,6 +97,10 @@ export function HadithJsonResources() {
   const { storage } = useApp();
   const [resources, setResources] = useState<QulResource[]>([]);
   const [pending, setPending] = useState<HadithJsonInspection | null>(null);
+  // The owner's confirmations of the inspected collection (plan step 5): the
+  // import carries them across, and one that does not pair is dropped, which
+  // only a work backup can undo, so the inspection says so first.
+  const [confirmed, setConfirmed] = useState(0);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,11 +153,15 @@ export function HadithJsonResources() {
   const measurable = books
     .map((book) => {
       const slug = book.hadithCollection ?? hadithCollectionFor(book.title);
-      const resource = resources.find((r) => r.collection === slug);
+      const resource = slug ? hadithResourceFor(resources, slug) : undefined;
       return slug && resource ? { book, resource } : null;
     })
     .filter((item): item is { book: Book; resource: QulResource } => item !== null);
   const chosen = measurable.find((item) => item.book.id === reportBookId) ?? measurable[0];
+
+  // Each import's source and age, read against one clock for the whole list.
+  const now = Date.now();
+  const sources = new Map(resources.map((resource) => [resource.id, hadithImportSource(resource, now)]));
 
   const runReport = async () => {
     if (!chosen) return;
@@ -151,7 +187,10 @@ export function HadithJsonResources() {
     setStatus(null);
     setPending(null);
     try {
-      setPending(await inspectHadithJsonFile(file));
+      const inspection = await inspectHadithJsonFile(file);
+      const rows = await storage.listHadithConfirmations().catch(() => []);
+      setConfirmed(rows.filter((row) => namedCollection(row.name)?.slug === inspection.collection.slug).length);
+      setPending(inspection);
     } catch (caught) {
       setError(
         caught instanceof HadithJsonFormatError
@@ -171,7 +210,8 @@ export function HadithJsonResources() {
       setPending(null);
       setStatus(
         `Imported ${resource.name} — ${resource.entryCount.toLocaleString()} ḥadīth. ` +
-          'It resolves offline from now on.',
+          'It resolves offline from now on.' +
+          (confirmationsCarriedNote(resource.confirmations) ? ` ${confirmationsCarriedNote(resource.confirmations)}` : ''),
       );
       await refresh();
     } catch (caught) {
@@ -196,39 +236,52 @@ export function HadithJsonResources() {
 
   return (
     <SettingsSection>
-      <h2 className="text-base font-semibold">Ḥadīth English (hadith-json)</h2>
-      <p className="mt-0.5 mb-4 text-sm text-muted">
+      <h2 className="text-base font-semibold">Ḥadīth English</h2>
+      <p className="mt-0.5 mb-2 text-sm text-muted">
         The English of{' '}
         {new Intl.ListFormat('en', { type: 'conjunction' }).format(
           HADITH_JSON_COLLECTIONS.map((c) => c.displayName),
-        )}{' '}
-        from the{' '}
-        <a
-          className="text-accent underline"
-          href="https://github.com/AhmedBaset/hadith-json"
-          target="_blank"
-          rel="noreferrer"
-        >
-          hadith-json
-        </a>{' '}
-        dataset, imported from files you download —{' '}
-        {HADITH_JSON_COLLECTIONS.map((c, i) => (
-          <span key={c.slug}>
-            {i > 0 ? ', ' : ''}
-            <code>{c.fileName}</code>
-          </span>
-        ))}
-        . It is shown under the book’s own Arabic, attributed “
-        {HADITH_JSON_ATTRIBUTION}”. A ḥadīth’s English is shown only when it agrees with the
-        book’s own text: it is found by its text, or by a number — the one Riyāḍ and the
-        Forty print, or one a translation cites — and then checked against the text. So a
-        numbering that has drifted shows nothing rather than the wrong ḥadīth. The files stay
-        on this device.
+        )}
+        , imported from files you bring. Two kinds are read:
+      </p>
+      <ul className="mb-2 list-disc pl-5 text-sm text-muted">
+        <li>
+          the{' '}
+          <a
+            className="text-accent underline"
+            href="https://github.com/AhmedBaset/hadith-json"
+            target="_blank"
+            rel="noreferrer"
+          >
+            hadith-json
+          </a>{' '}
+          dataset’s files —{' '}
+          {HADITH_JSON_COLLECTIONS.map((c, i) => (
+            <span key={c.slug}>
+              {i > 0 ? ', ' : ''}
+              <code>{c.fileName}</code>
+            </span>
+          ))}
+          {' '}— attributed “{HADITH_JSON_ATTRIBUTION}”;
+        </li>
+        <li>
+          files converted on the PC from sunnah.com’s own data dump with{' '}
+          <code>scripts/sunnah-dump-convert.mjs</code>, attributed “{SUNNAH_DUMP_ATTRIBUTION}”. They cite a
+          ḥadīth by sunnah.com’s number, and carry its grade where sunnah.com gives one. The dump has no Mālik,
+          and Aḥmad stays on hadith-json for now.
+        </li>
+      </ul>
+      <p className="mb-4 text-sm text-muted">
+        Importing a collection again replaces it, whichever kind each file is. A ḥadīth’s English is shown
+        under the book’s own Arabic only when it agrees with the book’s own text: it is found by its text, or
+        by a number — the one the book prints, or one a translation cites — and then checked against the
+        text. So a numbering that has drifted shows nothing rather than the wrong ḥadīth. The files stay on
+        this device.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={() => fileRef.current?.click()}>
-          Import hadith-json file
+          Import ḥadīth file
         </Button>
         <input
           ref={fileRef}
@@ -274,6 +327,13 @@ export function HadithJsonResources() {
           <p dir="ltr" className="mt-3 rounded border border-rule bg-white p-2 text-[13px] leading-relaxed">
             {pending.sample}
           </p>
+          {confirmed > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              You have confirmed {confirmed} ḥadīth of this collection. Importing carries each it can find to this file by its
+              text; one made under another numbering is left as it is, one that cannot be matched is dropped, and only a work
+              backup (Data) brings that back, so make one first.
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => void commit()} disabled={busy}>
               Import this
@@ -298,6 +358,11 @@ export function HadithJsonResources() {
               <Button variant="danger" onClick={() => void remove(resource)}>
                 Remove
               </Button>
+              <span
+                className={`basis-full text-[11px] ${sources.get(resource.id)?.stale ? 'text-amber-800' : 'text-muted'}`}
+              >
+                {describeSource(sources.get(resource.id)!)}
+              </span>
               {indexStatus[resource.id] && (
                 <span className="basis-full text-[11px] text-muted">
                   {describeIndex(indexStatus[resource.id])}
@@ -305,6 +370,16 @@ export function HadithJsonResources() {
               )}
             </div>
           ))}
+          {[...sources.values()].some((source) => source.stale) && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              sunnah.com’s terms ask that an offline copy of its data be refreshed at least monthly, and a
+              collection above was converted over {SUNNAH_REFRESH_DAYS} days ago. To refresh it: download the data
+              dump from sunnah.com in the browser, convert it on the PC with{' '}
+              <code>node scripts/sunnah-dump-convert.mjs &lt;dump.sql.gz&gt; &lt;folder&gt; --books &lt;books.json&gt;</code>{' '}
+              (the book names saved by the first conversion), and import each file here. Your confirmations are
+              carried across where their text is found in the new file. Nothing is fetched from here.
+            </div>
+          )}
         </div>
       )}
 

@@ -6317,6 +6317,50 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       ))[0].note;
     check('a Mālik miss says the English comes only from the import', await cardNote('Muwaṭṭaʾ Mālik 5'), HADITH_IMPORT_ONLY);
     check('  a Bukhārī miss still asks for the key', await cardNote('Ṣaḥīḥ al-Bukhārī 1'), HADITH_NEEDS_KEY);
+
+    // FOUND_ISSUES 149: a collection whose newest import is sunnah.com's dump
+    // is not asked of sunnah.com by number either, key or not; the import
+    // answers by sunnah.com's numbers. One imported from hadith-json still is.
+    const imported = (numbering?: 'sunnah') => ({
+      ...empty,
+      async listQulResources() {
+        return [{ id: 'm', kind: 'hadith-json', collection: 'muslim', entryCount: 0, importedAt: 1, ...(numbering ? { numbering } : {}) }];
+      },
+      async getQulEntries() { return []; },
+      async getQulEntry() { return undefined; },
+    });
+    const asked = async (numbering?: 'sunnah') => {
+      const before = requests;
+      const [card] = await enrichSegments(
+        [{ type: 'hadith', arabic: 'نص', english: '', reference: 'Ṣaḥīḥ Muslim 8' }] as never,
+        { http: http as never, storage: imported(numbering) as never, quran: {} as never, sunnahApiKey: 'fake-key' },
+      );
+      return [requests - before, /sunnah\.com key|requires an API key/.test(String(card.note))];
+    };
+    // The note is the import's own reason (here: too short to identify), with
+    // no word of a key, which would never be used.
+    check('149: Muslim from the dump is not asked of sunnah.com, and the note does not send for a key',
+      await asked('sunnah'), [0, false]);
+    check('  Muslim from hadith-json still is', (await asked())[0], 1);
+
+    // And the sheet, online with a key: only sunnah.com's requests counted
+    // (dorar is asked too, for grades, and is not what 149 is about).
+    const { lookupHadith } = await import('../src/retrieval/HadithSource');
+    const sheetAsks = async (numbering: 'sunnah' | undefined, preferred: 'sunnah' | 'hadith-json') => {
+      let sunnah = 0;
+      const counting = {
+        async get(url: string) {
+          if (String(url).includes('sunnah.com')) sunnah++;
+          return { ok: false, status: 404, body: '' };
+        },
+        async post() { return { ok: false, status: 500, body: '' }; },
+      };
+      await lookupHadith(counting as never, imported(numbering) as never, { reference: 'muslim:8', arabicText: 'نص' },
+        { sunnahApiKey: 'fake-key', preferred, online: true }).catch(() => undefined);
+      return sunnah;
+    };
+    check('149: the sheet does not ask sunnah.com for the dump’s Muslim; it does for hadith-json’s, and for the dump’s with sunnah.com preferred',
+      [await sheetAsks('sunnah', 'hadith-json'), await sheetAsks(undefined, 'hadith-json'), await sheetAsks('sunnah', 'sunnah')], [0, 1, 1]);
   }
 
   // sunnah.com: the confirmation (FOUND_ISSUES 116), the app's request
@@ -6460,11 +6504,25 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     const day = 24 * 60 * 60 * 1000;
     const now = Date.now();
     check('refresh: 29 days is fresh, 31 is stale', [sunnahRecordIsStale({ fetchedAt: now - 29 * day }, now), sunnahRecordIsStale({ fetchedAt: now - 31 * day }, now)], [false, true]);
+    // FOUND_ISSUES 151: before v0.6.32 the dorar merge reset fetchedAt, so a
+    // record with sunnah.com English and gradings from before 2026-12-03 is due once.
+    const early = Date.UTC(2026, 11, 1, 12);
+    const later = Date.UTC(2026, 11, 10, 12);
+    check('refresh (151): English with gradings, stamped before the fix, is due; without gradings, or stamped after, it is not',
+      [
+        sunnahRecordIsStale({ fetchedAt: early, english: 'E', gradings: [] }, later),
+        sunnahRecordIsStale({ fetchedAt: early, english: 'E' }, later),
+        sunnahRecordIsStale({ fetchedAt: early, english: '', gradings: [] }, later),
+        sunnahRecordIsStale({ fetchedAt: Date.UTC(2026, 11, 3, 1), english: 'E', gradings: [] }, later),
+      ],
+      [true, false, false, false]);
     const aged = (days: number) => {
       const s = memory();
       s.rows.set('bukhari:2', {
         reference: 'bukhari:2', collection: 'bukhari', number: '2', arabic: matnA, english: 'Old English', grade: null,
-        sourceUrl: 'https://sunnah.com/bukhari:2', fetchedAt: now - days * day, sourceId: 'sunnah',
+        // A fresh record is stamped no earlier than 2026-12-03: one with gradings
+        // stamped before then is due once whatever its age (151, checked above).
+        sourceUrl: 'https://sunnah.com/bukhari:2', fetchedAt: days < 30 ? Math.max(now - days * day, Date.UTC(2026, 11, 3)) : now - days * day, sourceId: 'sunnah',
         gradings: [{ grade: 'صحيح' }], narrator: 'فلان',
       });
       return s;
@@ -6507,6 +6565,351 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     // card and the sheet was checked by reading, not here.
     expect('refresh: no timer in sunnah.ts or sunnahLimits.ts that could fetch in the background',
       !/setInterval|setTimeout/.test(readFileSync('src/retrieval/sunnah.ts', 'utf8') + readFileSync('src/retrieval/sunnahLimits.ts', 'utf8')));
+  }
+
+  // A file converted from sunnah.com's dump (docs/plans/sunnah-dump-import.md,
+  // step 2): read with its numbers, the `num:` row written beside the ḥadīth,
+  // refused for the reordered collections until step 5, and the newest import
+  // of a collection chosen. Synthetic rows only.
+  {
+    const { readHadithJson, hadithResourceFor, citedNumberKeys, hadithNumbersKey, HadithJsonFormatError: FormatError } = await import('../src/retrieval/hadithJson');
+    const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+    const sunnahFile = (english: string, arabic: string, count: number, row: (i: number) => Record<string, unknown>, metadata: Record<string, unknown> = {}) => ({
+      id: 1,
+      metadata: { id: 1, length: count, arabic: { title: arabic }, english: { title: english }, source: 'sunnah.com HadithTable dump', dumpUpdated: '2026-06-17 10:00:00', honorifics: 'normalize', ...metadata },
+      chapters: [{ id: 1, english: 'Book 1' }, { id: 2, english: 'Book 2' }],
+      hadiths: Array.from({ length: count }, (_, i) => ({
+        idInBook: i + 1, chapterId: i < 20 ? 1 : 2, arabic: `نص تجريبي رقم ${i + 1} للاختبار فقط`,
+        english: { narrator: '', text: `Synthetic text ${i + 1}.` }, urn: 1000 + i, ...row(i),
+      })),
+    });
+    // The Forty's 42: 1–39 plain, «40 a» and «40 b», and one with no number.
+    const forty = sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({
+      ...(i < 39 ? { sunnahNumber: String(i + 1) } : i === 39 ? { sunnahNumber: '40 a' } : i === 40 ? { sunnahNumber: '40 b' } : {}),
+      ...(i === 0 ? { grade: 'Sahih', matnSpan: [[4, 9]] } : {}),
+    }));
+    const reading = readHadithJson(forty, 'nawawi40.json');
+    check('step 2: a converted Forty is read as sunnah.com\'s, named so, its numbers kept on the entries',
+      [reading.name, reading.entries[0].value.sunnahNumber, reading.entries[0].value.urn, reading.entries[0].value.grade, reading.entries[0].value.matnSpan, reading.entries[41].value.sunnahNumber],
+      ['Nawawī’s Forty (with the two extra) — sunnah.com (dump of 2026-06-17)', '1', 1000, 'Sahih', [[4, 9]], undefined]);
+    check('step 2:   the cited-number map is built from the positions, lettered narrations under their number',
+      [reading.sunnah?.numbers.map['1'], reading.sunnah?.numbers.map['40'], reading.sunnah?.numbers.map['41'], Object.keys(reading.sunnah?.numbers.map ?? {}).length, reading.sunnah?.numbers.v],
+      [[1], [40, 41], undefined, 40, 2]);
+    check('step 2:   and the dump\'s date and honorific mode go with it',
+      [reading.sunnah?.sourceUpdatedAt, reading.sunnah?.honorifics], ['2026-06-17 10:00:00', 'normalize']);
+    check('step 2: cited-number keys: lettered, paired, introduction, plain, capital, unread',
+      [citedNumberKeys('8 a'), citedNumberKeys('5208, 5209'), citedNumberKeys('Introduction 92'), citedNumberKeys('6116'), citedNumberKeys(''), citedNumberKeys('125 b'), citedNumberKeys('125B'), citedNumberKeys('8 a, 8 b'), citedNumberKeys('12–13')],
+      [['8'], ['5208', '5209'], ['introduction:92'], ['6116'], [], ['125'], ['125'], ['8'], []]);
+    // The 2026-06 dump's other forms (the review of c3066df), all read since HADITH_NUMBERS_VERSION 2.
+    check('step 4: cited-number keys of ranges, letter ranges, double letters, letter lists and slashes',
+      [citedNumberKeys('5709-5712'), citedNumberKeys('546 b-d'), citedNumberKeys('715 aa'), citedNumberKeys('884 b, c'), citedNumberKeys('1206 b,c'), citedNumberKeys('1697/1698 a'), citedNumberKeys('2934/2935'), citedNumberKeys('402b'), citedNumberKeys('1-90')],
+      [['5709', '5710', '5711', '5712'], ['546'], ['715'], ['884'], ['1206'], ['1697', '1698'], ['2934', '2935'], ['402'], []]);
+    const oddly = readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => (i === 5 ? { sunnahNumber: '6–7' } : i === 6 ? {} : { sunnahNumber: String(i + 1) })), 'nawawi40.json');
+    check('step 2:   a number of a form not read is counted apart from no number',
+      oddly.details[1], '40 cited numbers; 1 ḥadīth have no number and are found by their text only; 1 have a number of a form this app does not read, and are found by their text only.');
+    const riyad = readHadithJson(sunnahFile('riyad as-salihin', 'رياض الصالحين', 1896, (i) => ({ sunnahNumber: String(i + 1) })), 'riyadussalihin.json');
+    check('step 2: a converted Riyāḍ is accepted too, position = number', [riyad.sunnah?.numbers.map['1896'], riyad.entries[1895].value.number], [[1896], 1896]);
+    check('step 5: a converted Bukhārī is accepted now that confirmations are carried across',
+      readHadithJson(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json').entries.length, 7277);
+
+    const refusal = (file: unknown, name: string) => {
+      try { readHadithJson(file, name); return 'accepted'; } catch (error) { return error instanceof FormatError ? error.message.slice(0, 60) : String(error); }
+    };
+    check('step 5: the refusal of a converted Bukhārī is lifted',
+      refusal(sunnahFile('sahih al-bukhari', 'صحيح البخاري', 7277, (i) => ({ sunnahNumber: String(i + 1) })), 'bukhari.json'),
+      'accepted');
+    const damaged = (change: (file: ReturnType<typeof sunnahFile>) => void) => {
+      const file = sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }));
+      change(file);
+      return refusal(file, 'nawawi40.json');
+    };
+    check('step 2: a field of the wrong kind, a missing urn, a span past the text or empty, or two rows with one urn are refused',
+      [
+        damaged((f) => { (f.hadiths[3] as Record<string, unknown>).sunnahNumber = 4; }),
+        damaged((f) => { delete (f.hadiths[3] as Record<string, unknown>).urn; }),
+        damaged((f) => { (f.hadiths[3] as Record<string, unknown>).matnSpan = [[0, 999]]; }),
+        damaged((f) => { (f.hadiths[3] as Record<string, unknown>).matnSpan = [[5, 5]]; }),
+        damaged((f) => { f.hadiths[3].urn = 1000; }),
+      ].map((message) => message.slice(0, 22)),
+      ['Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Hadith 4 of 42 has a s', 'Two ḥadīth in this fil']);
+    const plain = readHadithJson({ ...forty, metadata: { ...forty.metadata, source: undefined } }, 'nawawi40.json');
+    check('step 2: a hadith-json file (no source) is read as before: no sunnah numbers, none copied',
+      [plain.sunnah, plain.name, plain.entries[0].value.sunnahNumber], [undefined, 'Nawawī’s Forty (with the two extra) — hadith-json', undefined]);
+
+    // The import: rows, the index, the `num:` row outside entryCount, the resource fields.
+    const rows = new Map<string, { key: string; value: { t?: string } }>();
+    const resources: Record<string, unknown>[] = [];
+    const memory = {
+      async putQulEntries(list: { id: string; key: string; value: { t?: string } }[]) { for (const row of list) rows.set(row.id, row); },
+      async putQulResource(resource: Record<string, unknown>) { resources.push(resource); },
+      // Plan step 5: the carry reads every confirmation; there are none here.
+      async listHadithConfirmations() { return []; },
+      async rewriteHadithConfirmations() { return { written: 0, skipped: 0 }; },
+      async listQulResources() { return resources as never; },
+      async deleteQulResource(id: string) { for (const key of [...rows.keys()]) if (key.startsWith(`${id}|`)) rows.delete(key); const at = resources.findIndex((r) => r.id === id); if (at !== -1) resources.splice(at, 1); },
+    };
+    const committed = await commitHadithJsonImport(memory as never, { ...reading, fileName: 'nawawi40.json', byteSize: 1 });
+    const numbersRow = rows.get(`${committed.id}|${hadithNumbersKey('nawawi40')}`);
+    const kinds = [...rows.values()].reduce<Record<string, number>>((sum, row) => ({ ...sum, [row.value.t ?? '?']: (sum[row.value.t ?? '?'] ?? 0) + 1 }), {});
+    check('step 2: the import writes the num: row beside the ḥadīth and the index, outside entryCount',
+      [numbersRow?.key, numbersRow?.value.t, committed.entryCount, kinds['hadith-json'], kinds['hadith-numbers']],
+      ['num:nawawi40', 'hadith-numbers', 42, 42, 1]);
+    check('step 2:   and marks the resource as sunnah-numbered, with the dump\'s date and honorific mode',
+      [committed.numbering, committed.sourceUpdatedAt, committed.honorifics], ['sunnah', '2026-06-17 10:00:00', 'normalize']);
+    const again = await commitHadithJsonImport(memory as never, { ...plain, fileName: 'nawawi40.json', byteSize: 1 });
+    check('step 2: a hadith-json import replacing it has no numbering, and the old num: row goes with the old resource',
+      [again.numbering, again.sourceUpdatedAt, resources.length, rows.has(`${committed.id}|num:nawawi40`)], [undefined, undefined, 1, false]);
+
+    // Step 6: the copy's date. The fixture above states none: an unknown age, the field absent.
+    check('step 6: a file that does not say when it was converted: no date read, none stored, and the inspection says so',
+      [reading.sunnah?.sourceConvertedAt, 'sourceConvertedAt' in committed, reading.details[3]],
+      ['', false, 'The file does not say when it was converted, so Settings cannot tell how old the copy is.']);
+    const stated = readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }), { convertedAt: '2026-12-02T09:00:38.284Z' }), 'nawawi40.json');
+    const statedCommitted = await commitHadithJsonImport(memory as never, { ...stated, fileName: 'nawawi40.json', byteSize: 1 });
+    check('step 6: the converter\'s convertedAt is read, stored on the resource, and named in the inspection',
+      [stated.sunnah?.sourceConvertedAt, statedCommitted.sourceConvertedAt, stated.details[3]],
+      ['2026-12-02T09:00:38.284Z', '2026-12-02T09:00:38.284Z', 'Converted on the PC on 2026-12-02; Settings counts the copy’s age from that day.']);
+    check('step 6: a convertedAt that is not a date is not read (an unknown age, not a wrong one)',
+      readHadithJson(sunnahFile('the forty hadith of imam nawawi', 'الأربعون النووية', 42, (i) => ({ sunnahNumber: String(i + 1) }), { convertedAt: 'yesterday' }), 'nawawi40.json').sunnah?.sourceConvertedAt, '');
+
+    const pick = hadithResourceFor([
+      { id: 'old', kind: 'hadith-json', collection: 'bukhari', name: 'Ṣaḥīḥ al-Bukhārī — hadith-json', importedAt: 1 },
+      { id: 'new', kind: 'hadith-json', collection: 'bukhari', name: 'Ṣaḥīḥ al-Bukhārī — sunnah.com', importedAt: 2 },
+      { id: 'tafsir', kind: 'tafsir', collection: 'bukhari', name: 'A', importedAt: 3 },
+    ] as never, 'bukhari');
+    check('step 2: of two imports of one collection, the newest is used, whatever their names', pick?.id, 'new');
+  }
+
+  // Step 3: citable is a property of the import (and, where the entry is in
+  // hand, of the entry), and a cited number may name several chains. The
+  // paths over storage are check H's ("sunnah step 3").
+  {
+    const { numbersCitable, entryCitable, chooseAmong, chooseCandidate, sunnahNumbering, POSITION_NUMBERING } = await import('../src/retrieval/hadithJson');
+    check('step 3: numbers are citable for a sunnah.com import of any collection, for Riyāḍ and the Forty always, otherwise not',
+      [numbersCitable('bukhari', { numbering: 'sunnah' }), numbersCitable('bukhari', {}), numbersCitable('bukhari'), numbersCitable('riyadussalihin', {}), numbersCitable('nawawi40')],
+      [true, false, false, true, true]);
+    check('step 3: an entry is citable when it carries sunnah.com\'s number, or is Riyāḍ\'s; an unnumbered row of a sunnah.com Nasāʾī is not',
+      [entryCitable('bukhari', { number: 1, sunnahNumber: '5208, 5209' }), entryCitable('nasai', { number: 1 }), entryCitable('riyadussalihin', { number: 1 })],
+      [true, false, true]);
+    const entry = (number: number, arabic: string) => ({ t: 'hadith-json' as const, number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '', text: `e${number}`, arabic });
+    const matn = 'بني الإسلام على خمس شهادة أن لا إله إلا الله وإقام الصلاة وإيتاء الزكاة';
+    const other = 'كلمتان حبيبتان إلى الرحمن خفيفتان على اللسان ثقيلتان في الميزان';
+    const rows = new Map([[5, entry(5, other)], [6, entry(6, matn)], [7, entry(7, other)]]);
+    // chooseCandidate is chooseAmong with one entry per number; that nothing
+    // changed for it rests on its own earlier checks above still passing.
+    const viaOne = chooseCandidate(6, matn, (n) => rows.get(n));
+    const viaNeighbour = chooseCandidate(4, matn, (n) => rows.get(n));
+    check('step 3: one entry per number (chooseCandidate): the cited one when it agrees, else the neighbour that does, with its offset',
+      [viaOne?.entry.number, viaOne?.offset, viaNeighbour?.entry.number, viaNeighbour?.offset], [6, 0, 6, 2]);
+    const chains = chooseAmong(matn, (offset) => (offset === 0 ? [entry(28, other), entry(29, matn), entry(30, matn)] : []));
+    check('step 3: of the chains of one cited number («8 a» … «8 c»), the first that agrees best is taken, at offset 0', [chains?.entry.number, chains?.offset], [29, 0]);
+    const short = 'إنما الأعمال بالنيات';
+    const shortChains = chooseAmong(short, (offset) => (offset === 0 ? [entry(1, other), entry(2, `${short} وإنما لكل امرئ ما نوى`), entry(3, `${short} وإنما لكل امرئ`)] : []));
+    check('step 3: a quotation too short to shingle, in two chains of the cited number and no neighbour: the first chain that holds it', [shortChains?.entry.number, shortChains?.shortQuote], [2, true]);
+    const shortNeighbour = chooseAmong(short, (offset) => (offset === 0 ? [entry(2, short)] : offset === 1 ? [entry(4, short)] : []));
+    check('step 3: …but one a neighbouring number also holds proves nothing', shortNeighbour, null);
+    const map = sunnahNumbering({ '1': [21], '8': [28, 29, 30], '9': [31], 'introduction:3': [3] });
+    check('step 3: sunnah.com numbering: chains, a missing number, an introduction never resolved by a plain number',
+      [map.positionsOf(8), map.positionsOf(2), map.positionsOf(3), map.landing(8), map.landing(40)],
+      [[28, 29, 30], [], [], { at: 28, from: 21, to: 31 }, null]);
+    check('step 3: position numbering is the number itself, ±10', [POSITION_NUMBERING.positionsOf(8), POSITION_NUMBERING.positionsOf(0), POSITION_NUMBERING.landing(8)], [[8], [], { at: 8, from: -2, to: 18 }]);
+  }
+
+  // Step 5: the owner's confirmations carried across a re-import, and matched
+  // by urn (plan step 5's design). Synthetic Arabic from letter-built words;
+  // inspections made directly, so no registry length is needed.
+  {
+    const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+    const { confirmationNames, confirmedChoice } = await import('../src/retrieval/hadithChoices');
+    const { excerptKey } = await import('../src/retrieval/excerptUnits');
+    const { hadithJsonCollection } = await import('../src/retrieval/hadithJson');
+    const letters = 'بتثجحخدذرزسشصضطظعغفقكلمنهوي';
+    const word = (n: number) => `${letters[n % 27]}${letters[Math.floor(n / 27) % 27]}${letters[Math.floor(n / 729) % 27]}ا`;
+    const text = (seed: number) => Array.from({ length: 16 }, (_, k) => word(seed * 16 + k)).join(' ');
+    type Entry = import('../src/types').HadithJsonEntry;
+    const entry = (number: number, seed: number, extra: Partial<Entry> = {}): Entry => ({
+      t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: '', text: `english ${seed}`, arabic: text(seed), ...extra,
+    });
+    type Row = import('../src/types').HadithConfirmation;
+    const rows = new Map<string, { resourceId: string; key: string; value: unknown }>();
+    const resources: import('../src/types').QulResource[] = [];
+    const confirmations = new Map<string, Row>();
+    let importedAt = 1;
+    const memory = {
+      async putQulEntries(list: { id: string; resourceId: string; key: string; value: unknown }[]) { for (const row of list) rows.set(row.id, row); },
+      async getQulEntries(resourceId: string, keys: string[]) { return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter(Boolean); },
+      async putQulResource(resource: import('../src/types').QulResource) { resources.push({ ...resource, importedAt: importedAt++ }); },
+      async listQulResources() { return [...resources]; },
+      async deleteQulResource(id: string) {
+        for (const key of [...rows.keys()]) if (key.startsWith(`${id}|`)) rows.delete(key);
+        const at = resources.findIndex((r) => r.id === id);
+        if (at !== -1) resources.splice(at, 1);
+      },
+      async listHadithConfirmations() { return [...confirmations.values()]; },
+      async rewriteHadithConfirmations(changes: { key: string; expected: Row; next: Row | null }[]) {
+        let written = 0, skipped = 0;
+        for (const change of changes) {
+          const now = confirmations.get(change.key);
+          if (!now || JSON.stringify(now) !== JSON.stringify(change.expected)) { skipped++; continue; }
+          if (change.next) confirmations.set(change.key, change.next); else confirmations.delete(change.key);
+          written++;
+        }
+        return { written, skipped };
+      },
+    };
+    const commit = (slug: string, values: Entry[], sunnah: boolean) => {
+      const collection = hadithJsonCollection(slug)!;
+      return commitHadithJsonImport(memory as never, {
+        collection, name: `${collection.displayName} — test`, fileName: `${slug}.json`, byteSize: 1, details: [], sample: '',
+        entries: values.map((value) => ({ key: `${slug}:${value.number}`, value })),
+        ...(sunnah ? { sunnah: { sourceUpdatedAt: '2026-06-17', sourceConvertedAt: '', honorifics: 'normalize' as const, numbers: { t: 'hadith-numbers' as const, v: 2, collection: slug, map: {} } } } : {}),
+      });
+    };
+    const confirm = (key: string, name: string, extra: Partial<Row> = {}) =>
+      confirmations.set(key, { key, bookId: key.split('|')[0], blockId: 'b1', quote: 'q', name, confirmedAt: 7, ...extra });
+    const tirmidhi = 'Jāmiʿ at-Tirmidhī';
+
+    // A hadith-json Tirmidhī: entry n holds text n.
+    await commit('tirmidhi', Array.from({ length: 30 }, (_, i) => entry(i + 1, i + 1)), false);
+    confirm('book1|carry', `a ḥadīth of ${tirmidhi}`, { position: 5 });
+    confirm('book1|drop', `a ḥadīth of ${tirmidhi}`, { position: 9 });
+    confirm('gone|carry', `a ḥadīth of ${tirmidhi}`, { position: 6 });
+    confirm('book1|riyad', 'Riyāḍ aṣ-Ṣāliḥīn 4');
+    confirm('book1|left', `${tirmidhi} 12`);
+    // The dump: reordered (text n at position 31 − n), text 9 gone, a repeated number «20» twice.
+    const dump1 = Array.from({ length: 30 }, (_, i) => {
+      const seed = 30 - i;
+      return entry(i + 1, seed === 9 ? 900 : seed, { urn: 9000 + seed, sunnahNumber: seed === 21 ? '20' : String(seed) });
+    });
+    const first = await commit('tirmidhi', dump1, true);
+    check('step 5: hadith-json to dump: carried by text (a book not on this device too), one unpaired dropped, one not this import\'s left; another collection untouched',
+      [first.confirmations, confirmations.get('book1|carry'), confirmations.has('book1|drop'), confirmations.get('gone|carry')?.urn, confirmations.get('book1|riyad'), confirmations.get('book1|left')?.name],
+      [{ carried: 2, dropped: 1, left: 1, skipped: 0 },
+        { key: 'book1|carry', bookId: 'book1', blockId: 'b1', quote: 'q', name: `${tirmidhi} 5`, urn: 9005, confirmedAt: 7 },
+        false, 9006,
+        { key: 'book1|riyad', bookId: 'book1', blockId: 'b1', quote: 'q', name: 'Riyāḍ aṣ-Ṣāliḥīn 4', confirmedAt: 7 },
+        `${tirmidhi} 12`]);
+    check('step 5:   and the old import is gone', resources.length, 1);
+
+    // A dump to a dump: texts altered (no text would pair), positions moved; the urn carries it.
+    confirm('book1|old-card', `a ḥadīth of ${tirmidhi}`, { position: 3 });
+    const dump2 = dump1.map((value, i) => ({ ...value, number: ((i + 3) % 30) + 1, arabic: `${value.arabic} زيادة` }));
+    const second = await commit('tirmidhi', dump2, true);
+    check('step 5: dump to dump: carried by urn alone; a row with a hadith-json position and no hadith-json import left untouched',
+      [second.confirmations, confirmations.get('book1|carry')?.urn, confirmations.get('book1|old-card')],
+      [{ carried: 2, dropped: 0, left: 2, skipped: 0 }, 9005,
+        { key: 'book1|old-card', bookId: 'book1', blockId: 'b1', quote: 'q', name: `a ḥadīth of ${tirmidhi}`, confirmedAt: 7, position: 3 }]);
+
+    // The vote's ties: two new entries with the old text; the same English settles it, else the old position.
+    const tie = (english: boolean) => {
+      confirmations.clear();
+      resources.splice(0);
+      rows.clear();
+      return (async () => {
+        await commit('tirmidhi', [entry(1, 1), entry(2, 2), entry(3, 3)], false);
+        confirm('book1|tie', `a ḥadīth of ${tirmidhi}`, { position: 2 });
+        const twins = [entry(1, 3, { urn: 1 }), entry(2, 2, { urn: 2, text: english ? 'other' : 'english 2' }), entry(3, 2, { urn: 3 })];
+        await commit('tirmidhi', twins.map((value) => ({ ...value, sunnahNumber: String(value.number) })), true);
+        return confirmations.get('book1|tie')?.urn;
+      })();
+    };
+    check('step 5: a tie at the top goes to the one with the same English, else to the one at the old position',
+      [await tie(true), await tie(false)], [3, 2]);
+
+    // Riyāḍ: its number is its position, so a row with no position is read by its name.
+    confirmations.clear();
+    await commit('riyadussalihin', [entry(1, 41), entry(2, 42), entry(3, 43), entry(4, 44)], false);
+    confirm('book1|riyad', 'Riyāḍ aṣ-Ṣāliḥīn 4');
+    const riyad = await commit('riyadussalihin', [entry(1, 41), entry(2, 42), entry(3, 43), entry(4, 44)].map((value) => ({ ...value, urn: 7000 + value.number, sunnahNumber: String(value.number) })), true);
+    check('step 5: Riyāḍ, hadith-json to dump: a confirmation by name is carried, gaining its urn', [riyad.confirmations.carried, confirmations.get('book1|riyad')?.urn], [1, 7004]);
+
+    // Matching across the urn line: never (the storage review's cross-line rule refuted by Riyāḍ's swapped 123/132).
+    const choice = (name: string, extra: Record<string, unknown> = {}) => ({ name, words: '', english: 'e', source: 'hadith-json' as const, ...extra });
+    check('step 5: matching: equal urns; different urns; never across the urn line, Riyāḍ included (hadith-json swaps its 123 and 132); an unnumbered dump row never confirms an old card at the same position; neither as before',
+      [
+        confirmationNames(choice(`${tirmidhi} 20`, { urn: 9020 }), { name: `${tirmidhi} 20`, urn: 9020 }),
+        confirmationNames(choice(`${tirmidhi} 20`, { urn: 9021 }), { name: `${tirmidhi} 20`, urn: 9020 }),
+        confirmationNames(choice('Riyāḍ aṣ-Ṣāliḥīn 60'), { name: 'Riyāḍ aṣ-Ṣāliḥīn 60', urn: 7060 }),
+        confirmationNames(choice('a ḥadīth of Sunan an-Nasāʾī', { position: 7 }), { name: 'a ḥadīth of Sunan an-Nasāʾī', position: 7, urn: 5 }),
+        confirmationNames(choice('a ḥadīth of Sunan an-Nasāʾī', { position: 7 }), { name: 'a ḥadīth of Sunan an-Nasāʾī', position: 7 }),
+        confirmationNames(choice(`${tirmidhi} 20`, { urn: 9020 }), { name: `${tirmidhi} 20` }),
+      ],
+      [true, false, false, false, true, false]);
+    check('step 5: of two rows of a repeated number, the confirmation picks the one with its urn',
+      confirmedChoice([choice(`${tirmidhi} 20`, { urn: 9020 }), choice(`${tirmidhi} 20`, { urn: 9021 })], { name: `${tirmidhi} 20`, urn: 9021 }), 1);
+    const { pairByText } = await import('../src/retrieval/hadithCarry');
+    const shortOld = entry(4, 0, { arabic: 'قال نعم' });
+    const swappedOld = [entry(1, 61), entry(2, 62)];
+    const shortPairs = pairByText([shortOld, ...swappedOld], [entry(1, 62), entry(2, 61), entry(3, 63), entry(4, 0, { arabic: 'قال نعم' })]);
+    check('step 5: an entry under four words pairs by its identical text (it was dropped even on re-importing the same file); a swapped pair is followed by its text',
+      [shortPairs.get(shortOld)?.number, shortPairs.get(swappedOld[0])?.number, shortPairs.get(swappedOld[1])?.number], [4, 2, 1]);
+    check('step 5: an excerpt of a dump entry is keyed by its urn, not its position',
+      [excerptKey('muslim', 29, 'كلمة', 5029), excerptKey('muslim', 29, 'كلمة')], ['muslim:u5029|كلمه', 'muslim:29|كلمه']);
+  }
+
+  // Step 6: each import's source and the copy's age (plan Design 7). The age
+  // is counted from the conversion, not from the dump's last edit.
+  {
+    const { hadithImportSource, SUNNAH_REFRESH_DAYS } = await import('../src/retrieval/hadithJson');
+    const now = Date.parse('2026-12-03T12:00:00Z');
+    const dump = (sourceConvertedAt?: string, sourceUpdatedAt = '2020-12-10 05:47:50') =>
+      hadithImportSource({ numbering: 'sunnah', sourceUpdatedAt, ...(sourceConvertedAt !== undefined ? { sourceConvertedAt } : {}) }, now);
+    check('step 6: a hadith-json import has a source and no age', hadithImportSource({}, now),
+      { kind: 'hadith-json', updated: null, converted: null, ageDays: null, stale: false });
+    check('step 6: a copy converted yesterday of a collection last edited in 2020 is not old (the age is the copy\'s)', dump('2026-12-02T09:00:38.284Z'),
+      { kind: 'sunnah', updated: '2020-12-10', converted: '2026-12-02', ageDays: 1, stale: false });
+    check('step 6: 30 whole days is not yet past the line; 31 is',
+      [SUNNAH_REFRESH_DAYS, dump('2026-11-03T11:00:00Z').ageDays, dump('2026-11-03T11:00:00Z').stale, dump('2026-11-02T11:00:00Z').ageDays, dump('2026-11-02T11:00:00Z').stale],
+      [30, 30, false, 31, true]);
+    check('step 6: an unknown conversion date is an unknown age, never old; an empty dump date is no date',
+      [dump(undefined, ''), dump('')], [
+        { kind: 'sunnah', updated: null, converted: null, ageDays: null, stale: false },
+        { kind: 'sunnah', updated: '2020-12-10', converted: null, ageDays: null, stale: false },
+      ]);
+    check('step 6: a conversion date after now (another clock) counts as today', [dump('2026-12-05T12:00:00Z').ageDays, dump('2026-12-05T12:00:00Z').stale], [0, false]);
+    // Local calendar days (review of b2c26f0): late yesterday is 1 day ago,
+    // early today is today, however few hours apart.
+    const at = (h: number, d: number) => new Date(2026, 11, d, h, 0).toISOString();
+    const local = (sourceConvertedAt: string, nowAt: number) => hadithImportSource({ numbering: 'sunnah', sourceConvertedAt }, nowAt);
+    check('step 6: the age counts local calendar days, so the date beside it agrees',
+      [local(at(23, 2), new Date(2026, 11, 3, 1).getTime()).ageDays, local(at(1, 3), new Date(2026, 11, 3, 23).getTime()).ageDays, local(at(1, 3), new Date(2026, 11, 3, 23).getTime()).converted],
+      [1, 0, '2026-12-03']);
+  }
+
+  // Step 4: names, links and attribution (plan Design 4; forms checked on sunnah.com 2026-12-02).
+  {
+    const { hadithCitation, entryCitable, importedAttribution, sunnahGradeLine, fromSunnahDump } = await import('../src/retrieval/hadithJson');
+    const { choiceEntry } = await import('../src/retrieval/excerptUnits');
+    const cite = (slug: string, sunnahNumber?: string, number = 7) => hadithCitation(slug, { number, ...(sunnahNumber !== undefined ? { sunnahNumber } : {}) });
+    check('step 4: a lettered number is cited «8a» and linked muslim:8a', cite('muslim', '8 a'), { number: '8a', url: 'https://sunnah.com/muslim:8a' });
+    check('step 4: a paired row is cited «5208, 5209», linked by its first', cite('bukhari', '5208, 5209'), { number: '5208, 5209', url: 'https://sunnah.com/bukhari:5208' });
+    check('step 4: an introduction row is named and not linked (the site counts narrations there)', cite('muslim', 'Introduction 9'), { number: 'Introduction 9', url: null });
+    check('step 4: a number of a form not read is printed as given and not linked', cite('nasai', '12–13'), { number: '12–13', url: null });
+    check('step 4: the dump’s other forms named as sunnah.com names them; linked only where a page was found to open them',
+      [cite('muslim', '546 b-d'), cite('muslim', '715 aa'), cite('muslim', '884 b, c'), cite('bukhari', '402b'), cite('bukhari', '5709-5712'), cite('muslim', '1697/1698 a')],
+      [
+        { number: '546b-d', url: 'https://sunnah.com/muslim:546b' },
+        { number: '715aa', url: 'https://sunnah.com/muslim:715aa' },
+        { number: '884b, c', url: 'https://sunnah.com/muslim:884b' },
+        { number: '402b', url: 'https://sunnah.com/bukhari:402b' },
+        { number: '5709-5712', url: null },
+        { number: '1697/1698a', url: null },
+      ]);
+    check('step 4: a hadith-json Riyāḍ entry is cited by its position, as before; a hadith-json Bukhārī entry not at all',
+      [cite('riyadussalihin', undefined, 412), cite('bukhari', undefined, 412)], [{ number: '412', url: 'https://sunnah.com/riyadussalihin:412' }, null]);
+    check('step 4: entryCitable is hadithCitation’s answer', [entryCitable('muslim', { number: 1, sunnahNumber: '8 a' }), entryCitable('nasai', { number: 1 })], [true, false]);
+    check('step 4: English from the dump is attributed to it; hadith-json’s as before',
+      [importedAttribution(true), importedAttribution(undefined), fromSunnahDump({ urn: 5 }), fromSunnahDump({})],
+      ['sunnah.com (data dump)', 'sunnah.com (via hadith-json)', true, false]);
+    check('step 4: sunnah.com’s grade is attributed', sunnahGradeLine('Sahih'), 'Grade (sunnah.com): Sahih');
+    check('step 4: a candidate named «Ṣaḥīḥ Muslim 8a» is found by its `at`; the older forms as before',
+      [
+        choiceEntry({ name: 'Ṣaḥīḥ Muslim 8a', at: 29, source: 'hadith-json' }),
+        choiceEntry({ name: 'Riyāḍ aṣ-Ṣāliḥīn 580', source: 'hadith-json' }),
+        choiceEntry({ name: 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position: 740, source: 'hadith-json' }),
+        choiceEntry({ name: 'Ṣaḥīḥ Muslim 8a', source: 'hadith-json' }),
+      ],
+      [{ collection: 'muslim', number: 29 }, { collection: 'riyadussalihin', number: 580 }, { collection: 'bukhari', number: 740 }, null]);
   }
 
   // End to end through lookupHadith, offline: the imported English comes back
@@ -8081,7 +8484,11 @@ const vowelStorage = {
 
 console.log('\nVowelling on cards: a ḥadīth, from its source, only when the letters agree (D4)');
 {
-  const { hadithVowelSource, hadithVowels } = await import('../src/translation/cardVowelling');
+  const { hadithVowelSource, hadithVowels, vowellingLabel } = await import('../src/translation/cardVowelling');
+  // The sunnah-dump merge: a vowelling read from a dump import is labelled as the dump's English is.
+  check('a vowelling from a sunnah.com dump import is labelled «sunnah.com (data dump)»; hadith-json’s as before',
+    [vowellingLabel({ source: 'hadith-json', fromDump: true, reference: 'muslim:8a' }), vowellingLabel({ source: 'hadith-json', reference: 'riyadussalihin:9' })],
+    ['Vowelled from sunnah.com (data dump), muslim:8a', 'Vowelled from sunnah.com (via hadith-json), riyadussalihin:9']);
   const ask = async (segment: Parameters<typeof hadithVowelSource>[1] & { arabic: string }) => hadithVowels(segment, await hadithVowelSource(vowelStorage, segment));
   const imported = await ask({ arabic: VOWEL_MATN, source: 'hadith-json', reference: 'riyadussalihin:9' });
   check('a ḥadīth matched in the imported hadith-json: the entry\'s harakāt on the matn, labelled by its source',
@@ -8123,6 +8530,9 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
     async listQulResources() { return [...resources.values()]; },
     async deleteQulResource(id: string) { resources.delete(id); },
     async getHadith() { return undefined; },
+    // The import's confirmation carry (sunnah-dump plan step 5): none here.
+    async listHadithConfirmations() { return []; },
+    async rewriteHadithConfirmations() { return { written: 0, skipped: 0 }; },
   } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
   const entryAt = (number: number, arabic: string) => ({
     key: `bukhari:${number}`,
@@ -8140,6 +8550,51 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('  and one whose reference is words, not collection:number, the same', [unread.ok, unread.ok && unread.reference], [true, 'Ṣaḥīḥ al-Bukhārī']);
   const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
   check('  words the search does not find are still left plain, with a reason', [unrelated.ok, !unrelated.ok && unrelated.reason !== ''], [false, true]);
+
+  // FOUND_ISSUES 128, the owner's answer 1c of 2026-12-03: the whole
+  // ḥadīth's Arabic behind "Show the full ḥadīth", read from the imported
+  // collection, only for the entry whose English is the one the part keeps.
+  const { wholeHadithArabic } = await import('../src/retrieval/wholeHadithArabic');
+  const { composeEnglish } = await import('../src/retrieval/hadithJson');
+  const keptEnglish = composeEnglish({ narrator: 'An invented narrator', text: 'An invented English.' });
+  check('128: a part\'s whole ḥadīth: the imported entry\'s Arabic, found by the part\'s words and its English',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), VOWEL_SOURCE);
+  check('  none where no entry found has exactly the English the part keeps (another copy\'s, say)',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: 'Another English.', source: 'hadith-json' } }), null);
+  check('  none for a whole ḥadīth whose English is a sunnah.com record\'s',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: keptEnglish, source: 'sunnah.com' } }), null);
+  // A short quotation (three to five words), which the text search refuses
+  // (review of the 128 build): by its reference where it names the entry,
+  // else by the collection its note names, read whole as the short-quotation
+  // search reads it. An in-memory Muslim of three invented entries numbered
+  // 1-3, as an import numbers them; the second is the one quoted.
+  const fourWords = VOWEL_MATN.split(' ').slice(0, 4).join(' ');
+  check('  a part of four words: by its reference («bukhari:400»)',
+    await wholeHadithArabic(textStorage, { arabic: fourWords, reference: 'bukhari:400', wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), VOWEL_SOURCE);
+  const SHORT_SOURCE = 'حدثنا فلان قال: «كلام مصنوع للفحص طويل جدا لا يعرفه أحد من الناس في هذا الزمان»';
+  const muslimAt = (number: number, arabic: string, text: string) => ({
+    key: `muslim:${number}`,
+    value: { t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: 'An invented narrator', text, arabic },
+  });
+  await commitHadithJsonImport(textStorage, {
+    collection: hadithJsonCollection('muslim')!, name: 'muslim', details: [], sample: '', fileName: 'muslim.json', byteSize: 0,
+    entries: [
+      muslimAt(1, 'حدثنا فلان قال: «قول آخر مصنوع لا صلة له بما بعده أبدا»', 'An invented English, first.'),
+      muslimAt(2, SHORT_SOURCE, 'An invented English, second.'),
+      muslimAt(3, 'حدثنا فلان قال: «قول ثالث مصنوع لا صلة له بما قبله أبدا»', 'An invented English, third.'),
+    ],
+  } as never);
+  const shortEnglish = composeEnglish({ narrator: 'An invented narrator', text: 'An invented English, second.' });
+  const shortWords = 'كلام مصنوع للفحص طويل';
+  check('  and with a reference in words, by the collection its note names, read whole',
+    await wholeHadithArabic(textStorage, { arabic: shortWords, reference: 'Ṣaḥīḥ Muslim 7', partOf: 'a ḥadīth of Ṣaḥīḥ Muslim', wholeHadith: { english: shortEnglish, source: 'hadith-json' } }), SHORT_SOURCE);
+  check('  none when the note names a collection that is not imported',
+    await wholeHadithArabic(textStorage, { arabic: shortWords, reference: 'Sunan Abī Dāwūd 7', partOf: 'a ḥadīth of Sunan Abī Dāwūd', wholeHadith: { english: shortEnglish, source: 'hadith-json' } }), null);
+  check('  nor for another English, though the words are there',
+    await wholeHadithArabic(textStorage, { arabic: shortWords, reference: 'Ṣaḥīḥ Muslim 7', partOf: 'a ḥadīth of Ṣaḥīḥ Muslim', wholeHadith: { english: 'Another English.', source: 'hadith-json' } }), null);
+  const nothingImported = { async listQulResources() { return []; } } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+  check('  and none, silently, where no collection is imported',
+    await wholeHadithArabic(nothingImported, { arabic: VOWEL_MATN, wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), null);
 }
 
 const vowelRealFetch = globalThis.fetch;

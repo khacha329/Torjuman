@@ -153,7 +153,9 @@ export function samePassage(
  * block's cache key (FOUND_ISSUES 53). Such a card is recognised as the
  * entry action made it: anchored on one whole block, from offset 0 to the
  * block's end, with text that is not in that block. A one-block selection's
- * text is the block's own text as the browser gives it back, and the check is
+ * text is the block's own stored text (FOUND_ISSUES 187; before that fix, the
+ * browser's text, which collapses a run of spaces, so a whole-paragraph card
+ * of such a paragraph stored then is taken for an entry), and the check is
  * on the trimmed text being anywhere in the block, so a selection matches only
  * if the block's stored text changed under it to a different text of the same
  * length (a re-import that rewrote it; inferred, not seen). Such a card is
@@ -214,16 +216,19 @@ export function passageFor(
  * commentary, and a chapter's opening commentary that is not about the last
  * ḥadīth costs nothing, since its words must still be found in that
  * ḥadīth's matn. Only in a book whose collection's
- * numbers line up with the file's (`numbersLineUp`: Riyāḍ, the Forty, …), so
- * the printed number points near the ḥadīth; the lookup still confirms it by
- * the block's words. Nothing is read: the blocks are in memory.
+ * numbers line up with the file's (`numbersLineUp`: Riyāḍ, the Forty, …), or
+ * whose collection is imported from sunnah.com's dump (`numbering` 'sunnah',
+ * plan step 5: numbered as books cite it), so the printed number points near
+ * the ḥadīth; the lookup still confirms it by the block's words. Nothing is
+ * read: the blocks are in memory, and the caller passes the import's numbering.
  */
 export function hadithInPassage(
   blocks: Block[],
   anchor: Pick<SelectionAnchor, 'startBlockId' | 'endBlockId'>,
   collection: string | null,
+  numbering?: 'sunnah',
 ): KnownHadith[] {
-  if (!collection || !hadithJsonCollection(collection)?.numbersLineUp) return [];
+  if (!collection || (numbering !== 'sunnah' && !hadithJsonCollection(collection)?.numbersLineUp)) return [];
   const start = blocks.findIndex((block) => block.id === anchor.startBlockId);
   const end = blocks.findIndex((block) => block.id === anchor.endBlockId);
   if (start < 0) return [];
@@ -410,11 +415,13 @@ export function failedCard(
  *
  * A selection's sourceText is its blocks' stored text, the first from
  * startOffset and the last up to endOffset, joined with a blank line
- * (selection.ts `storedText`); a one-block selection is the browser's
- * selection.toString(), which is the block's text since BlockText renders it
- * verbatim. The offset is walked back through that join to a block and an
- * offset in it. If the stored text does not give back the card's sourceText
- * exactly — the book was re-imported, or a browser's toString differed — the
+ * (selection.ts `storedText`); a one-block selection is that block's stored
+ * text between its offsets. Before FOUND_ISSUES 187 was fixed it was the
+ * browser's selection.toString(), which differs at a harakah edge and across
+ * a run of spaces, so a card stored then may not match. The offset is walked
+ * back through that join to a block and an offset in it. If the stored text
+ * does not give back the card's sourceText exactly — the book was
+ * re-imported, or an older card held the browser's text — the
  * walk would land somewhere else, so it returns null and the reader is asked
  * to select the rest by hand. A standalone card (a dictionary entry) has no
  * blocks behind its text: its rest keeps the card's anchor and carries the

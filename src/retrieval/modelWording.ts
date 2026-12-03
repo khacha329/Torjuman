@@ -298,14 +298,27 @@ export function copiedEnglish(
   return `${out}\n[Between asterisks: the model's wording of ${parts}.]`;
 }
 
-/** A ḥadīth segment as a label names it: «Riyāḍ aṣ-Ṣāliḥīn 60», «Ṣaḥīḥ al-Bukhārī», or its reference as it stands. */
+/**
+ * A ḥadīth segment as a label names it: «Riyāḍ aṣ-Ṣāliḥīn 60», «Ṣaḥīḥ Muslim
+ * 8a», «Ṣaḥīḥ al-Bukhārī», or its reference as it stands. For a segment from
+ * sunnah.com's dump (`fromDump`, plan step 4) a reference of the `slug:number`
+ * form is shown with its number. On the card path that form is the citation
+ * of a citable entry («muslim:8a»); on device it is the book entity's own
+ * reference. A model's citation is kept as the model wrote it («Ṣaḥīḥ Muslim
+ * 8»), which this pattern does not read, unless the model wrote the slug form
+ * itself, or for one of the two unnumbered dump rows (Nasāʾī, Q11).
+ */
 function hadithName(segment: TranslatedSegment): string {
   if (segment.partOf) return segment.partOf;
   const reference = segment.reference ?? '';
-  const match = /^([a-z-]+):(\d+)$/i.exec(reference);
+  // Every citation form `hadithCitation` prints: «8a», «715aa», «546b-d»,
+  // «884b, c», «5208, 5209», «5709-5712», «1697/1698a», «Introduction 9».
+  const match = /^([a-z-]+):(\d+[a-z]{0,2}(?:\s*[-,/]\s*(?:\d+[a-z]{0,2}|[a-z]{1,2}))*|Introduction \d+)$/i.exec(reference);
   const collection = match ? hadithJsonCollection(match[1]) : undefined;
   if (!match || !collection) return reference || 'the ḥadīth';
-  return collection.citableNumbers || segment.source === 'sunnah.com' ? `${collection.displayName} ${match[2]}` : collection.displayName;
+  return collection.citableNumbers || segment.source === 'sunnah.com' || segment.fromDump
+    ? `${collection.displayName} ${match[2]}`
+    : collection.displayName;
 }
 
 /** The name of an unidentified quotation: in this kind of sharḥ ((…)) is nearly always a ḥadīth or a report. */

@@ -18,6 +18,20 @@
 //                                      (default 30)
 //   npm run repro -- --pace <seconds>  wait this long after each case that
 //                                      called a provider
+//   npm run repro -- --hadith-dir <dir>  import the ḥadīth files of <dir>
+//                                      (relative to the checkout, or absolute)
+//                                      in place of hadith-json/. Given again,
+//                                      each folder is imported in turn, so a
+//                                      later folder's file replaces an earlier
+//                                      one of the same collection, as Settings
+//                                      replaces it: `--hadith-dir ../hadith-json
+//                                      --hadith-dir local-data/sunnah/converted-normalize`
+//                                      from a worktree beside the checkout
+//                                      (no fallback to the main checkout here,
+//                                      unlike hadith-json/ alone) is
+//                                      hadith-json with sunnah.com's dump in
+//                                      place of the eight it converts
+//                                      (docs/plans/sunnah-dump-import.md, step 7)
 //
 // Why it exists. Every other check in scripts/ runs on synthetic books and
 // canned provider responses, so that it can run anywhere and commit its
@@ -138,7 +152,7 @@
 //             is then printed as failing but does not fail the run.
 
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
@@ -241,10 +255,15 @@ const contextOptions = {
 };
 const profileDir = join(dataDir, '.profile');
 const signaturePath = join(profileDir, 'repro-signature.json');
-const hadithDir = sharedFolder('hadith-json');
-const hadithFiles = hadithDir
-  ? readdirSync(hadithDir).filter((name) => name.endsWith('.json')).sort().map((name) => join(hadithDir, name))
-  : [];
+// Every --hadith-dir in the order given, or hadith-json/ as before.
+const hadithDirs = args.flatMap((arg, i) => (arg === '--hadith-dir' ? [args[i + 1]] : []));
+if (hadithDirs.some((dir) => !dir || !existsSync(resolve(dir)))) {
+  console.log(`--hadith-dir needs a folder that exists: ${hadithDirs.join(', ')}. Nothing was run.`);
+  process.exit(2);
+}
+const hadithFolders = hadithDirs.length > 0 ? hadithDirs.map((dir) => resolve(dir)) : [sharedFolder('hadith-json')].filter(Boolean);
+const hadithFiles = hadithFolders.flatMap((dir) =>
+  readdirSync(dir).filter((name) => name.endsWith('.json') && name !== 'books.json').sort().map((name) => join(dir, name)));
 // What was imported into a kept profile: a changed file rebuilds it.
 const signature = JSON.stringify([...data.books, ...hadithFiles, data.backup].filter(Boolean).map((path) => {
   const stat = statSync(path);
@@ -452,8 +471,14 @@ async function waitFor(label, probe, timeoutMs, everyMs = 500) {
 
 const imports = [];
 if (!reused) {
-  await page.goto(`${base}#/settings`);
-  await page.getByRole('button', { name: 'Import a book file', exact: true }).waitFor({ timeout: 30_000 });
+  // Settings is in tabs since main's settings tabs: the books and the work
+  // backup are under Data, the ḥadīth files under Library. A section of a tab
+  // not shown is in the page but hidden, so each import opens its tab first.
+  const openTab = async (tab, button) => {
+    await page.goto(`${base}#/settings/${tab}`);
+    await page.getByRole('button', { name: button, exact: true }).waitFor({ timeout: 30_000 });
+  };
+  await openTab('data', 'Import a book file');
 
   // Consulted works before the books read: a reading book marks names against
   // whatever biographical index exists when it is first opened.
@@ -473,13 +498,17 @@ if (!reused) {
     say(`  book    ${book.shamelaId}  ${status}  (${imports.at(-1).seconds} s)`);
   }
 
+  if (hadithFiles.length > 0) await openTab('library', 'Import ḥadīth file');
   for (const path of hadithFiles) {
     const before = Date.now();
-    const have = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').length;
-    await fileInputAfter('Import hadith-json file').setInputFiles(path);
+    // By id, not by count: a later --hadith-dir's file replaces the import of
+    // its collection, so the count stays the same (sunnah-dump plan step 7).
+    const ids = async () => (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').map((row) => row.id);
+    const have = new Set(await ids());
+    await fileInputAfter('Import ḥadīth file').setInputFiles(path);
     const confirm = page.getByRole('button', { name: 'Import this', exact: true });
     const outcome = await waitFor(`reading ${basename(path)}`, async () =>
-      (await confirm.isVisible()) ? 'ready' : await sectionStatus('Ḥadīth English (hadith-json)', '^Not imported'), 5 * 60_000);
+      (await confirm.isVisible()) ? 'ready' : await sectionStatus('Ḥadīth English', '^Not imported'), 5 * 60_000);
     if (outcome !== 'ready') {
       imports.push({ file: basename(path), status: outcome });
       say(`  hadith  ${basename(path)}  ${outcome}`);
@@ -487,15 +516,16 @@ if (!reused) {
     }
     await confirm.click();
     const status = await waitFor(`importing ${basename(path)}`, async () => {
-      const now = (await rowsOf('qulResources')).filter((row) => row.kind === 'hadith-json').length;
-      const text = await sectionStatus('Ḥadīth English (hadith-json)', '^(Imported |Not imported)');
-      return text && (now > have || /^Not imported/.test(text)) ? text : null;
+      const added = (await ids()).some((id) => !have.has(id));
+      const text = await sectionStatus('Ḥadīth English', '^(Imported |Not imported)');
+      return text && (added || /^Not imported/.test(text)) ? text : null;
     }, 30 * 60_000, 1000);
     imports.push({ file: basename(path), status, seconds: Math.round((Date.now() - before) / 1000) });
     say(`  hadith  ${basename(path)}  ${status.replace(' It resolves offline from now on.', '')}  (${imports.at(-1).seconds} s)`);
   }
 
   if (data.backup) {
+    await openTab('data', 'Restore from a work backup');
     await fileInputAfter('Restore from a work backup').setInputFiles(data.backup);
     const status = await waitFor('restoring the work backup', () =>
       sectionStatus('Work backup', '^(Restored |Restore failed|That file is not a work backup)'), 5 * 60_000);
@@ -1036,10 +1066,12 @@ async function enrichAgain(card, excerpt = null) {
     // What the app added to the model's note, taken off again: its fixed
     // sentences, and the three it composes. HADITH_QUOTED_IN_PART is no
     // longer given to a card (FOUND_ISSUES 115), but the cards made before
-    // that carry it.
+    // that carry it. HADITH_IMPORT_ONLY said «the imported hadith-json file»
+    // until the sunnah-dump import; cards made before carry that wording.
     const fixed = [
       enrich.HADITH_UNAVAILABLE, enrich.HADITH_NEEDS_KEY, enrich.HADITH_IMPORT_ONLY, enrich.HADITH_BY_TEXT,
       enrich.HADITH_QUOTED_IN_PART, enrich.HADITH_KEY_WOULD_HELP,
+      enrich.HADITH_IMPORT_ONLY.replace('the imported file', 'the imported hadith-json file'),
     ];
     const bare = (note) => {
       let out = note ?? '';
@@ -1058,7 +1090,12 @@ async function enrichAgain(card, excerpt = null) {
     const hadithScope = book ? hadithScopeFor(book) : null;
     // The passage's numbered ḥadīth, as the reader hands them over (FOUND_ISSUES 136).
     // None for a passage translated on its own, as the reader gives none.
-    const knownHadith = steps.hadithInPassage && !card.standalone ? steps.hadithInPassage(await storage.listBlocks(card.bookId), card, hadithScope) : [];
+    // With the scope's import numbering, as the reader passes it (sunnah-dump plan step 5).
+    const { hadithResourceFor } = await import('/src/retrieval/hadithJson.ts');
+    const numbering = hadithScope ? hadithResourceFor(await storage.listQulResources(), hadithScope)?.numbering : undefined;
+    const knownHadith = steps.hadithInPassage && !card.standalone
+      ? steps.hadithInPassage(await storage.listBlocks(card.bookId), card, hadithScope, numbering)
+      : [];
     const enriched = await enrich.enrichSegments(asReturned.map((item) => item.segment), {
       http: new WebHttpClient(),
       storage,

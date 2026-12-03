@@ -111,6 +111,9 @@ import {
   deleteSharhCard,
   getCardByCacheKey,
   getHadithConfirmations,
+  listHadithConfirmations,
+  rewriteHadithConfirmations,
+  type HadithConfirmationChange,
   getProfile,
   getQuickTranslationByCacheKey,
   getReadingPosition,
@@ -589,6 +592,14 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async deleteHadithConfirmation(key: string): Promise<void> {
     return deleteHadithConfirmation(this.lazyHandle, key);
+  }
+
+  async listHadithConfirmations(): Promise<HadithConfirmation[]> {
+    return listHadithConfirmations(this.lazyHandle);
+  }
+
+  async rewriteHadithConfirmations(changes: readonly HadithConfirmationChange[]): Promise<{ written: number; skipped: number }> {
+    return rewriteHadithConfirmations(this.lazyHandle, changes);
   }
 
   // ------------------------------------------------ Reading mode's quick translations

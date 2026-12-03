@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-virtual';
 import type { Block, Entity, EntityRange, MarkRange } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
+import * as selectionLog from '../../services/selectionLog';
 import type { CardMarker, VisibleRange } from './cardLayout';
 import { pinnedBlockIds, trackSelectionPins } from './selectionPins';
 import { TYPE_CHROME, settleOn as settleOnBlock, textHeightFor } from './blockLayout';
@@ -128,6 +129,12 @@ interface BlockListProps {
    * is not on screen.
    */
   bottomInset: number;
+  /**
+   * Feed the selection log the reader's touches, taps and viewport changes
+   * (Experimental features; services/selectionLog.ts). While false no
+   * listener is attached for it at all.
+   */
+  logSelection: boolean;
 }
 
 function pageIndexOf(block: Block): number {
@@ -160,8 +167,10 @@ export function BlockList({
   handleRef,
   topInset,
   bottomInset,
+  logSelection,
 }: BlockListProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
 
   /**
    * The list's distance from the top of the document — everything above it,
@@ -247,6 +256,112 @@ export function BlockList({
 
   // Pins are recorded the instant a selection starts — see selectionPins.ts.
   useEffect(() => trackSelectionPins(), []);
+
+  /**
+   * The selection log's view of the reader: every pointer that goes down on
+   * the text (its type, where, for how long and how far it moved), the clicks,
+   * double-clicks and context menus that follow, and each change of the
+   * viewport's size or orientation. Each record says whether a selection
+   * existed at that moment, which is what tells "the tap cleared it" from
+   * "the selection was gone before the tap" (the plan's H1 and H2).
+   *
+   * Attached only while the log records, as passive capture listeners on the
+   * surface, so nothing the reader does with these events changes and nothing
+   * at all runs while Experimental features is off. A pointer's up and cancel
+   * are heard on the window, since a mouse can be released anywhere; only
+   * those that went down here are recorded. Native selection handles send no
+   * pointer events (README, "Selection actions"), so a handle drag shows up
+   * as selection changes alone.
+   */
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    if (!logSelection || !surface) return;
+
+    const selectionState = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0) return 'none';
+      return selection.isCollapsed ? 'caret' : 'range';
+    };
+    const where = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      return {
+        x: Math.round(event.clientX),
+        y: Math.round(event.clientY),
+        block: target?.closest('[data-block-id]')?.getAttribute('data-block-id') ?? null,
+        entity: Boolean(target?.closest('[data-entity-id]')),
+        selection: selectionState(),
+      };
+    };
+
+    const down = new Map<number, { at: number; x: number; y: number }>();
+    const onPointerDown = (event: PointerEvent) => {
+      down.set(event.pointerId, { at: event.timeStamp, x: event.clientX, y: event.clientY });
+      selectionLog.record('pointerdown', {
+        type: event.pointerType,
+        pointer: event.pointerId,
+        buttons: event.buttons,
+        ...where(event),
+      });
+    };
+    const onPointerEnd = (event: PointerEvent) => {
+      const start = down.get(event.pointerId);
+      if (!start) return;
+      down.delete(event.pointerId);
+      selectionLog.record(event.type === 'pointerup' ? 'pointerup' : 'pointercancel', {
+        type: event.pointerType,
+        pointer: event.pointerId,
+        ...where(event),
+        ms: Math.round(event.timeStamp - start.at),
+        moved: Math.round(Math.hypot(event.clientX - start.x, event.clientY - start.y)),
+      });
+    };
+    const onMouse = (event: MouseEvent) => {
+      selectionLog.record(
+        event.type === 'click' ? 'click' : event.type === 'dblclick' ? 'dblclick' : 'contextmenu',
+        where(event),
+      );
+    };
+
+    let lastViewport = '';
+    const onViewport = (cause: string) => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const orientation = window.screen.orientation?.type ?? null;
+      const key = `${width}x${height} ${orientation}`;
+      if (key === lastViewport) return;
+      lastViewport = key;
+      selectionLog.record('viewport', {
+        cause,
+        width,
+        height,
+        orientation,
+        dpr: window.devicePixelRatio,
+      });
+    };
+    const onResize = () => onViewport('resize');
+    const onOrientation = () => onViewport('orientation');
+
+    const capture = { capture: true, passive: true } as const;
+    onViewport('open');
+    surface.addEventListener('pointerdown', onPointerDown, capture);
+    window.addEventListener('pointerup', onPointerEnd, capture);
+    window.addEventListener('pointercancel', onPointerEnd, capture);
+    surface.addEventListener('click', onMouse, capture);
+    surface.addEventListener('dblclick', onMouse, capture);
+    surface.addEventListener('contextmenu', onMouse, capture);
+    window.addEventListener('resize', onResize, { passive: true });
+    window.screen.orientation?.addEventListener('change', onOrientation);
+    return () => {
+      surface.removeEventListener('pointerdown', onPointerDown, capture);
+      window.removeEventListener('pointerup', onPointerEnd, capture);
+      window.removeEventListener('pointercancel', onPointerEnd, capture);
+      surface.removeEventListener('click', onMouse, capture);
+      surface.removeEventListener('dblclick', onMouse, capture);
+      surface.removeEventListener('contextmenu', onMouse, capture);
+      window.removeEventListener('resize', onResize);
+      window.screen.orientation?.removeEventListener('change', onOrientation);
+    };
+  }, [logSelection]);
 
   /** The usual range, plus the selection's endpoint blocks wherever they are. */
   const rangeExtractor = useCallback(
@@ -407,7 +522,7 @@ export function BlockList({
   );
 
   return (
-    <div className="reader-surface">
+    <div ref={surfaceRef} className="reader-surface">
       {/* Padding lives on the outer box and the measured height on the inner
           one: absolutely-positioned virtual items resolve against the padding
           box, so combining the two would push every block under the top edge

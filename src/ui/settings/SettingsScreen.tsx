@@ -31,6 +31,7 @@ import { DisplaySection } from './DisplaySection';
 import { QuranSection } from './QuranSection';
 import { BackupSection } from './BackupSection';
 import { ExperimentalOnly, ExperimentalSection } from './ExperimentalSection';
+import { SelectionLogSection } from './SelectionLogSection';
 
 // Settings, in five tabs. Twenty-two sections in one column had become a long
 // scroll on the tablet, so they are grouped by what the owner comes to do —
@@ -193,6 +194,13 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       <Collapsible>
         <ExperimentalSection />
       </Collapsible>
+      {/* Under the switch that turns it on, and only while it is on: the
+          reader records the selection log only then (selection plan, Q4). */}
+      <ExperimentalOnly>
+        <Collapsible>
+          <SelectionLogSection />
+        </Collapsible>
+      </ExperimentalOnly>
     </>
   ),
 };

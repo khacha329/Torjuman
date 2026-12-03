@@ -193,6 +193,12 @@ export interface SegmentVowelling {
   /** What is shown in its place while the layer is on. */
   text: string;
   source: 'mushaf' | 'hadith-json' | 'sunnah.com' | 'machine';
+  /**
+   * `source` 'hadith-json' read from a file converted from sunnah.com's dump
+   * (docs/plans/sunnah-dump-import.md, step 4's attribution): labelled
+   * «sunnah.com (data dump)». Absent on every vowelling made before.
+   */
+  fromDump?: true;
   reference?: string;
   model?: string;
   createdAt: number;

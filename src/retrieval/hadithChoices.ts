@@ -1,6 +1,15 @@
 import type { HadithChoice, HadithConfirmation, HadithJsonEntry, TranslatedSegment } from '../types';
 import { letterFold } from '../lib/arabic';
-import { BOOK_NUMBER, composeEnglish, hadithJsonCollection } from './hadithJson';
+import {
+  BOOK_NUMBER,
+  composeEnglish,
+  fromSunnahDump,
+  HADITH_JSON_COLLECTIONS,
+  hadithCitation,
+  hadithJsonCollection,
+  numbersCitable,
+  type HadithJsonCollection,
+} from './hadithJson';
 import { stripApparatus } from './sharh';
 import { foldForMatch, type TextCandidate, type TextMatchResult } from './hadithText';
 
@@ -36,8 +45,9 @@ export const HADITH_CHOICE_WORDS = 6;
  * The ḥadīth a part belongs to, as its note names it: «Riyāḍ aṣ-Ṣāliḥīn 60»
  * where the number may be cited, otherwise «a ḥadīth of Ṣaḥīḥ al-Bukhārī»,
  * as the other notes leave a dataset's own position out. `citable` defaults
- * to the collection's own answer (Riyāḍ and the Forty); a caller holding
- * sunnah.com's number for the ḥadīth passes true.
+ * to the collection's own answer with no import (`numbersCitable`: Riyāḍ and
+ * the Forty); a caller holding the entry passes `entryCitable`'s, and one
+ * holding sunnah.com's number for the ḥadīth passes true.
  *
  * Here since FOUND_ISSUES 125 (it was in enrich.ts, which still exports it),
  * so that the sheet's search and the on-device translator name a candidate
@@ -46,7 +56,7 @@ export const HADITH_CHOICE_WORDS = 6;
 export function hadithNameForPart(
   slug: string,
   number: number | string | undefined,
-  citable: boolean = hadithJsonCollection(slug)?.citableNumbers ?? false,
+  citable: boolean = numbersCitable(slug),
 ): string {
   const name = hadithJsonCollection(slug)?.displayName ?? slug;
   return citable && number !== undefined && number !== '' ? `${name} ${number}` : `a ḥadīth of ${name}`;
@@ -118,6 +128,25 @@ export function choiceWords(arabic: string, from: number, count: number = HADITH
   return `${start > 0 ? '… ' : ''}${slice.join(' ')}${start + count < tokens.length ? ' …' : ''}`;
 }
 
+/**
+ * How a candidate, and a confirmation of it, names an entry: the name as the
+ * entry is cited (`hadithCitation`, plan step 4), its shown `position` where
+ * its number is not citable, its hidden position `at` where the name carries
+ * another number («Ṣaḥīḥ Muslim 8a»), and its sunnah.com `urn` (plan step 5).
+ * One helper, so a card's choice and a carried confirmation cannot differ.
+ */
+export function choiceIdentity(
+  collection: string,
+  entry: HadithJsonEntry,
+): Pick<HadithChoice, 'name' | 'position' | 'at' | 'urn'> {
+  const citation = hadithCitation(collection, entry);
+  return {
+    name: hadithNameForPart(collection, citation?.number, citation !== null),
+    ...(citation ? (citation.number !== String(entry.number) ? { at: entry.number } : {}) : { position: entry.number }),
+    ...(fromSunnahDump(entry) ? { urn: entry.urn } : {}),
+  };
+}
+
 /** One candidate as the card stores it, or null when it has no English to show. */
 export function hadithChoiceFor(
   collection: string,
@@ -126,10 +155,9 @@ export function hadithChoiceFor(
 ): HadithChoice | null {
   const english = composeEnglish(entry);
   if (english.trim() === '') return null;
-  const citable = hadithJsonCollection(collection)?.citableNumbers ?? false;
   return {
-    name: hadithNameForPart(collection, entry.number),
-    ...(citable ? {} : { position: entry.number }),
+    ...choiceIdentity(collection, entry),
+    ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}),
     words: choiceWords(entry.arabic, matchEnd),
     english,
     source: 'hadith-json',
@@ -189,9 +217,40 @@ export function hadithPassageKey(
   return null;
 }
 
-/** The index in `choices` a confirmation names (name and position alike), or -1. */
-export function confirmedChoice(choices: readonly HadithChoice[], row: Pick<HadithConfirmation, 'name' | 'position'>): number {
-  return choices.findIndex((choice) => choice.name === row.name && choice.position === row.position);
+/** The registry collection a choice's or a confirmation's name names («X …» or «a ḥadīth of X»). */
+export function namedCollection(name: string): HadithJsonCollection | undefined {
+  return HADITH_JSON_COLLECTIONS.find(
+    (collection) => name === `a ḥadīth of ${collection.displayName}` || name.startsWith(`${collection.displayName} `),
+  );
+}
+
+/**
+ * Whether a confirmation names this choice (plan step 5):
+ * - either carries a sunnah.com `urn`: both must, and the same one. The urn
+ *   alone tells apart two rows sunnah.com gives one number (Tirmidhī has 55
+ *   such numbers), and a name means different ḥadīth on the two sides of a
+ *   re-import: hadith-json has Riyāḍ 123 and 132 in each other's place
+ *   (measured, scripts/measure-sunnah-carry.ts), so «Riyāḍ aṣ-Ṣāliḥīn 132» on
+ *   a card made before is the dump's 123. The storage review proposed
+ *   matching Riyāḍ and the Forty by name across that line; the measurement
+ *   refuted it. A card made before a re-import keeps its own pick, and shows
+ *   the confirmation again once retranslated;
+ * - neither: the same name and position, as before.
+ */
+export function confirmationNames(
+  choice: Pick<HadithChoice, 'name' | 'position' | 'urn'>,
+  row: Pick<HadithConfirmation, 'name' | 'position' | 'urn'>,
+): boolean {
+  if (choice.urn !== undefined || row.urn !== undefined) return choice.urn === row.urn;
+  return choice.name === row.name && choice.position === row.position;
+}
+
+/** The index in `choices` a confirmation names (`confirmationNames`), or -1. */
+export function confirmedChoice(
+  choices: readonly HadithChoice[],
+  row: Pick<HadithConfirmation, 'name' | 'position' | 'urn'>,
+): number {
+  return choices.findIndex((choice) => confirmationNames(choice, row));
 }
 
 /**
@@ -204,7 +263,7 @@ export function withHadithConfirmations<T extends TranslatedSegment>(
   segments: readonly T[],
   bookId: string,
   blocks: readonly { id: string; text: string }[],
-  confirmations: ReadonlyMap<string, Pick<HadithConfirmation, 'name' | 'position'>>,
+  confirmations: ReadonlyMap<string, Pick<HadithConfirmation, 'name' | 'position' | 'urn'>>,
 ): T[] {
   if (confirmations.size === 0) return segments as T[];
   let changed = false;

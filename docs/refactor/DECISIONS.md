@@ -1333,6 +1333,9 @@ can be reversed in its own change. D-numbers are the plan's.
   fetched. A ḥadīth identified by text far from its cited number is left
   plain (FOUND_ISSUES, new). **There is no sunnah.com dump import in the
   app**; when there is, it is one more source in `hadithVowelSource`.
+  (Since the sunnah-dump import, 2026-12-03: a dump file is an import like
+  hadith-json's, read by the same two routes, named by sunnah.com's number
+  and labelled «sunnah.com (data dump)».)
 - **D5. A card's prose is checked segment by segment**, not all or nothing:
   a refused segment is plain with its reason and the others are kept.
   Reading mode's paragraph stays all or nothing. Poetry counts as prose.
@@ -1390,10 +1393,11 @@ can be reversed in its own change. D-numbers are the plan's.
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
 
-## Questions from fix batch 4, 2026-12-02
+## Questions from fix batch 4, 2026-12-02 — answered 2026-12-03
 
 Four choices this batch made or left that you may want otherwise. Numbers
-are `FOUND_ISSUES.md` section numbers.
+are `FOUND_ISSUES.md` section numbers. The owner's answers, 2026-12-03, are
+under each question.
 
 - **156, second half: a deleted book's reading mode.** The restore half of
   156 is fixed (a whole-tablet restore replaces this tablet's reading modes
@@ -1412,6 +1416,10 @@ are `FOUND_ISSUES.md` section numbers.
     works) remove the entry, so a book imported again opens in Study, like
     any new book. Small: a helper beside `READING_MODE_PREFIX` in
     lib/localKeys.ts, called at the two sites, and a check in V.
+
+  **Answer (2026-12-03): (a).** Keep the reading mode when a book is
+  deleted, as its place is kept. Nothing is built; FOUND_ISSUES 156 is
+  closed.
 - **104. Check U's PNG lines for the sections it now captures whole.** U
   now lets a Settings section, or a whole tab panel, that is taller than
   Settings' scrolling area spill onto the page for its screenshot, so the
@@ -1442,6 +1450,12 @@ are `FOUND_ISSUES.md` section numbers.
   and with Linux's font metrics a section within a few pixels of it (600x960
   settings--translation-profiles: 853 CSS px against about 856) may land on
   the other side.
+
+  **Answer (2026-12-03): option 1**, a re-record in the Linux container,
+  run by the owner from a cloud session. No PNG hash is written on the
+  Windows PC. The exact steps (the command, the PNG lines to expect, and how
+  to check every other line is unchanged) are in FOUND_ISSUES 104, "The
+  container re-record".
 - **100. The session line says "requests", not "translations".** Since the
   fix, the line counts every HTTP request a translation sent (each retry, each
   model the fallback asked), so one translation can be four or thirteen
@@ -1454,6 +1468,8 @@ are `FOUND_ISSUES.md` section numbers.
      per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
      instead of one, and a failed translation would have to decide which it
      adds to.
+
+  **Answer (2026-12-03): 1, "N requests"**, as built.
 - **101. Should a busy or rate-limited half keep the earlier text?** Since
   the fix, a part after a RECITATION split that fails before any whole
   segment came back keeps the earlier replies' text on its error, but only
@@ -1476,7 +1492,9 @@ are `FOUND_ISSUES.md` section numbers.
      `fallback.ts` by `isFree`: a change to the chain you set, for a
      fragment rarely worth reading, so it is yours to ask for.
 
-## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the questions below still stand
+  **Answer (2026-12-03): 1, as now.** The fallback chain is unchanged.
+
+## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the owner's answers of 2026-12-03 under each question
 
 ### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
 
@@ -1541,6 +1559,11 @@ binds to the re-imported book (`importWork`).
 Nothing was built. Check V's line «the pages turath has and the import left
 empty: 2442–2444» stays as it is and still describes the import.
 
+**The owner's answer (2026-12-03): option 1.** He reports the empty pages to
+Shamela himself. The app gets a small "Fetch this page again" action on a page
+with no blocks: one request per tap, shamela.ws only, no turath fill. A plan
+first, nothing built: `docs/plans/fetch-page-again.md`.
+
 ### 145. How near must the book's word be to join two verse runs?
 
 Detection now joins two verse runs one book word apart when they are
@@ -1562,6 +1585,9 @@ the tint and names the āyah from both sides.
 kept). Say if a short word of the book's own should rather split the
 quotation.
 
+**The owner's answer (2026-12-03): accepted as decided** (at most two letters
+apart, counted after the fold; no further bound).
+
 ### 140. Which run decides the eleven-letter floor?
 
 Since 140, tied runs are compared by the letters in whole words on both
@@ -1573,6 +1599,9 @@ choice, the floor on the whole-word length, would drop phrases such as «يا
 أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
 ties, named after the first āyah. **Decided here: the floor as before.**
 Say if the stricter floor is wanted.
+
+**The owner's answer (2026-12-03): as before** (the longest raw run among the
+tied ones).
 
 ### 140. Short words at a verse run's edge: the comparison's two worse cases
 
@@ -1604,6 +1633,9 @@ as short (fold of one letter): keeps 18:46 exact, and lets «وما», «فإن�
 **Recommendation: (a) now, (b) measured as its own change** together with
 130's floor question. **The owner accepted (a) and the merge (2026-12-02,
 "Yes, merge").** (b) is still open.
+
+**The owner's answer (2026-12-03): (b) is left open**, to be measured later
+together with 130's floor question (DECISIONS, "Questions from fix batch 2").
 
 ### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
 
@@ -1646,6 +1678,12 @@ the dataset prints should show the whole English is the question the
 owner has to answer, and A makes that answer the same everywhere. Nothing
 was built in fix batch 3.
 
+**The owner's answer (2026-12-03): option A, measured first.** Measured on his
+Riyāḍ sharḥ the way 115 was, with 20 of the blocks it would turn from whole to
+part shown to him (the block's Arabic, the dataset's ḥadīth, the share),
+chosen to cover the range, in `local-data/results/116-sample.md`; he decides
+from those. No change to the routes is merged before he answers.
+
 ### 128. The whole ḥadīth behind "Show the full ḥadīth": what is still open
 
 The toggle was built on 2026-11-28 (FOUND_ISSUES 128) and, since 125, is
@@ -1680,3 +1718,80 @@ drawn only for a confident choice. The entry left these for the owner:
    should ask for.
 
 Nothing was built.
+
+**The owner's answers (2026-12-03): 1c, built** (the whole ḥadīth's Arabic is
+read from the imported collection when the toggle opens, never stored, and
+silently left out when the collection is not imported); **2 keep; 3 leave;
+4 leave.**
+
+## sunnah.com dump import, 2026-12-03 — the owner said to merge when green; the questions below still stand
+
+The plan is `docs/plans/sunnah-dump-import.md`, approved on 2026-12-02
+("Accept all eleven"; Q7 "normalize"). Each step's decisions and
+measurements are recorded there. Two readings were taken where the plan or
+the order left a choice, and one part of an issue is left for you.
+
+1. **The age Settings shows is the copy's, counted from the conversion.**
+   This departs from the plan's Design 7, which says "the dump's age". The
+   dump dates each collection by sunnah.com's last edit to it. In the
+   2026-06 dump that is 2020-12-10 for the Forty and 2025-04-27 for Riyāḍ,
+   so counted from those dates every collection would read "over 30 days
+   old" on the day you download it, and the Forty would for good. The
+   converter stamps each file when it runs (`convertedAt`), and Settings
+   counts from that, in local calendar days. Converting an old download
+   gives a fresh date.
+   - (a) **Keep it** (recommended).
+   - (b) Count from the dump's own build date, which is in the gzip header
+     (2026-06-19 for yours). That is also stale for good while sunnah.com
+     does not publish a newer dump. It needs a converter change.
+   - (c) Count from sunnah.com's last edit, as the plan worded it.
+2. **FOUND_ISSUES 150 is closed as moot; 149 is fixed for the dump's
+   collections.** Every collection sunnah.com can be asked for is one of the
+   eight converted from its dump, or Mālik or Aḥmad, which are never asked.
+   Where the import finds nothing, sunnah.com's record at the same number
+   holds the same Arabic, so it could not be shown either. Yet the card and
+   the sheet still asked sunnah.com, and spent a request on «Muslim 8» or a
+   Forty number. Neither now asks for a collection imported from the dump,
+   as for Mālik and Aḥmad. The sheet still asks when you chose sunnah.com as
+   the preferred source. **The trade:** for those collections, cards and
+   sheets no longer get sunnah.com's later edits to the English since the
+   dump (step 1 found them in 7 of 21 saved answers), nor sunnah.com's full
+   Arabic over the book's. Converting a fresh dump monthly, as Settings asks,
+   keeps the first small. Object if you would rather the API be asked first.
+   Both issues remain for a collection left on hadith-json's file, or not
+   imported. Say if you want them fixed for that case. Each fix costs
+   requests under the daily cap.
+3. **FOUND_ISSUES 151: the English copied into cards.** Two of 151's three
+   parts are fixed: a visitor's re-fetch of a shared chapter's record, and the
+   records whose dates the old merge reset. The third is not. A card keeps
+   the English it was given, whether from sunnah.com's API or from its dump.
+   Re-importing a fresher dump refreshes the import, not the cards. Work
+   backups and shared chapters carry copies too.
+   - (a) **Ask sunnah.com** whether ḥadīth English quoted in your own
+     translation cards counts as the offline copy their terms ask to
+     refresh, and leave the cards as they are meanwhile (recommended). The
+     reply to their email is the place.
+   - (b) Refresh on use: when a card is opened online, its sunnah.com or
+     dump English older than 30 days is read again from the import (by its
+     reference, its text confirmed) or from sunnah.com (under the cap), and
+     the card rewritten. A part's excerpt is cut from that English, so it
+     must be checked again, or dropped. Shared chapters already sent and
+     backups already taken keep their copies. This rewrites stored cards and
+     needs its own plan.
+   - (c) Refresh at a re-import: the import walks every card of the
+     collection and rewrites the dump English it can match by `urn`. The
+     same caveats as (b), and it covers only the dump's English, not the
+     API's.
+4. **Check U's PNG lines, and three `.html` lines, need the container.**
+   This branch changed seven captures (14 files, both sizes) and wrote their
+   `.html` lines from this PC, where they match. Three of them,
+   `settings--hadith-english--imported`, `settings-tab-library` and
+   `settings-proxy-tab-library`, already differ on this PC from main's
+   container-made lines. So a container `--write-manifest` is owed before
+   the tag, as it already was for v0.6.34.
+5. **The tablet check (M)** before any tag:
+   - import the converted files;
+   - open a Muslim and a Bukhārī ḥadīth;
+   - check that a confirmation made before the re-import still shows on a
+     card made after it;
+   - check that Settings shows each collection's source and age.

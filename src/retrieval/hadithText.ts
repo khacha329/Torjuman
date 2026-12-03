@@ -1,6 +1,14 @@
 import { letterFold } from '../lib/arabic';
 import { stripApparatus } from './sharh';
-import { agreement, agrees, NEIGHBOUR_WINDOW } from './hadithJson';
+import {
+  agreement,
+  agrees,
+  citedWindowFor,
+  NEIGHBOUR_WINDOW,
+  numberBreaksTies,
+  numbersCitable,
+  type HadithNumbering,
+} from './hadithJson';
 
 // Finding a ḥadīth by its words, in the imported hadith-json collections.
 //
@@ -443,7 +451,8 @@ export interface NumberHint {
   number: number;
   /**
    * Whether the number is in the dataset's own numbering — true only for a
-   * collection whose numbers are citable (Riyāḍ, the Forty). Only such a hint
+   * collection whose numbers are citable (Riyāḍ, the Forty), or an import
+   * numbered as sunnah.com cites it (`landing`, plan step 3). Only such a hint
    * may settle two ḥadīth the text cannot tell apart: Bukhārī's printed
    * numbers drift up to 286 from the dataset's and Muslim's are unrelated, so
    * "within ±NEIGHBOUR_WINDOW" would compare numbers that do not line up. Any
@@ -461,6 +470,42 @@ export interface NumberHint {
    * with `inDatasetNumbering`, may prove a family as before.
    */
   window?: { from: number; to: number };
+  /**
+   * Where the cited number lands in the file, for an import numbered as
+   * books cite it (a sunnah.com dump, plan step 3, `numberHintFor`): `at`
+   * orders the copies in place of `number`, and the positions `from` … `to`
+   * are the ones within ±NEIGHBOUR_WINDOW of the cited number in that
+   * numbering. Absent, `number` is taken as the file's position.
+   */
+  landing?: { at: number; from: number; to: number };
+}
+
+/**
+ * The hint for a number cited in `collection`, as its import numbers it.
+ * A sunnah.com import resolves the number through its `num:` row and may
+ * prove a family by it like Riyāḍ's (`inDatasetNumbering`). A number none of
+ * whose ±NEIGHBOUR_WINDOW is in the import gives no hint; one that is absent
+ * itself but has neighbours lands in the middle of their stretch. A
+ * hadith-json import keeps the registry's answer,
+ * and with `tiebreak` FOUND_ISSUES 135's window where the collection has one.
+ */
+export function numberHintFor(
+  collection: string,
+  cited: number,
+  numbering: HadithNumbering,
+  options: { tiebreak?: boolean } = {},
+): NumberHint | undefined {
+  if (numbering.kind === 'sunnah') {
+    const landing = numbering.landing(cited);
+    return landing ? { collection, number: cited, inDatasetNumbering: true, landing } : undefined;
+  }
+  const window = options.tiebreak && numberBreaksTies(collection, numbering) ? citedWindowFor(collection, cited) : undefined;
+  return {
+    collection,
+    number: cited,
+    inDatasetNumbering: numbersCitable(collection),
+    ...(window ? { window: { from: cited - window.behind, to: cited + window.ahead } } : {}),
+  };
 }
 
 export interface TextMatchOptions {
@@ -1030,7 +1075,7 @@ function matchPass(
     options.hints?.find((hint) => hint.collection === candidate.collection);
   const hintDistance = (candidate: TextCandidate) => {
     const hint = hintFor(candidate);
-    return hint ? Math.abs(candidate.number - hint.number) : Number.POSITIVE_INFINITY;
+    return hint ? Math.abs(candidate.number - (hint.landing?.at ?? hint.number)) : Number.POSITIVE_INFINITY;
   };
   const byPreference = (a: TextCandidate, b: TextCandidate) =>
     b.matchedWords - a.matchedWords ||
@@ -1075,7 +1120,9 @@ function matchPass(
         return (
           hint !== undefined &&
           hint.inDatasetNumbering &&
-          Math.abs(member.number - hint.number) <= NEIGHBOUR_WINDOW &&
+          (hint.landing
+            ? member.number >= hint.landing.from && member.number <= hint.landing.to
+            : Math.abs(member.number - hint.number) <= NEIGHBOUR_WINDOW) &&
           agrees(agreement(text, arabic.get(member)!))
         );
       }),

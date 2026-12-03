@@ -10,6 +10,7 @@ import {
   type TextMatchOptions,
   type TextMatchResult,
 } from './hadithText';
+import { hadithResourceFor } from './hadithJson';
 
 // The ḥadīth text index, stored and loaded (step 3 of
 // docs/plans/hadith-text-matching.md).
@@ -46,6 +47,7 @@ export const INDEX_PARTS = 16;
 /** Ḥadīth rows read per transaction while rebuilding an index from storage. */
 const READ_BATCH = 500;
 
+/** A part's key; the other two shapes a resource's keys take are beside `hadithNumbersKey` (hadithJson.ts). */
 export function indexPartKey(collection: string, part: number): string {
   return `idx:${collection}:${part}`;
 }
@@ -269,7 +271,7 @@ export async function loadHadithIndexes(
 
   const loaded: LoadedIndex[] = [];
   for (const collection of collections) {
-    const resource = resources.find((r) => r.collection === collection);
+    const resource = hadithResourceFor(resources, collection);
     if (!resource) continue;
     const key = memoKey(resource);
     let pending = memo.get(key);

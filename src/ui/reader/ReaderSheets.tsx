@@ -81,7 +81,7 @@ export function ReaderSheets({
   translator: ReturnType<typeof useTranslator>;
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
   biographyAvailable: boolean;
-  withSelection: (act: (anchor: SelectionAnchor) => void) => void;
+  withSelection: (action: string, act: (anchor: SelectionAnchor) => void) => void;
   setBiography: Dispatch<SetStateAction<{ selection: string; anchor: HTMLElement } | null>>;
   runTranslate: (anchor: SelectionAnchor) => Promise<void>;
   sources: ReturnType<typeof useSources>;
@@ -131,19 +131,19 @@ export function ReaderSheets({
           biographyAvailable={biographyAvailable}
           meaningAvailable={meaningAvailable}
           onBiography={() =>
-            withSelection((anchor) => {
+            withSelection('biography', (anchor) => {
               const element = blockElementFor(anchor.startBlockId);
               if (element) setBiography({ selection: anchor.sourceText, anchor: element });
             })
           }
-          onTranslate={() => withSelection((anchor) => void runTranslate(anchor))}
+          onTranslate={() => withSelection('translate', (anchor) => void runTranslate(anchor))}
           onSources={() =>
-            withSelection((anchor) => {
+            withSelection('sources', (anchor) => {
               void sources.create(anchor, translator.cards).then((card) => setActiveCardId(card.id));
             })
           }
           onDictionary={() =>
-            withSelection((anchor) => {
+            withSelection('dictionary', (anchor) => {
               const element = blockElementFor(anchor.startBlockId);
               if (element) {
                 setGloss(null);
@@ -152,7 +152,7 @@ export function ReaderSheets({
             })
           }
           onMeaning={() =>
-            withSelection((anchor) => {
+            withSelection('meaning', (anchor) => {
               const element = blockElementFor(anchor.startBlockId);
               const block = blocks.find((entry) => entry.id === anchor.startBlockId);
               if (element && block) {
@@ -163,9 +163,9 @@ export function ReaderSheets({
               }
             })
           }
-          onMarkRead={() => withSelection((anchor) => void marks.markSelection(anchor, 'read'))}
-          onMarkSkip={() => withSelection((anchor) => void marks.markSelection(anchor, 'skip'))}
-          onClearMarks={() => withSelection((anchor) => void marks.clearMarksIn(anchor))}
+          onMarkRead={() => withSelection('markRead', (anchor) => void marks.markSelection(anchor, 'read'))}
+          onMarkSkip={() => withSelection('markSkip', (anchor) => void marks.markSelection(anchor, 'skip'))}
+          onClearMarks={() => withSelection('clearMarks', (anchor) => void marks.clearMarksIn(anchor))}
         />
       )}
 

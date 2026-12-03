@@ -167,8 +167,9 @@ pre {
    [role='button']. `user-select` is not inherited past an element that sets
    it, so those words were unselectable inside a selectable paragraph (their
    computed value was `none`, measured in Chromium on the owner's book).
-   Chromium leaves such text out of Selection.toString(), which is where a
-   selection inside one block takes its text (readSelection),
+   Chromium leaves such text out of Selection.toString(), which was where a
+   selection inside one block took its text (readSelection, until FOUND_ISSUES
+   187) and is still what the rail reads to choose its actions (peekSelection),
    so «عمر بن الخطاب رضي الله عنه» reached Biography as «رضي الله عنه», a word
    inside a numbered ḥadīth could not be looked up at all, and a passage
    selected around a verse would have been sent without the verse
