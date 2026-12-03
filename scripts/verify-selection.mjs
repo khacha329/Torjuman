@@ -38,14 +38,29 @@
 // landscape and portrait (hasTouch + isMobile).
 // Against a running build:  VERIFY_URL=http://localhost:4173/ node scripts/verify-selection.mjs
 // Otherwise it builds nothing itself; `npm run verify:selection` builds first.
+//
+// VERIFY_BROWSER=webkit runs the same cases in Playwright's WebKit, as an
+// early warning for the iPad (not the iPad itself), and reports them without
+// gating: it always exits 0 (docs/plans/selection.md, Design 1, and the
+// owner's Q3). It needs `npx playwright install webkit` once. Chromium is the
+// default and the gate.
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
 import {
   BOOK, NAME, HONORIFIC, NAME_BLOCK, textOf, blockId, MARKED_BLOCK, MARKED_WORDS, MARKED_START, MARKED_END,
   selectionRows, RENDERED_BOOK, renderedId, RADI, RAHIMA, SALLA, JALLA, RENDERED_TEXTS, at, after,
   SEARCH_WORD, SEARCH_BLOCK, WORD, WORD_BLOCK, renderedRows,
 } from './selectionFixture.mjs';
+
+const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';
+const ENGINES = { chromium, webkit };
+if (!ENGINES[BROWSER]) {
+  console.error(`VERIFY_BROWSER is chromium or webkit, not ${JSON.stringify(BROWSER)}`);
+  process.exit(2);
+}
+/** WebKit is reported, never gated on. */
+const REPORT_ONLY = BROWSER !== 'chromium';
 
 let failures = 0;
 let checks = 0;
@@ -657,13 +672,21 @@ async function selectionReport(page, base, touch) {
     void dialog.dismiss();
   };
   page.on('dialog', onDialog);
-  await page.evaluate(() => navigator.clipboard.writeText(''));
+  // WebKit refuses the page's own clipboard calls without a user gesture
+  // (NotAllowedError). In its report-only run the refusal is printed and the
+  // report reads as empty, so the checks below say what is missing; Chromium
+  // has the permissions and still fails outright if the clipboard does.
+  const clipboard = (call) => (BROWSER === 'chromium' ? call() : call().catch((error) => {
+    console.log(`  (${BROWSER}'s clipboard refused: ${error.message.split('\n')[0]})`);
+    return '';
+  }));
+  await clipboard(() => page.evaluate(() => navigator.clipboard.writeText('')));
   await page.getByRole('button', { name: 'Copy selection report', exact: true }).click();
   await page.getByText('Copied to the clipboard.').waitFor({ timeout: 3000 }).catch(() => {});
   page.off('dialog', onDialog);
   // The system clipboard's line endings are the platform's: Windows hands the
   // text back with CRLF.
-  const report = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
+  const report = (await clipboard(() => page.evaluate(() => navigator.clipboard.readText()))).replace(/\r\n/g, '\n');
   if (prompted) console.log(`  (the clipboard was refused; the prompt said: ${prompted})`);
   console.log(`  (report: ${report.split('\n').length} lines)`);
 
@@ -700,7 +723,13 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   console.log(`\n=== ${name} ===`);
   const context = await browser.newContext(contextOptions);
   // For "Copy selection report", read back through the real clipboard.
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  // Chromium's permission names. WebKit does not know them, and refuses them
+  // not at grantPermissions but at the next newPage (tried: "Unknown
+  // permission: clipboard-write"), so they are not asked for there; its "Copy
+  // selection report" checks then report what its clipboard did instead.
+  if (BROWSER === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  }
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  pageerror: ${error.message}`));
   // No translation leaves the machine: the provider's network is cut, so the
@@ -859,7 +888,8 @@ const own = process.env.VERIFY_URL
   : await preview({ preview: { port: 4174, strictPort: false }, logLevel: 'warn' });
 const base = process.env.VERIFY_URL ?? own.resolvedUrls.local[0];
 
-const browser = await chromium.launch();
+if (REPORT_ONLY) console.log(`${BROWSER}: report only, never gating`);
+const browser = await ENGINES[BROWSER].launch();
 try {
   await runProfile(browser, base, 'Desktop', { viewport: { width: 1280, height: 800 } });
   await runProfile(browser, base, 'Touch tablet, landscape 960×600', {
@@ -879,5 +909,9 @@ try {
   await own?.close();
 }
 
+if (REPORT_ONLY) {
+  console.log(`\nREPORT (${BROWSER}, report only, not gating) — ${checks - failures}/${checks} checks passed\n`);
+  process.exit(0);
+}
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);
 process.exit(failures === 0 ? 0 : 1);

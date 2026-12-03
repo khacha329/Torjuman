@@ -1526,6 +1526,55 @@ The selection controller's states (step P4 of `docs/plans/selection.md`)
 and restored or lost selections (P6) will be recorded too; the record kinds
 for them are already named.
 
+### Testing on the tablet
+
+Check W (`npm run verify:device`, `scripts/verify-device.mjs`) makes real
+touches in DuckDuckGo on the tablet through adb and asserts on what the app
+recorded. It runs on the owner's PC with the tablet on USB:
+
+1. Once: on the tablet, Developer options → USB debugging on; connect it and
+   accept "Allow USB debugging?". `adb devices` must list it as `device`.
+2. In one terminal, and left running: `npm run dev -- --port 5181 --strictPort`.
+3. In another: `npm run verify:device`. It runs `adb reverse tcp:5181
+   tcp:5181` itself, opens DuckDuckGo on `http://localhost:5181`, and turns
+   the tablet to landscape and then portrait (and back as it was at the
+   end). The first time, dismiss whatever DuckDuckGo shows over the page,
+   and run it again. `--only W1,W12` and `--orientation landscape` narrow a
+   run; `--dry` prints the gestures without touching anything.
+
+It prints PASS, FAIL, NOT-REALISTIC (adb cannot make the gesture as a finger
+does: a double-tap's two taps come too far apart) or BASELINE (a case for a
+later step, recorded and not judged) per case and orientation, then what the
+run says about the plan's questions H1–H10. Screenshots go to
+`.verify/device/`, which is gitignored.
+
+How it sees anything: in a dev build only, `src/app/devHooks.ts` sends every
+selection-log record to the dev server (`/__hashiya/selection-log`, a Vite
+plugin in `vite.config.ts` that answers loopback only), and reports where the
+fixture's words, the selection's ends and the rail are on screen. The
+harness reads that back. `#/dev/seed/device` writes the synthetic books of
+`scripts/selectionFixture.mjs` (the ones check S selects in Chromium) and
+turns **Experimental features on for that origin**, where it stays on until
+switched off; nothing else in a dev session touches settings, and nothing
+touches a key. `localhost:5181` is an origin of its own, so the owner's
+library is never seen. None of it reaches a build: `npm run build` (and with
+it the deploy and `npm run stage`) fails if `dist/` holds the sink's path or
+the dev hook's marker (`scripts/check-dev-only.mjs`).
+
+Checks S and R also run in Playwright's WebKit as an early warning for the
+iPad: `VERIFY_BROWSER=webkit node scripts/verify-selection.mjs` (S) and
+`VERIFY_BROWSER=webkit node scripts/verify-reader-scroll.mjs` (R's
+Reading-mode scenarios), against a build, after `npx playwright install
+webkit` once. They report and never gate. At P3, S passed 149 of 171 there:
+WebKit refuses the page's clipboard calls without a gesture, so the five
+selection-report checks fail in each profile; FOUND_ISSUES 187's tanwīn case
+in each; 190's double-tap on ﷺ on touch; and, in landscape on touch, a
+selection across marked text and Biography for a name. R's Reading-mode
+scenarios passed 19 of 21.
+
+What only a finger shows: the S Pen's side button, a real double-tap, and
+how the long-press and the system bar feel.
+
 ## Reading marks
 
 Preparation marks mirroring the practice with a printed copy: **skip** is a
