@@ -34,6 +34,10 @@ import { fixture, FIXTURE_NAMES } from './scripts/selectionFixture.mjs';
  *   server, a local tool) cannot read or write the log.
  * - Records are kept in memory, at most MAX_RECORDS of them, and a request
  *   body is capped at MAX_BODY bytes.
+ * - The sink is mounted at the root, `/__hashiya`, ahead of Vite's base
+ *   middleware, while devHooks posts to `${BASE_URL}__hashiya/…`. The two
+ *   agree only while the dev server's base is `/`, as `npm run dev` has it;
+ *   a dev server started with a non-root BASE_PATH would miss the sink.
  *
  * The app side is reached only through `import.meta.env.DEV` in main.tsx, and
  * scripts/check-dev-only.mjs fails `npm run build` (and the client builds of
