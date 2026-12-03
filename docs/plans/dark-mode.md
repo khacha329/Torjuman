@@ -640,6 +640,41 @@ rename, the record the reviewer and `--rename` both read.
   one, as expected.
 - **Gap**: what Android's status bar and DuckDuckGo do (M).
 
+- **As built** (7b4588f, 74f83c0 and the review notes after them):
+  - **U's .html**: changed in settings--display and settings-tab-reading,
+    light and dark, and settings-proxy-tab-reading, light, at both sizes —
+    ten lines, rewritten in the manifest. Every dark `.html` equals its light
+    twin with one text let through, the Theme hint's "Right now: dark."
+    (`asLightTwin` in verify-markup.mjs; Q11 asked for the hint).
+  - **U's light PNGs, dump to dump on the owner's PC against step 2f's**:
+    settings--display and settings-proxy-tab-reading, by design (the Theme
+    field), and three more, at both sizes, that the plan did not foresee:
+    settings--qur-an-translation, settings--hadith-source and
+    settings--verse-and-hadith-detection, the three sections below Display,
+    which now sit lower. Measured: 2 to 98 pixels each, at most 15/255 in a
+    channel, all at text edges (anti-aliasing at a new vertical offset).
+    Step 5's expected list takes all five, both sizes. settings-tab-reading
+    shows the section too but its PNG did not change: U's screenshots are the
+    viewport only, and the field lies outside that capture's view.
+  - **Dark PNGs**: all 171 differ from their light twins, as expected.
+  - **C**: passes in both themes. ALLOWED still holds light 15, 46, 47, 48
+    and dark 46 (3.96) and 48 (3.89), D8's measured figures; all six go in
+    4b. The dark block repeats the tints because its strengths differ; a
+    browser without `color-mix()` gets the light colour at those strengths
+    (the build's static fallback), not a dark tint.
+  - **Review notes fixed**: the pre-paint script reads an unknown mirror
+    value as System, and tests the hash with parseHash's own share pattern
+    (a malformed share link is drawn in the chosen theme); C checks that
+    the script writes each meta's colour in its own theme's place.
+  - **For step 7 (R4)**: `:root { color-scheme: light }` narrows the meta's
+    "light dark" while light is drawn. With Theme: Light on a dark device, a
+    browser that darkens pages itself may then darken this one; only the
+    tablet can show whether DuckDuckGo does.
+  - **Not a problem yet**: Tailwind emits an `@theme` variable only when a
+    utility uses it, so the light `--color-madhhab-*` tokens are absent
+    from the built CSS until the madhhab feature uses them (the dark block,
+    plain CSS, emits all four). C reads the source and is unaffected.
+
 ### Step 4b — light fixes (only if Q8 says so)
 
 One commit per fix, each a single class or token change, its light PNGs

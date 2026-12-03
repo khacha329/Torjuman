@@ -244,10 +244,13 @@
   --color-madhhab-hanafi: #7ccf84;
   --color-madhhab-hanbali: #f08079;
   --color-madhhab-shafii: #86aef0;
-  /* The tints again, with the dark strengths: declared here too (not only
-     inherited from the :root block through var()) so that a browser without
-     color-mix(), which gets the build's static light fallback for each,
-     still gets these. */
+  /* The tints again, because dark draws them at other strengths (verse 12
+     and 19, ḥadīth 9 and 16, against light's) and the selection in another
+     hue; only --tint-skip repeats its light mix, kept beside the others so
+     the dark tints read as one list. A browser without color-mix() gets the
+     build's static fallback, which is the light colour at these strengths,
+     not a dark tint: Chrome and DuckDuckGo on the tablet both have
+     color-mix(). */
   --tint-verse: color-mix(in srgb, var(--color-verse) 12%, transparent);
   --tint-verse-hover: color-mix(in srgb, var(--color-verse) 19%, transparent);
   --tint-hadith: color-mix(in srgb, var(--color-accent) 9%, transparent);

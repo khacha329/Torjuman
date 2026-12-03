@@ -33,8 +33,8 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 /**
  * Which palette to draw. A shared chapter follows only the visitor's system
  * setting, whatever this device has chosen (D6, the owner's rule): the
- * pre-paint script applies the same rule by testing the hash for `#/share/`,
- * the prefix `parseHash` in router.ts matches.
+ * pre-paint script applies the same rule by testing the hash against the
+ * pattern `parseHash` in router.ts gives a share (index.html keeps a copy).
  */
 export function resolveTheme(
   choice: ThemeChoice,

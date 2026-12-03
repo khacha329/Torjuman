@@ -556,9 +556,15 @@ for (const [, theme, content] of metas) {
   else if (content.toLowerCase() !== pageHex(theme)) failures.push(`index.html: theme-color for ${theme} is ${content}, the page is ${pageHex(theme)}`);
 }
 // The pre-paint script writes the same two colours when a choice overrides
-// the system; they must be the metas' own.
-for (const [, theme, content] of metas) {
-  if ((html.match(new RegExp(content, 'gi')) ?? []).length < 2) failures.push(`index.html: the pre-paint script does not use ${content} (${theme})`);
+// the system; they must be the metas' own, and each in its own theme's place
+// (dark first in the script's `dark ? … : …`), which a count alone would
+// pass with the two swapped.
+const metaFor = Object.fromEntries(metas.map(([, theme, content]) => [theme, content.toLowerCase()]));
+if (metaFor.light && metaFor.dark) {
+  const written = /dark \? '(#[0-9a-fA-F]{6})' : '(#[0-9a-fA-F]{6})'/.exec(html);
+  if (!written) failures.push("index.html: the pre-paint script's `dark ? '#…' : '#…'` colours not found");
+  else if (written[1].toLowerCase() !== metaFor.dark || written[2].toLowerCase() !== metaFor.light)
+    failures.push(`index.html: the pre-paint script writes ${written[1]} for dark and ${written[2]} for light; the metas say ${metaFor.dark} and ${metaFor.light}`);
 }
 console.log(`index.html: the pre-paint key${metas.length ? ` and ${metas.length} theme-color metas` : ''} checked`);
 

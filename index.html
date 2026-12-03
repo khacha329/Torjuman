@@ -20,6 +20,9 @@
       --color-parchment; check C (npm run verify:contrast) compares them.
       "light dark" also tells a browser that darkens pages by itself (Chrome's
       auto-dark, a WebView's algorithmic darkening) that this one has its own.
+      index.css narrows it per theme (color-scheme: light while light is
+      drawn), so whether such a browser darkens a page drawn light on a dark
+      device, with Theme: Light, is for the tablet to show (the plan's R4).
     -->
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9f4" />
@@ -31,8 +34,11 @@
       night. src/app/theme.ts mirrors the choice in localStorage under the key
       below (THEME_KEY there: keep the two equal) and holds the same rules in
       resolveTheme and applyTheme. A shared chapter follows the visitor's
-      system setting only; "#/share/" is the prefix parseHash in
-      src/app/router.ts matches.
+      system setting only; the pattern below is the one parseHash in
+      src/app/router.ts gives a share (keep the two equal), so a malformed
+      share link, which the router sends to the Library, is drawn in the
+      chosen theme from the start. A value in the mirror other than light or
+      dark is read as system, as resolveTheme would.
       Without the attribute the page is light, so if this script fails the
       app looks as it did before dark mode.
     -->
@@ -42,7 +48,8 @@
         try {
           choice = localStorage.getItem('shamela-reader.theme') || 'system';
         } catch (e) {}
-        if (/^#\/share\//.test(location.hash)) choice = 'system';
+        if (choice !== 'light' && choice !== 'dark') choice = 'system';
+        if (/^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(location.hash)) choice = 'system';
         var dark =
           choice === 'dark' ||
           (choice !== 'light' &&

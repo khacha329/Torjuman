@@ -241,9 +241,9 @@
 // and a difference fails the run before the manifest is read. One text is
 // let through: Settings → Display's Theme hint, which says "Right now: dark."
 // in dark by design (asLightTwin). The .png files
-// are what differ once index.css has dark values; until then they equal the
-// light ones too (step 1b measured it: each dark .png's hash against its
-// twin's, 171 of 171 equal. `--compare` on the two directories cannot say
+// are what differ: index.css has had dark values since step 4. Before that
+// they equalled the light ones too (step 1b measured it: each dark .png's
+// hash against its twin's, 171 of 171 equal. `--compare` on the two directories cannot say
 // so alone, since the light one also holds the proxy build's captures).
 // The dark .html lines are in the manifest; the dark .png lines are written
 // in the container like every other PNG line (DECISIONS item 98).
@@ -1796,10 +1796,12 @@ function renameClasses(html, map) {
 }
 
 /** The first lines where two .html dumps differ (A's renamed first, if given). */
-function firstDifference(a, b, context = 3, rename = null) {
+function firstDifference(a, b, context = 3, rename = null, readRight = (text) => text) {
   const leftText = readFileSync(a, 'utf8');
   const left = (rename ? renameClasses(leftText, rename) : leftText).split('\n');
-  const right = readFileSync(b, 'utf8').split('\n');
+  // readRight lets the dark-against-light comparison report the difference
+  // that failed it, not the Theme hint it lets through (asLightTwin).
+  const right = readRight(readFileSync(b, 'utf8')).split('\n');
   let line = 0;
   while (line < left.length && line < right.length && left[line] === right[line]) line++;
   const out = [`      first difference at line ${line + 1} (- ${relative(ROOT, a)}, + ${relative(ROOT, b)}):`];
@@ -1927,13 +1929,6 @@ const builds = [
 ];
 
 /**
- * Every dark capture's .html against its light twin's, taken in the same
- * build (see "Two themes" above). Returns the problems, none when they agree.
- * The twin's directory also holds the proxy build's captures once that has
- * run, so this runs straight after the plain build, and compares the dark
- * profile's files with the twin's plain-build files recorded then.
- */
-/**
  * The one text that names the theme on purpose: Settings → Display's hint
  * under Theme: System says which theme the device is in (the owner's Q11,
  * "Right now: dark."). Read back as its light twin's words before the two
@@ -1941,6 +1936,14 @@ const builds = [
  */
 const asLightTwin = (html) =>
   html.split("Follows this device's setting. Right now: dark.").join("Follows this device's setting. Right now: light.");
+
+/**
+ * Every dark capture's .html against its light twin's, taken in the same
+ * build (see "Two themes" above). Returns the problems, none when they agree.
+ * The twin's directory also holds the proxy build's captures once that has
+ * run, so this runs straight after the plain build, and compares the dark
+ * profile's files with the twin's plain-build files recorded then.
+ */
 
 function darkAgainstLight(plainFiles) {
   const problems = [];
@@ -1958,7 +1961,7 @@ function darkAgainstLight(plainFiles) {
       const a = join(OUT, dark.twin, file);
       const b = join(OUT, dark.name, file);
       if (readFileSync(a, 'utf8') !== asLightTwin(readFileSync(b, 'utf8'))) {
-        problems.push(`  ${dark.name}/${file}: differs from ${dark.twin}\n${firstDifference(a, b)}`);
+        problems.push(`  ${dark.name}/${file}: differs from ${dark.twin}\n${firstDifference(a, b, 3, null, asLightTwin)}`);
       }
     }
   }
