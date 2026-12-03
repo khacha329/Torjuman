@@ -1,7 +1,8 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Crawler } from '../ingest/crawler';
+import type { Crawler, CrawlOutcome, CrawlProgress } from '../ingest/crawler';
 import { createBookFromPreview, fetchBookPreview } from '../ingest/importer';
+import { turathHasBook, turathRefusal } from '../ingest/turathImport';
 import type { CatalogEntry } from '../types';
 import { importOrder } from './catalogService';
 import { beginActivity } from '../services/activity';
@@ -35,6 +36,20 @@ import { beginActivity } from '../services/activity';
 // rest. Losing four successful imports because the fifth 404s is the worst
 // possible outcome of a batch that takes half an hour, so each entry carries
 // its own status, its own error, and its own retry.
+//
+// ---------------------------------------------------------------------------
+// turath.io first, when it has the book
+//
+// A book turath.io has a file for, and that is not in the library yet, is
+// imported from that file (Crawler.startTurath): one download, seconds
+// rather than the crawl's minutes or hours, and no load on Shamela. This used
+// to be reached only from Add book, so the catalog — the first-run path, and
+// the one the tester guide sends friends down — always crawled; ARCHITECTURE
+// flow 3 drew the batch through turath anyway (FOUND_ISSUES 194). Shamela's
+// landing page is still read first, for the preview the book row is built
+// from. A book already in the library continues from the source it was first
+// imported from, as before, and when turath.io cannot be asked (offline,
+// refused) the book is crawled.
 // ---------------------------------------------------------------------------
 
 export type EntryStatus =
@@ -61,6 +76,23 @@ export interface EntryState {
   pagesDone: number;
   error: string | null;
   bookId: string | null;
+  /** Where the text is coming from, once the import has started; null before. */
+  source: CrawlProgress['source'] | null;
+  /** The fast import's stage (CrawlProgress.step); null on a Shamela crawl. */
+  step: CrawlProgress['step'];
+  /** The page the stage is at: reading turath's file, then storing it. */
+  stepPage: number;
+  /**
+   * The book's page total as the import knows it. turath.io counts pages its
+   * own way, so its total can differ from the catalog's `approxPages`.
+   */
+  totalPages: number | null;
+  /**
+   * Why a book meant for turath.io is being crawled from Shamela instead
+   * (its file could not be fetched or read). Shown in plain text, not red:
+   * the import is going ahead.
+   */
+  note: string | null;
 }
 
 export interface BatchState {
@@ -173,6 +205,11 @@ export class CatalogImportBatch {
         pagesDone: 0,
         error: null,
         bookId: null,
+        source: null,
+        step: null,
+        stepPage: 0,
+        totalPages: null,
+        note: null,
       })),
       running: false,
       stopping: false,
@@ -227,29 +264,51 @@ export class CatalogImportBatch {
 
   /** Import one entry. Resolves either way; never throws into the batch. */
   private async importOne(entry: CatalogEntry): Promise<void> {
-    this.patchRow(entry.shamelaId, { status: 'importing', error: null });
+    this.patchRow(entry.shamelaId, { status: 'importing', error: null, note: null });
 
     let unsubscribe: (() => void) | undefined;
     try {
-      const preview = await fetchBookPreview(this.http, entry.shamelaId);
-      if (preview.totalPages === 0) {
+      const fetched = await fetchBookPreview(this.http, entry.shamelaId);
+      if (fetched.totalPages === 0) {
         throw new Error('Shamela returned no page count for this book.');
       }
 
       // The catalog decides the role rather than the importer's guess: a
       // dictionary imported as a reading book lands in the library grid with
-      // no root index built, which is a tedious thing to undo by hand.
-      const book = await createBookFromPreview(this.storage, {
-        ...preview,
-        role: entry.role,
+      // no root index built, which is a tedious thing to undo by hand. Both
+      // roads take it: the turath road builds the book row from the preview
+      // it is given, and builds a dictionary's root index only from that row.
+      const preview = { ...fetched, role: entry.role };
+      const bookId = preview.bookId;
+
+      // The fast road only for a book not in the library (turathRefusal says
+      // why, for the rest), and only when turath.io says it has the file.
+      const fast =
+        turathRefusal(await this.storage.getBook(bookId)) === null &&
+        (await turathHasBook(this.http, entry.shamelaId)) === true;
+      if (!fast) await createBookFromPreview(this.storage, preview);
+      this.patchRow(entry.shamelaId, {
+        bookId: fast ? null : bookId,
+        source: fast ? 'turath' : 'shamela',
       });
-      this.patchRow(entry.shamelaId, { bookId: book.id });
 
       unsubscribe = this.crawler.subscribe((progress) => {
-        if (progress.bookId === book.id) {
-          this.patchRow(entry.shamelaId, { pagesDone: progress.fetchedPages });
-        }
+        if (progress.bookId !== bookId) return;
+        const row = this.state.rows.find((r) => r.entry.shamelaId === entry.shamelaId);
+        this.patchRow(entry.shamelaId, {
+          pagesDone: progress.fetchedPages,
+          source: progress.source,
+          step: progress.step,
+          stepPage: progress.currentPage,
+          totalPages: progress.source === 'turath' && progress.totalPages > 0 ? progress.totalPages : null,
+          // turath.io could not supply the file: the crawl that takes over
+          // starts with the reason as its note (Crawler.turathInto).
+          ...(row?.source === 'turath' && progress.source === 'shamela' ? { note: progress.lastError } : {}),
+        });
       });
+
+      const run = (): Promise<CrawlOutcome> =>
+        fast ? this.crawler.startTurath(preview) : this.crawler.start(bookId);
 
       // Books crawl one at a time, and `start` returns 'busy' at once while
       // another is crawling — a book added by hand between two of the
@@ -257,9 +316,10 @@ export class CatalogImportBatch {
       // `crawler.current`, find the other book's progress there and mark the
       // row 'done': a book reported imported and never crawled (FOUND_ISSUES
       // 142). So it waits for the crawler to be free and asks again, and the
-      // outcome is the one `start` returns for this book.
-      this.crawling = book.id;
-      let outcome = await this.crawler.start(book.id);
+      // outcome is the one `start` returns for this book. `startTurath`
+      // answers 'busy' the same way, having written nothing.
+      this.crawling = bookId;
+      let outcome = await run();
       while (outcome === 'busy' && !this.cancelled) {
         this.patchRow(entry.shamelaId, { error: 'Waiting for another book’s import to finish or pause…' });
         await Promise.race([
@@ -273,18 +333,34 @@ export class CatalogImportBatch {
         // The note goes as soon as the crawler is free: its own crawl shows
         // nothing in red.
         this.patchRow(entry.shamelaId, { error: null });
-        outcome = await this.crawler.start(book.id);
+        outcome = await run();
       }
-      const status: EntryStatus = outcome === 'complete' ? 'done' : 'partial';
 
+      // A fast import stopped while turath's file was still downloading
+      // writes nothing (Crawler.turathInto), so the book is not in the
+      // library and there is nothing there to resume. "Resume unfinished"
+      // here imports it again.
+      if (fast && outcome !== 'complete' && !(await this.storage.getBook(bookId))) {
+        this.patchRow(entry.shamelaId, {
+          status: 'skipped',
+          error: 'Stopped before anything was stored, so it is not in the library.',
+        });
+        return;
+      }
+
+      const status: EntryStatus = outcome === 'complete' ? 'done' : 'partial';
       this.patchRow(entry.shamelaId, {
         status,
+        bookId,
         error:
           status === 'partial'
             ? 'Stopped before the end. Everything fetched so far is kept — resume it from the Library.'
             : null,
       });
     } catch (error) {
+      // A TurathRefusedError lands here too. It cannot happen on a book that
+      // was looked for above, unless Add book created it from Shamela while
+      // the batch was waiting its turn; the refusal says what to do.
       this.patchRow(entry.shamelaId, {
         status: 'failed',
         error: error instanceof Error ? error.message : String(error),

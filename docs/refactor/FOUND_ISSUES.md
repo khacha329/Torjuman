@@ -7123,3 +7123,20 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 `build-catalog.ts` counts only the landing page's contents, so its fingerprint
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
+
+
+## 194. ARCHITECTURE flow 3 draws the catalog batch through turath's HEAD check, which the batch never made (2026-12-03, by reading; found by the review of the tester-bundle plan)
+
+Flow 3 in `docs/ARCHITECTURE.md` draws "Add book or catalog batch" going
+through "turath has it (HEAD), book not in the library?" and the fast
+import. Only Add book did (`ui/ImportScreen.tsx`, `confirmTurath`).
+`CatalogImportBatch.importOne` (`catalog/importBatch.ts`) read the Shamela
+preview and crawled, always, so a catalog batch crawled even the books
+turath.io has.
+
+**Fixed** (2026-12-03, step 1b of docs/plans/tester-bundle.md, the owner's
+answer to its Q6: every group, not only the testers') by making the code what
+the diagram draws, not the other way round. `importOne` now asks
+`turathHasBook` after the preview. For a book turath.io has that is not in the
+library it calls `crawler.startTurath({ ...preview, role: entry.role })`,
+waiting on 'busy' as the crawl does. The diagram is unchanged.

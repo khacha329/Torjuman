@@ -165,9 +165,10 @@ export function CatalogScreen({
                 ) : (
                   <>
                     {chosen.length} book{chosen.length === 1 ? '' : 's'} ·{' '}
-                    {pages.toLocaleString()} pages · roughly {estimateMinutes(pages)} minutes
-                    of downloading. They import one at a time, smallest first, so you can
-                    start reading before the last one finishes.
+                    {pages.toLocaleString()} pages · up to {estimateMinutes(pages)} minutes of
+                    downloading; a book turath.io has arrives in seconds. They import one at a
+                    time, smallest first, so you can start reading before the last one
+                    finishes.
                   </>
                 )}
               </p>
@@ -307,14 +308,20 @@ function EntryRow({
 }
 
 function ProgressRow({ row }: { row: EntryState }) {
+  // turath.io's own page count when the fast import has it: the catalog's
+  // `approxPages` is Shamela's, and the two can differ.
+  const total = row.totalPages ?? row.entry.approxPages;
   const percent =
     row.status === 'done'
       ? 100
-      : Math.min(99, Math.round((row.pagesDone / Math.max(1, row.entry.approxPages)) * 100));
+      : Math.min(99, Math.round((row.pagesDone / Math.max(1, total)) * 100));
 
   const label: Record<EntryState['status'], string> = {
     queued: 'waiting',
-    importing: `${row.pagesDone.toLocaleString()} / ${row.entry.approxPages.toLocaleString()} pages`,
+    importing:
+      row.source === 'turath'
+        ? turathStepText(row, total)
+        : `${row.pagesDone.toLocaleString()} / ${total.toLocaleString()} pages`,
     done: 'imported',
     // Not 'imported'. A stopped book keeps every page it fetched and resumes,
     // but it is not finished and — because the crawler only runs entity
@@ -347,7 +354,26 @@ function ProgressRow({ row }: { row: EntryState }) {
         <ProgressBar className="mt-2" percent={percent} />
       )}
 
+      {row.note && <p className="mt-1.5 text-[11px] text-muted">{row.note}</p>}
       {row.error && <p className="mt-1.5 text-[11px] text-red-700">{row.error}</p>}
     </div>
   );
+}
+
+/**
+ * A fast import's row: seconds from turath.io's one file rather than the
+ * crawl's page-by-page progress. The stages are Add book's (ImportScreen's
+ * `stepText`), said shorter to fit a row.
+ */
+function turathStepText(row: EntryState, total: number): string {
+  switch (row.step) {
+    case 'converting':
+      return `turath.io · reading ${row.stepPage.toLocaleString()} / ${total.toLocaleString()} pages`;
+    case 'storing':
+      return `turath.io · storing ${row.pagesDone.toLocaleString()} / ${total.toLocaleString()} pages`;
+    case 'indexing':
+      return 'turath.io · finding verses and ḥadīth';
+    default:
+      return 'downloading from turath.io';
+  }
 }

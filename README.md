@@ -2184,6 +2184,30 @@ and the ones that succeeded stay imported.
 The catalog decides the role, so a dictionary lands in Settings → Reference
 works with a root index rather than in the reading grid.
 
+**turath.io first, when it has the book.** Each book's Shamela landing page is
+still read first, for the preview the book row is built from. Then the batch
+asks turath.io whether it has the file, as Add book does. A book turath.io has,
+and that is not in the library yet, comes from that one file in seconds. The
+catalog's role goes with it, so a dictionary still gets its root index. Every
+other book is crawled from Shamela as before:
+
+- one already in the library (it continues from the source it was first
+  imported from);
+- one turath.io lacks;
+- one whose file could not be fetched or read (the row says why, in plain
+  text);
+- one where turath.io could not be asked, for instance offline.
+
+The progress row names turath.io's stages instead of a page count. The
+footer's minutes are therefore a ceiling: they are the crawl's estimate. A
+fast import stopped while the file is still downloading has written nothing,
+so its row says the book is not in the library, and "Resume unfinished"
+imports it again. This applies to every group, not only the tester books
+(the tester-bundle plan's Q6). Until it did, ARCHITECTURE flow 3 drew the batch
+through turath and the code did not (FOUND_ISSUES 194).
+
+Checked by `npm run verify:catalog-batch`. It runs a synthetic three-book batch in a proxy build, on both tablet sizes, with every Shamela and turath.io request answered by the script. It checks the book that comes from turath (its role and root index), the book crawled after a 404, the book crawled after its file fails, and Stop now during a download.
+
 ### Where importing cannot run, the catalog still appears
 
 | Build | Catalog import |
