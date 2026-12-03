@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **36** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -16,9 +16,9 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/device-harness` (P3; local, not pushed; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35. P3, the adb/DuckDuckGo harness: one commit (check S takes its books from `scripts/selectionFixture.mjs`) and uncommitted edits (dev hooks, `check-dev-only`, `vite.config.ts`); then the baseline W run (H1–H10) on the owner's PC and tablet; last touched 3 Dec 16:29 |
+| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/device-harness` (P3; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35. P3 on `claude/device-harness`: check W (`npm run verify:device`, DuckDuckGo on the tablet through adb), the dev server's selection-log sink, seed route and `/go`, the dist check in every build, S and R in WebKit (report only: S 149/171, R's Reading-mode scenarios 19/21). Baseline W run on the owner's tablet: 13 pass, 3 fail (W8's double-tap in both orientations; W3 in landscape, where a handle held at the edge scrolls the page only 1–7 px), 8 baseline; W3 and W4 intermittent in landscape; H1–H10 recorded in the plan. Next: the owner checks a finger double-tap (W8) and the S Pen button (H7), then P4 |
 | Tester bundle: tester books in the catalog, a private starter pack, ḥadīth found mid-text, a tester guide | Library, Ḥadīth | `claude/tester-catalog` (step 1a; plan `docs/plans/tester-bundle.md`, approved 2026-12-03); step 0 (FOUND_ISSUES 186) merged in [#58](https://github.com/khacha329/Torjuman/pull/58) | 1a: the "Tester books" group (239, 11257, 11252, 12836, with 9260, 21812, 12145 through `alsoIn`) and its select button; then 1b, the catalog batch on the turath road. Q8 waits on sunnah.com's answer |
-| Open found issues | Maintenance | — | 36 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192, 193 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review, 193 from rebuilding the catalog: Shamela's contents expander is now a button) |
+| Open found issues | Maintenance | — | 37 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192, 193, 194 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review, 193 from rebuilding the catalog: Shamela's contents expander is now a button; 194 from selection P3's tablet run: the checks' tablet sizes are not the tablet's viewport) |
 
 ## Merged, next release
 
