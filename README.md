@@ -1548,11 +1548,12 @@ WebView's bounds from Android (`uiautomator dump`), and a gesture with any
 point outside them, or above the page's top as calibration follows it, is
 refused and stops that case. The first tablet runs guessed the page's place
 instead, missed Samsung's taskbar, and opened Google Messages and Google
-Photos from it. And it opens one tab per run: DuckDuckGo opens every intent
+Photos from it. And it normally opens one tab per run: DuckDuckGo opens every intent
 in a new tab (Chrome's `com.android.browser.application_id` does not stop
 it), so after the first case the harness leaves the next seed route at the
 dev server's `/__hashiya/go`, and the harness tab, polling while in front,
-goes there itself. A harness tab sent to the background goes to
+goes there itself; when it does not within 6 s, an intent opens another
+tab. A harness tab sent to the background goes to
 `about:blank`, so it cannot save its reading position over the next seed's.
 
 It prints PASS, FAIL, NOT-REALISTIC (adb cannot make the gesture as a finger

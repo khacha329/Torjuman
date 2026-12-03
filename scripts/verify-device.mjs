@@ -184,10 +184,9 @@ const device = {
     // Two `input` processes in one shell, a tenth of a second apart. Each
     // process starts a runtime, so the gap is measured, not assumed. Without
     // the pause the first tablet run (SM-X130, Android 16) put them 36–42 ms
-    // apart, quicker than a finger, and no double-tap was recognised: the
-    // gesture detector ignores a second tap that close (40 ms, as remembered
-    // rather than checked in this session). The case still says
-    // NOT-REALISTIC past 300 ms.
+    // apart, quicker than a finger, and no double-tap was recognised (nor was
+    // one at 166–217 ms apart since, so the gap may not be the cause). The
+    // case still says NOT-REALISTIC past 300 ms.
     fenced(p);
     return this.shell(`input tap ${p.x} ${p.y}; sleep 0.1; input tap ${p.x} ${p.y}`, why);
   },
@@ -427,7 +426,14 @@ async function webViewBounds() {
 function fenced(...points) {
   if (DRY) return;
   if (!fence) throw new SetupError('a gesture before the page was measured (the fence is not set)');
-  const top = calibration ? calibration.oy : fence.top;
+  // The top edge is not measured as the others are, so it is never above
+  // what the page's own height allows: with the bar at the top the WebView's
+  // bottom stays put, and the page's top is that bottom less the page's
+  // height. A wrong recalibration (followViewport, longPressWord's retry)
+  // cannot let a gesture onto DuckDuckGo's own bar.
+  const height = calibration?.height;
+  const fromHeight = BAR === 'top' && calibration && height ? fence.bottom - height * calibration.scale - 2 : fence.top;
+  const top = calibration ? Math.max(calibration.oy, fromHeight) : fence.top;
   for (const p of points) {
     if (!p || typeof p.x !== 'number') continue;
     if (p.x < fence.left || p.x >= fence.right || p.y < top || p.y >= fence.bottom) {
@@ -638,6 +644,9 @@ async function dragEndHandle(target, label, ms = 900) {
 const t = DEVICE_TARGETS;
 const span = (name) => `${t[name].blockId}@${t[name].start}–${t[name].end}`;
 
+/** Long-presses retried after a miss in the case being run: its result line says so. */
+let aimRetries = [];
+
 async function longPressWord(name, why, retried = false) {
   const target = await bringIntoView(name);
   const seq = await mark();
@@ -658,6 +667,7 @@ async function longPressWord(name, why, retried = false) {
       oy: calibration.oy - (down.fields.y - aim.y) * calibration.scale,
     };
     console.log(`      (the long-press on ${name} landed ${error} px off and selected nothing: recalibrated from where it landed, and tried again)`);
+    aimRetries.push(`${name} ${error} px off`);
     await sleep(500);
     return longPressWord(name, why, true);
   }
@@ -780,7 +790,7 @@ const CASES = [
       if (!DRY && !first.peek?.active) return { status: 'FAIL', detail: 'the long-press made no selection' };
       let peek = first.peek;
       if (DRY) {
-        console.log('      (if w4-end is not on screen: the end handle held at the bottom edge, 1.5 s at a time, until the end is two paragraphs on)');
+        console.log('      (if w4-end is not on screen: the end handle held at the bottom edge, 1.5 s at a time, until the end is two paragraphs on; when the handle is already at the edge, the page is scrolled up a third first)');
         await dragEndHandle(null, 'w4-end');
       } else {
         const where = await layout();
@@ -1195,6 +1205,11 @@ async function setup() {
     'input stylus': device.input.stylus ? 'yes' : 'no',
     sendevent: `/dev/input/event0 ${sendevent} by the shell user (not used)`,
     screen: size ? `${size[1]}×${size[2]} (natural)` : 'unknown',
+    // Printed so a run that is killed before it puts these back (its finally
+    // and SIGINT handler do) leaves the owner's settings on screen: a run
+    // stopped mid-way once left the tablet locked in landscape, and the next
+    // run saved that as the settings to restore.
+    rotation: `user_rotation ${rotation.user}, accelerometer_rotation ${rotation.accelerometer} (put back at the end)`,
   };
   console.log('\nThe tablet');
   for (const [key, value] of Object.entries(info)) console.log(`  ${key.padEnd(20)} ${value}`);
@@ -1289,6 +1304,7 @@ async function main() {
       for (const testCase of cases) {
         console.log(`\n  ${testCase.id} ${testCase.title}  [mirrors ${testCase.mirrors}${testCase.baseline ? `; a baseline until ${testCase.baseline}` : ''}]`);
         let result;
+        aimRetries = [];
         try {
           result = await testCase.run(orientation, { turn });
         } catch (error) {
@@ -1297,6 +1313,7 @@ async function main() {
         }
         if (DRY) continue;
         results.push({ id: testCase.id, orientation, ...result });
+        if (result && aimRetries.length) result.detail += ` (aim retried once: ${aimRetries.join(', ')})`;
         console.log(`  ${result.status.padEnd(13)} ${testCase.id} ${orientation}: ${result.detail}`);
         for (const [h, answer] of Object.entries(result.answers ?? {})) (answers[h] ??= []).push(`${orientation}, ${testCase.id}: ${answer}`);
       }

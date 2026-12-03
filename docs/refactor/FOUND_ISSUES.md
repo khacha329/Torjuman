@@ -7053,3 +7053,20 @@ asked, and the sheet show the key prompt only then. It changes the note's
 text in check U's reader captures. Left: outside the order, and harmless
 beyond a misleading link.
 
+
+## 193. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
+
+CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
+take the tablet as 960×600 in landscape and 600×960 in portrait. The first
+device run (check W, selection P3) measured the owner's tablet, a Samsung
+SM-X130 at devicePixelRatio 1.5, in DuckDuckGo 5.300: the page is 893×391
+CSS px in landscape (455 with the address bar hidden) and 533×751 in
+portrait. Landscape has about two thirds of the height the checks give it,
+and portrait is narrower. Layout, the card panel, popovers and every
+scroll-dependent check run at sizes the tablet does not have; W found its
+own landscape cases (a selection across three paragraphs, a target and a
+handle on screen together) much tighter there than in Chromium. Found by
+the review of 4b61aa5. A fix adds the measured sizes as profiles (or
+replaces the old ones) and re-baselines what they record (S, R, U's
+captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
+change too, is the owner's call. Left: outside P3's scope.

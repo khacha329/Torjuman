@@ -1024,6 +1024,13 @@ project's docs assume for the tablet. The last full run: 13 PASS, 3 FAIL,
   double-tap: two injected taps 166–207 ms apart open no dictionary. Whether
   a finger's double-tap does is the owner's check.
 - BASELINE (later steps): W7, W9, W10, W11.
+- **Intermittent in landscape: W3 and W4.** Over the later runs each passed
+  about half the time. W3 depends on how far a held handle happens to scroll
+  (H5); W4 on how far DuckDuckGo carries the flings back up a 391 px page,
+  which sometimes leaves `w4-start` out of reach of the slow drags. Their
+  assertions are unchanged; a landscape FAIL of either is read with the run's
+  detail line, and a later step that needs them (P6) makes them dependable
+  or replaces the fling with a jump.
 
 What it answers:
 
@@ -1035,8 +1042,8 @@ What it answers:
   handle (no grab point moved its end): P6's restore cannot rely on handles
   appearing.
 - **H4** A selection survives rotating and rotating back.
-- **H5** A handle held at the bottom edge barely scrolls the page (7 px in
-  landscape, none in portrait). A selection past the screen is made by
+- **H5** A handle held at the bottom edge barely scrolls the page (1–7 px in
+  landscape over the runs, none in portrait). A selection past the screen is made by
   dragging, scrolling and dragging again.
 - **H6** Not measurable on cue on the device (as planned).
 - **H7** An injected stylus swipe arrives as `pen` and selects nothing; the
