@@ -2482,6 +2482,194 @@ PNG lines are the container's, which this PC cannot reproduce (98), so they
 wait for a container `--write-manifest`. U against the record fails here as
 on main, 194/386, every `.html` matching.
 
+**The container re-record (the owner's answer, 2026-12-03: option 1).**
+No PNG hash is written on the Windows PC; the owner runs these steps in a
+cloud session (the Linux container, where all but two of the record's PNG
+lines were written). They also do the re-record that item 98, Reading mode and the
+faster import left owed, since all of them wait for the same run.
+
+What is known here, measured on the Windows PC on 2026-12-03:
+
+- Every `.html` line of the record matches `main` (193 of 193; the 55 that
+  fix batch 4 changed on purpose were re-recorded from this PC on the
+  branch that answered the questions, since DOM reproduces across
+  platforms). So in the container no `.html` line should differ.
+- The record's 125 PNG lines were written at six commits between
+  2026-11-15 and 2026-11-18: `3b15ef3` (76 lines), `23bc734` (17),
+  `5a141b6` (16), `da5d0f0` (10), `61ee5f4` (4) and `2d30f84` (2), as
+  `git blame` on the record shows. Nothing has written a PNG hash since.
+  The first five wrote theirs in the container. `2d30f84` is a merge made on
+  this PC, and its two lines (`reader-rail-offline-cached.png` at both
+  sizes) are this PC's hashes, as its message says; both are on the list
+  below whatever the comparison found, since the container draws them
+  differently. U was dumped on this PC at each of the six commits and at
+  `main` (`e97fb41`), and each line's capture compared between its own
+  commit and `main`, both drawn by this PC's renderer: 96 of the 125 differ
+  (every visual change merged since its line was written, whether it
+  changed the DOM or only a style), and 29 are byte-identical, one of them
+  960x600 `reader-rail-offline-cached.png`. With that one added, 97 lines
+  may differ, and the other 28 should still match in the container. (Run
+  again after main with #52 was merged into this branch, `66331ca`, whose
+  only change from main is this record and the docs: the same 96, and
+  every `.html` line matching.) A few of the 97 (960x600
+  `settings--library-transfer`, `settings--published-chapters`, 600x960
+  `settings--library-transfer-exporting`) differ here only by a few dozen
+  anti-aliased pixels with the same DOM, so they may not differ in the
+  container; that is fine.
+- 68 PNGs that U takes have no line in the record (54 left out by earlier
+  lanes, the rest new captures since); U reports them as "not in the
+  manifest", and the re-record adds them, as item 98 decided. Whether each is
+  byte-stable in the container is not known: they were left out because they
+  differed on this PC, not shown unstable there. Step 5 shows it.
+
+The steps, from a cloud session in a clone of the repository:
+
+```
+git fetch origin && git switch -c claude/u-png-rerecord origin/main
+npm ci
+export LC_ALL=C                                         # one sort order for comm
+# The 97 PNG lines that may differ, listed at the end of this entry (the
+# only lines of FOUND_ISSUES.md that start with a capture's path):
+grep -E '^(600x960|960x600)/[^ ]+\.png$' docs/refactor/FOUND_ISSUES.md | sort > expected.txt
+wc -l < expected.txt                                    # 97
+npm run verify:markup 2>&1 | tee u-before.txt          # FAIL is expected
+# 0. The run finished. This must print one line, "FAIL — <n>/386 files match …":
+grep -E '^(PASS|FAIL) — [0-9]+/[0-9]+ files match' u-before.txt
+# 1. No DOM line differs, none is missing, none is new, and no recorded
+#    capture is missing. This must print nothing:
+grep -E 'missing from this run|differs: .*\.html$|not in the manifest: .*\.html$' u-before.txt
+# 2. Every PNG that differs is in expected.txt. This must print nothing:
+grep -oE 'differs: [^ ]+\.png$' u-before.txt | cut -d' ' -f2 | sort > moved.txt
+comm -23 moved.txt expected.txt
+# 3. Only then, write the record from a fresh run:
+npm run verify:markup -- --write-manifest
+# 4. The rewrite touched PNG lines only, and only those in expected.txt or
+#    new. Both must print nothing:
+git diff -U0 docs/refactor/phase2/markup.sha256 | grep -E '^[-+][0-9a-f]{64}  .*\.html$'
+git diff -U0 docs/refactor/phase2/markup.sha256 | grep -E '^-[0-9a-f]{64}' | awk '{print $2}' | sort | comm -23 - expected.txt
+# 5. A second, independent run matches the record it just wrote:
+npm run verify:markup                                   # PASS — 386/386
+```
+
+If step 0 prints nothing (the run stopped, "FAIL — a capture could not be
+taken", or the build failed), or step 1 or 2 prints anything, stop: nothing
+is written, and what was printed goes to the owner. A PNG at step 2 that is
+not in the list is a change this PC could not see; it is not explained here.
+If step 5 fails, the files it names are not byte-stable in the container
+(most likely among the 68 written for the first time): do not commit, and
+report them. Otherwise commit `docs/refactor/phase2/markup.sha256` alone
+("U: PNG lines re-recorded in the container, FOUND_ISSUES 104 and 98"),
+open a PR saying how many lines changed and how many were added, and say
+in this entry where it was done.
+
+An earlier version of this section (2026-12-03, first commit) said the PNG
+lines were last written at `f495025` and listed 64 lines from a comparison
+with that commit: wrong, as its review found (f495025 only removed four PNG
+lines), and it said the other 61 should still match, though 33 of them had
+changed since their lines were written or hold this PC's hash. The list below replaces it.
+
+The 97 PNG lines that may differ (`expected.txt`):
+
+```
+600x960/catalog-proxy.png
+600x960/catalog.png
+600x960/device-transfer-relay.png
+600x960/import-crawling.png
+600x960/import.png
+600x960/library.png
+600x960/onboarding--claude.png
+600x960/onboarding.png
+600x960/reader-batch-proposal.png
+600x960/reader-biography.png
+600x960/reader-hadith.png
+600x960/reader-header.png
+600x960/reader-meaning.png
+600x960/reader-page-cards.png
+600x960/reader-page.png
+600x960/reader-quran-similar.png
+600x960/reader-rail-offline-cached.png
+600x960/reader-rail.png
+600x960/reader-retranslate.png
+600x960/reader-toc.png
+600x960/receive-proxy.png
+600x960/receive.png
+600x960/settings--add-from-catalog.png
+600x960/settings--api-keys.png
+600x960/settings--device-transfer-exporting.png
+600x960/settings--display.png
+600x960/settings--glossary-2-terms.png
+600x960/settings--hadith-source.png
+600x960/settings--library-transfer-exporting.png
+600x960/settings--library-transfer.png
+600x960/settings--move-to-another-tablet.png
+600x960/settings--narrator-profiles.png
+600x960/settings--offline-downloading.png
+600x960/settings--offline-translation.png
+600x960/settings--published-chapters.png
+600x960/settings--qul-resources.png
+600x960/settings--qur-an-translation.png
+600x960/settings--reading.png
+600x960/settings--reference-works.png
+600x960/settings--retrieval.png
+600x960/settings--this-build.png
+600x960/settings--translation--claude.png
+600x960/settings--translation-profiles--claude.png
+600x960/settings--translation-profiles.png
+600x960/settings--translation.png
+600x960/settings--verse-and-hadith-detection.png
+600x960/settings--what-works-offline.png
+600x960/settings--work-backup.png
+960x600/catalog.png
+960x600/device-transfer-relay.png
+960x600/import-crawling.png
+960x600/import.png
+960x600/library.png
+960x600/onboarding--claude.png
+960x600/onboarding.png
+960x600/reader-batch-proposal.png
+960x600/reader-biography.png
+960x600/reader-hadith-diagnostics.png
+960x600/reader-hadith.png
+960x600/reader-header.png
+960x600/reader-meaning.png
+960x600/reader-page-cards.png
+960x600/reader-page.png
+960x600/reader-quran-similar.png
+960x600/reader-quran.png
+960x600/reader-rail-offline-cached.png
+960x600/reader-rail.png
+960x600/reader-retranslate.png
+960x600/reader-toc.png
+960x600/receive-proxy.png
+960x600/receive.png
+960x600/settings--add-from-catalog.png
+960x600/settings--api-keys.png
+960x600/settings--device-transfer-exporting.png
+960x600/settings--display.png
+960x600/settings--glossary-2-terms.png
+960x600/settings--hadith-source.png
+960x600/settings--library-transfer-exporting.png
+960x600/settings--library-transfer.png
+960x600/settings--move-to-another-tablet.png
+960x600/settings--narrator-profiles.png
+960x600/settings--offline-downloading.png
+960x600/settings--offline-translation.png
+960x600/settings--published-chapters.png
+960x600/settings--qul-resources.png
+960x600/settings--qur-an-translation.png
+960x600/settings--reading.png
+960x600/settings--reference-works.png
+960x600/settings--retrieval.png
+960x600/settings--this-build.png
+960x600/settings--translation--claude.png
+960x600/settings--translation-profiles--claude.png
+960x600/settings--translation-profiles.png
+960x600/settings--translation.png
+960x600/settings--verse-and-hadith-detection.png
+960x600/settings--what-works-offline.png
+960x600/settings--work-backup.png
+```
+
 ## 105. The "no key yet" badges do not notice a key being saved (2026-11-26, by reading; fixed in fix batch 2, 2026-11-30)
 
 Found by the review of lane UI-1's tabs. Settings → Translation's provider
@@ -6168,7 +6356,7 @@ tokens, which live in `stream`; and a part's own tokens when its connection
 drops mid-reply. Their requests are counted (100); only their tokens are
 not.
 
-## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading; restore half fixed in fix batch 4, 2026-12-02, delete half for the owner)
+## 156. A Lecture-mode book stays in Lecture after a whole-tablet restore from a tablet that had it in Study, and its entry outlives the book (2026-12-02, by reading; restore half fixed in fix batch 4, 2026-12-02; delete half kept by the owner's answer, 2026-12-03: closed)
 
 Found by the review of lecture mode's step 4. The reading mode is kept per
 book in localStorage as `shamela-reader.reading-mode.<bookId>` = `lecture`,
@@ -6199,6 +6387,11 @@ record did not change. **The delete half is left for the owner**: the Library
 keeps a deleted book's place on purpose, for a book imported again, and a
 reading mode kept the same way may be what is wanted (DECISIONS, "Questions
 from fix batch 4").
+
+**Closed (2026-12-03).** The owner's answer to the delete half: keep the
+reading mode when a book is deleted, as its place is kept (DECISIONS,
+"Questions from fix batch 4", 156 (a)). A book deleted and imported again
+under the same id opens as it was read. Nothing is built.
 
 ## 157. Explain's "needs an Anthropic key" notice was set and never shown (2026-12-02, by reading)
 

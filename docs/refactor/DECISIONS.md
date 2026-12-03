@@ -1390,10 +1390,11 @@ can be reversed in its own change. D-numbers are the plan's.
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
 
-## Questions from fix batch 4, 2026-12-02
+## Questions from fix batch 4, 2026-12-02 — answered 2026-12-03
 
 Four choices this batch made or left that you may want otherwise. Numbers
-are `FOUND_ISSUES.md` section numbers.
+are `FOUND_ISSUES.md` section numbers. The owner's answers, 2026-12-03, are
+under each question.
 
 - **156, second half: a deleted book's reading mode.** The restore half of
   156 is fixed (a whole-tablet restore replaces this tablet's reading modes
@@ -1412,6 +1413,10 @@ are `FOUND_ISSUES.md` section numbers.
     works) remove the entry, so a book imported again opens in Study, like
     any new book. Small: a helper beside `READING_MODE_PREFIX` in
     lib/localKeys.ts, called at the two sites, and a check in V.
+
+  **Answer (2026-12-03): (a).** Keep the reading mode when a book is
+  deleted, as its place is kept. Nothing is built; FOUND_ISSUES 156 is
+  closed.
 - **104. Check U's PNG lines for the sections it now captures whole.** U
   now lets a Settings section, or a whole tab panel, that is taller than
   Settings' scrolling area spill onto the page for its screenshot, so the
@@ -1442,6 +1447,12 @@ are `FOUND_ISSUES.md` section numbers.
   and with Linux's font metrics a section within a few pixels of it (600x960
   settings--translation-profiles: 853 CSS px against about 856) may land on
   the other side.
+
+  **Answer (2026-12-03): option 1**, a re-record in the Linux container,
+  run by the owner from a cloud session. No PNG hash is written on the
+  Windows PC. The exact steps (the command, the PNG lines to expect, and how
+  to check every other line is unchanged) are in FOUND_ISSUES 104, "The
+  container re-record".
 - **100. The session line says "requests", not "translations".** Since the
   fix, the line counts every HTTP request a translation sent (each retry, each
   model the fallback asked), so one translation can be four or thirteen
@@ -1454,6 +1465,8 @@ are `FOUND_ISSUES.md` section numbers.
      per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
      instead of one, and a failed translation would have to decide which it
      adds to.
+
+  **Answer (2026-12-03): 1, "N requests"**, as built.
 - **101. Should a busy or rate-limited half keep the earlier text?** Since
   the fix, a part after a RECITATION split that fails before any whole
   segment came back keeps the earlier replies' text on its error, but only
@@ -1476,7 +1489,9 @@ are `FOUND_ISSUES.md` section numbers.
      `fallback.ts` by `isFree`: a change to the chain you set, for a
      fragment rarely worth reading, so it is yours to ask for.
 
-## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; his answers of 2026-12-03 under each question
+  **Answer (2026-12-03): 1, as now.** The fallback chain is unchanged.
+
+## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the owner's answers of 2026-12-03 under each question
 
 ### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
 
