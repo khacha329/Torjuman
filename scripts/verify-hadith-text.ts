@@ -70,7 +70,7 @@ import {
 } from '../src/retrieval/hadithShortQuote';
 import { hadithScopeFor } from '../src/ui/reader/hadithScope';
 import { hadithInPassage } from '../src/ui/reader/translationSteps';
-import { confirmedChoice, hadithPassageKey, withHadithConfirmations } from '../src/retrieval/hadithChoices';
+import { confirmationKeysToClear, confirmedChoice, hadithPassageKey, withConfirmationChange, withHadithConfirmations } from '../src/retrieval/hadithChoices';
 import { choiceEntry } from '../src/retrieval/excerptUnits';
 import { letterFold } from '../src/lib/arabic';
 import { entityText } from '../src/quran/entityService';
@@ -3119,6 +3119,117 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('137: the same words in another block are not confirmed by this one', elsewhere[0].hadithPicked === undefined);
   const untouched = [segment(text(quote))];
   expect('137: with no confirmations the segments are returned as they are', withHadithConfirmations(untouched, 'shamela-1', blocks, new Map()) === untouched);
+}
+
+// -------------- turath.io's honorific signs (FOUND_ISSUES 186)
+//
+// A book imported from turath.io prints ﵁ for «رضي الله عنه», ﷺ for the ṣalāh,
+// ﵇ for «عليه السلام», ﷿ for «عز وجل», and so on (HONORIFIC_LIGATURES); a
+// crawled book and the dataset spell the words. Placed last so the seeded
+// words of every case above are the words they were before it.
+{
+  const name = text(words(2));
+  const matn = text(words(10));
+  const strip = (input: string) => stripApparatus(input);
+  expect('186: «عن … ﵁ قال:» closes the isnād', strip(`عن ${name} ﵁ قال: ${matn}`) === matn, strip(`عن ${name} ﵁ قال: ${matn}`));
+  expect('186: «عن … ﵄ أنه قال» closes it too', strip(`عن ${name} ﵄ أنه قال ${matn}`) === matn, strip(`عن ${name} ﵄ أنه قال ${matn}`));
+  for (const sign of ['﵂', '﵃', '﵅']) {
+    expect(`186: ${sign} closes it like ﵁`, strip(`عن ${name} ${sign} قال: ${matn}`) === matn, strip(`عن ${name} ${sign} قال: ${matn}`));
+  }
+  expect(
+    '186: «﵁ أن رسول الله ﷺ قال:» closes at «قال:»',
+    strip(`عن ${name} ﵁ أن رسول الله ﷺ قال: ${matn}`) === matn,
+    strip(`عن ${name} ﵁ أن رسول الله ﷺ قال: ${matn}`),
+  );
+  expect('186: a sign with no «قال» after it opens no cut', strip(`${name} ﵁ ${matn}`) === `${name} ﵁ ${matn}`, strip(`${name} ﵁ ${matn}`));
+
+  // The fold: every sign's spelled form is gone, so the turath and the
+  // spelled printing are one stream of words, and the map still leads back.
+  const parts = [words(4), words(4), words(4), words(4), words(4)];
+  const spelled = `${text(parts[0])} عليه السلام ${text(parts[1])} عز وجل ${text(parts[2])} تبارك وتعالى ${text(parts[3])} رحمه الله ${text(parts[4])}`;
+  const turath = `${text(parts[0])} ﵇ ${text(parts[1])} ﷿ ${text(parts[2])} ﵎ ${text(parts[3])} ﵀ ${text(parts[4])}`;
+  const spelledFold = foldForMatch(spelled);
+  const turathFold = foldForMatch(turath);
+  expect(
+    '186: a turath printing and a spelled one fold to the same words',
+    spelledFold.words.join(' ') === turathFold.words.join(' ') && spelledFold.words.join(' ') === text(parts.flat()),
+    [spelledFold.words, turathFold.words],
+  );
+  const all = letterFold(spelled).split(' ');
+  expect('186: the word map still leads back to the folded words', spelledFold.words.every((w, k) => all[spelledFold.source[k]] === w), spelledFold);
+
+  // The text search: a spelled dataset entry, found from its turath printing.
+  const entryWords = [...words(6), 'عليه', 'السلام', ...words(6), 'عز', 'وجل', ...words(8)];
+  const delta: IndexableEntry[] = [...filler(1, 20), { number: 21, arabic: text(entryWords) }, ...filler(22, 20)];
+  arabicByCollection.set('delta', new Map(delta.map((e) => [e.number, e.arabic])));
+  const indexDelta = await buildHadithIndex('delta', delta);
+  const query = text(entryWords).replace('عليه السلام', '﵇').replace('عز وجل', '﷿');
+  const result = find([indexDelta], query);
+  const words186 = (r: TextMatchResult) => r.chosen?.matchedWords ?? 0;
+  const spelledResult = find([indexDelta], text(entryWords));
+  expect(
+    '186: a turath printing finds the spelled entry, every word matched as the spelled printing is',
+    chosenId(result) === 'delta:21' && result.confident && words186(result) === words186(spelledResult),
+    { result, spelled: words186(spelledResult) },
+  );
+
+  // agreement, the test that confirms a numbered matn: the turath copy of a
+  // page agrees with its entry exactly as the crawled copy does.
+  const matnWords = words(16);
+  const dataset = `عن ${name} رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: ${text(matnWords.slice(0, 8))} عليه السلام ${text(matnWords.slice(8))}`;
+  const crawled = `12 - وعن ${name} رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: ${text(matnWords.slice(0, 8))} عليه السلام ${text(matnWords.slice(8))} رواه البخاري`;
+  const fromTurath = `12 - وعن ${name} ﵁ قال: قال رسول الله ﷺ: ${text(matnWords.slice(0, 8))} ﵇ ${text(matnWords.slice(8))} رواه البخاري`;
+  const crawledAgreement = agreement(crawled, dataset);
+  const turathAgreement = agreement(fromTurath, dataset);
+  expect(
+    '186: a turath matn agrees with its entry as the crawled copy does, every shingle a hit',
+    agrees(turathAgreement) && turathAgreement.hits === turathAgreement.tried &&
+      turathAgreement.hits === crawledAgreement.hits && turathAgreement.tried === crawledAgreement.tried,
+    { turathAgreement, crawledAgreement },
+  );
+
+  // The owner's confirmations are keyed by the quotation's folded words
+  // (137). A quotation holding a phrase the widened list now deletes had
+  // another key before; a confirmation saved under it must keep applying.
+  const qudsi = [...words(3), 'إن', 'الله', 'تبارك', 'وتعالى', 'قال', ...words(4)];
+  const confirmBlocks = [{ id: 'q:1', text: `${text(words(4))} ((${text(qudsi)})) ${text(words(3))}` }];
+  const place = hadithPassageKey('shamela-9', confirmBlocks, `«${text(qudsi)}»`);
+  const earlierQuote = letterFold(text(qudsi));
+  expect(
+    '186: a quotation whose key the wider fold changed carries its earlier key',
+    place !== null && place.earlierKey === `shamela-9|q:1|${earlierQuote}` && place.key !== place.earlierKey && !place.quote.includes('تبارك'),
+    place,
+  );
+  const plain = hadithPassageKey('shamela-9', [{ id: 'q:2', text: text(qudsi.slice(0, 3)) }], text(qudsi.slice(0, 3)));
+  expect('186: …and one the fold did not change has none', plain !== null && plain.earlierKey === undefined, plain);
+  const offered186: HadithChoice[] = [
+    { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10, words: '…', english: 'one', source: 'hadith-json' },
+    { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 20, words: '…', english: 'two', source: 'hadith-json' },
+  ];
+  const card186: TranslatedSegment[] = [{ type: 'hadith', arabic: `«${text(qudsi)}»`, english: '', partOf: HADITH_UNCERTAIN_NAME, hadithChoices: offered186 }];
+  const savedBefore = new Map([[`shamela-9|q:1|${earlierQuote}`, { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 20 }]]);
+  expect('186: a confirmation saved under the earlier key still applies', withHadithConfirmations(card186, 'shamela-9', confirmBlocks, savedBefore)[0].hadithPicked === 1);
+  const savedNow = new Map([[place!.key, { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10 }], ...savedBefore]);
+  expect('186: …and one saved under the new key wins over it', withHadithConfirmations(card186, 'shamela-9', confirmBlocks, savedNow)[0].hadithPicked === 0);
+  // What the reader does when the owner takes a pick back or picks again
+  // (useTranslator): an earlier-key confirmation goes either way, so it can
+  // neither come back after a take-back nor outlive a new pick.
+  const savedRows = new Map([[`shamela-9|q:1|${earlierQuote}`, { key: `shamela-9|q:1|${earlierQuote}`, name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 20 }]]);
+  const takenBack = withConfirmationChange(savedRows, place!);
+  expect(
+    '186: an earlier-key confirmation taken back stays taken back',
+    takenBack.size === 0 && withHadithConfirmations(card186, 'shamela-9', confirmBlocks, takenBack)[0].hadithPicked === undefined &&
+      confirmationKeysToClear(place!, false).join() === [place!.key, place!.earlierKey].join(),
+    [...takenBack.keys()],
+  );
+  const repicked = withConfirmationChange(savedRows, place!, { key: place!.key, name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10 });
+  expect(
+    '186: …and a new pick moves it to the new key',
+    [...repicked.keys()].join() === place!.key && withHadithConfirmations(card186, 'shamela-9', confirmBlocks, repicked)[0].hadithPicked === 0 &&
+      confirmationKeysToClear(place!, true).join() === place!.earlierKey,
+    [...repicked.keys()],
+  );
+  expect('186: a passage with no earlier key clears only its own key, and only when taken back', confirmationKeysToClear(plain!, false).join() === plain!.key && confirmationKeysToClear(plain!, true).length === 0);
 }
 
 // ------------------------------------------------------------------- summary

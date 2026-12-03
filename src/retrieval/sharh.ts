@@ -1,6 +1,6 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book } from '../types';
-import { DISPLAY_MARK_CLASS, letterFold, markedPattern } from '../lib/arabic';
+import { DISPLAY_MARK_CLASS, expandHonorifics, letterFold, markedPattern } from '../lib/arabic';
 import { recordRetrieval } from '../services/retrievalLog';
 
 // Finding a ḥadīth's commentary in an imported sharḥ, by its own words.
@@ -165,13 +165,21 @@ function maqsura(written: string): string {
  * the cut falls. The phrases that open the isnād are unanchored, as they were
  * before 74: one inside a longer word («وعن النبي», «بأن رسول الله») still
  * opens it.
+ *
+ * «رضي الله عنه» is also read as the one sign turath.io prints for it, ﵁ (and
+ * ﵂ ﵃ ﵄ ﵅ for عنها, عنهم, عنهما, عنهن), as `COMPANION_FORMULA` in
+ * shamela/structure.ts reads it. Until FOUND_ISSUES 186 only the spelled words
+ * opened the isnād, so in a book imported from turath «عن أبي هريرة ﵁ قال:»
+ * kept its isnād in the shingles; a crawled book, which spells the words, never
+ * did. «أن رسول الله ﷺ» needs nothing: the sign is one more letter inside the
+ * 40-letter run before «قال».
  */
 const ISNAD_CLOSER = new RegExp(
   // Marks before the first letter too, which `.` used to step over.
   `^${MARKS}` +
     letters('', 160) +
     `(?:${maqsura('رضي')}\\s+${printed('الله عنه')}(?:${printed('ما')}|${printed('م')}|${printed('ا')})?` +
-    `|${printed('أن رسول الله')}|${maqsura('عن النبي')})` +
+    `|[﵁﵂﵃﵄﵅]|${printed('أن رسول الله')}|${maqsura('عن النبي')})` +
     letters(':؛.', 40) +
     `(?:${printed('قال')}\\s*[:؛]|${printed('قالت')}\\s*[:؛]` +
     `|${printed('أن')}(?:${printed('ه')})?\\s+${printed('قال')}${WORD_END}|:)`,
@@ -223,8 +231,16 @@ export function stripApparatus(matn: string): string {
  * prints «قال: كنا مع النبي» and doubles its quotation brackets, so a shingle
  * carries a colon or «((» and then has to find the same mark, in the same
  * place, in a different editor's typesetting. It never does.
+ *
+ * Honorific signs are written out first (`expandHonorifics`): the dataset and
+ * a crawled book spell «صلى الله عليه وسلم», a book imported from turath.io
+ * prints ﷺ, and `letterFold` alone drops the sign, so every shingle that
+ * crossed one held words the dataset's text does not have in that order and
+ * missed (FOUND_ISSUES 186). Written out, a turath book's matn folds to what
+ * the crawled copy of the same page folds to; a crawled book has no sign and
+ * folds as before.
  */
-export const matnFold = letterFold;
+export const matnFold = (text: string): string => letterFold(expandHonorifics(text));
 
 /**
  * Overlapping word-runs drawn evenly across the matn.

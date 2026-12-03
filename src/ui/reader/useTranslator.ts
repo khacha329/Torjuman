@@ -16,7 +16,7 @@ import { findLocalHadith, fromSunnahDump } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
 import { shortQuoteIsPart } from '../../retrieval/hadithShortQuote';
 import { sunnahRecordAgrees, sunnahRefusedNote } from '../../retrieval/sunnah';
-import { hadithPassageKey, withHadithConfirmations } from '../../retrieval/hadithChoices';
+import { confirmationKeysToClear, hadithPassageKey, withConfirmationChange, withHadithConfirmations } from '../../retrieval/hadithChoices';
 import { excerptForChoice, excerptProviderFor } from '../../translation/hadithExcerpt';
 import { loadQuranEnglish, loadQuranIndex } from '../../quran/quranIndex';
 import { entityText } from '../../quran/entityService';
@@ -812,14 +812,18 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       // The confirmation, per passage (FOUND_ISSUES 137): kept by the block
       // that holds the quoted words and the words themselves, so every card
       // over them shows it, a retranslation included. Taken back, it goes.
-      // A quotation no one block holds keeps the pick on its card only.
+      // A quotation no one block holds keeps the pick on its card only. A
+      // confirmation saved before FOUND_ISSUES 186 sits under the passage's
+      // earlier key; it goes on any change, so it can neither outlive a take
+      // back nor shadow the new key (`confirmationKeysToClear`).
       const quoted = stored.segments[segment];
       const place = quoted ? hadithPassageKey(stored.bookId, blocksInRange(blocks, stored.startBlockId, stored.endBlockId), quoted.arabic) : null;
       const choice = pick === undefined ? undefined : quoted?.hadithChoices?.[pick];
       if (place) {
         try {
+          let row: HadithConfirmation | undefined;
           if (choice) {
-            const row: HadithConfirmation = {
+            row = {
               key: place.key,
               bookId: stored.bookId,
               blockId: place.blockId,
@@ -831,15 +835,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
               confirmedAt: Date.now(),
             };
             await storage.putHadithConfirmation(row);
-            setConfirmations((was) => new Map(was).set(row.key, row));
-          } else {
-            await storage.deleteHadithConfirmation(place.key);
-            setConfirmations((was) => {
-              const next = new Map(was);
-              next.delete(place.key);
-              return next;
-            });
           }
+          for (const key of confirmationKeysToClear(place, row !== undefined)) await storage.deleteHadithConfirmation(key);
+          const changed = row;
+          setConfirmations((was) => withConfirmationChange(was, place, changed));
         } catch {
           // The pick on the card is stored already; the passage's confirmation
           // is the extra, and a failed write leaves it as it was.

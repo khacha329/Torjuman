@@ -6862,6 +6862,46 @@ the isnād off a matn excerpt («عن أبي هريرة ﵁ قال:») probably 
 Inferred by reading, not run. Only turath books; a Shamela book has none.
 A fix adds the ligatures beside the words in both, as structure.ts does.
 
+**Fixed** (2026-12-03, step 0 of docs/plans/tester-bundle.md, the owner's
+answer to its Q24) on `claude/fix-186`. Measured, not only inferred: the
+app's own matn report (`matchBookAgainstCollection`) over turath's 9260
+against Riyāḍ's hadith-json file confirmed 1,295 of 1,659 numbered matn
+blocks before the fix (364 unmatched) where the crawled copy confirms 1,600
+of 1,654 (54 unmatched); 316 numbers were missed only by the turath copy.
+After it, the turath copy confirms 1,602 (57 unmatched); three numbers (6,
+613, 1252) are still missed only by it, and the crawled copy's numbers did
+not move (`npm run measure:turath-import`, which now prints this). What
+changed:
+
+- `ISNAD_CLOSER` reads ﵁ ﵂ ﵃ ﵄ ﵅ beside the spelled «رضي الله عنه…».
+- `HONORIFICS` (`retrieval/hadithText.ts`) is derived from every entry of
+  `HONORIFIC_LIGATURES`, not the six spelled forms of ﷺ ﵊ ﵄ ﵃ ﵂ ﵁ it
+  named, so «عز وجل», «عليه السلام», «تبارك وتعالى» and the rest are deleted
+  on both sides of the text search. Counted first over the owner's
+  hadith-json files: every collection holds some of the twelve added phrases
+  (an-Nasāʾī 454 of 5,768 entries), so `INDEX_VERSION` is 2 and each
+  tablet rebuilds its index once, on first use.
+- The book-side folds that compared a matn with the dataset's spelled text
+  write the signs out first (`expandHonorifics`) rather than drop them:
+  `matnFold` (so `matnShingles` and `agreement`), `shortQuoteHolds`,
+  `shortQuotePhrase` and the miss report's `words`. A crawled book has no
+  sign, so it folds as before. Writing out rather than deleting on both sides
+  departs from the plan's step 0 (which said each fold gets the derived list
+  or a reason): the dataset's text is left as it is, and a turath page folds
+  exactly as its crawled copy. A side effect: the commentary lookup
+  (`findSharh`, through `matnShingles`) now finds a turath matn's sharḥ
+  across a sign, which it missed before.
+- The owner's ḥadīth confirmations are keyed by the quotation's folded words
+  (`hadithPassageKey`), so the wider `HONORIFICS` changed the key of any
+  quotation holding one of the twelve added phrases (a ḥadīth qudsī's «إن
+  الله تبارك وتعالى»). A confirmation saved before is still found: the key
+  under the earlier six-phrase fold is tried after the new one
+  (`earlierKey`, `foldForMatchBefore186`); a new confirmation is saved under
+  the new key. Not covered: a confirmation saved before whose quotation,
+  from a turath book, also held a ﵁-type sign followed by «قال:», where the
+  new isnād closer now cuts the chain and so changes the words too. Turath
+  imports shipped in v0.6.34, two days before; by reading, such a row is rare.
+
 ## 187. A one-paragraph selection's text is not Block.text at a harakah edge or across a run of spaces (2026-12-03, measured)
 
 `readSelection` (`ui/reader/selection.ts:68-93` at 0a1ae43, before the fix) resolves both ends of a
@@ -7054,7 +7094,37 @@ text in check U's reader captures. Left: outside the order, and harmless
 beyond a misleading link.
 
 
-## 193. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
+## 193. Shamela's contents expander is now a `<button>`, so a crawled book gets only its top-level contents (2026-12-03, measured; found while rebuilding the catalog for the tester books)
+
+`parseBookPage` (`shamela/parseBook.ts:170-175`) finds a collapsed contents
+branch by its expander, `child.tagName === 'A' && classList.contains('exp_bu')`,
+and the importer then fetches each branch from `/ajax/titlechilds/<book>/<id>`
+(`ingest/importer.ts:105-114`). On 2026-12-03 shamela.ws writes the expander
+as `<button type="button" data-id="20" data-book-id="1110" class="exp_bu">`.
+The recorded fixtures (`fixtures/book-12145.html` and the others) have the old
+`<a href="javascript:;" … class="… exp_bu">`, so check V still passes. With
+the live page no branch is found, so no branch is fetched. Measured on 1110
+(Usd al-Ghāba): the landing page parses to 38 contents entries where the
+catalog records 8,148. The same for 8609 (42 against 249) and 10906 (26
+against 6,162). The branch endpoint itself still answers: `titlechilds/1110/20`
+returned its `<ul>` of entries. Whether 9260's contents are still all inline
+was not checked.
+
+Effect, by reading: every book crawled from Shamela from now on, Add book or
+a catalog batch, gets only its top-level contents. The contents panel and
+contents jumps are thinner, and a biography's name index, which is built from
+its contents entries, finds almost nothing. Books already imported are not
+affected, and neither is the fast import from turath, which builds the
+contents from turath's own file. `npm run catalog` fails its edition
+fingerprint on the four biographies for the same reason. This is why
+`CATALOG_ONLY` exists (`scripts/build-catalog.ts`). A fix accepts the
+expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
+`parseTocBranch`, and needs a recorded landing page in the new markup for V.
+`build-catalog.ts` counts only the landing page's contents, so its fingerprint
+would also have to expand branches as the importer does. Left: outside step
+1a of docs/plans/tester-bundle.md.
+
+## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
 
 CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
 take the tablet as 960×600 in landscape and 600×960 in portrait. The first
