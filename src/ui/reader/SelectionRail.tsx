@@ -368,7 +368,7 @@ function ReadIcon() {
 function SkipIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
-      <rect x="3.5" y="8" width="17" height="8" rx="1.5" fill="#d9a441" opacity="0.45" />
+      <rect x="3.5" y="8" width="17" height="8" rx="1.5" className="fill-skip" opacity="0.45" />
       <path d="M6 12h12" {...stroke} />
     </svg>
   );

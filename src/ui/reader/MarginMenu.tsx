@@ -76,7 +76,7 @@ export function MarginMenu({
           onClose();
         }}
       >
-        <span className="rounded-sm bg-[#d9a441]/40 px-1">Skip</span>
+        <span className="rounded-sm bg-skip/40 px-1">Skip</span>
       </button>
       <button
         className={item}

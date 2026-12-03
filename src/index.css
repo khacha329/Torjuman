@@ -89,8 +89,8 @@
      palette, as tokens named by what they mean, so the dark theme can give
      each its own value (docs/plans/dark-mode.md, D2). Each light value is
      exactly the colour it replaced, so light renders as it did. The reading
-     tints are custom properties in :root below, and shadows stay black in
-     both themes (D3). */
+     tints are custom properties in the :root block after this one, and
+     shadows stay black in both themes (D3). */
   /* Cards, sheets, popovers, inputs, sections and bars: Tailwind's white. */
   --color-surface: #fff;
   /* Text and lines on a solid accent or ink fill: white. */
@@ -147,6 +147,25 @@
   --color-neutral-edge-strong: oklch(70.4% 0.04 256.788);
   --color-neutral-ink: oklch(44.6% 0.043 257.281);
   --color-neutral-ink-strong: oklch(37.2% 0.044 257.287);
+  /* The skip mark (docs/plans/dark-mode.md, A10): its highlight, margin
+     band, Margin menu chip, note card and rail icon. Not a palette colour:
+     the amber chosen for skip marks (README, "Reading marks"). */
+  --color-skip: #d9a441;
+  /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
+  --color-skip-ink: #7a5a12;
+}
+
+/* The reading surface's tints, mixed from the tokens above (D2). Named here,
+   once, so the dark theme can set a tint's strength apart from its colour:
+   a 9% tint on a dark page reads weaker than on parchment. Declared on
+   :root, where data-theme sits, so each mixes the theme's own colour. */
+:root {
+  --tint-verse: color-mix(in srgb, var(--color-verse) 9%, transparent);
+  --tint-verse-hover: color-mix(in srgb, var(--color-verse) 16%, transparent);
+  --tint-hadith: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  --tint-hadith-hover: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  --tint-skip: color-mix(in srgb, var(--color-skip) 22%, transparent);
+  --selection: color-mix(in srgb, var(--color-accent) 24%, transparent);
 }
 
 html,
@@ -191,7 +210,7 @@ body {
    implementation would handle RTL worse — and on Android the selection is never
    cleared, so its own highlight is what the user sees. */
 .reader-surface ::selection {
-  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  background: var(--selection);
 }
 
 /* Selectability is opt-in, not opt-out.
@@ -388,7 +407,7 @@ pre {
    inside a skipped paragraph, and Arabic with harakāt is unforgiving of low
    contrast. The margin band carries the real signal, so this can stay faint. */
 .mark-skip {
-  background-color: color-mix(in srgb, #d9a441 22%, transparent);
+  background-color: var(--tint-skip);
   border-radius: 2px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -408,17 +427,17 @@ pre {
 }
 
 .entity-quran {
-  background-color: color-mix(in srgb, var(--color-verse) 9%, transparent);
+  background-color: var(--tint-verse);
 }
 .entity-quran:hover {
-  background-color: color-mix(in srgb, var(--color-verse) 16%, transparent);
+  background-color: var(--tint-verse-hover);
 }
 
 .entity-hadith {
-  background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  background-color: var(--tint-hadith);
 }
 .entity-hadith:hover {
-  background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  background-color: var(--tint-hadith-hover);
 }
 
 /* Narrators sit INSIDE a tinted ḥadīth, so a third background colour would

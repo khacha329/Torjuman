@@ -256,7 +256,7 @@ function MarginTarget({
           text highlight itself stay faint enough to read through. */}
       {skip && (
         <span
-          className="pointer-events-none absolute top-1 bottom-1 right-2 w-1 rounded-full bg-[#d9a441]"
+          className="pointer-events-none absolute top-1 bottom-1 right-2 w-1 rounded-full bg-skip"
           aria-hidden
         />
       )}

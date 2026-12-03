@@ -37,5 +37,8 @@
   "border-slate-300": "border-neutral-edge-mid",
   "border-slate-400": "border-neutral-edge-strong",
   "text-slate-600": "text-neutral-ink",
-  "text-slate-700": "text-neutral-ink-strong"
+  "text-slate-700": "text-neutral-ink-strong",
+  "bg-[#d9a441]": "bg-skip",
+  "border-[#d9a441]": "border-skip",
+  "text-[#7a5a12]": "text-skip-ink"
 }

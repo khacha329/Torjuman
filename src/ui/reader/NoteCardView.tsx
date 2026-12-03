@@ -28,7 +28,7 @@ export function NoteCardView({
   const readOnly = useReadOnly();
   const tone =
     card.markKind === 'skip'
-      ? 'border-[#d9a441]/50 bg-[#d9a441]/[0.06]'
+      ? 'border-skip/50 bg-skip/[0.06]'
       : 'border-accent/40 bg-accent/[0.04]';
 
   const frame = `ltr-isolate rounded-lg border transition ${
@@ -39,7 +39,7 @@ export function NoteCardView({
     <span
       className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
         card.markKind === 'skip'
-          ? 'bg-[#d9a441]/25 text-[#7a5a12]'
+          ? 'bg-skip/25 text-skip-ink'
           : 'bg-accent/15 text-accent'
       }`}
     >
