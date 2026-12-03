@@ -219,7 +219,8 @@ What changes with a dump file:
   but no longer show a carried confirmation until retranslated. A part's
   «Show the full ḥadīth» on such a card loses the whole ḥadīth's Arabic,
   because its stored English is hadith-json's wording, not the dump's; no
-  other ḥadīth's Arabic is shown in its place. Retranslating restores it.
+  other ḥadīth's Arabic is shown in its place. Retranslating normally
+  restores it, where the part is again found as a part of that ḥadīth.
 - **Settings shows each collection's source and age.** The age is counted
   from the day the file was converted. sunnah.com's terms ask that an offline
   copy be refreshed at least monthly, so past 30 days Settings says how:
