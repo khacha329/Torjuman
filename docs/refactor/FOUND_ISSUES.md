@@ -7122,6 +7122,10 @@ A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,
 text. Measured by check C (pair 47). The owner's Q8: full `text-verse` in
 step 4b (7.39 light, 8.80 dark). Allowed in C until then.
 
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the verse
+reference is full `text-verse`, in annotations.ts; check C measures 7.39
+light and 8.80 dark and allows it no longer.
+
 ## 198. The card-marker count is 2.75:1 (2026-12-03, measured)
 
 When several cards start in one block, the margin marker shows their count
