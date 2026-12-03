@@ -38,6 +38,14 @@ export interface HadithRecord {
   gradings?: HadithAttribution[];
   /** The narrator read out of the book, which the gradings were matched on. */
   narrator?: string | null;
+  /**
+   * `sourceId` 'hadith-json' from a file converted from sunnah.com's dump,
+   * with the grade the dump gives it, if any (plan step 4). Only on a record
+   * built for the sheet (`withLocalEnglish`), which is never cached. Not
+   * `grade`, which may be dorar's.
+   */
+  fromDump?: true;
+  sunnahGrade?: string;
 }
 
 export type HadithSourceId = 'sunnah' | 'dorar' | 'hadith-json';

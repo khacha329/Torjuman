@@ -44,6 +44,26 @@ export interface QulResource {
   seed?: { slug: string; version: number };
   /** `hadith-json` only: the collection slug its rows are keyed under. */
   collection?: string;
+  /**
+   * `hadith-json` only. 'sunnah' for a file converted from sunnah.com's own
+   * dump (scripts/sunnah-dump-convert.mjs): its entries carry the number as
+   * sunnah.com cites it, and the resource has a `num:<slug>` row mapping
+   * cited numbers to positions (`HadithNumbers`). Absent for a hadith-json
+   * file, whose numbers are positions only. docs/plans/sunnah-dump-import.md.
+   */
+  numbering?: 'sunnah';
+  /** `numbering: 'sunnah'` only: the dump's newest `last_updated` for this collection, as the file states it. */
+  sourceUpdatedAt?: string;
+  /**
+   * `numbering: 'sunnah'` only: when the converter wrote the file
+   * (`metadata.convertedAt`, ISO), absent where the file does not state it.
+   * The copy's age, which sunnah.com's monthly refresh is counted from, is
+   * counted from this (plan step 6): `sourceUpdatedAt` is sunnah.com's last
+   * edit, years old for some collections on the day of download.
+   */
+  sourceConvertedAt?: string;
+  /** `numbering: 'sunnah'` only: how the converter wrote the honorific (owner's answer to Q7: 'normalize'). */
+  honorifics?: 'normalize' | 'keep';
 }
 
 /**
@@ -76,7 +96,8 @@ export type QulEntryValue =
   | TopicsForAyah
   | SurahInfo
   | HadithJsonEntry
-  | HadithIndexPart;
+  | HadithIndexPart
+  | HadithNumbers;
 
 /**
  * A passage of commentary, with every āyah it covers.
@@ -157,6 +178,43 @@ export interface HadithJsonEntry {
   narrator: string;
   text: string;
   arabic: string;
+  /**
+   * The rest only in a file converted from sunnah.com's dump
+   * (`QulResource.numbering` 'sunnah'). The number as sunnah.com cites it:
+   * "6116", "8 a", "5208, 5209", "Introduction 92". Absent where the dump has
+   * none (two rows of Nasāʾī, owner's answer to Q11).
+   */
+  sunnahNumber?: string;
+  /** sunnah.com's arabicURN: stable from one dump to the next, unique in the collection. */
+  urn?: number;
+  /** sunnah.com's English grade as given ("Sahih", "Darussalam: Hasan"); shown attributed (step 4). */
+  grade?: string;
+  /**
+   * Character offsets in `arabic` of what the dump marks as the matn, one
+   * pair per marked stretch. Stored, not yet used (owner's answer to Q9).
+   */
+  matnSpan?: [number, number][];
+}
+
+/**
+ * One row per sunnah-numbered collection, key `num:<slug>`, beside its
+ * ḥadīth under the same resource: each cited number to the positions that
+ * carry it. «8» → the positions of «8 a» … «8 e»; «5208» and «5209» → the
+ * one row «5208, 5209»; Muslim's «Introduction 92» under «introduction:92»
+ * (`citedNumberKeys`). Built at import from the positions the reader gave
+ * the entries, never read from the file.
+ *
+ * Derived data, like the text index: every numbered entry carries its
+ * `sunnahNumber`, so a reader that finds the row missing or of another
+ * version `v` rebuilds it in memory, and never fails (`hadithNumberingOf`,
+ * plan step 3). It is kept out of the resource's `entryCount`, which
+ * readers use to build the keys `slug:1` … `slug:N`.
+ */
+export interface HadithNumbers {
+  t: 'hadith-numbers';
+  v: number;
+  collection: string;
+  map: Record<string, number[]>;
 }
 
 /**

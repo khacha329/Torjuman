@@ -293,7 +293,7 @@ export async function excerptFor(
       first: answer.first,
       last: answer.last,
       units: cut.units.length,
-      key: excerptKey(input.collection, input.entry.number, input.quotation),
+      key: excerptKey(input.collection, input.entry.number, input.quotation, input.entry.urn),
       model: provider.model,
     },
     outcome: 'shown',
@@ -326,7 +326,7 @@ export async function withHadithExcerpts(
       if (segment.type !== 'hadith' || segment.partOf === undefined || !whole || whole.source !== 'hadith-json') return segment;
       const found = verifiedEntryOf(segment);
       if (!found || composeEnglish(found.entry) !== whole.english) return segment;
-      const key = excerptKey(found.collection, found.entry.number, segment.arabic);
+      const key = excerptKey(found.collection, found.entry.number, segment.arabic, found.entry.urn);
       const reused = kept.get(key);
       if (reused && whole.english.includes(reused.english)) {
         outcomes.push('kept');

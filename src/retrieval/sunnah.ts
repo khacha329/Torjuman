@@ -215,9 +215,22 @@ export const SUNNAH_REFRESH_DAYS = 30;
 
 const REFRESH_MS = SUNNAH_REFRESH_DAYS * 24 * 60 * 60 * 1000;
 
-/** Whether a cached record's sunnah.com English is older than the refresh period. */
-export function sunnahRecordIsStale(record: Pick<HadithRecord, 'fetchedAt'>, now: number = Date.now()): boolean {
-  return now - record.fetchedAt > REFRESH_MS;
+/**
+ * Before v0.6.32 (deployed 2026-12-02) the tap sheet's dorar merge set a
+ * record's `fetchedAt` to the time of the merge, so a record holding both
+ * sunnah.com's English and dorar's gradings from before then may be older
+ * than it says, by up to a month (FOUND_ISSUES 151). Such a record is
+ * refreshed once, on its next use; the refresh stamps it truly.
+ */
+const MERGE_RESET_BEFORE = Date.UTC(2026, 11, 3);
+
+/** Whether a cached record's sunnah.com English is older than the refresh period, or may be. */
+export function sunnahRecordIsStale(
+  record: Pick<HadithRecord, 'fetchedAt'> & Partial<Pick<HadithRecord, 'english' | 'gradings'>>,
+  now: number = Date.now(),
+): boolean {
+  if (now - record.fetchedAt > REFRESH_MS) return true;
+  return Boolean(record.english) && record.gradings !== undefined && record.fetchedAt < MERGE_RESET_BEFORE;
 }
 
 export interface FetchHadithOptions {
