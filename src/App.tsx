@@ -59,8 +59,10 @@ function Routes() {
   // first, and the file brings both setup flags with it — asking for a key and
   // a catalog choice beforehand would be setting up a tablet about to be
   // replaced. A starter pack opens on the same screen, ahead of the gates for
-  // the same reason, but brings no flags: its Continue setup goes to the
-  // Library, and the two gates below then run as on any fresh install.
+  // another reason: onboarding's "Have a starter pack? Open it" link has to
+  // reach it before the gates are passed. It brings no flags and replaces
+  // nothing, so its Continue goes to the Library, and the two gates below then
+  // run as on any fresh install.
   if (route.name === 'receive') {
     return <ReceiveTransferScreen shared={route.shared} />;
   }

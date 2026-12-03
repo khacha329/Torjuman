@@ -163,15 +163,16 @@
 //     which runs with Experimental features on — the section with the one
 //     bundled resource (matching-ayah, no permission needed);
 //   - settings--starter-pack--collections: a fresh context seeded with the
-//     ḥadīth dumps (hadithJson) — a collection whose permission is not
-//     confirmed, offered unticked, beside the bundled resource;
+//     ḥadīth dumps (hadithJson) — three collections, two whose
+//     permission is not confirmed, offered unticked, and one for personal
+//     use only, disabled — beside the bundled resource;
 //   - receive-pack-confirm: a fresh context with seedCards, a synthetic pack
 //     (starterPack() below: one QUL resource to add, matching-ayah kept, a
 //     glossary entry updated and one added, a profile replaced by name and
 //     one added) chosen on #/receive — the confirm screen, with the stale-cards
 //     sentence because the tablet has cards;
 //   - receive-pack-imported: then "Add to this tablet" — the outcome and
-//     Continue setup.
+//     Continue.
 // Text below the fold is scrolled to the middle of the screen before it is
 // tapped or pressed (`centre`), and the page is waited on until the target's
 // own rectangle is still, not only scrollY: Playwright's own scroll-into-view

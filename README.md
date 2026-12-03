@@ -918,8 +918,8 @@ install, then adds books from the catalog.
   tablet file. The friend taps "Have a starter pack? Open it" on the
   onboarding screen, or shares the file to the app, or enters the code. The
   receive screen tells a pack from a tablet file by its first line and from a
-  work backup by its bytes. After the import, **Continue setup** goes to the
-  Library, where the key and catalog steps run as on any fresh install: a
+  work backup by its bytes. After the import, **Continue** goes to the
+  Library; on a fresh install the key and catalog steps then run as usual: a
   pack brings no setup flags. Only the Settings section and the receive
   screen load the pack module, on demand.
 - **Never committed.** `.gitignore` has `*.hashiya-pack.gz`.

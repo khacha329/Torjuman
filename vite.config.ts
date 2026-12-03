@@ -240,7 +240,7 @@ export default defineConfig({
               {
                 name: 'transfer',
                 // JSON for the work backup, which since lane C can be shared
-                // here too; the receive screen tells the two apart.
+                // here too, and for a starter pack; the receive screen tells the three apart.
                 accept: [
                   'application/gzip',
                   'application/x-gzip',

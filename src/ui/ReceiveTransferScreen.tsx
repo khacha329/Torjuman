@@ -40,8 +40,8 @@ import { formatBytes, percentOf } from '../lib/format';
 // the pack's own two passes (library/starterPack.ts), shown with what it adds
 // and what it keeps, and on a yes merged: nothing here is emptied. The pack
 // module is imported only when a file arrives, so the main bundle does not
-// carry it. After it, Continue setup goes to the Library, where the key and
-// catalog gates run as on any fresh install: a pack brings no setup flags.
+// carry it. After it, Continue goes to the Library, where the key and
+// catalog gates run if this is a fresh install: a pack brings no setup flags.
 
 /** The stores worth naming in the summary, in the order a reader thinks of them. */
 const LABELS: [store: string, one: string, many: string][] = [
@@ -217,7 +217,8 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         step: 'failed',
         message:
           `The starter pack stopped part way: ${error instanceof Error ? error.message : String(error)} ` +
-          'Nothing on this tablet was removed. Opening the same pack again is safe: it starts each resource afresh.',
+          'Nothing on this tablet was removed. Opening the same pack again is safe: a resource already added is kept, ' +
+          'one left unfinished starts again, and the glossary terms already merged stay as they are.',
       });
       return;
     }
@@ -249,7 +250,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
   return (
     <div dir="ltr" className="ltr-isolate flex h-full flex-col">
       <TopBar title="Receive from another tablet">
-        {/* Nothing to cancel once a pack is in: Continue setup is the way on. */}
+        {/* Nothing to cancel once a pack is in: Continue is the way on. */}
         {state.step !== 'restoring' && state.step !== 'importing-pack' && state.step !== 'imported-pack' && (
           <Button variant="ghost" onClick={() => void cancel()}>
             Cancel
@@ -417,10 +418,16 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
               {state.note}
             </p>
             <p className="mb-4 text-sm text-muted">
-              Setup goes on from here: your own API key, then books from the catalog.
+              {/* Worded to hold either way: a new tablet opens the pack from
+                  onboarding and still has its setup ahead, while one already
+                  set up reaches this screen through Settings → Data → Receive
+                  on this tablet and has none. The button goes to the Library
+                  in both cases, and the App's gates decide what comes next. */}
+              On a new tablet, setup goes on from here: your own API key, then books from the catalog. On one
+              already set up, this goes back to the library.
             </p>
             <Button variant="primary" onClick={() => navigate({ name: 'library' })}>
-              Continue setup
+              Continue
             </Button>
           </section>
         )}
