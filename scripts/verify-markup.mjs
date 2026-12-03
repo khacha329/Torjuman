@@ -305,6 +305,12 @@ function build(name, proxyUrl) {
     process.stderr.write(result.stderr ?? '');
     throw new Error(`vite build (${name}) exited ${result.status}`);
   }
+  // As every client build is: no dev-only code in it (scripts/check-dev-only.mjs).
+  const devOnly = spawnSync(process.execPath, [join(ROOT, 'scripts/check-dev-only.mjs'), outDir], { cwd: ROOT, encoding: 'utf8' });
+  if (devOnly.status !== 0) {
+    process.stderr.write(devOnly.stderr ?? '');
+    throw new Error(`build ${name}: dev-only code reached it`);
+  }
   console.log(`  built ${name} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   return outDir;
 }
