@@ -99,11 +99,11 @@ export function TocDrawer({
   return (
     <div className="fixed inset-0 z-40 flex" role="dialog" aria-label="Table of contents">
       <button
-        className="flex-1 bg-black/20"
+        className="flex-1 bg-scrim/20"
         onClick={onClose}
         aria-label="Close table of contents"
       />
-      <aside className="no-select flex h-full w-[min(26rem,85vw)] flex-col border-l border-rule bg-white shadow-xl">
+      <aside className="no-select flex h-full w-[min(26rem,85vw)] flex-col border-l border-rule bg-surface shadow-xl">
         <div className="flex shrink-0 items-center justify-between border-b border-rule px-4 py-3">
           <h2 className="text-sm font-semibold">فهرس الموضوعات — Contents</h2>
           <button onClick={onClose} className="rounded px-2 py-1 text-sm text-muted hover:bg-rule">

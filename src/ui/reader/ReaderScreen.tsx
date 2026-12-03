@@ -1050,7 +1050,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         <div ref={bottomBarRef} className="sticky bottom-0 z-30 flex flex-col">
           <button
             onClick={() => setSheetOpen((open) => !open)}
-            className="shrink-0 border-t border-rule bg-white py-2 text-sm text-muted"
+            className="shrink-0 border-t border-rule bg-surface py-2 text-sm text-muted"
           >
             {sheetOpen ? '▼ Hide cards' : `▲ Cards (${allCards.length})`}
           </button>
@@ -1123,7 +1123,7 @@ function NoKeyBanner() {
       </span>
       <a
         href={hrefFor({ name: 'settings', tab: 'translation' })}
-        className="rounded border border-emerald-300 bg-white px-2 py-0.5 font-medium hover:bg-emerald-100"
+        className="rounded border border-emerald-300 bg-surface px-2 py-0.5 font-medium hover:bg-emerald-100"
       >
         Add a key
       </a>

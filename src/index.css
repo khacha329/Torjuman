@@ -85,6 +85,16 @@
      verse teal and the accent brown at a glance and under a reading lamp. */
   --color-name: #4d3a75;
   --color-matn: #f4efe3;
+  /* Every colour on screen is one of these tokens, named by what it means,
+     so the dark theme can give each its own value (docs/plans/dark-mode.md,
+     D2). The light value of each is exactly the Tailwind palette colour it
+     replaced, so light renders as it did. */
+  /* Cards, sheets, popovers, inputs, sections and bars: Tailwind's white. */
+  --color-surface: #fff;
+  /* Text and lines on a solid accent or ink fill: white. */
+  --color-on-solid: #fff;
+  /* The dimming behind a drawer or a sheet: black, used at 10–20%. */
+  --color-scrim: #000;
 }
 
 html,

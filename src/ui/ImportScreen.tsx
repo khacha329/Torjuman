@@ -145,7 +145,7 @@ export function ImportScreen() {
       <div className="flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-2xl">
           {(stage.name === 'input' || stage.name === 'loading') && (
-            <div className="rounded-lg border border-rule bg-white p-6">
+            <div className="rounded-lg border border-rule bg-surface p-6">
               <Field
                 label="Shamela URL or book ID"
                 hint="For example 9260, or https://shamela.ws/book/9260"
@@ -249,7 +249,7 @@ function PreviewCard({
   const minutes = Math.max(1, Math.round(preview.totalPages / SHAMELA_PACE.maxPerSecond / 60));
 
   return (
-    <div className="rounded-lg border border-rule bg-white p-6">
+    <div className="rounded-lg border border-rule bg-surface p-6">
       <h2 className="arabic mb-1 text-2xl font-semibold" dir="rtl">
         {preview.title}
       </h2>
@@ -442,7 +442,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   // totalPages is 0 only in the moment before a crawl's first reads land.
   if (!progress || progress.bookId !== bookId || (progress.totalPages === 0 && progress.status === 'running')) {
     return (
-      <div className="rounded-lg border border-rule bg-white p-6 text-sm text-muted">
+      <div className="rounded-lg border border-rule bg-surface p-6 text-sm text-muted">
         Starting import…
       </div>
     );
@@ -452,7 +452,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   const done = progress.status === 'complete';
 
   return (
-    <div className="rounded-lg border border-rule bg-white p-6">
+    <div className="rounded-lg border border-rule bg-surface p-6">
       <h2 className="mb-1 text-lg font-semibold">
         {done ? 'Import complete' : progress.source === 'turath' ? 'Importing from turath.io' : 'Importing'}
       </h2>

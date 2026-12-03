@@ -241,7 +241,7 @@ export function QulResources() {
           {pending.sample && (
             <p
               dir="auto"
-              className="arabic mt-3 rounded border border-rule bg-white p-2 text-[13px] leading-relaxed"
+              className="arabic mt-3 rounded border border-rule bg-surface p-2 text-[13px] leading-relaxed"
             >
               {pending.sample}
             </p>

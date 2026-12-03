@@ -61,7 +61,7 @@ export function LibraryBookMenu({
         aria-label={`Arrange ${book.title}`}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className="max-h-full w-full max-w-sm overflow-auto rounded-lg border border-rule bg-white p-4 shadow-lg outline-none"
+        className="max-h-full w-full max-w-sm overflow-auto rounded-lg border border-rule bg-surface p-4 shadow-lg outline-none"
       >
         <p className="arabic mb-3 text-right text-lg leading-snug font-semibold" dir="rtl">
           {book.title}
@@ -102,7 +102,7 @@ export function LibraryBookMenu({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-rule bg-white px-3 py-1.5 text-sm hover:bg-parchment"
+            className="rounded-md border border-rule bg-surface px-3 py-1.5 text-sm hover:bg-parchment"
           >
             Close
           </button>

@@ -156,7 +156,7 @@ export function ShareScreen({ id, keyText }: { id: string; keyText: string }) {
 function ShareError({ message, detail }: { message: string; detail: string | null }) {
   return (
     <div dir="ltr" className="ltr-isolate flex h-full items-center justify-center p-8">
-      <div className="max-w-md rounded-lg border border-rule bg-white p-6">
+      <div className="max-w-md rounded-lg border border-rule bg-surface p-6">
         <p className="mb-2 text-base font-semibold">{message}</p>
         {detail && <p className="mb-3 text-sm text-muted">{detail}</p>}
         <p className="mb-4 text-sm text-muted">

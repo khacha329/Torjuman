@@ -61,7 +61,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
 
   if (!fold) {
     return (
-      <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-white p-5">
+      <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-surface p-5">
         {children}
       </section>
     );
@@ -78,7 +78,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
   };
 
   return (
-    <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-white p-5">
+    <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-surface p-5">
       <div className="flex items-start gap-3">
         {/* Folded, the heading's own bottom margin (a heading row that sets
             one) would leave a gap under it with nothing below. */}

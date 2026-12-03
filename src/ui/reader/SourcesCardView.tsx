@@ -59,7 +59,7 @@ export function SourcesCardView({
 
   if (card.collapsed) {
     return (
-      <article dir="ltr" className={`${frame} bg-white px-3 py-2`}>
+      <article dir="ltr" className={`${frame} bg-surface px-3 py-2`}>
         <div className="flex items-center gap-2">
           <button onClick={onToggleCollapse} className="shrink-0 rounded px-1 text-xs text-muted hover:bg-rule" aria-label="Expand sources">
             ▸
@@ -80,7 +80,7 @@ export function SourcesCardView({
   const explaining = (card.explanations ?? []).some((explanation) => explanation.status === 'loading');
 
   return (
-    <article dir="ltr" onClick={onFocus} className={`${frame} bg-white p-3`}>
+    <article dir="ltr" onClick={onFocus} className={`${frame} bg-surface p-3`}>
       <div className="mb-2 flex items-center gap-2">
         <button onClick={stop(onToggleCollapse)} className="shrink-0 rounded px-1 text-xs text-muted hover:bg-rule" aria-label="Collapse sources">
           ▾
@@ -248,7 +248,7 @@ function QueryBox({
         <button
           onClick={stop(controls.onSearch)}
           disabled={stage !== undefined}
-          className="rounded-md bg-accent px-2.5 py-1 text-[12px] font-medium text-white hover:bg-accent/90 disabled:opacity-50"
+          className="rounded-md bg-accent px-2.5 py-1 text-[12px] font-medium text-on-solid hover:bg-accent/90 disabled:opacity-50"
         >
           Search
         </button>

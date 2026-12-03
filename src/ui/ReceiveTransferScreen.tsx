@@ -199,7 +199,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
 
       <main className="mx-auto w-full max-w-lg flex-1 overflow-auto p-6">
         {state.step === 'choose' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-4 text-sm text-muted">
               On the other tablet, open <strong>Settings → Data → Move to another tablet</strong>,
               create the transfer file and send it here — with Quick Share, a cable or
@@ -254,7 +254,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {(state.step === 'fetching' || state.step === 'checking' || state.step === 'restoring') && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-2 text-sm">
               {state.step === 'fetching'
                 ? 'Fetching the transfer from your proxy. Nothing on this tablet is changed yet.'
@@ -270,7 +270,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'confirm' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <h2 className="mb-1 font-medium">The file is complete</h2>
             <p className="mb-3 text-xs text-muted">
               Made {new Date(state.summary.exportedAt).toLocaleString()}
@@ -308,7 +308,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'confirm-work' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <h2 className="mb-1 font-medium">A work backup</h2>
             <p className="mb-3 text-xs text-muted">
               Made {new Date(state.bundle.exportedAt).toLocaleString()}
@@ -332,7 +332,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'restored-work' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-4 text-sm">{state.message}</p>
             <Button variant="primary" onClick={() => navigate({ name: 'library' })}>
               Back to the library
@@ -341,7 +341,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'failed' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-4 text-sm text-red-700">{state.message}</p>
             <Button onClick={() => setState({ step: 'choose' })}>Choose a file</Button>
           </section>

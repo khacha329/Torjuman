@@ -53,7 +53,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
           select. Translation runs on your own API key — the app never ships with one.
         </p>
 
-        <div className="rounded-lg border border-rule bg-white p-5">
+        <div className="rounded-lg border border-rule bg-surface p-5">
           {providerId === 'gemini' ? (
             <>
               <div className="mb-1 flex items-center gap-2">
@@ -71,7 +71,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 href={provider.keyHelpUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90"
+                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-on-solid hover:opacity-90"
               >
                 Get a free key from Google AI Studio →
               </a>
@@ -92,7 +92,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 href={provider.keyHelpUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90"
+                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-on-solid hover:opacity-90"
               >
                 Create a key in the Anthropic console →
               </a>

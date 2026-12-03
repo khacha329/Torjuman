@@ -54,7 +54,7 @@ export function ExplanationCardView({
 
   if (card.collapsed) {
     return (
-      <article dir="ltr" className={`${frame} bg-white px-3 py-2`}>
+      <article dir="ltr" className={`${frame} bg-surface px-3 py-2`}>
         <div className="flex items-center gap-2">
           <button
             onClick={onToggleCollapse}
@@ -75,7 +75,7 @@ export function ExplanationCardView({
   const passages = card.passages ?? [];
 
   return (
-    <article dir="ltr" onClick={onFocus} className={`${frame} bg-white p-3`}>
+    <article dir="ltr" onClick={onFocus} className={`${frame} bg-surface p-3`}>
       <div className="mb-2 flex items-center gap-2">
         <button
           onClick={(event) => {

@@ -272,7 +272,7 @@ export function ShareChapter({
                     <select
                       value={endNodeId ?? ''}
                       onChange={(event) => setEndNodeId(event.target.value || null)}
-                      className="w-full rounded-md border border-rule bg-white px-2 py-1.5 text-sm"
+                      className="w-full rounded-md border border-rule bg-surface px-2 py-1.5 text-sm"
                     >
                       <option value="">Just this chapter</option>
                       {endChoices.map((node) => (

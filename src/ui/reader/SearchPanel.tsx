@@ -67,7 +67,7 @@ export function SearchPanel({
 
   return (
     // LTR chrome holding RTL snippets; each snippet declares its own direction.
-    <div dir="ltr" className="ltr-isolate flex h-full flex-col border-l border-rule bg-white">
+    <div dir="ltr" className="ltr-isolate flex h-full flex-col border-l border-rule bg-surface">
       <div className="flex shrink-0 items-center gap-2 border-b border-rule p-3">
         <input
           className={inputClass}

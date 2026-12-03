@@ -324,7 +324,7 @@ export function HadithJsonResources() {
               <li key={detail}>{detail}</li>
             ))}
           </ul>
-          <p dir="ltr" className="mt-3 rounded border border-rule bg-white p-2 text-[13px] leading-relaxed">
+          <p dir="ltr" className="mt-3 rounded border border-rule bg-surface p-2 text-[13px] leading-relaxed">
             {pending.sample}
           </p>
           {confirmed > 0 && (
@@ -393,7 +393,7 @@ export function HadithJsonResources() {
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              className="rounded-md border border-rule bg-white px-2 py-1.5 text-sm"
+              className="rounded-md border border-rule bg-surface px-2 py-1.5 text-sm"
               value={chosen?.book.id ?? ''}
               onChange={(event) => {
                 setReportBookId(event.target.value);

@@ -66,7 +66,7 @@ export function MarginMenu({
       ref={ref}
       dir="ltr"
       role="menu"
-      className="ltr-isolate fixed z-50 w-40 rounded-lg border border-rule bg-white p-1 shadow-xl"
+      className="ltr-isolate fixed z-50 w-40 rounded-lg border border-rule bg-surface p-1 shadow-xl"
       style={{ left, top }}
     >
       <button

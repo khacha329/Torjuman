@@ -1,0 +1,7 @@
+{
+  "bg-white": "bg-surface",
+  "text-white": "text-on-solid",
+  "border-white": "border-on-solid",
+  "border-t-white": "border-t-on-solid",
+  "bg-black": "bg-scrim"
+}
