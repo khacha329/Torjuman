@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)) · Open found issues: **34** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)), sunnah.com's dump ([#55](https://github.com/khacha329/Torjuman/pull/55)) · Open found issues: **32** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -16,8 +16,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Open found issues | Maintenance | — | 34 open; notable 149–152, 162, 165, 168–177, 178–186 (168–177 from fix batch 3's reviews, 178–186 from the faster import's) |
+| Open found issues | Maintenance | — | 32 open; notable 151, 152, 162, 165, 168–177, 178–186 (168–177 from fix batch 3's reviews, 178–186 from the faster import's) |
 
 ## Merged, next release
 
@@ -30,6 +29,8 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found; 168–177 found) | Verse detection, Ḥadīth | [#50](https://github.com/khacha329/Torjuman/pull/50) | Tag v0.6.34; Re-detect each book in Settings to get the new verse detection; no DB change |
 | Faster Shamela import: download and parse overlapped, batched writes, rate limiter (3 in flight, 4 pages/s, back-off), speed and time left; 142, 143 fixed | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | 11244: 207 s → 38 s on the PC; `npm run proxy:deploy` before the tag (Retry-After on `/shamela`); tablet check |
 | Screen wake lock during an import | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | Tablet check in Chrome and DuckDuckGo |
+| sunnah.com's own data dump as the local ḥadīth dataset: converter on the PC, import, sunnah.com's numbers on cards, confirmations carried across a re-import, each import's source and age in Settings | Ḥadīth | [#55](https://github.com/khacha329/Torjuman/pull/55) | Tag v0.6.34 after the tablet check M; no DB change (still 14); convert the dump on the PC (`scripts/sunnah-dump-convert.mjs`) and import the eight files, a work backup first |
+| FOUND_ISSUES 149–151: 149 fixed for the dump's collections (card and sheet), 150 moot with the dump, 151's visitor refetch and reset dates fixed | Ḥadīth | [#55](https://github.com/khacha329/Torjuman/pull/55) | Tag v0.6.34; 151's copies in cards wait on the owner |
 | Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | 9260 in 4.9 s on the PC; tablet check; no DB change (still 14); both tablets on this version before moving a turath book; 178–186 found |
 
 ## Waiting on the owner
@@ -44,7 +45,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Footnotes on import | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 11 | The turath import keeps them as `footnote` blocks ([#48](https://github.com/khacha329/Torjuman/pull/48)); the crawl keeps them as ordinary paragraphs (measured on 11244). Mark the crawl's too? |
 | Shamela 4 desktop as an import source | `local-data/results/shamela-desktop.md` (owner's PC, not in the repo) | Where is the install? A Java runtime for a one-off export script? A third `source`? |
 | Shamela's official API | Email to mail@shamela.ws (not sent) | Send it |
-| sunnah.com dump session | `claude/sunnah-dump-import`, local only | Resume or push it |
+| sunnah.com dump import | [DECISIONS](refactor/DECISIONS.md): "sunnah.com dump import, 2026-12-03" ([#55](https://github.com/khacha329/Torjuman/pull/55)) | The age counted from the conversion (departs from the plan's Design 7)? 151: ask sunnah.com about the English in cards? The dump's collections no longer asked of the API (later edits, full Arabic) — object? Tablet check M; U's PNG lines in the container |
 | 130's trade; parked-card tap; 81 queue | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 2" | Six four-word runs lost for 130? Tap on the parked Gemini card? Queue imports instead of waiting? |
 | Fix batch 3 | [DECISIONS](refactor/DECISIONS.md): "Fix batch 3 (scripture and detection)" | 152: report shamela.ws's empty pages, or fill from turath? 140: the four-word floor on the core (b)? 145: short words join? 116: measure every route the same way? 128: the whole ḥadīth's Arabic from the collection? (140's two cases accepted, 2026-12-02) |
 | Older ḥadīth decisions | [DECISIONS](refactor/DECISIONS.md): "Answered for the reproduction harness" (2026-11-28/29), "Decided for 125", "Decided for 138"; [FOUND_ISSUES 127](refactor/FOUND_ISSUES.md) | 116's part matn; 118's flags; 123's 0.70 line; 138's label wording; "three middle words" (verse fragments) |
@@ -63,7 +64,7 @@ library sources", "Explain with turath") were settled by
 | Free Sources card + paid Explain (one Claude request, labelled unverified) | Sources & Explain | v0.6.33 ([#43](https://github.com/khacha329/Torjuman/pull/43)) | 158, 159 fixed in fix batch 4 |
 | Explain from library sources: your books → turath → Shamela | Sources & Explain | v0.6.32 ([#38](https://github.com/khacha329/Torjuman/pull/38), [#40](https://github.com/khacha329/Torjuman/pull/40)) | Replaced web search |
 | Proxy deployed from code, with a staging copy; turath and Shamela MCP routes | Sources & Explain | v0.6.32 ([#41](https://github.com/khacha329/Torjuman/pull/41)) | 153 (check.ps1) fixed in fix batch 4 |
-| sunnah.com key: answers checked against the text, rate caps, monthly refresh | Ḥadīth | v0.6.32 ([#39](https://github.com/khacha329/Torjuman/pull/39)) | Key in Settings; the Worker's `/sunnah` route is off by default, so it answers through the dev proxy only; 149–151 open |
+| sunnah.com key: answers checked against the text, rate caps, monthly refresh | Ḥadīth | v0.6.32 ([#39](https://github.com/khacha329/Torjuman/pull/39)) | Key in Settings; the Worker's `/sunnah` route is off by default, so it answers through the dev proxy only; 149 fixed for the dump's collections, 150 moot with the dump, 151 open for the cards' copies ([#55](https://github.com/khacha329/Torjuman/pull/55)) |
 | Ḥadīth numbering, verified excerpts, picker when unsure | Ḥadīth | v0.6.30 ([#35](https://github.com/khacha329/Torjuman/pull/35)) | |
 | Verified ḥadīth English from hadith-json | Ḥadīth | v0.6.16 ([#16](https://github.com/khacha329/Torjuman/pull/16)) | Personal use; the files are never committed |
 | dorar.net gradings and narrators | Ḥadīth | ≤ v0.4.0 | |
