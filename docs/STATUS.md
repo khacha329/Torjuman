@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)), the whole ḥadīth's Arabic ([#52](https://github.com/khacha329/Torjuman/pull/52)), sunnah.com's dump ([#55](https://github.com/khacha329/Torjuman/pull/55)), selection P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) · Open found issues: **36** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **36** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -16,31 +16,21 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/selection-log` (P2; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 merged in [#54](https://github.com/khacha329/Torjuman/pull/54): check S guards the rendered text, and one paragraph's selected text is now `Block.text` (FOUND_ISSUES 187 fixed; 188–191 filed and left). P2, the selection log, in [#56](https://github.com/khacha329/Torjuman/pull/56). Then P3, the adb/DuckDuckGo harness |
-| Selection log (Experimental) | Reading | `claude/selection-log` (P2 of `docs/plans/selection.md`) | In [#56](https://github.com/khacha329/Torjuman/pull/56): the reader's touches, selection changes and each action's anchor (length and two 12-character ends, no key), copied from Settings → About → Selection log while Experimental features is on. Then the owner pastes a report from the tablet |
+| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/device-harness` (P3; local, not pushed; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35. P3, the adb/DuckDuckGo harness: one commit (check S takes its books from `scripts/selectionFixture.mjs`) and uncommitted edits (dev hooks, `check-dev-only`, `vite.config.ts`); then the baseline W run (H1–H10) on the owner's PC and tablet; last touched 3 Dec 16:29 |
 | Open found issues | Maintenance | — | 36 open; notable 151, 152, 162, 165, 168–177, 178–186, 188–191, 192 (168–177 from fix batch 3's reviews, 178–186 from the faster import's, 188–191 from selection P1, 192 from #55's review) |
 
 ## Merged, next release
 
+Nothing yet: `main` is the v0.6.35 tag (`9249be5`).
+
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34 |
-| Vowelling on cards, kept by Keep as card; Show vowelling switch | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34; no DB change (still 14) |
-| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
-| Fix batch 4: reader, counters, tools, docs (25 issues; 162–167 found) | Maintenance | [#49](https://github.com/khacha329/Torjuman/pull/49) | Tag v0.6.34; the owner runs V and the tablet checks |
-| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found; 168–177 found) | Verse detection, Ḥadīth | [#50](https://github.com/khacha329/Torjuman/pull/50) | Tag v0.6.34; Re-detect each book in Settings to get the new verse detection; no DB change |
-| The whole ḥadīth's Arabic under "Show the full ḥadīth", read from the imported collection, never stored | Ḥadīth | [#52](https://github.com/khacha329/Torjuman/pull/52) | Tag v0.6.34; no DB change |
-| Faster Shamela import: download and parse overlapped, batched writes, rate limiter (3 in flight, 4 pages/s, back-off), speed and time left; 142, 143 fixed | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | 11244: 207 s → 38 s on the PC; `npm run proxy:deploy` before the tag (Retry-After on `/shamela`); tablet check |
-| Screen wake lock during an import | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | Tablet check in Chrome and DuckDuckGo |
-| sunnah.com's own data dump as the local ḥadīth dataset: converter on the PC, import, sunnah.com's numbers on cards, confirmations carried across a re-import, each import's source and age in Settings | Ḥadīth | [#55](https://github.com/khacha329/Torjuman/pull/55) | Tag v0.6.34 after the tablet check M; no DB change (still 14); convert the dump on the PC (`scripts/sunnah-dump-convert.mjs`) and import the eight files, a work backup first |
-| FOUND_ISSUES 149–151: 149 fixed for the dump's collections (card and sheet), 150 moot with the dump, 151's visitor refetch and reset dates fixed | Ḥadīth | [#55](https://github.com/khacha329/Torjuman/pull/55) | Tag v0.6.34; 151's copies in cards wait on the owner |
-| Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | 9260 in 4.9 s on the PC; tablet check; no DB change (still 14); both tablets on this version before moving a turath book; 178–186 found |
 
 ## Waiting on the owner
 
 | Decision | Where it is written | What is asked |
 | --- | --- | --- |
-| Release v0.6.34 | `main` after fix batches 3 and 4 | Re-record check U's PNGs in a cloud session, by the steps in [FOUND_ISSUES](refactor/FOUND_ISSUES.md) 104, "The container re-record" (they cover item 98's, Reading mode's and the faster import's owed lines too, and selection P2's `settings--selection-log.png` at both sizes); run V; then tag |
+| Check U's PNG lines | [FOUND_ISSUES](refactor/FOUND_ISSUES.md) 104, "The container re-record"; [DECISIONS](refactor/DECISIONS.md): "sunnah.com dump import" item 4 | Run the re-record in a cloud session. It covers item 98's, Reading mode's, the faster import's, fix batch 4's, the sunnah.com dump's seven captures and selection P2's `settings--selection-log.png` at both sizes. v0.6.34 and v0.6.35 were tagged before it: no PNG line on `main` was written after 2026-11-18 |
 | Reading mode and vowelling choices | [DECISIONS](refactor/DECISIONS.md): "Decided for Lecture mode…" and "Decided for Reading mode and vowelling on cards…" | Object or accept; e.g. refuse the dagger alif? the book's own letters vowelled from the muṣḥaf? Vowels behind Experimental alone? |
 | Sources and Explain split | [DECISIONS](refactor/DECISIONS.md): "Sources and Explain, split" | Confirm the choices as built |
 | Explain's sources: rate-limit readings, turath's own books | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 4; "Explain with turath" | Retry rule right? Filter turath books with no Shamela page? |
@@ -61,15 +51,26 @@ library sources", "Explain with turath") were settled by
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
+| Selection log (Experimental): the reader's touches, selection changes and each action's anchor (length and two 12-character ends, no key), copied from Settings → About → Selection log | Reading | v0.6.35 ([#56](https://github.com/khacha329/Torjuman/pull/56)) | The owner pastes a report from the tablet |
+| Selection P1: check S guards the rendered text; one paragraph's selected text is `Block.text` (187 fixed) | Reading | v0.6.35 ([#54](https://github.com/khacha329/Torjuman/pull/54)) | 188–191 open |
+| "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | v0.6.34 ([#44](https://github.com/khacha329/Torjuman/pull/44)) | |
+| Vowelling on cards, kept by Keep as card; Show vowelling switch | Reading | v0.6.34 ([#44](https://github.com/khacha329/Torjuman/pull/44)) | No DB change (still 14) |
 | Reading mode: tap a paragraph, translate ahead, Quick tab, Keep as card | Reading | v0.6.33 ([#42](https://github.com/khacha329/Torjuman/pull/42)) | Built as "Lecture mode"; DB version 14 |
 | Machine vowelling (tashkīl) in Reading mode | Reading | v0.6.33 ([#42](https://github.com/khacha329/Torjuman/pull/42)) | Experimental features → Machine vowelling; shown only when letters match |
 | Free Sources card + paid Explain (one Claude request, labelled unverified) | Sources & Explain | v0.6.33 ([#43](https://github.com/khacha329/Torjuman/pull/43)) | 158, 159 fixed in fix batch 4 |
 | Explain from library sources: your books → turath → Shamela | Sources & Explain | v0.6.32 ([#38](https://github.com/khacha329/Torjuman/pull/38), [#40](https://github.com/khacha329/Torjuman/pull/40)) | Replaced web search |
 | Proxy deployed from code, with a staging copy; turath and Shamela MCP routes | Sources & Explain | v0.6.32 ([#41](https://github.com/khacha329/Torjuman/pull/41)) | 153 (check.ps1) fixed in fix batch 4 |
+| sunnah.com's own data dump as the local ḥadīth dataset: converter on the PC, import, sunnah.com's numbers on cards, confirmations carried across a re-import, each import's source and age in Settings | Ḥadīth | v0.6.35 ([#55](https://github.com/khacha329/Torjuman/pull/55)) | Tablet check M; convert the dump on the PC (`scripts/sunnah-dump-convert.mjs`) and import the eight files, a work backup first; no DB change (still 14) |
+| FOUND_ISSUES 149–151: 149 fixed for the dump's collections (card and sheet), 150 moot with the dump, 151's visitor refetch and reset dates fixed | Ḥadīth | v0.6.35 ([#55](https://github.com/khacha329/Torjuman/pull/55)) | 151's copies in cards wait on the owner |
+| The whole ḥadīth's Arabic under "Show the full ḥadīth", read from the imported collection, never stored | Ḥadīth | v0.6.35 ([#52](https://github.com/khacha329/Torjuman/pull/52)) | No DB change |
+| Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found; 168–177 found) | Verse detection, Ḥadīth | v0.6.34 ([#50](https://github.com/khacha329/Torjuman/pull/50)) | Re-detect each book in Settings to get the new verse detection; no DB change |
 | sunnah.com key: answers checked against the text, rate caps, monthly refresh | Ḥadīth | v0.6.32 ([#39](https://github.com/khacha329/Torjuman/pull/39)) | Key in Settings; the Worker's `/sunnah` route is off by default, so it answers through the dev proxy only; 149 fixed for the dump's collections, 150 moot with the dump, 151 open for the cards' copies ([#55](https://github.com/khacha329/Torjuman/pull/55)) |
 | Ḥadīth numbering, verified excerpts, picker when unsure | Ḥadīth | v0.6.30 ([#35](https://github.com/khacha329/Torjuman/pull/35)) | |
 | Verified ḥadīth English from hadith-json | Ḥadīth | v0.6.16 ([#16](https://github.com/khacha329/Torjuman/pull/16)) | Personal use; the files are never committed |
 | dorar.net gradings and narrators | Ḥadīth | ≤ v0.4.0 | |
+| Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 9260 in 4.9 s on the PC; tablet check; both tablets on this version before moving a turath book; 178–186 open |
+| Faster Shamela import: download and parse overlapped, batched writes, rate limiter (3 in flight, 4 pages/s, back-off), speed and time left; 142, 143 fixed | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 11244: 207 s → 38 s on the PC; tablet check; Retry-After on `/shamela` needs `npm run proxy:deploy` (not confirmed by the sync) |
+| Screen wake lock during an import | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | Tablet check in Chrome and DuckDuckGo |
 | Shamela import (crawl through the proxy, resumable) | Library | ≤ v0.4.0 | ~40–50 min for 9260 until [#48](https://github.com/khacha329/Torjuman/pull/48); stops when the app closes; 152 open |
 | Book catalog and batch import | Library | ≤ v0.4.0 | 142, 143 fixed in [#48](https://github.com/khacha329/Torjuman/pull/48) |
 | Library folders, pin and move books | Library | v0.6.29 ([#32](https://github.com/khacha329/Torjuman/pull/32)) | |
@@ -88,6 +89,9 @@ library sources", "Explain with turath") were settled by
 | Verified verse English, verse ranges and parts | Translation | v0.6.30 ([#34](https://github.com/khacha329/Torjuman/pull/34)) | |
 | Model's wording of scripture in prose is marked | Translation | v0.6.30 ([#34](https://github.com/khacha329/Torjuman/pull/34)) | |
 | Translate all (batch) | Translation | v0.5.2 | Cleanup discussed |
+| Fix batch 4: reader, counters, tools, docs (25 issues; 162–167 found) | Maintenance | v0.6.34 ([#49](https://github.com/khacha329/Torjuman/pull/49)) | The owner runs V and the tablet checks |
+| Docs lane (found issues 4, 17, 56, 82) | Maintenance | v0.6.34 ([#49](https://github.com/khacha329/Torjuman/pull/49)) | |
+| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | v0.6.34 ([#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47)) | Sync PRs at 07:00, 14:00, 19:00 and on request |
 | Fix batch 2 and issue 77 | Maintenance | v0.6.31 ([#36](https://github.com/khacha329/Torjuman/pull/36), [#37](https://github.com/khacha329/Torjuman/pull/37)) | |
 | Local reproduction harness (`npm run repro`) | Maintenance | dev tool ([#33](https://github.com/khacha329/Torjuman/pull/33)) | |
 
@@ -100,7 +104,6 @@ library sources", "Explain with turath") were settled by
 | APK step 1: Capacitor wrapper + native networking | Import & platform | — | Needs the OK on dependencies |
 | APK step 2: signed APK on each tag, update check | Import & platform | — | After step 1 |
 | APK step 3: background downloads (foreground service) | Import & platform | — | After step 2 |
-| Docs lane (found issues 4, 17, 56, 82) | Maintenance | — | Never started |
 
 ## Ideas
 
@@ -129,6 +132,8 @@ Each tag deploys to GitHub Pages. Newest first.
 
 | Tag | Date | What it shipped |
 | --- | --- | --- |
+| v0.6.35 | 2026-12-03 | The whole ḥadīth's Arabic (128); fix batch 4's answers; selection P1 and P2, the selection log; sunnah.com's dump as the local ḥadīth data ([#51](https://github.com/khacha329/Torjuman/pull/51)–[#56](https://github.com/khacha329/Torjuman/pull/56)) |
+| v0.6.34 | 2026-12-03 | Fix batches 3 and 4; faster import with turath's fast import, a rate limiter and the screen wake lock; Reading mode renamed, vowelling on cards; status and architecture docs ([#44](https://github.com/khacha329/Torjuman/pull/44), [#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47)–[#50](https://github.com/khacha329/Torjuman/pull/50)) |
 | v0.6.33 | 2026-12-02 | Lecture (Reading) mode with machine vowelling; free Sources card, paid Explain ([#42](https://github.com/khacha329/Torjuman/pull/42), [#43](https://github.com/khacha329/Torjuman/pull/43)) |
 | v0.6.32 | 2026-12-02 | Explain from your books, turath and Shamela; sunnah.com checked and rate-capped; proxy from code ([#38](https://github.com/khacha329/Torjuman/pull/38)–[#41](https://github.com/khacha329/Torjuman/pull/41)) |
 | v0.6.31 | 2026-12-01 | Fix batch 2; on-device parked behind Experimental; import and transfer robustness, 77–81 ([#36](https://github.com/khacha329/Torjuman/pull/36), [#37](https://github.com/khacha329/Torjuman/pull/37)) |
