@@ -37,9 +37,15 @@ books in which verses **and** ḥadīth are tappable. Four parts:
 - A friend on a fresh install, following `docs/TESTER_GUIDE.md` alone, ends
   with the tester books imported from turath, whatever the starter pack
   carries in Settings, a working Gemini key, and tappable verses in every
-  tester book. Tappable ḥadīth in al-Uṣūl ath-Thalātha's sharḥ and the
-  Forty's sharḥ need ḥadīth collections in the pack, which waits on
-  sunnah.com's answer (Q8). Checked by the owner on a tablet in Chrome and
+  tester book but al-Miṣbāḥ (a dictionary gets a root index, never
+  entities: `ingest/crawler.ts:666-667`). The numbered matn of the Forty's
+  sharḥ (21812) and of 9260 is tappable with no collection imported
+  (`nawawi40:<n>` / `riyadussalihin:<n>`, `exact`:
+  `quran/detectEntities.ts:424-445`, `:549-561`); its sheet asks for a
+  sunnah.com key until FOUND_ISSUES 192 is fixed (Q27). Ḥadīth quoted
+  mid-text, the only kind al-Uṣūl ath-Thalātha's sharḥ has (inferred from
+  its structure profile, not read), need ḥadīth collections in the pack,
+  which waits on sunnah.com's answer (Q8). Checked by the owner on a tablet in Chrome and
   in DuckDuckGo (M).
 - Check D proves that a starter pack carries no key, no localStorage entry
   and no row of any excluded store, and that its import leaves every other
@@ -721,8 +727,11 @@ Playwright scripts if any are needed). Outline:
    the app itself names, `ui/reader/BiographySheet.tsx:177`) → Tester books
    → "Select the tester books" → Import. Seconds per book from turath; the
    Riyāḍ sharḥ and the dictionary take longer.
-6. **What to test**, as a checklist: tap a verse; tap a ḥadīth in the
-   Uṣūl sharḥ and in the Forty's sharḥ; select a passage and translate;
+6. **What to test**, as a checklist: tap a verse; tap a numbered ḥadīth in
+   the Forty's sharḥ or in 9260; **only if the pack carried collections**
+   (Q8), tap a ḥadīth quoted mid-text in the Uṣūl sharḥ — the guide says
+   which case the tester is in, so nobody hunts for marks that cannot be
+   there; select a passage and translate;
    Reading mode (tap a paragraph, long-press to select); Sources on a
    selection; look a word up in al-Miṣbāḥ; both orientations.
 7. **How to report** (Q25): what you did, what you expected, what happened,
@@ -859,8 +868,10 @@ lines. Behaviour, messages and D's record stay identical.
     `Line`. The `Line` types stay where they are.
   - **Adaptation 2, a messages argument.** `parseLine` and `readLines`
     throw text that names the tablet transfer (`:473`, `:494`, `:509`).
-    They take `{ notThisFormat, cutShort }` strings, and `deviceTransfer.ts`
-    passes today's sentences word for word.
+    They take `{ notThisFormat, cutShort, noDecompression }` strings (the
+    third for "This browser cannot read compressed transfer files.",
+    `:455`), and `deviceTransfer.ts` passes today's sentences word for
+    word.
 - **Commit 2, the glossary merge.** The loop in `GlossaryTable.tsx:44-95`
   becomes a pure `mergeGlossary(existing, rows, { now, newId })` in
   `lib/glossaryMerge.ts`, returning the entries to put and the counts. The
@@ -918,8 +929,10 @@ lines. Behaviour, messages and D's record stay identical.
     offsets, the entity builder, all pure.
   - H gains synthetic cases: a cue and a quotation found; a quotation with
     no cue not found; «قوله تعالى», and a turath-style «قوله ﷿», not a cue; a ḥadīth inside a matn block
-    never scanned; the slack across «عليه السلام»; an unidentified
-    delimited quotation.
+    never scanned; the slack across «عليه السلام»; «قوله صلى الله عليه وعلى
+    آله وسلم» still a cue (the «الله» exclusion must not fire on a
+    blessing that is not in the table, which the cue fold keeps); an
+    unidentified delimited quotation.
   - `measure-inline-hadith.ts`.
 - **Edges:** quran → retrieval (exists, `quran: retrieval 1`).
   `retrieval` must not import `quran` (that would be a cycle).
@@ -938,13 +951,18 @@ measurement, in the project's style. H updated.
   today.
 - **What D expects of `books` rows.** `storage.json` records book rows,
   `nameIndexSize` included, written by `importBookFile` →
-  `regenerateEntities`. Its only seeded QUL resource is a tafsīr
-  (`verify-storage-harness.ts:262`), by my reading. So with the stamp
+  `regenerateEntities`. That runs only in the `book-export` scenario
+  (`verify-storage-harness.ts:1238-1306`), seeded from `syntheticRows`,
+  whose only QUL resource is a tafsīr (`:261-264`); D's ḥadīth
+  collections are imported only in `hadith-carry` (`:1418-1474`), in its
+  own browser context and with no `regenerateEntities`. So with the stamp
   written only when a collection exists, those rows and D stay identical.
   If the step finds a `hadith-json` resource present when that scenario
   runs, the book rows change (and the self-heal may write `idx:` rows).
   Then D gets a new baseline in its own commit, with that reason.
-- **`ensureEntities`:** compares the stamp.
+- **`ensureEntities`:** compares the stamp, treating an absent stamp as
+  equal to "no collections imported". Otherwise every book with no stamp
+  would be re-detected on every open.
 - **Types:** `DetectionDeps` is untouched; the inline pass runs after
   `detectEntities`, in `entityService`, so the verify scripts and the share
   adapter, which have no index, call `detectEntities` as before.
