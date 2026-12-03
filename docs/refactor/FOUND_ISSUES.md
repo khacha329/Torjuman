@@ -6597,8 +6597,21 @@ on the tablet ever ends inside a cluster is unmeasured (the plan's W2), and
 whether real turath books have runs of spaces is not counted. The fix takes
 one paragraph's text from `Block.text` as well; `cacheKeyFor` hashes the
 offsets, not the text (`translation/prompt.ts:173-197`), so no cache key
-changes. **Fixed in the next commit** on `claude/selection-guard`, by the
-owner's answer to the plan's Q1.
+changes.
+
+**Fixed** (2026-12-03, the owner's answer to the plan's Q1) in the commit
+"Selection P1: one paragraph's selected text is Block.text (FOUND_ISSUES
+187)" on `claude/selection-guard`: `readSelection` takes one block's text
+from `Block.text` between its offsets, and falls back to the DOM only for a
+block not in `blocks`, as the several-block path does. Check S's four
+cases now expect the stored text, and still check that the browser's own
+text differs. Cards stored before keep the text they were made with: where
+it is the browser's, "Translate the rest" cannot walk it back
+(`remainderAnchor`), its verses are not placed (`versesInSelection`), a
+failed card is not dropped when the same passage later succeeds
+(`samePassage`), and a whole-paragraph card of a paragraph with a run of
+spaces is taken for a dictionary-entry card and asked again
+(`isEntryCard`). Each of those already fails safe, as before the fix.
 
 ## 188. `Block.contentHash` is never read, so drift under cards and marks is silent (2026-12-03, by reading)
 
@@ -6665,3 +6678,30 @@ tablet. Left: by the owner's answer to the plan's Q20 the drawing stays as
 it is until W12 shows what Android does. Making the words real text would
 need a mapping between the page's offsets and `Block.text`, which the plan
 avoids.
+
+## 191. A selection end on an element, not a text node, is counted as the block's end (2026-12-03, measured)
+
+`offsetWithin` (`ui/reader/selection.ts:37-50`) counts a position's
+characters by finding its text node; a position on an element (the
+paragraph itself, or one of its spans) is never found, and is clamped to the
+block's end, whatever its offset. Its comment has a triple-click's end in
+mind, but the clamp is right only for an end after the block's last child.
+Measured in Chromium (desktop, 1280×800) on a synthetic two-paragraph book,
+through the rail's Translate, on the code before and after 187's fix:
+
+- **A desktop triple-click** on a paragraph selects from its first text node
+  to (the next paragraph, 0). The end counts as the next paragraph's end, so
+  the card covers both paragraphs whole, where the reader meant one.
+- **A range set on the paragraph element** (`selectNodeContents`, or a start
+  at (paragraph, 0)) puts the start at the block's end: anchors 58–58 with
+  the whole paragraph as text, or an inverted 58–10. Since 187's fix the
+  text is the stored slice between those offsets, empty, so the action does
+  nothing at all; before it, a card with broken anchors was made.
+
+Whether a long-press or a handle drag on the tablet ever leaves an end on
+an element is unmeasured, and a triple-tap is not a gesture there, so the
+reach on the owner's device is unknown: the plan's W harness (P3) can show
+it. Found
+while checking readSelection's callers for 187's fix. Left: a fix counts an
+element position as the characters of the children before its offset, and
+an end at (next block, 0) as the previous block's end.

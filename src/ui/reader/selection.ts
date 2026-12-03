@@ -60,10 +60,12 @@ function offsetWithin(blockElement: HTMLElement, node: Node, offset: number): nu
  * half-finished. (The endpoint blocks themselves are kept mounted for as long
  * as the selection lives — see selectionPins.ts.)
  *
- * `blocks` is the book's stored text. A selection across several blocks takes
- * its text from there rather than from the DOM: only its two endpoint blocks
- * are guaranteed to be mounted, so selection.toString() would silently skip
- * every block in between that has scrolled out of the virtualized range.
+ * `blocks` is the book's stored text, and every selection takes its text from
+ * there rather than from the DOM. A selection across several blocks must:
+ * only its two endpoint blocks are guaranteed to be mounted, so
+ * selection.toString() would silently skip every block in between that has
+ * scrolled out of the virtualized range. A selection inside one block does
+ * too, so that its text is always the text at its offsets (below).
  */
 export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   const selection = window.getSelection();
@@ -79,12 +81,22 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   const endBlockId = endBlock.getAttribute(BLOCK_ATTRIBUTE)!;
   const endOffset = offsetWithin(endBlock, range.endContainer, range.endOffset);
 
-  // One block's text is the DOM's, and that is not always Block.text at these
-  // offsets: an end between a letter and its harakah, or a run of spaces,
-  // gives different text (FOUND_ISSUES 187; check S, "rendered text").
+  // One block's text is Block.text at the offsets, not the DOM's
+  // (FOUND_ISSUES 187). The offsets were always exact, but
+  // selection.toString() is not Block.text sliced at them in two cases,
+  // measured in Chromium (docs/plans/selection.md, M3) and pinned by check S
+  // ("rendered text"): an end between a letter and its harakah runs on to the
+  // end of the cluster (47 of 1,012 sampled selections on a vowelled Shamela
+  // paragraph, 149 of 2,433 on turath-style ones; «كَتَبَ طَالِب» came back
+  // with its tanwīn), and a run of spaces, which turath keeps inside a
+  // paragraph, comes back as one space or none at its edges (317 of 2,433).
+  // `cacheKeyFor` hashes the offsets, not this text (translation/prompt.ts),
+  // so no card's cache key changes. The DOM is the fallback only for a block
+  // not in `blocks`, as for several blocks.
   const sourceText =
     startBlockId === endBlockId
-      ? selection.toString()
+      ? (blocks.find((block) => block.id === startBlockId)?.text.slice(startOffset, endOffset) ??
+        selection.toString())
       : (storedText(blocks, startBlockId, startOffset, endBlockId, endOffset) ??
         selection.toString());
   if (sourceText.trim() === '') return null;

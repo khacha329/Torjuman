@@ -73,11 +73,15 @@ const blockId = (index) => `${BOOK}:p1:${index}`;
 // One block carries marked text: an entity, as a detected verse, ḥadīth or
 // name is. BlockText renders an entity in a span of its own with
 // role="button", and index.css made every [role='button'] unselectable, so
-// the browser left those words out of Selection.toString() — which is where a
-// selection inside one block takes its text (readSelection). Found on the
+// the browser left those words out of Selection.toString() — which was where a
+// selection inside one block took its text (readSelection), and is still what
+// the rail reads to decide what to offer (peekSelection). Found on the
 // owner's book by the reproduction harness (FOUND_ISSUES 107): a marked name
 // selected for Biography gave the rail nothing to show, and a name selected
-// with «رضي الله عنه» after it was looked up as «رضي الله عنه» alone.
+// with «رضي الله عنه» after it was looked up as «رضي الله عنه» alone. Since
+// FOUND_ISSUES 187's fix readSelection takes one block's text from storage, so
+// what the browser itself gives back is checked here too, or the stored card
+// would no longer show a return of 107.
 const MARKED_BLOCK = 9;
 const MARKED_WORDS = 'الأعمال بالنيات';
 const MARKED_START = textOf(MARKED_BLOCK).indexOf(MARKED_WORDS);
@@ -507,12 +511,18 @@ async function doubleTaps(page) {
 }
 
 /** Select inside the rendered-text book, tap Translate, and read back what the card stored. */
-async function translateRendered(page, [from, fromOffset], [to, toOffset]) {
+async function translateRendered(page, from, to) {
+  return (await translateRenderedBeside(page, from, to)).card;
+}
+
+/** The same, with the browser's own text of the selection beside the card. */
+async function translateRenderedBeside(page, [from, fromOffset], [to, toOffset]) {
   await clearCards(page);
   await page.evaluate(() => window.getSelection().removeAllRanges());
   await select(page, renderedId(from), fromOffset, renderedId(to), toOffset);
+  const browser = await page.evaluate(() => window.getSelection().toString());
   const card = await translateAndRead(page);
-  return card && { ...anchorsOf(card), sourceText: card.sourceText };
+  return { card: card && { ...anchorsOf(card), sourceText: card.sourceText }, browser };
 }
 
 /** What a selection from (from, offset) to (to, offset) must store, in reading order. */
@@ -643,38 +653,42 @@ async function renderedText(page, base, touch) {
   }
 
   // ---- FOUND_ISSUES 187: a one-paragraph selection's text -------------------
-  // Today readSelection takes one paragraph's text from Selection.toString(),
-  // which is not Block.text sliced at the same offsets where an end splits a
-  // letter from its harakah, or across a run of spaces the browser draws as
-  // one. These expect TODAY's values (the offsets are right; the text is not).
+  // Selection.toString() is not Block.text sliced at the same offsets where an
+  // end splits a letter from its harakah, or across a run of spaces the
+  // browser draws as one. readSelection took one paragraph's text from it
+  // until 187 was fixed, and takes it from Block.text now. Each case checks
+  // both: the card has the stored text, and the browser's own text is still
+  // the different one, so the case still exercises what 187 was.
+  const fault = async (label, from, to, browser) => {
+    const found = await translateRenderedBeside(page, from, to);
+    check(label, found, { card: expectedRendered(from, to), browser });
+  };
   const tanwin = [[8, 0], [8, at(8, 'طَالِبٌ') + 'طَالِب'.length]];
-  check(
-    '  187 today: a selection ending between a letter and its tanwīn takes its text from the DOM',
-    await translateRendered(page, ...tanwin),
-    // The DOM's text runs on to the end of the letter's cluster, the tanwīn
-    // included: one character more than the offsets hold.
-    expectedRendered(...tanwin, 'كَتَبَ طَالِبٌ'),
+  await fault(
+    "  187: a selection ending between a letter and its tanwīn has Block.text's text (the browser's runs on to the tanwīn)",
+    ...tanwin,
+    // One character more than the offsets hold.
+    'كَتَبَ طَالِبٌ',
   );
   const spaces = [[6, 0], [6, after(6, 'لطلابه:')]];
-  check(
-    '  187 today: a selection across runs of spaces takes the collapsed text the DOM gives',
-    await translateRendered(page, ...spaces),
-    // Each run of two or three spaces comes back as one.
-    expectedRendered(...spaces, 'قال المعلم لطلابه:'),
+  await fault(
+    "  187: a selection across runs of spaces has Block.text's text (the browser's collapses each run to one)",
+    ...spaces,
+    'قال المعلم لطلابه:',
   );
   const inRuns = [[6, at(6, '   لطلابه') + 1], [6, at(6, '   الدرس') + 2]];
-  check(
-    '  187 today: a selection from inside one run of spaces to inside another keeps its offsets, not its text',
-    await translateRendered(page, ...inRuns),
-    // The spaces before the start are dropped, the run between collapsed, one
-    // kept at the end: Block.text has two, two and two.
-    expectedRendered(...inRuns, 'لطلابه: اقرؤوا '),
+  await fault(
+    "  187: a selection from inside one run of spaces to inside another has Block.text's text, offsets and all",
+    ...inRuns,
+    // The spaces before the start dropped, the run between collapsed, one
+    // kept at the end, where Block.text has two, two and two.
+    'لطلابه: اقرؤوا ',
   );
   const sign = [[5, at(5, 'أبا')], [5, after(5, RADI)]];
-  check(
-    '  187: a selection over a name and its glued sign has Block.text\'s text (the sign, not its words)',
-    await translateRendered(page, ...sign),
-    expectedRendered(...sign),
+  await fault(
+    "  187: a selection over a name and its glued sign has Block.text's text (the sign, not its words), as the browser's",
+    ...sign,
+    RENDERED_TEXTS[5].slice(sign[0][1], sign[1][1]),
   );
 
   // ---- Reading mode, a quick translation open --------------------------------
@@ -829,6 +843,9 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await clearCards(page);
   await page.evaluate(() => window.getSelection().removeAllRanges());
   await select(page, blockId(MARKED_BLOCK), MARKED_START - 6, blockId(MARKED_BLOCK), MARKED_END + 8);
+  check("the browser's own text of a selection across marked text keeps its words",
+    await page.evaluate(() => window.getSelection().toString()),
+    expectedText(MARKED_BLOCK, MARKED_START - 6, MARKED_BLOCK, MARKED_END + 8));
   const across = await translateAndRead(page);
   check('a selection across marked text keeps its words', across?.sourceText ?? null,
     expectedText(MARKED_BLOCK, MARKED_START - 6, MARKED_BLOCK, MARKED_END + 8));
