@@ -8140,6 +8140,22 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('  and one whose reference is words, not collection:number, the same', [unread.ok, unread.ok && unread.reference], [true, 'Ṣaḥīḥ al-Bukhārī']);
   const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
   check('  words the search does not find are still left plain, with a reason', [unrelated.ok, !unrelated.ok && unrelated.reason !== ''], [false, true]);
+
+  // FOUND_ISSUES 128, the owner's answer 1c of 2026-12-03: the whole
+  // ḥadīth's Arabic behind "Show the full ḥadīth", read from the imported
+  // collection, only for the entry whose English is the one the part keeps.
+  const { wholeHadithArabic } = await import('../src/retrieval/wholeHadithArabic');
+  const { composeEnglish } = await import('../src/retrieval/hadithJson');
+  const keptEnglish = composeEnglish({ narrator: 'An invented narrator', text: 'An invented English.' });
+  check('128: a part\'s whole ḥadīth: the imported entry\'s Arabic, found by the part\'s words and its English',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), VOWEL_SOURCE);
+  check('  none where no entry found has exactly the English the part keeps (another copy\'s, say)',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: 'Another English.', source: 'hadith-json' } }), null);
+  check('  none for a whole ḥadīth whose English is a sunnah.com record\'s',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: keptEnglish, source: 'sunnah.com' } }), null);
+  const nothingImported = { async listQulResources() { return []; } } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+  check('  and none, silently, where no collection is imported',
+    await wholeHadithArabic(nothingImported, { arabic: VOWEL_MATN, wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), null);
 }
 
 const vowelRealFetch = globalThis.fetch;

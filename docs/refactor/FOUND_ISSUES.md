@@ -4683,6 +4683,28 @@ sheet with the ḥadīth open.
 - **R's count before this change** (87) was not measured, and R was not
   run in the container, where its record numbers were made.
 
+**The whole ḥadīth's Arabic, built (2026-12-03, the owner's answer 1c;
+DECISIONS, "Fix batch 3", 128).** Open, the toggle now shows the whole
+ḥadīth's Arabic above its English, read from the imported collection and
+never stored: `wholeHadithArabic` (`retrieval/wholeHadithArabic.ts`) runs
+the text search over every imported collection on the part's words and
+takes the first candidate whose English, composed as the card composes it
+(`composeEnglish`), is exactly the part's `wholeHadith.english`; that
+equality is the proof it is the ḥadīth whose English is shown (the search
+here has no tiers or hints, so it may rank another collection's copy first,
+the trap the review of 160 found). A sunnah.com `wholeHadith` (on-device
+cards only), an empty match, or no imported collection: nothing, silently.
+`useWholeHadithArabic` reads it when the toggle opens and keeps it in the
+component's memory; the card record, cache keys, backups, transfers and
+shared chapters are unchanged. Checks: V (the entry's Arabic for the kept
+English; none for another English, for a sunnah.com one, or with nothing
+imported); P's two whole-ḥadīth scenarios wait for the Arabic after the
+tap, assert it is the invented entry's and is absent when closed, and were
+re-recorded (only those two scenarios changed: their description and the
+opened state). Not checked on the tablet: the first open in a session loads
+every imported collection's index (kept for the session), which may take a
+moment there.
+
 ## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
 Found while measuring 119–122. Recorded, not fixed.
