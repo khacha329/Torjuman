@@ -2,20 +2,11 @@ import { useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { newId } from '../../lib/id';
 import { normalize } from '../../lib/arabic';
+import { mergeGlossary, type ImportedRow } from '../../lib/glossaryMerge';
 import { saveFile } from '../../lib/saveFile';
 import { BidiText } from '../../components/BidiText';
 import { glossaryTokenEstimate } from '../../translation/prompt';
-import type { GlossaryEntry } from '../../types';
 import { Button, inputClass, SettingsSection } from '../kit';
-
-/** One row of an imported file. Both key spellings are accepted. */
-interface ImportedRow {
-  arabic?: string;
-  ar?: string;
-  english?: string;
-  en?: string;
-  note?: string | null;
-}
 
 export function GlossaryTable() {
   const { glossary, storage, refreshGlossary } = useApp();
@@ -36,11 +27,7 @@ export function GlossaryTable() {
     void saveFile(blob, `glossary-${new Date().toISOString().slice(0, 10)}.json`);
   };
 
-  /**
-   * Bulk import. Existing terms are matched on the normalized Arabic — the
-   * same fold search uses — so ة/ه and ى/ي variants update the entry that is
-   * already there instead of quietly creating a second one for the same term.
-   */
+  /** Bulk import, merged by the rule in lib/glossaryMerge.ts. */
   const importJson = async (file: File) => {
     setStatus('Reading…');
     try {
@@ -54,36 +41,17 @@ export function GlossaryTable() {
         return;
       }
 
-      const existing = new Map<string, GlossaryEntry>();
-      for (const entry of glossary) existing.set(normalize(entry.arabic), entry);
-
-      let added = 0;
-      let updated = 0;
-      let skipped = 0;
-
-      for (const row of rows) {
-        const term = (row.arabic ?? row.ar ?? '').trim();
-        const gloss = (row.english ?? row.en ?? '').trim();
-        if (term === '' || gloss === '') {
-          skipped++;
-          continue;
-        }
-
-        const key = normalize(term);
-        const previous = existing.get(key);
-        const entry: GlossaryEntry = {
-          // Reusing the id keeps this an update rather than a duplicate.
-          id: previous?.id ?? newId('gloss'),
-          arabic: term,
-          english: gloss,
-          note: row.note && String(row.note).trim() !== '' ? String(row.note).trim() : null,
-          addedAt: previous?.addedAt ?? Date.now(),
-        };
-        await storage.putGlossaryEntry(entry);
-        existing.set(key, entry);
-        if (previous) updated++;
-        else added++;
+      // Each entry written before the next is merged, as the loop did.
+      const merge = mergeGlossary(glossary, rows, {
+        now: () => Date.now(),
+        newId: () => newId('gloss'),
+      });
+      let step = merge.next();
+      while (!step.done) {
+        await storage.putGlossaryEntry(step.value);
+        step = merge.next();
       }
+      const { added, updated, skipped } = step.value;
 
       await refreshGlossary();
       setStatus(
