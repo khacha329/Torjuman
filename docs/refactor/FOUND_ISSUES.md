@@ -2508,7 +2508,9 @@ What is known here, measured on the Windows PC on 2026-12-03:
   (every visual change merged since its line was written, whether it
   changed the DOM or only a style), and 29 are byte-identical, one of them
   960x600 `reader-rail-offline-cached.png`. With that one added, 97 lines
-  may differ, and the other 28 should still match in the container. A few of the 97 (960x600
+  may differ, and the other 28 should still match in the container. (Run
+  again on `main` after #52, `66331ca`: the same 96, and every `.html`
+  line matching.) A few of the 97 (960x600
   `settings--library-transfer`, `settings--published-chapters`, 600x960
   `settings--library-transfer-exporting`) differ here only by a few dozen
   anti-aliased pixels with the same DOM, so they may not differ in the
