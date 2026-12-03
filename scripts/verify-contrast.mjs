@@ -286,7 +286,7 @@ const PAIRS = [
   ['12', 'Name in a matn block', ['name'], ['matn'], TEXT],
   ['13', 'Skip highlight: ink on the skip tint', ['ink'], ['--tint-skip', 'parchment'], TEXT],
   ['14', 'Read underline: accent on the page (mark)', ['accent'], ['parchment'], MARK],
-  ['15', 'Skip margin band: skip on the page (mark; BlockRow.tsx)', ['skip'], ['parchment'], MARK],
+  ['15', 'Skip margin band: skip-band on the page (mark; BlockRow.tsx)', ['skip-band'], ['parchment'], MARK],
   ['16', 'Read margin band: accent/70 on the page (mark)', ['accent/70', 'parchment'], ['parchment'], MARK],
   ['17', 'Selection: ink on ::selection', ['ink'], ['--selection', 'parchment'], TEXT],
   ['18', 'Search hit: ink on find/70 (search column)', ['ink'], ['find/70', 'surface'], TEXT],
@@ -335,14 +335,13 @@ const PAIRS = [
   ['q5', 'Rules and borders: rule on the page (quiet)', ['rule'], ['parchment'], null],
 ];
 
-// Pairs that fall short today, each recorded in FOUND_ISSUES, and the ratio
-// they had then: C passes them while they are no worse, and fails on any
-// shortfall not here. The owner's Q8 is to fix 15, 46, 47 and 48 (step 4b),
-// which takes their rows out.
-const ALLOWED = {
-  'light 15': { ratio: 2.14, issue: 195 },
-  // The same two in the dark palette, until step 4b gives them full colour.
-};
+// Pairs that fall short, each recorded in FOUND_ISSUES, and the ratio they
+// had then: C passes them while they are no worse, and fails on any
+// shortfall not here. Empty since dark mode's step 4b fixed the four it held
+// (15, 46, 47, 48: FOUND_ISSUES 195–198). A shortfall found later is filed
+// first and listed here as `'<theme> <pair>': { ratio, issue }` only if the
+// owner chooses to leave it.
+const ALLOWED = {};
 
 // The madhhab colours are reserved (the owner's Q3) before the feature that
 // uses them is built; until index.css defines them their rows read "—".
@@ -408,7 +407,7 @@ const GROUPS = [
       ['Ḥanafī', ['madhhab-hanafi']],
       ['Ḥanbalī', ['madhhab-hanbali']],
       ['Shāfiʿī', ['madhhab-shafii']],
-      ['skip band', ['skip']],
+      ['skip band', ['skip-band']],
       ['read band', ['accent/70', 'parchment']],
       ['verse', ['verse']],
       ['name', ['name']],

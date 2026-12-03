@@ -7101,6 +7101,13 @@ band its own light token, `#b07f22` (3.38:1, 12.5 ΔE00 from the read band),
 in step 4b, leaving the skip highlight's colour as it is. Allowed in C until
 then.
 
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the skip
+margin band is its own token, `--color-skip-band` (`#b07f22` in light, the
+skip colour `#d9a441` in dark), in BlockRow.tsx and index.css; check C
+measures 3.38 light and 7.72 dark (3:1 for a mark); the marker group's
+closest light pair is now Mālikī/skip band, 10.9 ΔE00 against its floor of
+10 and allows it no longer.
+
 ## 196. The ص page number is 2.63:1 (2026-12-03, measured)
 
 The printed-page number in the reader's left margin

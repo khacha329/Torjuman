@@ -151,6 +151,11 @@
      band, Margin menu chip, note card and rail icon. Not a palette colour:
      the amber chosen for skip marks (README, "Reading marks"). */
   --color-skip: #d9a441;
+  /* The skip margin band, the primary sign of a skip (README, "Reading
+     marks"), darker than the skip colour in light because #d9a441 is only
+     2.14:1 on the page, below the 3:1 a mark needs (FOUND_ISSUES 195; the
+     owner's Q8). The highlight, chip and badge keep the skip colour. */
+  --color-skip-band: #b07f22;
   /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
   --color-skip-ink: #7a5a12;
   /* The four madhhab colours, reserved before the feature that uses them
@@ -239,6 +244,8 @@
   --color-neutral-ink: #b5bbc5;
   --color-neutral-ink-strong: #ccd1d9;
   --color-skip: #d9a441;
+  /* On the dark page the skip colour itself clears 3:1 for the band. */
+  --color-skip-band: #d9a441;
   --color-skip-ink: #e9c77f;
   --color-madhhab-maliki: #e8d44d;
   --color-madhhab-hanafi: #7ccf84;
