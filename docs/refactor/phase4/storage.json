@@ -6190,7 +6190,7 @@
                 {"id":"qul-seed-matching-ayah","status":"not-needed","note":"Computed matching data, no third-party text. Not needed: it is committed with the app and every install seeds it on its first online start.","mayCarry":true},
                 {"id":"qul_src_malik","status":"personal-use","note":"The hadith-json dataset, scraped from sunnah.com: personal use; a legitimate distribution method is a later decision (docs/RESOURCES.md).","mayCarry":false},
                 {"id":"qul_src_bukhari","status":"not-confirmed","note":"sunnah.com's data dump. Its terms, by email, cover an offline copy refreshed monthly; whether it may be given to others is not recorded. Off until sunnah.com answers.","mayCarry":true},
-                {"id":"qul-seed-surah-info-en","status":"in-copyright","note":"Mawdūdī, Tafhīm al-Qurʾān sūrah introductions — in copyright. Each tester installs it from QUL.","mayCarry":false},
+                {"id":"qul-seed-surah-info-en","status":"in-copyright","note":"Sūrah introductions (the seeded one is Mawdūdī’s, from Tafhīm al-Qurʾān) — in copyright, or not known otherwise. Each tester installs them from QUL.","mayCarry":false},
                 {"id":"qul-d1","status":"not-confirmed","note":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","mayCarry":true},
                 {"id":"qul-d1-b","status":"not-confirmed","note":"No licence recorded. A classical work's age does not settle the terms of QUL's edition of it.","mayCarry":true}
               ]
@@ -6199,7 +6199,7 @@
           [
             "exportStarterPack, in copyright",
             {
-              "rejected": "Error: \"Surah info\" may not go in a starter pack: Mawdūdī, Tafhīm al-Qurʾān sūrah introductions — in copyright. Each tester installs it from QUL."
+              "rejected": "Error: \"Surah info\" may not go in a starter pack: Sūrah introductions (the seeded one is Mawdūdī’s, from Tafhīm al-Qurʾān) — in copyright, or not known otherwise. Each tester installs them from QUL."
             }
           ],
           [
@@ -6773,37 +6773,37 @@
           [
             "inspectStarterPack, a whole-tablet file",
             {
-              "rejected": "Error: That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Move to another tablet, and it replaces everything on this tablet."
+              "rejected": "Error: That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Data → Move to another tablet, and it replaces everything on this tablet."
             }
           ],
           [
             "importStarterPack, a whole-tablet file",
             {
-              "rejected": "Error: That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Move to another tablet, and it replaces everything on this tablet."
+              "rejected": "Error: That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Data → Move to another tablet, and it replaces everything on this tablet."
             }
           ],
           [
             "inspectStarterPack, a work backup",
             {
-              "rejected": "Error: That is a work backup, not a starter pack. It goes under Settings → Work backup."
+              "rejected": "Error: That is a work backup, not a starter pack. It goes under Settings → Data → Work backup."
             }
           ],
           [
             "importStarterPack, a work backup",
             {
-              "rejected": "Error: That is a work backup, not a starter pack. It goes under Settings → Work backup."
+              "rejected": "Error: That is a work backup, not a starter pack. It goes under Settings → Data → Work backup."
             }
           ],
           [
             "inspectStarterPack, a single book file",
             {
-              "rejected": "Error: That is a single book file, not a starter pack. It goes under Settings → Library transfer."
+              "rejected": "Error: That is a single book file, not a starter pack. It goes under Settings → Data → Library transfer."
             }
           ],
           [
             "importStarterPack, a single book file",
             {
-              "rejected": "Error: That is a single book file, not a starter pack. It goes under Settings → Library transfer."
+              "rejected": "Error: That is a single book file, not a starter pack. It goes under Settings → Data → Library transfer."
             }
           ],
           [
@@ -6861,6 +6861,18 @@
             {
               "rejected": "Error: The starter pack is damaged: it holds rows of a resource its header does not list."
             }
+          ],
+          [
+            "inspectStarterPack, a resource row whose collection disagrees with its header",
+            {
+              "rejected": "Error: The starter pack is damaged: the row of \"Ṣaḥīḥ al-Bukhārī — sunnah.com\" does not agree with its header."
+            }
+          ],
+          [
+            "importStarterPack, a resource row whose collection disagrees with its header",
+            {
+              "rejected": "Error: The starter pack is damaged: the row of \"Ṣaḥīḥ al-Bukhārī — sunnah.com\" does not agree with its header."
+            }
           ]
         ],
         "untouched": {
@@ -6887,7 +6899,9 @@
           "after inspect, a line after the end marker": true,
           "after import, a line after the end marker": true,
           "after inspect, rows of a resource the header does not list": true,
-          "after import, rows of a resource the header does not list": true
+          "after import, rows of a resource the header does not list": true,
+          "after inspect, a resource row whose collection disagrees with its header": true,
+          "after import, a resource row whose collection disagrees with its header": true
         },
         "rows": {
           "biographyEntries": [],

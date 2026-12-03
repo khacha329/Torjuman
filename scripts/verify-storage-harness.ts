@@ -1650,6 +1650,14 @@ const phases: Record<string, Phase> = {
       ['rows of a resource the header does not list', new Blob([withHeader({
         resources: (header.resources as Row[]).filter((resource) => resource.id !== 'qul_src_bukhari'),
       })])],
+      // The keep decision is made from the header's collection, before the
+      // resource row arrives; a row naming another would get past it.
+      ['a resource row whose collection disagrees with its header', new Blob([lines.map((line) => {
+        if (line === '') return line;
+        const parsed = JSON.parse(line) as { kind: string; store?: string; rows?: Row[] };
+        if (parsed.kind !== 'rows' || parsed.store !== 'qulResources') return line;
+        return JSON.stringify({ ...parsed, rows: parsed.rows!.map((row) => (row.id === 'qul_src_bukhari' ? { ...row, collection: 'muslim' } : row)) });
+      }).join('\n')])],
     ];
     const untouched: Record<string, boolean> = {};
     for (const [label, blob] of variants) {

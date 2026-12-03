@@ -51,9 +51,10 @@ type PackStore = (typeof STARTER_PACK_STORES)[number];
 const BATCH = 250;
 
 /**
- * Entry rows per write when importing, as `commitHadithJsonImport` and the
- * QUL import write them: one transaction over a few thousand rows of text is
- * where a tablet with a cold IndexedDB starts to stall.
+ * Entry rows per write when importing, as `commitHadithJsonImport` writes a
+ * collection (the QUL import writes 1,000): one transaction over a few
+ * thousand rows of text is where a tablet with a cold IndexedDB starts to
+ * stall.
  */
 const WRITE_CHUNK = 500;
 
@@ -98,12 +99,13 @@ export function packLicence(resource: Pick<QulResource, 'kind' | 'seed' | 'numbe
     };
   }
   if (resource.kind === 'surah-info') {
-    // Every kind, not only the seeded slug: the one sūrah-introduction
-    // resource QUL offers in English is Mawdūdī's, and a manual import of it
-    // records no seed to tell it by. Wrong only in the safe direction.
+    // Every resource of this kind, not only the seeded slug: the one the
+    // repository records (qul/seed.ts) is Mawdūdī's, in copyright, and a
+    // manual import records no seed to tell it by. Any other sūrah
+    // introduction is held back with it; wrong only in the safe direction.
     return {
       status: 'in-copyright',
-      note: 'Mawdūdī, Tafhīm al-Qurʾān sūrah introductions — in copyright. Each tester installs it from QUL.',
+      note: 'Sūrah introductions (the seeded one is Mawdūdī’s, from Tafhīm al-Qurʾān) — in copyright, or not known otherwise. Each tester installs them from QUL.',
       mayCarry: false,
     };
   }
@@ -427,7 +429,10 @@ export interface StarterPackSummary {
   counts: Record<string, number>;
   totalRows: number;
   fileBytes: number;
-  /** Size once decompressed: an upper bound on what it takes up here. */
+  /**
+   * Size once decompressed: roughly what it will take up here, as the tablet
+   * file says of the same number. Not measured; IndexedDB adds its indexes.
+   */
   uncompressedBytes: number;
   /** Null when there is room, or the browser does not say; else the sentence to show. */
   room: string | null;
@@ -695,7 +700,7 @@ async function walkPack(
   // final newline, so the line reader would call it cut short. Told apart
   // first, from its opening bytes, as the receive screen tells it apart.
   if ((await readWorkBackup(file)) !== null) {
-    throw new Error('That is a work backup, not a starter pack. It goes under Settings → Work backup.');
+    throw new Error('That is a work backup, not a starter pack. It goes under Settings → Data → Work backup.');
   }
 
   const localStores = new Set(storage.listStoreNames());
@@ -812,12 +817,12 @@ function parseHeader(line: Line, localStores: ReadonlySet<string>): HeaderLine {
   if (line.kind !== 'header') throw new Error(MESSAGES.notThisFormat);
   if (line.format === 'hashiya-device') {
     throw new Error(
-      'That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Move to another ' +
-        'tablet, and it replaces everything on this tablet.',
+      'That is a whole-tablet transfer file, not a starter pack. It goes under Settings → Data → Move to ' +
+        'another tablet, and it replaces everything on this tablet.',
     );
   }
   if (line.format === undefined && 'book' in line) {
-    throw new Error('That is a single book file, not a starter pack. It goes under Settings → Library transfer.');
+    throw new Error('That is a single book file, not a starter pack. It goes under Settings → Data → Library transfer.');
   }
   if (line.format !== STARTER_PACK_FORMAT) throw new Error(MESSAGES.notThisFormat);
 
@@ -893,7 +898,13 @@ function asResource(row: unknown, listed: ReadonlyMap<string, PackResource>): Qu
   }
   const header = listed.get(resource.id);
   if (!header) throw damaged('it holds a resource its header does not list.');
-  if (resource.kind !== header.kind || typeof resource.name !== 'string' || typeof resource.entryCount !== 'number') {
+  // The keep decision was made from the header's collection and seed, before
+  // this row arrived; a row that names others would slip a second copy of a
+  // collection the tablet already has past that decision (review of step 2b).
+  if (
+    resource.kind !== header.kind || typeof resource.name !== 'string' || typeof resource.entryCount !== 'number' ||
+    resource.collection !== header.collection || resource.seed?.slug !== header.seed?.slug
+  ) {
     throw damaged(`the row of "${header.name}" does not agree with its header.`);
   }
   return resource as QulResource;

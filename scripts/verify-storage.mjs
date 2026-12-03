@@ -784,7 +784,7 @@ try {
         assert(`pack-import-merge: ${field}`, outputs['pack-import-merge'].result[field] === true);
       }
       const refusals = Object.entries(outputs['pack-refusals'].result.untouched);
-      assert('pack-refusals: every variant ran', refusals.length === 24);
+      assert('pack-refusals: every variant ran', refusals.length === 26);
       for (const [label, untouched] of refusals) assert(`pack-refusals: rows and localStorage untouched ${label}`, untouched === true);
       for (const [label, outcome] of outputs['pack-refusals'].result.steps) {
         if (label.includes('StarterPack')) assert(`pack-refusals: ${label} refused`, 'rejected' in outcome);
