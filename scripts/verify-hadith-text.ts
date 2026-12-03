@@ -3121,6 +3121,74 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('137: with no confirmations the segments are returned as they are', withHadithConfirmations(untouched, 'shamela-1', blocks, new Map()) === untouched);
 }
 
+// -------------- turath.io's honorific signs (FOUND_ISSUES 186)
+//
+// A book imported from turath.io prints ﵁ for «رضي الله عنه», ﷺ for the ṣalāh,
+// ﵇ for «عليه السلام», ﷿ for «عز وجل», and so on (HONORIFIC_LIGATURES); a
+// crawled book and the dataset spell the words. Placed last so the seeded
+// words of every case above are the words they were before it.
+{
+  const name = text(words(2));
+  const matn = text(words(10));
+  const strip = (input: string) => stripApparatus(input);
+  expect('186: «عن … ﵁ قال:» closes the isnād', strip(`عن ${name} ﵁ قال: ${matn}`) === matn, strip(`عن ${name} ﵁ قال: ${matn}`));
+  expect('186: «عن … ﵄ أنه قال» closes it too', strip(`عن ${name} ﵄ أنه قال ${matn}`) === matn, strip(`عن ${name} ﵄ أنه قال ${matn}`));
+  for (const sign of ['﵂', '﵃', '﵅']) {
+    expect(`186: ${sign} closes it like ﵁`, strip(`عن ${name} ${sign} قال: ${matn}`) === matn, strip(`عن ${name} ${sign} قال: ${matn}`));
+  }
+  expect(
+    '186: «﵁ أن رسول الله ﷺ قال:» closes at «قال:»',
+    strip(`عن ${name} ﵁ أن رسول الله ﷺ قال: ${matn}`) === matn,
+    strip(`عن ${name} ﵁ أن رسول الله ﷺ قال: ${matn}`),
+  );
+  expect('186: a sign with no «قال» after it opens no cut', strip(`${name} ﵁ ${matn}`) === `${name} ﵁ ${matn}`, strip(`${name} ﵁ ${matn}`));
+
+  // The fold: every sign's spelled form is gone, so the turath and the
+  // spelled printing are one stream of words, and the map still leads back.
+  const parts = [words(4), words(4), words(4), words(4), words(4)];
+  const spelled = `${text(parts[0])} عليه السلام ${text(parts[1])} عز وجل ${text(parts[2])} تبارك وتعالى ${text(parts[3])} رحمه الله ${text(parts[4])}`;
+  const turath = `${text(parts[0])} ﵇ ${text(parts[1])} ﷿ ${text(parts[2])} ﵎ ${text(parts[3])} ﵀ ${text(parts[4])}`;
+  const spelledFold = foldForMatch(spelled);
+  const turathFold = foldForMatch(turath);
+  expect(
+    '186: a turath printing and a spelled one fold to the same words',
+    spelledFold.words.join(' ') === turathFold.words.join(' ') && spelledFold.words.join(' ') === text(parts.flat()),
+    [spelledFold.words, turathFold.words],
+  );
+  const all = letterFold(spelled).split(' ');
+  expect('186: the word map still leads back to the folded words', spelledFold.words.every((w, k) => all[spelledFold.source[k]] === w), spelledFold);
+
+  // The text search: a spelled dataset entry, found from its turath printing.
+  const entryWords = [...words(6), 'عليه', 'السلام', ...words(6), 'عز', 'وجل', ...words(8)];
+  const delta: IndexableEntry[] = [...filler(1, 20), { number: 21, arabic: text(entryWords) }, ...filler(22, 20)];
+  arabicByCollection.set('delta', new Map(delta.map((e) => [e.number, e.arabic])));
+  const indexDelta = await buildHadithIndex('delta', delta);
+  const query = text(entryWords).replace('عليه السلام', '﵇').replace('عز وجل', '﷿');
+  const result = find([indexDelta], query);
+  const words186 = (r: TextMatchResult) => r.chosen?.matchedWords ?? 0;
+  const spelledResult = find([indexDelta], text(entryWords));
+  expect(
+    '186: a turath printing finds the spelled entry, every word matched as the spelled printing is',
+    chosenId(result) === 'delta:21' && result.confident && words186(result) === words186(spelledResult),
+    { result, spelled: words186(spelledResult) },
+  );
+
+  // agreement, the test that confirms a numbered matn: the turath copy of a
+  // page agrees with its entry exactly as the crawled copy does.
+  const matnWords = words(16);
+  const dataset = `عن ${name} رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: ${text(matnWords.slice(0, 8))} عليه السلام ${text(matnWords.slice(8))}`;
+  const crawled = `12 - وعن ${name} رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: ${text(matnWords.slice(0, 8))} عليه السلام ${text(matnWords.slice(8))} رواه البخاري`;
+  const fromTurath = `12 - وعن ${name} ﵁ قال: قال رسول الله ﷺ: ${text(matnWords.slice(0, 8))} ﵇ ${text(matnWords.slice(8))} رواه البخاري`;
+  const crawledAgreement = agreement(crawled, dataset);
+  const turathAgreement = agreement(fromTurath, dataset);
+  expect(
+    '186: a turath matn agrees with its entry as the crawled copy does, every shingle a hit',
+    agrees(turathAgreement) && turathAgreement.hits === turathAgreement.tried &&
+      turathAgreement.hits === crawledAgreement.hits && turathAgreement.tried === crawledAgreement.tried,
+    { turathAgreement, crawledAgreement },
+  );
+}
+
 // ------------------------------------------------------------------- summary
 
 console.log(`check H: ${passed}/${passed + failures.length}`);

@@ -9,8 +9,13 @@
 // of the crawled 9260 (local-data/9260 - شرح رياض الصالحين.hashiya (1).gz), both
 // gitignored, and runs the app's own converter (ingest/turathBook.ts) and
 // entity detection (quran/detectEntities.ts) over both.
+//
+// With hadith-json/riyad_assalihin.json present (gitignored too) it also
+// runs the app's own matn report over each copy: how many numbered matn
+// blocks the dataset confirms (FOUND_ISSUES 186: the turath copy prints ﵁ and
+// ﷺ where the crawled one spells the words).
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { Block, BlockType, Entity } from '../src/types';
@@ -20,6 +25,8 @@ const { TocIndex } = await import('../src/ingest/importer');
 const { normalize, expandHonorifics } = await import('../src/lib/arabic');
 const { buildQuranIndex } = await import('../src/quran/quranIndex');
 const { detectEntities } = await import('../src/quran/detectEntities');
+const { readHadithJson } = await import('../src/retrieval/hadithJson');
+const { matchBookAgainstCollection } = await import('../src/retrieval/hadithJsonReport');
 
 const root = process.cwd();
 const BOOK_ID = 'shamela-9260';
@@ -181,7 +188,49 @@ const out = {
   },
   typography: { turathLigatures: ligatures, crawledDoubleParens: crawledParens, turathGuillemets },
   anchors: { crawled: crawled.filter((b) => b.anchor).length, turath: turath.filter((b) => b.anchor).length },
+  matnConfirmations: await confirmations(),
 };
+
+/**
+ * The app's own on-device report (`matchBookAgainstCollection`), the one
+ * Settings shows, run over each copy against Riyāḍ's hadith-json file:
+ * numbered matn blocks confirmed by their number or a neighbour's, and the
+ * numbers only one copy confirms. Null without the dataset.
+ */
+async function confirmations() {
+  const path = join(root, 'hadith-json', 'riyad_assalihin.json');
+  if (!existsSync(path)) return null;
+  const reading = readHadithJson(JSON.parse(readFileSync(path, 'utf8')), 'riyad_assalihin.json');
+  const slug = 'riyadussalihin';
+  const values = reading.entries.map((entry) => entry.value);
+  const rows = new Map(values.map((value) => [`${slug}:${value.number}`, { id: `r|${slug}:${value.number}`, resourceId: 'r', key: `${slug}:${value.number}`, value }]));
+  const resource = { id: 'r', collection: slug, entryCount: values.length } as never;
+  const run = async (blocks: Block[]) => {
+    const storage = {
+      async getQulEntries(_id: string, keys: string[]) {
+        return keys.flatMap((key) => rows.get(key) ?? []);
+      },
+      async listBlocks() {
+        return blocks;
+      },
+    };
+    return matchBookAgainstCollection(storage as never, { id: BOOK_ID, title: '9260' } as never, resource);
+  };
+  const a = await run(crawled);
+  const b = await run(turath);
+  const missed = (report: typeof a) => new Set(report.unmatched.map((miss) => String(miss.number)));
+  const ma = missed(a);
+  const mb = missed(b);
+  const summary = (report: typeof a) => ({ numbered: report.numbered, byNumber: report.byNumber, byNeighbour: report.byNeighbour, unmatched: report.unmatched.length });
+  return {
+    crawled: summary(a),
+    turath: summary(b),
+    missedOnlyByTurath: only(mb, ma).slice(0, 20),
+    missedOnlyByTurathCount: only(mb, ma).length,
+    missedOnlyByCrawledCount: only(ma, mb).length,
+  };
+}
+
 console.log(JSON.stringify(out, null, 2));
 
 // A few pages side by side, for the report.

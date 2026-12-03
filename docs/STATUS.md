@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **36** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **35** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -17,7 +17,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/device-harness` (P3; local, not pushed; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35. P3, the adb/DuckDuckGo harness: one commit (check S takes its books from `scripts/selectionFixture.mjs`) and uncommitted edits (dev hooks, `check-dev-only`, `vite.config.ts`); then the baseline W run (H1–H10) on the owner's PC and tablet; last touched 3 Dec 16:29 |
-| Open found issues | Maintenance | — | 36 open; notable 151, 152, 162, 165, 168–177, 178–186, 188–191, 192 (168–177 from fix batch 3's reviews, 178–186 from the faster import's, 188–191 from selection P1, 192 from #55's review) |
+| Open found issues | Maintenance | — | 35 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review) |
 
 ## Merged, next release
 
@@ -68,7 +68,7 @@ library sources", "Explain with turath") were settled by
 | Ḥadīth numbering, verified excerpts, picker when unsure | Ḥadīth | v0.6.30 ([#35](https://github.com/khacha329/Torjuman/pull/35)) | |
 | Verified ḥadīth English from hadith-json | Ḥadīth | v0.6.16 ([#16](https://github.com/khacha329/Torjuman/pull/16)) | Personal use; the files are never committed |
 | dorar.net gradings and narrators | Ḥadīth | ≤ v0.4.0 | |
-| Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 9260 in 4.9 s on the PC; tablet check; both tablets on this version before moving a turath book; 178–186 open |
+| Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 9260 in 4.9 s on the PC; tablet check; both tablets on this version before moving a turath book; 178–185 open; 186 fixed on `claude/fix-186` (turath's 9260 now confirms 1,602 numbered matns, the crawled copy 1,600; was 1,295) |
 | Faster Shamela import: download and parse overlapped, batched writes, rate limiter (3 in flight, 4 pages/s, back-off), speed and time left; 142, 143 fixed | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 11244: 207 s → 38 s on the PC; tablet check; Retry-After on `/shamela` needs `npm run proxy:deploy` (not confirmed by the sync) |
 | Screen wake lock during an import | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | Tablet check in Chrome and DuckDuckGo |
 | Shamela import (crawl through the proxy, resumable) | Library | ≤ v0.4.0 | ~40–50 min for 9260 until [#48](https://github.com/khacha329/Torjuman/pull/48); stops when the app closes; 152 open |

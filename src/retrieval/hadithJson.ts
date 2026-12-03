@@ -1,6 +1,6 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithJsonEntry, HadithNumbers, QulEntry, QulResource } from '../types';
-import { letterFold, normalize } from '../lib/arabic';
+import { expandHonorifics, letterFold, normalize } from '../lib/arabic';
 import { COMMENTARY_CATEGORY, matnShingles, stripApparatus } from './sharh';
 
 // The hadith-json dataset (github.com/AhmedBaset/hadith-json, scraped from
@@ -1008,7 +1008,9 @@ function shortQuoteHolds(
   candidate: HadithJsonEntry,
   at: (offset: number) => readonly HadithJsonEntry[],
 ): boolean {
-  const unnumbered = bookMatn.replace(BOOK_NUMBER, '');
+  // Signs written out, as `matnShingles` does: the entry spells what a book
+  // from turath.io prints as ﷺ or ﵁ (FOUND_ISSUES 186).
+  const unnumbered = expandHonorifics(bookMatn.replace(BOOK_NUMBER, ''));
   const raw = letterFold(unnumbered).split(' ').filter(Boolean);
   if (raw.length > SHORT_QUOTE_MAX_RAW_WORDS) return false;
   const words = letterFold(stripApparatus(unnumbered)).split(' ').filter(Boolean);
