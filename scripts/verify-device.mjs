@@ -185,7 +185,7 @@ const device = {
     // process starts a runtime, so the gap is measured, not assumed. Without
     // the pause the first tablet run (SM-X130, Android 16) put them 36–42 ms
     // apart, quicker than a finger, and no double-tap was recognised (nor was
-    // one at 166–217 ms apart since, so the gap may not be the cause). The
+    // one at 164–217 ms apart over the later runs, so the gap may not be the cause). The
     // case still says NOT-REALISTIC past 300 ms.
     fenced(p);
     return this.shell(`input tap ${p.x} ${p.y}; sleep 0.1; input tap ${p.x} ${p.y}`, why);
@@ -1312,8 +1312,8 @@ async function main() {
           result = { status: 'FAIL', detail: `stopped: ${String(error?.message ?? error).split('\n')[0]}` };
         }
         if (DRY) continue;
-        results.push({ id: testCase.id, orientation, ...result });
         if (result && aimRetries.length) result.detail += ` (aim retried once: ${aimRetries.join(', ')})`;
+        results.push({ id: testCase.id, orientation, ...result });
         console.log(`  ${result.status.padEnd(13)} ${testCase.id} ${orientation}: ${result.detail}`);
         for (const [h, answer] of Object.entries(result.answers ?? {})) (answers[h] ??= []).push(`${orientation}, ${testCase.id}: ${answer}`);
       }

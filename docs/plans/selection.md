@@ -1021,7 +1021,8 @@ project's docs assume for the tablet. The last full run: 13 PASS, 3 FAIL,
 - FAIL: W3 in landscape (H5: the held handle scrolled the page 1 px, and
   in landscape's 391 px the next paragraph was not on screen for the end to
   reach; the run before, 7 px was enough and it passed). W8 in both, the
-  double-tap: two injected taps 166–207 ms apart open no dictionary. Whether
+  double-tap: two injected taps 166–207 ms apart in that run (164–217 ms
+  over the later runs) open no dictionary. Whether
   a finger's double-tap does is the owner's check.
 - BASELINE (later steps): W7, W9, W10, W11.
 - **Intermittent in landscape: W3 and W4.** Over the later runs each passed
