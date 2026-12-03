@@ -183,7 +183,9 @@ export async function hadithVowelSource(
  * The imported entry the text search chooses with confidence for `arabic`,
  * over every imported collection, as the card path's search reads a segment
  * (`mode: 'segment'`): its Arabic, and what it is: `collection:number` where
- * the collection's numbers are citable, else the collection's name alone,
+ * the entry has a citation (`hadithCitation`: sunnah.com's number for a dump
+ * entry, the position for a hadith-json Riyāḍ or Forty), else the
+ * collection's name alone,
  * as a part's note names it (review of 160). Null for no choice, an
  * ambiguity, or a choice the search does not stand behind (FOUND_ISSUES 125).
  * The first call in a session loads every imported collection's index (each

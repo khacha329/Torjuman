@@ -52,7 +52,7 @@ import type { ShareBundle } from './bundle';
 // changed.
 //
 // ---------------------------------------------------------------------------
-// Three kinds of call, and the rule for each
+// Four kinds of call, and the rule for each
 //
 //   From the bundle      The shared chapter's own text, cards, marks, entities
 //                        and resolved references. Served entirely from memory.
@@ -72,6 +72,10 @@ import type { ShareBundle } from './bundle';
 //                        a screen the visitor is merely scrolling. The
 //                        mutating *controls* are hidden in share mode; this is
 //                        the backstop behind that, not the mechanism.
+//
+//   Kept for the visit   `putHadith`: a ḥadīth record fetched or merged again
+//                        during the visit is kept in memory and read back
+//                        first, and written nowhere (FOUND_ISSUES 151).
 //
 // The one thing that must never happen is a shared chapter appearing in the
 // visitor's own library, before or after viewing. Nothing here writes a book,

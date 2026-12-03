@@ -1,6 +1,6 @@
 # Import sunnah.com's own dump as the ḥadīth dataset
 
-Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–6 done; step 7 next.
+Status: **approved by the owner on 2026-12-02 ("Accept all eleven"); Q7 answered again after step 1 ("normalize").** Steps 1–7 done (2026-12-03).
 Base commit: c1ac832 (main, after PR #40)   Branch: claude/sunnah-dump-import
 
 This plan follows the Part 1 report of the sunnah.com order (`local-data/results/sunnah.md`, 2026-12-01; not committed) and builds on `docs/plans/hadith-text-matching.md` and `docs/plans/hadith-short-quote.md`. Step 1 is done; its results, under Design 6, reopen Q7.
@@ -442,6 +442,39 @@ Built as the revised design says. Where the code settled a detail:
   - The texts no longer overstate: a grade «where sunnah.com gives one» (Riyāḍ and the Forty have none); confirmations carried «where their text is found»; the picker's note says the dump covers all but Mālik and Aḥmad.
   - A dead fallback removed, a typographic apostrophe, and this list's PNG sentence corrected.
 - **For the PR:** the age departs from Design 7's wording (above), for the owner's OK; the U PNG lines are owed.
+
+#### Main merged in, and FOUND_ISSUES 149–151 (2026-12-03, the owner's order with step 7)
+
+- **Main merged** (fix batches 3 and 4, the faster import, Settings in tabs; DB_VERSION 14 is main's, and this branch adds no store or index). Both sides kept wherever they met. The branch's import numbering now reaches main's moved `cloudTranslation.ts` (Reading mode's quick translations too), and main's vowelling on cards cites a dump entry by sunnah.com's number and labels it «sunnah.com (data dump)» (`SegmentVowelling.fromDump`). D re-baselined (methods covered 99 + 2); P identical.
+- **149** (Muslim's numbers without their letter, and the Forty): **fixed for a collection imported from the dump.** The import answers both by sunnah.com's numbers, offline. The sheet already read it first; the card asked sunnah.com by the cited number first, so it still spent a request on a 404 (found by the review of 30cd2f8). The card now does not ask sunnah.com for a collection whose newest import is the dump, as for Mālik and Aḥmad, and does not send the reader for a key there. Left: a collection on hadith-json's file or not imported, and the sheet with sunnah.com as the preferred source.
+- **150** (a ḥadīth tapped before the key was set): **moot with the dump imported**, by reading: the sheet lays the import's English over the cached record.
+- **151** (sunnah.com English outside the ḥadīth cache): two of three parts fixed. A share visitor's refetch is kept in memory for the visit (`ShareStorageAdapter.putHadith`). A record whose date the old dorar merge reset (before 2026-12-03) is refreshed once. **Left for the owner:** the English copied into cards, backups and shared chapters (DECISIONS, "sunnah.com dump import, 2026-12-03", item 3).
+
+#### Step 7's results (2026-12-03)
+
+- **scripts/repro.mjs:**
+  - `--hadith-dir <dir>`, repeatable; each folder imported in turn, so a later folder's file replaces the earlier import of its collection, as Settings does.
+  - It waits for a new resource id, not a higher count, because a replacement leaves the count unchanged.
+  - It opens main's Settings tabs (Data for books and the backup, Library for the ḥadīth files).
+  - It passes the import's numbering to `hadithInPassage`, as the reader does (step 5's note).
+- **Before/after**, measured on the PC, `--no-paid`, the 34 ḥadīth cases of local-data/cases.json:
+  - before: hadith-json's files only;
+  - after: hadith-json's, then the eight converted files (`--hadith-dir ../hadith-json --hadith-dir local-data/sunnah/converted-normalize`).
+  - The results stay in local-data/results/sunnah-before and sunnah-after.
+  - **Outcomes:** the same. 21 pass and 13 fail before and after, every failure explained by its case.
+  - **English:** 79 ḥadīth segments; none gained English, none lost it.
+  - **33 segments changed:**
+    - 20 now show a number where they showed only the collection's name: Bukhārī, Muslim and Tirmidhī, e.g. «Ṣaḥīḥ Muslim 8a» for the owner's Jibrīl card, which read «Ṣaḥīḥ Muslim» before.
+    - Eight take their English from the dump, with its grade («Grade (sunnah.com): …»). Two of them took it from sunnah.com's API before (older-07e2tr); the other six from hadith-json's file. A part's note now carries the grade too.
+    - Two ambiguity notes now name the numbers they choose between.
+    - Five model references with a takhrīj list now read as the import's number.
+  - **Requests:** the before run logged 11 failed loads (404) in the page; the after run logged none.
+- **Checks on the final tree:**
+  - V 1784/1784 (2 new: 149's).
+  - H 429/429.
+  - D and P identical to their records; L holds; T ok.
+  - U: only the branch's 14 intended `.html` files differ from main's capture on this PC, and their manifest lines match. The PNG lines are owed (a container `--write-manifest`).
+  - B 1,116,301 bytes against main's 1,099,871, about +16 KB for the whole branch.
 
 ### 7. Settings
 

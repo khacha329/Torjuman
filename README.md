@@ -188,6 +188,41 @@ hold wherever its English is shown (card, sheet, on-device cut):
   or if the fetch fails, the cached copy is shown. Nothing is fetched in the
   background.
 
+### Ḥadīth English from sunnah.com's own data dump
+
+sunnah.com publishes its database as a dump (`HadithTable.sql.gz`, downloaded
+in a browser; its Cloudflare check refuses scripts). On the PC,
+
+    node scripts/sunnah-dump-convert.mjs <HadithTable.sql.gz> <folder> --books <books.json>
+
+writes one file per collection in the shape Settings → Ḥadīth English imports,
+for Bukhārī, Muslim, Tirmidhī, Abū Dāwūd, Nasāʾī, Ibn Mājah, Riyāḍ and the
+Forty. Importing one replaces that collection's hadith-json file. Mālik is not
+in the dump, and Aḥmad stays on hadith-json until its 15 unmatched entries are
+looked at. Nothing of the dump, or made from it, is committed.
+`docs/plans/sunnah-dump-import.md` is the design and its measurements.
+
+What changes with a dump file:
+
+- **Numbers are sunnah.com's.** A cited «Ṣaḥīḥ Muslim 8» reaches «8a» … «8e»
+  and «Ṣaḥīḥ al-Bukhārī 6116» its row, and the ḥadīth is named and linked as
+  sunnah.com names it («Ṣaḥīḥ Muslim 8a», `sunnah.com/muslim:8a`). A number is
+  still never trusted alone: the text must agree, at the number or within ten
+  of it, or found by its text. With a hadith-json file only Riyāḍ's and the
+  Forty's numbers are citable.
+- **Attributed to the dump**, «sunnah.com (data dump)», with sunnah.com's grade
+  where it gives one («Grade (sunnah.com): Sahih»), beside dorar's.
+- **Your confirmations are carried** across the re-import: each is matched to
+  the new file by its Arabic and renamed. One that cannot be matched is
+  dropped and counted, never pointed at another ḥadīth. Make a work backup
+  first; Settings says so. Cards made before the switch keep their own pick
+  but no longer show a carried confirmation until retranslated.
+- **Settings shows each collection's source and age.** The age is counted
+  from the day the file was converted. sunnah.com's terms ask that an offline
+  copy be refreshed at least monthly, so past 30 days Settings says how:
+  download the dump again, convert it, import the files. Nothing is fetched
+  for you.
+
 ### Ḥadīth English from hadith-json, found by text
 
 sunnah.com's English is also available as the hadith-json dataset, which the

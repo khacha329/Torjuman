@@ -162,7 +162,7 @@ export const HADITH_NEEDS_KEY =
   'No verified English translation was retrieved: sunnah.com requires an API key, which is not set in Settings. A model-generated translation is deliberately not substituted.';
 
 export const HADITH_IMPORT_ONLY =
-  'No verified English translation was found: for this collection the English comes only from the imported hadith-json file (Settings), and no imported ḥadīth matched this text. A model-generated translation is deliberately not substituted.';
+  'No verified English translation was found: for this collection the English comes only from the imported file (Settings), and no imported ḥadīth matched this text. A model-generated translation is deliberately not substituted.';
 
 export const HADITH_BY_TEXT =
   'Identified by its text; this dataset’s numbering is not the standard one, so no number is given.';
@@ -1134,9 +1134,22 @@ async function enrichHadith(
   // that does not is dropped, logged, and the next citation tried; the card
   // names it when nothing else gives English. Cached records are checked the
   // same way, so one saved before this check cannot slip past it.
+  //
+  // Not asked for a collection whose newest import is sunnah.com's own dump
+  // (FOUND_ISSUES 149), as Mālik and Aḥmad are never asked: the import below
+  // answers by sunnah.com's numbers, Muslim's letters and the Forty included,
+  // and where it finds nothing, sunnah.com's record at the same number holds
+  // the same Arabic. Asking first spent a request under the daily cap on
+  // «Muslim 8» or a Forty number, which sunnah.com does not serve. The sheet
+  // has the same rule (`lookupHadith`: a key is not spent on a ḥadīth the
+  // import answers).
+  const resources = await deps.storage.listQulResources();
+  const notAsked = (ref: HadithReference): boolean =>
+    SUNNAH_COM_SKIPPED.has(ref.collection) || hadithResourceFor(resources, ref.collection)?.numbering === 'sunnah';
   let record: HadithRecord | null = null;
   const refused: string[] = [];
   for (const reference of references) {
+    if (notAsked(reference)) continue;
     const fetched = await fetchHadith(deps.http, deps.storage, reference, deps.sunnahApiKey);
     if (!fetched || fetched.english === '') continue;
     if (!sunnahRecordAgrees(fetched, segment.arabic)) {
@@ -1166,7 +1179,7 @@ async function enrichHadith(
   const capped =
     !record &&
     deps.sunnahApiKey !== '' &&
-    references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection)) &&
+    references.some((ref) => !notAsked(ref)) &&
     sunnahLimiter.capReached();
   const sunnahNotes = [...refused.map(sunnahRefusedNote), capped ? SUNNAH_CAP_NOTE : undefined];
   const noEnglish = <T,>(result: T): T => {
@@ -1253,7 +1266,7 @@ async function enrichHadith(
         detail: [['reference', segment.reference ?? '(none)']],
       });
       const keyWouldHelp =
-        !deps.sunnahApiKey && references.some((ref) => !SUNNAH_COM_SKIPPED.has(ref.collection));
+        !deps.sunnahApiKey && references.some((ref) => !notAsked(ref));
       if (short.miss.status === 'ambiguous' && short.offers?.length) {
         return noEnglish(ambiguousOffer(
           segment,
@@ -1281,10 +1294,11 @@ async function enrichHadith(
       note: joinNotes(
         segment.note,
         // A sunnah.com key cannot help where every cited collection is one
-        // sunnah.com is never asked for (Mālik, Aḥmad), nor in a sharḥ of a
-        // non-citable collection when the model cited nothing: its numbers
-        // are never sent there. Say where the English comes from instead.
-        (references.length > 0 && references.every((ref) => SUNNAH_COM_SKIPPED.has(ref.collection))) ||
+        // sunnah.com is never asked for (Mālik, Aḥmad, or one imported from
+        // its dump), nor in a sharḥ of a non-citable collection when the
+        // model cited nothing: its numbers are never sent there. Say where
+        // the English comes from instead.
+        (references.length > 0 && references.every(notAsked)) ||
           (references.length === 0 && isNonCitable(deps.hadithScope))
           ? HADITH_IMPORT_ONLY
           : deps.sunnahApiKey

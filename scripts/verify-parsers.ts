@@ -6317,6 +6317,31 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
       ))[0].note;
     check('a Mālik miss says the English comes only from the import', await cardNote('Muwaṭṭaʾ Mālik 5'), HADITH_IMPORT_ONLY);
     check('  a Bukhārī miss still asks for the key', await cardNote('Ṣaḥīḥ al-Bukhārī 1'), HADITH_NEEDS_KEY);
+
+    // FOUND_ISSUES 149: a collection whose newest import is sunnah.com's dump
+    // is not asked of sunnah.com by number either, key or not; the import
+    // answers by sunnah.com's numbers. One imported from hadith-json still is.
+    const imported = (numbering?: 'sunnah') => ({
+      ...empty,
+      async listQulResources() {
+        return [{ id: 'm', kind: 'hadith-json', collection: 'muslim', entryCount: 0, importedAt: 1, ...(numbering ? { numbering } : {}) }];
+      },
+      async getQulEntries() { return []; },
+      async getQulEntry() { return undefined; },
+    });
+    const asked = async (numbering?: 'sunnah') => {
+      const before = requests;
+      const [card] = await enrichSegments(
+        [{ type: 'hadith', arabic: 'نص', english: '', reference: 'Ṣaḥīḥ Muslim 8' }] as never,
+        { http: http as never, storage: imported(numbering) as never, quran: {} as never, sunnahApiKey: 'fake-key' },
+      );
+      return [requests - before, /sunnah\.com key|requires an API key/.test(String(card.note))];
+    };
+    // The note is the import's own reason (here: too short to identify), with
+    // no word of a key, which would never be used.
+    check('149: Muslim from the dump is not asked of sunnah.com, and the note does not send for a key',
+      await asked('sunnah'), [0, false]);
+    check('  Muslim from hadith-json still is', (await asked())[0], 1);
   }
 
   // sunnah.com: the confirmation (FOUND_ISSUES 116), the app's request

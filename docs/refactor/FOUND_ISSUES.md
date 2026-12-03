@@ -5936,7 +5936,7 @@ the passage cut only. The first is shared with the cloud cards' "model's
 wording" marks (133): the verse check and the card replays (181 + 180)
 show no change. V 1626/1626 (five new, four failing before).
 
-## 149. sunnah.com is asked for Muslim's numbers without their letter, and for a Forty it does not serve (2026-12-01, measured; moot with sunnah.com's dump imported, 2026-12-03)
+## 149. sunnah.com is asked for Muslim's numbers without their letter, and for a Forty it does not serve (2026-12-01, measured; fixed in sunnah-dump-import for a collection imported from sunnah.com's dump, 2026-12-03)
 
 Measured with the owner's key on the day it arrived. `fetchHadith` asks
 `/v1/collections/{slug}/hadiths/{n}` with the cited number as the model
@@ -5959,20 +5959,30 @@ text the confirmation of 116 then checks), or list the book's numbers
 once. Each costs requests under the daily cap. Left unfixed: not in the
 order that found it.
 
-**Moot with sunnah.com's dump imported** (sunnah-dump-import, 2026-12-03, by
-reading; docs/plans/sunnah-dump-import.md). Every collection a reference can
-name (`COLLECTION_SLUGS`) is one of the eight the converter writes from
-sunnah.com's own dump, or Mālik or Aḥmad, which are never asked of
+**Fixed in sunnah-dump-import (2026-12-03), for a collection imported from
+sunnah.com's dump** (docs/plans/sunnah-dump-import.md). Every collection a
+reference can name (`COLLECTION_SLUGS`) is one of the eight the converter
+writes from the dump, or Mālik or Aḥmad, which are never asked of
 sunnah.com. The dump carries Muslim's letters and the Forty, and a cited
 number resolves through them (step 3): «Muslim 8» finds «8 a» … «8 e», and
-the Forty answers by number, offline, with no request. The card
-(`enrich`) and the sheet (`lookupHadith`) try the import first and ask
-sunnah.com only where it found nothing; there sunnah.com's record at the same
-number holds the same Arabic, which the import has already refused, so its
-answer could not be shown either. Left as it was: a collection still on
-hadith-json's file, or not imported, and sunnah.com chosen as the preferred
-source, still send «8» and the Forty's numbers and get nothing. Not fixed,
-because the import answers both offline and each fix costs requests.
+the Forty answers by number, offline. Where the import finds nothing,
+sunnah.com's record at the same number holds the same Arabic, so its answer
+could not be shown either. So the reader's outcome was moot once the dump
+was imported, but not the request: the card (`enrich`) asked sunnah.com by
+the cited number before it read the import by reference, and so still sent
+«Muslim 8» or a Forty number, one request under the daily cap for a 404
+(found by the review of 30cd2f8, by reading). The card now does not ask
+sunnah.com for a collection whose newest import is the dump, as it does not
+ask for Mālik or Aḥmad, and its note no longer sends the reader for a key
+there. The sheet (`lookupHadith`) already read the import first and spent no
+key on what it answered. Check V covers both: the dump's Muslim not asked,
+hadith-json's still asked.
+
+Left as they were: a collection still on hadith-json's file, or not
+imported, still sends «8» and the Forty's numbers and gets nothing; and the
+sheet with sunnah.com chosen as the preferred source still asks first, by
+the owner's choice of source. Not fixed, because the import answers both
+offline and each fix costs requests.
 
 ## 150. A ḥadīth tapped before the key was set never gets sunnah.com's English (2026-12-01, by reading; moot with sunnah.com's dump imported, 2026-12-03)
 
@@ -5987,8 +5997,8 @@ Pre-existing; it only matters with a key. A fix could treat a record with no
 English as a miss for sunnah.com (with a key, online, under the cap) and
 keep its gradings, as the refresh does. Left unfixed: not in the order.
 
-**Moot with sunnah.com's dump imported** (sunnah-dump-import, 2026-12-03, by
-reading). The sheet reads the import before the cache, and lays the import's
+**Closed as moot with sunnah.com's dump imported** (sunnah-dump-import,
+2026-12-03, by reading; confirmed by the review of 30cd2f8). The sheet reads the import before the cache, and lays the import's
 English over the cached dorar record (`withLocalEnglish`), so a Riyāḍ ḥadīth
 tapped before the key shows sunnah.com's English from the dump whatever the
 cache holds. Where the import finds nothing, sunnah.com's record at that
@@ -5998,7 +6008,7 @@ from the dump. Not fixed: a record with no English treated as a miss would
 ask sunnah.com again on every tap of a ḥadīth it does not have, unless a
 "last asked" date were stored, and the dump makes that unnecessary.
 
-## 151. sunnah.com English outside the ḥadīth cache is never refreshed (2026-12-01, by reading; two of three parts fixed in sunnah-dump-import, 2026-12-03; the cards' copies for the owner)
+## 151. sunnah.com English outside the ḥadīth cache is never refreshed (2026-12-01, by reading; two of three parts done in sunnah-dump-import, 2026-12-03; open for the cards' copies, the owner's question)
 
 Found by the same review. The monthly refresh covers the `hadiths` store
 only. A card segment keeps the English it was given (stored in `cards`), and
@@ -6010,14 +6020,16 @@ cached before the fixes had `fetchedAt` reset by the dorar merge, so their
 first refresh may come up to a month late (once). Left unfixed: the order
 asked for the cache.
 
-**Fixed in sunnah-dump-import (2026-12-03), two of the three parts:**
+**Two of the three parts done in sunnah-dump-import (2026-12-03):**
 - **The visitor's re-fetch.** `ShareStorageAdapter.putHadith` keeps the
   record in memory for the visit, and `getHadith` reads it before the
   bundle's. A visitor with a key fetches a stale bundled record once per
   visit, not on every tap. It is never written to the visitor's database,
   because it carries the author's gradings from the bundle. Check D's
   share-adapter scenario records the put and the read, and that the
-  database is unchanged.
+  database is unchanged. A bundled record that is stale (over 30 days, or
+  stamped before the cutoff below) is still fetched again once on each
+  visit, by a visitor with a key, because the bundle's stamp never changes.
 - **The reset dates.** A record holding sunnah.com's English and dorar's
   gradings, stamped before 2026-12-03 (v0.6.32, which stopped the merge
   resetting `fetchedAt`, was deployed on 2026-12-02), is due for refresh
