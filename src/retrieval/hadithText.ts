@@ -1,4 +1,4 @@
-import { letterFold } from '../lib/arabic';
+import { HONORIFIC_LIGATURES, letterFold } from '../lib/arabic';
 import { stripApparatus } from './sharh';
 import {
   agreement,
@@ -74,8 +74,15 @@ import {
 /**
  * The index format. Bump it when the fold, the hash, the window or the value
  * layout changes: a stored index of another version is rebuilt, never read.
+ *
+ * 2 (FOUND_ISSUES 186): `HONORIFICS` grew from six phrases to every one in
+ * `HONORIFIC_LIGATURES`. Counted over the owner's hadith-json files before the
+ * change, every collection holds some of the twelve added phrases (an-Nasāʾī
+ * 454 of 5,768 entries, «عز وجل» in 379; Bukhārī 191 of 7,277; the Forty 2 of
+ * 42), so the dataset side's windows changed and an index of version 1 would
+ * answer for words its entries no longer have.
  */
-export const INDEX_VERSION = 1;
+export const INDEX_VERSION = 2;
 
 /** Words per window. The same four as `matnShingles`, so the two agree on what "a run" is. */
 export const SHINGLE_WORDS = 4;
@@ -193,8 +200,25 @@ const MAX_POSITION = 0xffff;
  * neither. `letterFold` already drops the ligature (it is not a letter), so
  * deleting the spelled-out forms makes all three the same stream of words.
  * Written as they come out of `letterFold` (ى → ي, ة → ه).
+ *
+ * Every phrase turath.io writes as one sign (`HONORIFIC_LIGATURES`), not only
+ * the six this list once named (the spelled forms of ﷺ ﵊ ﵄ ﵃ ﵂ ﵁). With
+ * only those, a turath book lost «عز وجل», «عليه السلام», «تبارك وتعالى» and
+ * the rest with their sign while the dataset kept the words, so every window
+ * a quotation shared across one of them missed (FOUND_ISSUES 186). Derived,
+ * so a ligature added to the table is deleted here too. Order does not
+ * matter: phrases are compared word for word, and no phrase is the opening
+ * words of another («عنه» is not «عنهما»).
  */
-const HONORIFICS: readonly (readonly string[])[] = [
+const HONORIFICS: readonly (readonly string[])[] = HONORIFIC_LIGATURES.map(([, words]) => letterFold(words).split(' '));
+
+/**
+ * The six phrases `HONORIFICS` named before FOUND_ISSUES 186. Kept for one
+ * reader only: the owner's ḥadīth confirmations are keyed by the quotation's
+ * folded words (`hadithPassageKey`), so a confirmation saved before the list
+ * grew is found under the words this list leaves (retrieval/hadithChoices.ts).
+ */
+const HONORIFICS_BEFORE_186: readonly (readonly string[])[] = [
   ['صلي', 'الله', 'عليه', 'وسلم'],
   ['عليه', 'الصلاه', 'والسلام'],
   ['رضي', 'الله', 'عنهما'],
@@ -212,12 +236,21 @@ export interface FoldedText {
 
 /** `letterFold`, split into words, honorifics removed, with a map back to the folded words. */
 export function foldForMatch(text: string): FoldedText {
+  return foldWithout(text, HONORIFICS);
+}
+
+/** `foldForMatch` as it was before FOUND_ISSUES 186, for the confirmations saved then. */
+export function foldForMatchBefore186(text: string): FoldedText {
+  return foldWithout(text, HONORIFICS_BEFORE_186);
+}
+
+function foldWithout(text: string, honorifics: readonly (readonly string[])[]): FoldedText {
   const all = letterFold(text).split(' ').filter(Boolean);
   const words: string[] = [];
   const source: number[] = [];
   let i = 0;
   outer: while (i < all.length) {
-    for (const honorific of HONORIFICS) {
+    for (const honorific of honorifics) {
       if (honorific.every((word, k) => all[i + k] === word)) {
         i += honorific.length;
         continue outer;

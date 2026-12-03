@@ -1,6 +1,6 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithJsonEntry, QulEntry } from '../types';
-import { letterFold } from '../lib/arabic';
+import { expandHonorifics, letterFold } from '../lib/arabic';
 import { delay } from '../lib/delay';
 import {
   BOOK_NUMBER,
@@ -64,12 +64,14 @@ export type ShortQuotePhrase =
  * The book's quotation as a phrase to search for, or why it is not one.
  *
  * Prepared as `shortQuoteHolds` prepares it (the printed number and the
- * apparatus stripped), then folded with `foldForMatch`, so honorifics are
- * gone: «صلى الله عليه وسلم» alone folds to nothing and is refused as empty,
+ * apparatus stripped, the honorific signs of a book from turath.io written
+ * out, so a sign counts as the words it stands for against the raw-word cap,
+ * as the spelled words of a crawled book do: FOUND_ISSUES 186), then folded
+ * with `foldForMatch`, so honorifics are gone: «صلى الله عليه وسلم» alone folds to nothing and is refused as empty,
  * which also keeps it off the 125 Mālik rows that have no Arabic at all.
  */
 export function shortQuotePhrase(text: string): ShortQuotePhrase {
-  const unnumbered = text.replace(BOOK_NUMBER, '');
+  const unnumbered = expandHonorifics(text.replace(BOOK_NUMBER, ''));
   const raw = letterFold(unnumbered).split(' ').filter(Boolean);
   if (raw.length > SHORT_QUOTE_MAX_RAW_WORDS) return { refused: 'too-long' };
   const { words } = foldForMatch(stripApparatus(unnumbered));

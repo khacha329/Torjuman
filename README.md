@@ -2056,14 +2056,23 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   absent on older books, which are Shamela's), and Resume continues a turath
   book from turath, never by crawling its gaps from Shamela. A whole-tablet or
   per-book transfer carries the field with the book row.
-- **The ligatures are written out only where text is shown and searched.** In
+- **The ligatures are written out where text is shown, searched, or compared
+  with a ḥadīth dataset; `Block.text` keeps them.** In
   the reader each sign stays in the page, drawn at no size, and its words are
   CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
   `BlockText.tsx`), so the text content still equals `Block.text` character for
   character and selection offsets are untouched; Android's fonts lack most of
   these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
   with them expanded (`blockSearchText`), contents titles are expanded at
-  import, and search snippets expand them.
+  import, and search snippets expand them. Where a book's matn is compared
+  with a dataset's spelled text, the signs are written out before folding
+  (`matnFold`, so `agreement` and the commentary lookup `findSharh`, and the
+  short-quote checks), so a turath page compares as the crawled copy does;
+  the text search deletes every honorific phrase on both sides
+  (`HONORIFICS`, derived from the ligature table). Before FOUND_ISSUES 186
+  neither did, and turath's 9260 confirmed 1,295 of its numbered matns
+  against Riyāḍ's dataset where the crawled copy confirms 1,600; it now
+  confirms 1,602 (`npm run measure:turath-import`).
 - **Conversion** (`ingest/turathBook.ts`): keys decoded (single diacritics
   U+064B–U+065F standing for turath's field names), headings → contents, each
   line → a paragraph, a title `<span>` covering a line → a heading, verses in
@@ -2071,8 +2080,10 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   Shamela parser's test, applied here to every parenthesis) → verse runs, «…» → quoted
   speech, and the lines after the `_________` rule → `footnote` blocks (a new
   block type, small and ruled off under the text). Structure detection reads
-  the ligature forms of «رضي الله عنه» and the ṣalāh, as does the narrator
-  finder. Block ids, order and contents nodes are formed exactly as the crawl
+  the ligature forms of «رضي الله عنه» and the ṣalāh, as do the narrator
+  finder and the isnād closer that cuts a matn's chain before it is
+  compared (`ISNAD_CLOSER`, since FOUND_ISSUES 186). Block ids, order and
+  contents nodes are formed exactly as the crawl
   forms them.
 - **Nothing is written until the whole file is converted.** When turath has no
   file, cannot be reached, or sends something unreadable, the book is crawled
