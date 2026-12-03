@@ -98,7 +98,7 @@ export const BlockRow = memo(function BlockRow({
           >
             {pageStart.volume !== null && <div>ج{toArabicNumerals(pageStart.volume)}</div>}
             {pageStart.printPage !== null && (
-              <div className="text-muted/70">ص{toArabicNumerals(pageStart.printPage)}</div>
+              <div className="text-muted">ص{toArabicNumerals(pageStart.printPage)}</div>
             )}
           </div>
         )}

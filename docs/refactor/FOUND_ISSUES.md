@@ -7111,6 +7111,10 @@ by a thousandth: muted on the page is the palette's tightest text pair
 (check C, pair 3). Measured by check C (pair 46). The owner's Q8: full
 `text-muted` in step 4b (4.50 light, 6.71 dark). Allowed in C until then.
 
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the ص page
+number is full `text-muted`, in BlockRow.tsx; check C measures 4.50 (4.501)
+light and 6.71 dark and allows it no longer.
+
 ## 197. The verse reference is 3.62:1 (2026-12-03, measured)
 
 A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,

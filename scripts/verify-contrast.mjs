@@ -320,7 +320,7 @@ const PAIRS = [
   ['54', 'Import and onboarding errors: danger-ink-mid on danger', ['danger-ink-mid'], ['danger'], TEXT],
   ['55', 'Library and share errors: danger-text on danger', ['danger-text'], ['danger'], TEXT],
   ['56', 'Card panel success note: ok-ink-mid on ok', ['ok-ink-mid'], ['ok'], TEXT],
-  ['46', 'ص page number: muted/70 on the page (BlockRow.tsx)', ['muted/70', 'parchment'], ['parchment'], TEXT],
+  ['46', 'ص page number: muted on the page (BlockRow.tsx)', ['muted'], ['parchment'], TEXT],
   ['47', 'Verse reference: verse/70 on the page (annotations.ts)', ['verse/70', 'parchment'], ['parchment'], TEXT],
   ['48', 'Card-marker count: accent/70 on accent/15 (BlockRow.tsx)', ['accent/70', 'accent/15', 'parchment'], ['accent/15', 'parchment'], TEXT],
   ['49', 'Quoted speech: ink/90 on the page', ['ink/90', 'parchment'], ['parchment'], TEXT],
@@ -341,11 +341,9 @@ const PAIRS = [
 // which takes their rows out.
 const ALLOWED = {
   'light 15': { ratio: 2.14, issue: 195 },
-  'light 46': { ratio: 2.63, issue: 196 },
   'light 47': { ratio: 3.62, issue: 197 },
   'light 48': { ratio: 2.75, issue: 198 },
   // The same two in the dark palette, until step 4b gives them full colour.
-  'dark 46': { ratio: 3.96, issue: 196 },
   'dark 48': { ratio: 3.89, issue: 198 },
 };
 
