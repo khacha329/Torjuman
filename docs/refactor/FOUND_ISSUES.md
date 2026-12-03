@@ -6160,7 +6160,7 @@ the passage cut only. The first is shared with the cloud cards' "model's
 wording" marks (133): the verse check and the card replays (181 + 180)
 show no change. V 1626/1626 (five new, four failing before).
 
-## 149. sunnah.com is asked for Muslim's numbers without their letter, and for a Forty it does not serve (2026-12-01, measured)
+## 149. sunnah.com is asked for Muslim's numbers without their letter, and for a Forty it does not serve (2026-12-01, measured; fixed in sunnah-dump-import for a collection imported from sunnah.com's dump, 2026-12-03)
 
 Measured with the owner's key on the day it arrived. `fetchHadith` asks
 `/v1/collections/{slug}/hadiths/{n}` with the cited number as the model
@@ -6183,7 +6183,37 @@ text the confirmation of 116 then checks), or list the book's numbers
 once. Each costs requests under the daily cap. Left unfixed: not in the
 order that found it.
 
-## 150. A ḥadīth tapped before the key was set never gets sunnah.com's English (2026-12-01, by reading)
+**Fixed in sunnah-dump-import (2026-12-03), for a collection imported from
+sunnah.com's dump** (docs/plans/sunnah-dump-import.md). Every collection a
+reference can name (`COLLECTION_SLUGS`) is one of the eight the converter
+writes from the dump, or Mālik or Aḥmad, which are never asked of
+sunnah.com. The dump carries Muslim's letters and the Forty, and a cited
+number resolves through them (step 3): «Muslim 8» finds «8 a» … «8 e», and
+the Forty answers by number, offline. Where the import finds nothing,
+sunnah.com's record at the same number holds the same Arabic, so its answer
+could not be shown either. So the reader's outcome was moot once the dump
+was imported, but not the request. The card (`enrich`) asked sunnah.com by
+the cited number before it read the import by reference (found by the
+review of 30cd2f8), and the sheet (`lookupHadith`) asked it whenever the
+import found nothing (found by the review of 3390d8f, by reading). Both
+still sent «Muslim 8» or a Forty number, one request under the daily cap for
+a 404. Neither now asks sunnah.com for a collection whose newest import is
+the dump, as neither asks for Mālik or Aḥmad, and the card's note no longer
+sends the reader for a key there. Check V covers both: the dump's Muslim not
+asked, hadith-json's still asked. On the owner's cards the page logged 11
+failed loads (404) before and none after (the plan's step 7); the harness
+does not log their addresses, so that they were sunnah.com's is inferred.
+What it gives up for those
+collections: sunnah.com's later edits to the English, and its full Arabic
+(the plan's "Main merged in" section).
+
+Left as they were: a collection still on hadith-json's file, or not
+imported, still sends «8» and the Forty's numbers and gets nothing; and the
+sheet with sunnah.com chosen as the preferred source still asks, by the
+owner's choice of source. Not fixed, because the import answers both
+offline and each fix costs requests.
+
+## 150. A ḥadīth tapped before the key was set never gets sunnah.com's English (2026-12-01, by reading; moot with sunnah.com's dump imported, 2026-12-03)
 
 Found by the review of the sunnah.com safety fixes. The sheet caches
 dorar's answer (gradings, no English) under the entity's reference, e.g.
@@ -6196,7 +6226,18 @@ Pre-existing; it only matters with a key. A fix could treat a record with no
 English as a miss for sunnah.com (with a key, online, under the cap) and
 keep its gradings, as the refresh does. Left unfixed: not in the order.
 
-## 151. sunnah.com English outside the ḥadīth cache is never refreshed (2026-12-01, by reading)
+**Closed as moot with sunnah.com's dump imported** (sunnah-dump-import,
+2026-12-03, by reading; confirmed by the review of 30cd2f8). The sheet reads the import before the cache, and lays the import's
+English over the cached dorar record (`withLocalEnglish`), so a Riyāḍ ḥadīth
+tapped before the key shows sunnah.com's English from the dump whatever the
+cache holds. Where the import finds nothing, sunnah.com's record at that
+number has the same Arabic the import refused, so asking it would not show
+English either (149's note). Left as it was: for a collection not imported
+from the dump. Not fixed: a record with no English treated as a miss would
+ask sunnah.com again on every tap of a ḥadīth it does not have, unless a
+"last asked" date were stored, and the dump makes that unnecessary.
+
+## 151. sunnah.com English outside the ḥadīth cache is never refreshed (2026-12-01, by reading; two of three parts done in sunnah-dump-import, 2026-12-03; open for the cards' copies, the owner's question)
 
 Found by the same review. The monthly refresh covers the `hadiths` store
 only. A card segment keeps the English it was given (stored in `cards`), and
@@ -6207,6 +6248,33 @@ fetches a stale bundled record again on every tap, each counted; and records
 cached before the fixes had `fetchedAt` reset by the dorar merge, so their
 first refresh may come up to a month late (once). Left unfixed: the order
 asked for the cache.
+
+**Two of the three parts done in sunnah-dump-import (2026-12-03):**
+- **The visitor's re-fetch.** `ShareStorageAdapter.putHadith` keeps the
+  record in memory for the visit, and `getHadith` reads it before the
+  bundle's. A visitor with a key fetches a stale bundled record once per
+  visit, not on every tap. It is never written to the visitor's database,
+  because it carries the author's gradings from the bundle. Check D's
+  share-adapter scenario records the put and the read, and that the
+  database is unchanged. A bundled record that is stale (over 30 days, or
+  stamped before the cutoff below) is still fetched again once on each
+  visit, by a visitor with a key, because the bundle's stamp never changes.
+- **The reset dates.** A record holding sunnah.com's English and dorar's
+  gradings, stamped before 2026-12-03 (v0.6.32, which stopped the merge
+  resetting `fetchedAt`, was deployed on 2026-12-02), is due for refresh
+  once, on its next use (`sunnahRecordIsStale`). The refresh stamps it
+  truly. Check V covers the four cases.
+
+**Not fixed: the copies in cards, work backups and shared chapters.** The
+dump does not make this part moot. A card keeps the English it was given,
+whether from the API or from the dump, and re-importing a fresher dump
+refreshes the import, not the cards. Doing it means rewriting the owner's
+stored cards (a segment's `english`, a part's `wholeHadith`, its excerpt,
+which is cut from that English, and the choices' English), online or from
+the import, and it cannot reach copies already sent as shared chapters or
+kept in backups. Whether quotations in the owner's own cards count as the
+"offline copy" sunnah.com's terms ask to refresh, and if so how, is the
+owner's question: DECISIONS, "sunnah.com dump import, 2026-12-03".
 
 ## 152. The import of 9260 kept no blocks on pages 2442–2444 (2026-12-01, measured; cause found in fix batch 3: shamela.ws; needs the owner)
 
@@ -6969,3 +7037,19 @@ it. Found while checking readSelection's callers for 187's fix. Left.
 which this disputes; a fix counts an element position as the characters of
 the children before its offset, and an end at (next block, 0) as the
 previous block's end.
+
+## 192. The ḥadīth sheet sends a reader with no key to add one where the key would not be used (2026-12-03, by reading)
+
+With no sunnah.com key set, the sheet's amber note says that sunnah.com
+carries the English and needs a key, and links to Settings
+(`HadithSheet.tsx`, the `!secrets.getSunnahKey()` branch). For Mālik and
+Aḥmad that was never true: they are never asked of sunnah.com
+(`SUNNAH_COM_SKIPPED`). Since sunnah-dump-import (149's fix on the sheet)
+it is not true either for a collection whose newest import is sunnah.com's
+dump, unless sunnah.com is the preferred source. The card's note already
+says so (`keyWouldHelp`, `HADITH_IMPORT_ONLY`). Found by the review of
+573d8b6. A fix has `lookupHadith` say whether sunnah.com would have been
+asked, and the sheet show the key prompt only then. It changes the note's
+text in check U's reader captures. Left: outside the order, and harmless
+beyond a misleading link.
+

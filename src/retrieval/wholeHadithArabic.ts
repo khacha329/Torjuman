@@ -1,7 +1,7 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithJsonEntry, TranslatedSegment } from '../types';
 import { delay } from '../lib/delay';
-import { composeEnglish, findLocalHadith, HADITH_JSON_COLLECTIONS } from './hadithJson';
+import { composeEnglish, findLocalHadith, HADITH_JSON_COLLECTIONS, hadithResourceFor } from './hadithJson';
 import { containsShortQuote, foldEntry, shortQuotePhrase } from './hadithShortQuote';
 import { loadHadithIndexes, searchHadithText } from './hadithTextIndex';
 
@@ -79,7 +79,10 @@ export async function wholeHadithArabic(
   if (!('refused' in phrase)) {
     const named = HADITH_JSON_COLLECTIONS.filter((collection) => segment.partOf?.includes(collection.displayName))
       .sort((a, b) => b.displayName.length - a.displayName.length)[0];
-    const resource = named ? imported.find((r) => r.collection === named.slug) : undefined;
+    // The newest import of the collection, as every reader of an import takes
+    // it (sunnah-dump plan step 2): a tab killed during a replacement can
+    // leave the old one beside it.
+    const resource = named ? hadithResourceFor(imported, named.slug) : undefined;
     if (!resource) return null;
     for (let from = 1; from <= resource.entryCount; from += READ_BATCH) {
       if (from > 1) await delay(0);

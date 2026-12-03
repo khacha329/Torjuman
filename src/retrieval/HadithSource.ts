@@ -14,8 +14,21 @@ import { sunnahLimiter } from './sunnahLimits';
 import { hadithChoicesFor } from './hadithChoices';
 import { searchDorar, type DorarDiagnostics } from './dorar';
 import { narratorIn } from './narrator';
-import { composeEnglish, findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection } from './hadithJson';
+import {
+  composeEnglish,
+  findLocalHadith,
+  fromSunnahDump,
+  HADITH_JSON_ATTRIBUTION,
+  hadithCitation,
+  hadithJsonCollection,
+  hadithNumberingOf,
+  hadithResourceFor,
+  SUNNAH_DUMP_ATTRIBUTION,
+  type HadithCitation,
+} from './hadithJson';
+import type { HadithJsonEntry } from '../types';
 import { loadHadithIndexes, searchHadithText, type IndexProgress } from './hadithTextIndex';
+import { numberHintFor, type NumberHint } from './hadithText';
 import { findShortQuote, shortQuoteIsPart, shortQuotePhrase, textMatchIsPart } from './hadithShortQuote';
 import { recordRetrieval } from '../services/retrievalLog';
 
@@ -148,10 +161,10 @@ export const HADITH_SOURCES: HadithSourceDescriptor[] = [
   },
   {
     id: 'hadith-json',
-    displayName: 'hadith-json (local)',
+    displayName: 'Imported files (local)',
     providesEnglish: true,
     needsKey: false,
-    note: `English from files you import in Settings — Riyāḍ aṣ-Ṣāliḥīn, Nawawī’s Forty and the nine books but ad-Dārimī, attributed “${HADITH_JSON_ATTRIBUTION}”. Works offline, needs no key, and is always tried first once imported; choosing it here only stops the sunnah.com key being spent on a ḥadīth it already covers.`,
+    note: `English from files you import in Settings (Ḥadīth English) — Riyāḍ aṣ-Ṣāliḥīn, Nawawī’s Forty and the nine books but ad-Dārimī: hadith-json’s, attributed “${HADITH_JSON_ATTRIBUTION}”, or, for all but Mālik and Aḥmad, sunnah.com’s own data dump converted on the PC, attributed “${SUNNAH_DUMP_ATTRIBUTION}”. Works offline, needs no key, and is always tried first once imported; choosing it here only stops the sunnah.com key being spent on a ḥadīth it already covers.`,
   },
 ];
 
@@ -192,12 +205,7 @@ export async function lookupHadith(
     ? await findLocalHadith(storage, query.reference, query.arabicText)
     : null;
   let local: LocalEnglish | null = byReference
-    ? {
-        english: byReference.english,
-        collection: byReference.collection,
-        citable: byReference.citable,
-        number: byReference.entry.number,
-      }
+    ? localEnglish(byReference.collection, byReference.entry, byReference.english)
     : null;
   let text: TextLookup | undefined;
   if (!local && query.reference) {
@@ -218,6 +226,19 @@ export async function lookupHadith(
   const finish = (record: HadithRecord | null): HadithRecord | null =>
     withLocalEnglish(record, local, query);
   const parsed = query.reference ? parseHadithReference(query.reference) : null;
+  // Not asked of sunnah.com by number, as Mālik and Aḥmad are not: a
+  // collection whose newest import is sunnah.com's own dump, unless sunnah.com
+  // was chosen as the preferred source (FOUND_ISSUES 149). The import above
+  // answers by sunnah.com's numbers, Muslim's letters and the Forty included;
+  // where it found nothing, sunnah.com's record at the same number holds the
+  // same Arabic, and «Muslim 8» or a Forty number is a 404 there. The card has
+  // the same rule (`enrichHadith`). A refresh of a cached record is not
+  // affected: terms ask that it be kept current.
+  const notAsked =
+    !parsed ||
+    SUNNAH_COM_SKIPPED.has(parsed.collection) ||
+    (options.preferred !== 'sunnah' &&
+      hadithResourceFor(await storage.listQulResources(), parsed.collection)?.numbering === 'sunnah');
   // The answer, with `text` dropped when a matched text's English is not the
   // English returned (an English already on the record wins in withLocalEnglish).
   // A sunnah.com English is checked against the book's matn first and dropped
@@ -253,8 +274,7 @@ export async function lookupHadith(
       !record?.english &&
       options.online &&
       options.sunnahApiKey &&
-      parsed &&
-      !SUNNAH_COM_SKIPPED.has(parsed.collection) &&
+      !notAsked &&
       sunnahLimiter.capReached()
     ) {
       sunnahNote = SUNNAH_CAP_NOTE;
@@ -287,6 +307,7 @@ export async function lookupHadith(
     (refresh ||
       (!record?.english &&
         wantSunnah &&
+        !notAsked &&
         (!local || options.preferred === 'sunnah'))) &&
     parsed &&
     options.sunnahApiKey
@@ -350,8 +371,27 @@ interface LocalEnglish {
   english: string;
   collection: string;
   citable: boolean;
-  /** The dataset's position: shown or linked only where `citable`. */
+  /** The dataset's position: never shown as a citation. */
   number: number;
+  /** `hadithCitation`: the number shown and linked; null when not `citable` (plan step 4). */
+  citation: HadithCitation | null;
+  /** From a file converted from sunnah.com's dump: its attribution, and its grade where it gives one. */
+  fromDump?: true;
+  sunnahGrade?: string;
+}
+
+/** The imported English of one entry, as the sheet and the device take it. */
+function localEnglish(collection: string, entry: HadithJsonEntry, english: string): LocalEnglish {
+  const citation = hadithCitation(collection, entry);
+  return {
+    english,
+    collection,
+    citable: citation !== null,
+    number: entry.number,
+    citation,
+    ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}),
+    ...(fromSunnahDump(entry) && entry.grade ? { sunnahGrade: entry.grade } : {}),
+  };
 }
 
 /**
@@ -378,19 +418,13 @@ export async function lookupByText(
       recordFailure(collection, error),
     );
     if (loaded.length === 0) return { local: null, text: { status: 'no-match', collection } };
-    const result = await searchHadithText(storage, loaded, arabicText, {
-      mode: 'segment',
-      hints:
-        scope.numberHint !== undefined
-          ? [
-              {
-                collection,
-                number: scope.numberHint,
-                inDatasetNumbering: hadithJsonCollection(collection)?.citableNumbers ?? false,
-              },
-            ]
-          : [],
-    });
+    // The book's printed number, in the import's own numbering (plan step 3).
+    const hint =
+      scope.numberHint !== undefined
+        ? numberHintFor(collection, scope.numberHint, await hadithNumberingOf(storage, loaded[0].resource))
+        : undefined;
+    const hints: NumberHint[] = hint ? [hint] : [];
+    const result = await searchHadithText(storage, loaded, arabicText, { mode: 'segment', hints });
     if (result.ambiguous) return { local: null, text: { status: 'ambiguous', collection } };
     const chosen = result.chosen;
     const entry = chosen ? result.entries.get(`${chosen.collection}:${chosen.number}`) : undefined;
@@ -419,12 +453,8 @@ export async function lookupByText(
     const partial = entry !== undefined && textMatchIsPart(chosen.coverageOfMatn, entry.arabic, arabicText);
     const choices = partial && !result.confident ? hadithChoicesFor(result, result.entries) : [];
     return {
-      local: {
-        english,
-        collection,
-        citable: hadithJsonCollection(collection)?.citableNumbers ?? false,
-        number: chosen.number,
-      },
+      // `entry` is set: `english` was read from it.
+      local: localEnglish(collection, entry!, english),
       text: {
         status: 'matched',
         collection,
@@ -477,12 +507,7 @@ async function shortFromSearch(
     if (english !== '') {
       return {
         found: {
-          local: {
-            english,
-            collection,
-            citable: hadithJsonCollection(collection)?.citableNumbers ?? false,
-            number: result.entry.number,
-          },
+          local: localEnglish(collection, result.entry, english),
           // Three to five words are a part of nearly every ḥadīth they are
           // found in; measured, because on device a part shows no English
           // (FOUND_ISSUES 115) and a matn can be that short.
@@ -539,19 +564,21 @@ function withLocalEnglish(
   return {
     reference: record?.reference ?? query.reference,
     collection: record?.collection ?? parsed?.collection ?? local.collection,
-    number: record?.number ?? parsed?.number ?? (local.citable ? String(local.number) : ''),
+    number: record?.number ?? parsed?.number ?? local.citation?.number ?? '',
     arabic: record?.arabic ?? '',
     english: local.english,
     grade: record?.grade ?? null,
     // No link built from a number that is only the dataset's own position: on
-    // sunnah.com it would open a different ḥadīth (any collection whose
-    // `citableNumbers` is false).
-    sourceUrl: local.citable
-      ? `https://sunnah.com/${local.collection}:${local.number}`
-      : (record?.sourceUrl ?? null),
+    // sunnah.com it would open a different ḥadīth (an entry `entryCitable`
+    // refuses).
+    // An introduction row, or a number of a form the app does not read, is
+    // named but has no page to link (`hadithCitation`).
+    sourceUrl: local.citation ? local.citation.url : (record?.sourceUrl ?? null),
     fetchedAt: record?.fetchedAt ?? Date.now(),
     sourceId: 'hadith-json',
     gradings: record?.gradings,
     narrator: record?.narrator,
+    ...(local.fromDump ? { fromDump: true as const } : {}),
+    ...(local.sunnahGrade ? { sunnahGrade: local.sunnahGrade } : {}),
   };
 }

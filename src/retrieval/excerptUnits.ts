@@ -1,6 +1,6 @@
 import type { HadithChoice, HadithExcerpt, HadithJsonEntry, TranslatedSegment } from '../types';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import { BOOK_NUMBER, HADITH_JSON_COLLECTIONS } from './hadithJson';
+import { BOOK_NUMBER, HADITH_JSON_COLLECTIONS, hadithResourceFor } from './hadithJson';
 import { stripApparatus } from './sharh';
 import { foldForMatch, isnadEnd } from './hadithText';
 
@@ -254,9 +254,15 @@ export function checkExcerpt(
   return { ok: true, english };
 }
 
-/** `${collection}:${number}|${folded quotation}`: an excerpt asked for once is not asked again for the same words. */
-export function excerptKey(collection: string, number: number, quotation: string): string {
-  return `${collection}:${number}|${quotationWords(quotation).join(' ')}`;
+/**
+ * `${collection}:${number}|${folded quotation}`: an excerpt asked for once is
+ * not asked again for the same words. An entry of sunnah.com's dump is keyed
+ * by its `urn` («muslim:u5029|…», plan step 5), not by its position, so an
+ * excerpt chosen under one import's numbering is never reused for the ḥadīth
+ * at that position in another.
+ */
+export function excerptKey(collection: string, number: number, quotation: string, urn?: number): string {
+  return `${collection}:${urn !== undefined ? `u${urn}` : number}|${quotationWords(quotation).join(' ')}`;
 }
 
 /** The label over an excerpt: «Excerpt from Riyāḍ aṣ-Ṣāliḥīn 60», «Excerpt from a ḥadīth of Ṣaḥīḥ al-Bukhārī». */
@@ -276,12 +282,16 @@ export function hadithExcerptChosenBy(model: string): string {
 /**
  * The entry a candidate names, from its name and position as
  * `hadithChoiceFor` made them («Riyāḍ aṣ-Ṣāliḥīn 580»; «a ḥadīth of Ṣaḥīḥ
- * al-Bukhārī» at position N in the file). Null for a candidate from
- * sunnah.com (on device), which has no imported entry to cut.
+ * al-Bukhārī» at position N in the file; «Ṣaḥīḥ Muslim 8a» with its position
+ * in `at`, plan step 4). Null for a candidate from sunnah.com (on device),
+ * which has no imported entry to cut.
  */
-export function choiceEntry(choice: Pick<HadithChoice, 'name' | 'position' | 'source'>): { collection: string; number: number } | null {
+export function choiceEntry(choice: Pick<HadithChoice, 'name' | 'position' | 'source' | 'at'>): { collection: string; number: number } | null {
   if (choice.source !== 'hadith-json') return null;
   for (const collection of HADITH_JSON_COLLECTIONS) {
+    if (choice.at !== undefined && choice.name.startsWith(`${collection.displayName} `)) {
+      return { collection: collection.slug, number: choice.at };
+    }
     if (choice.position !== undefined && choice.name === `a ḥadīth of ${collection.displayName}`) {
       return { collection: collection.slug, number: choice.position };
     }
@@ -293,7 +303,7 @@ export function choiceEntry(choice: Pick<HadithChoice, 'name' | 'position' | 'so
 
 /** One imported entry by its collection and number, or null. */
 export async function readHadithEntry(storage: StorageAdapter, collection: string, number: number): Promise<HadithJsonEntry | null> {
-  const resource = (await storage.listQulResources()).find((r) => r.kind === 'hadith-json' && r.collection === collection);
+  const resource = hadithResourceFor(await storage.listQulResources(), collection);
   if (!resource) return null;
   const row = await storage.getQulEntry(resource.id, `${collection}:${number}`);
   return row?.value.t === 'hadith-json' ? row.value : null;
@@ -305,16 +315,18 @@ export async function readHadithEntry(storage: StorageAdapter, collection: strin
  * the English it was cut from, so a card edited elsewhere never shows words
  * that are not the published English.
  */
-export function shownExcerpt(segment: TranslatedSegment): { excerpt: HadithExcerpt; name: string; picked: boolean } | null {
+export function shownExcerpt(
+  segment: TranslatedSegment,
+): { excerpt: HadithExcerpt; name: string; picked: boolean; fromDump?: true } | null {
   if (segment.type !== 'hadith' || segment.english.trim() !== '' || segment.partOf === undefined) return null;
   const own = segment.hadithExcerpt;
   if (own && segment.wholeHadith && segment.wholeHadith.english.includes(own.english) && own.english !== '') {
-    return { excerpt: own, name: segment.partOf, picked: false };
+    return { excerpt: own, name: segment.partOf, picked: false, ...(segment.wholeHadith.fromDump ? { fromDump: true as const } : {}) };
   }
   const picked = segment.hadithPicked === undefined ? undefined : segment.hadithChoices?.[segment.hadithPicked];
   const theirs = picked?.excerpt;
   if (picked && theirs && theirs.english !== '' && picked.english.includes(theirs.english)) {
-    return { excerpt: theirs, name: picked.name, picked: true };
+    return { excerpt: theirs, name: picked.name, picked: true, ...(picked.fromDump ? { fromDump: true as const } : {}) };
   }
   return null;
 }

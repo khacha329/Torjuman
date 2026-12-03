@@ -2,7 +2,15 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { HadithJsonEntry, QulEntry } from '../types';
 import { letterFold } from '../lib/arabic';
 import { delay } from '../lib/delay';
-import { BOOK_NUMBER, SHORT_QUOTE_MAX_RAW_WORDS, SHORT_QUOTE_WORDS, citedWindowFor, numberBreaksTies } from './hadithJson';
+import {
+  BOOK_NUMBER,
+  SHORT_QUOTE_MAX_RAW_WORDS,
+  SHORT_QUOTE_WORDS,
+  citedWindowFor,
+  hadithNumberingOf,
+  hadithResourceFor,
+  numberBreaksTies,
+} from './hadithJson';
 import { MAX_POSTINGS, MIN_RUN_WORDS, QUOTED_IN_PART_BELOW, foldForMatch, isnadEnd, sameFamily } from './hadithText';
 import { stripApparatus, stripTakhrij } from './sharh';
 
@@ -192,7 +200,11 @@ export type ShortQuoteChoice =
       entry: HadithJsonEntry;
       /** Every number in the matched family, ascending. */
       family: number[];
-      /** entry.number minus the cited number. */
+      /**
+       * entry.number minus where the cited number lands: the cited number
+       * itself for a hadith-json import, its first position through the
+       * `num:` row for a sunnah.com one (`ShortQuoteSearch.window`).
+       */
       distance: number;
       /**
        * The phrase is in more than one family, and the cited number chose
@@ -239,6 +251,7 @@ export type ShortQuoteChoice =
  */
 export function chooseShortQuote(
   hits: readonly HadithJsonEntry[],
+  /** Where the cited number lands in the file: the number itself but in a sunnah.com import (`findShortQuote`). */
   cited: number,
   window: { behind: number; ahead: number },
   tiebreak = false,
@@ -318,6 +331,16 @@ export interface ShortQuoteSearch {
    * by it (Design 7).
    */
   entryCount: number;
+  /**
+   * The window the search used, around where the cited number lands
+   * (`ShortQuoteChoice.distance` is counted from there): `citedWindowFor`
+   * for a hadith-json import; for a sunnah.com one, the positions of the
+   * numbers within ±NEIGHBOUR_WINDOW of the cited one (plan step 3). On an
+   * answer that read no window (not imported, a refused phrase, a number
+   * with no neighbour in the import) it is `citedWindowFor`'s, and nothing
+   * reads it.
+   */
+  window: { behind: number; ahead: number };
 }
 
 /** Rows per `getQulEntries` in the full read, as the index self-heal reads them. */
@@ -350,12 +373,14 @@ export async function findShortQuote(
 ): Promise<ShortQuoteSearch> {
   const started = performance.now();
   const resources = await storage.listQulResources();
-  const resource = resources.find((r) => r.kind === 'hadith-json' && r.collection === collection);
+  const resource = hadithResourceFor(resources, collection);
+  let window = citedWindowFor(collection, cited);
   const done = (result: ShortQuoteResult, rowsRead: number): ShortQuoteSearch => ({
     result,
     rowsRead,
     ms: Math.round(performance.now() - started),
     entryCount: resource?.entryCount ?? 0,
+    window,
   });
   if (!resource) return done({ status: 'not-imported' }, 0);
 
@@ -365,9 +390,20 @@ export async function findShortQuote(
   const holds = (row: QulEntry) =>
     row.value.t === 'hadith-json' && containsShortQuote(foldEntry(row.value.arabic), phrase.words);
 
-  const window = citedWindowFor(collection, cited);
+  // Where the cited number lands in the file (plan step 3). A sunnah.com
+  // import's window is the positions of the numbers within ±NEIGHBOUR_WINDOW
+  // of it, through the `num:` row; a number it has no neighbour of finds
+  // nothing near.
+  const numbering = await hadithNumberingOf(storage, resource);
+  let at = cited;
+  if (numbering.kind === 'sunnah') {
+    const landing = numbering.landing(cited);
+    if (!landing) return done({ status: 'none-near' }, 0);
+    at = landing.at;
+    window = { behind: landing.at - landing.from, ahead: landing.to - landing.at };
+  }
   const near: string[] = [];
-  for (let n = Math.max(1, cited - window.behind); n <= Math.min(resource.entryCount, cited + window.ahead); n++) {
+  for (let n = Math.max(1, at - window.behind); n <= Math.min(resource.entryCount, at + window.ahead); n++) {
     near.push(`${collection}:${n}`);
   }
   const windowRows = near.length > 0 ? await storage.getQulEntries(resource.id, near) : [];
@@ -396,5 +432,5 @@ export async function findShortQuote(
       `${collection}: ${fullRows} of ${resource.entryCount} ḥadīth rows found; the short quotation was not searched. Re-import the file.`,
     );
   }
-  return done(chooseShortQuote(hits, cited, window, options.tiebreak === true && numberBreaksTies(collection)), rowsRead);
+  return done(chooseShortQuote(hits, at, window, options.tiebreak === true && numberBreaksTies(collection, numbering)), rowsRead);
 }

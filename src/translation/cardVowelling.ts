@@ -1,7 +1,7 @@
 import { transferHarakat } from '../lib/arabic';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { QuranIndex } from '../quran/quranIndex';
-import { findLocalHadith, HADITH_JSON_ATTRIBUTION, hadithJsonCollection } from '../retrieval/hadithJson';
+import { findLocalHadith, fromSunnahDump, hadithCitation, hadithJsonCollection, importedAttribution } from '../retrieval/hadithJson';
 import { loadHadithIndexes, searchHadithText } from '../retrieval/hadithTextIndex';
 import type {
   AppSettings,
@@ -86,12 +86,12 @@ export function mayRequestVowels(
 }
 
 /** The label under a vowelled segment: where its harakāt came from. */
-export function vowellingLabel(entry: Pick<SegmentVowelling, 'source' | 'reference' | 'model'>): string {
+export function vowellingLabel(entry: Pick<SegmentVowelling, 'source' | 'reference' | 'model' | 'fromDump'>): string {
   switch (entry.source) {
     case 'mushaf':
       return `Vowelled from the muṣḥaf${entry.reference ? `, ${entry.reference}` : ''}`;
     case 'hadith-json':
-      return `Vowelled from ${HADITH_JSON_ATTRIBUTION}${entry.reference ? `, ${entry.reference}` : ''}`;
+      return `Vowelled from ${importedAttribution(entry.fromDump)}${entry.reference ? `, ${entry.reference}` : ''}`;
     case 'sunnah.com':
       return `Vowelled from sunnah.com${entry.reference ? `, ${entry.reference}` : ''}`;
     case 'machine':
@@ -102,7 +102,7 @@ export function vowellingLabel(entry: Pick<SegmentVowelling, 'source' | 'referen
 
 /** A segment vowelled, or why it is left plain. */
 export type VowelOutcome =
-  | { ok: true; text: string; source: SegmentVowelling['source']; reference?: string; model?: string }
+  | { ok: true; text: string; source: SegmentVowelling['source']; fromDump?: true; reference?: string; model?: string }
   | { ok: false; reason: string };
 
 /** A verse segment, from the bundled muṣḥaf (D3). */
@@ -116,7 +116,7 @@ export function verseVowels(index: QuranIndex, segment: Pick<TranslatedSegment, 
 
 /** Where a ḥadīth segment's Arabic can be read again, on this device. */
 export type HadithVowelSource =
-  | { ok: true; arabic: string; source: 'hadith-json' | 'sunnah.com'; reference: string }
+  | { ok: true; arabic: string; source: 'hadith-json' | 'sunnah.com'; fromDump?: true; reference: string }
   | { ok: false; reason: string };
 
 /**
@@ -139,8 +139,10 @@ export type HadithVowelSource =
  *     the segment's reference. Either way the letters must then agree
  *     (`hadithVowels`).
  *
- * There is no sunnah.com dump import in the app yet; when there is, it is
- * read here, after hadith-json.
+ * A file converted from sunnah.com's dump is an import like hadith-json's
+ * (docs/plans/sunnah-dump-import.md): read by the same two routes, named by
+ * sunnah.com's number (`hadithCitation`) and labelled «sunnah.com (data
+ * dump)» (`fromDump`).
  */
 export async function hadithVowelSource(
   storage: StorageAdapter,
@@ -164,7 +166,9 @@ export async function hadithVowelSource(
         ok: true,
         arabic: local.entry.arabic,
         source: 'hadith-json',
-        reference: local.citable ? `${local.collection}:${local.entry.number}` : reference,
+        ...(fromSunnahDump(local.entry) ? { fromDump: true as const } : {}),
+        // The citation, not the position: a dump entry's number is sunnah.com's (step 4).
+        reference: local.citation ? `${local.collection}:${local.citation.number}` : reference,
       };
     }
   }
@@ -179,8 +183,9 @@ export async function hadithVowelSource(
  * The imported entry the text search chooses with confidence for `arabic`,
  * over every imported collection, as the card path's search reads a segment
  * (`mode: 'segment'`): its Arabic, and what it is: `collection:number` where
- * the collection's numbers are citable, else the collection's name alone,
- * as a part's note names it (review of 160). Null for no choice, an
+ * the entry has a citation (`hadithCitation`: sunnah.com's number for a dump
+ * entry, the position for a hadith-json Riyāḍ or Forty), else the
+ * collection's name alone, as a part's note names it (review of 160). Null for no choice, an
  * ambiguity, or a choice the search does not stand behind (FOUND_ISSUES 125).
  * The first call in a session loads every imported collection's index (each
  * is then kept for the session; one imported before indexes existed is
@@ -189,7 +194,7 @@ export async function hadithVowelSource(
 async function entryByText(
   storage: StorageAdapter,
   arabic: string,
-): Promise<{ ok: true; arabic: string; source: 'hadith-json'; reference: string } | null> {
+): Promise<{ ok: true; arabic: string; source: 'hadith-json'; fromDump?: true; reference: string } | null> {
   if (arabic.trim() === '') return null;
   const collections = (await storage.listQulResources())
     .filter((resource) => resource.kind === 'hadith-json' && resource.collection)
@@ -203,8 +208,11 @@ async function entryByText(
   const entry = result.entries.get(`${chosen.collection}:${chosen.number}`);
   if (!entry || entry.arabic.trim() === '') return null;
   const collection = hadithJsonCollection(chosen.collection);
-  const reference = collection?.citableNumbers ? `${chosen.collection}:${chosen.number}` : (collection?.displayName ?? chosen.collection);
-  return { ok: true, arabic: entry.arabic, source: 'hadith-json', reference };
+  // Cited as the import cites it (sunnah-dump plan step 4): sunnah.com's number
+  // for a dump entry, the position for a hadith-json Riyāḍ or Forty, else the name.
+  const citation = hadithCitation(chosen.collection, entry);
+  const reference = citation ? `${chosen.collection}:${citation.number}` : (collection?.displayName ?? chosen.collection);
+  return { ok: true, arabic: entry.arabic, source: 'hadith-json', ...(fromSunnahDump(entry) ? { fromDump: true as const } : {}), reference };
 }
 
 /** A ḥadīth segment, from its source's Arabic, only when the letters agree (D4). */
@@ -212,9 +220,9 @@ export function hadithVowels(segment: Pick<TranslatedSegment, 'arabic'>, found: 
   if (!found.ok) return found;
   const laid = transferHarakat(segment.arabic, found.arabic);
   if (!laid.ok) {
-    return { ok: false, reason: `${laid.reason} (${found.source === 'hadith-json' ? HADITH_JSON_ATTRIBUTION : 'sunnah.com'}, ${found.reference}), so it is shown as printed; a ḥadīth is never sent to a model` };
+    return { ok: false, reason: `${laid.reason} (${found.source === 'hadith-json' ? importedAttribution(found.fromDump) : 'sunnah.com'}, ${found.reference}), so it is shown as printed; a ḥadīth is never sent to a model` };
   }
-  return { ok: true, text: laid.text, source: found.source, reference: found.reference };
+  return { ok: true, text: laid.text, source: found.source, ...(found.fromDump ? { fromDump: true as const } : {}), reference: found.reference };
 }
 
 /** One prose segment as it would be sent: its pieces, and the texts of its prose pieces. */
@@ -394,6 +402,7 @@ export async function vowelCard(card: TranslationCard, deps: CardVowelDeps): Pro
         arabic: card.segments[index]!.arabic,
         text: outcome.text,
         source: outcome.source,
+        ...(outcome.fromDump ? { fromDump: true as const } : {}),
         ...(outcome.reference ? { reference: outcome.reference } : {}),
         ...(outcome.model ? { model: outcome.model } : {}),
         createdAt: deps.now(),

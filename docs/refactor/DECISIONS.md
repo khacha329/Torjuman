@@ -1333,6 +1333,9 @@ can be reversed in its own change. D-numbers are the plan's.
   fetched. A ḥadīth identified by text far from its cited number is left
   plain (FOUND_ISSUES, new). **There is no sunnah.com dump import in the
   app**; when there is, it is one more source in `hadithVowelSource`.
+  (Since the sunnah-dump import, 2026-12-03: a dump file is an import like
+  hadith-json's, read by the same two routes, named by sunnah.com's number
+  and labelled «sunnah.com (data dump)».)
 - **D5. A card's prose is checked segment by segment**, not all or nothing:
   a refused segment is plain with its reason and the others are kept.
   Reading mode's paragraph stays all or nothing. Poetry counts as prose.
@@ -1720,3 +1723,75 @@ Nothing was built.
 read from the imported collection when the toggle opens, never stored, and
 silently left out when the collection is not imported); **2 keep; 3 leave;
 4 leave.**
+
+## sunnah.com dump import, 2026-12-03 — the owner said to merge when green; the questions below still stand
+
+The plan is `docs/plans/sunnah-dump-import.md`, approved on 2026-12-02
+("Accept all eleven"; Q7 "normalize"). Each step's decisions and
+measurements are recorded there. Two readings were taken where the plan or
+the order left a choice, and one part of an issue is left for you.
+
+1. **The age Settings shows is the copy's, counted from the conversion.**
+   This departs from the plan's Design 7, which says "the dump's age". The
+   dump dates each collection by sunnah.com's last edit to it. In the
+   2026-06 dump that is 2020-12-10 for the Forty and 2025-04-27 for Riyāḍ,
+   so counted from those dates every collection would read "over 30 days
+   old" on the day you download it, and the Forty would for good. The
+   converter stamps each file when it runs (`convertedAt`), and Settings
+   counts from that, in local calendar days. Converting an old download
+   gives a fresh date.
+   - (a) **Keep it** (recommended).
+   - (b) Count from the dump's own build date, which is in the gzip header
+     (2026-06-19 for yours). That is also stale for good while sunnah.com
+     does not publish a newer dump. It needs a converter change.
+   - (c) Count from sunnah.com's last edit, as the plan worded it.
+2. **FOUND_ISSUES 150 is closed as moot; 149 is fixed for the dump's
+   collections.** Every collection sunnah.com can be asked for is one of the
+   eight converted from its dump, or Mālik or Aḥmad, which are never asked.
+   Where the import finds nothing, sunnah.com's record at the same number
+   holds the same Arabic, so it could not be shown either. Yet the card and
+   the sheet still asked sunnah.com, and spent a request on «Muslim 8» or a
+   Forty number. Neither now asks for a collection imported from the dump,
+   as for Mālik and Aḥmad. The sheet still asks when you chose sunnah.com as
+   the preferred source. **The trade:** for those collections, cards and
+   sheets no longer get sunnah.com's later edits to the English since the
+   dump (step 1 found them in 7 of 21 saved answers), nor sunnah.com's full
+   Arabic over the book's. Converting a fresh dump monthly, as Settings asks,
+   keeps the first small. Object if you would rather the API be asked first.
+   Both issues remain for a collection left on hadith-json's file, or not
+   imported. Say if you want them fixed for that case. Each fix costs
+   requests under the daily cap.
+3. **FOUND_ISSUES 151: the English copied into cards.** Two of 151's three
+   parts are fixed: a visitor's re-fetch of a shared chapter's record, and the
+   records whose dates the old merge reset. The third is not. A card keeps
+   the English it was given, whether from sunnah.com's API or from its dump.
+   Re-importing a fresher dump refreshes the import, not the cards. Work
+   backups and shared chapters carry copies too.
+   - (a) **Ask sunnah.com** whether ḥadīth English quoted in your own
+     translation cards counts as the offline copy their terms ask to
+     refresh, and leave the cards as they are meanwhile (recommended). The
+     reply to their email is the place.
+   - (b) Refresh on use: when a card is opened online, its sunnah.com or
+     dump English older than 30 days is read again from the import (by its
+     reference, its text confirmed) or from sunnah.com (under the cap), and
+     the card rewritten. A part's excerpt is cut from that English, so it
+     must be checked again, or dropped. Shared chapters already sent and
+     backups already taken keep their copies. This rewrites stored cards and
+     needs its own plan.
+   - (c) Refresh at a re-import: the import walks every card of the
+     collection and rewrites the dump English it can match by `urn`. The
+     same caveats as (b), and it covers only the dump's English, not the
+     API's.
+4. **Check U's PNG lines, and three `.html` lines, need the container.**
+   This branch changed seven captures (14 files, both sizes) and wrote their
+   `.html` lines from this PC, where they match. Three of them,
+   `settings--hadith-english--imported`, `settings-tab-library` and
+   `settings-proxy-tab-library`, already differ on this PC from main's
+   container-made lines. So a container `--write-manifest` is owed before
+   the tag, as it already was for v0.6.34.
+5. **The tablet check (M)** before any tag:
+   - import the converted files;
+   - open a Muslim and a Bukhārī ḥadīth;
+   - check that a confirmation made before the re-import still shows on a
+     card made after it;
+   - check that Settings shows each collection's source and age.

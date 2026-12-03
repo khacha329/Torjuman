@@ -7,6 +7,7 @@ import { reportNetworkSuccess } from '../../app/useOnline';
 import { translateWithFallback, type FallbackOutcome } from '../../translation/providers/fallback';
 import type { TranslationResult } from '../../translation/TranslationProvider';
 import { arabicForCoverage, enrichSegments } from '../../retrieval/enrich';
+import { hadithResourceFor } from '../../retrieval/hadithJson';
 import { excerptProviderFor, withHadithExcerpts } from '../../translation/hadithExcerpt';
 import { hadithScopeFor } from './hadithScope';
 import type { SelectionAnchor } from './selection';
@@ -156,7 +157,17 @@ export async function translateOnCloud({
     // The numbered ḥadīth the passage holds or comments on, where a
     // short quotation nothing else identified is looked for
     // (FOUND_ISSUES 136). None for a passage translated on its own.
-    knownHadith: standalone ? [] : hadithInPassage(blocks, anchor, hadithScope),
+    knownHadith: standalone
+      ? []
+      : hadithInPassage(
+          blocks,
+          anchor,
+          hadithScope,
+          // The scope's import numbering (sunnah-dump plan step 5); a failed read is a hadith-json import's answer.
+          hadithScope
+            ? hadithResourceFor(await storage.listQulResources().catch(() => []), hadithScope)?.numbering
+            : undefined,
+        ),
   });
 
   // Measured after enrichment (FOUND_ISSUES 122), against the Arabic

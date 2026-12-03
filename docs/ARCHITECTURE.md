@@ -203,10 +203,10 @@ flowchart TD
   ref["Reference and matn from the entity<br/>quran/detectEntities.ts (hadithCollectionFor),<br/>parseHadithReference: retrieval/sunnah.ts"]
   look["lookupHadith<br/>retrieval/HadithSource.ts"]
   cache{"storage.getHadith (hadiths store)"}
-  local["findLocalHadith: hadith-json by number,<br/>agreement with the matn<br/>retrieval/hadithJson.ts"]
+  local["findLocalHadith: an imported file (hadith-json's,<br/>or sunnah.com's dump by its numbers) by number,<br/>agreement with the matn<br/>retrieval/hadithJson.ts"]
   short["findShortByReference: a short quotation<br/>near its cited number"]
   text["lookupByText: findHadithByText over the text index<br/>retrieval/hadithText.ts, hadithTextIndex.ts"]
-  sunnah["fetchHadith (sunnah.com, key, rate caps,<br/>monthly refresh), sunnahRecordAgrees<br/>retrieval/sunnah.ts, sunnahLimits.ts"]
+  sunnah["fetchHadith (sunnah.com, key, rate caps,<br/>monthly refresh), sunnahRecordAgrees;<br/>not asked for Mālik or Aḥmad, nor, unless chosen<br/>as the preferred source, for a collection<br/>imported from sunnah.com's dump<br/>retrieval/sunnah.ts, sunnahLimits.ts"]
   dorar["searchDorar via /dorar: gradings, narrators<br/>retrieval/dorar.ts"]
   put["storage.putHadith"]
   sheet["HadithSheet, or the card's segment<br/>ui/reader/HadithSheet.tsx, retrieval/enrich.ts"]

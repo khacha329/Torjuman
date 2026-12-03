@@ -1,15 +1,27 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Book, HadithJsonEntry, QulResource } from '../types';
 import { letterFold } from '../lib/arabic';
-import { agreement, agrees, chooseCandidate, NEIGHBOUR_WINDOW, type Agreement } from './hadithJson';
+import {
+  agreement,
+  agrees,
+  chooseAmong,
+  citedNumberKeys,
+  hadithNumberingOf,
+  nearCited,
+  NEIGHBOUR_WINDOW,
+  POSITION_NUMBERING,
+  type Agreement,
+  type HadithNumbering,
+} from './hadithJson';
 import { matnShingles, stripApparatus } from './sharh';
 
 // The hadith-json match report, run on the device against an imported book.
 //
 // The same measurement `npm run report:hadith-json` makes over the fixtures
 // (scripts/hadithMatch.ts), which hold six ḥadīth; the tablet has the whole
-// book. It uses the app's own `chooseCandidate`, so what it reports is what a
-// tap would do. Nothing is written.
+// book. It uses the app's own `chooseAmong` (`chooseCandidate` for a
+// hadith-json import), through the import's numbering (plan step 5), so what it
+// reports is what a tap would do. Nothing is written.
 //
 // ---------------------------------------------------------------------------
 // Why each miss gets a reason (docs/plans/hadith-text-matching.md, step 0b)
@@ -159,11 +171,18 @@ export function classifyMiss(
   number: number,
   entries: Map<number, HadithJsonEntry>,
   haystackOf: (entry: HadithJsonEntry) => string,
+  /**
+   * How the import turns the book's number into positions (plan step 5): a
+   * sunnah.com import through its `num:` row, the window counted in its
+   * numbers, and the offset reported in them. Absent, the position.
+   */
+  numbering: HadithNumbering = POSITION_NUMBERING,
 ): UnmatchedHadith {
   const unnumbered = matn.replace(BOOK_NUMBER, '');
   const before = words(unnumbered);
   const after = words(stripApparatus(unnumbered));
-  const ownEntry = entries.get(number);
+  const at = (cited: number) => numbering.positionsOf(cited).flatMap((position) => entries.get(position) ?? []);
+  const ownEntry = at(number)[0];
   const own = ownEntry ? agreement(matn, ownEntry.arabic) : { hits: 0, tried: 0 };
 
   const base = {
@@ -180,11 +199,10 @@ export function classifyMiss(
   if (after.length < SHINGLE_WORDS) return { ...base, reason: 'over-stripped' };
 
   // The plan's test: does the matn agree if the apparatus is NOT stripped,
-  // against the same numbers chooseCandidate tries?
+  // against the same numbers chooseAmong tries?
   const raw = spreadShingles(before);
   for (let offset = -NEIGHBOUR_WINDOW; offset <= NEIGHBOUR_WINDOW; offset++) {
-    const entry = entries.get(number + offset);
-    if (entry && agrees(agreementOn(raw, haystackOf(entry)))) {
+    if (at(number + offset).some((entry) => agrees(agreementOn(raw, haystackOf(entry))))) {
       return { ...base, reason: 'over-stripped' };
     }
   }
@@ -192,12 +210,18 @@ export function classifyMiss(
   // Outside the window only: a neighbour that agreed would already have matched.
   const shingles = matnShingles(unnumbered);
   let best: UnmatchedHadith['bestElsewhere'];
+  // An entry's number as the import cites it: sunnah.com's lead number for a
+  // dump entry that has a plain one, else its position.
+  const citedOf = (entry: HadithJsonEntry) => {
+    const lead = numbering.kind === 'sunnah' ? Number(citedNumberKeys(entry.sunnahNumber ?? '')[0]) : Number.NaN;
+    return Number.isNaN(lead) ? entry.number : lead;
+  };
   for (const entry of entries.values()) {
-    if (Math.abs(entry.number - number) <= NEIGHBOUR_WINDOW) continue;
+    if (nearCited(numbering, number, entry.number)) continue;
     const result = agreementOn(shingles, haystackOf(entry));
     if (!agrees(result)) continue;
     if (!best || result.hits / result.tried > best.hits / best.tried) {
-      best = { number: entry.number, offset: entry.number - number, hits: result.hits, tried: result.tried };
+      best = { number: citedOf(entry), offset: citedOf(entry) - number, hits: result.hits, tried: result.tried };
     }
   }
   if (best) return { ...base, reason: 'drifted', bestElsewhere: best };
@@ -230,6 +254,8 @@ export async function matchBookAgainstCollection(
     return text;
   };
 
+  // The book's printed numbers in the import's own numbering (plan step 5).
+  const numbering = await hadithNumberingOf(storage, resource);
   const blocks = (await storage.listBlocks(book.id)).filter((block) => block.type === 'hadith_matn');
   const numbered = blocks.filter((block) => block.hadithNumber !== null);
 
@@ -240,9 +266,11 @@ export async function matchBookAgainstCollection(
   for (let i = 0; i < numbered.length; i++) {
     const block = numbered[i];
     const number = Number(block.hadithNumber);
-    const match = chooseCandidate(number, block.text, (n) => entries.get(n));
+    const match = chooseAmong(block.text, (offset) =>
+      numbering.positionsOf(number + offset).flatMap((position) => entries.get(position) ?? []),
+    );
     if (!match) {
-      unmatched.push(classifyMiss(block.text, number, entries, haystackOf));
+      unmatched.push(classifyMiss(block.text, number, entries, haystackOf, numbering));
       // A miss costs a pass over the whole collection; paint after each.
       await tick();
     } else if (match.offset === 0) byNumber++;
