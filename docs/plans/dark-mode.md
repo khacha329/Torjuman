@@ -767,8 +767,8 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
   - **What its first run found**: U wrote the mirror before the first boot's
     ThemeSync put "system" back over it, so the reload drew light under
     Dark. A test artefact: the app writes both together. A work-backup
-    import or a book transfer writes the settings row alone but calls
-    `reload()` in the same page, so ThemeSync rewrites the mirror; a
+    import writes the settings row alone but calls `reload()` in the same
+    page (a book transfer writes no settings), so ThemeSync rewrites the mirror; a
     whole-tablet restore writes the row and the mirror together (it copies
     the `shamela-reader.*` localStorage entries) before loading the page
     again. The one exception is a file from a build before dark mode, which

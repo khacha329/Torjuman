@@ -981,8 +981,8 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   // ThemeSync, which mounted with the default settings, put "system" back
   // over it (found by the first run of this check: Dark chosen, the page at
   // <body> was light). The app writes both together. A work-backup import
-  // or a book transfer writes the row alone but calls reload() in the same
-  // page, so ThemeSync rewrites the mirror; a whole-tablet restore copies
+  // writes the row alone but calls reload() in the same page (a book
+  // transfer writes no settings), so ThemeSync rewrites the mirror; a whole-tablet restore copies
   // the mirror with the row (the shamela-reader.* localStorage entries)
   // before loading the page again. Only a file from a build before dark
   // mode, which has neither, leaves this tablet's mirror for one load.
