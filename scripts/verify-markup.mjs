@@ -341,8 +341,19 @@ const PAGE_RGB = Object.fromEntries(
     ([, theme, hex]) => [theme, `rgb(${[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`],
   ),
 );
-/** parseHash's share route (src/app/router.ts), '#' included: a share follows the system. */
-const SHARE_HASH = /^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/;
+/**
+ * A share's address, '#' included, as the pre-paint script tests it (check
+ * C holds that pattern equal to parseHash's in src/app/router.ts): read from
+ * index.html rather than copied a third time. A share follows the system.
+ */
+const SHARE_HASH = (() => {
+  // By plain text, the literal between "/^#" and "/.test(location.hash)".
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const end = html.indexOf('/.test(location.hash)');
+  const start = html.lastIndexOf('/^#', end);
+  if (end === -1 || start === -1) throw new Error("index.html: the pre-paint script's share test not found");
+  return new RegExp(html.slice(start + 1, end));
+})();
 
 /**
  * The QUL files committed to the repository. public/qul/ is gitignored except
@@ -875,6 +886,7 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     }, BOOK);
   }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
+  if (theme && !seed) throw new Error('newPage: a chosen theme is written into the seeded settings row, so it needs seed');
   const readerSeed = seed && reader ? seedReader(reader === true ? {} : reader) : null;
   if (seed) {
     // The app creates its database on boot (at DB_VERSION, read from idbSchema.ts at the top of this file, so a
@@ -968,9 +980,12 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   // written last, just before the reload: written earlier, the first boot's
   // ThemeSync, which mounted with the default settings, put "system" back
   // over it (found by the first run of this check: Dark chosen, the page at
-  // <body> was light). The app writes both together, and a backup
-  // restore or a transfer, which writes the row alone, calls reload() in the
-  // same page, so ThemeSync rewrites the mirror before any later load.
+  // <body> was light). The app writes both together. A work-backup import
+  // or a book transfer writes the row alone but calls reload() in the same
+  // page, so ThemeSync rewrites the mirror; a whole-tablet restore copies
+  // the mirror with the row (the shamela-reader.* localStorage entries)
+  // before loading the page again. Only a file from a build before dark
+  // mode, which has neither, leaves this tablet's mirror for one load.
   if (theme) await page.evaluate(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme]);
   // Loaded at a route, not sent there after boot, so the pre-paint script
   // sees that route's hash (a share's, for share-error-light-chosen).
@@ -2041,13 +2056,6 @@ const asLightTwin = (html) =>
   html.split("Follows this device's setting. Right now: dark.").join("Follows this device's setting. Right now: light.");
 
 /**
- * Every dark capture's .html against its light twin's, taken in the same
- * build (see "Two themes" above). Returns the problems, none when they agree.
- * The twin's directory also holds the proxy build's captures once that has
- * run, so this runs straight after the plain build, and compares the dark
- * profile's files with the twin's plain-build files recorded then.
- */
-/**
  * A chosen theme draws what that theme's system draws: Dark chosen in a
  * light profile is byte for byte the dark profile's reader-page, and Light
  * chosen in a dark one the light profile's; a share with Light chosen is
@@ -2070,6 +2078,13 @@ function chosenAgainstSystem() {
   return problems;
 }
 
+/**
+ * Every dark capture's .html against its light twin's, taken in the same
+ * build (see "Two themes" above). Returns the problems, none when they agree.
+ * The twin's directory also holds the proxy build's captures once that has
+ * run, so this runs straight after the plain build, and compares the dark
+ * profile's files with the twin's plain-build files recorded then.
+ */
 function darkAgainstLight(plainFiles) {
   const problems = [];
   for (const dark of DARK_PROFILES) {
@@ -2139,6 +2154,7 @@ try {
 }
 await browser.close();
 console.log(`\n${captured} captures in ${relative(ROOT, OUT)} — ${((Date.now() - started) / 1000).toFixed(0)} s`);
+console.log(`first frames: ${firstFrames} page loads in both builds, each in its theme from <body>`);
 
 if (process.argv.includes('--write-manifest')) {
   writeManifest();
