@@ -869,6 +869,61 @@ bound to the Worker — see `proxy/README.md`.
 The offline translation model lives in the browser cache, not the database,
 and is not carried; it downloads again on the new tablet.
 
+### A starter pack for testers
+
+`Settings → Data → Starter pack for testers`, shown only while Experimental
+features is on, packs what a friend testing the app needs and cannot easily
+get: the QUL resources and ḥadīth collections the owner ticks, the glossary,
+and the translation profiles (`library/starterPack.ts`;
+`docs/plans/tester-bundle.md`, Design 2). The friend opens it on a fresh
+install, then adds books from the catalog.
+
+- **Its own format, not a filtered tablet file.** `hashiya-starter`,
+  `.hashiya-pack.gz`: gzipped NDJSON, a header, rows, an end marker with the
+  rows per store. The tablet file's reader replaces everything and refuses
+  another schema version, both right for moving a tablet and wrong here; and
+  loosening them would have put the pack's rules into the one path allowed to
+  carry keys. The pack's own `version` is the only gate: a newer one is
+  refused, and any app with the four stores reads any older one.
+- **Four stores, and never anything else.** `qulResources` and `qulEntries`
+  for the ticked resources only (a collection's text index and number map
+  travel with it), `glossary` and `profiles`. No books, cards, marks,
+  settings, share records, caches, and **no `local` line, so never an API
+  key**: the module imports nothing from `services/` and never reads
+  localStorage, and the reader refuses a file with a `local` line or any other
+  store. Check D's `starter-pack` scenario holds it to that with fake keys.
+- **What may be ticked** is the repository's record of each licence
+  (`packLicence`), not confirmed from QUL or sunnah.com: in copyright (the
+  sūrah introductions) or for personal use (hadith-json) cannot be ticked,
+  and the export refuses them whatever it is sent; not confirmed (every
+  tafsīr, topics, sunnah.com's dump) starts unticked and stays so until the
+  owner has confirmed the terms (the owner's answers to Q8 and Q9); not
+  needed (matching-ayah, which every install seeds) is not offered. Giving a
+  copy privately to a few friends is still distribution.
+- **Added, never a replacement.** Read twice, as the tablet file is: once to
+  prove it complete and allowed, writing nothing, then, after the friend
+  confirms, to write. A collection the tablet already has (by its slug), a
+  seeded resource (by its seed) or a resource with the same id is kept and
+  the pack's copy skipped. Each other resource is written rows first, its
+  resource row last, after removing anything an interrupted import left under
+  its id, so a retry starts clean. Glossary terms are merged by their folded
+  Arabic, as `Settings → Glossary → Import JSON` merges (`lib/glossaryMerge.ts`).
+  Profiles are put by id, so the pack's default profile replaces the
+  install's; the confirm screen names every profile replaced, and says that
+  on a tablet with cards those cards then show as stale (the glossary and the
+  profile are inputs of every card's cache key). Nothing else is touched.
+- **How a friend opens it.** The owner sends the file privately (Signal,
+  WhatsApp, a Drive link to that person), or through the proxy with a relay
+  code within the hour; in DuckDuckGo the proxy is offered first, as for the
+  tablet file. The friend taps "Have a starter pack? Open it" on the
+  onboarding screen, or shares the file to the app, or enters the code. The
+  receive screen tells a pack from a tablet file by its first line and from a
+  work backup by its bytes. After the import, **Continue setup** goes to the
+  Library, where the key and catalog steps run as on any fresh install: a
+  pack brings no setup flags. Only the Settings section and the receive
+  screen load the pack module, on demand.
+- **Never committed.** `.gitignore` has `*.hashiya-pack.gz`.
+
 ### The transfer format
 
 Re-crawling on the target device is not an option in a production build: the

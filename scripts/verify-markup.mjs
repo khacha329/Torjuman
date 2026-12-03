@@ -154,6 +154,24 @@
 //   - reader-toc, reader-search (a word with two hits), reader-share: Contents,
 //     Search, Share tapped — TocDrawer, the search column, ShareChapter's
 //     dialog (no chapter on screen: the seeded blocks have no toc node).
+//
+// Added in step 2c of docs/plans/tester-bundle.md (the starter pack's
+// screens), as manifest lines after the others, in the plain build at both
+// sizes. Their .html lines were written on the owner's PC; their .png lines
+// are owed to a container run (PNGs never match there):
+//   - settings--starter-pack-for-testers: comes free with the Settings walk,
+//     which runs with Experimental features on — the section with the one
+//     bundled resource (matching-ayah, no permission needed);
+//   - settings--starter-pack--collections: a fresh context seeded with the
+//     ḥadīth dumps (hadithJson) — a collection whose permission is not
+//     confirmed, offered unticked, beside the bundled resource;
+//   - receive-pack-confirm: a fresh context with seedCards, a synthetic pack
+//     (starterPack() below: one QUL resource to add, matching-ayah kept, a
+//     glossary entry updated and one added, a profile replaced by name and
+//     one added) chosen on #/receive — the confirm screen, with the stale-cards
+//     sentence because the tablet has cards;
+//   - receive-pack-imported: then "Add to this tablet" — the outcome and
+//     Continue setup.
 // Text below the fold is scrolled to the middle of the screen before it is
 // tapped or pressed (`centre`), and the page is waited on until the target's
 // own rectangle is still, not only scrollY: Playwright's own scroll-into-view
@@ -223,7 +241,13 @@
 //   - (5a) the read-only (shared) view: it needs a real encrypted share bundle;
 //   - (5a) the Tafsīr, Topics and Surah tabs: no such QUL resource is
 //     committed (public/qul/ holds matching-ayah only), so the Similar tab is
-//     the one QUL tab here.
+//     the one QUL tab here;
+//   - (tester bundle 2c) the starter pack being written, sent or shared, and a
+//     pack refused: writing needs the download path and the relay the Worker;
+//     a refusal shows in the same error panel as any other file here, and
+//     check D's pack-refusals records each refusal's text. The no-room refusal
+//     is in neither: it follows the browser's storage estimate, which no run
+//     can pin.
 //
 // Like verify-reader-scroll.mjs it needs Chromium through Playwright and is
 // kept out of `npm run verify`.
@@ -1239,7 +1263,82 @@ async function plainCaptures(browser, base, profile, dir) {
   await capture(page, dir, 'reader-card-vowels', cardPanel(page));
   await page.context().close();
 
+  // The starter pack (step 2c of docs/plans/tester-bundle.md). The section
+  // itself is in the Settings walk above (settings--starter-pack-for-testers,
+  // Experimental features on, the bundled matching-ayah alone); here it is
+  // again with seedHadithJson's collections, so every licence state shows:
+  // matching-ayah not needed, a hadith-json collection for personal use (its
+  // tick disabled), two dump collections not confirmed (unticked).
+  page = await fresh({ hadithJson: true, settings: EXPERIMENTAL_ON });
+  await go(page, '#/settings/data');
+  const pack = section(page, 'Starter pack for testers');
+  await pack.getByText('Synthetic dump collection converted long ago').waitFor();
+  await capture(page, dir, 'settings--starter-pack--collections', pack);
+  await page.context().close();
+
+  // A pack opened on the receive screen (seedCards, so the stale-cards
+  // sentence shows): the confirm screen, then the screen after "Add to this
+  // tablet". The file is STARTER_PACK, written in plain NDJSON as a browser
+  // without CompressionStream writes it; the reader tells by content.
+  page = await fresh({ cards: true });
+  await go(page, '#/receive');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'hashiya-starter-2026-02-28.hashiya-pack.gz',
+    mimeType: 'application/gzip',
+    buffer: Buffer.from(starterPack(), 'utf8'),
+  });
+  await page.getByRole('heading', { name: 'A starter pack' }).waitFor();
+  await capture(page, dir, 'receive-pack-confirm');
+  await page.getByRole('button', { name: 'Add to this tablet' }).click();
+  await page.getByRole('heading', { name: 'The starter pack is in' }).waitFor();
+  await capture(page, dir, 'receive-pack-imported');
+  await page.context().close();
+
   await readerCaptures(fresh, profile, dir);
+}
+
+/**
+ * A small starter pack (library/starterPack.ts, format version 1), written
+ * here because this script cannot import TypeScript. Synthetic only. It adds
+ * a tafsīr, carries the seeded matching-ayah the tablet already has (kept),
+ * a glossary of two terms, one of them the seeded الإخلاص spelled without its
+ * hamza (updated, by the merge's folding) and one new, and two profiles: one
+ * under the default profile's id (replaced, named) and a new "Tester
+ * (Gemini)". The default profile's id is DEFAULT_PROFILE_ID
+ * (translation/profiles.ts) and the model GEMINI_DEFAULT_MODEL's, copied.
+ */
+function starterPack() {
+  const at = FIXED_NOW - 86_400_000;
+  const tafsir = { id: 'qul-u-pack-tafsir', kind: 'tafsir', name: 'Synthetic tafsir from a pack', fileName: 'tafsir.json', byteSize: 2048, entryCount: 2, format: 'json', importedAt: at };
+  const matching = { id: 'qul-seed-matching-ayah', kind: 'ayah-matching', name: 'Matching ayah (the sender’s)', fileName: 'matching-ayah.json', byteSize: 1024, entryCount: 1, format: 'json', importedAt: at, seed: { slug: 'matching-ayah', version: 1 } };
+  const profile = (id, name) => ({
+    id, name, version: 1, systemPrompt: 'Translate the passage. A synthetic prompt for check U.', useTransliteration: false,
+    allowExternalLookup: false, providerId: 'gemini', model: 'gemini-3.5-flash-lite',
+  });
+  const lines = [
+    {
+      kind: 'header', format: 'hashiya-starter', version: 1, schemaVersion: DB_VERSION, appVersion: 'u-check', exportedAt: at,
+      stores: ['qulResources', 'qulEntries', 'glossary', 'profiles'],
+      resources: [
+        { id: tafsir.id, kind: tafsir.kind, name: tafsir.name, entryCount: 2, licenceNote: 'No licence recorded.' },
+        { id: matching.id, kind: matching.kind, name: matching.name, seed: matching.seed, entryCount: 1, licenceNote: 'Not needed.' },
+      ],
+    },
+    { kind: 'rows', store: 'qulEntries', rows: [
+      { id: `${tafsir.id}|112:1`, resourceId: tafsir.id, key: '112:1', value: { text: 'تفسير تجريبي' } },
+      { id: `${tafsir.id}|112:2`, resourceId: tafsir.id, key: '112:2', value: { text: 'تفسير آخر' } },
+    ] },
+    { kind: 'rows', store: 'qulResources', rows: [tafsir] },
+    { kind: 'rows', store: 'qulEntries', rows: [{ id: `${matching.id}|112:1`, resourceId: matching.id, key: '112:1', value: { matches: [] } }] },
+    { kind: 'rows', store: 'qulResources', rows: [matching] },
+    { kind: 'rows', store: 'glossary', rows: [
+      { id: 'gloss-pack-1', arabic: 'الاخلاص', english: 'devotion', note: null, addedAt: at },
+      { id: 'gloss-pack-2', arabic: 'التوحيد', english: 'monotheism', note: null, addedAt: at },
+    ] },
+    { kind: 'rows', store: 'profiles', rows: [profile('profile-study-circle', 'Study Circle (the sender’s)'), profile('profile-u-tester', 'Tester (Gemini)')] },
+    { kind: 'end', counts: { qulResources: 2, qulEntries: 3, glossary: 2, profiles: 2 } },
+  ];
+  return lines.map((line) => `${JSON.stringify(line)}\n`).join('');
 }
 
 // ------------------------------------------------------------------ the reader (5a)

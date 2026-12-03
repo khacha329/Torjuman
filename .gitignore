@@ -96,6 +96,12 @@ node_modules/
 # Share links, which carry the keys. Never committed, to this or any repo.
 /share-links/
 
+# Starter packs for testers (docs/plans/tester-bundle.md, Design 2.10): QUL
+# and ḥadīth data whose terms allow, at most, giving a copy privately, and the
+# owner's glossary and profiles. Never committed. An extension pattern, so
+# unanchored: it matches wherever a pack is saved in the tree.
+*.hashiya-pack.gz
+
 # --- The local reproduction harness's data -------------------------------------
 # /local-data/  what `npm run repro` reads and writes on the owner's PC: the
 #             work backup exported from the deployed app (every card, mark and

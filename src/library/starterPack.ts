@@ -391,6 +391,24 @@ export function starterPackFilename(at: number = Date.now()): string {
 
 // -------------------------------------------------------------------- read
 
+/**
+ * Whether a file is a starter pack, from its first line alone: the receive
+ * screen's way of telling it from a tablet file (whose first line is the
+ * tablet file's header) before either is read in full (Design 2.9). Anything
+ * unreadable is "not a pack", and the tablet file's reader then says what is
+ * wrong with it, as before packs existed.
+ */
+export async function isStarterPack(file: Blob): Promise<boolean> {
+  try {
+    for await (const line of readNdjsonLines<Line>(file, MESSAGES)) {
+      return line.kind === 'header' && line.format === STARTER_PACK_FORMAT;
+    }
+  } catch {
+    // Falls through: not a pack.
+  }
+  return false;
+}
+
 /** One resource of the pack, and what the import will do with it. */
 export interface StarterPackResourceSummary {
   id: string;

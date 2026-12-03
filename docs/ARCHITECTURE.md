@@ -226,7 +226,9 @@ flowchart TD
 ### 6. Data and devices
 
 IndexedDB is the only store. Work, a book, or the whole tablet can leave as a
-file or through the Worker's relay; a chapter can be shared read-only.
+file or through the Worker's relay; a chapter can be shared read-only. A
+starter pack (Experimental) carries ticked reference resources, the glossary
+and the profiles to a friend's fresh install, added to what is there.
 
 ```mermaid
 flowchart LR
@@ -240,6 +242,7 @@ flowchart LR
   bookx["Book transfer: exportBook, importBookFile (.hashiya.gz)<br/>library/transfer.ts"]
   device["Whole-tablet transfer: exportDevice, restoreDevice<br/>(same schema version on both)<br/>library/deviceTransfer.ts, idbTransfer.ts"]
   relay["Send through the proxy: sendViaRelay, receiveViaRelay<br/>library/relayTransfer.ts → /transfer/"]
+  pack["Starter pack: exportStarterPack, inspectStarterPack,<br/>importStarterPack (.hashiya-pack.gz; qulResources, qulEntries,<br/>glossary, profiles; added, never replacing)<br/>library/starterPack.ts, ui/settings/StarterPack.tsx"]
   file["File: lib/saveFile.ts, share target<br/>library/incomingTransfer.ts"]
   share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>opened read-only by loadShare, ShareStorageAdapter"]
   idb --- adapter
@@ -247,11 +250,14 @@ flowchart LR
   adapter --> bookx
   adapter --> device
   adapter --> share
+  adapter --> pack
   backup --> file
   bookx --> file
   device --> file
+  pack --> file
   backup --> relay
   device --> relay
+  pack --> relay
 ```
 
 ## Layer map
