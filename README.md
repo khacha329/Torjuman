@@ -273,9 +273,18 @@ before):
   is not a translation of the quoted words alone.» That wording is on
   purpose: the text search sometimes names a different ḥadīth (FOUND_ISSUES
   125), and then it is that ḥadīth's English that is shown; since 125's fix
-  the button is there only for a confident choice (next item). Only the
-  English; the Arabic above stays the book's words, and the whole Arabic is
-  what a tap on the ḥadīth in the page shows. The English is kept on the
+  the button is there only for a confident choice (next item). The Arabic
+  above stays the book's words. Since the owner's answer of 2026-12-03 the
+  whole ḥadīth's Arabic stands above its English, read from the imported
+  collection when the button opens and never stored on the card: the entry
+  is found again (by the part's reference where it names one, by the text
+  search, or, for a quotation of three to five words, by reading the
+  collection its note names) and taken only when its English is exactly the
+  English the part keeps. Where the collection is not imported, or no entry
+  has that English, it is left out and the toggle reads as before
+  (`retrieval/wholeHadithArabic.ts`). A quick translation in Reading mode
+  draws the same toggle and shows it too. The
+  English is kept on the
   segment (`wholeHadith`: the text and whose it is), set where the part is
   made and never by a model; a ḥadīth with no English stores nothing and has
   no button, and neither has a card made before this until it is

@@ -10474,7 +10474,7 @@
         },
         {
           "id": "sharh-gemini-whole-hadith",
-          "through": "the part-by-text card's \"Show the full ḥadīth\": closed by default (the nine words, the part note, the button, none of the entry's English); tapped: \"The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, \"sunnah.com (via hadith-json)\" and the second invented entry's English, the button now \"Hide the full ḥadīth\"; tapped again: as before. No request, and the stored cards are the same rows before and after",
+          "through": "the part-by-text card's \"Show the full ḥadīth\": closed by default (the nine words, the part note, the button, none of the entry's English); tapped: \"The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, \"sunnah.com (via hadith-json)\", the second invented entry's Arabic (read from the imported collection when opened, never stored) and its English, the button now \"Hide the full ḥadīth\"; tapped again: as before. No request, and the stored cards are the same rows before and after",
           "requests": [],
           "states": [
             {
@@ -10552,7 +10552,7 @@
                 },
                 {
                   "id": "card_mwkgq3mo00a1cu0",
-                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nA test sentence (check P, sharḥ group).\n\nḤadīth\nṢaḥīḥ al-Bukhārī 5\n\nكان الرجل التجريبي يمشي في السوق الكبير فيلقى أصحابه\n\nPart of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.\n\nHide the full ḥadīth\n▾\nThe whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\nsunnah.com (via hadith-json)\n\nThis is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.\n\nNarrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nGemini · Flash Lite 3.5\nfree tier\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nA test sentence (check P, sharḥ group).\n\nḤadīth\nṢaḥīḥ al-Bukhārī 5\n\nكان الرجل التجريبي يمشي في السوق الكبير فيلقى أصحابه\n\nPart of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.\n\nHide the full ḥadīth\n▾\nThe whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\nsunnah.com (via hadith-json)\n\nThis is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.\n\nكان الرجل التجريبي يمشي في السوق الكبير فيلقى أصحابه ويسلم عليهم ثم يعود إلى بيته قبل المغرب بقليل\n\nNarrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgq3mo005ihv",
@@ -16717,7 +16717,7 @@
         },
         {
           "id": "sharh-anthropic-whole-hadith",
-          "through": "the part-by-text card's \"Show the full ḥadīth\": closed by default (the nine words, the part note, the button, none of the entry's English); tapped: \"The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, \"sunnah.com (via hadith-json)\" and the second invented entry's English, the button now \"Hide the full ḥadīth\"; tapped again: as before. No request, and the stored cards are the same rows before and after",
+          "through": "the part-by-text card's \"Show the full ḥadīth\": closed by default (the nine words, the part note, the button, none of the entry's English); tapped: \"The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, \"sunnah.com (via hadith-json)\", the second invented entry's Arabic (read from the imported collection when opened, never stored) and its English, the button now \"Hide the full ḥadīth\"; tapped again: as before. No request, and the stored cards are the same rows before and after",
           "requests": [],
           "states": [
             {
@@ -16795,7 +16795,7 @@
                 },
                 {
                   "id": "card_mwkgq3mo00a1ai8",
-                  "text": "▾\nClaude · Sonnet 5.5\n$0.0049\ncached ×1,024\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nA test sentence (check P, sharḥ group).\n\nḤadīth\nṢaḥīḥ al-Bukhārī 5\n\nكان الرجل التجريبي يمشي في السوق الكبير فيلقى أصحابه\n\nPart of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.\n\nHide the full ḥadīth\n▾\nThe whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\nsunnah.com (via hadith-json)\n\nThis is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.\n\nNarrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.\n\nRetranslate ▾\nCopy English\nDelete"
+                  "text": "▾\nClaude · Sonnet 5.5\n$0.0049\ncached ×1,024\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nهذا متن ثان تجريبي، وليس من كتاب حقيقي.\n\nA test sentence (check P, sharḥ group).\n\nḤadīth\nṢaḥīḥ al-Bukhārī 5\n\nكان الرجل التجريبي يمشي في السوق الكبير فيلقى أصحابه\n\nPart of a ḥadīth of Ṣaḥīḥ al-Bukhārī. The English of the whole ḥadīth is not shown under part of it.\n\nHide the full ḥadīth\n▾\nThe whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī\nsunnah.com (via hadith-json)\n\nThis is the ḥadīth the quoted words were found in, in its published English. It is not a translation of the quoted words alone.\n\nكان الرجل التجريبي يمشي في السوق الكبير فيلقى أصحابه ويسلم عليهم ثم يعود إلى بيته قبل المغرب بقليل\n\nNarrated (synthetic): Synthetic English 2, written for check P; not a ḥadīth.\n\nRetranslate ▾\nCopy English\nDelete"
                 },
                 {
                   "id": "card_mwkgq3mo005tv0",
