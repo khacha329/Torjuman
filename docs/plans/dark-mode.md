@@ -702,6 +702,13 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
     C's measurements and by the built CSS (`.bg-skip-band` and both
     `--color-skip-band` values present), and are for the tablet to see.
   - S 171/171, R 117/117.
+  - **From the review**: the count's hovered state (its pill on the
+    button's hover tint) is 3.92 light, 4.63 dark; C reports it as q6, with
+    no floor, and FOUND_ISSUES 199 leaves it to the owner (it predates 4b).
+    **For the madhhab feature**: Q3 chose Mālikī at ≥ 15 ΔE00 from the skip
+    mark; the light skip band is now 10.9 from it (above C's floor of 10,
+    and the skip colour itself is still 15.0). That feature's plan should
+    measure Mālikī beside the band before drawing them together.
 
 ### Step 5 — U in both themes, recorded in the container
 

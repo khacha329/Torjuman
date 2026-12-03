@@ -42,9 +42,11 @@
 //
 // Also: no colour written outside src/index.css (palette classes, arbitrary
 // colour values, hex/rgb/hsl/oklch literals, SVG fill or stroke), except the
-// two black shadows D3 keeps; and index.html agrees with app/theme.ts (the
-// pre-paint script's localStorage key, and once they exist the two
-// theme-color metas' colours equal the page colour of each theme).
+// two black shadows D3 keeps; and index.html agrees with app/theme.ts and
+// router.ts (the pre-paint script's localStorage key, its share pattern
+// equal to parseHash's, and once they exist the two theme-color metas'
+// colours equal the page colour of each theme, written by the script each
+// in its own theme's place).
 //
 // Known shortfalls are listed in ALLOWED with the FOUND_ISSUES entry that
 // records each: C passes them as long as they do not get worse, and fails on
@@ -333,6 +335,9 @@ const PAIRS = [
   ['q3', 'Name hover underline: name/55 (quiet)', ['name/55', 'parchment'], ['parchment'], null],
   ['q4', 'Matn edge: accent/50 on matn (quiet)', ['accent/50', 'matn'], ['matn'], null],
   ['q5', 'Rules and borders: rule on the page (quiet)', ['rule'], ['parchment'], null],
+  // The count's pill on the button's own hover tint, which can stay after a
+  // tap on Android: reported, not held to a floor (FOUND_ISSUES 199).
+  ['q6', 'Card-marker count, hovered: accent on accent/15 twice', ['accent'], ['accent/15', 'accent/15', 'parchment'], null],
 ];
 
 // Pairs that fall short, each recorded in FOUND_ISSUES, and the ratio they

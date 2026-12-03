@@ -7104,9 +7104,9 @@ then.
 **Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the skip
 margin band is its own token, `--color-skip-band` (`#b07f22` in light, the
 skip colour `#d9a441` in dark), in BlockRow.tsx and index.css; check C
-measures 3.38 light and 7.72 dark (3:1 for a mark); the marker group's
-closest light pair is now Mālikī/skip band, 10.9 ΔE00 against its floor of
-10 and allows it no longer.
+measures 3.38 light and 7.72 dark (3:1 for a mark) and allows it no longer.
+The marker group's closest light pair is now Mālikī/skip band, 10.9 ΔE00
+against its floor of 10.
 
 ## 196. The ص page number is 2.63:1 (2026-12-03, measured)
 
@@ -7143,5 +7143,18 @@ dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
 
 **Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the
 card-marker count is full `text-accent`, in BlockRow.tsx; check C measures
-4.73 light and 6.24 dark (on accent/15, the hover background) and allows it
-no longer.
+4.73 light and 6.24 dark on the count's own accent/15 pill and allows it no
+longer. The pill on the button's hover tint is a separate state, 199.
+
+## 199. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
+
+When several cards start in one block, CardMarkerDot (`ui/reader/BlockRow.tsx`)
+draws the count in `text-accent` on its own `bg-accent/15` pill, and the
+button adds `hover:bg-accent/15` behind it. Hovered, the count sits on
+accent/15 twice over the page: 3.92:1 in light (4.63 in dark), below 4.5:1
+for 10 px text. On Android a tap can leave the hover state on until the next
+tap elsewhere. Not new: before dark mode's step 4b the hover text was
+already full accent, so the hovered count was the same. Found by step 4b's
+review; check C reports it as row q6, held to no floor. A fix would drop
+the pill's own tint while the button is hovered, or the button's hover tint;
+the owner's call.

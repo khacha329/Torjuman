@@ -147,14 +147,15 @@
   --color-neutral-edge-strong: oklch(70.4% 0.04 256.788);
   --color-neutral-ink: oklch(44.6% 0.043 257.281);
   --color-neutral-ink-strong: oklch(37.2% 0.044 257.287);
-  /* The skip mark (docs/plans/dark-mode.md, A10): its highlight, margin
-     band, Margin menu chip, note card and rail icon. Not a palette colour:
+  /* The skip mark (docs/plans/dark-mode.md, A10): its highlight, Margin
+     menu chip, note card (border, tint, badge) and rail icon; the margin
+     band has its own token below. Not a palette colour:
      the amber chosen for skip marks (README, "Reading marks"). */
   --color-skip: #d9a441;
   /* The skip margin band, the primary sign of a skip (README, "Reading
      marks"), darker than the skip colour in light because #d9a441 is only
      2.14:1 on the page, below the 3:1 a mark needs (FOUND_ISSUES 195; the
-     owner's Q8). The highlight, chip and badge keep the skip colour. */
+     owner's Q8). Every other skip mark keeps the skip colour. */
   --color-skip-band: #b07f22;
   /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
   --color-skip-ink: #7a5a12;
