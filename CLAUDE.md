@@ -96,7 +96,8 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
   scheduled session (07:00, 14:00, 19:00, and whenever the owner asks for a
   sync) opens or updates a "docs: status sync" PR for what a PR missed.
 - Before pushing: typecheck, build, the Playwright checks the change can
-  affect, `npm run layers`, `npm run docs:map -- --check`, and the
+  affect, `npm run layers`, `npm run docs:map -- --check`,
+  `npm run verify:contrast` (the deploy runs all three), and the
   `torjuman-reviewer` agent on the commit.
   Never start the next step until the review is in.
 - Say plainly what was verified by running, what by reading, and what was not
