@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-02** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)) · Open found issues: **34** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-03** · Live: **[v0.6.33](#releases)** · Next tag (v0.6.34): Reading mode renamed, vowelling on cards ([#44](https://github.com/khacha329/Torjuman/pull/44)), project docs ([#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47)), fix batch 4 ([#49](https://github.com/khacha329/Torjuman/pull/49)), fix batch 3 ([#50](https://github.com/khacha329/Torjuman/pull/50)), faster import ([#48](https://github.com/khacha329/Torjuman/pull/48)) · Open found issues: **34** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -16,7 +16,8 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
+| sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–6 done, step 7 (harness, README, DECISIONS) under way, uncommitted (`docs/plans/sunnah-dump-import.md` on the branch); main merged in; 149, 150 moot and two of 151's three parts fixed there; last touched 3 Dec 01:57 |
+| Stronger selection; long-press selects in Reading mode (log, adb harness, controller, restore, Grow, quote anchors) | Reader | `claude/selection-plan` (local, not pushed; plan only) | The owner approves `docs/plans/selection.md` (on the branch) and answers Q1–Q20; last touched 2 Dec 21:35 |
 | Open found issues | Maintenance | — | 34 open; notable 149–152, 162, 165, 168–177, 178–186 (168–177 from fix batch 3's reviews, 178–186 from the faster import's) |
 
 ## Merged, next release
@@ -25,8 +26,9 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | --- | --- | --- | --- |
 | "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34 |
 | Vowelling on cards, kept by Keep as card; Show vowelling switch | Reading | [#44](https://github.com/khacha329/Torjuman/pull/44) | Tag v0.6.34; no DB change (still 14) |
-| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
+| This status page, the architecture diagrams, `npm run docs:map` | Maintenance | [#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47) | Tag v0.6.34; sync PRs at 07:00, 14:00, 19:00 and on request |
 | Fix batch 4: reader, counters, tools, docs (25 issues; 162–167 found) | Maintenance | [#49](https://github.com/khacha329/Torjuman/pull/49) | Tag v0.6.34; the owner runs V and the tablet checks |
+| Docs lane (found issues 4, 17, 56, 82) | Maintenance | [#49](https://github.com/khacha329/Torjuman/pull/49) | Tag v0.6.34 |
 | Fix batch 3: scripture and detection (126, 140, 145, 139, 89, 91, 93, 94, 95, 96, 148, 160 fixed; 152 cause found; 168–177 found) | Verse detection, Ḥadīth | [#50](https://github.com/khacha329/Torjuman/pull/50) | Tag v0.6.34; Re-detect each book in Settings to get the new verse detection; no DB change |
 | Faster Shamela import: download and parse overlapped, batched writes, rate limiter (3 in flight, 4 pages/s, back-off), speed and time left; 142, 143 fixed | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | 11244: 207 s → 38 s on the PC; `npm run proxy:deploy` before the tag (Retry-After on `/shamela`); tablet check |
 | Screen wake lock during an import | Library | [#48](https://github.com/khacha329/Torjuman/pull/48) | Tablet check in Chrome and DuckDuckGo |
@@ -36,7 +38,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Decision | Where it is written | What is asked |
 | --- | --- | --- |
-| Release v0.6.34 | `main` after fix batches 3 and 4 | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98; fix batch 4's 104 adds six PNG lines to it), run V, then tag |
+| Release v0.6.34 | `main` at `e97fb41` (after [#48](https://github.com/khacha329/Torjuman/pull/48)) | Re-record check U's PNGs in the container first ([DECISIONS](refactor/DECISIONS.md), "Decided for Reading mode…", item 98; fix batch 4's 104 adds six PNG lines to it), run V, `npm run proxy:deploy`, then tag |
 | Fix batch 4's questions | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 4" | 156: forget a deleted book's reading mode? 104: how to re-record its PNG lines; 100: "requests" in the session line; 101: keep a busy half's text? |
 | Reading mode and vowelling choices | [DECISIONS](refactor/DECISIONS.md): "Decided for Lecture mode…" and "Decided for Reading mode and vowelling on cards…" | Object or accept; e.g. refuse the dagger alif? the book's own letters vowelled from the muṣḥaf? Vowels behind Experimental alone? |
 | Sources and Explain split | [DECISIONS](refactor/DECISIONS.md): "Sources and Explain, split" | Confirm the choices as built |
@@ -44,7 +46,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Footnotes on import | [DECISIONS](refactor/DECISIONS.md): "Explain via library sources" item 11 | The turath import keeps them as `footnote` blocks ([#48](https://github.com/khacha329/Torjuman/pull/48)); the crawl keeps them as ordinary paragraphs (measured on 11244). Mark the crawl's too? |
 | Shamela 4 desktop as an import source | `local-data/results/shamela-desktop.md` (owner's PC, not in the repo) | Where is the install? A Java runtime for a one-off export script? A third `source`? |
 | Shamela's official API | Email to mail@shamela.ws (not sent) | Send it |
-| sunnah.com dump session | `claude/sunnah-dump-import`, local only | Resume or push it |
+| Selection plan | `docs/plans/selection.md` on `claude/selection-plan` (local only), "Questions" | Approve it; Q1–Q20, e.g. dev-only code in the app's source (Q2), Playwright's WebKit (Q3), quote anchors in cards and marks (Q13) |
 | 130's trade; parked-card tap; 81 queue | [DECISIONS](refactor/DECISIONS.md): "Questions from fix batch 2" | Six four-word runs lost for 130? Tap on the parked Gemini card? Queue imports instead of waiting? |
 | Fix batch 3 | [DECISIONS](refactor/DECISIONS.md): "Fix batch 3 (scripture and detection)" | 152: report shamela.ws's empty pages, or fill from turath? 140: the four-word floor on the core (b)? 145: short words join? 116: measure every route the same way? 128: the whole ḥadīth's Arabic from the collection? (140's two cases accepted, 2026-12-02) |
 | Older ḥadīth decisions | [DECISIONS](refactor/DECISIONS.md): "Answered for the reproduction harness" (2026-11-28/29), "Decided for 125", "Decided for 138"; [FOUND_ISSUES 127](refactor/FOUND_ISSUES.md) | 116's part matn; 118's flags; 123's 0.70 line; 138's label wording; "three middle words" (verse fragments) |
@@ -97,7 +99,6 @@ library sources", "Explain with turath") were settled by
 | APK step 1: Capacitor wrapper + native networking | Import & platform | — | Needs the OK on dependencies |
 | APK step 2: signed APK on each tag, update check | Import & platform | — | After step 1 |
 | APK step 3: background downloads (foreground service) | Import & platform | — | After step 2 |
-| Docs lane (found issues 4, 17, 56, 82) | Maintenance | — | Never started |
 
 ## Ideas
 
