@@ -566,9 +566,19 @@ rename, the record the reviewer and `--rename` both read.
 | 2e | neutral (slate) | 23 |
 | 2f | the skip colour and skip-ink literals (7 + `index.css:329`), the tint/selection custom properties in `index.css` (D2) | 8 + CSS |
 
-- **Callers**: none outside `src/ui`, `src/app/AppContext.tsx:299`; no
-  script asserts a palette class (grep `scripts/` for each class before each
-  commit; U's selectors are by role and text).
+- **Callers**: none outside `src/ui`, `src/app/AppContext.tsx:299`. Two
+  scripts name a palette class, and the commit that renames it changes them
+  too: U's `div.border-amber-200` locator for the batch proposal
+  (`scripts/verify-markup.mjs:1607`) and R's flash test
+  `classList.contains('bg-amber-100/70')` (`scripts/verify-reader-scroll.mjs:632`),
+  both in 2b. Grep `scripts/` for each class before each commit.
+- **The manifest**: each commit rewrites the `.html` lines of
+  `docs/refactor/phase2/markup.sha256` whose classes it renamed, to the
+  run's hashes (an `.html` line reproduces on any machine); no PNG line is
+  touched. Otherwise U would report every renamed capture at every later
+  step, hiding an accidental change among them, and step 5's container
+  procedure (FOUND_ISSUES 104) stops if any `.html` line differs. Found by
+  the review of 2a.
 - **Checks per commit**: T; B (JS ± a few hundred bytes from longer class
   names; CSS changes: say by how much); L; S; R; U — `.html` identical to
   the parent's dump after `--rename`, every PNG identical (dump-to-dump,

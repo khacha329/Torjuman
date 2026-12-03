@@ -7068,4 +7068,8 @@ map it keeps in `docs/plans/` will hold every old class (`bg-amber-50`, …)
 in the bundle. Found by the review of 24403fa. A fix is one line in
 `src/index.css`, `@source not "../docs";` (or an explicit `source()`),
 which drops those rules from the bundle and moves nothing on screen; check
-U would show it. Left: its own change.
+U would show it. `scripts/` is scanned too: a comment in
+`scripts/verify-markup.mjs` (`bg-[url(a/b)]`, the rename helper's example)
+becomes a rule as well (the review of dark mode's 2a), so the fix needs
+`@source not "../scripts";` beside it, or an explicit `source()`. Left: its
+own change.

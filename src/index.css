@@ -85,10 +85,12 @@
      verse teal and the accent brown at a glance and under a reading lamp. */
   --color-name: #4d3a75;
   --color-matn: #f4efe3;
-  /* Every colour on screen is one of these tokens, named by what it means,
-     so the dark theme can give each its own value (docs/plans/dark-mode.md,
-     D2). The light value of each is exactly the Tailwind palette colour it
-     replaced, so light renders as it did. */
+  /* From here on: the colours components once took straight from Tailwind's
+     palette, as tokens named by what they mean, so the dark theme can give
+     each its own value (docs/plans/dark-mode.md, D2). Each light value is
+     exactly the colour it replaced, so light renders as it did. The reading
+     tints are custom properties in :root below, and shadows stay black in
+     both themes (D3). */
   /* Cards, sheets, popovers, inputs, sections and bars: Tailwind's white. */
   --color-surface: #fff;
   /* Text and lines on a solid accent or ink fill: white. */
