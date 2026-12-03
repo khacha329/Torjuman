@@ -2,6 +2,206 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Plugin } from 'vite';
+import { fixture, FIXTURE_NAMES } from './scripts/selectionFixture.mjs';
+
+/**
+ * The dev server's selection-log sink and fixture route, for the device
+ * harness (scripts/verify-device.mjs; docs/plans/selection.md, Design 1 and
+ * step P3).
+ *
+ * DuckDuckGo on the tablet cannot be inspected, so in a dev build the app
+ * reports what it did: src/app/devHooks.ts POSTs every selection-log record
+ * here, and the harness on the PC reads them back with a GET and asserts on
+ * them. The same module seeds the synthetic books from the fixture route.
+ *
+ * How it stays out of production, and why each line of this is the way it is:
+ *
+ * - `apply: 'serve'` keeps it out of `vite build` altogether.
+ * - `vite preview`, which checks S, R, U and P run against, resolves its
+ *   config with command `serve` too, so it does load this plugin. What keeps
+ *   the sink out of preview is that preview runs only `configurePreviewServer`
+ *   hooks. So `configureServer` must stay this plugin's ONLY hook: no
+ *   `configurePreviewServer`, `transform`, `config`, `resolveId` or any other.
+ * - `npm run dev` is `vite --host`, so the whole LAN can reach the dev
+ *   server. The sink answers loopback only: `adb reverse` arrives on loopback,
+ *   and so does the harness's own GET.
+ * - No CORS header of any kind: the app calls it from its own origin. Vite's
+ *   own dev CORS middleware runs first and allows any localhost origin, so
+ *   the sink takes back the headers it added and refuses a request whose
+ *   Origin is not the dev server's own: another page on this PC (another dev
+ *   server, a local tool) cannot read or write the log.
+ * - Records are kept in memory, at most MAX_RECORDS of them, and a request
+ *   body is capped at MAX_BODY bytes.
+ * - The sink is mounted at the root, `/__hashiya`, ahead of Vite's base
+ *   middleware, while devHooks posts to `${BASE_URL}__hashiya/…`. The two
+ *   agree only while the dev server's base is `/`, as `npm run dev` has it;
+ *   a dev server started with a non-root BASE_PATH would miss the sink.
+ *
+ * The app side is reached only through `import.meta.env.DEV` in main.tsx, and
+ * scripts/check-dev-only.mjs fails `npm run build` (and the client builds of
+ * the verify scripts) if this path's prefix or the dev hook's marker reaches
+ * `dist/`.
+ */
+function selectionLogSink(): Plugin {
+  const PREFIX = '/__hashiya';
+  const MAX_BODY = 64 * 1024;
+  const MAX_RECORDS = 20_000;
+  const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+  /** One JSON object per record, each given the sink's own sequence number. */
+  let lines: string[] = [];
+  let seq = 0;
+  /**
+   * The next seed route for the harness tab to go to, taken once. DuckDuckGo
+   * opens every `am start` in a new tab, and a full run of check W opened
+   * about fifty, past the counter's 99 and enough that the tab under test was
+   * reloaded mid-case. So after the first case the harness leaves the next
+   * route here, and the harness tab, polling while it is in front, goes there
+   * itself. Only a seed route is taken (SEED_HASH), so this cannot send the
+   * tab anywhere else.
+   */
+  let next: string | null = null;
+  const SEED_HASH = /^#\/dev\/seed\/[a-z-]+(\?[A-Za-z0-9=&%._-]*)?$/;
+
+  const send = (res: ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8') => {
+    for (const name of ['Access-Control-Allow-Origin', 'Access-Control-Allow-Credentials', 'Access-Control-Expose-Headers', 'Vary']) {
+      res.removeHeader(name);
+    }
+    res.statusCode = status;
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(body);
+  };
+
+  const readBody = (req: IncomingMessage): Promise<string | null> =>
+    new Promise((resolve) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let done = false;
+      req.on('data', (chunk: Buffer) => {
+        if (done) return;
+        size += chunk.length;
+        if (size > MAX_BODY) {
+          done = true;
+          resolve(null);
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on('end', () => {
+        if (!done) resolve(Buffer.concat(chunks).toString('utf8'));
+      });
+      req.on('error', () => {
+        if (!done) resolve(null);
+      });
+    });
+
+  return {
+    name: 'selection-log-sink',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(PREFIX, (req, res) => {
+        void (async () => {
+          if (!LOOPBACK.has(req.socket.remoteAddress ?? '')) {
+            send(res, 403, 'loopback only');
+            return;
+          }
+          // The app's own requests carry its own origin (a POST always has an
+          // Origin header); the harness's, from Node, carry none.
+          const origin = req.headers.origin;
+          if (origin !== undefined && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`) {
+            send(res, 403, 'same origin only');
+            return;
+          }
+          // Mounted at PREFIX, so req.url is the rest of the path.
+          const url = new URL(req.url ?? '/', 'http://loopback');
+
+          if (url.pathname === '/selection-log') {
+            if (req.method === 'POST') {
+              const body = await readBody(req);
+              if (body === null) {
+                send(res, 413, `a record is at most ${MAX_BODY} bytes`);
+                return;
+              }
+              let record: unknown;
+              try {
+                record = JSON.parse(body);
+              } catch {
+                send(res, 400, 'not JSON');
+                return;
+              }
+              if (typeof record !== 'object' || record === null || Array.isArray(record)) {
+                send(res, 400, 'a record is one JSON object');
+                return;
+              }
+              seq++;
+              lines.push(JSON.stringify({ seq, receivedAt: Date.now(), ...record }));
+              if (lines.length > MAX_RECORDS) lines = lines.slice(-MAX_RECORDS);
+              send(res, 204, '');
+              return;
+            }
+            if (req.method === 'GET') {
+              // ?since=<seq> returns only the records after it, so the harness
+              // reads each case's records without clearing between cases.
+              const since = Number(url.searchParams.get('since') ?? 0) || 0;
+              const body = lines.filter((line) => (JSON.parse(line) as { seq: number }).seq > since);
+              send(res, 200, body.length ? `${body.join('\n')}\n` : '', 'application/x-ndjson; charset=utf-8');
+              return;
+            }
+            if (req.method === 'DELETE') {
+              lines = [];
+              send(res, 204, '');
+              return;
+            }
+            send(res, 405, 'POST, GET or DELETE');
+            return;
+          }
+
+          if (url.pathname === '/go') {
+            if (req.method === 'POST') {
+              const body = await readBody(req);
+              const hash = body?.trim() ?? '';
+              if (!SEED_HASH.test(hash)) {
+                send(res, 400, 'a seed route, #/dev/seed/<fixture>?<query>');
+                return;
+              }
+              next = hash;
+              send(res, 204, '');
+              return;
+            }
+            if (req.method === 'GET') {
+              const hash = next;
+              next = null;
+              send(res, hash ? 200 : 204, hash ?? '');
+              return;
+            }
+            if (req.method === 'DELETE') {
+              next = null;
+              send(res, 204, '');
+              return;
+            }
+            send(res, 405, 'POST, GET or DELETE');
+            return;
+          }
+
+          const named = /^\/fixture\/([a-z-]+)$/.exec(url.pathname);
+          if (named && req.method === 'GET') {
+            const built = fixture(named[1]);
+            if (!built) {
+              send(res, 404, `no fixture "${named[1]}"; there is ${FIXTURE_NAMES.join(', ')}`);
+              return;
+            }
+            send(res, 200, JSON.stringify(built), 'application/json; charset=utf-8');
+            return;
+          }
+
+          send(res, 404, 'not a dev route');
+        })();
+      });
+    },
+  };
+}
 
 /**
  * The path the app is served from.
@@ -150,6 +350,9 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // Dev server only; see selectionLogSink above for why it cannot reach a
+    // build or the preview server.
+    selectionLogSink(),
     // Offline shell.
     //
     // Everything the reader needs is precached: the JS and CSS, the Arabic
