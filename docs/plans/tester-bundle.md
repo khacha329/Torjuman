@@ -1,5 +1,5 @@
 # Tester bundle: tester books, a private starter pack, ḥadīth found mid-text, a tester guide
-Status: approved by the owner on 2026-12-03 (answers below); step 0 (FOUND_ISSUES 186) next
+Status: approved through the owner's answers of 2026-12-03 (below); step 0 (FOUND_ISSUES 186) next
 Base commit: 9249be5 (main, PR #56 merged)   Branch: claude/tester-plan (this plan); one `claude/<topic>` branch per step below
 
 All `file:line` references are at 9249be5.
@@ -1233,7 +1233,8 @@ rest as recommended." So:
   - **Q8.** The owner asks sunnah.com in the existing email thread; the
     pack carries no ḥadīth collection until they answer. Mālik and Aḥmad
     stay out either way. Part 3's tablet check waits on that answer; its
-    PC harness does not.
+    PC harness does not (the plan's reading: it reads the owner's own
+    converter output through `--dump`, Design 3.6).
   - **Q9.** The pack carries no QUL resource until the owner has read each
     one's page on QUL and said which are confirmed. Mawdūdī's sūrah
     introductions stay out.
