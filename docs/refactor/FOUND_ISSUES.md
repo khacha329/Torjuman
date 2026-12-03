@@ -7124,7 +7124,24 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
-## 194. ARCHITECTURE flow 3 draws the catalog batch through turath's HEAD check, which the batch never made (2026-12-03, by reading; found by the review of the tester-bundle plan)
+## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
+
+CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
+take the tablet as 960×600 in landscape and 600×960 in portrait. The first
+device run (check W, selection P3) measured the owner's tablet, a Samsung
+SM-X130 at devicePixelRatio 1.5, in DuckDuckGo 5.300: the page is 893×391
+CSS px in landscape (455 with the address bar hidden) and 533×751 in
+portrait. Landscape has about two thirds of the height the checks give it,
+and portrait is narrower. Layout, the card panel, popovers and every
+scroll-dependent check run at sizes the tablet does not have; W found its
+own landscape cases (a selection across three paragraphs, a target and a
+handle on screen together) much tighter there than in Chromium. Found by
+the review of 4b61aa5. A fix adds the measured sizes as profiles (or
+replaces the old ones) and re-baselines what they record (S, R, U's
+captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
+change too, is the owner's call. Left: outside P3's scope.
+
+## 195. ARCHITECTURE flow 3 draws the catalog batch through turath's HEAD check, which the batch never made (2026-12-03, by reading; found by the review of the tester-bundle plan)
 
 Flow 3 in `docs/ARCHITECTURE.md` draws "Add book or catalog batch" going
 through "turath has it (HEAD), book not in the library?" and the fast
@@ -7140,7 +7157,7 @@ the diagram draws, not the other way round. `importOne` now asks
 library it calls `crawler.startTurath({ ...preview, role: entry.role })`,
 waiting on 'busy' as the crawl does. The diagram is unchanged.
 
-## 195. "Stop now" pressed during a catalog book's preview did not stop that book (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
+## 196. "Stop now" pressed during a catalog book's preview did not stop that book (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
 
 `CatalogImportBatch.stopNow` pauses the crawler only for the batch's own
 book, `this.crawling`, which is set just before the import starts. While a
@@ -7161,7 +7178,7 @@ and broke this; the review of f29bab5 caught it. Checked by
 `verify:catalog-batch`: "stopped in the preview" (fails with the look
 removed) and "finish during the preview".
 
-## 196. "Finish this book, then stop" pressed while a catalog book waits its turn ends the wait, so that book is not imported (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
+## 197. "Finish this book, then stop" pressed while a catalog book waits its turn ends the wait, so that book is not imported (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
 
 A batch book whose import answers 'busy' (another import holds the crawler:
 Add book, or a book resumed from the Library) waits in

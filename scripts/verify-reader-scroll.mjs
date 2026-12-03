@@ -3,6 +3,10 @@
 //   npm run verify:reader     (builds first; or VERIFY_URL=… node scripts/verify-reader-scroll.mjs)
 //   VERIFY_ONLY=<text> node scripts/verify-reader-scroll.mjs   (only the controls scenarios
 //                             whose title contains <text>, against the last build)
+//   VERIFY_BROWSER=webkit node scripts/verify-reader-scroll.mjs   (the Reading-mode
+//                             scenarios in Playwright's WebKit, reported, never
+//                             gating: an early warning for the iPad; needs
+//                             `npx playwright install webkit` once)
 //
 // BlockList is a window virtualizer: the document scrolls, the header is
 // sticky, and the side panel is a sticky column (or, in portrait, a sheet held
@@ -51,7 +55,7 @@
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
 // receives a mid-selection screenshot of each layout.
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
 
 const BOOK = 'shamela-515151';
@@ -769,6 +773,23 @@ async function scenario(browser, base, profile, title, run) {
       localStorage.setItem('shamela-reader.catalogOffered', '1');
     }));
     await page.waitForFunction(() => document.body.innerText.length > 0);
+    // The app must have created its stores before the seed opens the database
+    // without a version. In Chromium it always had by the time the page shows
+    // text; in WebKit it had not ("One of the specified object stores was not
+    // found"), so wait for it, as verify-library.mjs does. Opened only once it
+    // exists, so this never creates an empty database of its own.
+    await page.waitForFunction(async () => {
+      if (!(await indexedDB.databases()).some((db) => db.name === 'shamela-reader')) return false;
+      return new Promise((resolve) => {
+        const request = indexedDB.open('shamela-reader');
+        request.onsuccess = () => {
+          const ready = request.result.objectStoreNames.contains('books');
+          request.result.close();
+          resolve(ready);
+        };
+        request.onerror = () => resolve(false);
+      });
+    });
     step(`${label}: seeding`);
     await seed(page);
     await seedControls(page);
@@ -2141,7 +2162,16 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
 }
 
-const ONLY = process.env.VERIFY_ONLY ?? '';
+const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';
+const ENGINES = { chromium, webkit };
+if (!ENGINES[BROWSER]) {
+  console.error(`VERIFY_BROWSER is chromium or webkit, not ${JSON.stringify(BROWSER)}`);
+  process.exit(2);
+}
+// WebKit runs the Reading-mode subset only (docs/plans/selection.md, Design 1:
+// "S, and the Reading-mode subset of R"), and is reported, never gated on.
+const WEBKIT_REPORT = BROWSER !== 'chromium';
+const ONLY = process.env.VERIFY_ONLY ?? (WEBKIT_REPORT ? 'Reading mode' : '');
 
 const own = process.env.VERIFY_URL
   ? null
@@ -2149,7 +2179,8 @@ const own = process.env.VERIFY_URL
 const base = process.env.VERIFY_URL ?? own.resolvedUrls.local[0];
 const shots = process.env.SCREENSHOT_DIR;
 
-const browser = await chromium.launch();
+if (WEBKIT_REPORT) console.log(`${BROWSER}: the Reading-mode scenarios, report only, never gating`);
+const browser = await ENGINES[BROWSER].launch();
 try {
   if (!ONLY) await runProfile(
     browser, base, 'Touch tablet, landscape 960×600',
@@ -2182,5 +2213,9 @@ try {
 
 const passed = failures === 0 && checks > 0;
 const filter = ONLY ? ` (only scenarios matching ${JSON.stringify(ONLY)})` : '';
+if (WEBKIT_REPORT) {
+  console.log(`\nREPORT (${BROWSER}, report only, not gating) — ${checks - failures}/${checks} checks passed${filter}\n`);
+  process.exit(0);
+}
 console.log(`\n${passed ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed${filter}\n`);
 process.exit(passed ? 0 : 1);

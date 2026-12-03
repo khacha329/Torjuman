@@ -45,7 +45,7 @@ import { beginActivity } from '../services/activity';
 // rather than the crawl's minutes or hours, and no load on Shamela. This used
 // to be reached only from Add book, so the catalog — the first-run path, and
 // the one the tester guide sends friends down — always crawled; ARCHITECTURE
-// flow 3 drew the batch through turath anyway (FOUND_ISSUES 194). Shamela's
+// flow 3 drew the batch through turath anyway (FOUND_ISSUES 195). Shamela's
 // landing page is still read first, for the preview the book row is built
 // from. A book already in the library continues from the source it was first
 // imported from, as before, and when turath.io cannot be asked (offline,
@@ -302,7 +302,7 @@ export class CatalogImportBatch {
       // "Stop now" during the reads above (the preview, and turath's HEAD,
       // which can take up to 15 s): `stopNow` pauses only a book whose import
       // has started, so without this the book would go on to import in full
-      // (FOUND_ISSUES 195). Nothing has been written yet. "Finish this book,
+      // (FOUND_ISSUES 196). Nothing has been written yet. "Finish this book,
       // then stop" lets it go on, as it says.
       if (this.haltNow) {
         this.patchRow(entry.shamelaId, { status: 'skipped', error: null });

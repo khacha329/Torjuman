@@ -417,7 +417,7 @@ async function stopDuringPreview(browser, base, profile) {
 /**
  * "Finish this book, then stop" in the same place: the book goes on and is
  * imported. Both buttons set the batch's `cancelled`; only "Stop now" may give
- * up a book still in its preview (a first fix for 195 skipped it for both).
+ * up a book still in its preview (a first fix for 196 skipped it for both).
  * A second book queued behind it is skipped.
  */
 async function finishDuringPreview(browser, base, profile) {
