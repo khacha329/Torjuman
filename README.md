@@ -2082,7 +2082,8 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   block type, small and ruled off under the text). Structure detection reads
   the ligature forms of «رضي الله عنه» and the ṣalāh, as do the narrator
   finder and the isnād closer that cuts a matn's chain before it is
-  compared (`ISNAD_CLOSER`, since FOUND_ISSUES 186). Block ids, order and contents nodes are formed exactly as the crawl
+  compared (`ISNAD_CLOSER`, since FOUND_ISSUES 186). Block ids, order and
+  contents nodes are formed exactly as the crawl
   forms them.
 - **Nothing is written until the whole file is converted.** When turath has no
   file, cannot be reached, or sends something unreadable, the book is crawled

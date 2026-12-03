@@ -70,7 +70,7 @@ import {
 } from '../src/retrieval/hadithShortQuote';
 import { hadithScopeFor } from '../src/ui/reader/hadithScope';
 import { hadithInPassage } from '../src/ui/reader/translationSteps';
-import { confirmedChoice, hadithPassageKey, withHadithConfirmations } from '../src/retrieval/hadithChoices';
+import { confirmationKeysToClear, confirmedChoice, hadithPassageKey, withConfirmationChange, withHadithConfirmations } from '../src/retrieval/hadithChoices';
 import { choiceEntry } from '../src/retrieval/excerptUnits';
 import { letterFold } from '../src/lib/arabic';
 import { entityText } from '../src/quran/entityService';
@@ -3211,6 +3211,25 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
   expect('186: a confirmation saved under the earlier key still applies', withHadithConfirmations(card186, 'shamela-9', confirmBlocks, savedBefore)[0].hadithPicked === 1);
   const savedNow = new Map([[place!.key, { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10 }], ...savedBefore]);
   expect('186: …and one saved under the new key wins over it', withHadithConfirmations(card186, 'shamela-9', confirmBlocks, savedNow)[0].hadithPicked === 0);
+  // What the reader does when the owner takes a pick back or picks again
+  // (useTranslator): an earlier-key confirmation goes either way, so it can
+  // neither come back after a take-back nor outlive a new pick.
+  const savedRows = new Map([[`shamela-9|q:1|${earlierQuote}`, { key: `shamela-9|q:1|${earlierQuote}`, name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 20 }]]);
+  const takenBack = withConfirmationChange(savedRows, place!);
+  expect(
+    '186: an earlier-key confirmation taken back stays taken back',
+    takenBack.size === 0 && withHadithConfirmations(card186, 'shamela-9', confirmBlocks, takenBack)[0].hadithPicked === undefined &&
+      confirmationKeysToClear(place!, false).join() === [place!.key, place!.earlierKey].join(),
+    [...takenBack.keys()],
+  );
+  const repicked = withConfirmationChange(savedRows, place!, { key: place!.key, name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10 });
+  expect(
+    '186: …and a new pick moves it to the new key',
+    [...repicked.keys()].join() === place!.key && withHadithConfirmations(card186, 'shamela-9', confirmBlocks, repicked)[0].hadithPicked === 0 &&
+      confirmationKeysToClear(place!, true).join() === place!.earlierKey,
+    [...repicked.keys()],
+  );
+  expect('186: a passage with no earlier key clears only its own key, and only when taken back', confirmationKeysToClear(plain!, false).join() === plain!.key && confirmationKeysToClear(plain!, true).length === 0);
 }
 
 // ------------------------------------------------------------------- summary
