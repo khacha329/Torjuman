@@ -97,6 +97,12 @@ function build() {
     process.stderr.write(result.stderr ?? '');
     throw new Error(`vite build exited ${result.status}`);
   }
+  // As every client build is: no dev-only code in it (scripts/check-dev-only.mjs).
+  const devOnly = spawnSync(process.execPath, [join(ROOT, 'scripts/check-dev-only.mjs'), BUILD], { cwd: ROOT, encoding: 'utf8' });
+  if (devOnly.status !== 0) {
+    process.stderr.write(devOnly.stderr ?? '');
+    throw new Error('dev-only code reached the build');
+  }
   console.log(`built in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 }
 
