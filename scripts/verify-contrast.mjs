@@ -537,6 +537,16 @@ const themeSource = readFileSync(join(ROOT, 'src/app/theme.ts'), 'utf8');
 const key = /export const THEME_KEY = '([^']+)'/.exec(themeSource)?.[1];
 if (!key) failures.push('src/app/theme.ts: THEME_KEY not found');
 else if (!html.includes(`localStorage.getItem('${key}')`)) failures.push(`index.html: the pre-paint script does not read '${key}' (THEME_KEY)`);
+// A share follows the system (D6): the script tests the hash with the
+// pattern parseHash gives a share, written there without the '#' and with
+// its two groups, so read it from router.ts and compare.
+const routerSource = readFileSync(join(ROOT, 'src/app/router.ts'), 'utf8');
+const sharePattern = /const share = (\/\^\\\/share.*\$\/)\.exec\(path\)/.exec(routerSource)?.[1];
+if (!sharePattern) failures.push("src/app/router.ts: parseHash's share pattern not found");
+else {
+  const expected = sharePattern.replace(/[()]/g, '').replace('/^', '/^#');
+  if (!html.includes(`${expected}.test(location.hash)`)) failures.push(`index.html: the pre-paint script does not test the hash with ${expected}, parseHash's share pattern`);
+}
 const metas = [...html.matchAll(/<meta name="theme-color" media="\(prefers-color-scheme: (light|dark)\)" content="([^"]+)"/g)];
 // Once there is a dark palette the status bar needs one meta per theme
 // (D5), written in this attribute order.

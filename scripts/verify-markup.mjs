@@ -243,8 +243,9 @@
 // in dark by design (asLightTwin). The .png files
 // are what differ: index.css has had dark values since step 4. Before that
 // they equalled the light ones too (step 1b measured it: each dark .png's
-// hash against its twin's, 171 of 171 equal. `--compare` on the two directories cannot say
-// so alone, since the light one also holds the proxy build's captures).
+// hash against its twin's, 171 of 171 equal. `--compare` on the two
+// directories cannot say so alone, since the light one also holds the
+// proxy build's captures).
 // The dark .html lines are in the manifest; the dark .png lines are written
 // in the container like every other PNG line (DECISIONS item 98).
 //
@@ -1944,7 +1945,6 @@ const asLightTwin = (html) =>
  * run, so this runs straight after the plain build, and compares the dark
  * profile's files with the twin's plain-build files recorded then.
  */
-
 function darkAgainstLight(plainFiles) {
   const problems = [];
   for (const dark of DARK_PROFILES) {
