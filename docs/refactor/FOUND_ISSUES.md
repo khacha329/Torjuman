@@ -6793,3 +6793,179 @@ closer in `retrieval/sharh.ts` and the `HONORIFICS` in
 the isnād off a matn excerpt («عن أبي هريرة ﵁ قال:») probably keeps it.
 Inferred by reading, not run. Only turath books; a Shamela book has none.
 A fix adds the ligatures beside the words in both, as structure.ts does.
+
+## 187. A one-paragraph selection's text is not Block.text at a harakah edge or across a run of spaces (2026-12-03, measured)
+
+`readSelection` (`ui/reader/selection.ts:68-93` at 0a1ae43, before the fix) resolves both ends of a
+selection to exact offsets in `Block.text`, but takes the text of a
+selection inside one paragraph from `Selection.toString()` (`:85-89`), where
+a selection over several paragraphs takes it from the stored blocks
+(`storedText`, `:196-212`). The two differ in two cases, measured in
+Chromium while planning selection (docs/plans/selection.md, M3) and pinned
+by check S's "rendered text" section on all three profiles:
+
+- **An end between a letter and its harakah.** The DOM's text runs on to
+  the end of the letter's cluster: offsets 0–13 of «كَتَبَ طَالِبٌ …» give
+  «كَتَبَ طَالِبٌ», the tanwīn included, one character more than the offsets
+  hold. M3 found it in 47 of 1,012 sampled selections on a vowelled Shamela
+  paragraph and 149 in turath-style vowelled ones; a lone harakah resolved
+  to nothing.
+- **Across a run of spaces.** turath does not collapse runs inside a
+  paragraph (`turathParagraph`, `ingest/turathBook.ts:184-235`; Shamela's
+  parser does, `shamela/parsePage.ts:146-171`), and the browser draws a run
+  as one space. Each run comes back as one, and spaces at a run's edge can
+  be dropped: offsets 12–31 of S's paragraph, «␣␣لطلابه:␣␣اقرؤوا␣␣», give
+  «لطلابه: اقرؤوا ». 317 of 2,433 in M3.
+
+The offsets are right in every case, so a card or a mark lands where it was
+selected. What differs is `sourceText`: what a card shows and sends to the
+model, and what Sources, Explain, the dictionary, Meaning and Biography are
+asked about. A selection over an honorific sign agrees with `Block.text`
+(the sign, not its drawn words; see 190). Whether a native touch selection
+on the tablet ever ends inside a cluster is unmeasured (the plan's W2), and
+whether real turath books have runs of spaces is not counted. The fix takes
+one paragraph's text from `Block.text` as well; `cacheKeyFor` hashes the
+offsets, not the text (`translation/prompt.ts:173-197`), so no cache key
+changes.
+
+**Fixed** (2026-12-03, the owner's answer to the plan's Q1) in the commit
+"Selection P1: one paragraph's selected text is Block.text (FOUND_ISSUES
+187)" on `claude/selection-guard`: `readSelection` takes one block's text
+from `Block.text` between its offsets, and falls back to the DOM for a
+block not in `blocks`, as the several-block path does. Two later commits on
+the branch, "Selection P1: an element end keeps the browser's text
+(FOUND_ISSUES 191)" and "Selection P1: any element end keeps the browser's
+text (FOUND_ISSUES 191)", also fall back for 191's case: a selection with an
+end on an element, or offsets that make no range inside the block. Check
+S's four cases now expect the stored text; three of them also check that
+the browser's own text differs, and the glued-sign case that it agrees. By
+reading, a selection of a lone harakah now resolves to that harakah, where
+the browser's text gave nothing and no action ran (M3). Cards stored before
+keep the text they were made with: where
+it is the browser's, "Translate the rest" cannot walk it back
+(`remainderAnchor`), its verses are not placed (`versesInSelection`), a
+failed card is not dropped when the same passage later succeeds
+(`samePassage`), and a whole-paragraph card of a paragraph with a run of
+spaces is taken for a dictionary-entry card (`isEntryCard`): it is not
+served from the cache and is asked again, and Retranslate and "Translate the
+rest" send it alone, without its context, under an entry key
+(`useTranslator.ts:718`, `:743`; found by the review). Each of those was so
+before the fix too; only cards made since are spared it.
+
+## 188. `Block.contentHash` is never read, so drift under cards and marks is silent (2026-12-03, by reading)
+
+The importer says `contentHash` exists to make a re-parse that shifts a
+page's blocks "visible rather than silent" (`ingest/importer.ts:288-290`).
+Nothing in `src/` compares it: it is only written (`ingest/importer.ts:321`,
+`ingest/turathBook.ts:364`, `library/transfer.ts:328`), and set empty in
+`translation/offline/passageCut.ts:54`. So when a page's paragraphs change,
+every card and mark anchored on it moves to other text with no sign. Two
+ways for that to happen arrived with the turath import: resuming one
+rewrites every page from whatever turath serves then (183,
+`Crawler.turathInto`, `ingest/crawler.ts:261`); and the same book can be a
+Shamela crawl on one tablet and a turath import on the other, so a work
+backup restored across them puts cards on the same block ids over different
+paragraphs (turath keeps footnotes as `footnote` blocks, the crawl as
+ordinary paragraphs; STATUS, "Footnotes on import"). By reading, not
+measured. Found while planning selection (docs/plans/selection.md, M5).
+Left: that plan's step P8 (quote anchors) answers it, by keeping each card's
+and mark's quote and checking it against the text at its offsets.
+
+## 189. Two word rules: marks snap at whitespace, Reading mode's double-tap also at punctuation (2026-12-03, by reading)
+
+`snapToWords` (`ui/reader/markLogic.ts:28-37`), which widens a new mark to
+whole words (`useMarks.ts:131-132`), ends a word at whitespace only.
+`wordAt` (`ui/reader/selection.ts:117-125`), which cuts Reading mode's
+double-tapped word out of `Block.text` (`wordAtPoint`), ends it at
+whitespace or punctuation (`[\s\p{P}]`). So a mark over «المزيد،» takes the
+comma, and a quotation's «((» or «»» with the word beside it, where the
+double-tap takes the word alone. Study's double-tap is a third rule, the
+browser's own word selection. An honorific sign glued to a name («هريرة﵁»)
+is neither space nor punctuation (﵁ is a symbol, ﷺ and ﷻ are letters to
+Unicode), so both rules take it with the name. Found while planning
+selection (docs/plans/selection.md, "The selection today" and Design 5): its
+step P7 (Grow, and snapping at action time) uses `wordAt`'s rule and
+leaves `snapToWords` as it is, since changing it would move where new marks
+end. Left for the owner.
+
+## 190. The drawn honorific words cannot be highlighted, hit-tested or double-tapped (2026-12-03, measured; partly inferred)
+
+A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
+character at `font-size: 0`, and its words are drawn by
+`.honorific::before { content: attr(data-words) }` (`index.css:114-126`;
+`withHonorifics`, `ui/reader/BlockText.tsx:96-108`), so that a paragraph's
+text content and offsets stay `Block.text` (check S). The words are
+therefore not text, and measured in Chromium (docs/plans/selection.md, M3,
+and check S on all three profiles):
+
+- A range over the sign alone is 0 px wide, so nothing is highlighted where
+  the words are drawn. Inferred from that, not seen: a selection across
+  «أبا هريرة﵁» shows only the name highlighted while its text carries the
+  sign (182 is how a sign then shows outside the reader).
+- In Reading mode a double-tap on the words finds no word (`wordAtPoint`,
+  `ui/reader/selection.ts:150-198`, measures only the characters' boxes),
+  and nothing opens.
+- In Study a double-tap on the drawn words of a sign standing between
+  spaces makes the browser select the zero-size sign, and the dictionary is
+  looked up for «ﷺ». M3 had recorded a desktop double-click there selecting
+  nothing; S, aiming at the middle of the words' widest line box, finds the
+  sign selected on all three profiles, and pins that. Those are mouse
+  double-clicks, on the touch profiles too, so they say nothing of a
+  finger's double-tap on the tablet.
+- `innerText` does not contain the words (M3). A copy gives the sign:
+  inferred, not run.
+
+What Android draws for the handles and the highlight across a sign, and
+what its selection's text is there, is unmeasured: the plan's W12, on the
+tablet. Left: by the owner's answer to the plan's Q20 the drawing stays as
+it is until W12 shows what Android does. Making the words real text would
+need a mapping between the page's offsets and `Block.text`, which the plan
+avoids.
+
+## 191. A selection end on an element, not a text node, is counted as the block's end (2026-12-03, measured)
+
+`offsetWithin` (`ui/reader/selection.ts:37-50`) counts a position's
+characters by finding its text node; a position on an element (the
+paragraph itself, or one of its spans) is never found, and is clamped to the
+block's end, whatever its offset. Its comment has a triple-click's end in
+mind, but the clamp is right only for an end after the block's last child.
+Measured in Chromium (desktop, 1280×800) on a synthetic two-paragraph book,
+through the rail's Translate, on the code before and after 187's fix:
+
+- **A desktop triple-click** on a paragraph selects from its first text node
+  to (the next paragraph, 0). The end counts as the next paragraph's end, so
+  the card covers both paragraphs whole, where the reader meant one.
+- **A range set on the paragraph element** (`selectNodeContents`, or a start
+  at (paragraph, 0)) puts the start at the block's end: anchors 58–58 with
+  the whole paragraph as text, or an inverted 58–10, a card with broken
+  anchors and the browser's text. 187's fix first took the stored slice
+  between those offsets, which is empty, so every action (Translate,
+  Dictionary, Meaning and its gloss, Biography, Study's double-tap) did
+  nothing there.
+- **An end on an element inside the paragraph** (a marked name's span, an
+  honorific's span), with the start on text before it, counts as the
+  text's end. The offsets then make a valid range, but one that runs on to
+  the end of the paragraph, so 187's fix gave the actions the rest of the
+  paragraph where the browser gave the words selected. Measured in check S
+  (Chromium, ranges set in code), not on a device.
+
+Two commits put the old behaviour back for every form of it: "Selection P1:
+an element end keeps the browser's text (FOUND_ISSUES 191)" for offsets
+that make no range, and "Selection P1: any element end keeps the browser's
+text (FOUND_ISSUES 191)" for any end on an element. `readSelection` now
+takes `Block.text` only when both ends of the range are on text nodes and
+the offsets make a range inside the block; otherwise it takes the browser's
+text, as before 187's fix, with the same broken offsets. Check S pins each
+form: both ends on the paragraph (offsets at the text's end, the whole
+text), a start on it (start after end, the browser's ten characters), and
+an end on a marked name's span and on an honorific's span (end at the
+text's end, the words selected). So 191 is unchanged in every form.
+
+Whether a long-press or a handle drag on the tablet ever leaves an end on
+an element is unmeasured, and a triple-tap is not a gesture there, so the
+reach on the owner's device is unknown: the plan's W harness (P3) can show
+it. Found while checking readSelection's callers for 187's fix. Left.
+`offsetWithin`'s own comment says the clamp is right for a triple-click,
+which this disputes; a fix counts an element position as the characters of
+the children before its offset, and an end at (next block, 0) as the
+previous block's end.
