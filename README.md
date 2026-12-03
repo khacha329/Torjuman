@@ -1557,10 +1557,11 @@ Each layer gets its own channel: skip is a warm amber background
 (`--tint-skip`) plus a margin band (`--color-skip-band`), read is an
 `accent` underline offset clear of Arabic descenders, verses and ḥadīth are
 tints (`--tint-verse`, `--tint-hadith`), translated ranges are a border in
-the *left* margin, and block type is text style. Each is a token with a light
-and a dark value (see "Dark mode"). Skip's real signal is the band, which lets its
-background stay faint enough that a skipped passage is still comfortable to read
-— which matters, since the user may still be asked about one.
+the *left* margin, and block type is text style. Each is a token with a
+light and a dark value (see "Dark mode"). Skip's real signal is the band,
+which lets its background stay faint enough that a skipped passage is still
+comfortable to read — which matters, since the user may still be asked
+about one.
 
 Two subtleties worth knowing:
 
@@ -1574,8 +1575,8 @@ Two subtleties worth knowing:
 
 ## Dark mode
 
-Settings → Display → **Theme**: System (the default), Light or Dark, kept per
-device. The plan, with every measurement and the owner's answers, is
+Settings → Display → **Theme**: System (the default), Light or Dark, kept
+per device. The plan, with every measurement and the owner's answers, is
 [docs/plans/dark-mode.md](docs/plans/dark-mode.md).
 
 ### Tokens, not `dark:` classes
@@ -1587,9 +1588,13 @@ value. A component writes `bg-surface`, never `bg-white` and never
 `dark:bg-…`. One class per element means the two themes cannot drift apart:
 a theme is a second set of values, not a second set of classes to keep in
 step by hand across some fifty files. The reading tints (verse, ḥadīth, skip,
-selection) are custom properties in the same two blocks, because dark draws
-them at other strengths. Check C fails on any palette class or colour literal
-outside `index.css`; the two black shadows are its only exception.
+selection) are custom properties in a plain `:root` block and again in the
+dark block, because dark draws them at other strengths. Check C fails on any
+palette class, bracketed colour, quoted hex or colour function in `src/`
+outside `index.css` (the two black shadows excepted; a named colour like
+`'white'` in a style object it does not see), on any `dark:` variant, which
+in Tailwind v4 follows the system rather than the chosen theme, and on a
+colour token with no dark value.
 
 Tailwind orders utilities of one property by name, not by where they appear
 in `className`, so renaming a class can change which of two conflicting ones
@@ -1653,14 +1658,16 @@ browser) reads the tokens from `index.css` and computes, in both themes:
 
 - **WCAG contrast** for every listed pair: 54 held to a floor (4.5:1 for
   text, 3:1 for marks) and six quiet ones reported only (rules, the
-  translated-range strip, the hovered marker count, FOUND_ISSUES 200). The
+  translated-range strip, the narrator and name underlines, the matn edge,
+  and the hovered marker count, FOUND_ISSUES 200). The
   tightest is `muted` on the page in light, 4.50 (4.501), shared by takhrīj,
   footnotes and the ج/ص numbers.
 - **CIEDE2000 distinctness**: at least 10 between the column's text colours
   and between the markers (madhhab, the skip and read bands, verse, name), at
   least 3 between tints that sit side by side on the page.
-- **The sources**: no colour outside `index.css`; `index.html`'s key, share
-  pattern and theme-color metas against `theme.ts`, `router.ts` and the page
+- **The sources**: no colour outside `index.css` and no `dark:` variant;
+  every colour token with a dark value; `index.html`'s key, share pattern
+  and theme-color metas against `theme.ts`, `router.ts` and the page
   colours.
 
 `ALLOWED` lists a shortfall C lets pass while it gets no worse, each with its
@@ -1677,10 +1684,11 @@ U's `.html` is the same in both themes, because the theme lives in CSS and on
 its light twin (Settings' "Right now: dark." hint excepted), and that a
 chosen theme draws, pixel for pixel, what that theme's system setting draws.
 The colours themselves are only in the PNGs, and PNG lines are written in
-the Linux container (DECISIONS item 98), so on the PC a dark screenshot is
-compared with nothing. U's synthetic book has no verse reference, no light
-skip band and no marker count above one in view, so those three fixes are
-C's arithmetic and the tablet's to see.
+the Linux container (DECISIONS item 98): on the PC a dark screenshot is
+compared with no record, only with another of the same run. U's synthetic
+book has no verse reference, no light skip band and no marker count above
+one in view, so those three fixes are C's arithmetic and the tablet's to
+see.
 
 ## The card panel
 

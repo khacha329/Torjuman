@@ -40,9 +40,11 @@
 // 2.3 is the usual just-noticeable difference). A pair that means the same
 // thing (the matn block and the ḥadīth tint) is exempt and named.
 //
-// Also: no colour written outside src/index.css (palette classes, arbitrary
-// colour values, hex/rgb/hsl/oklch literals, SVG fill or stroke), except the
-// two black shadows D3 keeps; and index.html agrees with app/theme.ts and
+// Also: no colour written in src/ outside index.css (palette classes,
+// arbitrary colour values, quoted hex and colour functions, SVG fill or
+// stroke; a named colour such as 'white' in a style object is not seen),
+// except the two black shadows D3 keeps; no `dark:` variant; once there is
+// a dark block, every colour token and tint has a value in it; and index.html agrees with app/theme.ts and
 // router.ts (the pre-paint script's localStorage key, its share pattern
 // equal to parseHash's, and once they exist the two theme-color metas'
 // colours equal the page colour of each theme, written by the script each
@@ -85,6 +87,16 @@ const DARK_OVERRIDES = block(/:root\[data-theme=['"]dark['"]\]\s*\{/);
 const THEMES = { light: LIGHT, ...(DARK_OVERRIDES.size > 0 ? { dark: new Map([...LIGHT, ...DARK_OVERRIDES]) } : {}) };
 // A dark block written some other way (unquoted, on `html`) would leave C
 // measuring light alone and passing; say so instead.
+// Every colour token has a dark value of its own once there is a dark
+// block: one without would be drawn in dark with its light value, which C
+// would measure and might pass, but which nobody chose.
+if (THEMES.dark) {
+  for (const name of LIGHT.keys()) {
+    if (/^--(color-|tint-|selection$)/.test(name) && !DARK_OVERRIDES.has(name)) {
+      failures.push(`index.css: ${name} has no value in the dark block`);
+    }
+  }
+}
 if (!THEMES.dark && /data-theme\s*=\s*['"]?dark/.test(CSS)) {
   failures.push("index.css mentions data-theme dark, but no :root[data-theme='dark'] { … } block was read");
 }
@@ -486,6 +498,11 @@ const COLOUR_INSIDE = /#[0-9a-fA-F]{3,8}(?![\w])|(?:rgba?|hsla?|oklch|oklab|lab|
 // Outside brackets: a quoted hex string, or a colour function.
 const LITERAL = /(['"`])#[0-9a-fA-F]{3,8}\1|(?<![\w-])(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/g;
 const SVG_PAINT = /\b(?:fill|stroke)=["'](?!none["']|currentColor["'])[^"']*["']/g;
+// A `dark:` variant on any utility, token or not: in Tailwind v4 it follows
+// prefers-color-scheme, not <html data-theme>, so under Theme: Light on a
+// dark device it would still apply. Themes are token values (README, "Dark
+// mode"), so the variant has no use here.
+const DARK_VARIANT = /(?<![\w-])dark:[\w[!-]+/g;
 // D3: shadows stay black in both themes; these two are the only colour
 // values a component may write. Each must be found, so a rename that drops
 // one is seen too.
@@ -523,6 +540,9 @@ for (const path of sources(join(ROOT, 'src'))) {
     });
     for (const pattern of [PALETTE, LITERAL, SVG_PAINT]) {
       for (const match of rest.matchAll(pattern)) found.push(match[0]);
+    }
+    for (const match of line.matchAll(DARK_VARIANT)) {
+      failures.push(`${where}: a dark: variant, which follows the system and not the chosen theme: ${match[0]}`);
     }
     for (const colour of found) {
       literals++;
