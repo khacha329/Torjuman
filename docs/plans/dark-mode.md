@@ -781,8 +781,8 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
     page (a book transfer writes no settings), so ThemeSync rewrites the
     mirror; a whole-tablet restore writes the row and the mirror together
     (it copies the `shamela-reader.*` localStorage entries) before loading
-    the page again. The one exception is a file from a build before dark mode, which
-    has neither: the first load keeps this tablet's old mirror until
+    the page again. The one exception is a file from a build before dark
+    mode, which has neither: the first load keeps this tablet's old mirror until
     ThemeSync runs (src/app/theme.ts says so; trap 6 asks for one version on
     both tablets). U now writes the mirror just before the reload.
   - **The container**: main has not had the release re-record yet (STATUS),

@@ -44,7 +44,8 @@
 // arbitrary colour values, quoted hex and colour functions, SVG fill or
 // stroke; a named colour such as 'white' in a style object is not seen),
 // except the two black shadows D3 keeps; no `dark:` variant; once there is
-// a dark block, every colour token and tint has a value in it; and index.html agrees with app/theme.ts and
+// a dark block, every colour token and tint has a value in it; and
+// index.html agrees with app/theme.ts and
 // router.ts (the pre-paint script's localStorage key, its share pattern
 // equal to parseHash's, and once they exist the two theme-color metas'
 // colours equal the page colour of each theme, written by the script each
@@ -85,8 +86,6 @@ function block(selector) {
 const LIGHT = new Map([...block(/@theme\s*\{/), ...block(/:root\s*\{/)]);
 const DARK_OVERRIDES = block(/:root\[data-theme=['"]dark['"]\]\s*\{/);
 const THEMES = { light: LIGHT, ...(DARK_OVERRIDES.size > 0 ? { dark: new Map([...LIGHT, ...DARK_OVERRIDES]) } : {}) };
-// A dark block written some other way (unquoted, on `html`) would leave C
-// measuring light alone and passing; say so instead.
 // Every colour token has a dark value of its own once there is a dark
 // block: one without would be drawn in dark with its light value, which C
 // would measure and might pass, but which nobody chose.
@@ -97,6 +96,8 @@ if (THEMES.dark) {
     }
   }
 }
+// A dark block written some other way (unquoted, on `html`) would leave C
+// measuring light alone and passing; say so instead.
 if (!THEMES.dark && /data-theme\s*=\s*['"]?dark/.test(CSS)) {
   failures.push("index.css mentions data-theme dark, but no :root[data-theme='dark'] { … } block was read");
 }

@@ -988,8 +988,9 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   // writes the row alone but calls reload() in the same page (a book
   // transfer writes no settings), so ThemeSync rewrites the mirror; a
   // whole-tablet restore copies the mirror with the row (the
-  // shamela-reader.* localStorage entries) before loading the page again. Only a file from a build before dark
-  // mode, which has neither, leaves this tablet's mirror for one load.
+  // shamela-reader.* localStorage entries) before loading the page again.
+  // Only a file from a build before dark mode, which has neither, leaves
+  // this tablet's mirror for one load.
   if (theme) await page.evaluate(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme]);
   // Loaded at a route, not sent there after boot, so the pre-paint script
   // sees that route's hash (a share's, for share-error-light-chosen).
