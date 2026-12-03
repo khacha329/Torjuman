@@ -36,7 +36,8 @@
 //   - local-data/results/inline-hadith.md: every detection (page, cue, the
 //     matched words with ten words either side, the ḥadīth chosen, confident
 //     or not), every unidentified cue, the ungated detections, the sampled
-//     pages' text for listing recall, counts, timings and the Riyāḍ guard;
+//     pages' text for listing recall, counts, timings, and the half of the
+//     Riyāḍ guard step 3a can check (no inline entity in a matn block);
 //   - local-data/results/inline-hadith-labels.template.json: every detection's
 //     key with its label so far, and the sampled pages with what is listed so
 //     far. Fill it in and save it as local-data/inline-hadith-labels.json.
@@ -105,6 +106,15 @@ const BOOKS: readonly { id: number; sample: number }[] = [
   { id: 21812, sample: 10 },
   { id: 9260, sample: 10 },
 ];
+
+/**
+ * Said beside every ungated number. The ungated run reads each block as one
+ * window and keeps the matcher's one chosen chain, so it finds at most one
+ * ḥadīth per block: its count, and the marks it makes that the gated run
+ * does not, are lower bounds.
+ */
+const UNGATED_NOTE =
+  'The ungated run (scan mode alone) reads each block as one window and finds at most one ḥadīth per block, so its counts are lower bounds. Gated and ungated marks are matched by overlapping spans.';
 
 /** Words of context either side of a detection in the report. */
 const CONTEXT_WORDS = 10;
@@ -237,6 +247,8 @@ interface Summary {
   unidentified: number;
   ungated: number | null;
   ungatedOnly: number | null;
+  /** Gated marks no ungated mark overlaps: what the cue windows find that one scan per block does not. */
+  gatedOnly: number | null;
   labelled: number;
   correct: number;
   stale: number;
@@ -302,20 +314,20 @@ for (const { id, sample } of BOOKS) {
     ungatedMs = performance.now() - startedUngated;
   }
 
-  // ---- the Riyāḍ guard (Design 3.6): the matn entities are what
-  // detectEntities made, untouched by the inline pass, and no inline entity
-  // starts or ends inside a matn block.
-  const matnKey = (e: Entity) => `${e.startBlockId}|${e.startOffset}|${e.endOffset}|${e.reference}|${e.matchQuality}`;
-  const matnBefore = entities.filter((e) => e.type === 'hadith').map(matnKey);
-  const merged = [...entities, ...inline];
-  const matnAfter = merged.filter((e) => e.type === 'hadith' && !('matchedBy' in e)).map(matnKey);
+  // ---- the Riyāḍ guard (Design 3.6), as far as step 3a can check it. The
+  // inline pass is not merged into detection until step 3c, so the matn
+  // entities are detectEntities' own and cannot have changed; what is tested
+  // here is the other half, that no inline entity starts or ends inside a
+  // matn block. The comparison of matn entities before and after a real
+  // merge arrives with 3c's wiring (and in V).
+  const matnEntities = entities.filter((e) => e.type === 'hadith').length;
   const intoMatn = inline.filter(
     (e) => blocks[byId.get(e.startBlockId)!].type === 'hadith_matn' || blocks[byId.get(e.endBlockId)!].type === 'hadith_matn',
   ).length;
   const guard =
-    matnBefore.join('\n') === matnAfter.join('\n') && intoMatn === 0
-      ? `identical (${matnBefore.length} matn entities); no inline entity in a matn block`
-      : `BROKEN: matn entities ${matnBefore.length} → ${matnAfter.length}, ${intoMatn} inline entities in a matn block`;
+    intoMatn === 0
+      ? `no inline entity starts or ends in a matn block; matn entities ${matnEntities} (detectEntities' own: nothing is merged before step 3c, whose wiring brings the before-and-after comparison)`
+      : `BROKEN: ${intoMatn} inline entities start or end in a matn block; matn entities ${matnEntities}`;
   const unnumberedMatn = blocks.filter((block) => block.type === 'hadith_matn' && !block.hadithNumber).length;
 
   // ---- labels and recall
@@ -362,8 +374,21 @@ for (const { id, sample } of BOOKS) {
     }
   }
 
-  const ungatedKeys = new Set((ungatedEntities ?? []).filter((e) => e.matchQuality !== 'unresolved').map((e) => `${e.startBlockId}@${e.startOffset}`));
-  const gatedKeys = new Set(marks.map((e) => `${e.startBlockId}@${e.startOffset}`));
+  // Gated and ungated marks are compared by overlap, not by where they
+  // start: the ungated window holds the cue's words and the gated one starts
+  // after them, and a dataset entry usually prints the same «قال رسول الله ﷺ»
+  // before its matn, so the ungated chain often starts on the cue's «قال»
+  // and the same ḥadīth would count twice (review of 9cd3605).
+  const spanOf = (e: Entity) => ({ from: [byId.get(e.startBlockId)!, e.startOffset], to: [byId.get(e.endBlockId)!, e.endOffset] }) as const;
+  const lessThan = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  const overlap = (a: Entity, b: Entity) => {
+    const x = spanOf(a);
+    const y = spanOf(b);
+    return lessThan(x.from, y.to) && lessThan(y.from, x.to);
+  };
+  const ungatedMarks = (ungatedEntities ?? []).filter((e) => e.matchQuality !== 'unresolved');
+  const ungatedOnlyMarks = ungatedMarks.filter((e) => !marks.some((mark) => overlap(e, mark)));
+  const gatedOnly = ungatedEntities ? marks.filter((mark) => !ungatedMarks.some((e) => overlap(e, mark))).length : null;
   const summary: Summary = {
     id,
     pages: converted.totalPages,
@@ -371,8 +396,9 @@ for (const { id, sample } of BOOKS) {
     identified: marks.filter((e) => e.matchQuality === 'exact').length,
     uncertain: marks.filter((e) => e.matchQuality === 'partial').length,
     unidentified: unresolved.length,
-    ungated: ungatedEntities ? ungatedKeys.size : null,
-    ungatedOnly: ungatedEntities ? [...ungatedKeys].filter((key) => !gatedKeys.has(key)).length : null,
+    ungated: ungatedEntities ? ungatedMarks.length : null,
+    ungatedOnly: ungatedEntities ? ungatedOnlyMarks.length : null,
+    gatedOnly,
     labelled,
     correct,
     stale,
@@ -397,7 +423,8 @@ for (const { id, sample } of BOOKS) {
   say();
   say(`${converted.totalPages} pages, ${blocks.length} blocks, profile ${structureProfile}, own collection ${ownCollection ?? 'none'}, search order ${scope.join(', ')}.`);
   say(`Windows ${windows.length}; candidates read ${candidateReads}; inline pass ${Math.round(inlineMs)} ms (${summary.msPer100.toFixed(0)} ms per 100 pages)${ungated ? `; ungated run ${Math.round(ungatedMs)} ms` : ''}.`);
-  say(`Marks ${marks.length} (${summary.identified} identified, ${summary.uncertain} uncertain); unidentified cues ${unresolved.length}; ungated marks ${summary.ungated ?? '—'} (${summary.ungatedOnly ?? '—'} not found with the gate).`);
+  say(`Marks ${marks.length} (${summary.identified} identified, ${summary.uncertain} uncertain); unidentified cues ${unresolved.length}; ungated marks ${summary.ungated ?? '—'} (${summary.ungatedOnly ?? '—'} overlap no gated mark; ${summary.gatedOnly ?? '—'} gated marks overlap no ungated one).`);
+  say(UNGATED_NOTE);
   say(`Riyāḍ guard: ${guard}. Unnumbered matn blocks (Q22): ${unnumberedMatn}.`);
   say();
   say('### Marks');
@@ -423,10 +450,11 @@ for (const { id, sample } of BOOKS) {
   }
   if (ungatedEntities) {
     say();
-    say('### Without the gate: marks the gated run does not make');
+    say('### Without the gate: marks that overlap no gated mark');
     say();
-    for (const e of ungatedEntities) {
-      if (e.matchQuality === 'unresolved' || gatedKeys.has(`${e.startBlockId}@${e.startOffset}`)) continue;
+    say(UNGATED_NOTE);
+    say();
+    for (const e of ungatedOnlyMarks) {
       say(`- p${pageOf(blocks[byId.get(e.startBlockId)!])} · ${e.matchQuality} · ${e.reference || '—'} ${e.label ?? ''}`);
       say(`  - ${excerpt(blocks, byId, e)}`);
     }
@@ -450,13 +478,15 @@ const table = [
   '| --- | --- | --- | --- | --- | --- | --- | --- |',
   ...summaries.map(
     (s) =>
-      `| ${s.id} | ${s.detected} (${s.identified} identified, ${s.uncertain} uncertain) | ${s.labelled ? `${(s.correct / s.labelled).toFixed(2)} (${s.correct}/${s.labelled} labelled)` : 'not labelled'} | ${s.sampled} | ${s.listed ? `${(s.found / s.listed).toFixed(2)} (${s.found}/${s.listed})` : 'none listed'} | ${s.unidentified} | ${s.ungated ?? '—'} (${s.ungatedOnly ?? '—'} not gated) | ${s.msPer100.toFixed(0)} |`,
+      `| ${s.id} | ${s.detected} (${s.identified} identified, ${s.uncertain} uncertain) | ${s.labelled ? `${(s.correct / s.labelled).toFixed(2)} (${s.correct}/${s.labelled} labelled)` : 'not labelled'} | ${s.sampled} | ${s.listed ? `${(s.found / s.listed).toFixed(2)} (${s.found}/${s.listed})` : 'none listed'} | ${s.unidentified} | ${s.ungated ?? '—'} (${s.ungatedOnly ?? '—'} overlap no gated mark) | ${s.msPer100.toFixed(0)} |`,
   ),
 ];
 const nineTwoSixty = summaries.find((s) => s.id === 9260);
 const tail = [
   '',
+  UNGATED_NOTE,
   `Riyāḍ guard (9260): ${nineTwoSixty ? nineTwoSixty.guard : 'not measured (no turath file)'}.`,
+  ...summaries.map((s) => `${s.id}: ${s.gatedOnly ?? '—'} gated marks overlap no ungated mark.`),
   ...summaries.map((s) => `${s.id}: windows ${s.windows}, candidate reads ${s.candidateReads}, unnumbered matn blocks ${s.unnumberedMatn}${s.stale ? `, ${s.stale} stale labels` : ''}.`),
   ...(missing.length ? ['', 'Not measured, no turath file:', ...missing.map((line) => `- ${line}`)] : []),
 ];

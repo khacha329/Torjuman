@@ -78,9 +78,9 @@ export const MIN_UNIDENTIFIED_WORDS = 4;
  * How far into the following block a window reads: 40 words, the verses' own
  * LOOKAHEAD_WORDS (detectEntities.ts), so a quotation cut by a page break is
  * read as far as a verse is. Not imported from there: that constant is not
- * exported, and exporting it renames identifiers across the minified main
- * bundle, which step 3a must leave as it is (nothing in the app calls this
- * module until step 3c, which may share the one constant).
+ * exported, and step 3a leaves detectEntities.ts unchanged (the plan's files
+ * for it); step 3c, which wires this module in beside detectEntities, may
+ * share the one constant.
  */
 export const INLINE_LOOKAHEAD_WORDS = 40;
 
