@@ -92,11 +92,11 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   // paragraph, comes back as one space or none at its edges (317 of 2,433).
   // `cacheKeyFor` hashes the offsets, not this text (translation/prompt.ts),
   // so no card's cache key changes. The DOM is the fallback for a block not
-  // in `blocks`, as for several blocks, and for offsets that do not make a
-  // range (`storedSlice`).
+  // in `blocks`, as for several blocks, and for a selection with an end on an
+  // element or offsets that make no range (`storedSlice`).
   const sourceText =
     startBlockId === endBlockId
-      ? (storedSlice(blocks, startBlockId, startOffset, endOffset) ?? selection.toString())
+      ? (storedSlice(blocks, startBlockId, range, startOffset, endOffset) ?? selection.toString())
       : (storedText(blocks, startBlockId, startOffset, endBlockId, endOffset) ??
         selection.toString());
   if (sourceText.trim() === '') return null;
@@ -200,20 +200,30 @@ export function wordAtPoint(
 /**
  * A one-block selection's text, from storage: Block.text between its offsets.
  *
- * Null when the block is not in `blocks`, or when the offsets do not make a
- * range inside it (start not before end, or end past the text), and the
- * caller then takes the DOM's text, as it did for every one-block selection
- * before FOUND_ISSUES 187 was fixed. Such offsets come from an end on an
- * element rather than a text node, which `offsetWithin` counts as the
- * block's end (FOUND_ISSUES 191): a range set on the paragraph itself reads
- * as starting and ending at the text's end, and a start at (paragraph, 0)
- * as starting after its own end (check S). The slice there is empty,
- * so without this fallback every action on such a selection (Translate,
- * Dictionary, Meaning, Biography, Study's double-tap) would do nothing,
- * where the DOM's text still gives them the words selected. The anchors stay
- * as wrong as they were; 191 is left for its own fix.
+ * Only when both ends of the range are on text nodes and the offsets make a
+ * range inside the block (start before end, end within the text). Otherwise
+ * null, and the caller takes the DOM's text, as it did for every one-block
+ * selection before FOUND_ISSUES 187 was fixed. An end on an element rather
+ * than a text node is what `offsetWithin` counts as the block's end
+ * (FOUND_ISSUES 191), whatever the element and the offset in it, so its
+ * offsets cannot be trusted to slice with:
+ *
+ * - a range set on the paragraph itself reads as starting and ending at the
+ *   text's end, and a start at (paragraph, 0) as starting after its own end
+ *   (check S): the slice is empty, and every action on the selection
+ *   (Translate, Dictionary, Meaning, Biography, Study's double-tap) would do
+ *   nothing;
+ * - an end on an element inside the block (a span of marked text, an
+ *   honorific's span), with the start before it, reads as ending at the
+ *   text's end: the slice is a valid range, but runs on to the end of the
+ *   paragraph (check S).
+ *
+ * The DOM's text gives the words selected in both. The anchors stay as wrong
+ * as they were; 191 is left for its own fix.
  */
-function storedSlice(blocks: Block[], blockId: string, start: number, end: number): string | null {
+function storedSlice(blocks: Block[], blockId: string, range: Range, start: number, end: number): string | null {
+  const onText = range.startContainer.nodeType === Node.TEXT_NODE && range.endContainer.nodeType === Node.TEXT_NODE;
+  if (!onText) return null;
   const block = blocks.find((candidate) => candidate.id === blockId);
   if (!block || start < 0 || start >= end || end > block.text.length) return null;
   return block.text.slice(start, end);

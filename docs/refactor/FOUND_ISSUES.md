@@ -6603,12 +6603,16 @@ changes.
 "Selection P1: one paragraph's selected text is Block.text (FOUND_ISSUES
 187)" on `claude/selection-guard`: `readSelection` takes one block's text
 from `Block.text` between its offsets, and falls back to the DOM for a
-block not in `blocks`, as the several-block path does, and (since the
-commit "Selection P1: an element end keeps the browser's text (FOUND_ISSUES
-191)") for offsets that make no range inside the block, which is 191's case.
-Check S's four
-cases now expect the stored text, and still check that the browser's own
-text differs. Cards stored before keep the text they were made with: where
+block not in `blocks`, as the several-block path does. Two later commits on
+the branch, "Selection P1: an element end keeps the browser's text
+(FOUND_ISSUES 191)" and "Selection P1: any element end keeps the browser's
+text (FOUND_ISSUES 191)", also fall back for 191's case: a selection with an
+end on an element, or offsets that make no range inside the block. Check
+S's four cases now expect the stored text; three of them also check that
+the browser's own text differs, and the glued-sign case that it agrees. By
+reading, a selection of a lone harakah now resolves to that harakah, where
+the browser's text gave nothing and no action ran (M3). Cards stored before
+keep the text they were made with: where
 it is the browser's, "Translate the rest" cannot walk it back
 (`remainderAnchor`), its verses are not placed (`versesInSelection`), a
 failed card is not dropped when the same passage later succeeds
@@ -6655,7 +6659,7 @@ step P7 (Grow, and snapping at action time) uses `wordAt`'s rule and
 leaves `snapToWords` as it is, since changing it would move where new marks
 end. Left for the owner.
 
-## 190. The drawn honorific words cannot be highlighted, hit-tested or double-tapped (2026-12-03, measured)
+## 190. The drawn honorific words cannot be highlighted, hit-tested or double-tapped (2026-12-03, measured; partly inferred)
 
 A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
 character at `font-size: 0`, and its words are drawn by
@@ -6708,20 +6712,31 @@ through the rail's Translate, on the code before and after 187's fix:
   anchors and the browser's text. 187's fix first took the stored slice
   between those offsets, which is empty, so every action (Translate,
   Dictionary, Meaning and its gloss, Biography, Study's double-tap) did
-  nothing there. The commit "Selection P1: an element end keeps the
-  browser's text (FOUND_ISSUES 191)" puts the old behaviour back for this
-  case: when the offsets make no range inside the block (start not before
-  end, or end past the text), `readSelection` takes the browser's text, as
-  before 187's fix, with the same broken offsets. Check S pins both ends on
-  the paragraph (offsets at the text's end, the whole text) and a start on
-  it (start after end, the browser's ten characters). The bug itself is
-  unchanged.
+  nothing there.
+- **An end on an element inside the paragraph** (a marked name's span, an
+  honorific's span), with the start on text before it, counts as the
+  text's end. The offsets then make a valid range, but one that runs on to
+  the end of the paragraph, so 187's fix gave the actions the rest of the
+  paragraph where the browser gave the words selected. Measured in check S
+  (Chromium, ranges set in code), not on a device.
+
+Two commits put the old behaviour back for every form of it: "Selection P1:
+an element end keeps the browser's text (FOUND_ISSUES 191)" for offsets
+that make no range, and "Selection P1: any element end keeps the browser's
+text (FOUND_ISSUES 191)" for any end on an element. `readSelection` now
+takes `Block.text` only when both ends of the range are on text nodes and
+the offsets make a range inside the block; otherwise it takes the browser's
+text, as before 187's fix, with the same broken offsets. Check S pins each
+form: both ends on the paragraph (offsets at the text's end, the whole
+text), a start on it (start after end, the browser's ten characters), and
+an end on a marked name's span and on an honorific's span (end at the
+text's end, the words selected). So 191 is unchanged in every form.
 
 Whether a long-press or a handle drag on the tablet ever leaves an end on
 an element is unmeasured, and a triple-tap is not a gesture there, so the
 reach on the owner's device is unknown: the plan's W harness (P3) can show
-it. Found while checking readSelection's callers for 187's fix. Left. `offsetWithin`'s
-own comment says the clamp is right for a triple-click, which this
-disputes; a fix counts an element position as the characters of the
-children before its offset, and an end at (next block, 0) as the previous
-block's end.
+it. Found while checking readSelection's callers for 187's fix. Left.
+`offsetWithin`'s own comment says the clamp is right for a triple-click,
+which this disputes; a fix counts an element position as the characters of
+the children before its offset, and an end at (next block, 0) as the
+previous block's end.

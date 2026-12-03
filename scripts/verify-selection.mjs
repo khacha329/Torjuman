@@ -728,6 +728,47 @@ async function renderedText(page, base, touch) {
     await elementEnds('start'),
     { startBlockId: renderedId(ELEMENT_BLOCK), startOffset: plain.length, endBlockId: renderedId(ELEMENT_BLOCK), endOffset: 10, sourceText: plain.slice(0, 10) },
   );
+  // An end on an element inside the paragraph, the start on text before it:
+  // the end counts as the text's end, so the offsets make a range, but one
+  // that runs on to the end of the paragraph. The browser's text is the
+  // words selected, and that is what the card must have.
+  const midElementEnd = async (startOffset, endSelector, childOffset, endText = null) => {
+    await clearCards(page);
+    await page.evaluate(({ id, startOffset, endSelector, childOffset, endText }) => {
+      const paragraph = document.querySelector(`[data-block-id="${id}"]`);
+      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+      let seen = 0;
+      let start = null;
+      while (walker.nextNode()) {
+        const length = walker.currentNode.textContent.length;
+        if (seen + length > startOffset) {
+          start = [walker.currentNode, startOffset - seen];
+          break;
+        }
+        seen += length;
+      }
+      const range = document.createRange();
+      range.setStart(...start);
+      const end = Array.from(paragraph.querySelectorAll(endSelector))
+        .find((element) => endText === null || element.textContent === endText);
+      range.setEnd(end, childOffset);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    }, { id: renderedId(5), startOffset, endSelector, childOffset, endText });
+    const card = await translateAndRead(page);
+    return card && { ...anchorsOf(card), sourceText: card.sourceText };
+  };
+  const fifth = RENDERED_TEXTS[5];
+  check(
+    '  191: an end after a marked name\'s text, on its span, keeps the browser\'s words, not the rest of the paragraph',
+    await midElementEnd(at(5, 'الشيخ'), '[data-entity-id="r-glued"]', 1),
+    { startBlockId: renderedId(5), startOffset: at(5, 'الشيخ'), endBlockId: renderedId(5), endOffset: fifth.length, sourceText: fifth.slice(at(5, 'الشيخ'), at(5, RADI)) },
+  );
+  check(
+    '  191: an end on an honorific\'s span, after its sign, keeps the browser\'s words, not the rest of the paragraph',
+    await midElementEnd(at(5, 'يصلي'), '.honorific-sign', 1, SALLA),
+    { startBlockId: renderedId(5), startOffset: at(5, 'يصلي'), endBlockId: renderedId(5), endOffset: fifth.length, sourceText: fifth.slice(at(5, 'يصلي'), after(5, SALLA)) },
+  );
 
   // ---- Reading mode, a quick translation open --------------------------------
   // The network is cut, so the quick translation shows its error panel, in
