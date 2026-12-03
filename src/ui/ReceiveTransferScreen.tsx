@@ -291,7 +291,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
               </li>
             </ul>
 
-            <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="mb-4 rounded-md border border-notice-edge bg-notice p-3 text-sm text-notice-ink">
               {booksHere
                 ? `Everything on this tablet — its ${booksHere.toLocaleString()} book(s) and all its work — will be replaced by the contents of this file.`
                 : 'Everything on this tablet will be replaced by the contents of this file.'}{' '}

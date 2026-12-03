@@ -37,7 +37,7 @@ const KIND_LABEL: Record<RetrievalKind, string> = {
 const OUTCOME_STYLE: Record<RetrievalOutcome, string> = {
   hit: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   'no-match': 'bg-slate-50 text-slate-700 border-slate-200',
-  'data-absent': 'bg-amber-50 text-amber-900 border-amber-200',
+  'data-absent': 'bg-notice text-notice-ink border-notice-edge',
   'lookup-failed': 'bg-rose-50 text-rose-900 border-rose-200',
 };
 

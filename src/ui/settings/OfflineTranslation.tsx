@@ -306,7 +306,7 @@ export function OfflineTranslation() {
                         ? /^(encoder|decoder)[a-z_]*\.onnx$/.test(name)
                         : name.includes(suffix.replace('(no suffix)', ''));
                     return (
-                      <li key={url} className={matches ? '' : 'text-amber-700'}>
+                      <li key={url} className={matches ? '' : 'text-notice-ink-soft'}>
                         {name}
                         {!matches && ' — does not match the active dtype'}
                       </li>

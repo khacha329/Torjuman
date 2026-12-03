@@ -173,14 +173,14 @@ export function ImportScreen() {
                   sends no CORS headers, so a browser can only reach it through
                   a proxy — the dev server's, or a deployed one. */}
               {!PROXY_AVAILABLE && (
-                <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="mt-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
                   <strong>Importing is not available in this deployment.</strong> shamela.ws
                   cannot be reached from a browser without a proxy, and this build was made
                   without one. Two ways forward: deploy{' '}
-                  <code className="rounded bg-amber-100 px-1">proxy/worker.js</code> and set
-                  the <code className="rounded bg-amber-100 px-1">PROXY_URL</code> repository
+                  <code className="rounded bg-notice-strong px-1">proxy/worker.js</code> and set
+                  the <code className="rounded bg-notice-strong px-1">PROXY_URL</code> repository
                   variable, which makes importing work here; or import on a desktop with{' '}
-                  <code className="rounded bg-amber-100 px-1">npm run dev</code> and move the
+                  <code className="rounded bg-notice-strong px-1">npm run dev</code> and move the
                   book across with{' '}
                   <a className="underline" href={hrefFor({ name: 'settings', tab: 'data' })}>
                     <strong>Library transfer</strong> in Settings
@@ -328,7 +328,7 @@ function PreviewCard({
         </div>
       )}
       {turath === true && refusal !== null && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Fast import from turath.io is not offered: {refusal}
         </p>
       )}
@@ -358,7 +358,7 @@ function PreviewCard({
       </div>
 
       {busy && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Another book is importing now (page {busy.page.toLocaleString()} of{' '}
           {busy.total.toLocaleString()}). Books import one at a time, so this one can start when
           that one finishes or is paused; this preview stays here until then.
@@ -478,7 +478,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       </p>
 
       {!done && progress.status === 'running' && progress.allowedRate < SHAMELA_PACE.maxPerSecond && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Shamela was slow to answer or asked the import to slow down, so it now fetches at
           most{' '}
           {progress.allowedRate.toFixed(progress.allowedRate < 1 ? 2 : 1)} pages a second
@@ -490,14 +490,14 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       )}
 
       {progress.lastError && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Last problem: {progress.lastError}
         </p>
       )}
 
       {progress.failedPages.length > 0 && (
-        <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
-          <p className="mb-2 text-amber-900">
+        <div className="mb-3 rounded-md border border-notice-edge bg-notice p-3 text-sm">
+          <p className="mb-2 text-notice-ink">
             {progress.failedPages.length} page
             {progress.failedPages.length === 1 ? '' : 's'} could not be fetched after three
             attempts: {progress.failedPages.slice(0, 12).join(', ')}

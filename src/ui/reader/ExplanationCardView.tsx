@@ -133,7 +133,7 @@ export function ExplanationCardView({
             </p>
           )}
           {card.status === 'complete' && card.error && (
-            <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-[12px] text-amber-900">{card.error}</p>
+            <p className="rounded-md border border-notice-edge bg-notice p-2 text-[12px] text-notice-ink">{card.error}</p>
           )}
 
           {passages.length > 0 && (
@@ -222,13 +222,13 @@ export function ExplanationCardView({
             <section className="mt-3">
               <h4 className="mb-1.5 flex items-center gap-2 text-[10px] font-medium tracking-wide text-muted uppercase">
                 From the web
-                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] normal-case text-amber-900">
+                <span className="rounded-full bg-notice-strong px-1.5 py-0.5 text-[9px] normal-case text-notice-ink">
                   unverified
                 </span>
               </h4>
               <ul className="space-y-1.5">
                 {card.webSources.map((source, index) => (
-                  <li key={index} className="rounded-md border border-amber-200/70 px-2 py-1.5">
+                  <li key={index} className="rounded-md border border-notice-edge/70 px-2 py-1.5">
                     <a
                       href={source.url}
                       target="_blank"
@@ -250,7 +250,7 @@ export function ExplanationCardView({
       )}
 
       {(card.sourceNotes ?? []).length > 0 && card.status !== 'loading' && (
-        <ul className="mt-3 space-y-0.5 text-[11px] text-amber-900">
+        <ul className="mt-3 space-y-0.5 text-[11px] text-notice-ink">
           {card.sourceNotes!.map((note, index) => (
             <li key={index}>{note}</li>
           ))}
@@ -304,7 +304,7 @@ function missingNumbers(card: ExplanationCard): number[] {
 function PassageView({ number, passage }: { number: number; passage: ExplainPassage }) {
   const footnote = passage.speaker === 'editor';
   return (
-    <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-amber-200 bg-amber-50/40' : 'border-rule bg-parchment'}`}>
+    <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-notice-edge bg-notice/40' : 'border-rule bg-parchment'}`}>
       <RefLine number={number} refOf={passage.ref} footnote={footnote} />
       <p
         dir="rtl"
@@ -321,7 +321,7 @@ function PassageView({ number, passage }: { number: number; passage: ExplainPass
           ))}
         </div>
       )}
-      {passage.translationNote && <p className="mt-1 text-[11px] text-amber-900">{passage.translationNote}</p>}
+      {passage.translationNote && <p className="mt-1 text-[11px] text-notice-ink">{passage.translationNote}</p>}
       {passage.sourceCheck && (
         <p className="mt-1 text-[10px] text-muted">
           {SOURCE_NAMES[passage.sourceCheck.sourceId]}’s own check: {passage.sourceCheck.verdict}

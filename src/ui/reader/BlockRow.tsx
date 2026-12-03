@@ -128,7 +128,7 @@ export const BlockRow = memo(function BlockRow({
           className={
             `arabic transition-colors ${TYPE_CLASS[block.type]} ` +
             (isDivider(block.text) ? 'text-center text-muted tracking-[0.5em] ' : '') +
-            (flash ? 'bg-amber-100/70 ' : '')
+            (flash ? 'bg-flash/70 ' : '')
           }
           style={{
             fontFamily: `'${fontFamily}', 'Amiri', serif`,

@@ -361,7 +361,7 @@ function Preview({
       </dl>
 
       {sealed.bytes.length > LARGE_BUNDLE && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+        <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
           That is larger than a chapter usually comes to. Worth checking the range is what
           you meant before publishing it.
         </p>

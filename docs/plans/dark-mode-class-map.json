@@ -3,5 +3,14 @@
   "text-white": "text-on-solid",
   "border-white": "border-on-solid",
   "border-t-white": "border-t-on-solid",
-  "bg-black": "bg-scrim"
+  "bg-black": "bg-scrim",
+  "bg-amber-50": "bg-notice",
+  "bg-amber-100": "bg-notice-strong",
+  "src/ui/reader/BlockRow.tsx|bg-amber-100": "bg-flash",
+  "bg-amber-200": "bg-find",
+  "border-amber-200": "border-notice-edge",
+  "border-amber-300": "border-notice-edge-strong",
+  "text-amber-900": "text-notice-ink",
+  "text-amber-800": "text-notice-ink-mid",
+  "text-amber-700": "text-notice-ink-soft"
 }

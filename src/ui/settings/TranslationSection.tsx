@@ -83,7 +83,7 @@ export function TranslationSection() {
               </div>
               <p className="mt-1 text-xs text-muted">{provider.fitFor}</p>
               {selected && parked && (
-                <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+                <p className="mt-2 rounded border border-notice-edge bg-notice px-2 py-1 text-xs text-notice-ink">
                   This profile is set to on-device translation, which is an experimental
                   feature and switched off (Settings → About → Experimental features). Until it
                   is on, the profile runs here, on{' '}

@@ -336,7 +336,7 @@ export function HadithSheet({
       )}
 
       {!loading && !record?.english && scopedMiss && (
-        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mt-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           No verified English translation is available for this ḥadīth, so none is shown. A
           machine translation is deliberately not produced for ḥadīth text.
           {/* The book's own collection was searched by its text. sunnah.com is
@@ -379,7 +379,7 @@ export function HadithSheet({
       )}
 
       {!loading && !record?.english && !scopedMiss && (
-        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mt-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           No verified English translation is available for this ḥadīth, so none is shown. A
           machine translation is deliberately not produced for ḥadīth text.
           {/* The key prompt is the author's business. A visitor is told the

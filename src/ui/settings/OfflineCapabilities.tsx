@@ -96,7 +96,7 @@ export function OfflineCapabilities() {
                   ? 'bg-emerald-100 text-emerald-900'
                   : capability.offline === 'no'
                     ? 'bg-red-100 text-red-900'
-                    : 'bg-amber-100 text-amber-900'
+                    : 'bg-notice-strong text-notice-ink'
               }`}
             >
               {capability.offline === 'yes'

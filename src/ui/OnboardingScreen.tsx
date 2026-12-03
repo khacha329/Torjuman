@@ -136,7 +136,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
             </p>
           )}
           {state === 'error' && (
-            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="mt-3 rounded-md border border-notice-edge bg-notice px-3 py-2 text-xs text-notice-ink">
               {/* Not "Could not reach …:" before a message that says so
                   itself (FOUND_ISSUES 59). */}
               Key not checked: {message}

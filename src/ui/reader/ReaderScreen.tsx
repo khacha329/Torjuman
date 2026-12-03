@@ -825,41 +825,41 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       />
 
       {book.importStatus !== 'complete' && (
-        <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="shrink-0 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           This book is still importing — {book.fetchedPages.toLocaleString()} of{' '}
           {book.totalPages.toLocaleString()} pages are available so far.
         </p>
       )}
 
       {entityLoadError && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           Verses, ḥadīth and names could not be marked in this book ({entityLoadError}).
           <button
             onClick={() => {
               setEntityLoadError(null);
               setEntityAttempt((attempt) => attempt + 1);
             }}
-            className="ml-auto rounded px-1.5 hover:bg-amber-100"
+            className="ml-auto rounded px-1.5 hover:bg-notice-strong"
           >
             Try again
           </button>
-          <button onClick={() => setEntityLoadError(null)} className="rounded px-1.5 hover:bg-amber-100">
+          <button onClick={() => setEntityLoadError(null)} className="rounded px-1.5 hover:bg-notice-strong">
             Dismiss
           </button>
         </p>
       )}
 
       {sources.notice && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           {sources.notice}
-          <button onClick={() => sources.setNotice(null)} className="ml-auto rounded px-1.5 hover:bg-amber-100">
+          <button onClick={() => sources.setNotice(null)} className="ml-auto rounded px-1.5 hover:bg-notice-strong">
             Dismiss
           </button>
         </p>
       )}
 
       {inReadingMode && quick.notice && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           {quick.notice}
           <button
             onClick={() => quick.setNotice(null)}
@@ -871,11 +871,11 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       )}
 
       {translator.notice && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           {translator.notice}
           <button
             onClick={() => translator.setNotice(null)}
-            className="ml-auto rounded px-1.5 hover:bg-amber-100"
+            className="ml-auto rounded px-1.5 hover:bg-notice-strong"
           >
             Dismiss
           </button>

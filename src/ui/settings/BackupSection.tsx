@@ -223,7 +223,7 @@ export function BackupSection() {
       )}
 
       {file && SAVING_IS_UNRELIABLE && !relayCode && (
-        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="mt-3 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           This browser can save a file empty.{' '}
           {RELAY_AVAILABLE
             ? 'If Downloads has nothing, use Send through the proxy instead.'

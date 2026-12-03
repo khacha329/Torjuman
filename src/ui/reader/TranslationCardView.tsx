@@ -248,7 +248,7 @@ export function TranslationCardView({
         ratio: card.coverage,
         reachedEnd: card.reachedEnd ?? true,
       }) && (
-        <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           <strong>This translation is incomplete.</strong>{' '}
           {card.reachedEnd === false
             ? 'It stops before the end of the passage.'
@@ -262,7 +262,7 @@ export function TranslationCardView({
           above them, like the coverage notice, with why and with the one
           action that finishes the job. */}
       {card.status === 'complete' && card.partial && (
-        <div className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <div className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           <p>
             <strong>Only part of this passage was translated.</strong> {card.partial.message}{' '}
             The segments below are what came back whole.
@@ -343,7 +343,7 @@ export function TranslationCardView({
       )}
 
       {isStale && card.status === 'complete' && (
-        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+        <p className="mt-3 rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
           The profile or glossary has changed since this was translated. It is left as it
           is — retranslate when you want it refreshed.
         </p>
@@ -482,7 +482,7 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
           the profile's, this says which was asked and why it did not
           answer (lane B2, providers/fallback.ts). */}
       {card.fallback && (
-        <span className="w-full text-[10px] text-amber-800">{card.fallback.note}</span>
+        <span className="w-full text-[10px] text-notice-ink-mid">{card.fallback.note}</span>
       )}
     </div>
   );
@@ -561,7 +561,7 @@ export function ErrorPanel({
     kind === 'interrupted';
 
   const tone = soft
-    ? 'border-amber-200 bg-amber-50 text-amber-900'
+    ? 'border-notice-edge bg-notice text-notice-ink'
     : 'border-red-200 bg-red-50 text-red-900';
 
   const heading =
@@ -1326,7 +1326,7 @@ export function SegmentView({
       )}
 
       {withheld ? null : unavailable ? (
-        <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[12px] text-amber-900">
+        <p className="rounded border border-notice-edge bg-notice px-2 py-1.5 text-[12px] text-notice-ink">
           Translation unavailable
         </p>
       ) : (

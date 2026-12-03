@@ -155,7 +155,7 @@ export function SourcesCardView({
           )}
 
           {(card.sourceNotes ?? []).length > 0 && (
-            <ul className="mt-3 space-y-0.5 text-[11px] text-amber-900">
+            <ul className="mt-3 space-y-0.5 text-[11px] text-notice-ink">
               {card.sourceNotes!.map((note, index) => (
                 <li key={index}>{note}</li>
               ))}
@@ -299,7 +299,7 @@ function QuoteView({ quote, onTranslate }: { quote: SourceQuote; onTranslate?: (
   const footnote = quote.speaker === 'editor';
   const translation = quote.translation;
   return (
-    <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-amber-200 bg-amber-50/40' : 'border-rule bg-parchment'}`}>
+    <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-notice-edge bg-notice/40' : 'border-rule bg-parchment'}`}>
       <RefLine number={quote.number} refOf={quote.ref} footnote={footnote} />
       <p dir="rtl" lang="ar" className="arabic text-[14px] leading-relaxed" style={{ ['--reader-line-height' as string]: '1.8' }}>
         {quote.arabic}
@@ -312,7 +312,7 @@ function QuoteView({ quote, onTranslate }: { quote: SourceQuote; onTranslate?: (
           ))}
         </div>
       )}
-      {translation?.status === 'error' && <p className="mt-1 text-[11px] text-amber-900">{translation.error}</p>}
+      {translation?.status === 'error' && <p className="mt-1 text-[11px] text-notice-ink">{translation.error}</p>}
       {translation?.rawResponse && translation.rawResponse.trim() !== '' && (
         <details className="mt-1 text-[11px]" onClick={(event) => event.stopPropagation()}>
           <summary className="cursor-pointer text-muted">The model’s reply that could not be used — kept so it is not wasted</summary>
@@ -348,8 +348,8 @@ function ExplanationView({
   onRetry?: () => void;
 }) {
   return (
-    <section className="mt-3 rounded-md border border-dashed border-amber-300 bg-amber-50/30 p-2">
-      <h4 className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-amber-900">
+    <section className="mt-3 rounded-md border border-dashed border-notice-edge-strong bg-notice/30 p-2">
+      <h4 className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-notice-ink">
         Explanation (Claude’s reading, unverified)
         <span className="text-[10px] font-normal text-muted">
           {explanation.model}

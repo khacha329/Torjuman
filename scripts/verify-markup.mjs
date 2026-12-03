@@ -1604,7 +1604,7 @@ async function readerCaptures(fresh, profile, dir) {
   await menu.waitFor();
   await capture(page, dir, 'reader-margin-menu', menu);
   await menu.getByRole('button', { name: 'Translate all…' }).click();
-  const proposal = page.locator('div.border-amber-200', { hasText: "Translate this ḥadīth's commentary?" });
+  const proposal = page.locator('div.border-notice-edge', { hasText: "Translate this ḥadīth's commentary?" });
   await proposal.waitFor();
   // The bar is in the page's flow under the sticky header, so with the page
   // scrolled to the matn it sits behind the header (the 5a review found the

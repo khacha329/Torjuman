@@ -359,7 +359,7 @@ export function HadithJsonResources() {
                 Remove
               </Button>
               <span
-                className={`basis-full text-[11px] ${sources.get(resource.id)?.stale ? 'text-amber-800' : 'text-muted'}`}
+                className={`basis-full text-[11px] ${sources.get(resource.id)?.stale ? 'text-notice-ink-mid' : 'text-muted'}`}
               >
                 {describeSource(sources.get(resource.id)!)}
               </span>
@@ -371,7 +371,7 @@ export function HadithJsonResources() {
             </div>
           ))}
           {[...sources.values()].some((source) => source.stale) && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
               sunnah.com’s terms ask that an offline copy of its data be refreshed at least monthly, and a
               collection above was converted over {SUNNAH_REFRESH_DAYS} days ago. To refresh it: download the data
               dump from sunnah.com in the browser, convert it on the PC with{' '}

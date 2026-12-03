@@ -142,7 +142,7 @@ function renderExcerpt(result: SearchResult) {
     <>
       {from > 0 && '…'}
       {expandHonorifics(context.slice(from, start))}
-      <mark className="rounded-sm bg-amber-200/70 text-ink">{expandHonorifics(context.slice(start, end))}</mark>
+      <mark className="rounded-sm bg-find/70 text-ink">{expandHonorifics(context.slice(start, end))}</mark>
       {expandHonorifics(context.slice(end, to))}
       {to < context.length && '…'}
     </>

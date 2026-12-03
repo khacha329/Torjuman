@@ -626,10 +626,10 @@ async function panelState(page) {
   });
 }
 
-/** Whether a block's paragraph carries the flash (bg-amber-100/70). */
+/** Whether a block's paragraph carries the flash (bg-flash/70). */
 async function flashed(page, index) {
   return page.evaluate(
-    (id) => document.querySelector(`[data-block-id="${id}"]`)?.classList.contains('bg-amber-100/70') ?? null,
+    (id) => document.querySelector(`[data-block-id="${id}"]`)?.classList.contains('bg-flash/70') ?? null,
     blockId(index),
   );
 }

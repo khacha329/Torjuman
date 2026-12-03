@@ -183,7 +183,7 @@ export function QulResources() {
       )}
 
       {!seeding && seedOutcome && Object.keys(seedOutcome.failed).length > 0 && (
-        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="mb-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           <strong>A resource that should have installed did not.</strong> This is a real
           failure rather than a missing file — it retries on the next launch, or import it by
           hand below.

@@ -83,7 +83,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
               <ProviderBadge card={row} />
             </div>
             {row.status === 'error' ? (
-              <p className="mt-1.5 text-[12px] text-amber-900">
+              <p className="mt-1.5 text-[12px] text-notice-ink">
                 Translation failed: {(row.error ?? 'no reason was given').replace(/\.\s*$/, '')}. Open the
                 paragraph in Reading mode to see what came back and retry.
               </p>
@@ -119,7 +119,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
               </>
             )}
             {isStale(row) && row.status === 'complete' && (
-              <p className="mt-1.5 text-[11px] text-amber-900">
+              <p className="mt-1.5 text-[11px] text-notice-ink">
                 The profile or glossary has changed since this was translated.
               </p>
             )}

@@ -99,7 +99,7 @@ export function DictionarySheet({
           {gloss.status === 'loading' && <Spinner label="Looking up…" />}
 
           {gloss.status === 'error' && (
-            <p className="text-[12px] text-amber-900">{gloss.message}</p>
+            <p className="text-[12px] text-notice-ink">{gloss.message}</p>
           )}
 
           {gloss.status === 'ready' && (
@@ -166,7 +166,7 @@ export function DictionarySheet({
           )}
 
           {result.viaFullText && (
-            <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+            <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
               No root matched directly. These entries mention the word in their text.
             </p>
           )}
