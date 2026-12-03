@@ -930,7 +930,10 @@ follow the table.
   - `GET` returns the records as JSON lines;
   - `DELETE` clears;
   - `GET /__hashiya/fixture/<name>` serves rows built by
-    `scripts/selectionFixture.mjs`, typed by its `.d.mts`.
+    `scripts/selectionFixture.mjs`, typed by its `.d.mts`;
+  - `/__hashiya/go` (added during the tablet run) holds one seed route for
+    the harness tab to follow, taken once: DuckDuckGo opens every intent in
+    a new tab, and a full run opened about fifty.
 - **`main.tsx`**: `if (import.meta.env.DEV) void import('./app/devHooks')`.
 - **`app/devHooks.ts`**:
   - subscribes to `selectionLog` and POSTs each record with `fetch`
@@ -1006,6 +1009,60 @@ follow the table.
 - The harness cannot see the native action bar except in screenshots.
 - It cannot press the S Pen button.
 - Its double-tap timing may be unrealistic.
+
+**Baseline, the owner's tablet, 2026-12-03.** Samsung SM-X130, Android 16,
+DuckDuckGo 5.300.0, `long_press_timeout` 500 ms, devicePixelRatio 1.5. In
+DuckDuckGo the page is **893×391 CSS px in landscape** (455 with the address
+bar hidden) and 533×751 in portrait, not the 960×600 and 600×960 the
+project's docs assume for the tablet. The last full run: 13 PASS, 3 FAIL,
+8 BASELINE.
+
+- PASS in both orientations: W1, W2, W4, W5, W6, W12; W3 in portrait.
+- FAIL: W3 in landscape (H5: the held handle scrolled the page 1 px, and
+  in landscape's 391 px the next paragraph was not on screen for the end to
+  reach; the run before, 7 px was enough and it passed). W8 in both, the
+  double-tap: two injected taps 166–207 ms apart open no dictionary. Whether
+  a finger's double-tap does is the owner's check.
+- BASELINE (later steps): W7, W9, W10, W11.
+
+What it answers:
+
+- **H1** A long-press that selects is followed by no click: in Study on
+  plain and on marked text (0 of 3), and in Reading mode.
+- **H2** A tap while text is selected collapses the selection before the
+  click arrives ("range" at pointerdown, "caret" at click).
+- **H3** A selection set with `setBaseAndExtent` gets no draggable native
+  handle (no grab point moved its end): P6's restore cannot rely on handles
+  appearing.
+- **H4** A selection survives rotating and rotating back.
+- **H5** A handle held at the bottom edge barely scrolls the page (7 px in
+  landscape, none in portrait). A selection past the screen is made by
+  dragging, scrolling and dragging again.
+- **H6** Not measurable on cue on the device (as planned).
+- **H7** An injected stylus swipe arrives as `pen` and selects nothing; the
+  side button is the owner's check.
+- **H8** `selectionchange` arrives during a handle drag: 20 in a portrait
+  drag, 2 in landscape's shorter one.
+- **H9** The system action bar (Translate, Copy, Select all, Share, Web
+  search, Manage apps; "⋮" in portrait) floats just above the selection, over
+  the reader's header when the selection is near the top. No item in it is
+  DuckDuckGo's own, in the screenshots.
+- **H10** Across ﵁ the browser's text equals `Block.text`'s
+  (`p1:5@15–29`). A long-press on the drawn words of ﷺ selects nothing
+  (190). Across a space run the browser gives 27 characters where
+  `Block.text` has 32: the runs collapse (187's reach, which P1 already
+  reads from `Block.text`).
+
+What the tablet runs changed in the harness: the page's place is read from
+the WebView's bounds (`uiautomator dump`) and every gesture is fenced inside
+them, after guessed taps landed on Samsung's taskbar and opened two apps;
+calibration follows DuckDuckGo's address bar both ways; a harness tab is sent
+on through `/__hashiya/go` instead of a new tab per case, and goes to
+`about:blank` when hidden, so no old tab saves a reading position over the
+seed's; scrolling waits for flings to settle and stops short of
+pull-to-refresh; a selection is stretched by drag, scroll, drag; and a
+long-press that lands more than 20 px off and selects nothing recalibrates
+from where it landed and is tried once more.
 
 ### P4 — the controller (owner's 3). Branch `claude/selection-controller`
 

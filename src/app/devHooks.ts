@@ -195,6 +195,36 @@ function onRoute(): void {
 window.addEventListener('hashchange', onRoute);
 onRoute();
 
+// DuckDuckGo opens every intent in a new tab, and the harness's old reader
+// tabs stay alive behind it. On the first tablet run one of them saved its
+// reading position (useReadingPosition, 900 ms after the visible block
+// changes, late as background timers are) after the next seed had written
+// position 0, and the new reader opened 200,000 px down the book. So a
+// harness tab that goes to the background leaves the reader: unloading clears
+// the pending save, and the tablet stops piling up readers of a 1,200-block
+// book. Only tabs the seed route opened (HARNESS_KEY is per tab).
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden' || seeding) return;
+  if (sessionStorage.getItem(HARNESS_KEY) !== '1') return;
+  window.location.replace('about:blank');
+});
+
+// The harness's next seed route, left at the sink's `/go` (vite.config.ts says
+// why: one `am start` per case piled up DuckDuckGo tabs). Polled only by a tab
+// the seed route opened, only while it is in front, and only a seed route is
+// followed, as the sink itself checks.
+const GO = `${import.meta.env.BASE_URL}__hashiya/go`;
+window.setInterval(() => {
+  if (seeding || document.visibilityState !== 'visible') return;
+  if (sessionStorage.getItem(HARNESS_KEY) !== '1') return;
+  void fetch(GO, { cache: 'no-store' })
+    .then((response) => (response.status === 200 ? response.text() : null))
+    .then((hash) => {
+      if (hash && SEED_ROUTE.test(hash)) window.location.hash = hash;
+    })
+    .catch(() => {});
+}, 500);
+
 // ---- where things are on screen ----------------------------------------------
 
 /** The text node and offset at a character offset of a block, as check S finds them. */

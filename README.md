@@ -1540,7 +1540,20 @@ recorded. It runs on the owner's PC with the tablet on USB:
    the tablet to landscape and then portrait (and back as it was at the
    end). The first time, dismiss whatever DuckDuckGo shows over the page,
    and run it again. `--only W1,W12` and `--orientation landscape` narrow a
-   run; `--dry` prints the gestures without touching anything.
+   run; `--dry` prints the gestures without touching anything. `--bar
+   bottom` is for a DuckDuckGo with its address bar moved to the bottom.
+
+It touches only DuckDuckGo's page. Each orientation starts by reading the
+WebView's bounds from Android (`uiautomator dump`), and a gesture with any
+point outside them, or above the page's top as calibration follows it, is
+refused and stops that case. The first tablet runs guessed the page's place
+instead, missed Samsung's taskbar, and opened Google Messages and Google
+Photos from it. And it opens one tab per run: DuckDuckGo opens every intent
+in a new tab (Chrome's `com.android.browser.application_id` does not stop
+it), so after the first case the harness leaves the next seed route at the
+dev server's `/__hashiya/go`, and the harness tab, polling while in front,
+goes there itself. A harness tab sent to the background goes to
+`about:blank`, so it cannot save its reading position over the next seed's.
 
 It prints PASS, FAIL, NOT-REALISTIC (adb cannot make the gesture as a finger
 does: a double-tap's two taps come too far apart) or BASELINE (a case for a

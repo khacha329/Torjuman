@@ -52,6 +52,17 @@ function selectionLogSink(): Plugin {
   /** One JSON object per record, each given the sink's own sequence number. */
   let lines: string[] = [];
   let seq = 0;
+  /**
+   * The next seed route for the harness tab to go to, taken once. DuckDuckGo
+   * opens every `am start` in a new tab, and a full run of check W opened
+   * about fifty, past the counter's 99 and enough that the tab under test was
+   * reloaded mid-case. So after the first case the harness leaves the next
+   * route here, and the harness tab, polling while it is in front, goes there
+   * itself. Only a seed route is taken (SEED_HASH), so this cannot send the
+   * tab anywhere else.
+   */
+  let next: string | null = null;
+  const SEED_HASH = /^#\/dev\/seed\/[a-z-]+(\?[A-Za-z0-9=&%._-]*)?$/;
 
   const send = (res: ServerResponse, status: number, body: string, type = 'text/plain; charset=utf-8') => {
     for (const name of ['Access-Control-Allow-Origin', 'Access-Control-Allow-Credentials', 'Access-Control-Expose-Headers', 'Vary']) {
@@ -140,6 +151,33 @@ function selectionLogSink(): Plugin {
             }
             if (req.method === 'DELETE') {
               lines = [];
+              send(res, 204, '');
+              return;
+            }
+            send(res, 405, 'POST, GET or DELETE');
+            return;
+          }
+
+          if (url.pathname === '/go') {
+            if (req.method === 'POST') {
+              const body = await readBody(req);
+              const hash = body?.trim() ?? '';
+              if (!SEED_HASH.test(hash)) {
+                send(res, 400, 'a seed route, #/dev/seed/<fixture>?<query>');
+                return;
+              }
+              next = hash;
+              send(res, 204, '');
+              return;
+            }
+            if (req.method === 'GET') {
+              const hash = next;
+              next = null;
+              send(res, hash ? 200 : 204, hash ?? '');
+              return;
+            }
+            if (req.method === 'DELETE') {
+              next = null;
               send(res, 204, '');
               return;
             }

@@ -52,6 +52,8 @@
 //   --handle dx,dy          where a selection handle is grabbed, in CSS px from
 //                           the caret's bottom (default 6,14: outward and below)
 //   --port 5181             the dev server's port (the same on both ends of adb reverse)
+//   --bar top | bottom      where DuckDuckGo's address bar sits (default top, its
+//                           default and the owner's tablet's)
 // Environment:
 //   ANDROID_SERIAL          which device, when several are attached
 //   ADB                     the adb to run (default `adb` on PATH); a .mjs is run
@@ -79,10 +81,16 @@ if (!ORIENTATIONS) {
   process.exit(2);
 }
 const [HANDLE_DX, HANDLE_DY] = (option('handle') ?? '6,14').split(',').map(Number);
+const BAR = option('bar') ?? 'top';
+if (BAR !== 'top' && BAR !== 'bottom') {
+  console.error('--bar is top or bottom');
+  process.exit(2);
+}
 
 const PORT = Number(option('port') ?? 5181);
 const SERVER = `http://localhost:${PORT}`;
 const SINK = `${SERVER}/__hashiya/selection-log`;
+const GO = `${SERVER}/__hashiya/go`;
 const DEVICE_ORIGIN = `http://localhost:${PORT}`;
 const DUCKDUCKGO = 'com.duckduckgo.mobile.android';
 const ADB = process.env.ADB ?? 'adb';
@@ -145,17 +153,21 @@ const device = {
     return shell(command);
   },
   tap(p, why) {
+    fenced(p);
     return this.shell(`input tap ${p.x} ${p.y}`, why);
   },
   longPress(p, why) {
     // A swipe that does not move, held for twice the long-press time (plan, Design 1).
+    fenced(p);
     return this.shell(`input swipe ${p.x} ${p.y} ${p.x} ${p.y} ${2 * this.longPressMs}`, why);
   },
   drag(a, b, ms, why) {
+    fenced(a, b);
     return this.shell(`input swipe ${a.x} ${a.y} ${b.x} ${b.y} ${ms}`, why);
   },
   /** Press at a, move to b, hold there `holdMs` with small moves, lift: one shell, so adb adds no gaps. */
   hold(a, b, holdMs, why) {
+    fenced(a, b, typeof b.y === 'number' ? { x: b.x, y: b.y + 1 } : null);
     const steps = Math.max(1, Math.round(holdMs / 500));
     const numeric = typeof b.y === 'number';
     // A move of a pixel either way every 0.4 s, so the finger is still
@@ -169,18 +181,48 @@ const device = {
     );
   },
   doubleTap(p, why) {
-    // Two `input` processes in one shell: as close together as adb can put
-    // them. Each process starts a runtime, so the gap is measured, not assumed.
-    return this.shell(`input tap ${p.x} ${p.y}; input tap ${p.x} ${p.y}`, why);
+    // Two `input` processes in one shell, a tenth of a second apart. Each
+    // process starts a runtime, so the gap is measured, not assumed. Without
+    // the pause the first tablet run (SM-X130, Android 16) put them 36–42 ms
+    // apart, quicker than a finger, and no double-tap was recognised: the
+    // gesture detector ignores a second tap that close (40 ms, as remembered
+    // rather than checked in this session). The case still says
+    // NOT-REALISTIC past 300 ms.
+    fenced(p);
+    return this.shell(`input tap ${p.x} ${p.y}; sleep 0.1; input tap ${p.x} ${p.y}`, why);
   },
   stylusSwipe(a, b, ms, why) {
+    fenced(a, b);
     return this.shell(`input stylus swipe ${a.x} ${a.y} ${b.x} ${b.y} ${ms}`, why);
   },
+  /** Set once a harness tab has opened a reader: from then on it is sent on with `/go`. */
+  tabAlive: false,
   async open({ book, mode = 'study', select = null }) {
     const query = new URLSearchParams({ book, mode, ...(select ? { select } : {}) });
-    const url = `${DEVICE_ORIGIN}/#/dev/seed/device?${query}`;
+    const hash = `#/dev/seed/device?${query}`;
+    const why = `open ${book} (${mode}${select ? `, ${select} selected by setBaseAndExtent` : ''})`;
+    // DuckDuckGo opens every intent in a new tab and ignores Chrome's
+    // com.android.browser.application_id (tried on the SM-X130: three intents,
+    // three new tabs). So once a harness tab is up, the next seed route is
+    // left at the sink's /go for that tab to follow, and an intent is the
+    // fallback when it does not within 6 s.
+    if (this.tabAlive) {
+      if (DRY) {
+        console.log(`      POST ${GO} ${hash}    # ${why}, in the harness tab`);
+        return;
+      }
+      const seq = await mark();
+      await fetch(GO, { method: 'POST', body: hash });
+      try {
+        await waitFor(seq, (r) => r.kind === 'seeded', 6000, 'seeded');
+        return;
+      } catch {
+        await fetch(GO, { method: 'DELETE' });
+        console.log('      (the harness tab did not take the route: an intent instead)');
+      }
+    }
     // Single quotes: the tablet's shell would otherwise take `&` and `?`.
-    await this.shell(`am start -a android.intent.action.VIEW -d '${url}' ${DUCKDUCKGO}`, `open ${book} (${mode}${select ? `, ${select} selected by setBaseAndExtent` : ''})`);
+    await this.shell(`am start -a android.intent.action.VIEW -d '${DEVICE_ORIGIN}/${hash}' ${DUCKDUCKGO}`, why);
   },
   async screencap(name) {
     if (DRY) {
@@ -301,35 +343,119 @@ async function calibrate(seq) {
   }
   // Plain words of the scrolling book's first paragraphs, in Study: a tap
   // there opens nothing.
-  const name = ['calibrate', 'w1-word', 'w4-start', 'w6-elsewhere', 'w11-from'].find((n) => where.targets[n]?.visible);
-  if (!name) throw new Error('none of the calibration words is on screen');
-  const target = where.targets[name];
+  const words = ['calibrate', 'w1-word', 'w4-start', 'w6-elsewhere', 'w11-from'];
   const scale = where.dpr;
-  // A first guess with all the browser's bars above the page (DuckDuckGo's
-  // default): wrong by at most the navigation bar's height, which still lands
-  // in the plain paragraphs round the word.
-  const guess = { ox: (screen.width - where.width * scale) / 2, oy: screen.height - where.height * scale, scale };
-  calibration = guess;
+  // Where the page is, from the WebView's bounds: exact, unlike the guess
+  // from the screen's height this once was (see `fence`). The tap below
+  // confirms it against the page's own record of where it arrived.
+  fence = await webViewBounds();
+  calibration = { ox: fence.left, oy: fence.top, scale, height: where.height };
+  console.log(`    the page on screen: [${fence.left},${fence.top}][${fence.right},${fence.bottom}] device px (uiautomator), ${Math.round((fence.bottom - fence.top) / scale)} CSS px tall against the page's ${where.height}`);
+  let name = words.find((n) => where.targets[n]?.visible);
+  if (!name) {
+    // The first tablet run (SM-X130, DuckDuckGo 5.300) gave the page only
+    // 893×391 CSS px in landscape, and every word sat below y 450. A scroll
+    // drag needs no more precision than the guess has, so scroll the first
+    // word into view with it and calibrate there.
+    await bringIntoView('calibrate');
+    const moved = await layout();
+    followViewport(moved);
+    name = words.find((n) => moved.targets[n]?.visible);
+    if (!name) throw new Error('none of the calibration words is on screen, even after scrolling');
+    where.targets = moved.targets;
+    where.width = moved.width;
+    where.height = moved.height;
+    // The scroll drags' own pointerdowns came before the tap: count only
+    // what follows it. devHooks arms its `calibrate` record once per resize,
+    // and a drag may have used it up, so the app's own pointerdown record
+    // (the same client position) is taken too.
+    seq = await mark();
+  }
+  const target = where.targets[name];
   const aim = toDevice(centre(target));
   await device.tap(aim, 'calibration tap');
-  const record = await waitFor(seq, (r) => r.kind === 'calibrate', 10_000, 'calibrate record (the tap did not reach the page)');
-  const { x, y, dpr } = record.fields;
-  calibration = { ox: aim.x - x * dpr, oy: aim.y - y * dpr, scale: dpr, height: record.fields.height };
-  console.log(`    calibrated: the page's top-left at (${Math.round(calibration.ox)}, ${Math.round(calibration.oy)}) device px, dpr ${dpr}, viewport ${record.fields.width}×${record.fields.height}`);
+  const record = await waitFor(
+    seq,
+    (r) => r.kind === 'calibrate' || (r.source === 'app' && r.kind === 'pointerdown'),
+    10_000,
+    'calibrate or pointerdown record (the tap did not reach the page)',
+  );
+  const { x, y } = record.fields;
+  const dpr = record.fields.dpr ?? scale;
+  const width = record.fields.width ?? where.width;
+  const height = record.fields.height ?? where.height;
+  calibration = { ox: aim.x - x * dpr, oy: aim.y - y * dpr, scale: dpr, height };
+  console.log(`    calibrated: the page's top-left at (${Math.round(calibration.ox)}, ${Math.round(calibration.oy)}) device px, dpr ${dpr}, viewport ${width}×${height} (from ${record.kind})`);
+}
+
+/**
+ * DuckDuckGo's WebView on the screen, in device px, from `uiautomator dump`
+ * (written to /data/local/tmp, the shell's own scratch space, and removed).
+ * Calibration starts from it instead of a guess, and every gesture is fenced
+ * inside it.
+ *
+ * Why: the first tablet runs guessed the page's place from the screen's
+ * height, with nothing below the page. The SM-X130 has Samsung's taskbar
+ * there (72 device px in landscape), so a calibration word near the page's
+ * bottom was tapped on the taskbar instead: one run opened Google Messages,
+ * the next Google Photos. The harness must never touch anything but the page.
+ */
+let fence = null;
+
+async function webViewBounds() {
+  const file = '/data/local/tmp/hashiya-ui.xml';
+  const xml = await shell(`uiautomator dump ${file} >/dev/null 2>&1; cat ${file}; rm -f ${file}`);
+  let best = null;
+  for (const [node] of xml.matchAll(/<node [^>]*>/g)) {
+    if (!node.includes('class="android.webkit.WebView"') || !node.includes(`package="${DUCKDUCKGO}"`)) continue;
+    const m = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
+    if (!m) continue;
+    const [left, top, right, bottom] = m.slice(1).map(Number);
+    const area = (right - left) * (bottom - top);
+    if (area > 0 && (!best || area > best.area)) best = { left, top, right, bottom, area };
+  }
+  if (!best) throw new SetupError("DuckDuckGo's page is not on screen (no WebView in `uiautomator dump`): is DuckDuckGo in front?");
+  return best;
+}
+
+/**
+ * Refuse a gesture with any point outside the page: the WebView's sides and
+ * bottom (which DuckDuckGo's address bar, at the top, does not move), and the
+ * page's top as calibration last followed it. An error, so the case stops
+ * there instead of touching the taskbar, the address bar or another app.
+ */
+function fenced(...points) {
+  if (DRY) return;
+  if (!fence) throw new SetupError('a gesture before the page was measured (the fence is not set)');
+  const top = calibration ? calibration.oy : fence.top;
+  for (const p of points) {
+    if (!p || typeof p.x !== 'number') continue;
+    if (p.x < fence.left || p.x >= fence.right || p.y < top || p.y >= fence.bottom) {
+      throw new Error(`refused a gesture at (${p.x}, ${p.y}): outside DuckDuckGo's page (x ${fence.left}–${fence.right}, y ${Math.round(top)}–${fence.bottom})`);
+    }
+  }
 }
 
 /**
  * When DuckDuckGo hides its address bar on a scroll, the page grows and, with
- * the bar above it, moves up by as much. Corrected from the layout's height;
- * a bar that slides away without resizing the page is not seen here, and the
- * aim check below then reports the miss.
+ * the bar above it, moves up by as much; when the bar comes back, the page
+ * shrinks and moves down. Corrected from the layout's height, in both
+ * directions. With the bar at the bottom (--bar bottom) the page's top stays
+ * put. A bar that slides away without resizing the page is not seen here, and
+ * the aim check below then reports the miss.
+ *
+ * This once guessed the bar's place from the page's top (more than 40 CSS px
+ * down meant a bar above). The first tablet run calibrated while the bar was
+ * hidden, with the page's top just under the status bar (31 CSS px), so the
+ * bar's return was never followed and landscape's long-presses landed a line
+ * too high.
  */
 function followViewport(where) {
   if (DRY || !calibration || !where) return;
   const grown = where.height - calibration.height;
-  if (grown !== 0 && calibration.oy / calibration.scale > 40) {
-    calibration = { ...calibration, oy: calibration.oy - grown * calibration.scale, height: where.height };
-  }
+  if (grown === 0) return;
+  const oy = BAR === 'top' ? calibration.oy - grown * calibration.scale : calibration.oy;
+  calibration = { ...calibration, oy, height: where.height };
 }
 
 /** How far a gesture's pointerdown landed from where it was aimed, in CSS px; null if none was recorded. */
@@ -346,6 +472,7 @@ async function open(book, { mode = 'study', select = null, calibrateHere = false
   const seq = await mark();
   await device.open({ book, mode, select });
   if (DRY) {
+    device.tabAlive = true;
     if (calibrateHere) await calibrate(seq);
     return null;
   }
@@ -361,6 +488,15 @@ async function open(book, { mode = 'study', select = null, calibrateHere = false
     `reader for ${book}`,
   );
   await sleep(1500);
+  // The seed writes position 0 for both books, so the reader opens at the
+  // top. Anywhere else means a saved position overwrote the seed's (an old
+  // tab of the harness's, which devHooks now sends to about:blank when it is
+  // hidden): said plainly here rather than as a calibration that finds no word.
+  const opened = await layout();
+  if ((blockIndex(opened.firstVisible) ?? 0) > 3) {
+    throw new Error(`the reader opened at ${opened.firstVisible}, not at the top: a saved reading position overwrote the seed's`);
+  }
+  device.tabAlive = true;
   if (calibrateHere) await calibrate(await mark());
   const where = await layout();
   followViewport(where);
@@ -368,28 +504,71 @@ async function open(book, { mode = 'study', select = null, calibrateHere = false
 }
 
 /**
+ * Wait until a fling's momentum is spent: two layouts 300 ms apart at the
+ * same scroll, 2 s at most. W4 once read the position mid-fling, flung again
+ * on top, and landed at block 1194 of 1200 instead of ~400 past the start.
+ */
+async function settle() {
+  if (DRY) return;
+  let before = await layout();
+  for (let wait = 0; wait < 7; wait++) {
+    await sleep(300);
+    const now = await layout();
+    if (now.scrollY === before.scrollY) return;
+    before = now;
+  }
+}
+
+/**
  * Bring a target on screen with slow drags (no fling), never pulling down at
  * the top of the page, where DuckDuckGo would take it as pull-to-refresh.
+ * With `also`, another target that must be on screen at the same time (the
+ * other end of a gesture): the two are centred together. Landscape on the
+ * SM-X130 leaves 391 CSS px of page, so centring one end alone could leave
+ * the other below the page (W11's stylus swipe on the first tablet runs).
  */
-async function bringIntoView(name) {
+async function bringIntoView(name, also = null) {
   if (DRY) {
-    console.log(`      (slow drags until "${name}" is on screen)`);
+    console.log(`      (slow drags until "${name}"${also ? ` and "${also}" are` : ' is'} on screen)`);
     return named(name);
   }
-  for (let attempt = 0; attempt < 6; attempt++) {
+  // Fourteen tries of at most a third of the page each: the first tablet
+  // runs' six did not reach the rendered book's sixth paragraph in landscape.
+  for (let attempt = 0; attempt < 14; attempt++) {
     const where = await layout();
     followViewport(where);
-    const target = where.targets[name];
-    if (target?.visible) return target;
+    const own = where.targets[name];
+    const other = also ? where.targets[also] : null;
+    const target = own && also && other
+      ? { ...own, y: Math.min(own.y, other.y), h: Math.max(own.y + own.h, other.y + other.h) - Math.min(own.y, other.y) }
+      : own;
+    if (own?.visible && (!also || other?.visible)) {
+      // After a drag DuckDuckGo may still be sliding its address bar or the
+      // page still settling, and a long-press aimed from this layout then
+      // lands a paragraph off (W4 in landscape, the first tablet run). Aim
+      // only from a layout that a second one, 400 ms on, agrees with.
+      await sleep(400);
+      const again = await layout();
+      followViewport(again);
+      const still = again.targets[name];
+      if (still?.visible && (!also || again.targets[also]?.visible) && again.scrollY === where.scrollY && again.height === where.height && Math.abs(still.y - own.y) < 1) return still;
+      continue;
+    }
     const middle = where.headerBottom + (where.height - where.headerBottom) / 2;
-    const delta = target ? target.y + target.h / 2 - middle : 400;
+    // A target the reader has not rendered (virtualised away) has no rect:
+    // its block's place against the first visible block gives the direction.
+    // This once assumed "below", and W4, coming back up the book, scrolled
+    // further down instead.
+    const wanted = blockIndex(DEVICE_TARGETS[name]?.blockId);
+    const first = blockIndex(where.firstVisible);
+    const delta = target ? target.y + target.h / 2 - middle : wanted !== null && first !== null && wanted < first ? -where.height : where.height;
     if (delta < 0 && where.scrollY < 5) break;
     const distance = Math.max(-where.height / 3, Math.min(where.height / 3, delta));
     const from = { x: where.width / 2, y: middle + distance / 2 };
     const to = { x: where.width / 2, y: middle - distance / 2 };
-    await device.drag(toDevice(from), toDevice(to), 900, `scroll ${Math.round(distance)} px towards ${name}`);
+    await device.drag(toDevice(from), toDevice(to), 900, `scroll ${Math.round(distance)} px towards ${name}${also ? ` and ${also}` : ''}`);
   }
-  throw new Error(`could not bring ${name} on screen`);
+  throw new Error(`could not bring ${name}${also ? ` and ${also}` : ''} on screen`);
 }
 
 /**
@@ -431,6 +610,12 @@ async function dragEndHandle(target, label, ms = 900) {
     // The caret is to land on the target; the finger stays as far below it as it grabbed.
     const goal = target.caret ? target : centre(target);
     const drop = { x: goal.x + (grab.x - end.x), y: goal.y + (grab.y - end.y - end.h / 2) };
+    // A grab or a drop below the page (a caret on the last line in
+    // landscape's 391 CSS px, a target scrolled off) would be refused by the
+    // fence: try the next grab point instead, and keep the drop on the page,
+    // where the case's own check then says how far the end got.
+    if (grab.y > before.height - 4 || grab.y < before.headerBottom) continue;
+    drop.y = Math.max(before.headerBottom + 4, Math.min(before.height - 8, drop.y));
     const seq = await mark();
     await device.drag(toDevice(grab), toDevice(drop), ms, `drag the end handle (grab ${outward},${lower}) to ${label}`);
     const peek = await peekSince(seq);
@@ -453,13 +638,30 @@ async function dragEndHandle(target, label, ms = 900) {
 const t = DEVICE_TARGETS;
 const span = (name) => `${t[name].blockId}@${t[name].start}–${t[name].end}`;
 
-async function longPressWord(name, why) {
+async function longPressWord(name, why, retried = false) {
   const target = await bringIntoView(name);
   const seq = await mark();
   const aim = DRY ? null : centre(target);
   await device.longPress(toDevice(DRY ? named(name) : aim), why ?? `long-press ${name} (${span(name)})`);
   const peek = await peekSince(seq);
-  return { seq, peek, aim, error: DRY ? null : aimError(seq, aim) };
+  const error = DRY ? null : aimError(seq, aim);
+  // DuckDuckGo hides its address bar in steps (391 → 455 CSS px over nine
+  // resizes in landscape), and a long-press sent mid-animation landed 65 px
+  // below its word, between paragraphs, and selected nothing (W4, the tablet
+  // runs). The page says where the finger landed: correct the calibration by
+  // the miss and try once more. A second miss is reported as it is.
+  const down = DRY ? null : appRecords(seq, 'pointerdown')[0];
+  if (!retried && !peek?.active && down && error !== null && error > 20) {
+    calibration = {
+      ...calibration,
+      ox: calibration.ox - (down.fields.x - aim.x) * calibration.scale,
+      oy: calibration.oy - (down.fields.y - aim.y) * calibration.scale,
+    };
+    console.log(`      (the long-press on ${name} landed ${error} px off and selected nothing: recalibrated from where it landed, and tried again)`);
+    await sleep(500);
+    return longPressWord(name, why, true);
+  }
+  return { seq, peek, aim, error };
 }
 
 const covers = (peek, name) => {
@@ -585,10 +787,27 @@ const CASES = [
         if (where.targets['w4-end']?.visible) {
           peek = (await dragEndHandle(where.targets['w4-end'], 'w4-end')).peek ?? peek;
         }
-        for (let tries = 0; tries < 3 && (parseEnd(peek?.end)?.index ?? 0) < blockIndex(t['w4-start'].blockId) + 2; tries++) {
-          const now = await layout();
+        for (let tries = 0; tries < 5 && (parseEnd(peek?.end)?.index ?? 0) < blockIndex(t['w4-start'].blockId) + 2; tries++) {
+          let now = await layout();
+          followViewport(now);
+          let grab = handlePoint(now.selection.end);
+          if (now.height - 6 - grab.y < 40) {
+            // The end handle is already at the bottom edge: holding it there
+            // is a long-press on the text, which selects a new word (the first
+            // tablet run, landscape: 391 CSS px of page). DuckDuckGo does not
+            // autoscroll a held handle (H5), so do what a reader does: scroll
+            // the page up a third with a slow drag, which keeps the
+            // selection, and pull the handle down again.
+            const middle = now.headerBottom + (now.height - now.headerBottom) / 2;
+            const distance = (now.height - now.headerBottom) / 3;
+            await device.drag(toDevice({ x: now.width / 2, y: middle + distance / 2 }), toDevice({ x: now.width / 2, y: middle - distance / 2 }), 900, 'scroll the page up a third, keeping the selection');
+            await sleep(600);
+            now = await layout();
+            followViewport(now);
+            if (!now.selection?.end) break;
+            grab = handlePoint(now.selection.end);
+          }
           const seq = await mark();
-          const grab = handlePoint(now.selection.end);
           await device.hold(toDevice(grab), toDevice({ x: grab.x, y: now.height - 6 }), 1500, 'hold the end handle at the bottom edge');
           peek = (await peekSince(seq)) ?? peek;
         }
@@ -607,15 +826,32 @@ const CASES = [
           const where = await layout();
           if (blockIndex(where.firstVisible) >= startIndex + 400) break;
           await device.drag(toDevice({ x: where.width / 2, y: where.height * 0.8 }), toDevice({ x: where.width / 2, y: where.height * 0.25 }), 80, 'fling down the book');
+          await settle();
         }
         for (let flings = 0; flings < 120; flings++) {
           const where = await layout();
-          if (blockIndex(where.firstVisible) <= startIndex + 1 || where.scrollY < 400) break;
-          await device.drag(toDevice({ x: where.width / 2, y: where.height * 0.3 }), toDevice({ x: where.width / 2, y: where.height * 0.85 }), 80, 'fling back up');
+          // Two screens short of the top: a fling from closer carried the page
+          // to the top with finger travel left over, which DuckDuckGo took as
+          // pull-to-refresh, and the page reloaded under the Translate tap
+          // (portrait, the tablet runs). The slow drags below never pull there.
+          if (blockIndex(where.firstVisible) <= startIndex + 1 || where.scrollY < 2 * where.height) break;
+          // 40 ms over 0.3→0.9 of the page: at 80 ms over 0.3→0.85, landscape's
+          // 391 CSS px made a drag of ~130 px with no momentum (portrait's
+          // twice-as-long stroke flung), and W4 never got back to its start.
+          await device.drag(toDevice({ x: where.width / 2, y: where.height * 0.3 }), toDevice({ x: where.width / 2, y: where.height * 0.9 }), 40, 'fling back up');
+          await settle();
         }
+        await bringIntoView('w4-start');
       }
-      const where = await layout();
+      let where = await layout();
       followViewport(where);
+      // The rail comes back once the selection is on screen again, a moment
+      // after the scroll that brought it there.
+      for (let wait = 0; !DRY && !where.rail.Translate && wait < 10; wait++) {
+        await sleep(300);
+        where = await layout();
+        followViewport(where);
+      }
       const translate = DRY ? named('rail: Translate') : where.rail.Translate;
       if (!translate) return { status: 'FAIL', detail: 'the rail is gone after the scroll (the selection was lost)' };
       const seq = await mark();
@@ -834,7 +1070,7 @@ const CASES = [
     async run(o) {
       if (!DRY && !device.input.stylus) return { status: 'NOT-REALISTIC', detail: 'this Android\'s `input` has no stylus source' };
       await open(BOOK);
-      const from = await bringIntoView('w11-from');
+      const from = await bringIntoView('w11-from', 'w11-to');
       const where = await layout();
       const to = DRY ? named('w11-to') : where.targets['w11-to'];
       const seq = await mark();
@@ -1044,6 +1280,7 @@ async function main() {
       // Calibrated once per orientation, on plain text in Study; each case's
       // first gesture is checked against it (aimError).
       calibration = null;
+      fence = null;
       try {
         await open(BOOK, { calibrateHere: true });
       } catch (error) {
