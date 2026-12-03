@@ -4405,7 +4405,7 @@ segment is found only if its words are also in a collection whose numbers
 can be used. The numbers are the model's recollection of the printed ones, each
 confirmed by the words being in that entry.
 
-## 128. The whole ḥadīth's verified English is not reachable from a part of it (2026-11-28, the owner's request)
+## 128. The whole ḥadīth's verified English is not reachable from a part of it (2026-11-28, the owner's request; built 2026-12-03 (1c), 2–4 decided: the routes question goes on under 116)
 
 **Added 2026-11-28** (commit "128." on `claude/repro-harness`). Not a defect
 found: a request that follows from 115, recorded here in 115's form because
@@ -4682,6 +4682,42 @@ sheet with the ḥadīth open.
   125 stands.
 - **R's count before this change** (87) was not measured, and R was not
   run in the container, where its record numbers were made.
+
+**Answered and built (2026-12-03), the whole ḥadīth's Arabic: the owner's answer 1c
+(DECISIONS, "Fix batch 3", 128).** Open, the toggle now shows the whole
+ḥadīth's Arabic above its English, read from the imported collection and
+never stored: `wholeHadithArabic` (`retrieval/wholeHadithArabic.ts`) finds
+the entry again by the routes that found it (the part's reference through
+`findLocalHadith` where it is `collection:number`; the text search over
+every imported collection for six words and more; for a short quotation of
+three to five words, which the text search refuses, the collection its note
+names read whole, as the short-quotation search reads it: the review of the
+first version found those parts never got the Arabic) and takes an entry
+only when its English, composed as the card composes it
+(`composeEnglish`), is exactly the part's `wholeHadith.english`. An entry
+with other English is never shown under it (the search here has no tiers
+or hints, so it may rank another collection's copy first, the trap the
+review of 160 found). Two entries of one collection with the same English
+(a repetition with another chain) are not told apart: the first found is
+shown, under a heading that names no number. A sunnah.com `wholeHadith`
+(on-device cards only), no match, or no imported collection: nothing,
+silently. Reading mode's quick translations draw the same toggle and show
+it too. Nothing is written but the text index's own self-heal, which any
+text search may do for a collection imported before indexes existed.
+`useWholeHadithArabic` reads it when the toggle opens and keeps it in the
+component's memory; the card record, cache keys, backups, transfers and
+shared chapters are unchanged. Checks: V (the entry's Arabic for the kept
+English; for a four-word part by its reference and, with a reference in
+words, by the collection its note names; none for another English, for
+a sunnah.com one, for a collection not imported, or with nothing
+imported); P's two whole-ḥadīth scenarios wait for the Arabic after the
+tap, assert it is the invented entry's and is absent when closed, and were
+re-recorded (only those two scenarios changed: their description and the
+opened state). Not checked on the tablet: the first open in a session loads every
+imported collection's index (kept for the session), and each open of a
+short quotation's part reads its collection whole (Bukhārī's in 16 reads of
+500 rows, not memoised); either may take a moment there before the Arabic
+appears.
 
 ## 129. The muṣḥaf writes every seated hamza apart, and the verse fold reads it as a letter (2026-11-29, measured; fixed in fix batch 2, 2026-11-30)
 
