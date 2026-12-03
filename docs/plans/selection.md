@@ -761,7 +761,7 @@ park it, though the turath sources make that less advisable than before.
 | New file | Directory | Imports | Edge new? |
 | --- | --- | --- | --- |
 | `services/selectionLog.ts` | services | types | no (services → types exists) |
-| `app/devHooks.ts` (dev only) | app | services, platform/storage, types | no |
+| `app/devHooks.ts` (dev only) | app | services, platform/storage, lib, types | **yes, app → lib** (found building P3: `READING_MODE_PREFIX` from `lib/localKeys.ts`, rather than a second copy of the key's name; the rules allow it) |
 | `ui/reader/useSelectionController.ts` | ui/reader | ui/reader, app, services, lib, types | no |
 | `ui/settings/SelectionLogSection.tsx` | ui/settings | services, ui/kit, app | no |
 | `lib/textUnits.ts`, `lib/anchor.ts` | lib | types | no |
@@ -769,7 +769,7 @@ park it, though the turath sources make that less advisable than before.
 
 No new top-level `src/` directory, so trap 1's list in `deploy.yml:54-70`
 is unchanged. `npm run layers -- --check` and `npm run docs:map -- --check`
-are expected unchanged at every step. Each step still runs both.
+are expected unchanged at every step but P3, whose one new edge (app → lib) moves the map's edge count from 144 to 145. Each step still runs both.
 
 ## Steps
 
@@ -780,7 +780,7 @@ follow the table.
 | --- | --- | --- | --- | --- |
 | **P1** display-text guard [6] | `scripts/verify-selection.mjs`, `selection.ts` (comment), `FOUND_ISSUES.md` (the next free numbers at filing: 187–190 today) | S asserts `textContent` = `Block.text` under every layer, honorific ligatures and a space run included, and adds M3's offset cases. FOUND_ISSUES 187 (selection text: clusters and space runs), 188 (`contentHash` unread), 189 (two word rules), 190 (drawn honorific words not selectable or hit). Then, in its own commit if Q1 says so: `readSelection` takes single-block text from `Block.text` | T B L S R | low |
 | **P2** selection log [2] | `services/selectionLog.ts`, `ReaderScreen.tsx`, `BlockList.tsx`, `ui/settings/SelectionLogSection.tsx`, `SettingsScreen.tsx`, `ExperimentalSection.tsx` (list line), `markup.sha256` | the ring buffer and its hooks; "Copy selection report" | T B L S R U | U re-baseline (a new settings section) |
-| **P3** device harness and baseline [1] | `vite.config.ts` (plugin), `main.tsx` (DEV import), `app/devHooks.ts`, `scripts/selectionFixture.mjs` + `.d.mts` (shared with S), `scripts/verify-device.mjs`, `scripts/check-dev-only.mjs`, `package.json` (`build`, the five client `verify:*` builds, `verify:device`), S and R (`VERIFY_BROWSER`) | the adb harness (W); the dev-only sink and seed; the dist check; WebKit switch; **a baseline W run of today's behaviour, H1–H10** | T B (incl. dist check) L S R; W on the owner's PC; S/WebKit report | the dev code reaching a build (caught by the check) |
+| **P3** device harness and baseline [1] | `vite.config.ts` (plugin), `main.tsx` (DEV import), `app/devHooks.ts`, `ReaderScreen.tsx` (the peek record's anchor), `scripts/selectionFixture.mjs` + `.d.mts` (shared with S), `scripts/verify-device.mjs`, `scripts/check-dev-only.mjs`, `package.json` (`build`, the five client `verify:*` builds, `verify:device`), S and R (`VERIFY_BROWSER`) | the adb harness (W); the dev-only sink and seed; the dist check; WebKit switch; **a baseline W run of today's behaviour, H1–H10** | T B (incl. dist check) L S R; W on the owner's PC; S/WebKit report | the dev code reaching a build (caught by the check) |
 | **P4** controller [3] | 4a `useSelectionController.ts`, `ReaderScreen.tsx`; 4b `ReaderSheets.tsx`, `SelectionRail.tsx`, `types/reader.ts`; 4c the hook, `BlockList.tsx`, `readingTap.ts` use | 4a, 4b structure only; 4c states and the tap rule | 4a/4b: T B L S R U P unchanged; 4c: T B L S R (+ new cases) W | 4c changes when a tap counts |
 | **P5** Reading mode long-press [7] | `index.css`, `BlockList.tsx`, `ReaderScreen.tsx`, `QuickTranslationView.tsx`, `BlockRow.tsx`, R, U, README, DECISIONS, STATUS, ARCHITECTURE flow 2 | selection on in Reading mode; tap = whole paragraph even on entities; entity details inside the quick translation; rail (and its marks) in Reading mode | T B L S R U P W M | reverses D6; entity taps change |
 | **P6** positions and restore [4] | the hook, `BlockList.tsx` (freeze), `selection.ts`, README | positions kept; endpoint blocks' layers frozen; restore on loss | T B L S R W | restore fighting the user; no handles after restore (H3) |

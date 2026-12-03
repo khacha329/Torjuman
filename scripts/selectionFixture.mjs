@@ -202,3 +202,71 @@ export function renderedRows() {
   };
 }
 
+// ---- the device fixture ----------------------------------------------------
+//
+// What the dev server's fixture route hands the tablet (vite.config.ts,
+// `/__hashiya/fixture/device`), for src/app/devHooks.ts to write through
+// StorageAdapter: both books above and the dictionary, a reading position at
+// the top of each book so that every case starts in the same place, and the
+// targets the harness aims at. A target is a word (or, `drawn`, the words an
+// honorific's sign draws) by block and offsets; the dev hook reports where
+// each one is on screen, and the harness turns that into a point on the
+// tablet's screen (scripts/verify-device.mjs, calibration).
+
+/** A target in the scrolling book: `phrase`'s first occurrence in block `index`. */
+function inScrolling(index, phrase) {
+  const start = textOf(index).indexOf(phrase);
+  if (start === -1) throw new Error(`"${phrase}" is not in block ${index}`);
+  return { blockId: blockId(index), start, end: start + phrase.length };
+}
+
+/** A target in the rendered-text book. */
+function inRendered(index, phrase) {
+  return { blockId: renderedId(index), start: at(index, phrase), end: after(index, phrase) };
+}
+
+/** Where the harness aims. Named by the W case that uses them. */
+export const DEVICE_TARGETS = {
+  // The scrolling book: plain paragraphs at its top (no entity before 9).
+  'calibrate': inScrolling(1, 'فهجرته'),
+  'w1-word': inScrolling(1, 'الأعمال'),
+  'w2-later': inScrolling(1, 'ورسوله'),
+  'w4-start': inScrolling(1, 'امرئ'),
+  'w4-end': inScrolling(3, 'كانت'),
+  'w6-elsewhere': inScrolling(2, 'لكل'),
+  'w11-from': inScrolling(2, 'إنما'),
+  'w11-to': inScrolling(2, 'نوى'),
+  // The rendered-text book.
+  'w5-verse': inRendered(0, 'زدني'),
+  'w5-name': inRendered(0, 'خالد'),
+  'w5-hadith': inRendered(1, 'اجلسوا'),
+  'w7-plain': inRendered(4, 'قرأنا'),
+  'w7-verse': inRendered(0, 'رب'),
+  'w7-word': inRendered(4, 'صفحاته'),
+  'w8-word': inRendered(WORD_BLOCK, WORD),
+  'w12-name': inRendered(5, 'هريرة'),
+  'w12-past': inRendered(5, 'درسه'),
+  'w12-drawn': { ...inRendered(5, SALLA), drawn: true },
+  'w12-run-start': inRendered(6, 'المعلم'),
+  'w12-run-end': inRendered(6, 'الدرس'),
+};
+
+/** The device fixture: rows by store, the books it opens, and the targets. */
+export function deviceFixture() {
+  const scrolling = selectionRows();
+  const rendered = renderedRows();
+  const rows = {};
+  for (const part of [scrolling, rendered]) {
+    for (const [store, list] of Object.entries(part)) rows[store] = [...(rows[store] ?? []), ...list];
+  }
+  rows.positions = [BOOK, RENDERED_BOOK].map((bookId) => ({ bookId, blockOrder: 0, updatedAt: 1 }));
+  return { books: [BOOK, RENDERED_BOOK], rows, targets: DEVICE_TARGETS };
+}
+
+/** The fixtures the dev server serves, by name. */
+export const FIXTURE_NAMES = ['device'];
+
+/** A fixture by name, or null. */
+export function fixture(name) {
+  return name === 'device' ? deviceFixture() : null;
+}

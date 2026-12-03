@@ -262,7 +262,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 144 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 145 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -276,7 +276,7 @@ flowchart TB
   L1 --> L0
   L2 --> L0
   L2 --> L1
-  L3 -.-> L0
+  L3 --> L0
   L3 --> L1
   L3 --> L2
   L4 --> L0
@@ -441,7 +441,7 @@ flowchart TB
 | Directory | Layer | Imports (_t_: types only) |
 | --- | --- | --- |
 | `(root)` | 4 | app, services, ui, ui/reader, ui/settings, ui/share |
-| `app` | 3 | catalog, ingest, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
+| `app` | 3 | catalog, ingest, lib, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
 | `biography` | 2 | platform/storage _t_, retrieval, services, types _t_ |
 | `catalog` | 2 | ingest, platform/http _t_, platform/storage _t_, services, types _t_ |
 | `components` | 1 | nothing |

@@ -39,3 +39,22 @@ export declare const WORD_BLOCK: number;
 export declare const RENDERED_DICTIONARY: string;
 export declare function renderedRows(): FixtureRows;
 
+/** Where the harness aims: a word by block and offsets, or an honorific's drawn words. */
+export interface DeviceTarget {
+  blockId: string;
+  start: number;
+  end: number;
+  drawn?: boolean;
+}
+
+export interface DeviceFixture {
+  /** The books it holds, the scrolling book first. */
+  books: string[];
+  rows: FixtureRows;
+  targets: Record<string, DeviceTarget>;
+}
+
+export declare const DEVICE_TARGETS: Record<string, DeviceTarget>;
+export declare function deviceFixture(): DeviceFixture;
+export declare const FIXTURE_NAMES: readonly string[];
+export declare function fixture(name: string): DeviceFixture | null;
