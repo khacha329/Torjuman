@@ -17,7 +17,8 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | sunnah.com data dump as the local ḥadīth dataset | Ḥadīth | `claude/sunnah-dump-import` (local, not pushed) | Steps 1–2 done, step 3 next (`docs/plans/sunnah-dump-import.md` on the branch); session idle since 2 Dec 11:46 |
-| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/selection-guard` (P1; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 in [#54](https://github.com/khacha329/Torjuman/pull/54): check S guards the rendered text, and one paragraph's selected text is now `Block.text` (FOUND_ISSUES 187 fixed; 188–191 filed and left). Then P2, the selection log |
+| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/selection-log` (P2; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 merged in [#54](https://github.com/khacha329/Torjuman/pull/54): check S guards the rendered text, and one paragraph's selected text is now `Block.text` (FOUND_ISSUES 187 fixed; 188–191 filed and left). P2, the selection log, in progress on `claude/selection-log`. Then P3, the adb/DuckDuckGo harness |
+| Selection log (Experimental) | Reading | `claude/selection-log` (P2 of `docs/plans/selection.md`) | Built: the reader's touches, selection changes and each action's anchor (length and two 12-character ends, no key), copied from Settings → About → Selection log while Experimental features is on. PR, then the owner pastes a report from the tablet |
 | Open found issues | Maintenance | — | 37 open; notable 149–152, 162, 165, 168–177, 178–186, 188–191 (168–177 from fix batch 3's reviews, 178–186 from the faster import's, 188–191 from selection P1) |
 
 ## Merged, next release
