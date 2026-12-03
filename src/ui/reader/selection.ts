@@ -60,10 +60,12 @@ function offsetWithin(blockElement: HTMLElement, node: Node, offset: number): nu
  * half-finished. (The endpoint blocks themselves are kept mounted for as long
  * as the selection lives — see selectionPins.ts.)
  *
- * `blocks` is the book's stored text. A selection across several blocks takes
- * its text from there rather than from the DOM: only its two endpoint blocks
- * are guaranteed to be mounted, so selection.toString() would silently skip
- * every block in between that has scrolled out of the virtualized range.
+ * `blocks` is the book's stored text, and every selection takes its text from
+ * there rather than from the DOM. A selection across several blocks must:
+ * only its two endpoint blocks are guaranteed to be mounted, so
+ * selection.toString() would silently skip every block in between that has
+ * scrolled out of the virtualized range. A selection inside one block does
+ * too, so that its text is always the text at its offsets (below).
  */
 export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   const selection = window.getSelection();
@@ -79,9 +81,22 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
   const endBlockId = endBlock.getAttribute(BLOCK_ATTRIBUTE)!;
   const endOffset = offsetWithin(endBlock, range.endContainer, range.endOffset);
 
+  // One block's text is Block.text at the offsets, not the DOM's
+  // (FOUND_ISSUES 187). The offsets were always exact, but
+  // selection.toString() is not Block.text sliced at them in two cases,
+  // measured in Chromium (docs/plans/selection.md, M3) and pinned by check S
+  // ("rendered text"): an end between a letter and its harakah runs on to the
+  // end of the cluster (47 of 1,012 sampled selections on a vowelled Shamela
+  // paragraph, 149 of 2,433 on turath-style ones; «كَتَبَ طَالِب» came back
+  // with its tanwīn), and a run of spaces, which turath keeps inside a
+  // paragraph, comes back as one space or none at its edges (317 of 2,433).
+  // `cacheKeyFor` hashes the offsets, not this text (translation/prompt.ts),
+  // so no card's cache key changes. The DOM is the fallback for a block not
+  // in `blocks`, as for several blocks, and for a selection with an end on an
+  // element or offsets that make no range (`storedSlice`).
   const sourceText =
     startBlockId === endBlockId
-      ? selection.toString()
+      ? (storedSlice(blocks, startBlockId, range, startOffset, endOffset) ?? selection.toString())
       : (storedText(blocks, startBlockId, startOffset, endBlockId, endOffset) ??
         selection.toString());
   if (sourceText.trim() === '') return null;
@@ -180,6 +195,38 @@ export function wordAtPoint(
   if (!best) return null;
   const found = wordAt(block.text, best.offset);
   return found ? { word: found.word, blockId, element } : null;
+}
+
+/**
+ * A one-block selection's text, from storage: Block.text between its offsets.
+ *
+ * Only when both ends of the range are on text nodes and the offsets make a
+ * range inside the block (start before end, end within the text). Otherwise
+ * null, and the caller takes the DOM's text, as it did for every one-block
+ * selection before FOUND_ISSUES 187 was fixed. An end on an element rather
+ * than a text node is what `offsetWithin` counts as the block's end
+ * (FOUND_ISSUES 191), whatever the element and the offset in it, so its
+ * offsets cannot be trusted to slice with:
+ *
+ * - a range set on the paragraph itself reads as starting and ending at the
+ *   text's end, and a start at (paragraph, 0) as starting after its own end
+ *   (check S): the slice is empty, and every action on the selection
+ *   (Translate, Dictionary, Meaning, Biography, Study's double-tap) would do
+ *   nothing;
+ * - an end on an element inside the block (a span of marked text, an
+ *   honorific's span), with the start before it, reads as ending at the
+ *   text's end: the slice is a valid range, but runs on to the end of the
+ *   paragraph (check S).
+ *
+ * The DOM's text gives the words selected in both. The anchors stay as wrong
+ * as they were; 191 is left for its own fix.
+ */
+function storedSlice(blocks: Block[], blockId: string, range: Range, start: number, end: number): string | null {
+  const onText = range.startContainer.nodeType === Node.TEXT_NODE && range.endContainer.nodeType === Node.TEXT_NODE;
+  if (!onText) return null;
+  const block = blocks.find((candidate) => candidate.id === blockId);
+  if (!block || start < 0 || start >= end || end > block.text.length) return null;
+  return block.text.slice(start, end);
 }
 
 /**

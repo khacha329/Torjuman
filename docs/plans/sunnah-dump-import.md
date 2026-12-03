@@ -467,7 +467,7 @@ Built as the revised design says. Where the code settled a detail:
   - **50 segments changed** in reference, source, note or English text (46 without the text). Counted by a script over the result files, and recounted after the review of 3390d8f found the first count (33, from notes cut at 110 characters) short:
     - 20 now show a number where they showed only the collection's name: Bukhārī, Muslim and Tirmidhī, e.g. «Ṣaḥīḥ Muslim 8a» for the owner's Jibrīl card, which read «Ṣaḥīḥ Muslim» before.
     - 12 no longer carry «sunnah.com's … was fetched by its cited number, but its Arabic does not agree»: the card no longer asks sunnah.com for these collections (149's fix). None of the 12 had English before.
-    - Eight take their English from the dump. Four show sunnah.com's grade («Grade (sunnah.com): …»); the four Riyāḍ ones have none, as the dump gives none. Two of the eight took it from sunnah.com's API before (older-07e2tr, segments 10 and 12, the same English byte for byte); they now show the book's Arabic where they showed sunnah.com's. The other six took it from hadith-json's file.
+    - Eight take their English from the dump. Four show sunnah.com's grade («Grade (sunnah.com): …»); the four Riyāḍ ones have none, as the dump gives none. Two of the eight took it from sunnah.com's API before (older-07e2tr, segments 11 and 13 as the harness numbers them, the same English byte for byte); they now show the book's Arabic where they showed sunnah.com's. The other six took it from hadith-json's file.
     - Three ambiguity notes and four «closest» notes now name the numbers.
     - Five model references now read as the import's number (three of them takhrīj lists).
     - The four Riyāḍ segments show the dump's wording of the English.

@@ -1393,10 +1393,11 @@ can be reversed in its own change. D-numbers are the plan's.
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
 
-## Questions from fix batch 4, 2026-12-02
+## Questions from fix batch 4, 2026-12-02 — answered 2026-12-03
 
 Four choices this batch made or left that you may want otherwise. Numbers
-are `FOUND_ISSUES.md` section numbers.
+are `FOUND_ISSUES.md` section numbers. The owner's answers, 2026-12-03, are
+under each question.
 
 - **156, second half: a deleted book's reading mode.** The restore half of
   156 is fixed (a whole-tablet restore replaces this tablet's reading modes
@@ -1415,6 +1416,10 @@ are `FOUND_ISSUES.md` section numbers.
     works) remove the entry, so a book imported again opens in Study, like
     any new book. Small: a helper beside `READING_MODE_PREFIX` in
     lib/localKeys.ts, called at the two sites, and a check in V.
+
+  **Answer (2026-12-03): (a).** Keep the reading mode when a book is
+  deleted, as its place is kept. Nothing is built; FOUND_ISSUES 156 is
+  closed.
 - **104. Check U's PNG lines for the sections it now captures whole.** U
   now lets a Settings section, or a whole tab panel, that is taller than
   Settings' scrolling area spill onto the page for its screenshot, so the
@@ -1445,6 +1450,12 @@ are `FOUND_ISSUES.md` section numbers.
   and with Linux's font metrics a section within a few pixels of it (600x960
   settings--translation-profiles: 853 CSS px against about 856) may land on
   the other side.
+
+  **Answer (2026-12-03): option 1**, a re-record in the Linux container,
+  run by the owner from a cloud session. No PNG hash is written on the
+  Windows PC. The exact steps (the command, the PNG lines to expect, and how
+  to check every other line is unchanged) are in FOUND_ISSUES 104, "The
+  container re-record".
 - **100. The session line says "requests", not "translations".** Since the
   fix, the line counts every HTTP request a translation sent (each retry, each
   model the fallback asked), so one translation can be four or thirteen
@@ -1457,6 +1468,8 @@ are `FOUND_ISSUES.md` section numbers.
      per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
      instead of one, and a failed translation would have to decide which it
      adds to.
+
+  **Answer (2026-12-03): 1, "N requests"**, as built.
 - **101. Should a busy or rate-limited half keep the earlier text?** Since
   the fix, a part after a RECITATION split that fails before any whole
   segment came back keeps the earlier replies' text on its error, but only
@@ -1479,7 +1492,9 @@ are `FOUND_ISSUES.md` section numbers.
      `fallback.ts` by `isFree`: a change to the chain you set, for a
      fragment rarely worth reading, so it is yours to ask for.
 
-## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the questions below still stand
+  **Answer (2026-12-03): 1, as now.** The fallback chain is unchanged.
+
+## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the owner's answers of 2026-12-03 under each question
 
 ### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
 
@@ -1544,6 +1559,11 @@ binds to the re-imported book (`importWork`).
 Nothing was built. Check V's line «the pages turath has and the import left
 empty: 2442–2444» stays as it is and still describes the import.
 
+**The owner's answer (2026-12-03): option 1.** He reports the empty pages to
+Shamela himself. The app gets a small "Fetch this page again" action on a page
+with no blocks: one request per tap, shamela.ws only, no turath fill. A plan
+first, nothing built: `docs/plans/fetch-page-again.md`.
+
 ### 145. How near must the book's word be to join two verse runs?
 
 Detection now joins two verse runs one book word apart when they are
@@ -1565,6 +1585,9 @@ the tint and names the āyah from both sides.
 kept). Say if a short word of the book's own should rather split the
 quotation.
 
+**The owner's answer (2026-12-03): accepted as decided** (at most two letters
+apart, counted after the fold; no further bound).
+
 ### 140. Which run decides the eleven-letter floor?
 
 Since 140, tied runs are compared by the letters in whole words on both
@@ -1576,6 +1599,9 @@ choice, the floor on the whole-word length, would drop phrases such as «يا
 أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
 ties, named after the first āyah. **Decided here: the floor as before.**
 Say if the stricter floor is wanted.
+
+**The owner's answer (2026-12-03): as before** (the longest raw run among the
+tied ones).
 
 ### 140. Short words at a verse run's edge: the comparison's two worse cases
 
@@ -1607,6 +1633,9 @@ as short (fold of one letter): keeps 18:46 exact, and lets «وما», «فإن�
 **Recommendation: (a) now, (b) measured as its own change** together with
 130's floor question. **The owner accepted (a) and the merge (2026-12-02,
 "Yes, merge").** (b) is still open.
+
+**The owner's answer (2026-12-03): (b) is left open**, to be measured later
+together with 130's floor question (DECISIONS, "Questions from fix batch 2").
 
 ### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
 
@@ -1649,6 +1678,12 @@ the dataset prints should show the whole English is the question the
 owner has to answer, and A makes that answer the same everywhere. Nothing
 was built in fix batch 3.
 
+**The owner's answer (2026-12-03): option A, measured first.** Measured on his
+Riyāḍ sharḥ the way 115 was, with 20 of the blocks it would turn from whole to
+part shown to him (the block's Arabic, the dataset's ḥadīth, the share),
+chosen to cover the range, in `local-data/results/116-sample.md`; he decides
+from those. No change to the routes is merged before he answers.
+
 ### 128. The whole ḥadīth behind "Show the full ḥadīth": what is still open
 
 The toggle was built on 2026-11-28 (FOUND_ISSUES 128) and, since 125, is
@@ -1683,6 +1718,11 @@ drawn only for a confident choice. The entry left these for the owner:
    should ask for.
 
 Nothing was built.
+
+**The owner's answers (2026-12-03): 1c, built** (the whole ḥadīth's Arabic is
+read from the imported collection when the toggle opens, never stored, and
+silently left out when the collection is not imported); **2 keep; 3 leave;
+4 leave.**
 
 ## sunnah.com dump import, 2026-12-03 — the owner said to merge when green; the questions below still stand
 

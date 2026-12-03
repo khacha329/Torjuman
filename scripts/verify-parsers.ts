@@ -8550,6 +8550,51 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('  and one whose reference is words, not collection:number, the same', [unread.ok, unread.ok && unread.reference], [true, 'Ṣaḥīḥ al-Bukhārī']);
   const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
   check('  words the search does not find are still left plain, with a reason', [unrelated.ok, !unrelated.ok && unrelated.reason !== ''], [false, true]);
+
+  // FOUND_ISSUES 128, the owner's answer 1c of 2026-12-03: the whole
+  // ḥadīth's Arabic behind "Show the full ḥadīth", read from the imported
+  // collection, only for the entry whose English is the one the part keeps.
+  const { wholeHadithArabic } = await import('../src/retrieval/wholeHadithArabic');
+  const { composeEnglish } = await import('../src/retrieval/hadithJson');
+  const keptEnglish = composeEnglish({ narrator: 'An invented narrator', text: 'An invented English.' });
+  check('128: a part\'s whole ḥadīth: the imported entry\'s Arabic, found by the part\'s words and its English',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), VOWEL_SOURCE);
+  check('  none where no entry found has exactly the English the part keeps (another copy\'s, say)',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: 'Another English.', source: 'hadith-json' } }), null);
+  check('  none for a whole ḥadīth whose English is a sunnah.com record\'s',
+    await wholeHadithArabic(textStorage, { arabic: VOWEL_MATN.split(' ').slice(0, 8).join(' '), wholeHadith: { english: keptEnglish, source: 'sunnah.com' } }), null);
+  // A short quotation (three to five words), which the text search refuses
+  // (review of the 128 build): by its reference where it names the entry,
+  // else by the collection its note names, read whole as the short-quotation
+  // search reads it. An in-memory Muslim of three invented entries numbered
+  // 1-3, as an import numbers them; the second is the one quoted.
+  const fourWords = VOWEL_MATN.split(' ').slice(0, 4).join(' ');
+  check('  a part of four words: by its reference («bukhari:400»)',
+    await wholeHadithArabic(textStorage, { arabic: fourWords, reference: 'bukhari:400', wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), VOWEL_SOURCE);
+  const SHORT_SOURCE = 'حدثنا فلان قال: «كلام مصنوع للفحص طويل جدا لا يعرفه أحد من الناس في هذا الزمان»';
+  const muslimAt = (number: number, arabic: string, text: string) => ({
+    key: `muslim:${number}`,
+    value: { t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: 'An invented narrator', text, arabic },
+  });
+  await commitHadithJsonImport(textStorage, {
+    collection: hadithJsonCollection('muslim')!, name: 'muslim', details: [], sample: '', fileName: 'muslim.json', byteSize: 0,
+    entries: [
+      muslimAt(1, 'حدثنا فلان قال: «قول آخر مصنوع لا صلة له بما بعده أبدا»', 'An invented English, first.'),
+      muslimAt(2, SHORT_SOURCE, 'An invented English, second.'),
+      muslimAt(3, 'حدثنا فلان قال: «قول ثالث مصنوع لا صلة له بما قبله أبدا»', 'An invented English, third.'),
+    ],
+  } as never);
+  const shortEnglish = composeEnglish({ narrator: 'An invented narrator', text: 'An invented English, second.' });
+  const shortWords = 'كلام مصنوع للفحص طويل';
+  check('  and with a reference in words, by the collection its note names, read whole',
+    await wholeHadithArabic(textStorage, { arabic: shortWords, reference: 'Ṣaḥīḥ Muslim 7', partOf: 'a ḥadīth of Ṣaḥīḥ Muslim', wholeHadith: { english: shortEnglish, source: 'hadith-json' } }), SHORT_SOURCE);
+  check('  none when the note names a collection that is not imported',
+    await wholeHadithArabic(textStorage, { arabic: shortWords, reference: 'Sunan Abī Dāwūd 7', partOf: 'a ḥadīth of Sunan Abī Dāwūd', wholeHadith: { english: shortEnglish, source: 'hadith-json' } }), null);
+  check('  nor for another English, though the words are there',
+    await wholeHadithArabic(textStorage, { arabic: shortWords, reference: 'Ṣaḥīḥ Muslim 7', partOf: 'a ḥadīth of Ṣaḥīḥ Muslim', wholeHadith: { english: 'Another English.', source: 'hadith-json' } }), null);
+  const nothingImported = { async listQulResources() { return []; } } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+  check('  and none, silently, where no collection is imported',
+    await wholeHadithArabic(nothingImported, { arabic: VOWEL_MATN, wholeHadith: { english: keptEnglish, source: 'hadith-json' } }), null);
 }
 
 const vowelRealFetch = globalThis.fetch;

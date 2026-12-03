@@ -25,6 +25,7 @@ import { HADITH_CHOICES_PROMPT, HADITH_PICKED_SENTENCE, hadithPickedLabel } from
 import { excerptText, hadithExcerptChosenBy, hadithExcerptLabel, shownExcerpt } from '../../retrieval/excerptUnits';
 import { shownVowels, vowellingLabel } from '../../translation/cardVowelling';
 import type { CardVowelsControl } from './useCardVowels';
+import { useWholeHadithArabic } from './useWholeHadithArabic';
 
 /** A card with no vowelled layer shown, and no reasons to give. */
 const NO_VOWELS: ReadonlyMap<number, SegmentVowelling> = new Map();
@@ -866,22 +867,32 @@ function MarkedEnglish({
  * only for a confident choice; otherwise the part offers the candidates
  * (`HadithChoices`, below). The English is the imported
  * collection's (or, from an on-device card, a cached sunnah.com record's)
- * and is attributed as a whole ḥadīth's is in the segment's heading. Only
- * the English: the Arabic above stays the book's own words, and the whole
- * Arabic is what a tap on the ḥadīth in the page shows.
+ * and is attributed as a whole ḥadīth's is in the segment's heading. The
+ * Arabic above it stays the book's own words. Since the owner's answer 1c of
+ * 2026-12-03 (DECISIONS, "Fix batch 3", 128) the whole ḥadīth's Arabic stands
+ * under the sentence, above its English, read from the imported collection
+ * when the toggle opens and never stored (`useWholeHadithArabic`); where the
+ * collection is not imported, or no entry of it has exactly this English, it
+ * is left out and the toggle reads as it did.
  */
 function WholeHadith({
   hadith,
   whole,
+  part,
   open,
   onToggle,
 }: {
   /** The ḥadīth's name, as the part note has it (`TranslatedSegment.partOf`). */
   hadith: string;
   whole: NonNullable<TranslatedSegment['wholeHadith']>;
+  /** The part itself, which the whole ḥadīth is found again from. */
+  part: Pick<TranslatedSegment, 'arabic' | 'reference'>;
   open: boolean;
   onToggle: () => void;
 }) {
+  const arabic = useWholeHadithArabic(
+    open ? { arabic: part.arabic, reference: part.reference, partOf: hadith, wholeHadith: whole } : null,
+  );
   return (
     <WholeBehindToggle
       marker={{ 'data-whole-hadith': open ? 'open' : 'closed' }}
@@ -890,6 +901,7 @@ function WholeHadith({
       heading={wholeHadithLabel(hadith)}
       attribution={whole.source === 'hadith-json' ? importedAttribution(whole.fromDump) : whole.source}
       sentence={WHOLE_HADITH_FOUND_IN}
+      arabic={arabic ?? undefined}
       english={whole.english}
       open={open}
       onToggle={onToggle}
@@ -935,7 +947,8 @@ function WholeVerse({
 
 /**
  * The button and what it opens, for a whole ḥadīth (128) or a whole verse
- * (132). With no `arabic` the markup is 128's as it was.
+ * (132). With no `arabic` the markup is 128's as it was (a whole ḥadīth whose
+ * Arabic is not on this device, or not yet read).
  */
 function WholeBehindToggle({
   marker,
@@ -1343,7 +1356,7 @@ export function SegmentView({
       )}
 
       {whole && segment.partOf !== undefined && (
-        <WholeHadith hadith={segment.partOf} whole={whole} open={wholeOpen} onToggle={onToggleWhole} />
+        <WholeHadith hadith={segment.partOf} whole={whole} part={segment} open={wholeOpen} onToggle={onToggleWhole} />
       )}
       {wholeVerse && segment.partOf !== undefined && (
         <WholeVerse reference={segment.partOf} whole={wholeVerse} open={wholeOpen} onToggle={onToggleWhole} />

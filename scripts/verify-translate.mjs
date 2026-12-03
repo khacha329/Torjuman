@@ -2097,7 +2097,7 @@ function sharhGroup(provider) {
     // naming the ḥadīth with no number, the found-in sentence, the dataset's
     // attribution and that English; closed again it is gone; and the taps
     // store nothing and send nothing.
-    await scenario(`sharh-${provider}-whole-hadith`, 'the part-by-text card\'s "Show the full ḥadīth": closed by default (the nine words, the part note, the button, none of the entry\'s English); tapped: "The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, "sunnah.com (via hadith-json)" and the second invented entry\'s English, the button now "Hide the full ḥadīth"; tapped again: as before. No request, and the stored cards are the same rows before and after', async (p) => {
+    await scenario(`sharh-${provider}-whole-hadith`, 'the part-by-text card\'s "Show the full ḥadīth": closed by default (the nine words, the part note, the button, none of the entry\'s English); tapped: "The whole of a ḥadīth of Ṣaḥīḥ al-Bukhārī" (no number), the sentence that it is the ḥadīth the words were found in and not a translation of them, "sunnah.com (via hadith-json)", the second invented entry\'s Arabic (read from the imported collection when opened, never stored) and its English, the button now "Hide the full ḥadīth"; tapped again: as before. No request, and the stored cards are the same rows before and after', async (p) => {
       const where = `sharh-${provider}-whole-hadith`;
       const before = await cardsOf(page);
       const made = before.find((row) => row.segments?.some((s) => s.type === 'hadith' && s.arabic === SYNTHETIC_PART && s.partOf));
@@ -2115,6 +2115,7 @@ function sharhGroup(provider) {
         for (const hidden of [WHOLE_HADITH_ENGLISH, WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE]) {
           if (text.includes(hidden)) harnessFail(where, `${when}, the card shows «${hidden}»`);
         }
+        if ((await shown.locator('[data-whole-hadith] p[lang="ar"]').count()) !== 0) harnessFail(where, `${when}, the whole ḥadīth's Arabic is on the card`);
         if (!text.includes(PART_OF_BUKHARI)) harnessFail(where, `${when}, the part note is not on the card`);
         if (text.includes('Translation unavailable')) harnessFail(where, `${when}, the card says "Translation unavailable"`);
         if ((await show.getAttribute('aria-expanded')) !== 'false') harnessFail(where, `${when}, the button does not say it is closed`);
@@ -2127,8 +2128,13 @@ function sharhGroup(provider) {
 
       await show.click();
       await within(10_000, 'the whole ḥadīth', hide.waitFor());
+      // The owner's answer 1c of 2026-12-03 (DECISIONS, "Fix batch 3", 128):
+      // the whole ḥadīth's Arabic, read from the imported collection when the
+      // toggle opens (the second invented entry is `SYNTHETIC_MATN`), never
+      // stored. Waited for, since it is read after the tap.
+      await within(10_000, 'the whole ḥadīth\'s Arabic', shown.locator('[data-whole-hadith] p[lang="ar"]').getByText(SYNTHETIC_MATN, { exact: true }).waitFor());
       const open = await shown.innerText();
-      for (const expected of [WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE, HADITH_JSON_CHIP, WHOLE_HADITH_ENGLISH, PART_OF_BUKHARI]) {
+      for (const expected of [WHOLE_HADITH_HEADING, WHOLE_HADITH_SENTENCE, HADITH_JSON_CHIP, SYNTHETIC_MATN, WHOLE_HADITH_ENGLISH, PART_OF_BUKHARI]) {
         if (!open.includes(expected)) harnessFail(where, `opened, the card does not show «${expected}»`);
       }
       // The dataset's position (2) is not a citable number: the heading is
@@ -2148,6 +2154,7 @@ function sharhGroup(provider) {
         const again = target.getByRole('button', { name: 'Show the full ḥadīth', exact: true });
         if (await again.count()) await again.click();
         await target.getByText(WHOLE_HADITH_ENGLISH).waitFor();
+        await target.locator('[data-whole-hadith] p[lang="ar"]').waitFor();
         return target.locator('[data-whole-hadith]');
       };
       await photograph(page, made.id, `whole-hadith-closed-${provider}`);
