@@ -153,6 +153,15 @@
   --color-skip: #d9a441;
   /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
   --color-skip-ink: #7a5a12;
+  /* The four madhhab colours, reserved before the feature that uses them
+     (docs/STATUS.md, Ideas; the owner's Q3): markers and tints, never text.
+     Mālikī is an olive-yellow because the skip mark is already amber; check
+     C keeps all four apart from each other, the skip and read marks, the
+     verse and the names, in both themes. */
+  --color-madhhab-maliki: #9c8a00;
+  --color-madhhab-hanafi: #2e7d32;
+  --color-madhhab-hanbali: #b3261e;
+  --color-madhhab-shafii: #1f5fbf;
 }
 
 /* The reading surface's tints, mixed from the tokens above (D2). Named here,
@@ -160,12 +169,91 @@
    a 9% tint on a dark page reads weaker than on parchment. Declared on
    :root, where data-theme sits, so each mixes the theme's own colour. */
 :root {
+  /* Native controls (select, checkbox, scrollbars) drawn light; dark below. */
+  color-scheme: light;
   --tint-verse: color-mix(in srgb, var(--color-verse) 9%, transparent);
   --tint-verse-hover: color-mix(in srgb, var(--color-verse) 16%, transparent);
   --tint-hadith: color-mix(in srgb, var(--color-accent) 8%, transparent);
   --tint-hadith-hover: color-mix(in srgb, var(--color-accent) 15%, transparent);
   --tint-skip: color-mix(in srgb, var(--color-skip) 22%, transparent);
   --selection: color-mix(in srgb, var(--color-accent) 24%, transparent);
+}
+
+/* The dark theme (docs/plans/dark-mode.md, D1 and D8; the owner's Q1: a warm
+   dark grey, not black). Set by app/theme.ts and the pre-paint script in
+   index.html as <html data-theme="dark">; every token above gets its dark
+   value here, and nothing else changes, so no component knows which theme
+   is showing. The page is a warm dark grey rather than black: the tablet is
+   not known to be OLED, and the glare of white on black smears thin strokes
+   on a dimmed screen at night; body text sits at 13.35:1, inside the 12–15:1
+   that keeps the harakāt crisp. Text colours keep their hues, lightened to
+   read at 7–9:1. Tints are a little stronger than in light, because a 9%
+   tint reads weaker on a dark page; the selection turns a cool slate, since
+   the accent's brown sat too close to the skip highlight. Every pair is
+   measured by check C (npm run verify:contrast); the values are a starting
+   point for the tablet, not a ruling. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-parchment: #1c1a17;
+  --color-ink: #e8e1d4;
+  --color-muted: #a8a093;
+  --color-rule: #3d3831;
+  --color-accent: #d4ae72;
+  --color-verse: #7fc6b5;
+  --color-name: #bcabe8;
+  --color-matn: #27231e;
+  --color-surface: #25221e;
+  --color-on-solid: #1c1a17;
+  --color-scrim: #000;
+  --color-notice: #2f2815;
+  --color-notice-strong: #3b3219;
+  --color-notice-edge: #5c4b22;
+  --color-notice-edge-strong: #6e5a28;
+  --color-notice-ink: #f2d99a;
+  --color-notice-ink-mid: #ebcb7e;
+  --color-notice-ink-soft: #e0ba66;
+  --color-find: #8f7124;
+  --color-flash: #4b3e18;
+  --color-danger: #36211e;
+  --color-danger-strong: #472720;
+  --color-danger-edge: #6a3a32;
+  --color-danger-text: #f29d8f;
+  --color-danger-ink-mid: #f5b0a4;
+  --color-danger-ink: #f8c5bb;
+  --color-failed: #352022;
+  --color-failed-edge: #6a3a3e;
+  --color-failed-ink: #f6bec7;
+  --color-ok: #182c24;
+  --color-ok-strong: #1e3b2f;
+  --color-ok-edge: #2d5a47;
+  --color-ok-edge-strong: #3c7059;
+  --color-ok-text: #74d2a8;
+  --color-ok-ink-mid: #92ddba;
+  --color-ok-ink: #b1e7cd;
+  --color-neutral: #24262b;
+  --color-neutral-mid: #2b2e34;
+  --color-neutral-strong: #34373e;
+  --color-neutral-edge: #3a3d44;
+  --color-neutral-edge-mid: #4a4e56;
+  --color-neutral-edge-strong: #5d626b;
+  --color-neutral-ink: #b5bbc5;
+  --color-neutral-ink-strong: #ccd1d9;
+  --color-skip: #d9a441;
+  --color-skip-ink: #e9c77f;
+  --color-madhhab-maliki: #e8d44d;
+  --color-madhhab-hanafi: #7ccf84;
+  --color-madhhab-hanbali: #f08079;
+  --color-madhhab-shafii: #86aef0;
+  /* The tints again, with the dark strengths: declared here too (not only
+     inherited from the :root block through var()) so that a browser without
+     color-mix(), which gets the build's static light fallback for each,
+     still gets these. */
+  --tint-verse: color-mix(in srgb, var(--color-verse) 12%, transparent);
+  --tint-verse-hover: color-mix(in srgb, var(--color-verse) 19%, transparent);
+  --tint-hadith: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --tint-hadith-hover: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --tint-skip: color-mix(in srgb, var(--color-skip) 22%, transparent);
+  --selection: color-mix(in srgb, #7f9cc0 30%, transparent);
 }
 
 html,

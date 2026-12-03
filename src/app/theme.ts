@@ -47,9 +47,26 @@ export function resolveTheme(
   return systemDark ? 'dark' : 'light';
 }
 
-/** Puts the resolved theme on `<html>`, where index.css looks for it. */
-export function applyTheme(resolved: ResolvedTheme): void {
-  document.documentElement.setAttribute('data-theme', resolved);
+/**
+ * Puts the resolved theme on `<html>`, where index.css looks for it, and
+ * gives the status bar its colour, the page's (D5). With System each
+ * theme-color meta has its own colour and its media query picks one; an
+ * explicit choice, which a media query cannot express, writes the chosen
+ * theme's page colour into both. No colour is written here: the chosen one
+ * is read back from index.css once the attribute is set, and each meta's
+ * own is the one index.html gave it, which the pre-paint script keeps in
+ * `data-own` before it overwrites anything (check C holds index.html's to
+ * index.css's).
+ */
+export function applyTheme(resolved: ResolvedTheme, choice: ThemeChoice): void {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', resolved);
+  const page = getComputedStyle(root).getPropertyValue('--color-parchment').trim();
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.dataset.own ??= meta.content;
+    const colour = choice === 'system' ? meta.dataset.own : page;
+    if (colour && meta.content !== colour) meta.content = colour;
+  }
 }
 
 function subscribeSystem(onChange: () => void): () => void {
@@ -66,7 +83,7 @@ function systemIsDark(): boolean {
 }
 
 /** Whether the device asks for a dark page right now, kept current. */
-function useSystemDark(): boolean {
+export function useSystemDark(): boolean {
   return useSyncExternalStore(subscribeSystem, systemIsDark);
 }
 
@@ -100,7 +117,8 @@ export function ThemeSync(): null {
   // effects; colour moves nothing they measure, so the order is for the
   // painted frame only.
   useLayoutEffect(() => {
-    applyTheme(resolveTheme(choice, systemDark, onShareRoute));
+    // In a share the choice is ignored for the metas as for the palette.
+    applyTheme(resolveTheme(choice, systemDark, onShareRoute), onShareRoute ? 'system' : choice);
   }, [choice, systemDark, onShareRoute]);
 
   useEffect(() => {

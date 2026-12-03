@@ -1272,6 +1272,32 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
 
+  // Dark mode (docs/plans/dark-mode.md, the owner's Q12): switching the theme
+  // changes colours only, so nothing may move. With Theme: System the app
+  // follows the device, so the switch here is the device's, emulated while
+  // the book is open mid-way: the top block and scrollY must be exactly as
+  // they were, through Light → Dark → Light. A margin, padding or border
+  // width that differed between the themes would move every block below it.
+  await scenario(browser, base, profile, 'switching the theme moves nothing', async (page) => {
+    await jumpToPrinted(page, pageOf(700));
+    await settle(page, 900);
+    const where = () =>
+      page.evaluate(() => ({ y: Math.round(window.scrollY), theme: document.documentElement.getAttribute('data-theme') }));
+    const before = { ...(await where()), top: await topBlock(page) };
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await settle(page, 600);
+    const dark = { ...(await where()), top: await topBlock(page) };
+    await page.emulateMedia({ colorScheme: 'light' });
+    await settle(page, 600);
+    const after = { ...(await where()), top: await topBlock(page) };
+    check(
+      'switching the theme Light → Dark → Light moves nothing',
+      before.theme === 'light' && dark.theme === 'dark' && after.theme === 'light' &&
+        dark.top === before.top && after.top === before.top && dark.y === before.y && after.y === before.y,
+      `themes ${before.theme}/${dark.theme}/${after.theme}, top ${before.top}/${dark.top}/${after.top}, scrollY ${before.y}/${dark.y}/${after.y}`,
+    );
+  });
+
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
     await page.waitForTimeout(1300); // saved 900ms after scrolling stops

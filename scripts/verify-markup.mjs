@@ -238,7 +238,9 @@
 // lives only in CSS and in `<html data-theme>`, which no capture holds
 // (body.innerHTML or an element's outerHTML), so a dark capture's .html must
 // be byte-identical to its light twin's: the run asserts it, file by file,
-// and a difference fails the run before the manifest is read. The .png files
+// and a difference fails the run before the manifest is read. One text is
+// let through: Settings → Display's Theme hint, which says "Right now: dark."
+// in dark by design (asLightTwin). The .png files
 // are what differ once index.css has dark values; until then they equal the
 // light ones too (step 1b measured it: each dark .png's hash against its
 // twin's, 171 of 171 equal. `--compare` on the two directories cannot say
@@ -1931,6 +1933,15 @@ const builds = [
  * run, so this runs straight after the plain build, and compares the dark
  * profile's files with the twin's plain-build files recorded then.
  */
+/**
+ * The one text that names the theme on purpose: Settings → Display's hint
+ * under Theme: System says which theme the device is in (the owner's Q11,
+ * "Right now: dark."). Read back as its light twin's words before the two
+ * are compared; anything else that differs still fails.
+ */
+const asLightTwin = (html) =>
+  html.split("Follows this device's setting. Right now: dark.").join("Follows this device's setting. Right now: light.");
+
 function darkAgainstLight(plainFiles) {
   const problems = [];
   for (const dark of DARK_PROFILES) {
@@ -1946,7 +1957,7 @@ function darkAgainstLight(plainFiles) {
       }
       const a = join(OUT, dark.twin, file);
       const b = join(OUT, dark.name, file);
-      if (readFileSync(a, 'utf8') !== readFileSync(b, 'utf8')) {
+      if (readFileSync(a, 'utf8') !== asLightTwin(readFileSync(b, 'utf8'))) {
         problems.push(`  ${dark.name}/${file}: differs from ${dark.twin}\n${firstDifference(a, b)}`);
       }
     }

@@ -344,6 +344,9 @@ const ALLOWED = {
   'light 46': { ratio: 2.63, issue: 196 },
   'light 47': { ratio: 3.62, issue: 197 },
   'light 48': { ratio: 2.75, issue: 198 },
+  // The same two in the dark palette, until step 4b gives them full colour.
+  'dark 46': { ratio: 3.96, issue: 196 },
+  'dark 48': { ratio: 3.89, issue: 198 },
 };
 
 // The madhhab colours are reserved (the owner's Q3) before the feature that
