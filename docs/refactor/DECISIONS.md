@@ -1491,7 +1491,7 @@ under each question.
 
   **Answer (2026-12-03): 1, as now.** The fallback chain is unchanged.
 
-## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the questions below still stand
+## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the owner's answers of 2026-12-03 under each question
 
 ### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
 
@@ -1556,6 +1556,11 @@ binds to the re-imported book (`importWork`).
 Nothing was built. Check V's line «the pages turath has and the import left
 empty: 2442–2444» stays as it is and still describes the import.
 
+**The owner's answer (2026-12-03): option 1.** He reports the empty pages to
+Shamela himself. The app gets a small "Fetch this page again" action on a page
+with no blocks: one request per tap, shamela.ws only, no turath fill. A plan
+first, nothing built: `docs/plans/fetch-page-again.md`.
+
 ### 145. How near must the book's word be to join two verse runs?
 
 Detection now joins two verse runs one book word apart when they are
@@ -1577,6 +1582,9 @@ the tint and names the āyah from both sides.
 kept). Say if a short word of the book's own should rather split the
 quotation.
 
+**The owner's answer (2026-12-03): accepted as decided** (at most two letters
+apart, counted after the fold; no further bound).
+
 ### 140. Which run decides the eleven-letter floor?
 
 Since 140, tied runs are compared by the letters in whole words on both
@@ -1588,6 +1596,9 @@ choice, the floor on the whole-word length, would drop phrases such as «يا
 أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
 ties, named after the first āyah. **Decided here: the floor as before.**
 Say if the stricter floor is wanted.
+
+**The owner's answer (2026-12-03): as before** (the longest raw run among the
+tied ones).
 
 ### 140. Short words at a verse run's edge: the comparison's two worse cases
 
@@ -1619,6 +1630,9 @@ as short (fold of one letter): keeps 18:46 exact, and lets «وما», «فإن�
 **Recommendation: (a) now, (b) measured as its own change** together with
 130's floor question. **The owner accepted (a) and the merge (2026-12-02,
 "Yes, merge").** (b) is still open.
+
+**The owner's answer (2026-12-03): (b) is left open**, to be measured later
+together with 130's floor question (DECISIONS, "Questions from fix batch 2").
 
 ### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
 
@@ -1661,6 +1675,12 @@ the dataset prints should show the whole English is the question the
 owner has to answer, and A makes that answer the same everywhere. Nothing
 was built in fix batch 3.
 
+**The owner's answer (2026-12-03): option A, measured first.** Measured on his
+Riyāḍ sharḥ the way 115 was, with 20 of the blocks it would turn from whole to
+part shown to him (the block's Arabic, the dataset's ḥadīth, the share),
+chosen to cover the range, in `local-data/results/116-sample.md`; he decides
+from those. No change to the routes is merged before he answers.
+
 ### 128. The whole ḥadīth behind "Show the full ḥadīth": what is still open
 
 The toggle was built on 2026-11-28 (FOUND_ISSUES 128) and, since 125, is
@@ -1695,3 +1715,8 @@ drawn only for a confident choice. The entry left these for the owner:
    should ask for.
 
 Nothing was built.
+
+**The owner's answers (2026-12-03): 1c, built** (the whole ḥadīth's Arabic is
+read from the imported collection when the toggle opens, never stored, and
+silently left out when the collection is not imported); **2 keep; 3 leave;
+4 leave.**
