@@ -56,7 +56,9 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const CSS = readFileSync(join(ROOT, 'src/index.css'), 'utf8');
+// Comments out first: one that says ":root {" or holds a brace would
+// otherwise be read as a block or end one.
+const CSS = readFileSync(join(ROOT, 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const failures = [];
 
 // ------------------------------------------------------------------ tokens
@@ -67,7 +69,7 @@ function block(selector) {
   if (at === -1) return new Map();
   const open = CSS.indexOf('{', at);
   const close = CSS.indexOf('}', open);
-  const body = CSS.slice(open + 1, close).replace(/\/\*[\s\S]*?\*\//g, '');
+  const body = CSS.slice(open + 1, close);
   const out = new Map();
   for (const declaration of body.split(';')) {
     const match = /^\s*(--[\w-]+)\s*:\s*([\s\S]+?)\s*$/.exec(declaration);
@@ -79,6 +81,11 @@ function block(selector) {
 const LIGHT = new Map([...block(/@theme\s*\{/), ...block(/:root\s*\{/)]);
 const DARK_OVERRIDES = block(/:root\[data-theme=['"]dark['"]\]\s*\{/);
 const THEMES = { light: LIGHT, ...(DARK_OVERRIDES.size > 0 ? { dark: new Map([...LIGHT, ...DARK_OVERRIDES]) } : {}) };
+// A dark block written some other way (unquoted, on `html`) would leave C
+// measuring light alone and passing; say so instead.
+if (!THEMES.dark && /data-theme\s*=\s*['"]?dark/.test(CSS)) {
+  failures.push("index.css mentions data-theme dark, but no :root[data-theme='dark'] { … } block was read");
+}
 
 // ------------------------------------------------------------------ colour
 
@@ -259,7 +266,10 @@ const TEXT = 4.5;
 const MARK = 3;
 
 // [id, what and where, foreground stack, background stack, floor or null
-// (reported, not gated)]. A stack lists colours top first and ends on an
+// (reported, not gated)]. The numbers are the plan's D8 rows; its rows 24,
+// 30, 36 and 37 are the same colours as 1, 20, 20 and 21 and are not
+// repeated, and 18p, 45a and 54–56 were added when the code was read pair by
+// pair (the review of step 3). A stack lists colours top first and ends on an
 // opaque one; `--tint-…` and `--selection` are index.css's named tints.
 const PAIRS = [
   ['1', 'Arabic body: ink on the page', ['ink'], ['parchment'], TEXT],
@@ -303,7 +313,13 @@ const PAIRS = [
   ['42', 'Success line: ok-text on surface', ['ok-text'], ['surface'], TEXT],
   ['43', 'Stale note: notice-ink-mid on surface', ['notice-ink-mid'], ['surface'], TEXT],
   ['44', 'URL mismatch: notice-ink-soft on surface', ['notice-ink-soft'], ['surface'], TEXT],
-  ['45', 'Note card "Skip" badge: skip-ink on skip/25', ['skip-ink'], ['skip/25', 'surface'], TEXT],
+  // The note card has no surface: its skip tone is skip/[0.06] over the
+  // card column's page colour, and an active card has no fill at all.
+  ['45', 'Note card "Skip" badge: skip-ink on skip/25 (skip tone)', ['skip-ink'], ['skip/25', 'skip/6', 'parchment'], TEXT],
+  ['45a', 'Note card "Skip" badge on an active card', ['skip-ink'], ['skip/25', 'parchment'], TEXT],
+  ['54', 'Import and onboarding errors: danger-ink-mid on danger', ['danger-ink-mid'], ['danger'], TEXT],
+  ['55', 'Library and share errors: danger-text on danger', ['danger-text'], ['danger'], TEXT],
+  ['56', 'Card panel success note: ok-ink-mid on ok', ['ok-ink-mid'], ['ok'], TEXT],
   ['46', 'ص page number: muted/70 on the page (BlockRow.tsx)', ['muted/70', 'parchment'], ['parchment'], TEXT],
   ['47', 'Verse reference: verse/70 on the page (annotations.ts)', ['verse/70', 'parchment'], ['parchment'], TEXT],
   ['48', 'Card-marker count: accent/70 on accent/15 (BlockRow.tsx)', ['accent/70', 'accent/15', 'parchment'], ['accent/15', 'parchment'], TEXT],
@@ -343,11 +359,18 @@ for (const [id, label, fg, bg, floor] of PAIRS) {
     const top = stack(fg, THEMES[theme]);
     const bottom = stack(bg, THEMES[theme]);
     if (top === null || bottom === null) {
-      if (!RESERVED.has(id)) failures.push(`${theme} ${id}: a token is not defined (${[...fg, ...bg].join(', ')})`);
+      // Reserved rows may be undefined only until the dark palette exists,
+      // which is when step 4 defines them: a missing one then is a mistake.
+      if (!RESERVED.has(id) || THEMES.dark) failures.push(`${theme} ${id}: a token is not defined (${[...fg, ...bg].join(', ')})`);
       cells.push('—'.padStart(7));
       continue;
     }
     const ratio = contrast(top, bottom);
+    if (!Number.isFinite(ratio)) {
+      failures.push(`${theme} ${id}: the ratio is not a number (a colour value C cannot read)`);
+      cells.push('NaN'.padStart(7));
+      continue;
+    }
     let mark = ' ';
     if (floor !== null && ratio < floor) {
       const allowed = ALLOWED[`${theme} ${id}`];
@@ -426,7 +449,9 @@ for (const group of GROUPS) {
         const [a, ca] = members[i];
         const [b, cb] = members[j];
         const exempt = (group.exempt ?? []).some(([x, y]) => (x === a && y === b) || (x === b && y === a));
-        distances.push({ a, b, d: deltaE00(ca, cb), exempt });
+        const d = deltaE00(ca, cb);
+        if (!Number.isFinite(d)) failures.push(`${theme}, ${group.name}: ${a} / ${b} ΔE00 is not a number`);
+        distances.push({ a, b, d, exempt });
       }
     }
     distances.sort((x, y) => x.d - y.d);
@@ -445,14 +470,25 @@ console.log('');
 
 // ------------------------------------------------------------------ sources
 
-const PALETTE =
-  /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|via|to|outline|decoration|divide|placeholder|accent|caret|shadow)-(?:(?:white|black)(?![\w-])|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}(?![\w-]))/g;
-const ARBITRARY = /-\[(?:#|rgba?\(|hsla?\(|oklch\(|color-mix\()[^\]]*\]/g;
-const LITERAL = /(['"`])#[0-9a-fA-F]{3,8}\1|(?<![\w-])(?:rgba?|hsla?|oklch)\(/g;
+// Every hue in Tailwind 4.3.3's theme.css, the four newer ones included.
+const HUES =
+  'slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
+const PALETTE = new RegExp(
+  `(?<![\\w-])(?:[\\w-]+:)*(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|via|to|outline|decoration|divide|placeholder|accent|caret|shadow|drop-shadow|inset-shadow|inset-ring)-(?:(?:white|black)(?![\\w-])|(?:${HUES})-\\d{2,3}(?![\\w-]))`,
+  'g',
+);
+// An arbitrary value holding a colour anywhere inside its brackets
+// (`bg-[#fff]`, `bg-[color:#fff]`, `shadow-[0_2px_4px_rgba(…)]`).
+const ARBITRARY = /[\w:&>[\]-]*?-\[[^\]\s'"`]*\]/g;
+const COLOUR_INSIDE = /#[0-9a-fA-F]{3,8}(?![\w])|(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color|color-mix)\(/;
+// Outside brackets: a quoted hex string, or a colour function.
+const LITERAL = /(['"`])#[0-9a-fA-F]{3,8}\1|(?<![\w-])(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/g;
 const SVG_PAINT = /\b(?:fill|stroke)=["'](?!none["']|currentColor["'])[^"']*["']/g;
 // D3: shadows stay black in both themes; these two are the only colour
-// values a component may write.
+// values a component may write. Each must be found, so a rename that drops
+// one is seen too.
 const ALLOWED_LITERALS = ['shadow-[0_1px_0_rgba(0,0,0,0.02)]', 'shadow-[2px_0_12px_rgba(0,0,0,0.10)]'];
+const allowedSeen = new Set();
 
 function sources(dir) {
   const out = [];
@@ -466,20 +502,34 @@ function sources(dir) {
 
 let literals = 0;
 for (const path of sources(join(ROOT, 'src'))) {
-  const lines = readFileSync(path, 'utf8').split('\n');
-  lines.forEach((raw, index) => {
-    // Comments may name a colour (they say what a token replaced).
-    const line = raw.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '');
-    if (/^\s*\*/.test(raw)) return;
-    let scrubbed = line;
-    for (const allowed of ALLOWED_LITERALS) scrubbed = scrubbed.split(allowed).join('');
-    for (const pattern of [PALETTE, ARBITRARY, LITERAL, SVG_PAINT]) {
-      for (const match of scrubbed.matchAll(pattern)) {
-        literals++;
-        failures.push(`${relative(ROOT, path).split('\\').join('/')}:${index + 1}: a colour outside the tokens: ${match[0]}`);
-      }
+  // Comments may name a colour (they say what a token replaced). Block
+  // comments go first, newlines kept so line numbers stay true; a line
+  // comment only where `//` starts a comment, not inside 'https://…'.
+  const text = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  text.split('\n').forEach((raw, index) => {
+    const line = raw.replace(/(^|[\s;{}()])\/\/.*$/, '$1');
+    const where = `${relative(ROOT, path).split('\\').join('/')}:${index + 1}`;
+    const found = [];
+    // Arbitrary values first, then taken out, so a colour inside brackets
+    // is reported once and the allowed shadows are matched whole.
+    const rest = line.replace(ARBITRARY, (token) => {
+      if (!COLOUR_INSIDE.test(token)) return token;
+      const utility = token.replace(/^(?:[\w&>[\]-]+:)*/, '');
+      if (ALLOWED_LITERALS.includes(utility)) allowedSeen.add(utility);
+      else found.push(token);
+      return ' ';
+    });
+    for (const pattern of [PALETTE, LITERAL, SVG_PAINT]) {
+      for (const match of rest.matchAll(pattern)) found.push(match[0]);
+    }
+    for (const colour of found) {
+      literals++;
+      failures.push(`${where}: a colour outside the tokens: ${colour}`);
     }
   });
+}
+for (const allowed of ALLOWED_LITERALS) {
+  if (!allowedSeen.has(allowed)) failures.push(`the allowed shadow ${allowed} is no longer in src/: take it off ALLOWED_LITERALS`);
 }
 console.log(`Sources: ${literals === 0 ? 'no colour written outside src/index.css' : `${literals} colour(s) outside src/index.css`} (shadows allowed: ${ALLOWED_LITERALS.length})`);
 
@@ -491,6 +541,9 @@ const key = /export const THEME_KEY = '([^']+)'/.exec(themeSource)?.[1];
 if (!key) failures.push('src/app/theme.ts: THEME_KEY not found');
 else if (!html.includes(`localStorage.getItem('${key}')`)) failures.push(`index.html: the pre-paint script does not read '${key}' (THEME_KEY)`);
 const metas = [...html.matchAll(/<meta name="theme-color" media="\(prefers-color-scheme: (light|dark)\)" content="([^"]+)"/g)];
+// Once there is a dark palette the status bar needs one meta per theme
+// (D5), written in this attribute order.
+if (THEMES.dark && metas.length !== 2) failures.push(`index.html: ${metas.length} theme-color metas read, 2 expected (light and dark, name/media/content in that order)`);
 const pageHex = (theme) => {
   const colour = parse('var(--color-parchment)', THEMES[theme]);
   return '#' + [colour.r, colour.g, colour.b].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');

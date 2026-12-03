@@ -608,6 +608,14 @@ rename, the record the reviewer and `--rename` both read.
 - The five light shortfalls (rows 3 at the edge but passing; 15, 46, 47, 48
   failing) become FOUND_ISSUES entries at the next free numbers, each with
   its ratio, and C's `ALLOWED` names them.
+- **As built** (d5755c3 and its review notes): four entries, 195–198, for
+  the failing rows 15, 46, 47 and 48; row 3 (4.501, passing) is recorded in
+  196 beside the ص number, which uses the same colour. Pair 45 is measured
+  on its real background, skip/25 over skip/[0.06] over the page (the note
+  card has no surface): 4.90 in light, not D8's 5.27 (5.06 on an active
+  card, 45a). C also measures 18p (a search hit in the page) and the error
+  and success notes D8 left out (54–56). The tints group's page/ḥadīth
+  distance is 3.0 by C's unrounded arithmetic, at its floor (D8: 3.1).
 - Its source scan must already pass: step 2 removed every literal.
 - **Checks**: C (PASS with the listed allowances); T (unaffected); the
   reviewer reads C's pair list against D8.
