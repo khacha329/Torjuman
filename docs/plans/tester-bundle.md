@@ -1,5 +1,5 @@
 # Tester bundle: tester books, a private starter pack, ḥadīth found mid-text, a tester guide
-Status: draft — awaiting the owner's approval
+Status: approved by the owner on 2026-12-03 (answers below); step 0 (FOUND_ISSUES 186) next
 Base commit: 9249be5 (main, PR #56 merged)   Branch: claude/tester-plan (this plan); one `claude/<topic>` branch per step below
 
 All `file:line` references are at 9249be5.
@@ -1221,3 +1221,34 @@ Every PR also runs `npm run layers -- --check` and `npm run docs:map --
     key scoped to the span? *Recommended: keep the old rule.*
 
 ## Owner's answers
+
+Given on 2026-12-03, in the owner's words: "Q1 Fawzān, Q2 239, Q3 12836,
+rest as recommended." So:
+
+- **Q1.** al-Fawzān's sharḥ, 11252.
+- **Q2.** 239, one import for both matns.
+- **Q3.** 12836 under Tester books; 147927 stays where it is.
+- **Q4–Q28** as recommended in Questions. Stated in particular, because
+  they decide what is built and what waits:
+  - **Q8.** The owner asks sunnah.com in the existing email thread; the
+    pack carries no ḥadīth collection until they answer. Mālik and Aḥmad
+    stay out either way. Part 3's tablet check waits on that answer; its
+    PC harness does not.
+  - **Q9.** The pack carries no QUL resource until the owner has read each
+    one's page on QUL and said which are confirmed. Mawdūdī's sūrah
+    introductions stay out.
+  - **Q14.** The owner sends the pack privately; a relay code is the
+    fallback; no long-lived link and no Worker change.
+  - **Q19.** An unmatched cue becomes an `unresolved` entity: not marked,
+    cut from the on-device model's prose, counted in Settings.
+  - **Q23.** Step 3c ships at precision ≥ 0.95 on the owner's labels for
+    every tester book, recall reported, the Riyāḍ guard identical.
+  - **Q24.** `HONORIFICS` derived from `HONORIFIC_LIGATURES`, with the
+    separate cue fold.
+  - **Q27.** FOUND_ISSUES 192 is fixed as its own small change before a
+    pack carries the dump.
+  - **Q28.** The old rule stands: no sunnah.com or dorar lookup for an
+    inline match.
+
+Not stated, so the standing rules apply: one branch per step as planned,
+the owner's word in the conversation to merge each one, and no tag.
