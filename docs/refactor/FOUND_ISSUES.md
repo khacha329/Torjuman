@@ -7073,3 +7073,18 @@ U would show it. `scripts/` is scanned too: a comment in
 becomes a rule as well (the review of dark mode's 2a), so the fix needs
 `@source not "../scripts";` beside it, or an explicit `source()`. Left: its
 own change.
+
+## 194. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
+
+A jump (search result, card, contents) marks the paragraph it lands on
+with a brief tint, `bg-flash/70` (`ui/reader/BlockRow.tsx:131`, before dark
+mode's 2b `bg-amber-100/70`). A numbered matn block already carries
+`bg-matn` (`TYPE_CLASS` in `ui/reader/blockLayout.ts:20`), and Tailwind
+orders utilities of one property by name, so `.bg-matn` comes after the
+flash rule in the stylesheet and wins: the flash would not show on a matn.
+The order was the same before the rename (amber sorts before matn), so
+this is not new. Found by the review of dark mode's 2b–2e, from the built
+CSS; not seen on a device. Check R's flash test reads the class name, not
+the colour, so it cannot catch it. A fix puts the flash on an overlay or
+gives it an `!important`-free higher-specificity rule in `index.css`. Left:
+its own change.

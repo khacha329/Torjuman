@@ -579,6 +579,17 @@ rename, the record the reviewer and `--rename` both read.
   step, hiding an accidental change among them, and step 5's container
   procedure (FOUND_ISSUES 104) stops if any `.html` line differs. Found by
   the review of 2a.
+- **As built**: 2a was checked on its own. After the owner's "continue all
+  the following steps", 2b–2e were typechecked per commit and checked once
+  as a range at e23ab9a (U against 59861eb's dump through `--rename`: SAME,
+  732/732; S; R; B; L), their `.html` manifest lines rewritten together in
+  99e8c4a and reviewed as one range. So U at 0758026–355e104 reports their
+  renamed captures against the manifest; bisect with `--compare` instead.
+- **The class map's keys** are utilities, except `path|class`
+  (`src/ui/reader/BlockRow.tsx|bg-amber-100` → `bg-flash`): a rename that
+  applies to one file only, recorded for the reviewer. U's `--rename` never
+  matches such a key, so it renames the flash as `bg-notice-strong`, and a
+  capture holding the flash would show as a difference, never hide one.
 - **Checks per commit**: T; B (JS ± a few hundred bytes from longer class
   names; CSS changes: say by how much); L; S; R; U — `.html` identical to
   the parent's dump after `--rename`, every PNG identical (dump-to-dump,

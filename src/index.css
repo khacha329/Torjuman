@@ -119,8 +119,9 @@
   --color-danger-text: oklch(50.5% 0.213 27.518);
   --color-danger-ink-mid: oklch(44.4% 0.177 26.899);
   --color-danger-ink: oklch(39.6% 0.141 25.723);
-  /* A failed lookup in Settings' retrieval log and build checks: rose
-     50/200/900, kept apart from the errors above as it was. */
+  /* A failed lookup in Settings' retrieval log, and bundled resources
+     missing from this build (Settings → This build): rose 50/200/900, kept
+     apart from the errors above as it was. */
   --color-failed: oklch(96.9% 0.015 12.422);
   --color-failed-edge: oklch(89.2% 0.058 10.001);
   --color-failed-ink: oklch(41% 0.159 10.272);
@@ -134,7 +135,8 @@
   --color-ok-ink-mid: oklch(43.2% 0.095 166.913);
   --color-ok-ink: oklch(37.8% 0.077 168.94);
   /* Neutral chips and panels that are neither good nor bad (dorar's
-     diagnostics, a provider's "paid" chip): Tailwind's slate 50/100/200
+     diagnostics, the on-device badge on a card, "Arabic only", "offline
+     now", the retrieval log's no-match row): Tailwind's slate 50/100/200
      fills, 200/300/400 borders, 600/700 text. slate-200 is both a fill and
      a border, so it is two tokens. */
   --color-neutral: oklch(98.4% 0.003 247.858);
