@@ -111,6 +111,19 @@
   --color-find: oklch(92.4% 0.12 95.746);
   /* The paragraph a jump lands on, briefly (used at 70%): amber-100. */
   --color-flash: oklch(96.2% 0.059 95.617);
+  /* Errors: what failed and must be dealt with. Tailwind's red 50/100/200
+     for fills and borders, 700/800/900 for text. */
+  --color-danger: oklch(97.1% 0.013 17.38);
+  --color-danger-strong: oklch(93.6% 0.032 17.717);
+  --color-danger-edge: oklch(88.5% 0.062 18.334);
+  --color-danger-text: oklch(50.5% 0.213 27.518);
+  --color-danger-ink-mid: oklch(44.4% 0.177 26.899);
+  --color-danger-ink: oklch(39.6% 0.141 25.723);
+  /* A failed lookup in Settings' retrieval log and build checks: rose
+     50/200/900, kept apart from the errors above as it was. */
+  --color-failed: oklch(96.9% 0.015 12.422);
+  --color-failed-edge: oklch(89.2% 0.058 10.001);
+  --color-failed-ink: oklch(41% 0.159 10.272);
 }
 
 html,

@@ -104,7 +104,7 @@ export function ExplanationCardView({
 
       {card.status === 'error' && (
         <div className="space-y-2">
-          <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] text-red-900">
+          <p className="rounded-md border border-danger-edge bg-danger p-2 text-[12px] text-danger-ink">
             {card.error}
           </p>
         </div>
@@ -282,7 +282,7 @@ export function ExplanationCardView({
         {!readOnly && (
           <button
             onClick={onDelete}
-            className="ml-auto rounded px-2 py-1 text-red-700 hover:bg-red-50"
+            className="ml-auto rounded px-2 py-1 text-danger-text hover:bg-danger"
           >
             Delete
           </button>

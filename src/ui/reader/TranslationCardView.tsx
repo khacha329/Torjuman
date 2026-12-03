@@ -402,7 +402,7 @@ export function TranslationCardView({
         {!readOnly && (
           <button
             onClick={onDelete}
-            className="ml-auto rounded px-2 py-1 text-red-700 hover:bg-red-50"
+            className="ml-auto rounded px-2 py-1 text-danger-text hover:bg-danger"
           >
             Delete
           </button>
@@ -562,7 +562,7 @@ export function ErrorPanel({
 
   const tone = soft
     ? 'border-notice-edge bg-notice text-notice-ink'
-    : 'border-red-200 bg-red-50 text-red-900';
+    : 'border-danger-edge bg-danger text-danger-ink';
 
   const heading =
     kind === 'rate-limit'

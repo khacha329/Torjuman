@@ -247,7 +247,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
                   />
                   <Button type="submit">Fetch it</Button>
                 </div>
-                {codeError && <p className="mt-2 text-xs text-red-700">{codeError}</p>}
+                {codeError && <p className="mt-2 text-xs text-danger-text">{codeError}</p>}
               </form>
             )}
           </section>
@@ -342,7 +342,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
 
         {state.step === 'failed' && (
           <section className="rounded-lg border border-rule bg-surface p-5">
-            <p className="mb-4 text-sm text-red-700">{state.message}</p>
+            <p className="mb-4 text-sm text-danger-text">{state.message}</p>
             <Button onClick={() => setState({ step: 'choose' })}>Choose a file</Button>
           </section>
         )}

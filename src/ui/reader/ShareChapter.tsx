@@ -294,7 +294,7 @@ export function ShareChapter({
             <Disclosure />
 
             {state.status === 'error' && (
-              <p className="rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] text-red-700">
+              <p className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-[11px] text-danger-text">
                 {state.message}
               </p>
             )}

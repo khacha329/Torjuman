@@ -95,7 +95,7 @@ export function CatalogScreen({
         </p>
 
         {error && (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          <div className="mb-4 rounded-md border border-danger-edge bg-danger p-3 text-sm text-danger-ink">
             {error}
           </div>
         )}
@@ -312,7 +312,7 @@ function ProgressRow({ row }: { row: EntryState }) {
         <span
           className={`shrink-0 text-[11px] ${
             row.status === 'failed'
-              ? 'text-red-700'
+              ? 'text-danger-text'
               : row.status === 'done'
                 ? 'text-emerald-700'
                 : 'text-muted'
@@ -326,7 +326,7 @@ function ProgressRow({ row }: { row: EntryState }) {
         <ProgressBar className="mt-2" percent={percent} />
       )}
 
-      {row.error && <p className="mt-1.5 text-[11px] text-red-700">{row.error}</p>}
+      {row.error && <p className="mt-1.5 text-[11px] text-danger-text">{row.error}</p>}
     </div>
   );
 }

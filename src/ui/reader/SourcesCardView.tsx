@@ -101,7 +101,7 @@ export function SourcesCardView({
 
       {card.status === 'error' && (
         <div className="space-y-2">
-          <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] text-red-900">{card.error}</p>
+          <p className="rounded-md border border-danger-edge bg-danger p-2 text-[12px] text-danger-ink">{card.error}</p>
           {controls && (
             <button onClick={stop(controls.onSearch)} className="rounded-md border border-rule px-2 py-1 text-[12px] hover:bg-rule">
               Search again
@@ -194,7 +194,7 @@ export function SourcesCardView({
       {!readOnly && (
         <footer className="mt-3 flex items-center gap-2 border-t border-rule pt-2 text-[11px]">
           <span className="text-[10px] text-muted">Quotes are the books’ own words, found and checked by the app.</span>
-          <button onClick={stop(onDelete)} className="ml-auto rounded px-2 py-1 text-red-700 hover:bg-red-50">
+          <button onClick={stop(onDelete)} className="ml-auto rounded px-2 py-1 text-danger-text hover:bg-danger">
             Delete
           </button>
         </footer>
@@ -373,7 +373,7 @@ function ExplanationView({
       )}
       {explanation.status === 'error' && (
         <div className="space-y-1.5">
-          <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] text-red-900">{explanation.error}</p>
+          <p className="rounded-md border border-danger-edge bg-danger p-2 text-[12px] text-danger-ink">{explanation.error}</p>
           {onRetry && (
             <button
               onClick={(event) => {

@@ -268,7 +268,7 @@ export function OfflineTranslation() {
                     {diagnostics.durationMs !== null && ` in ${diagnostics.durationMs} ms`}
                   </li>
                   {diagnostics.error && (
-                    <li className="text-red-700">{diagnostics.error}</li>
+                    <li className="text-danger-text">{diagnostics.error}</li>
                   )}
                   <li>graph optimisation: {diagnostics.graphOptimization}</li>
                   <li className="mt-1 font-medium text-ink">

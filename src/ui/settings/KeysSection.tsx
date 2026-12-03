@@ -122,7 +122,7 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
           </span>
         )}
         {state === 'invalid' && (
-          <span className="rounded bg-red-50 px-2 py-1 text-red-800">
+          <span className="rounded bg-danger px-2 py-1 text-danger-ink-mid">
             ✕ Rejected — check you copied the whole key
           </span>
         )}

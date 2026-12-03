@@ -298,7 +298,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   if (error) {
     return (
       <div className="flex h-full items-center justify-center p-8">
-        <div className="max-w-md rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-900">
+        <div className="max-w-md rounded-lg border border-danger-edge bg-danger p-6 text-sm text-danger-ink">
           <p className="mb-2 font-semibold">The local database could not be opened.</p>
           <p className="mb-3 font-mono text-xs">{error}</p>
           <p>

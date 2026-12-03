@@ -251,7 +251,7 @@ export function GlossaryTable() {
                       await storage.deleteGlossaryEntry(entry.id);
                       await refreshGlossary();
                     }}
-                    className="rounded px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                    className="rounded px-2 py-1 text-xs text-danger-text hover:bg-danger"
                   >
                     Remove
                   </button>

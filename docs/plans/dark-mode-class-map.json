@@ -12,5 +12,14 @@
   "border-amber-300": "border-notice-edge-strong",
   "text-amber-900": "text-notice-ink",
   "text-amber-800": "text-notice-ink-mid",
-  "text-amber-700": "text-notice-ink-soft"
+  "text-amber-700": "text-notice-ink-soft",
+  "bg-red-50": "bg-danger",
+  "bg-red-100": "bg-danger-strong",
+  "border-red-200": "border-danger-edge",
+  "text-red-700": "text-danger-text",
+  "text-red-800": "text-danger-ink-mid",
+  "text-red-900": "text-danger-ink",
+  "bg-rose-50": "bg-failed",
+  "border-rose-200": "border-failed-edge",
+  "text-rose-900": "text-failed-ink"
 }

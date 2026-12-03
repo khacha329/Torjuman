@@ -306,7 +306,7 @@ export function HadithJsonResources() {
       </div>
 
       {error && (
-        <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+        <div className="mt-3 rounded-md border border-danger-edge bg-danger p-3 text-xs text-danger-ink">
           <strong>Not imported.</strong> {error}
         </div>
       )}

@@ -115,7 +115,7 @@ export function NoteCardView({
           </button>
           <button
             onClick={onDelete}
-            className="ml-auto rounded px-2 py-1 text-red-700 hover:bg-red-50"
+            className="ml-auto rounded px-2 py-1 text-danger-text hover:bg-danger"
           >
             Remove mark
           </button>

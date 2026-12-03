@@ -32,7 +32,7 @@ export function Button({
     default: 'border border-rule bg-surface text-ink hover:bg-parchment',
     primary: 'border border-accent bg-accent text-on-solid hover:opacity-90',
     ghost: 'border border-transparent text-muted hover:bg-rule/40 hover:text-ink',
-    danger: 'border border-red-200 bg-surface text-red-700 hover:bg-red-50',
+    danger: 'border border-danger-edge bg-surface text-danger-text hover:bg-danger',
   };
 
   return (

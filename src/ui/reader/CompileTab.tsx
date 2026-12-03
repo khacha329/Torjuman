@@ -162,7 +162,7 @@ export function CompileTab({
         </div>
       )}
 
-      {error && <p className="mt-2 text-[11px] text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-[11px] text-danger-text">{error}</p>}
     </div>
   );
 }

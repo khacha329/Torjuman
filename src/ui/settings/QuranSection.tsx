@@ -50,7 +50,7 @@ export function QuranSection() {
         </select>
       </Field>
 
-      {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger-text">{error}</p>}
 
       {/* The compiled view. Off by default and stated as an addition, because
           the retrieved tabs are the interface and this one generates. */}
