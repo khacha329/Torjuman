@@ -7133,3 +7133,8 @@ When several cards start in one block, the margin marker shows their count
 `bg-accent/15`, 10 px) at 2.75:1, below 4.5:1 for text; in the proposed
 dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
 `text-accent` in step 4b (4.73 light, 6.24 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the
+card-marker count is full `text-accent`, in BlockRow.tsx; check C measures
+4.73 light and 6.24 dark (on accent/15, the hover background) and allows it
+no longer.

@@ -294,7 +294,7 @@ function CardMarkerDot({
       }}
       // Not part of the text flow, and not selectable, so dragging a selection
       // across the paragraph never picks it up.
-      className="absolute top-2 -right-6 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] leading-none text-accent/70 transition select-none sm:-right-7 hover:bg-accent/15 hover:text-accent"
+      className="absolute top-2 -right-6 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] leading-none text-accent transition select-none sm:-right-7 hover:bg-accent/15"
       title={count === 1 ? 'Open this translation' : `${count} translations start here`}
       aria-label={count === 1 ? 'Open translation' : `Open ${count} translations`}
     >

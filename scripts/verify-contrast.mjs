@@ -322,7 +322,7 @@ const PAIRS = [
   ['56', 'Card panel success note: ok-ink-mid on ok', ['ok-ink-mid'], ['ok'], TEXT],
   ['46', 'ص page number: muted on the page (BlockRow.tsx)', ['muted'], ['parchment'], TEXT],
   ['47', 'Verse reference: verse on the page (annotations.ts)', ['verse'], ['parchment'], TEXT],
-  ['48', 'Card-marker count: accent/70 on accent/15 (BlockRow.tsx)', ['accent/70', 'accent/15', 'parchment'], ['accent/15', 'parchment'], TEXT],
+  ['48', 'Card-marker count: accent on accent/15 (BlockRow.tsx)', ['accent'], ['accent/15', 'parchment'], TEXT],
   ['49', 'Quoted speech: ink/90 on the page', ['ink/90', 'parchment'], ['parchment'], TEXT],
   ['50', 'Madhhab marker, Mālikī (mark)', ['madhhab-maliki'], ['parchment'], MARK],
   ['51', 'Madhhab marker, Ḥanafī (mark)', ['madhhab-hanafi'], ['parchment'], MARK],
@@ -341,9 +341,7 @@ const PAIRS = [
 // which takes their rows out.
 const ALLOWED = {
   'light 15': { ratio: 2.14, issue: 195 },
-  'light 48': { ratio: 2.75, issue: 198 },
   // The same two in the dark palette, until step 4b gives them full colour.
-  'dark 48': { ratio: 3.89, issue: 198 },
 };
 
 // The madhhab colours are reserved (the owner's Q3) before the feature that
