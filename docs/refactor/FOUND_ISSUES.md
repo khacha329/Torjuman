@@ -5968,20 +5968,25 @@ number resolves through them (step 3): «Muslim 8» finds «8 a» … «8 e», a
 the Forty answers by number, offline. Where the import finds nothing,
 sunnah.com's record at the same number holds the same Arabic, so its answer
 could not be shown either. So the reader's outcome was moot once the dump
-was imported, but not the request: the card (`enrich`) asked sunnah.com by
-the cited number before it read the import by reference, and so still sent
-«Muslim 8» or a Forty number, one request under the daily cap for a 404
-(found by the review of 30cd2f8, by reading). The card now does not ask
-sunnah.com for a collection whose newest import is the dump, as it does not
-ask for Mālik or Aḥmad, and its note no longer sends the reader for a key
-there. The sheet (`lookupHadith`) already read the import first and spent no
-key on what it answered. Check V covers both: the dump's Muslim not asked,
-hadith-json's still asked.
+was imported, but not the request. The card (`enrich`) asked sunnah.com by
+the cited number before it read the import by reference (found by the
+review of 30cd2f8), and the sheet (`lookupHadith`) asked it whenever the
+import found nothing (found by the review of 3390d8f, by reading). Both
+still sent «Muslim 8» or a Forty number, one request under the daily cap for
+a 404. Neither now asks sunnah.com for a collection whose newest import is
+the dump, as neither asks for Mālik or Aḥmad, and the card's note no longer
+sends the reader for a key there. Check V covers both: the dump's Muslim not
+asked, hadith-json's still asked. On the owner's cards the page logged 11
+failed loads (404) before and none after (the plan's step 7); the harness
+does not log their addresses, so that they were sunnah.com's is inferred.
+What it gives up for those
+collections: sunnah.com's later edits to the English, and its full Arabic
+(the plan's "Main merged in" section).
 
 Left as they were: a collection still on hadith-json's file, or not
 imported, still sends «8» and the Forty's numbers and gets nothing; and the
-sheet with sunnah.com chosen as the preferred source still asks first, by
-the owner's choice of source. Not fixed, because the import answers both
+sheet with sunnah.com chosen as the preferred source still asks, by the
+owner's choice of source. Not fixed, because the import answers both
 offline and each fix costs requests.
 
 ## 150. A ḥadīth tapped before the key was set never gets sunnah.com's English (2026-12-01, by reading; moot with sunnah.com's dump imported, 2026-12-03)

@@ -24,9 +24,12 @@
 //                                      each folder is imported in turn, so a
 //                                      later folder's file replaces an earlier
 //                                      one of the same collection, as Settings
-//                                      replaces it: `--hadith-dir hadith-json
-//                                      --hadith-dir local-data/sunnah/converted`
-//                                      is hadith-json with sunnah.com's dump in
+//                                      replaces it: `--hadith-dir ../hadith-json
+//                                      --hadith-dir local-data/sunnah/converted-normalize`
+//                                      from a worktree beside the checkout
+//                                      (no fallback to the main checkout here,
+//                                      unlike hadith-json/ alone) is
+//                                      hadith-json with sunnah.com's dump in
 //                                      place of the eight it converts
 //                                      (docs/plans/sunnah-dump-import.md, step 7)
 //
@@ -1063,10 +1066,12 @@ async function enrichAgain(card, excerpt = null) {
     // What the app added to the model's note, taken off again: its fixed
     // sentences, and the three it composes. HADITH_QUOTED_IN_PART is no
     // longer given to a card (FOUND_ISSUES 115), but the cards made before
-    // that carry it.
+    // that carry it. HADITH_IMPORT_ONLY said «the imported hadith-json file»
+    // until the sunnah-dump import; cards made before carry that wording.
     const fixed = [
       enrich.HADITH_UNAVAILABLE, enrich.HADITH_NEEDS_KEY, enrich.HADITH_IMPORT_ONLY, enrich.HADITH_BY_TEXT,
       enrich.HADITH_QUOTED_IN_PART, enrich.HADITH_KEY_WOULD_HELP,
+      enrich.HADITH_IMPORT_ONLY.replace('the imported file', 'the imported hadith-json file'),
     ];
     const bare = (note) => {
       let out = note ?? '';

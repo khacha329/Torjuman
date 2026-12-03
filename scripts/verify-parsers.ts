@@ -6342,6 +6342,25 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
     check('149: Muslim from the dump is not asked of sunnah.com, and the note does not send for a key',
       await asked('sunnah'), [0, false]);
     check('  Muslim from hadith-json still is', (await asked())[0], 1);
+
+    // And the sheet, online with a key: only sunnah.com's requests counted
+    // (dorar is asked too, for grades, and is not what 149 is about).
+    const { lookupHadith } = await import('../src/retrieval/HadithSource');
+    const sheetAsks = async (numbering: 'sunnah' | undefined, preferred: 'sunnah' | 'hadith-json') => {
+      let sunnah = 0;
+      const counting = {
+        async get(url: string) {
+          if (String(url).includes('sunnah.com')) sunnah++;
+          return { ok: false, status: 404, body: '' };
+        },
+        async post() { return { ok: false, status: 500, body: '' }; },
+      };
+      await lookupHadith(counting as never, imported(numbering) as never, { reference: 'muslim:8', arabicText: 'نص' },
+        { sunnahApiKey: 'fake-key', preferred, online: true }).catch(() => undefined);
+      return sunnah;
+    };
+    check('149: the sheet does not ask sunnah.com for the dump’s Muslim; it does for hadith-json’s, and for the dump’s with sunnah.com preferred',
+      [await sheetAsks('sunnah', 'hadith-json'), await sheetAsks(undefined, 'hadith-json'), await sheetAsks('sunnah', 'sunnah')], [0, 1, 1]);
   }
 
   // sunnah.com: the confirmation (FOUND_ISSUES 116), the app's request

@@ -1141,8 +1141,10 @@ async function enrichHadith(
   // and where it finds nothing, sunnah.com's record at the same number holds
   // the same Arabic. Asking first spent a request under the daily cap on
   // «Muslim 8» or a Forty number, which sunnah.com does not serve. The sheet
-  // has the same rule (`lookupHadith`: a key is not spent on a ḥadīth the
-  // import answers).
+  // has the same rule (`lookupHadith`), unless sunnah.com is its preferred
+  // source. What the card gives up for these collections: sunnah.com's later
+  // edits to the English since the dump (the import's age is shown in
+  // Settings), and sunnah.com's full Arabic over the book's.
   const resources = await deps.storage.listQulResources();
   const notAsked = (ref: HadithReference): boolean =>
     SUNNAH_COM_SKIPPED.has(ref.collection) || hadithResourceFor(resources, ref.collection)?.numbering === 'sunnah';

@@ -446,7 +446,8 @@ Built as the revised design says. Where the code settled a detail:
 #### Main merged in, and FOUND_ISSUES 149–151 (2026-12-03, the owner's order with step 7)
 
 - **Main merged** (fix batches 3 and 4, the faster import, Settings in tabs; DB_VERSION 14 is main's, and this branch adds no store or index). Both sides kept wherever they met. The branch's import numbering now reaches main's moved `cloudTranslation.ts` (Reading mode's quick translations too), and main's vowelling on cards cites a dump entry by sunnah.com's number and labels it «sunnah.com (data dump)» (`SegmentVowelling.fromDump`). D re-baselined (methods covered 99 + 2); P identical.
-- **149** (Muslim's numbers without their letter, and the Forty): **fixed for a collection imported from the dump.** The import answers both by sunnah.com's numbers, offline. The sheet already read it first; the card asked sunnah.com by the cited number first, so it still spent a request on a 404 (found by the review of 30cd2f8). The card now does not ask sunnah.com for a collection whose newest import is the dump, as for Mālik and Aḥmad, and does not send the reader for a key there. Left: a collection on hadith-json's file or not imported, and the sheet with sunnah.com as the preferred source.
+- **149** (Muslim's numbers without their letter, and the Forty): **fixed for a collection imported from the dump.** The import answers both by sunnah.com's numbers, offline. The card asked sunnah.com by the cited number before reading the import (found by the review of 30cd2f8), and the sheet asked it whenever the import found nothing (found by the review of 3390d8f), so both still spent requests on 404s. Neither now asks sunnah.com for a collection whose newest import is the dump, as for Mālik and Aḥmad; the card no longer sends the reader for a key there. The sheet still asks when sunnah.com is the chosen preferred source. A refresh of a cached record is unaffected. Left: a collection on hadith-json's file or not imported.
+  - What this gives up for the dump's collections: sunnah.com's later edits to the English (step 1 measured them in 7 of 21 saved answers; Settings shows the import's age), and sunnah.com's full Arabic, so a segment keeps the book's. A dump import whose `num:` row was lost gets neither the import's answer by number nor sunnah.com's.
 - **150** (a ḥadīth tapped before the key was set): **moot with the dump imported**, by reading: the sheet lays the import's English over the cached record.
 - **151** (sunnah.com English outside the ḥadīth cache): two of three parts fixed. A share visitor's refetch is kept in memory for the visit (`ShareStorageAdapter.putHadith`). A record whose date the old dorar merge reset (before 2026-12-03) is refreshed once. **Left for the owner:** the English copied into cards, backups and shared chapters (DECISIONS, "sunnah.com dump import, 2026-12-03", item 3).
 
@@ -463,18 +464,21 @@ Built as the revised design says. Where the code settled a detail:
   - The results stay in local-data/results/sunnah-before and sunnah-after.
   - **Outcomes:** the same. 21 pass and 13 fail before and after, every failure explained by its case.
   - **English:** 79 ḥadīth segments; none gained English, none lost it.
-  - **33 segments changed:**
+  - **50 segments changed** in reference, source, note or English text (46 without the text). Counted by a script over the result files, and recounted after the review of 3390d8f found the first count (33, from notes cut at 110 characters) short:
     - 20 now show a number where they showed only the collection's name: Bukhārī, Muslim and Tirmidhī, e.g. «Ṣaḥīḥ Muslim 8a» for the owner's Jibrīl card, which read «Ṣaḥīḥ Muslim» before.
-    - Eight take their English from the dump, with its grade («Grade (sunnah.com): …»). Two of them took it from sunnah.com's API before (older-07e2tr); the other six from hadith-json's file. A part's note now carries the grade too.
-    - Two ambiguity notes now name the numbers they choose between.
-    - Five model references with a takhrīj list now read as the import's number.
-  - **Requests:** the before run logged 11 failed loads (404) in the page; the after run logged none.
+    - 12 no longer carry «sunnah.com's … was fetched by its cited number, but its Arabic does not agree»: the card no longer asks sunnah.com for these collections (149's fix). None of the 12 had English before.
+    - Eight take their English from the dump. Four show sunnah.com's grade («Grade (sunnah.com): …»); the four Riyāḍ ones have none, as the dump gives none. Two of the eight took it from sunnah.com's API before (older-07e2tr, segments 10 and 12, the same English byte for byte); they now show the book's Arabic where they showed sunnah.com's. The other six took it from hadith-json's file.
+    - Three ambiguity notes and four «closest» notes now name the numbers.
+    - Five model references now read as the import's number (three of them takhrīj lists).
+    - The four Riyāḍ segments show the dump's wording of the English.
+  - **Requests:** the before run logged 11 failed loads (404) in the page; the after run logged none. The harness does not log their addresses; that they were sunnah.com's answers for numbers it does not serve is inferred, since the after run asks sunnah.com nothing for the eight collections. Both runs had the key from local-data/keys.json, injected as always; the before run's two API answers show it in use.
+  - The after run had the card's fix, not yet the sheet's (below); the cases exercise the card only.
 - **Checks on the final tree:**
-  - V 1784/1784 (2 new: 149's).
+  - V 1785/1785 (3 new: 149's card, twice, and sheet).
   - H 429/429.
   - D and P identical to their records; L holds; T ok.
   - U: only the branch's 14 intended `.html` files differ from main's capture on this PC, and their manifest lines match. The PNG lines are owed (a container `--write-manifest`).
-  - B 1,116,301 bytes against main's 1,099,871, about +16 KB for the whole branch.
+  - B 1,116,401 bytes against main's 1,099,871, about +16.5 KB for the whole branch.
 
 ### 7. Settings
 

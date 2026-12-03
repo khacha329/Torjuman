@@ -1709,14 +1709,18 @@ the order left a choice, and one part of an issue is left for you.
    collections.** Every collection sunnah.com can be asked for is one of the
    eight converted from its dump, or Mālik or Aḥmad, which are never asked.
    Where the import finds nothing, sunnah.com's record at the same number
-   holds the same Arabic, so it could not be shown either. The sheet already
-   read the import first. The card asked sunnah.com by number first, so it
-   still spent a request on «Muslim 8» or a Forty number; it now does not ask
-   for a collection imported from the dump, as for Mālik and Aḥmad. Both
-   issues remain for a collection left on hadith-json's file, or not
-   imported, and 149 for the sheet when sunnah.com is the preferred source.
-   Say if you want them fixed for that case. Each fix costs requests under
-   the daily cap.
+   holds the same Arabic, so it could not be shown either. Yet the card and
+   the sheet still asked sunnah.com, and spent a request on «Muslim 8» or a
+   Forty number. Neither now asks for a collection imported from the dump,
+   as for Mālik and Aḥmad. The sheet still asks when you chose sunnah.com as
+   the preferred source. **The trade:** for those collections, cards and
+   sheets no longer get sunnah.com's later edits to the English since the
+   dump (step 1 found them in 7 of 21 saved answers), nor sunnah.com's full
+   Arabic over the book's. Converting a fresh dump monthly, as Settings asks,
+   keeps the first small. Object if you would rather the API be asked first.
+   Both issues remain for a collection left on hadith-json's file, or not
+   imported. Say if you want them fixed for that case. Each fix costs
+   requests under the daily cap.
 3. **FOUND_ISSUES 151: the English copied into cards.** Two of 151's three
    parts are fixed: a visitor's re-fetch of a shared chapter's record, and the
    records whose dates the old merge reset. The third is not. A card keeps

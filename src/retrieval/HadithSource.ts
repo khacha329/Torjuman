@@ -22,6 +22,7 @@ import {
   hadithCitation,
   hadithJsonCollection,
   hadithNumberingOf,
+  hadithResourceFor,
   SUNNAH_DUMP_ATTRIBUTION,
   type HadithCitation,
 } from './hadithJson';
@@ -225,6 +226,19 @@ export async function lookupHadith(
   const finish = (record: HadithRecord | null): HadithRecord | null =>
     withLocalEnglish(record, local, query);
   const parsed = query.reference ? parseHadithReference(query.reference) : null;
+  // Not asked of sunnah.com by number, as Mālik and Aḥmad are not: a
+  // collection whose newest import is sunnah.com's own dump, unless sunnah.com
+  // was chosen as the preferred source (FOUND_ISSUES 149). The import above
+  // answers by sunnah.com's numbers, Muslim's letters and the Forty included;
+  // where it found nothing, sunnah.com's record at the same number holds the
+  // same Arabic, and «Muslim 8» or a Forty number is a 404 there. The card has
+  // the same rule (`enrichHadith`). A refresh of a cached record is not
+  // affected: terms ask that it be kept current.
+  const notAsked =
+    !parsed ||
+    SUNNAH_COM_SKIPPED.has(parsed.collection) ||
+    (options.preferred !== 'sunnah' &&
+      hadithResourceFor(await storage.listQulResources(), parsed.collection)?.numbering === 'sunnah');
   // The answer, with `text` dropped when a matched text's English is not the
   // English returned (an English already on the record wins in withLocalEnglish).
   // A sunnah.com English is checked against the book's matn first and dropped
@@ -260,8 +274,7 @@ export async function lookupHadith(
       !record?.english &&
       options.online &&
       options.sunnahApiKey &&
-      parsed &&
-      !SUNNAH_COM_SKIPPED.has(parsed.collection) &&
+      !notAsked &&
       sunnahLimiter.capReached()
     ) {
       sunnahNote = SUNNAH_CAP_NOTE;
@@ -294,6 +307,7 @@ export async function lookupHadith(
     (refresh ||
       (!record?.english &&
         wantSunnah &&
+        !notAsked &&
         (!local || options.preferred === 'sunnah'))) &&
     parsed &&
     options.sunnahApiKey

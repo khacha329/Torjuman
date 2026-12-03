@@ -185,8 +185,7 @@ export async function hadithVowelSource(
  * (`mode: 'segment'`): its Arabic, and what it is: `collection:number` where
  * the entry has a citation (`hadithCitation`: sunnah.com's number for a dump
  * entry, the position for a hadith-json Riyāḍ or Forty), else the
- * collection's name alone,
- * as a part's note names it (review of 160). Null for no choice, an
+ * collection's name alone, as a part's note names it (review of 160). Null for no choice, an
  * ambiguity, or a choice the search does not stand behind (FOUND_ISSUES 125).
  * The first call in a session loads every imported collection's index (each
  * is then kept for the session; one imported before indexes existed is
