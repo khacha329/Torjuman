@@ -300,13 +300,14 @@ function anchorsOf(card) {
 // own comment says why). This book puts every layer in a few paragraphs: the
 // parser's four inline span kinds; a verse entity and a name entity under one
 // span mark that starts inside the one and ends inside the other; a ḥadīth
-// entity across two paragraphs with a narrator inside it; a block mark;
+// entity across two paragraphs with a narrator just before it; a block mark;
 // digits, Latin and tatweel; turath's honorific ligatures, one glued to a name
 // inside a name entity and ﷺ opening a segment right where a span mark ends,
 // with their words drawn by CSS (index.css, `.honorific`); a turath-style
 // paragraph with runs of two and three spaces, which turath does not collapse
 // (ingest/turathBook.ts); vowelled paragraphs with tanwīn; and a search
-// match. Every sentence was written for this check and is from no book.
+// match. Every sentence was written for this check and is from no book,
+// except the few words of Qurʾān (20:114) the verse entity covers.
 // Measured first on c509596 and e97fb41 (docs/plans/selection.md, M1–M5).
 
 const RENDERED_BOOK = 'shamela-434343';

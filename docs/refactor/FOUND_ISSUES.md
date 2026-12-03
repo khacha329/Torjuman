@@ -6567,7 +6567,7 @@ A fix adds the ligatures beside the words in both, as structure.ts does.
 
 ## 187. A one-paragraph selection's text is not Block.text at a harakah edge or across a run of spaces (2026-12-03, measured)
 
-`readSelection` (`ui/reader/selection.ts:68-93`) resolves both ends of a
+`readSelection` (`ui/reader/selection.ts:68-93` at 0a1ae43, before the fix) resolves both ends of a
 selection to exact offsets in `Block.text`, but takes the text of a
 selection inside one paragraph from `Selection.toString()` (`:85-89`), where
 a selection over several paragraphs takes it from the stored blocks
@@ -6610,8 +6610,11 @@ it is the browser's, "Translate the rest" cannot walk it back
 (`remainderAnchor`), its verses are not placed (`versesInSelection`), a
 failed card is not dropped when the same passage later succeeds
 (`samePassage`), and a whole-paragraph card of a paragraph with a run of
-spaces is taken for a dictionary-entry card and asked again
-(`isEntryCard`). Each of those already fails safe, as before the fix.
+spaces is taken for a dictionary-entry card (`isEntryCard`): it is not
+served from the cache and is asked again, and Retranslate and "Translate the
+rest" send it alone, without its context, under an entry key
+(`useTranslator.ts:718`, `:743`; found by the review). Each of those was so
+before the fix too; only cards made since are spared it.
 
 ## 188. `Block.contentHash` is never read, so drift under cards and marks is silent (2026-12-03, by reading)
 
@@ -6636,17 +6639,18 @@ and mark's quote and checking it against the text at its offsets.
 
 `snapToWords` (`ui/reader/markLogic.ts:28-37`), which widens a new mark to
 whole words (`useMarks.ts:131-132`), ends a word at whitespace only.
-`wordAt` (`ui/reader/selection.ts:105-113`), which cuts Reading mode's
+`wordAt` (`ui/reader/selection.ts:117-125`), which cuts Reading mode's
 double-tapped word out of `Block.text` (`wordAtPoint`), ends it at
 whitespace or punctuation (`[\s\p{P}]`). So a mark over «المزيد،» takes the
 comma, and a quotation's «((» or «»» with the word beside it, where the
 double-tap takes the word alone. Study's double-tap is a third rule, the
 browser's own word selection. An honorific sign glued to a name («هريرة﵁»)
-is a symbol, neither space nor punctuation, so both rules take it with the
-name. Found while planning selection (docs/plans/selection.md, "The
-selection today" and Design 5): its step P7 (Grow, and snapping at action
-time) uses `wordAt`'s rule and leaves `snapToWords` as it is, since
-changing it would move where new marks end. Left for the owner.
+is neither space nor punctuation (﵁ is a symbol, ﷺ and ﷻ are letters to
+Unicode), so both rules take it with the name. Found while planning
+selection (docs/plans/selection.md, "The selection today" and Design 5): its
+step P7 (Grow, and snapping at action time) uses `wordAt`'s rule and
+leaves `snapToWords` as it is, since changing it would move where new marks
+end. Left for the owner.
 
 ## 190. The drawn honorific words cannot be highlighted, hit-tested or double-tapped (2026-12-03, measured)
 
@@ -6659,18 +6663,21 @@ therefore not text, and measured in Chromium (docs/plans/selection.md, M3,
 and check S on all three profiles):
 
 - A range over the sign alone is 0 px wide, so nothing is highlighted where
-  the words are drawn. A selection across «أبا هريرة﵁» shows only the name
-  highlighted while its text carries the sign (182 is how a sign then shows
-  outside the reader).
+  the words are drawn. Inferred from that, not seen: a selection across
+  «أبا هريرة﵁» shows only the name highlighted while its text carries the
+  sign (182 is how a sign then shows outside the reader).
 - In Reading mode a double-tap on the words finds no word (`wordAtPoint`,
-  `ui/reader/selection.ts:138-186`, measures only the characters' boxes),
+  `ui/reader/selection.ts:150-198`, measures only the characters' boxes),
   and nothing opens.
 - In Study a double-tap on the drawn words of a sign standing between
   spaces makes the browser select the zero-size sign, and the dictionary is
   looked up for «ﷺ». M3 had recorded a desktop double-click there selecting
   nothing; S, aiming at the middle of the words' widest line box, finds the
-  sign selected on all three profiles, and pins that.
-- `innerText` does not contain the words, and a copy gives the sign.
+  sign selected on all three profiles, and pins that. Those are mouse
+  double-clicks, on the touch profiles too, so they say nothing of a
+  finger's double-tap on the tablet.
+- `innerText` does not contain the words (M3). A copy gives the sign:
+  inferred, not run.
 
 What Android draws for the handles and the highlight across a sign, and
 what its selection's text is there, is unmeasured: the plan's W12, on the
@@ -6696,12 +6703,18 @@ through the rail's Translate, on the code before and after 187's fix:
   at (paragraph, 0)) puts the start at the block's end: anchors 58–58 with
   the whole paragraph as text, or an inverted 58–10. Since 187's fix the
   text is the stored slice between those offsets, empty, so the action does
-  nothing at all; before it, a card with broken anchors was made.
+  nothing at all; before it, a card with broken anchors was made. The same
+  holds for every action that takes the selection's text alone: Dictionary,
+  Meaning and its gloss, Biography and Study's double-tap got the right
+  text from the browser before the fix, and now silently do nothing. That
+  is the one way 187's fix makes a case worse, as far as is known.
 
 Whether a long-press or a handle drag on the tablet ever leaves an end on
 an element is unmeasured, and a triple-tap is not a gesture there, so the
 reach on the owner's device is unknown: the plan's W harness (P3) can show
 it. Found
-while checking readSelection's callers for 187's fix. Left: a fix counts an
-element position as the characters of the children before its offset, and
-an end at (next block, 0) as the previous block's end.
+while checking readSelection's callers for 187's fix. Left. `offsetWithin`'s
+own comment says the clamp is right for a triple-click, which this
+disputes; a fix counts an element position as the characters of the
+children before its offset, and an end at (next block, 0) as the previous
+block's end.
