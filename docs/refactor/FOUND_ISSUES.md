@@ -7124,7 +7124,6 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
-
 ## 194. ARCHITECTURE flow 3 draws the catalog batch through turath's HEAD check, which the batch never made (2026-12-03, by reading; found by the review of the tester-bundle plan)
 
 Flow 3 in `docs/ARCHITECTURE.md` draws "Add book or catalog batch" going
@@ -7140,3 +7139,18 @@ the diagram draws, not the other way round. `importOne` now asks
 `turathHasBook` after the preview. For a book turath.io has that is not in the
 library it calls `crawler.startTurath({ ...preview, role: entry.role })`,
 waiting on 'busy' as the crawl does. The diagram is unchanged.
+
+## 195. "Stop now" pressed during a catalog book's preview did not stop that book (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
+
+`CatalogImportBatch.stopNow` pauses the crawler only for the batch's own
+book, `this.crawling`, which is set just before the import starts. While a
+book was still in its first reads (Shamela's landing page and page 1, and
+the book row written), "Stop now" set `cancelled`, and `importOne` then
+started the import anyway. On the crawl road that meant a whole Shamela
+crawl after the reader had pressed Stop. Step 1b added the turath HEAD (up to
+15 s) to those reads, which made the window wider.
+
+**Fixed** (2026-12-03, in step 1b itself, since that step widened it).
+`importOne` looks at `cancelled` once its reads are done and marks the row
+skipped, having started nothing. Checked by `verify:catalog-batch`'s "stopped
+in the preview" checks, which fail with the line removed.

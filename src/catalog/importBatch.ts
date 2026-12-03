@@ -78,7 +78,10 @@ export interface EntryState {
   bookId: string | null;
   /** Where the text is coming from, once the import has started; null before. */
   source: CrawlProgress['source'] | null;
-  /** The fast import's stage (CrawlProgress.step); null on a Shamela crawl. */
+  /**
+   * The import's stage (CrawlProgress.step): turath's download, reading and
+   * storing, then 'indexing', which a Shamela crawl reports too at its end.
+   */
   step: CrawlProgress['step'];
   /** The page the stage is at: reading turath's file, then storing it. */
   stepPage: number;
@@ -283,9 +286,17 @@ export class CatalogImportBatch {
 
       // The fast road only for a book not in the library (turathRefusal says
       // why, for the rest), and only when turath.io says it has the file.
-      const fast =
+      let fast =
         turathRefusal(await this.storage.getBook(bookId)) === null &&
         (await turathHasBook(this.http, entry.shamelaId)) === true;
+
+      // Stopped during the reads above (the preview, and turath's HEAD, which
+      // can take up to 15 s): `stopNow` pauses only a book whose import has
+      // started, so without this the book would go on to import in full.
+      if (this.cancelled) {
+        this.patchRow(entry.shamelaId, { status: 'skipped', error: null });
+        return;
+      }
       if (!fast) await createBookFromPreview(this.storage, preview);
       this.patchRow(entry.shamelaId, {
         bookId: fast ? null : bookId,
@@ -333,6 +344,13 @@ export class CatalogImportBatch {
         // The note goes as soon as the crawler is free: its own crawl shows
         // nothing in red.
         this.patchRow(entry.shamelaId, { error: null });
+        // The crawl it waited for may have been this very book, from Add
+        // book. It is in the library now, so the fast road would be refused;
+        // the crawl road continues it from whichever source it came by.
+        if (fast && turathRefusal(await this.storage.getBook(bookId)) !== null) {
+          fast = false;
+          this.patchRow(entry.shamelaId, { source: 'shamela', bookId });
+        }
         outcome = await run();
       }
 
@@ -358,9 +376,10 @@ export class CatalogImportBatch {
             : null,
       });
     } catch (error) {
-      // A TurathRefusedError lands here too. It cannot happen on a book that
-      // was looked for above, unless Add book created it from Shamela while
-      // the batch was waiting its turn; the refusal says what to do.
+      // A TurathRefusedError lands here too. The book was looked for above,
+      // and again after any wait, so it is left only for Add book creating
+      // the book while turath's file was downloading here (the crawler looks
+      // once more before writing); the refusal says what to do.
       this.patchRow(entry.shamelaId, {
         status: 'failed',
         error: error instanceof Error ? error.message : String(error),

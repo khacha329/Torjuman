@@ -326,7 +326,7 @@ function ProgressRow({ row }: { row: EntryState }) {
     // Not 'imported'. A stopped book keeps every page it fetched and resumes,
     // but it is not finished and — because the crawler only runs entity
     // detection on a complete book — it has no verse or ḥadīth marks yet.
-    partial: `stopped at ${row.pagesDone.toLocaleString()} of ${row.entry.approxPages.toLocaleString()} pages`,
+    partial: `stopped at ${row.pagesDone.toLocaleString()} of ${total.toLocaleString()} pages`,
     failed: 'failed',
     skipped: 'skipped',
   };
@@ -354,6 +354,9 @@ function ProgressRow({ row }: { row: EntryState }) {
         <ProgressBar className="mt-2" percent={percent} />
       )}
 
+      {/* The crawler's words, written as the crawl began ("…is being crawled
+          from Shamela instead"); kept once the row says imported, so the
+          reader sees which road the book came by. */}
       {row.note && <p className="mt-1.5 text-[11px] text-muted">{row.note}</p>}
       {row.error && <p className="mt-1.5 text-[11px] text-red-700">{row.error}</p>}
     </div>

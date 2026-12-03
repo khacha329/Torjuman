@@ -22,7 +22,14 @@
 //      beyond the two the preview reads;
 //   2. "Stop now" while turath's file is still downloading: nothing is
 //      stored, the row says the book is not in the library, and "Resume 1
-//      unfinished" imports it.
+//      unfinished" imports it;
+//   3. "Stop now" while the book is still in its preview reads: it does not
+//      go on to import;
+//   4. the plan's R15, the 'busy' wait on the turath road: Add book's crawl
+//      of another book holds the crawler, the batch's row waits, then the
+//      book comes from turath;
+//   5. Add book already crawling the same book: the batch waits and
+//      continues it from Shamela, rather than being refused.
 //
 // Why a script of its own and not a scenario in verify-library.mjs, as the
 // plan proposed: that check serves the plain `dist/`, whose build has no
@@ -48,6 +55,10 @@ const TURATH = 'https://files.turath.io';
 const FAST = 880101;
 const CRAWLED = 880102;
 const FELL_BACK = 880103;
+/** Not in the catalog: imported through Add book, to keep the crawler busy. */
+const BY_HAND = 880104;
+/** The books turath.io says it has (880103's file then fails). */
+const TURATH_HAS = new Set([FAST, FELL_BACK]);
 
 let failures = 0;
 let checks = 0;
@@ -67,11 +78,13 @@ function check(label, actual, expected) {
 
 function build() {
   // The variables check U clears, for the same reason: a deploy's settings in
-  // the environment would change what the build fetches (a remote catalog).
-  const env = { ...process.env, VITE_PROXY_URL: PROXY };
-  for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_NAME', 'GITHUB_SHA', 'BASE_PATH', 'VITE_CATALOG_URL', 'VITE_SHARE_BASE_URL', 'PROXY_URL']) {
-    delete env[name];
+  // the environment would change what the build fetches (a remote catalog)
+  // and its base path. Cleared in this process too, as U does, because the
+  // in-process `preview()` reads vite.config.ts and must serve the same base.
+  for (const name of ['GITHUB_REPOSITORY', 'GITHUB_REF_NAME', 'GITHUB_SHA', 'BASE_PATH', 'VITE_CATALOG_URL', 'VITE_SHARE_BASE_URL', 'PROXY_URL', 'VITE_PROXY_URL']) {
+    delete process.env[name];
   }
+  const env = { ...process.env, VITE_PROXY_URL: PROXY };
   const started = Date.now();
   const result = spawnSync(
     process.execPath,
@@ -88,7 +101,7 @@ function build() {
 
 // ------------------------------------------------------------ synthetic data
 
-const LETTER = { [FAST]: 'أ', [CRAWLED]: 'ب', [FELL_BACK]: 'ج' };
+const LETTER = { [FAST]: 'أ', [CRAWLED]: 'ب', [FELL_BACK]: 'ج', [BY_HAND]: 'د' };
 const title = (id) => `كتاب تجريبي ${LETTER[id]}`;
 const PAGES = 3;
 
@@ -150,9 +163,10 @@ function turathFile(id) {
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, HEAD, OPTIONS' };
 
 /**
- * A context whose every request is answered here. `holdTurath` keeps a book's
- * file request unanswered until `release(id)`: the row's downloading text can
- * be read, and "Stop now" can land, while the file is on the wire.
+ * A context whose every request is answered here. `net.hold(key)` keeps the
+ * requests logged as `key` ("GET turath 880101", "HEAD turath 880101",
+ * "GET shamela /book/880104/2") unanswered until `net.release(key)`, so a
+ * row's text can be read, and "Stop now" can land, while a request is out.
  */
 async function newContext(browser, base, profile) {
   const context = await browser.newContext({
@@ -170,13 +184,19 @@ async function newContext(browser, base, profile) {
   const releases = new Map();
   const net = {
     requests,
-    hold(id) {
-      held.set(id, new Promise((ok) => releases.set(id, ok)));
+    hold(key) {
+      held.set(key, new Promise((ok) => releases.set(key, ok)));
     },
-    release(id) {
-      releases.get(id)?.();
-      held.delete(id);
+    release(key) {
+      releases.get(key)?.();
+      held.delete(key);
     },
+  };
+  /** Log the request, wait while it is held, then answer; an answer to a request the app aborted meanwhile throws, and is dropped. */
+  const answer = async (route, key, response) => {
+    requests.push(key);
+    if (held.has(key)) await held.get(key);
+    return route.fulfill(response).catch(() => undefined);
   };
 
   await context.route('**/*', async (route) => {
@@ -193,28 +213,23 @@ async function newContext(browser, base, profile) {
     }
 
     if (url.origin === PROXY) {
-      requests.push(`${method} shamela ${url.pathname.replace(/^\/shamela/, '')}`);
+      const key = `${method} shamela ${url.pathname.replace(/^\/shamela/, '')}`;
       const book = /^\/shamela\/book\/(\d+)$/.exec(url.pathname);
       const page = /^\/shamela\/book\/(\d+)\/(\d+)$/.exec(url.pathname);
-      if (book && LETTER[book[1]]) return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'text/html' }, body: landingPage(Number(book[1])) });
-      if (page && LETTER[page[1]]) return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'text/html' }, body: shamelaPage(Number(page[1]), Number(page[2])) });
-      return route.fulfill({ status: 404, headers: CORS, body: 'Not found' });
+      const html = { ...CORS, 'content-type': 'text/html' };
+      if (book && LETTER[book[1]]) return answer(route, key, { status: 200, headers: html, body: landingPage(Number(book[1])) });
+      if (page && LETTER[page[1]]) return answer(route, key, { status: 200, headers: html, body: shamelaPage(Number(page[1]), Number(page[2])) });
+      return answer(route, key, { status: 404, headers: CORS, body: 'Not found' });
     }
 
     if (url.origin === TURATH) {
       const match = /^\/books-v3\/(\d+)\.json$/.exec(url.pathname);
       const id = match ? Number(match[1]) : 0;
-      requests.push(`${method} turath ${id}`);
-      if (id === CRAWLED || !LETTER[id]) return route.fulfill({ status: 404, headers: CORS, body: 'Not found' });
-      if (method === 'HEAD') return route.fulfill({ status: 200, headers: CORS });
-      if (held.has(id)) {
-        await held.get(id);
-        // Stopped meanwhile: the app aborted the request, and answering an
-        // aborted route throws.
-        return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: turathFile(id) }).catch(() => undefined);
-      }
-      if (id === FELL_BACK) return route.fulfill({ status: 500, headers: CORS, body: 'Server error' });
-      return route.fulfill({ status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: turathFile(id) });
+      const key = `${method} turath ${id}`;
+      if (!TURATH_HAS.has(id)) return answer(route, key, { status: 404, headers: CORS, body: 'Not found' });
+      if (method === 'HEAD') return answer(route, key, { status: 200, headers: CORS });
+      if (id === FELL_BACK) return answer(route, key, { status: 500, headers: CORS, body: 'Server error' });
+      return answer(route, key, { status: 200, headers: { ...CORS, 'content-type': 'application/json' }, body: turathFile(id) });
     }
 
     // Anything else would be the real network.
@@ -249,12 +264,52 @@ async function rows(page, store) {
   }, store);
 }
 
+/**
+ * Wait for something on the screen, counted as a check: a timeout is a FAIL
+ * with the label, not an exception that ends the run.
+ */
+async function waitCheck(label, locator, timeout = 30_000) {
+  try {
+    await locator.waitFor({ timeout });
+    check(label, true, true);
+    return true;
+  } catch {
+    check(label, 'not shown', 'shown');
+    return false;
+  }
+}
+
 /** The progress row of one book: its whole text. */
 const rowOf = (page, id) => page.locator('.rounded-md.border.p-3').filter({ hasText: title(id) });
 
 async function openCatalog(page, base) {
   await page.goto(`${base}#/catalog`);
   await page.getByText('Catalog v1').waitFor();
+}
+
+/** Tick one book's box only. */
+async function tickOnly(page, id) {
+  const boxes = page.locator('input[type="checkbox"]');
+  for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).setChecked(false);
+  await page.locator('label').filter({ hasText: title(id) }).locator('input[type="checkbox"]').setChecked(true);
+}
+
+/** Add book: look the book up and press one of its import buttons. */
+async function addByHand(page, base, id, button) {
+  await page.goto(`${base}#/import`);
+  await page.locator('input[placeholder="9260"]').fill(String(id));
+  await page.getByRole('button', { name: 'Look up book' }).click();
+  await page.getByRole('button', { name: button }).click();
+}
+
+/** Until a condition on this side holds (a request seen), or a timeout. */
+async function until(condition, timeout = 30_000) {
+  const end = Date.now() + timeout;
+  while (!condition()) {
+    if (Date.now() > end) return false;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------- scenarios
@@ -265,19 +320,22 @@ async function theBatch(browser, base, profile, dir) {
   await openCatalog(page, base);
   check('three synthetic books offered, all ticked', await page.locator('input[type="checkbox"]:checked').count(), 3);
 
-  net.hold(FAST);
+  net.hold(`GET turath ${FAST}`);
   await page.getByRole('button', { name: 'Import 3 selected' }).click();
 
   // 880101: its file held, so the row stays on the download.
-  await rowOf(page, FAST).getByText('downloading from turath.io').waitFor();
-  check('a turath book\'s row says it is downloading from turath.io', true, true);
+  await waitCheck('a turath book\'s row says it is downloading from turath.io', rowOf(page, FAST).getByText('downloading from turath.io'));
   await page.screenshot({ path: join(dir, 'downloading.png') });
-  net.release(FAST);
+  net.release(`GET turath ${FAST}`);
 
   // Then the other two, in turn: a 404, and a file that fails.
-  await rowOf(page, FELL_BACK).getByText('turath.io answered HTTP 500, so the book is being crawled from Shamela instead.').waitFor({ timeout: 60_000 });
-  check('a file that fails: the row gives the reason, in plain text', await rowOf(page, FELL_BACK).locator('p.text-muted').count(), 1);
-  await page.getByRole('button', { name: 'Go to the library' }).waitFor({ timeout: 60_000 });
+  await waitCheck(
+    'a file that fails: the row gives the reason',
+    rowOf(page, FELL_BACK).getByText('turath.io answered HTTP 500, so the book is being crawled from Shamela instead.'),
+    60_000,
+  );
+  check('…in plain text, not red', await rowOf(page, FELL_BACK).locator('p.text-muted').count(), 1);
+  await waitCheck('the batch finishes', page.getByRole('button', { name: 'Go to the library' }), 60_000);
   await page.screenshot({ path: join(dir, 'finished.png') });
 
   for (const id of [FAST, CRAWLED, FELL_BACK]) {
@@ -315,21 +373,93 @@ async function stopWhileDownloading(browser, base, profile, dir) {
   for (let i = 0; i < (await boxes.count()); i++) await boxes.nth(i).setChecked(false);
   await boxes.nth(0).setChecked(true);
 
-  net.hold(FAST);
+  net.hold(`GET turath ${FAST}`);
   await page.getByRole('button', { name: 'Import 1 selected' }).click();
-  await rowOf(page, FAST).getByText('downloading from turath.io').waitFor();
+  await waitCheck('the row says it is downloading', rowOf(page, FAST).getByText('downloading from turath.io'));
   await page.getByRole('button', { name: 'Stop now' }).click();
-  await rowOf(page, FAST).getByText('Stopped before anything was stored, so it is not in the library.').waitFor();
+  await waitCheck('stopped mid-download: the row says nothing was stored', rowOf(page, FAST).getByText('Stopped before anything was stored, so it is not in the library.'));
   check('stopped mid-download: the row says skipped', await rowOf(page, FAST).getByText('skipped', { exact: true }).count(), 1);
   check('stopped mid-download: no book row', (await rows(page, 'books')).length, 0);
   await page.screenshot({ path: join(dir, 'stopped.png') });
-  net.release(FAST);
+  net.release(`GET turath ${FAST}`);
 
   await page.getByRole('button', { name: 'Resume 1 unfinished' }).click();
-  await page.getByRole('button', { name: 'Go to the library' }).waitFor({ timeout: 60_000 });
+  await waitCheck('resumed: the batch finishes', page.getByRole('button', { name: 'Go to the library' }), 60_000);
   const books = await rows(page, 'books');
   check('resumed: imported from turath', books.map((b) => [b.source, b.importStatus]), [['turath', 'complete']]);
   check('resumed: the row says imported', await rowOf(page, FAST).getByText('imported', { exact: true }).count(), 1);
+  await context.close();
+}
+
+/**
+ * "Stop now" while the book is still in its preview reads (here, turath's
+ * HEAD held): the book must not go on to import. `stopNow` pauses only a book
+ * whose import has started, and the turath road's HEAD (up to 15 s) widened
+ * that window, so `importOne` looks at the stop once its reads are done.
+ */
+async function stopDuringPreview(browser, base, profile) {
+  const { context, net } = await newContext(browser, base, profile);
+  const page = await context.newPage();
+  await openCatalog(page, base);
+  await tickOnly(page, FAST);
+  net.hold(`HEAD turath ${FAST}`);
+  await page.getByRole('button', { name: 'Import 1 selected' }).click();
+  check('stopped in the preview: turath was being asked', await until(() => net.requests.includes(`HEAD turath ${FAST}`)), true);
+  await page.getByRole('button', { name: 'Stop now' }).click();
+  net.release(`HEAD turath ${FAST}`);
+  await waitCheck('stopped in the preview: the row says skipped', rowOf(page, FAST).getByText('skipped', { exact: true }));
+  check('stopped in the preview: no book row', (await rows(page, 'books')).length, 0);
+  check('stopped in the preview: no file asked for, no page crawled', net.requests.filter((r) => r === `GET turath ${FAST}` || /\/book\/\d+\/[2-9]$/.test(r)), []);
+  await context.close();
+}
+
+/**
+ * The plan's R15: the turath road waits on 'busy' as the crawl does. A book
+ * imported through Add book keeps the crawler busy (its page 2 held) while
+ * the batch's turath book waits its turn, then goes ahead from turath.
+ */
+async function waitBehindAnotherBook(browser, base, profile, dir) {
+  const { context, net } = await newContext(browser, base, profile);
+  const page = await context.newPage();
+  net.hold(`GET shamela /book/${BY_HAND}/2`);
+  await addByHand(page, base, BY_HAND, 'Import 3 pages');
+  check('Add book\'s crawl is under way', await until(() => net.requests.includes(`GET shamela /book/${BY_HAND}/2`)), true);
+
+  await openCatalog(page, base);
+  await tickOnly(page, FAST);
+  await page.getByRole('button', { name: 'Import 1 selected' }).click();
+  await waitCheck('busy: the turath row waits for the other import', rowOf(page, FAST).getByText('Waiting for another book’s import to finish or pause…'));
+  await page.screenshot({ path: join(dir, 'waiting.png') });
+  net.release(`GET shamela /book/${BY_HAND}/2`);
+  await waitCheck('busy: the batch finishes once the crawler is free', page.getByRole('button', { name: 'Go to the library' }), 60_000);
+
+  const books = Object.fromEntries((await rows(page, 'books')).map((b) => [b.shamelaId, [b.source, b.importStatus]]));
+  check('busy: the batch\'s book came from turath, Add book\'s from Shamela', [books[FAST], books[BY_HAND]], [['turath', 'complete'], ['shamela', 'complete']]);
+  check('busy: the row says imported', await rowOf(page, FAST).getByText('imported', { exact: true }).count(), 1);
+  await context.close();
+}
+
+/**
+ * The same book already being crawled through Add book: the batch must not
+ * refuse it (turath's road is only for a book not in the library) but wait,
+ * then continue it from the source it came by.
+ */
+async function waitBehindSameBook(browser, base, profile) {
+  const { context, net } = await newContext(browser, base, profile);
+  const page = await context.newPage();
+  net.hold(`GET shamela /book/${FAST}/2`);
+  await addByHand(page, base, FAST, 'Crawl from Shamela instead');
+  check('Add book is crawling the same book', await until(() => net.requests.includes(`GET shamela /book/${FAST}/2`)), true);
+
+  await openCatalog(page, base);
+  await tickOnly(page, FAST);
+  await page.getByRole('button', { name: 'Import 1 selected' }).click();
+  await waitCheck('same book: the row waits', rowOf(page, FAST).getByText('Waiting for another book’s import to finish or pause…'));
+  net.release(`GET shamela /book/${FAST}/2`);
+  await waitCheck('same book: the batch finishes', page.getByRole('button', { name: 'Go to the library' }), 60_000);
+  check('same book: the row says imported, not failed', await rowOf(page, FAST).getByText('imported', { exact: true }).count(), 1);
+  check('same book: one book, from Shamela, complete', (await rows(page, 'books')).map((b) => [b.source, b.importStatus]), [['shamela', 'complete']]);
+  check('same book: turath\'s file never asked for', net.requests.filter((r) => r === `GET turath ${FAST}`), []);
   await context.close();
 }
 
@@ -351,6 +481,9 @@ try {
     console.log(`\n${profile.name} (${profile.viewport.width}×${profile.viewport.height})`);
     await theBatch(browser, base, profile, dir);
     await stopWhileDownloading(browser, base, profile, dir);
+    await stopDuringPreview(browser, base, profile);
+    await waitBehindAnotherBook(browser, base, profile, dir);
+    await waitBehindSameBook(browser, base, profile);
   }
 } finally {
   await browser.close();
