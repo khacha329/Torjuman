@@ -3187,6 +3187,30 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       turathAgreement.hits === crawledAgreement.hits && turathAgreement.tried === crawledAgreement.tried,
     { turathAgreement, crawledAgreement },
   );
+
+  // The owner's confirmations are keyed by the quotation's folded words
+  // (137). A quotation holding a phrase the widened list now deletes had
+  // another key before; a confirmation saved under it must keep applying.
+  const qudsi = [...words(3), 'إن', 'الله', 'تبارك', 'وتعالى', 'قال', ...words(4)];
+  const confirmBlocks = [{ id: 'q:1', text: `${text(words(4))} ((${text(qudsi)})) ${text(words(3))}` }];
+  const place = hadithPassageKey('shamela-9', confirmBlocks, `«${text(qudsi)}»`);
+  const earlierQuote = letterFold(text(qudsi));
+  expect(
+    '186: a quotation whose key the wider fold changed carries its earlier key',
+    place !== null && place.earlierKey === `shamela-9|q:1|${earlierQuote}` && place.key !== place.earlierKey && !place.quote.includes('تبارك'),
+    place,
+  );
+  const plain = hadithPassageKey('shamela-9', [{ id: 'q:2', text: text(qudsi.slice(0, 3)) }], text(qudsi.slice(0, 3)));
+  expect('186: …and one the fold did not change has none', plain !== null && plain.earlierKey === undefined, plain);
+  const offered186: HadithChoice[] = [
+    { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10, words: '…', english: 'one', source: 'hadith-json' },
+    { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 20, words: '…', english: 'two', source: 'hadith-json' },
+  ];
+  const card186: TranslatedSegment[] = [{ type: 'hadith', arabic: `«${text(qudsi)}»`, english: '', partOf: HADITH_UNCERTAIN_NAME, hadithChoices: offered186 }];
+  const savedBefore = new Map([[`shamela-9|q:1|${earlierQuote}`, { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 20 }]]);
+  expect('186: a confirmation saved under the earlier key still applies', withHadithConfirmations(card186, 'shamela-9', confirmBlocks, savedBefore)[0].hadithPicked === 1);
+  const savedNow = new Map([[place!.key, { name: 'a ḥadīth of Ṣaḥīḥ Muslim', position: 10 }], ...savedBefore]);
+  expect('186: …and one saved under the new key wins over it', withHadithConfirmations(card186, 'shamela-9', confirmBlocks, savedNow)[0].hadithPicked === 0);
 }
 
 // ------------------------------------------------------------------- summary

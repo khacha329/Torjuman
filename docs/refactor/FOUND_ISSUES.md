@@ -6883,8 +6883,24 @@ changed:
   tablet rebuilds its index once, on first use.
 - The book-side folds that compared a matn with the dataset's spelled text
   write the signs out first (`expandHonorifics`) rather than drop them:
-  `matnFold` (so `matnShingles` and `agreement`), `shortQuoteHolds` and the
-  miss report's `words`. A crawled book has no sign, so it folds as before.
+  `matnFold` (so `matnShingles` and `agreement`), `shortQuoteHolds`,
+  `shortQuotePhrase` and the miss report's `words`. A crawled book has no
+  sign, so it folds as before. Writing out rather than deleting on both sides
+  departs from the plan's step 0 (which said each fold gets the derived list
+  or a reason): the dataset's text is left as it is, and a turath page folds
+  exactly as its crawled copy. A side effect: the commentary lookup
+  (`findSharh`, through `matnShingles`) now finds a turath matn's sharḥ
+  across a sign, which it missed before.
+- The owner's ḥadīth confirmations are keyed by the quotation's folded words
+  (`hadithPassageKey`), so the wider `HONORIFICS` changed the key of any
+  quotation holding one of the twelve added phrases (a ḥadīth qudsī's «إن
+  الله تبارك وتعالى»). A confirmation saved before is still found: the key
+  under the earlier six-phrase fold is tried after the new one
+  (`earlierKey`, `foldForMatchBefore186`); a new confirmation is saved under
+  the new key. Not covered: a confirmation saved before whose quotation,
+  from a turath book, also held a ﵁-type sign followed by «قال:», where the
+  new isnād closer now cuts the chain and so changes the words too. Turath
+  imports shipped in v0.6.34, two days before; by reading, such a row is rare.
 
 ## 187. A one-paragraph selection's text is not Block.text at a harakah edge or across a run of spaces (2026-12-03, measured)
 

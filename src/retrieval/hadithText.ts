@@ -212,6 +212,21 @@ const MAX_POSITION = 0xffff;
  */
 const HONORIFICS: readonly (readonly string[])[] = HONORIFIC_LIGATURES.map(([, words]) => letterFold(words).split(' '));
 
+/**
+ * The six phrases `HONORIFICS` named before FOUND_ISSUES 186. Kept for one
+ * reader only: the owner's ḥadīth confirmations are keyed by the quotation's
+ * folded words (`hadithPassageKey`), so a confirmation saved before the list
+ * grew is found under the words this list leaves (retrieval/hadithChoices.ts).
+ */
+const HONORIFICS_BEFORE_186: readonly (readonly string[])[] = [
+  ['صلي', 'الله', 'عليه', 'وسلم'],
+  ['عليه', 'الصلاه', 'والسلام'],
+  ['رضي', 'الله', 'عنهما'],
+  ['رضي', 'الله', 'عنهم'],
+  ['رضي', 'الله', 'عنها'],
+  ['رضي', 'الله', 'عنه'],
+];
+
 export interface FoldedText {
   /** The kept words. */
   words: string[];
@@ -221,12 +236,21 @@ export interface FoldedText {
 
 /** `letterFold`, split into words, honorifics removed, with a map back to the folded words. */
 export function foldForMatch(text: string): FoldedText {
+  return foldWithout(text, HONORIFICS);
+}
+
+/** `foldForMatch` as it was before FOUND_ISSUES 186, for the confirmations saved then. */
+export function foldForMatchBefore186(text: string): FoldedText {
+  return foldWithout(text, HONORIFICS_BEFORE_186);
+}
+
+function foldWithout(text: string, honorifics: readonly (readonly string[])[]): FoldedText {
   const all = letterFold(text).split(' ').filter(Boolean);
   const words: string[] = [];
   const source: number[] = [];
   let i = 0;
   outer: while (i < all.length) {
-    for (const honorific of HONORIFICS) {
+    for (const honorific of honorifics) {
       if (honorific.every((word, k) => all[i + k] === word)) {
         i += honorific.length;
         continue outer;

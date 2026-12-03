@@ -800,6 +800,12 @@ re-baselined check goes in its own commit of the same step, as before.
     9260, the numbered matn blocks whose `agreement` confirms: turath copy
     against crawled copy, before and after.
 - **Gap:** "inferred by reading" stays true until that measurement runs.
+- **As built** (`claude/fix-186`): the book-side folds that compare a matn
+  with the dataset's spelled text write the signs out (`expandHonorifics`)
+  instead of taking the derived list; the dataset side is unchanged. The
+  owner's saved ḥadīth confirmations are also looked up under their key from
+  before the wider list. FOUND_ISSUES 186's Fixed note has the detail and the
+  measurement.
 - **Docs:** FOUND_ISSUES 186 marked fixed; STATUS "Open found issues".
 
 ### Step 1a — the catalog group
