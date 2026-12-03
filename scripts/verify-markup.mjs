@@ -249,6 +249,19 @@
 // The dark .html lines are in the manifest; the dark .png lines are written
 // in the container like every other PNG line (DECISIONS item 98).
 //
+// A chosen theme (step 5). Five captures in every plain profile, light and
+// dark alike so the twin rule above still holds: theme-dark-chosen and
+// theme-light-chosen (reader-page with Dark or Light picked in Settings),
+// share-error-light-chosen (Light picked, loaded at a share's address,
+// which follows the system: D6) and theme-<dark|light>-chosen--display.
+// The run asserts, byte for byte, that Dark chosen in a light profile draws
+// the dark profile's reader-page, Light chosen in a dark one the light
+// profile's, and that the share draws each profile's own share-error
+// (chosenAgainstSystem). And every page newPage loads is checked for its
+// first frame: <html data-theme> is the resolved theme when <body> is
+// inserted, before React mounts, and never anything else after; the body
+// ends on that theme's page colour (no flash at night; see newPage).
+//
 // `--compare <A> <B> --rename <map.json>` compares two dumps after renaming
 // classes in A's .html through the map ({ "bg-white": "bg-surface", … }),
 // for dark mode's step 2, which moves colours written in components onto
@@ -317,6 +330,19 @@ const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf
 const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
   readFileSync(join(ROOT, 'src/platform/storage/idbSchema.ts'), 'utf8'),
 )[1]);
+/** The theme's localStorage mirror, read from src/app/theme.ts the same way. */
+const THEME_KEY = /export const THEME_KEY = '([^']+)'/.exec(readFileSync(join(ROOT, 'src/app/theme.ts'), 'utf8'))[1];
+/**
+ * Each theme's page colour as getComputedStyle writes it, from index.html's
+ * theme-color metas, which check C holds equal to --color-parchment.
+ */
+const PAGE_RGB = Object.fromEntries(
+  [...readFileSync(join(ROOT, 'index.html'), 'utf8').matchAll(/<meta name="theme-color" media="\(prefers-color-scheme: (light|dark)\)" content="#([0-9a-fA-F]{6})"/g)].map(
+    ([, theme, hex]) => [theme, `rgb(${[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`],
+  ),
+);
+/** parseHash's share route (src/app/router.ts), '#' included: a share follows the system. */
+const SHARE_HASH = /^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/;
 
 /**
  * The QUL files committed to the repository. public/qul/ is gitignored except
@@ -716,7 +742,7 @@ function seedReader({ compile = false, sharh = null } = {}) {
  */
 const EXPERIMENTAL_ON = { experimentalFeatures: true };
 
-async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
+async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null, theme = null, loadAt = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
     colorScheme: profile.colorScheme,
@@ -726,6 +752,31 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     locale: 'en-US',
     timezoneId: 'UTC',
     serviceWorkers: 'block',
+  });
+  // The first frame (dark mode step 5; docs/plans/dark-mode.md, D5): the
+  // theme the page is drawn in before React mounts, which the pre-paint
+  // script in index.html decides. Headless Chromium here paints only for a
+  // screenshot (measured: no requestAnimationFrame callback and no paint
+  // timing entry ever came), so the frame itself cannot be caught. What
+  // decides it can: nothing is painted before <body> exists, and the page's
+  // colours follow <html data-theme> alone. So the init script logs the
+  // attribute's value when <body> is inserted and every value it takes
+  // after; the check below the reload wants the resolved theme at <body>
+  // and no other value since, and the page colour in the end.
+  await context.addInitScript(() => {
+    const log = { atBody: undefined, after: [] };
+    window.__themeLog = log;
+    let current = null;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes' && record.target === document.documentElement) {
+          current = document.documentElement.getAttribute('data-theme');
+          if (log.atBody !== undefined) log.after.push(current);
+        } else if (record.type === 'childList' && log.atBody === undefined && [...record.addedNodes].some((node) => node.nodeName === 'BODY')) {
+          log.atBody = current;
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme'] });
   });
   const origin = new URL(base).origin;
   await context.route('**/*', (route) => {
@@ -889,7 +940,8 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
           : seedRows());
     // A reader seed's settings and the page's own (`settings`: Experimental
     // features for the Settings captures, since 2026-11-30).
-    const settingsPatch = readerSeed?.settings || settings ? { ...readerSeed?.settings, ...settings } : null;
+    const settingsPatch =
+      readerSeed?.settings || settings || theme ? { ...readerSeed?.settings, ...settings, ...(theme ? { theme } : {}) } : null;
     if (settingsPatch) {
       // Merged into the row the first boot wrote (idbWork.ts: one row, key
       // 'app'), so every other setting is what it would have been.
@@ -911,10 +963,33 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
       }, settingsPatch);
     }
   }
+  // A chosen theme is held twice, as the app holds it: in the settings row
+  // (above) and in the mirror the pre-paint script reads. The mirror is
+  // written last, just before the reload: written earlier, the first boot's
+  // ThemeSync, which mounted with the default settings, put "system" back
+  // over it (found by the first run of this check: Dark chosen, the page at
+  // <body> was light). The app writes both together, and a backup
+  // restore or a transfer, which writes the row alone, calls reload() in the
+  // same page, so ThemeSync rewrites the mirror before any later load.
+  if (theme) await page.evaluate(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme]);
+  // Loaded at a route, not sent there after boot, so the pre-paint script
+  // sees that route's hash (a share's, for share-error-light-chosen).
+  if (loadAt) await page.evaluate((target) => (window.location.hash = target), loadAt);
   await page.reload();
   await page.waitForFunction(() => document.body.innerText.length > 0);
+  // No flash: the first frame is already in the theme the app resolves to,
+  // on that theme's page colour. The rule is resolveTheme's (app/theme.ts):
+  // a share follows the system, so does an unset choice.
+  const choice = !theme || (loadAt && SHARE_HASH.test(loadAt)) ? 'system' : theme;
+  const expected = choice === 'system' ? profile.colorScheme : choice;
+  const first = await page.evaluate(() => ({ ...window.__themeLog, background: getComputedStyle(document.body).backgroundColor }));
+  if (first.atBody !== expected || first.after.some((value) => value !== expected) || first.background !== PAGE_RGB[expected]) {
+    throw new Error(`first frame: data-theme ${first.atBody} at <body>, then [${first.after.join(', ')}], page ${first.background}; expected ${expected} throughout on ${PAGE_RGB[expected]} (${profile.name}, theme ${theme ?? 'unset'}${loadAt ? `, at ${loadAt}` : ''})`);
+  }
+  firstFrames++;
   return page;
 }
+let firstFrames = 0;
 
 async function go(page, hash) {
   await page.evaluate((target) => {
@@ -1119,6 +1194,12 @@ async function plainCaptures(browser, base, profile, dir) {
     await capture(page, dir, name);
     await page.context().close();
   }
+  // A share follows the visitor's system whatever this device has chosen
+  // (D6): Light chosen, loaded at the share's address. In a dark profile it
+  // must still be dark (chosenAgainstSystem compares it with share-error).
+  page = await fresh({ theme: 'light', loadAt: '#/share/x/y' });
+  await capture(page, dir, 'share-error-light-chosen');
+  await page.context().close();
 
   page = await fresh();
   await go(page, `#/read/${encodeURIComponent(BOOK)}`);
@@ -1162,6 +1243,17 @@ async function plainCaptures(browser, base, profile, dir) {
   await offlineList.getByRole('button', { name: 'Fold this section' }).click();
   await capture(page, dir, 'settings--what-works-offline--folded', offlineList);
   await page.context().close();
+
+  // Settings → Display with a theme chosen: its hint says "Always <theme> on
+  // this device." whatever the system, and the page is drawn in that theme.
+  for (const theme of ['dark', 'light']) {
+    page = await fresh({ theme });
+    await go(page, '#/settings/reading');
+    const display = section(page, 'Display');
+    await display.waitFor();
+    await capture(page, dir, `theme-${theme}-chosen--display`, display);
+    await page.context().close();
+  }
 
   // ProgressBar 6: a book export held at "Compressing…".
   page = await fresh();
@@ -1412,6 +1504,16 @@ async function readerCaptures(fresh, profile, dir) {
   await page.getByTitle('Passages marked to read').waitFor();
   await capture(page, dir, 'reader-page');
   await page.context().close();
+
+  // The same page with a theme chosen in Settings (dark mode step 5): Dark
+  // on a light system, Light on a dark one, each of which must draw exactly
+  // the other system's reader-page (chosenAgainstSystem).
+  for (const theme of ['dark', 'light']) {
+    page = await open({ reader: true, theme });
+    await page.getByTitle('Passages marked to read').waitFor();
+    await capture(page, dir, `theme-${theme}-chosen`);
+    await page.context().close();
+  }
 
   // Reading mode (docs/plans/lecture-mode.md): the header's switch on
   // Reading, the margin no longer a control, and block 0 tapped — its quick
@@ -1945,6 +2047,29 @@ const asLightTwin = (html) =>
  * run, so this runs straight after the plain build, and compares the dark
  * profile's files with the twin's plain-build files recorded then.
  */
+/**
+ * A chosen theme draws what that theme's system draws: Dark chosen in a
+ * light profile is byte for byte the dark profile's reader-page, and Light
+ * chosen in a dark one the light profile's; a share with Light chosen is
+ * each profile's own share-error, the system's theme (D6). PNGs, since the
+ * .html is the same in both themes by construction.
+ */
+function chosenAgainstSystem() {
+  const problems = [];
+  for (const dark of DARK_PROFILES) {
+    const light = dark.twin;
+    for (const [chosen, system] of [
+      [`${light}/theme-dark-chosen.png`, `${dark.name}/reader-page.png`],
+      [`${dark.name}/theme-light-chosen.png`, `${light}/reader-page.png`],
+      [`${light}/share-error-light-chosen.png`, `${light}/share-error.png`],
+      [`${dark.name}/share-error-light-chosen.png`, `${dark.name}/share-error.png`],
+    ]) {
+      if (sha256(join(OUT, chosen)) !== sha256(join(OUT, system))) problems.push(`  ${chosen} is not ${system}`);
+    }
+  }
+  return problems;
+}
+
 function darkAgainstLight(plainFiles) {
   const problems = [];
   for (const dark of DARK_PROFILES) {
@@ -1998,6 +2123,13 @@ try {
         process.exit(1);
       }
       console.log('  dark .html: every capture identical to its light twin');
+      const chosen = chosenAgainstSystem();
+      if (chosen.length > 0) {
+        console.error(`\nFAIL — ${chosen.length} chosen-theme capture(s) not drawn as the system's theme draws them:\n${chosen.join('\n')}`);
+        await browser.close();
+        process.exit(1);
+      }
+      console.log(`  themes chosen: drawn as the system's; first frames: ${firstFrames} loads, each in its theme`);
     }
   }
 } catch (error) {

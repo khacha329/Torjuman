@@ -740,6 +740,442 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
   `reader-rail`, `reader-sources`, `settings-tab-reading` at 960×600 and
   600×960, light and dark.
 - **Checks**: U PASS in the container; C; T.
+- **As built** (on the owner's PC; the container part is still owed):
+  - **Captures**: five new ones in each of the four plain profiles, light
+    and dark alike so the twin rule holds: `theme-dark-chosen`,
+    `theme-light-chosen`, `share-error-light-chosen` (the plan's
+    `share-error-dark-system`, renamed because it is taken in light
+    profiles too, where it is light) and `theme-dark-chosen--display`,
+    `theme-light-chosen--display` (for "settings--display in each theme":
+    the plain `settings--display` was already captured in both). 20 .html
+    lines added to the manifest; every other .html line still matches.
+  - **Chosen against system**: the run asserts byte for byte that Dark
+    chosen in a light profile draws the dark profile's `reader-page`, Light
+    chosen in a dark one the light profile's, and that the share draws each
+    profile's own `share-error`. All eight hold.
+  - **The first frame**: headless Chromium on this PC paints only for a
+    screenshot (measured: no `requestAnimationFrame` callback and no paint
+    timing entry), so the plan's rAF assertion could not see anything. U
+    instead logs `<html data-theme>` from an init script when `<body>` is
+    inserted and every value after it, and requires the resolved theme at
+    `<body>`, no other value since, and that theme's page colour at the end:
+    nothing paints before `<body>`, and the colours follow the attribute.
+    186 loads checked, each in its theme. Probed: with the script's
+    `setAttribute` taken out, U fails at its first page ("data-theme null
+    at <body>, then [light]").
+  - **What its first run found**: U wrote the mirror before the first boot's
+    ThemeSync put "system" back over it, so the reload drew light under
+    Dark. A test artefact: the app writes both together, and a restore or
+    transfer, which writes the settings row alone, calls `reload()` in the
+    same page. U now writes the mirror just before the reload.
+  - **The container**: main has not had the release re-record yet (STATUS),
+    so Q13's order holds: that first, on main, then main merged here and
+    this branch's re-record by FOUND_ISSUES 104's procedure in a cloud
+    session, with `expected.txt` taken from this plan:
+    `grep -E '^(600x960|960x600)/[^ ]+.png
+
+- README: a **"Dark mode"** design section — the mechanism and why not
+  `dark:` classes, the mirror and why, the share rule, the palette's
+  character and the measured table's summary, check C, what the manifest
+  cannot do. "Reading marks → The rendering problem" names the tokens
+  instead of colour words.
+- `docs/STATUS.md`: a row "Dark mode (System / Light / Dark)" moving through
+  In progress → Merged; the release row notes this change's U lines.
+- `CLAUDE.md` (the owner's file; proposed in the PR, Q14): Commands gains
+  `npm run verify:contrast`; Style gains "every colour is a token in
+  `src/index.css` with a light and a dark value; no palette class or literal
+  in components (check C)"; U's row says it runs two themes and its time.
+- `docs/refactor/RESTRUCTURE.md` §5: row **C**; U's row (dark profiles).
+- `docs/ARCHITECTURE.md`: no drawn flow changes (boot is not a drawn flow);
+  `npm run docs:map` and `-- --check`.
+- `.github/workflows/deploy.yml`: `npm run verify:contrast` beside the layer
+  and map checks (`:79`, `:87`) if Q4 says gate it.
+- **Checks**: docs:map `--check`; C; X.
+
+### Step 7 — the tablet (owner only)
+
+`npm run stage`, then in **DuckDuckGo** and **Chrome**, at 960×600 and
+600×960:
+
+1. With Android in light, then dark: open the app cold (from the home-screen
+   icon and from a tab). Any white or dark flash before the page? The
+   status/toolbar colour?
+2. Settings → Reading → Display → Theme: Light on a dark system and Dark on a
+   light system; reload; close and reopen.
+3. At night, a long page of vocalised Arabic at your usual size: harakāt
+   legible, the page not glaring; verses, ḥadīth, names, skip and read marks,
+   a selection with its handles, a search hit, the jump flash.
+4. Cards, Sources, Explain, a verse sheet, a ḥadīth sheet, the rail, a
+   popover, Settings.
+5. In daylight, the same pages in light: unchanged from today.
+6. A shared link with Dark chosen: follows the system.
+7. In DuckDuckGo with its own theme set the other way from Android: which
+   does System follow? (R4.)
+
+## Checks
+
+| When | Here (this container or the PC) | Owner only |
+| --- | --- | --- |
+| Step 1 | T, B, L, docs:map, S, R, U (`.html` vs manifest; PNG dump-compare) | — |
+| Step 1b | U; dark = light dump compare | — |
+| Steps 2a–2f | T, B, L, S, R, U (PNG dump-compare, `.html` via `--rename`); P after 2f | — |
+| Step 3 | C, T | rule on Q8 |
+| Step 4 | T, B, L, S, R (+1 scenario if Q12), U (as described), C | — |
+| Step 5 | U in the container (`--write-manifest`, then PASS), C | starts the cloud session if this one is not in the container |
+| Step 6 | docs:map `--check`, C, X | — |
+| Step 7 | — | M: staged build on the tablet, DuckDuckGo and Chrome, day and night |
+
+D (storage), Q (requests) and V are not affected: no storage code, provider
+call or domain module changes (the `settings` row gains a value field the app
+writes, which D's seeded rows do not include). V is not required for this
+change; run it at release as usual. X (the reviewer) on every commit.
+
+**U's time**: about 2 min today for 386 files; dark profiles for the plain
+build add about 170 captures (~+1.5–2 min, about 4 min in all). Q7.
+
+## Risks
+
+- **R1. Light changes when it must not (steps 1–2).** Caught by U's PNG
+  dump-compare against the parent on the same machine, every commit, and the
+  `--rename` `.html` compare.
+- **R2. A rename flips which of two conflicting utilities wins** (Tailwind
+  orders utilities in the stylesheet, and the new names sort differently).
+  Caught by the same PNG compare; fixed by removing the losing class (a
+  behaviour-neutral cleanup, said in the commit).
+- **R3. A layout change slips in with a colour change (trap 7).** Only
+  colour properties change; any `border-*` width, margin or padding in a
+  diff is a review failure. R and S each step; R's theme-switch scenario
+  (Q12) proves a switch moves nothing.
+- **R4. A browser darkens the page itself.** Chrome's auto-dark and Android
+  WebView's algorithmic darkening skip pages that declare dark support; the
+  `color-scheme` meta and property declare it. DuckDuckGo's WebView may
+  report `prefers-color-scheme` from DuckDuckGo's own theme rather than
+  Android's. Neither can be shown here: tablet item 7.
+- **R5. The splash screen and the installed app's bar.** Android draws the
+  installed app's splash from the manifest's single `background_color`; a
+  dark-system owner sees a light splash for a moment before a dark page.
+  Whether the installed app's status bar follows the meta rather than the
+  manifest is Android's to show. Tablet items 1 and Q9.
+- **R6. Old engines without `color-mix()`** get Tailwind's literal fallback,
+  which is the light value, for every `/NN` opacity class. Chrome and
+  Android WebView have had `color-mix()` since 111; the tablet is far past
+  it. Noted in the README, not handled.
+- **R7. Mirror and settings disagree** (localStorage cleared, or a restore).
+  One first paint in the wrong theme, corrected when settings load (in the
+  same second); `ThemeSync` rewrites the mirror. Not checkable except by
+  hand; low cost.
+- **R8. The pre-paint script and `app/theme.ts` drift** (two copies of the
+  key, the share test and two colours). C compares the key and the colours;
+  the share test is one regex mirrored from `router.ts:99`, named in both
+  comments; U's `share-error-dark-system` capture fails if they disagree.
+- **R9. The U record mixes this change's PNGs with the owed re-record.**
+  Avoided by ordering (Q13); if not possible, two commits with two
+  expected lists.
+- **R10. Public repository.** Screenshots come from U's synthetic books;
+  the class map and C hold no book text.
+- **R11. The palette is wrong at night** although every number passes. Only
+  the tablet shows; tokens make a value change a one-line commit and C
+  re-measures it.
+
+## Questions
+
+**Q1. The dark palette's character.** Recommended: warm dark grey — page
+`#1c1a17`, cards `#25221e`, text `#e8e1d4` (13.35:1 body, 12.18:1 on cards),
+not pure black. Alternatives: neutral grey (`#1e1f21` / `#e4e4e2`), or
+darker (`#121110`, ~15.5:1) for a dimmer room. Say which, or "try it on the
+tablet first".
+
+**Q2. Should the reader page differ from the chrome** (a sepia or "night
+reading" page inside a dark app)? Recommended: no, out of scope; the tokens
+make it a later, separate theme if the tablet shows a need.
+
+**Q3. The madhhab colours.** They are not in the code (STATUS Ideas row:
+Mālikī yellow, Ḥanafī green, Ḥanbalī red, Shāfiʿī blue). Recommended:
+reserve four tokens now as **markers and tints, not text colours** —
+light `#9c8a00` / `#2e7d32` / `#b3261e` / `#1f5fbf`, dark `#e8d44d` /
+`#7ccf84` / `#f08079` / `#86aef0` — measured in C (≥ 3:1 on the page, ≥ 10
+ΔE00 from one another and from the skip and read marks, verse and name).
+Mālikī is olive-yellow in light because the skip mark is already amber.
+Alternative: leave them out until the madhhab feature is planned.
+
+**Q4. Gate check C in the deploy workflow?** Recommended: yes, beside
+`layers --check` and `docs:map --check` — no browser, under a second, and it
+is what keeps "no colour in a component" true after this PR.
+
+**Q5. Where the theme choice lives.** Recommended: `AppSettings.theme`
+(IndexedDB; travels in the work backup and the tablet transfer) plus the
+`shamela-reader.theme` localStorage mirror for the first paint. Alternative:
+localStorage only, per device, not in the work backup.
+
+**Q6. A toggle in the shared view?** Recommended: none; a share follows only
+the visitor's system, including on your own tablet with Dark chosen.
+
+**Q7. U's dark captures.** Recommended: every capture of the plain build in
+dark (+~170 captures, U from ~2 to ~4 min). Alternative: the reader
+captures, `library`, `onboarding`, `share-error` and one per Settings tab
+(~+60, ~3 min).
+
+**Q8. Today's light shortfalls.** Ratio of the ص page number 2.63 (dark
+3.96), the verse reference 3.62, the card-marker count 2.75 (dark 3.89), the
+skip margin band 2.14 (non-text); body `muted` sits at 4.501. Recommended:
+file them in step 3, and fix ص, the verse reference and the marker count in
+step 4b (one class each: full `text-muted`, `text-verse`, `text-accent` —
+4.50 / 7.39 / 4.73 in light), and give the skip band its own light token
+`#b07f22` (3.38:1). Each is a small, visible change in light, listed in the
+PR. Alternative: keep them as they are and allowed in C, as "quiet by
+design".
+
+**Q9. The manifest's colours** (splash, installed-app bar). Recommended:
+leave `#fbf9f4`; see what the tablet does in step 7, then decide.
+
+**Q10. Merge near-duplicate shades** (red-700/800/900, the three amber
+texts, two slate borders) **and add a `--color-shadow`**? Recommended: not
+in this change — step 2 must keep light identical; a follow-up if wanted.
+
+**Q11. The Theme field's words.** Recommended: label "Theme"; options
+"System", "Light", "Dark"; hint "Follows this device's setting. Right now:
+dark." / "Always dark on this device." Say if you want other words.
+
+**Q12. Add R's theme-switch scenario** (scrolled mid-book, Light → Dark →
+Light, nothing moves)? Recommended: yes, in step 4; R becomes 117 (116 at
+9249be5, measured in step 1; 56 was RESTRUCTURE's old count) and the count
+is recorded.
+
+**Q13. Order with the owed U re-record.** Recommended: the release
+re-record (FOUND_ISSUES 104) is done on main first, from a cloud session, and
+merged before step 5, so this PR's list of changed captures is only dark
+mode's. If you prefer one cloud session for both, it does the 104 re-record
+as a separate first commit with its own list.
+
+**Q14. CLAUDE.md's Style rule and Commands row** (step 6) — may the PR
+propose them? Recommended: yes; they are yours to accept in review.
+
+## Owner's answers
+
+Given 2026-12-03 in the planning session: "Approve as recommended". Each
+question takes its recommended answer:
+
+1. Q1: warm dark grey — page `#1c1a17`, cards `#25221e`, text `#e8e1d4`; the
+   values are a starting point the tablet check (step 7) may move.
+2. Q2: no separate sepia or night page; out of scope.
+3. Q3: reserve the four madhhab tokens now as markers and tints (not text),
+   with the values in Q3, measured in check C.
+4. Q4: yes, gate check C in the deploy workflow beside `layers --check` and
+   `docs:map --check` (step 6).
+5. Q5: `AppSettings.theme` plus the `shamela-reader.theme` localStorage
+   mirror for the first paint.
+6. Q6: no toggle in a shared view; it follows the visitor's system.
+7. Q7: every plain-build capture in dark (U to about 4 min).
+8. Q8: file the light shortfalls in step 3; fix ص, the verse reference and
+   the marker count with one class each, and give the skip band its own
+   light token `#b07f22`, in step 4b.
+9. Q9: leave the manifest's colours; decide after the tablet.
+10. Q10: no merging of shades and no shadow token in this change.
+11. Q11: "Theme" with System / Light / Dark and the hint as proposed.
+12. Q12: yes, R gains the theme-switch scenario in step 4 (R becomes 117:
+    116 at 9249be5, measured in step 1).
+13. Q13: the owed release re-record (FOUND_ISSUES 104) lands on main first;
+    if not, it is a separate first commit with its own list.
+14. Q14: yes, the PR may propose the CLAUDE.md Style rule and Commands row.
+
+## Appendix A — direct colours by meaning (at 9249be5)
+
+Paths under `src/`. Counts are occurrences of the literal (a `hover:` form
+counts once).
+
+**A1. Surfaces — `bg-white` (54), `/80` (4), `/70` (4), `/95`, `/85`; 64.**
+`ui/kit/index.tsx:32, 35, 61, 85(/80), 114`; `ui/kit/SettingsSection.tsx:64,
+81`; `ui/LibraryBookCard.tsx:55`; `ui/LibraryBookMenu.tsx:64, 105`;
+`ui/ImportScreen.tsx:148, 252, 445, 455`; `ui/OnboardingScreen.tsx:56`;
+`ui/ReceiveTransferScreen.tsx:202, 257, 273, 311, 335, 344`;
+`ui/share/ShareScreen.tsx:159`; `ui/UpdateBar.tsx:41`;
+`ui/settings/SettingsScreen.tsx:248(/80)`;
+`ui/settings/HadithJsonResources.tsx:327, 396`;
+`ui/settings/QulResources.tsx:244`; `ui/reader/AnchoredPanel.tsx:284, 315,
+316`; `ui/reader/CardPanel.tsx:363(/70), 373, 385, 416, 444(/80)`;
+`ui/reader/ExplanationCardView.tsx:57, 78`;
+`ui/reader/SourcesCardView.tsx:62, 83`;
+`ui/reader/TranslationCardView.tsx:144, 277(/70 + hover), 610(/70 + hover),
+622(/70), 664, 986, 992, 1073, 1089, 1129, 1274`;
+`ui/reader/MarginMenu.tsx:69`; `ui/reader/QuickList.tsx:70`;
+`ui/reader/QuickTranslationView.tsx:45(/80)`; `ui/reader/QuranSheet.tsx:185`;
+`ui/reader/ReaderHeader.tsx:68(/85), 166`; `ui/reader/ReaderScreen.tsx:1053,
+1126`; `ui/reader/SearchPanel.tsx:70`; `ui/reader/SelectionRail.tsx:111(/95)`;
+`ui/reader/ShareChapter.tsx:275`; `ui/reader/TocDrawer.tsx:106`.
+
+**A2. Text and lines on a solid fill — `text-white` (10), `border-white/40`,
+`border-t-white`; 12.** `ui/kit/index.tsx:33, 62`;
+`ui/OnboardingScreen.tsx:74, 95`; `ui/reader/CardPanel.tsx:373, 385`;
+`ui/reader/ReaderHeader.tsx:166`; `ui/reader/SelectionRail.tsx:265, 290
+(the label on ink), 388 (spinner)`; `ui/reader/SourcesCardView.tsx:251`.
+
+**A3. Scrim — `bg-black/10`, `/20`; 2.** `ui/reader/AnchoredPanel.tsx:304`;
+`ui/reader/TocDrawer.tsx:102`.
+
+**A4. Notices — amber 50/100/200/300 and 700/800/900; 162.**
+`ui/CatalogScreen.tsx:104, 112, 115, 116`; `ui/ImportScreen.tsx:176, 180,
+181, 183, 331, 361, 481, 493, 499, 500`; `ui/OnboardingScreen.tsx:139`;
+`ui/reader/BatchTranslateBar.tsx:34`; `ui/reader/BiographySheet.tsx:269`;
+`ui/reader/CompileTab.tsx:132`; `ui/reader/DictionarySheet.tsx:102, 169`;
+`ui/reader/ExplanationCardView.tsx:136, 225, 231, 253, 307, 324`;
+`ui/reader/HadithSheet.tsx:339, 382`; `ui/reader/QuickList.tsx:86, 122`;
+`ui/reader/QuickTranslationView.tsx:89, 97`; `ui/reader/ReaderScreen.tsx:828,
+835, 842, 846, 853, 855, 862, 874, 878` (the bars under the header);
+`ui/reader/ShareChapter.tsx:364`; `ui/reader/sourceRefView.tsx:37`;
+`ui/reader/SourcesCardView.tsx:158, 302, 315, 351, 352`;
+`ui/reader/TranslationCardView.tsx:251, 265, 346, 485(800), 564, 1329`;
+`ui/settings/BackupSection.tsx:226`; `ui/settings/DeviceTransfer.tsx:203`;
+`ui/settings/EntitySection.tsx:95`; `ui/settings/GlossaryTable.tsx:171`;
+`ui/settings/HadithJsonResources.tsx:362(800), 374`;
+`ui/settings/HadithSourceSection.tsx:100`; `ui/settings/KeysSection.tsx:26,
+133, 141`; `ui/settings/OfflineCapabilities.tsx:99`;
+`ui/settings/OfflineTranslation.tsx:309(700)`;
+`ui/settings/PublishedShares.tsx:146, 151`; `ui/settings/QulResources.tsx:186`;
+`ui/settings/QuranSection.tsx:76`; `ui/settings/TranslationSection.tsx:86`.
+
+**A5. Highlights in the text — amber; 3.** Search hit `bg-amber-200/70`:
+`ui/reader/BlockText.tsx:49`, `ui/reader/SearchPanel.tsx:145`. Jump flash
+`bg-amber-100/70`: `ui/reader/BlockRow.tsx:131`.
+
+**A6. Danger — red 50/100/200/700/800/900; 63.** `app/AppContext.tsx:299`;
+`ui/CatalogScreen.tsx:98, 315, 329`; `ui/ImportScreen.tsx:167`;
+`ui/kit/index.tsx:35`; `ui/LibraryScreen.tsx:290`;
+`ui/OnboardingScreen.tsx:133`; `ui/ReceiveTransferScreen.tsx:250, 345`;
+`ui/reader/CompileTab.tsx:165`; `ui/reader/ExplanationCardView.tsx:107, 285`;
+`ui/reader/NoteCardView.tsx:118`; `ui/reader/ShareChapter.tsx:297`;
+`ui/reader/SourcesCardView.tsx:104, 197, 376`;
+`ui/reader/TranslationCardView.tsx:405, 565`;
+`ui/settings/GlossaryTable.tsx:254`; `ui/settings/HadithJsonResources.tsx:309`;
+`ui/settings/KeysSection.tsx:125`; `ui/settings/OfflineCapabilities.tsx:98`;
+`ui/settings/OfflineTranslation.tsx:271`; `ui/settings/QulResources.tsx:220`;
+`ui/settings/QuranSection.tsx:53`; `ui/settings/ReferenceWorks.tsx:83`.
+
+**A7. Failed — rose 50/200/900; 6.** `ui/settings/BuildSection.tsx:169`;
+`ui/settings/RetrievalSection.tsx:41`.
+
+**A8. Success and "free" — emerald 50/100/200/300/700/800/900; 37.**
+`ui/CatalogScreen.tsx:268, 317`; `ui/OnboardingScreen.tsx:61`;
+`ui/reader/CardPanel.tsx:464`; `ui/reader/QuickList.tsx:129`;
+`ui/reader/ReaderScreen.tsx:1118, 1126`; `ui/reader/TranslationCardView.tsx:429,
+455, 522`; `ui/settings/HadithSourceSection.tsx:84`;
+`ui/settings/KeysSection.tsx:86, 120`; `ui/settings/OfflineCapabilities.tsx:79,
+96`; `ui/settings/RetrievalSection.tsx:38`;
+`ui/settings/TranslationSection.tsx:76`.
+
+**A9. Neutral — slate 50/100/200/300/400/600/700; 23.**
+`ui/OnboardingScreen.tsx:153, 155`; `ui/reader/HadithSheet.tsx:239, 240, 252,
+258` (dorar diagnostics); `ui/reader/TranslationCardView.tsx:427, 453, 465`;
+`ui/settings/HadithSourceSection.tsx:85`; `ui/settings/OfflineCapabilities.tsx:80`;
+`ui/settings/RetrievalSection.tsx:39`.
+
+**A10. Reading marks, literals; 8.** Skip `#d9a441`: `index.css:329`;
+`ui/reader/BlockRow.tsx:259` (band); `ui/reader/MarginMenu.tsx:79`;
+`ui/reader/NoteCardView.tsx:31` (border, background), `:42` (badge);
+`ui/reader/SelectionRail.tsx:371` (SVG `fill`). Skip ink `#7a5a12`:
+`ui/reader/NoteCardView.tsx:42`.
+
+**A11. Shadows, `rgba`; 2 (allowed, D3).** `ui/reader/blockLayout.ts:20`;
+`ui/reader/SelectionRail.tsx:111`.
+
+**A12. Config; 2.** `vite.config.ts:220-221` (manifest, unchanged).
+
+**A13. Already token-based, becoming named tints (D2).** `index.css:132`
+(selection), `:349, 352` (verse), `:356, 359` (ḥadīth), `:369, 373`
+(narrator), `:397` (name hover).
+
+## Appendix B — palette class → token class (step 2)
+
+| Today | Token class | Light value (unchanged) |
+| --- | --- | --- |
+| `bg-white` (and `/70 /80 /85 /95`) | `bg-surface` (same modifier) | `#fff` |
+| `text-white`, `border-white/40`, `border-t-white` | `text-on-solid`, `border-on-solid/40`, `border-t-on-solid` | `#fff` |
+| `bg-black/10`, `/20` | `bg-scrim/10`, `/20` | `#000` |
+| `bg-amber-50` (`/30 /40`) | `bg-notice` | amber-50 |
+| `bg-amber-100`, `hover:bg-amber-100` | `bg-notice-strong` | amber-100 |
+| `border-amber-200` (`/70`) | `border-notice-edge` | amber-200 |
+| `border-amber-300` | `border-notice-edge-strong` | amber-300 |
+| `text-amber-900` | `text-notice-ink` | amber-900 |
+| `text-amber-800` | `text-notice-ink-mid` | amber-800 |
+| `text-amber-700` | `text-notice-ink-soft` | amber-700 |
+| `bg-amber-200/70` | `bg-find/70` | amber-200 |
+| `bg-amber-100/70` | `bg-flash/70` | amber-100 |
+| `bg-red-50`, `bg-red-100`, `border-red-200` | `bg-danger`, `bg-danger-strong`, `border-danger-edge` | red-50, -100, -200 |
+| `text-red-700`, `-800`, `-900` | `text-danger-text`, `text-danger-ink-mid`, `text-danger-ink` | red-700, -800, -900 |
+| `bg-rose-50`, `border-rose-200`, `text-rose-900` | `bg-failed`, `border-failed-edge`, `text-failed-ink` | rose-50, -200, -900 |
+| `bg-emerald-50`, `-100` | `bg-ok`, `bg-ok-strong` | emerald-50, -100 |
+| `border-emerald-200`, `-300` | `border-ok-edge`, `border-ok-edge-strong` | emerald-200, -300 |
+| `text-emerald-700`, `-800`, `-900` | `text-ok-text`, `text-ok-ink-mid`, `text-ok-ink` | emerald-700, -800, -900 |
+| `bg-slate-50`, `-100`, `-200` | `bg-neutral`, `bg-neutral-mid`, `bg-neutral-strong` | slate-50, -100, -200 |
+| `border-slate-200`, `divide-slate-200`, `-300`, `-400` | `border-neutral-edge`, `divide-neutral-edge`, `border-neutral-edge-mid`, `border-neutral-edge-strong` | slate-200, -300, -400 |
+| `text-slate-600`, `-700` | `text-neutral-ink`, `text-neutral-ink-strong` | slate-600, -700 |
+| `[#d9a441]` (all forms), SVG `fill="#d9a441"` | `skip` (`bg-skip`, `border-skip/50`, `fill-skip` or `className="text-skip" fill="currentColor"`) | `#d9a441` |
+| `text-[#7a5a12]` | `text-skip-ink` | `#7a5a12` |
+
+The exact `oklch()` literals are copied from
+`node_modules/tailwindcss/theme.css` (4.3.3) into `@theme`; check C's source
+scan then forbids the palette classes.
+
+## Appendix C — proposed dark values
+
+| Token | Meaning | Light | Dark |
+| --- | --- | --- | --- |
+| `parchment` | page | `#fbf9f4` | `#1c1a17` |
+| `surface` | cards, sheets, popovers, inputs, bars | `#fff` | `#25221e` |
+| `ink` | body text | `#23201b` | `#e8e1d4` |
+| `muted` | secondary text | `#7a7268` | `#a8a093` |
+| `rule` | borders, dividers | `#e5ded1` | `#3d3831` |
+| `accent` | links, primary, read mark | `#7c5c2e` | `#d4ae72` |
+| `on-solid` | text on accent/ink fills | `#fff` | `#1c1a17` |
+| `verse` | Qurʾān | `#1c5c52` | `#7fc6b5` |
+| `name` | personal names | `#4d3a75` | `#bcabe8` |
+| `matn` | numbered ḥadīth block | `#f4efe3` | `#27231e` |
+| `scrim` | behind drawers | `#000` | `#000` |
+| `skip` | skip highlight and band | `#d9a441` | `#d9a441` |
+| `skip-ink` | "Skip" badge text | `#7a5a12` | `#e9c77f` |
+| `find` | search hit (at 70%) | amber-200 | `#8f7124` |
+| `flash` | jump flash (at 70%) | amber-100 | `#4b3e18` |
+| `notice`, `-strong`, `-edge`, `-edge-strong` | notice fills and borders | amber-50/100/200/300 | `#2f2815`, `#3b3219`, `#5c4b22`, `#6e5a28` |
+| `notice-ink`, `-mid`, `-soft` | notice text | amber-900/800/700 | `#f2d99a`, `#ebcb7e`, `#e0ba66` |
+| `danger`, `-strong`, `-edge` | error fills, borders | red-50/100/200 | `#36211e`, `#472720`, `#6a3a32` |
+| `danger-text`, `-ink-mid`, `-ink` | error text | red-700/800/900 | `#f29d8f`, `#f5b0a4`, `#f8c5bb` |
+| `failed`, `-edge`, `-ink` | retrieval failed row | rose-50/200/900 | `#352022`, `#6a3a3e`, `#f6bec7` |
+| `ok`, `-strong`, `-edge`, `-edge-strong` | success fills, borders | emerald-50/100/200/300 | `#182c24`, `#1e3b2f`, `#2d5a47`, `#3c7059` |
+| `ok-text`, `-ink-mid`, `-ink` | success text | emerald-700/800/900 | `#74d2a8`, `#92ddba`, `#b1e7cd` |
+| `neutral`, `-mid`, `-strong` | neutral fills | slate-50/100/200 | `#24262b`, `#2b2e34`, `#34373e` |
+| `neutral-edge`, `-mid`, `-strong` | neutral borders | slate-200/300/400 | `#3a3d44`, `#4a4e56`, `#5d626b` |
+| `neutral-ink`, `-strong` | neutral text | slate-600/700 | `#b5bbc5`, `#ccd1d9` |
+| `madhhab-maliki`, `-hanafi`, `-hanbali`, `-shafii` | reserved (Q3) | `#9c8a00`, `#2e7d32`, `#b3261e`, `#1f5fbf` | `#e8d44d`, `#7ccf84`, `#f08079`, `#86aef0` |
+| `--tint-verse` / `-hover` | verse background | verse 9% / 16% | verse 12% / 19% |
+| `--tint-hadith` / `-hover` | ḥadīth background | accent 8% / 15% | accent 9% / 16% |
+| `--tint-skip` | skip background | skip 22% | skip 22% |
+| `--selection` | `::selection` | accent 24% | `#7f9cc0` 30% |
+
+Every text pair in D8 was computed with these values; the border and edge
+values (`*-edge*`, `rule`) carry no text and were chosen by eye, not
+measured — C reports them, the tablet judges them.
+ docs/plans/dark-mode.md`. The
+    list holds only the light PNG lines that already exist and that this
+    change moves (steps 4 and 4b, measured dump to dump here); every dark
+    PNG and the override captures' PNGs have no line yet, so U reports them
+    "not in the manifest" and `--write-manifest` adds them. So do five light
+    PNGs this change moves that were never recorded (both
+    `settings-proxy-tab-reading`, and at 960×600 `reader-quick-tab`,
+    `reader-reading-mode` and `reader-reading-mode-vowelled`). Three of the
+    eleven below moved here only by anti-aliasing and may not move there.
+
+```
+600x960/settings--display.png
+600x960/settings--hadith-source.png
+600x960/settings--qur-an-translation.png
+600x960/settings--verse-and-hadith-detection.png
+960x600/reader-page-cards.png
+960x600/reader-page.png
+960x600/reader-toc.png
+960x600/settings--display.png
+960x600/settings--hadith-source.png
+960x600/settings--qur-an-translation.png
+960x600/settings--verse-and-hadith-detection.png
+```
 
 ### Step 6 — docs
 
