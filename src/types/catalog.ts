@@ -35,6 +35,13 @@ export interface CatalogEntry {
   category: string;
   /** How the first-run screen groups it: purpose, not Shamela's taxonomy. */
   group: string;
+  /**
+   * Other groups that also show it, after their own entries: the tester group
+   * names books that already have a group (9260, 21812, 12145) without listing
+   * them twice in the file. Optional, so a build that predates it reads the
+   * catalog from main and shows the book in its own group only.
+   */
+  alsoIn?: string[];
   /** Read from the pager, so the size is honest before committing to it. */
   approxPages: number;
   description: string;

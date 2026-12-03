@@ -1658,7 +1658,11 @@ async function proxyCaptures(browser, base, profile, dir) {
   await page.getByText('bundled copy').waitFor();
   const boxes = page.locator('input[type="checkbox"]');
   const count = await boxes.count();
-  for (let i = 0; i < count; i++) await boxes.nth(i).setChecked(i === 0);
+  // Untick all, then tick the first: a book listed in two groups (`alsoIn`,
+  // the tester group) has two boxes sharing one selection, so unticking its
+  // second box after ticking the first would untick both.
+  for (let i = 0; i < count; i++) await boxes.nth(i).setChecked(false);
+  await boxes.nth(0).setChecked(true);
   await page.getByRole('button', { name: 'Import 1 selected' }).click();
   // At 0% the bar is zero-width, so "attached" rather than "visible".
   await page.locator('.rounded-md.border .bg-accent').first().waitFor({ state: 'attached' });

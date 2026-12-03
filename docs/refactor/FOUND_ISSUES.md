@@ -7093,3 +7093,33 @@ asked, and the sheet show the key prompt only then. It changes the note's
 text in check U's reader captures. Left: outside the order, and harmless
 beyond a misleading link.
 
+
+## 193. Shamela's contents expander is now a `<button>`, so a crawled book gets only its top-level contents (2026-12-03, measured; found while rebuilding the catalog for the tester books)
+
+`parseBookPage` (`shamela/parseBook.ts:170-175`) finds a collapsed contents
+branch by its expander, `child.tagName === 'A' && classList.contains('exp_bu')`,
+and the importer then fetches each branch from `/ajax/titlechilds/<book>/<id>`
+(`ingest/importer.ts:105-114`). On 2026-12-03 shamela.ws writes the expander
+as `<button type="button" data-id="20" data-book-id="1110" class="exp_bu">`.
+The recorded fixtures (`fixtures/book-12145.html` and the others) have the old
+`<a href="javascript:;" … class="… exp_bu">`, so check V still passes. With
+the live page no branch is found, so no branch is fetched. Measured on 1110
+(Usd al-Ghāba): the landing page parses to 38 contents entries where the
+catalog records 8,148. The same for 8609 (42 against 249) and 10906 (26
+against 6,162). The branch endpoint itself still answers: `titlechilds/1110/20`
+returned its `<ul>` of entries. Whether 9260's contents are still all inline
+was not checked.
+
+Effect, by reading: every book crawled from Shamela from now on, Add book or
+a catalog batch, gets only its top-level contents. The contents panel and
+contents jumps are thinner, and a biography's name index, which is built from
+its contents entries, finds almost nothing. Books already imported are not
+affected, and neither is the fast import from turath, which builds the
+contents from turath's own file. `npm run catalog` fails its edition
+fingerprint on the four biographies for the same reason. This is why
+`CATALOG_ONLY` exists (`scripts/build-catalog.ts`). A fix accepts the
+expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
+`parseTocBranch`, and needs a recorded landing page in the new markup for V.
+`build-catalog.ts` counts only the landing page's contents, so its fingerprint
+would also have to expand branches as the importer does. Left: outside step
+1a of docs/plans/tester-bundle.md.

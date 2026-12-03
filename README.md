@@ -2103,7 +2103,7 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
 
 First run offers a **Suggested library**: a short list of recommended works with
 their Shamela IDs already looked up, grouped by purpose — *Texts to study*,
-*Dictionaries*, *Reference for Sources*. Recommended entries are pre-selected,
+*Dictionaries*, *Reference for Sources*, *Biographies*, *Tester books*. Recommended entries are pre-selected,
 everything is optional, it is skippable, and it is reachable afterwards from
 Settings → Add from catalog.
 
@@ -2140,6 +2140,29 @@ Confirmed IDs, with authors verified:
 | 12145 | المصباح المنير — al-Fayyūmī | dictionary | 3,532 |
 | 1673 | فتح الباري — Ibn Ḥajar | reference | 7,996 |
 | 1711 | المنهاج شرح صحيح مسلم — an-Nawawī | reference | 4,086 |
+| 239 | ثلاثة الأصول وأدلتها - وشروط الصلاة - والقواعد الأربع — Ibn ʿAbd al-Wahhāb | reading | 46 |
+| 11257 | شرح ثلاثة الأصول — Ibn ʿUthaymīn | reading | 236 |
+| 11252 | شرح القواعد الأربع — al-Fawzān | reading | 30 |
+| 12836 | الأربعون النووية — an-Nawawī | reading | 81 |
+
+**Tester books** (docs/plans/tester-bundle.md): short books in which verses
+and ḥadīth are tappable, for friends testing a live tag. The last four rows
+above, and 9260, 21812 and 12145, which keep their own group and are listed
+again here through `alsoIn`, so the file names each book once. The screen
+keys a row by group and ID, its selection is a set of IDs, so ticking a book in
+one group ticks it in the other and the batch imports it once. "Select the
+tester books" ticks the whole group; the `recommended` flags are unchanged. A
+build older than `alsoIn` reads the catalog from main and shows those three
+in their own group only. Every ID was checked on shamela.ws and on turath's
+book files on 2026-12-03. Ibn ʿUthaymīn has no sharḥ of al-Qawāʿid al-Arbaʿ on
+Shamela, so al-Fawzān's is listed (the owner's choice).
+
+`CATALOG_ONLY=239,11257 npm run catalog` re-reads only the IDs named and keeps
+every other entry's facts as last recorded. It exists because on 2026-12-03
+Shamela's book pages stopped listing collapsed contents inline (FOUND_ISSUES
+193), so the biographies' contents fingerprints fail and a full run writes
+nothing; the tester books were added that way, with every other non-biography
+ID re-read too.
 
 The catalog is refreshed from `raw.githubusercontent.com` when online and falls
 back to the bundled copy otherwise, so the recommended set can be corrected by
