@@ -7151,6 +7151,12 @@ crawl after the reader had pressed Stop. Step 1b added the turath HEAD (up to
 15 s) to those reads, which made the window wider.
 
 **Fixed** (2026-12-03, in step 1b itself, since that step widened it).
-`importOne` looks at `cancelled` once its reads are done and marks the row
-skipped, having started nothing. Checked by `verify:catalog-batch`'s "stopped
-in the preview" checks, which fail with the line removed.
+`importOne` looks once its reads are done, and on the crawl road again after
+the book row is written, at a flag only "Stop now" sets. On the first look
+the row is skipped with nothing written. On the second the book is in the
+library with no page fetched, and the row says resume it from there.
+"Finish this book, then stop" sets only `cancelled`, so a book in its preview
+reads still imports, as that button says. A first fix tested `cancelled`
+and broke this; the review of f29bab5 caught it. Checked by
+`verify:catalog-batch`: "stopped in the preview" (fails with the look
+removed) and "finish during the preview".

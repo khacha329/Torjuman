@@ -24,7 +24,8 @@
 //      stored, the row says the book is not in the library, and "Resume 1
 //      unfinished" imports it;
 //   3. "Stop now" while the book is still in its preview reads: it does not
-//      go on to import;
+//      go on to import; "Finish this book, then stop" there: it does, and the
+//      next book is skipped;
 //   4. the plan's R15, the 'busy' wait on the turath road: Add book's crawl
 //      of another book holds the crawler, the batch's row waits, then the
 //      book comes from turath;
@@ -414,6 +415,30 @@ async function stopDuringPreview(browser, base, profile) {
 }
 
 /**
+ * "Finish this book, then stop" in the same place: the book goes on and is
+ * imported. Both buttons set the batch's `cancelled`; only "Stop now" may give
+ * up a book still in its preview (a first fix for 195 skipped it for both).
+ * A second book queued behind it is skipped.
+ */
+async function finishDuringPreview(browser, base, profile) {
+  const { context, net } = await newContext(browser, base, profile);
+  const page = await context.newPage();
+  await openCatalog(page, base);
+  await tickOnly(page, FAST);
+  await page.locator('label').filter({ hasText: title(CRAWLED) }).locator('input[type="checkbox"]').setChecked(true);
+  net.hold(`HEAD turath ${FAST}`);
+  await page.getByRole('button', { name: 'Import 2 selected' }).click();
+  check('finish in the preview: turath was being asked', await until(() => net.requests.includes(`HEAD turath ${FAST}`)), true);
+  await page.getByRole('button', { name: 'Finish this book, then stop' }).click();
+  net.release(`HEAD turath ${FAST}`);
+  await waitCheck('finish in the preview: the batch ends', page.getByRole('button', { name: 'Resume 1 unfinished' }), 60_000);
+  check('finish in the preview: the book in hand is imported', await rowOf(page, FAST).getByText('imported', { exact: true }).count(), 1);
+  check('finish in the preview: the next one is skipped', await rowOf(page, CRAWLED).getByText('skipped', { exact: true }).count(), 1);
+  check('finish in the preview: one book, from turath, complete', (await rows(page, 'books')).map((b) => [b.shamelaId, b.source, b.importStatus]), [[FAST, 'turath', 'complete']]);
+  await context.close();
+}
+
+/**
  * The plan's R15: the turath road waits on 'busy' as the crawl does. A book
  * imported through Add book keeps the crawler busy (its page 2 held) while
  * the batch's turath book waits its turn, then goes ahead from turath.
@@ -482,6 +507,7 @@ try {
     await theBatch(browser, base, profile, dir);
     await stopWhileDownloading(browser, base, profile, dir);
     await stopDuringPreview(browser, base, profile);
+    await finishDuringPreview(browser, base, profile);
     await waitBehindAnotherBook(browser, base, profile, dir);
     await waitBehindSameBook(browser, base, profile);
   }

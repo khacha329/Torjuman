@@ -2208,7 +2208,8 @@ through turath and the code did not (FOUND_ISSUES 194).
 
 Stop now pressed while a book is still in its preview reads stops it there.
 `stopNow` pauses only a book whose import has started, and turath's HEAD (up to
-15 s) made that window wider. A book that Add book is already crawling is
+15 s) made that window wider. "Finish this book, then stop" pressed there lets
+the book finish, as it says. A book that Add book is already crawling is
 waited for, then continued from the source it came by, not refused.
 
 Checked by `npm run verify:catalog-batch`. It runs a synthetic batch in a
@@ -2218,7 +2219,8 @@ answered by the script. It checks:
 - the book that comes from turath, with its role and root index;
 - the book crawled after a 404;
 - the book crawled after its file fails;
-- Stop now during a download, and during the preview;
+- Stop now during a download and during the preview, and "Finish this book,
+  then stop" during the preview;
 - the wait behind Add book's crawl of another book, and of the same book.
 
 ### Where importing cannot run, the catalog still appears

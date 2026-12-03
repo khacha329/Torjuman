@@ -83,7 +83,7 @@ export interface EntryState {
    * storing, then 'indexing', which a Shamela crawl reports too at its end.
    */
   step: CrawlProgress['step'];
-  /** The page the stage is at: reading turath's file, then storing it. */
+  /** CrawlProgress.currentPage: the page turath's file is being read or stored at, or the page a crawl is on. */
   stepPage: number;
   /**
    * The book's page total as the import knows it. turath.io counts pages its
@@ -114,6 +114,12 @@ export class CatalogImportBatch {
   private state: BatchState = EMPTY;
   /** Skip everything still queued. */
   private cancelled = false;
+  /**
+   * "Stop now" only, not "Finish this book, then stop": the current book is
+   * to be given up too. Both set `cancelled`; a book still in its first reads
+   * is skipped only for this one (review of step 1b).
+   */
+  private haltNow = false;
 
   private readonly http: HttpClient;
   private readonly storage: StorageAdapter;
@@ -161,6 +167,7 @@ export class CatalogImportBatch {
   stopNow(): void {
     if (!this.state.running) return;
     this.cancelled = true;
+    this.haltNow = true;
     this.set({ stopping: true });
     // Only the batch's own book: while it waits for another book's crawl
     // (FOUND_ISSUES 142), that crawl is not the batch's to stop.
@@ -197,6 +204,7 @@ export class CatalogImportBatch {
   async start(selected: CatalogEntry[]): Promise<void> {
     if (this.state.running || selected.length === 0) return;
     this.cancelled = false;
+    this.haltNow = false;
 
     // Smallest first, whatever order they were selected in, so there is
     // something readable while the largest is still crawling.
@@ -232,6 +240,7 @@ export class CatalogImportBatch {
     if (again.length === 0) return;
 
     this.cancelled = false;
+    this.haltNow = false;
     this.set({ stopping: false });
     await this.runBatch(importOrder(again));
   }
@@ -290,21 +299,38 @@ export class CatalogImportBatch {
         turathRefusal(await this.storage.getBook(bookId)) === null &&
         (await turathHasBook(this.http, entry.shamelaId)) === true;
 
-      // Stopped during the reads above (the preview, and turath's HEAD, which
-      // can take up to 15 s): `stopNow` pauses only a book whose import has
-      // started, so without this the book would go on to import in full.
-      if (this.cancelled) {
+      // "Stop now" during the reads above (the preview, and turath's HEAD,
+      // which can take up to 15 s): `stopNow` pauses only a book whose import
+      // has started, so without this the book would go on to import in full
+      // (FOUND_ISSUES 195). Nothing has been written yet. "Finish this book,
+      // then stop" lets it go on, as it says.
+      if (this.haltNow) {
         this.patchRow(entry.shamelaId, { status: 'skipped', error: null });
         return;
       }
-      if (!fast) await createBookFromPreview(this.storage, preview);
+      if (!fast) {
+        await createBookFromPreview(this.storage, preview);
+        // The same, for a "Stop now" during those writes: the book is in the
+        // library now, with nothing fetched, and resumes from there.
+        if (this.haltNow) {
+          this.patchRow(entry.shamelaId, {
+            status: 'partial',
+            bookId,
+            error: 'Stopped before the end. Everything fetched so far is kept — resume it from the Library.',
+          });
+          return;
+        }
+      }
       this.patchRow(entry.shamelaId, {
         bookId: fast ? null : bookId,
         source: fast ? 'turath' : 'shamela',
       });
 
+      // While waiting its turn, the progress for this book id can be Add
+      // book's own import of the same book: not this row's to show.
+      let waiting = false;
       unsubscribe = this.crawler.subscribe((progress) => {
-        if (progress.bookId !== bookId) return;
+        if (progress.bookId !== bookId || waiting) return;
         const row = this.state.rows.find((r) => r.entry.shamelaId === entry.shamelaId);
         this.patchRow(entry.shamelaId, {
           pagesDone: progress.fetchedPages,
@@ -333,6 +359,7 @@ export class CatalogImportBatch {
       let outcome = await run();
       while (outcome === 'busy' && !this.cancelled) {
         this.patchRow(entry.shamelaId, { error: 'Waiting for another book’s import to finish or pause…' });
+        waiting = true;
         await Promise.race([
           this.crawler.whenIdle(),
           new Promise<void>((resolve) => {
@@ -340,6 +367,7 @@ export class CatalogImportBatch {
           }),
         ]);
         this.wakeWaiting = () => undefined;
+        waiting = false;
         if (this.cancelled) break;
         // The note goes as soon as the crawler is free: its own crawl shows
         // nothing in red.
