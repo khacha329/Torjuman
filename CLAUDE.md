@@ -247,8 +247,8 @@ Things that have already gone wrong once. Most have a README section; 5, 6,
    schema change** in the Never rule's sense: no store, index or key path
    changes, so no `DB_VERSION` bump and no `STORES` edit (the owner's ruling,
    `docs/plans/selection.md` Q13). Old rows simply lack the field, so the
-   code reading it must treat it as optional, and any backfill is the
-   feature's own code, not the upgrade branch.
+   code reading it must treat it as optional; a backfill need not be in the
+   upgrade branch.
 7. **The reader scrolls the page, not a box.** `useWindowVirtualizer` with
    `scrollMargin` measured from the screen root (observing `body` never fires:
    `html, body { height: 100% }`), a sticky header, a sticky card-panel
