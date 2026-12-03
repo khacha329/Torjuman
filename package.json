@@ -24,6 +24,7 @@
     "verify:selection": "vite build --logLevel warn && node scripts/verify-selection.mjs",
     "verify:reader": "vite build --logLevel warn && node scripts/verify-reader-scroll.mjs",
     "verify:markup": "node scripts/verify-markup.mjs",
+    "verify:contrast": "node scripts/verify-contrast.mjs",
     "verify:library": "vite build --logLevel warn && node scripts/verify-library.mjs",
     "verify:storage": "vite build --logLevel warn && node scripts/verify-storage.mjs",
     "verify:translate": "vite build --logLevel warn && node scripts/verify-translate.mjs",

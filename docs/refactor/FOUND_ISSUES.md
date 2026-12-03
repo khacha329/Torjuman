@@ -7088,3 +7088,40 @@ CSS; not seen on a device. Check R's flash test reads the class name, not
 the colour, so it cannot catch it. A fix puts the flash on an overlay or
 gives it an `!important`-free higher-specificity rule in `index.css`. Left:
 its own change.
+
+## 195. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
+
+The band that marks a skipped block in the margin (`ui/reader/BlockRow.tsx`,
+`bg-skip`, `#d9a441` on `#fbf9f4`) measures 2.14:1, below WCAG 1.4.11's 3:1
+for a mark a reader needs to see. README ("Reading marks") makes the band
+the primary signal of a skip, so it is the one skip mark that should not be
+faint. Measured by check C (`npm run verify:contrast`, pair 15) when dark
+mode's step 3 added it. The owner's Q8 (docs/plans/dark-mode.md): give the
+band its own light token, `#b07f22` (3.38:1, 12.5 ΔE00 from the read band),
+in step 4b, leaving the skip highlight's colour as it is. Allowed in C until
+then.
+
+## 196. The ص page number is 2.63:1 (2026-12-03, measured)
+
+The printed-page number in the reader's left margin
+(`ui/reader/BlockRow.tsx`, `text-muted/70` at 11 px) measures 2.63:1 on the
+page, against 4.5:1 for text; in the proposed dark palette 3.96:1. The ج
+volume number beside it is full `text-muted`, 4.50:1 (4.501), which passes
+by a thousandth: muted on the page is the palette's tightest text pair
+(check C, pair 3). Measured by check C (pair 46). The owner's Q8: full
+`text-muted` in step 4b (4.50 light, 6.71 dark). Allowed in C until then.
+
+## 197. The verse reference is 3.62:1 (2026-12-03, measured)
+
+A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,
+`text-verse/70` at 0.8em) measures 3.62:1 on the page, below 4.5:1 for small
+text. Measured by check C (pair 47). The owner's Q8: full `text-verse` in
+step 4b (7.39 light, 8.80 dark). Allowed in C until then.
+
+## 198. The card-marker count is 2.75:1 (2026-12-03, measured)
+
+When several cards start in one block, the margin marker shows their count
+(`CardMarkerDot` in `ui/reader/BlockRow.tsx`, `text-accent/70` on
+`bg-accent/15`, 10 px) at 2.75:1, below 4.5:1 for text; in the proposed
+dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
+`text-accent` in step 4b (4.73 light, 6.24 dark). Allowed in C until then.
