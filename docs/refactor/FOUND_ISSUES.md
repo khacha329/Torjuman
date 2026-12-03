@@ -2484,8 +2484,8 @@ on main, 194/386, every `.html` matching.
 
 **The container re-record (the owner's answer, 2026-12-03: option 1).**
 No PNG hash is written on the Windows PC; the owner runs these steps in a
-cloud session (the Linux container, where the record's PNG lines were
-written). They also do the re-record that item 98, Reading mode and the
+cloud session (the Linux container, where all but two of the record's PNG
+lines were written). They also do the re-record that item 98, Reading mode and the
 faster import left owed, since all of them wait for the same run.
 
 What is known here, measured on the Windows PC on 2026-12-03:
@@ -2494,16 +2494,21 @@ What is known here, measured on the Windows PC on 2026-12-03:
   fix batch 4 changed on purpose were re-recorded from this PC on the
   branch that answered the questions, since DOM reproduces across
   platforms). So in the container no `.html` line should differ.
-- The record's 125 PNG lines were written at six commits, in the container,
-  between 2026-11-15 and 2026-11-18: `3b15ef3` (76 lines), `23bc734` (17),
+- The record's 125 PNG lines were written at six commits between
+  2026-11-15 and 2026-11-18: `3b15ef3` (76 lines), `23bc734` (17),
   `5a141b6` (16), `da5d0f0` (10), `61ee5f4` (4) and `2d30f84` (2), as
-  `git blame` on the record shows. Nothing has written a PNG hash since. U
-  was dumped on this PC at each of those six commits and at `main`
-  (`e97fb41`), and each line's capture compared between its own commit and
-  `main`, both drawn by this PC's renderer: 96 of the 125 differ (every
-  visual change merged since its line was written, whether it changed the
-  DOM or only a style), and 29 are byte-identical. Those 29 should still
-  match in the container. A few of the 96 (960x600
+  `git blame` on the record shows. Nothing has written a PNG hash since.
+  The first five wrote theirs in the container. `2d30f84` is a merge made on
+  this PC, and its two lines (`reader-rail-offline-cached.png` at both
+  sizes) are this PC's hashes, as its message says; both are on the list
+  below whatever the comparison found, since the container draws them
+  differently. U was dumped on this PC at each of the six commits and at
+  `main` (`e97fb41`), and each line's capture compared between its own
+  commit and `main`, both drawn by this PC's renderer: 96 of the 125 differ
+  (every visual change merged since its line was written, whether it
+  changed the DOM or only a style), and 29 are byte-identical, one of them
+  960x600 `reader-rail-offline-cached.png`. With that one added, 97 lines
+  may differ, and the other 28 should still match in the container. A few of the 97 (960x600
   `settings--library-transfer`, `settings--published-chapters`, 600x960
   `settings--library-transfer-exporting`) differ here only by a few dozen
   anti-aliased pixels with the same DOM, so they may not differ in the
@@ -2520,10 +2525,10 @@ The steps, from a cloud session in a clone of the repository:
 git fetch origin && git switch -c claude/u-png-rerecord origin/main
 npm ci
 export LC_ALL=C                                         # one sort order for comm
-# The 96 PNG lines that may differ, listed at the end of this entry (the
+# The 97 PNG lines that may differ, listed at the end of this entry (the
 # only lines of FOUND_ISSUES.md that start with a capture's path):
 grep -E '^(600x960|960x600)/[^ ]+\.png$' docs/refactor/FOUND_ISSUES.md | sort > expected.txt
-wc -l < expected.txt                                    # 96
+wc -l < expected.txt                                    # 97
 npm run verify:markup 2>&1 | tee u-before.txt          # FAIL is expected
 # 0. The run finished. This must print one line, "FAIL — <n>/386 files match …":
 grep -E '^(PASS|FAIL) — [0-9]+/[0-9]+ files match' u-before.txt
@@ -2557,10 +2562,10 @@ in this entry where it was done.
 An earlier version of this section (2026-12-03, first commit) said the PNG
 lines were last written at `f495025` and listed 64 lines from a comparison
 with that commit: wrong, as its review found (f495025 only removed four PNG
-lines), and it said the other 61 should still match, though 32 of them had
-changed since their lines were written. The list below replaces it.
+lines), and it said the other 61 should still match, though 33 of them had
+changed since their lines were written or hold this PC's hash. The list below replaces it.
 
-The 96 PNG lines that may differ (`expected.txt`):
+The 97 PNG lines that may differ (`expected.txt`):
 
 ```
 600x960/catalog-proxy.png
@@ -2628,6 +2633,7 @@ The 96 PNG lines that may differ (`expected.txt`):
 960x600/reader-page.png
 960x600/reader-quran-similar.png
 960x600/reader-quran.png
+960x600/reader-rail-offline-cached.png
 960x600/reader-rail.png
 960x600/reader-retranslate.png
 960x600/reader-toc.png
