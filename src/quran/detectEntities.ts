@@ -133,6 +133,8 @@ interface Candidate {
   corpusFrom: number;
   corpusTo: number;
   ambiguous: boolean;
+  /** Where these words stand in the corpus: this run's place, and each āyah it ties with that holds the same book words. */
+  places: { corpusFrom: number; corpusTo: number }[];
 }
 
 /** Scan one window of words for every verse it contains. */
@@ -141,12 +143,20 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
 
   const folded = words.map((word) => word.foldedStart);
   const foldedText = rebuildFolded(words);
+  // Where each book word starts and ends in `foldedText`: `locate` compares
+  // its candidates by the whole words both sides keep, without a short word
+  // at either edge (`keptLength`).
+  const bookWordEdges = new Uint8Array(foldedText.length + 1);
+  for (const word of words) {
+    bookWordEdges[word.foldedStart] = 1;
+    bookWordEdges[word.foldedStart + word.foldedLength] = 1;
+  }
 
   const found: Candidate[] = [];
   let wordIndex = 0;
 
   while (wordIndex < words.length) {
-    const run = quran.locate(foldedText, folded[wordIndex]);
+    const run = quran.locate(foldedText, folded[wordIndex], bookWordEdges);
     if (!run) {
       wordIndex++;
       continue;
@@ -154,10 +164,15 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
 
     // The run's end, first rounded down to a whole word of the muṣḥaf
     // (`wholeWordEnd`, FOUND_ISSUES 130); query and corpus move together, as
-    // they agree letter for letter inside the run. The start is not: see
-    // `wholeWordEnd`.
-    const runFrom = run.corpusFrom;
-    const queryFrom = run.queryFrom;
+    // they agree letter for letter inside the run. The start is rounded only
+    // when it lies inside the last word of an āyah: it then moves to the next
+    // āyah's first letter (`ayahTailEnd`, FOUND_ISSUES 139). A start inside
+    // any other word is kept, as a quotation that leaves off «و» starts there
+    // (see `wholeWordEnd`).
+    const tail = quran.ayahTailEnd(run.corpusFrom);
+    const shift = tail === null ? 0 : tail - run.corpusFrom;
+    const runFrom = run.corpusFrom + shift;
+    const queryFrom = run.queryFrom + shift;
     const runTo = quran.wholeWordEnd(run.corpusTo);
     const queryTo = run.queryTo - (run.corpusTo - runTo);
 
@@ -186,12 +201,22 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
       // word of the book; the muṣḥaf rounding above is what drops it.)
       const keptFrom = words[startWord].foldedStart;
       const keptTo = words[endWord - 1].foldedStart + words[endWord - 1].foldedLength;
+      // The same words' place in each āyah they tie with, measured the same
+      // way, where a tie keeps exactly these book words (FOUND_ISSUES 145).
+      const places: { corpusFrom: number; corpusTo: number }[] = [];
+      for (const tie of run.ties) {
+        const tieTo = quran.wholeWordEnd(tie.corpusTo);
+        const tieQueryTo = tie.queryTo - (tie.corpusTo - tieTo);
+        if (keptFrom < tie.queryFrom || keptTo > tieQueryTo) continue;
+        places.push({ corpusFrom: tie.corpusFrom + (keptFrom - tie.queryFrom), corpusTo: tieTo - (tieQueryTo - keptTo) });
+      }
       found.push({
         startWord,
         endWord,
         corpusFrom: runFrom + (keptFrom - queryFrom),
         corpusTo: runTo - (queryTo - keptTo),
         ambiguous: run.ambiguous,
+        places,
       });
       wordIndex = Math.max(endWord, wordIndex + 1);
     } else {
@@ -199,7 +224,90 @@ function scanWindow(words: Word[], quran: QuranIndex): Candidate[] {
     }
   }
 
-  return longestNonOverlapping(found);
+  return longestNonOverlapping(joinAcrossOneWord(found, words, quran));
+}
+
+/**
+ * Two runs one book word apart that are one quotation in the muṣḥaf, joined.
+ *
+ * A book's spelling of one word can differ from the muṣḥaf's in a way the
+ * fold does not cover: «اللَّيْلِ» with two lāms against the muṣḥaf's «ٱلَّيۡلِ»
+ * with one. The run stops at that word and the scan starts again after it,
+ * so a whole quotation of 3:190, «إن في خلق السماوات والأرض واختلاف الليل
+ * والنهار لآيات لأولي الألباب», came out as two entities, and the first, whose
+ * words 2:164 opens with too, was named after 2:164, the first of the tie:
+ * the āyah the whole quotation belongs to was never asked about
+ * (FOUND_ISSUES 145).
+ *
+ * So for each run followed, after exactly one book word, by another: if one
+ * of the first run's places (it, and each āyah it ties with that holds the
+ * same book words) ends exactly one muṣḥaf word before one of the second
+ * run's places begins, and that muṣḥaf word is a near spelling of the book's
+ * (`nearSpelling`), the two are one quotation of that place. More than one
+ * such pairing is still a tie. Only one word, and only where the muṣḥaf has
+ * one word there between two runs that are consecutive in it. Letters are
+ * counted after the fold, which drops every alif and hamza («أن» is one
+ * letter, «وإتياء» three): two words of at most two such letters always
+ * join, a three-letter one joins when a letter agrees in place, and a longer
+ * one must be within two letters, so a long word of the book's own between
+ * two quotations does not join them («في» for 62:10's «مِن», «أن» for
+ * 2:109's «لَوۡ», measured on book 9260; DECISIONS, fix batch 3, 145).
+ */
+function joinAcrossOneWord(found: Candidate[], words: Word[], quran: QuranIndex): Candidate[] {
+  const out: Candidate[] = [];
+  for (const candidate of found) {
+    const previous = out[out.length - 1];
+    if (previous && candidate.startWord - previous.endWord === 1) {
+      const between = words[previous.endWord].folded;
+      const pairs: { from: number; to: number }[] = [];
+      for (const left of previous.places) {
+        for (const right of candidate.places) {
+          const word = quran.oneWordBetween(left.corpusTo, right.corpusFrom);
+          if (word !== null && nearSpelling(word, between)) pairs.push({ from: left.corpusFrom, to: right.corpusTo });
+        }
+      }
+      if (pairs.length > 0) {
+        out[out.length - 1] = {
+          startWord: previous.startWord,
+          endWord: candidate.endWord,
+          corpusFrom: pairs[0].from,
+          corpusTo: pairs[0].to,
+          ambiguous: pairs.length > 1,
+          places: pairs.map((pair) => ({ corpusFrom: pair.from, corpusTo: pair.to })),
+        };
+        continue;
+      }
+    }
+    out.push(candidate);
+  }
+  return out;
+}
+
+/**
+ * Whether the book's word stands for the muṣḥaf's in the gap: at most two
+ * letters apart. The review of 145 asked whether fewer than half the letters
+ * of the longer should also be required, so that two short words such as
+ * «في» and «من» are not counted as one; measured on book 9260, that bound
+ * split four quotations the book prints with one short word different
+ * (62:10, 2:109, 24:37, 2:134), each already named after the same āyah on
+ * both sides, and joined nothing wrongly without it. It is the owner's call
+ * (DECISIONS, fix batch 3, 145); this keeps the four.
+ */
+function nearSpelling(a: string, b: string): boolean {
+  return editDistance(a, b) <= 2;
+}
+
+/** Letters to change, add or remove to turn one folded word into the other. */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
 }
 
 function rebuildFolded(words: Word[]): string {

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { READING_MODE_PREFIX } from '../../lib/localKeys';
 
 // Study or Reading mode: the two ways to read a book
 // (docs/plans/lecture-mode.md; called Lecture mode until the owner renamed it
@@ -15,7 +16,9 @@ import { useCallback, useState } from 'react';
 // the whole library would have to be flipped at every change of book. In
 // localStorage, not in the database, because it is how this tablet reads, not
 // work on the book: it travels in a whole-tablet transfer (every
-// `shamela-reader.` entry does) and not in the work backup. Only Reading mode
+// `shamela-reader.` entry does, and the restore removes this tablet's own
+// reading-mode entries first, so a book the sender read in Study is in Study
+// here too: FOUND_ISSUES 156) and not in the work backup. Only Reading mode
 // is written; Study is the entry's absence, so a book never switched leaves
 // nothing behind.
 //
@@ -30,7 +33,8 @@ import { useCallback, useState } from 'react';
 
 export type ReadingMode = 'study' | 'reading';
 
-export const READING_MODE_PREFIX = 'shamela-reader.reading-mode.';
+// Declared in lib/localKeys.ts, which the whole-tablet restore reads too.
+export { READING_MODE_PREFIX };
 
 /** The part of `Storage` the mode needs, so check V can hand in a fake. */
 export interface ModeStore {

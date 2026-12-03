@@ -1,5 +1,4 @@
 import { letterFold } from '../lib/arabic';
-import { stripApparatus } from './sharh';
 
 // Why a ḥadīth segment's verified English was not found, when the reason is
 // in the segment itself: it holds commentary after the quotation.
@@ -54,7 +53,21 @@ const QUOTED_TAIL_STARTS = [
   'قالها',
 ];
 
+/**
+ * A word that opens with «روا» or «أخرج»: the takhrīj verbs with whatever the
+ * book writes on them, «رواه», «رواها», «رواهما», «أخرجه», «أخرجاه»,
+ * «أخرجهما». `stripApparatus` cleared «فرواه», «رواهما» and «أخرجهما» before
+ * the tail was read (until FOUND_ISSUES 93); «أخرجاه» it never did, and is
+ * accepted here for the first time. Any letters may follow, so «رواية»,
+ * «رواة» or «فاخرج» are accepted too: accepting only suppresses the note, a
+ * miss, never a false alarm.
+ */
+const TAKHRIJ_VERB = /^(?:روا|اخرج)[ا-ي]*(?: |$)/;
+
 function isQuotedTail(folded: string): boolean {
+  // «ف» only before a takhrīj verb: stripped from every tail it would turn
+  // «في رواية» into «ي رواية», which no start names.
+  if (TAKHRIJ_VERB.test(folded.replace(/^[وف]/, ''))) return true;
   const tail = folded.replace(/^و/, '');
   return QUOTED_TAIL_STARTS.some((start) => tail === start || tail.startsWith(`${start} `));
 }
@@ -77,7 +90,17 @@ export function hadithQuotationOverrun(arabic: string): string | null {
   if ((arabic.match(/"/g) ?? []).length >= 2) last = Math.max(last, arabic.lastIndexOf('"'));
   if (last === -1) return null;
   const rest = arabic.slice(last + 1).replace(/\[[^\]]*\]/g, ' ');
-  const folded = letterFold(stripApparatus(rest));
+  // Folded as it is, not through `stripApparatus`: that is for a matn or a
+  // ḥadīth segment's quotation, never for sharḥ prose
+  // (docs/plans/hadith-text-matching.md, Design 1), and this is the
+  // commentary after the quotation. Its isnād rule read «وفي الباب عن النبي
+  // قال: الحديث» as a chain ending at «قال:» and left «الحديث», a tail that
+  // is accepted, so the overrun was missed; and it stripped «متفق عليه من
+  // حديث أبي هريرة …، وقال النووي: …» through the colon, so a takhrīj was
+  // reported as commentary (FOUND_ISSUES 93). `isQuotedTail` accepts a tail
+  // that opens with a takhrīj verb (after «و» or «ف», `TAKHRIJ_VERB`) or with
+  // one of the starts above (after «و»).
+  const folded = letterFold(rest);
   if (folded === '' || isQuotedTail(folded)) return null;
   const words = rest
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')

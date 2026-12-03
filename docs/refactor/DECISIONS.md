@@ -1389,3 +1389,294 @@ can be reversed in its own change. D-numbers are the plan's.
   through the real reader (only the prose sent, the verse from the muṣḥaf,
   hide, Show vowelling off and on). U's reader-card-vowels draws the layer
   and its labels.
+
+## Questions from fix batch 4, 2026-12-02
+
+Four choices this batch made or left that you may want otherwise. Numbers
+are `FOUND_ISSUES.md` section numbers.
+
+- **156, second half: a deleted book's reading mode.** The restore half of
+  156 is fixed (a whole-tablet restore replaces this tablet's reading modes
+  with the sender's). The other half, that deleting a book leaves its
+  `shamela-reader.reading-mode.<bookId>` entry so the book imported again
+  under the same id opens in Reading mode, is left for you, because the
+  Library already does the opposite on purpose for the book's place:
+  `BookPlacement` outlives `deleteBook` so that a book deleted and imported
+  afresh comes back pinned, in its folder and in its place (types/library.ts,
+  check L's "deleted and imported again keeping its place").
+  - (a) **Keep it, as the placement is kept** (recommended). Deleting and
+    importing a book again is how a book is refreshed; it then opens as it
+    was read. The entry is a few bytes. Nothing to build; FOUND_ISSUES 156
+    is closed as decided.
+  - (b) Forget it on delete. Both delete sites (LibraryScreen, Reference
+    works) remove the entry, so a book imported again opens in Study, like
+    any new book. Small: a helper beside `READING_MODE_PREFIX` in
+    lib/localKeys.ts, called at the two sites, and a check in V.
+- **104. Check U's PNG lines for the sections it now captures whole.** U
+  now lets a Settings section, or a whole tab panel, that is taller than
+  Settings' scrolling area spill onto the page for its screenshot, so the
+  PNG shows all of it instead of stopping at the area's bottom edge
+  (FOUND_ISSUES 104). On this PC that changes 18 PNGs and nothing else
+  (all 193 `.html` and the other 175 PNGs byte-identical between a dump of
+  main and one of the branch, both made here): at 960x600
+  settings--api-keys, settings--glossary--open, settings--glossary--search,
+  settings--hadith-source, settings--reading, settings--translation-profiles,
+  settings--translation-profiles--claude, settings--what-works-offline; and
+  settings-proxy-tab-about, -data, -library, -reading and -translation at
+  both sizes. Six of them have a line in `docs/refactor/phase2/markup.sha256`
+  (960x600 settings--api-keys, settings--hadith-source, settings--reading,
+  settings--translation-profiles, settings--translation-profiles--claude and
+  settings--what-works-offline; at 600x960 those six fit and do not change);
+  the twelve others have none (left out by earlier lanes). The record's PNG lines were
+  written in the Linux container and none of these matched on this PC before
+  the change either (item 98), so a hash written here would be this PC's
+  renderer, not the record's. The manifest was therefore **not** edited.
+  Options:
+  1. A container `--write-manifest` (with item 98's list), then keep only
+     the PNG lines this change moves, checking the others are unchanged
+     there too.
+  2. Write this PC's hashes for those six lines now, knowing they fail in
+     the container as all PNG lines fail here.
+  *Recommended*: 1. Which captures change in the container may differ at
+  the margin: the rule is "taller than the scrolling area's visible height",
+  and with Linux's font metrics a section within a few pixels of it (600x960
+  settings--translation-profiles: 853 CSS px against about 856) may land on
+  the other side.
+- **100. The session line says "requests", not "translations".** Since the
+  fix, the line counts every HTTP request a translation sent (each retry, each
+  model the fallback asked), so one translation can be four or thirteen
+  requests, and "4 translations" for one would be wrong. The options:
+  1. **"N requests"** for the total, as now. *Recommended*: it is what the
+     number is, and D11 already counted a vowelling as one. An on-device
+     translation, which sends no request, still adds one to the total.
+  2. Keep "N translations" as a count of translations (one per card, quick
+     row or vowelling, as before), and count requests only in the
+     per-provider parts ("Claude: 3", "Gemini: 5 requests"). Two counters
+     instead of one, and a failed translation would have to decide which it
+     adds to.
+- **101. Should a busy or rate-limited half keep the earlier text?** Since
+  the fix, a part after a RECITATION split that fails before any whole
+  segment came back keeps the earlier replies' text on its error, but only
+  when the error is not one the fallback chain acts on (busy, not offered
+  to the key, rate-limited, refused key). The chain reads any text on an
+  error as output it must not throw away (`providers/fallback.ts`), so with
+  the text there a busy first half ended in a failed card showing `[ {`,
+  where before another model translated the passage; the review of 101
+  narrowed the fix so that never happens. The text of a busy or
+  rate-limited half is therefore still dropped, as before. One effect that
+  stays: a failed Gemini card that now keeps such text (after a 400, say) is
+  kept when the passage is translated again by a new selection or Translate
+  all, as any failed card with raw text is (`dropSuperseded`); Retry or
+  Retranslate on the card itself still replaces it. The options:
+  1. **As now** (recommended for now): nothing the chain does changes; a
+     failed half keeps its text only where the card fails anyway.
+  2. **Only paid text stops the chain**: a free provider's (Gemini's) text
+     and usage ride on every such error and are dropped when another model
+     answers, so the card keeps the text when no model answers. A rule in
+     `fallback.ts` by `isFree`: a change to the chain you set, for a
+     fragment rarely worth reading, so it is yours to ask for.
+
+## Fix batch 3 (scripture and detection), 2026-12-02 — merged on the owner's word; the questions below still stand
+
+### 152. Pages 2442–2444 of 9260: shamela.ws serves them empty
+
+**What was found.** Neither the parser nor the crawl lost these pages.
+shamela.ws serves `/book/9260/2442`, `/2443` and `/2444` with an empty text
+container: the `div.nass` holds one `<p>` with the paragraph's copy button
+and no text (fetched 2026-12-02; 2441 and 2445 beside them have their text).
+The app's `parsePage`, run on those three responses, returns the right page
+ids, ج٤ ص٥٨٤–٥٨٦ and no blocks, which is what the import stored. Shamela's
+database has the text: the same responses' `<meta name="description">`
+holds each page's opening words (for 2442, the bāb heading and «٩٥٨ - عن
+ابن …»). So it is the site's rendering of the page body that fails, not
+missing content. turath.io's `/page?book_id=9260&pg=2442` and the desktop
+Shamela library's copy also have it. The three empty pages are exactly the
+bāb whose title ends «/٠» (2442 opens it, 2445 opens the next), the only
+heading in the book that ends that way: a likely cause on the site's side,
+not tested.
+
+**Do books already on the tablet need these pages re-imported?** Today no
+re-import helps: shamela.ws would send the same empty pages. And Resume
+import and Retry failed never touch them even after the site is fixed: the
+crawler treats the set of stored pages as its progress and never fetches a
+stored page again (`ingest/crawler.ts`), and these were stored, not failed.
+Once shamela.ws serves them, only **deleting the book and importing it
+again** (or option 1's "Fetch this page again", if built) brings them in.
+Deleting a book deletes everything kept per book (cards, marks, Explain and
+sharḥ cards, ḥadīth confirmations, quick translations, the reading
+position: `deleteBook` in `platform/storage/idbLibrary.ts`). They can be
+kept: make a work backup first and restore it after the import. Block ids
+are made from the page and the block's place on it, so the restored work
+binds to the re-imported book (`importWork`).
+
+**Options.**
+
+1. **Report it to Shamela, and wait** (recommended). The text is in their
+   database, so the fix is theirs and the text then comes from the same
+   source as the rest of the book. Check V keeps pinning the three pages
+   against the owner's export in local-data/, so a fixed import shows there
+   once the book is imported again and a new export replaces that file. To
+   take the text in without deleting the book, a small "Fetch this page
+   again" action on a page with no blocks would fetch it from shamela.ws
+   once and store what comes back (one request per tap, no new source).
+2. **Fill an empty page from turath.io.** When a page's `div.nass` parses
+   to no blocks, ask turath's `/page` for the same page id, make blocks
+   from its text, store them, marked as turath's. The proxy route exists
+   (Explain uses it). **This changes the owner's turath terms** (DECISIONS,
+   "Explain with turath, 2026-12-01"): turath's pages were to be kept in
+   memory for the session only, never stored, with no background fetching;
+   this stores turath's text in IndexedDB for good and fetches during the
+   crawl. If turath later blocks the Worker, the text already filled stays
+   and the fallback stops. It would also fire on every page of any book that
+   parses to nothing, whether or not that page is meant to be blank, and
+   only 9260's page numbering is shown to be Shamela's on turath (check V
+   compares turath's book file for 9260, page by page: 3,781 match, these
+   three are the import's gap). As a crawl-time fallback it does nothing
+   for the 9260 already on the tablet, whose empty pages are stored and
+   never fetched again: that needs delete-and-import, or a "Fill empty
+   pages" action on the book that runs the fallback over its pages with no
+   blocks (three requests for 9260).
+3. **Leave it.** Three pages out of 3,784; check V already pins them.
+
+Nothing was built. Check V's line «the pages turath has and the import left
+empty: 2442–2444» stays as it is and still describes the import.
+
+### 145. How near must the book's word be to join two verse runs?
+
+Detection now joins two verse runs one book word apart when they are
+consecutive in the muṣḥaf around exactly one word and the book's word is
+at most two letters from the muṣḥaf's (`joinAcrossOneWord`). Letters are
+counted after the fold, which drops every alif and hamza («أن» is one
+letter, «لما» two, «وإتياء» three): two words of at most two such letters
+always join; a three-letter one joins when at least one letter agrees in
+place; a longer one must be within two letters. The review asked whether
+to require also that fewer than half the letters differ.
+
+Measured on book 9260: with that bound, four joins are lost, each a real
+quotation printed with one short word different («في» for 62:10's «مِن»,
+«أن» for 2:109's «لَوۡ», «وإتياء» in 24:37, «لما» in 2:134), and nothing
+wrong is joined without it. The joined entity takes the book's word into
+the tint and names the āyah from both sides.
+
+**Decided here, so the owner can object:** no extra bound (the four are
+kept). Say if a short word of the book's own should rather split the
+quotation.
+
+### 140. Which run decides the eleven-letter floor?
+
+Since 140, tied runs are compared by the letters in whole words on both
+sides. The floor (a run must reach eleven folded letters) is applied to
+the longest raw run among those that tie, which is what it was applied to
+before (review of 140: applied to the first tie's run, it made a phrase of
+ten letters depend on which āyah comes first in the muṣḥaf). The stricter
+choice, the floor on the whole-word length, would drop phrases such as «يا
+أيها الذين آمنوا» (ten letters) everywhere; they are found today only as
+ties, named after the first āyah. **Decided here: the floor as before.**
+Say if the stricter floor is wanted.
+
+### 140. Short words at a verse run's edge: the comparison's two worse cases
+
+Found by comparing the batch's verse detection with its base on book 9260
+(FOUND_ISSUES 140, last paragraphs). Ties are now compared without a book
+word of two folded letters or fewer at a run's edge. That is any short
+word once alif and hamza are folded away, not only particles: «وما», «أن»,
+«فإن», «قال», but also «أملا», «أحد», «شيء», «أمر», «إله». It took every
+phrase of the commentary that the batch had named after one āyah, as
+exact, back to a tie, and about thirty more that the base itself called
+exact are gone or ties. Two things are still worse than the base, at the
+level of the reader's tint (no card shows anything different):
+
+1. **Thirteen stock phrases are newly detected, as ties** («في سبيل الله
+   أو», «في سبيل الله، وما», «بالله واليوم الآخر أن»): four words with a
+   short word at the edge, which reach the four-word floor. A partial tint
+   where there was none.
+2. **18:46 quoted from the start of a block**, whose last word «أملا» folds
+   to two letters, is now a tie with 19:76, which differs only in that word.
+
+**Options.** (a) Accept both. (b) Also apply the four-word floor to the
+core, so a run needs four words without its short edge words: removes the
+thirteen and most stock phrases like them, and loses real four-word
+quotations with a short word at the edge (not measured; the owner's open
+question on 130's floor is the same kind). (c) Count only one-letter words
+as short (fold of one letter): keeps 18:46 exact, and lets «وما», «فإن»
+(two letters) decide ties again.
+
+**Recommendation: (a) now, (b) measured as its own change** together with
+130's floor question. **The owner accepted (a) and the merge (2026-12-02,
+"Yes, merge").** (b) is still open.
+
+### 116. Six routes that show a whole ḥadīth's English without measuring the share quoted
+
+FOUND_ISSUES 116 lists the routes; the sunnah.com one was fixed on
+2026-12-01 (a record must agree with the book's matn). What is left needs
+a choice, not a fix, because each measure trades one error for another:
+
+1. **The three-word route at the cited number** (`shortQuoteHolds`): where
+   `isnadEnd` leaves three words or fewer of the entry, the share is 1 and
+   the three words show the whole English. The entry's suggested fix,
+   falling back to the whole entry's length on the short routes, is what
+   115's first version did and dropped: it calls a genuinely short matn
+   with a long chain («لا ضرر ولا ضرار», four words) a part, and takes its
+   English away.
+2. **The count of words** (`shareOfMatnByCount`) reads too high when a
+   model's segment holds commentary or an unstripped chain, and too low
+   when the book opens the ḥadīth with «أخرجه …».
+3. **`findLocalHadith` by shingles** asks how much of the book's words the
+   entry holds, not how much of the entry the book quotes.
+4. **On device**, a cached record or that shingle agreement for an entity
+   that is itself a quotation of part of the ḥadīth.
+5. **Riyāḍ: card and device disagree.** A card looks by text first and
+   called 142 of the owner's 458 low-coverage matn blocks parts (no
+   English); on device and on a tap the number route calls them whole.
+
+**Options.**
+
+- **A. Measure the share on every route by `textMatchIsPart`'s two tests**
+  (coverage of the matn and count of words), with the short routes keeping
+  their own floor. Consistent, and the card and device would agree; costs
+  English on blocks that print a ḥadīth shorter than the dataset (the 142).
+- **B. Leave the routes, make device and tap follow the card for Riyāḍ**,
+  so at least the two paths agree. Smaller; the routes' own errors stay.
+- **C. Leave all as it is**, documented.
+
+**Recommendation: A, measured first** on the owner's Riyāḍ sharḥ the way
+115 was (the 1,654 numbered matn blocks), with the 142 read by hand before
+anything is merged: whether a block that prints two thirds of the ḥadīth
+the dataset prints should show the whole English is the question the
+owner has to answer, and A makes that answer the same everywhere. Nothing
+was built in fix batch 3.
+
+### 128. The whole ḥadīth behind "Show the full ḥadīth": what is still open
+
+The toggle was built on 2026-11-28 (FOUND_ISSUES 128) and, since 125, is
+drawn only for a confident choice. The entry left these for the owner:
+
+1. **The whole ḥadīth's Arabic.** Only its English is shown and stored.
+   - a) Keep it so (today). The Arabic above is the book's words; a tap on
+     the ḥadīth in the page shows the whole of it in both languages.
+   - b) Store and show the dataset's Arabic under the English. About
+     doubles what each part adds to a card (chain included), and a shared
+     chapter carries it too.
+   - c) Show it without storing it: read from the imported collection when
+     the toggle opens (as Vowels does since 160). Nothing grows, but a card
+     opened where the collection is not imported shows English only.
+   **Recommendation: c**, falling back to (a) silently when the collection
+   is not there; it follows the rule that verified text is read from its
+   source, not copied into the card.
+2. **The number in the heading** for the eight collections whose dataset
+   positions are not the printed numbers. Today the heading names the
+   collection only. Options: keep that; or print the model's citation
+   («cited as 3358») beside it, labelled as the citation, not the dataset's.
+   **Recommendation: keep it**: 127 measured the gap (Tirmidhī +70, Muslim
+   ×2.5), and a number next to the dataset's English reads as its address.
+3. **Open or closed is not stored.** A card drawn afresh is closed (after a
+   reload, after turning the tablet). **Recommendation: leave it**; storing
+   it would write the card on every tap.
+4. **Cards made before 128 have no button** until retranslated. Options: a
+   one-off pass that fills `wholeHadith` on stored parts from the imported
+   collections (by their `partOf`, through the same search), or leave them.
+   **Recommendation: leave them**; a retranslation of the card gives the
+   button, and a pass that rewrites stored cards is a migration the owner
+   should ask for.
+
+Nothing was built.

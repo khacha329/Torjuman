@@ -171,6 +171,7 @@ export class ShareStorageAdapter implements StorageAdapter {
   }
 
   putPage = ignored;
+  putPages = ignored;
 
   // --------------------------------------------------------------- blocks
 

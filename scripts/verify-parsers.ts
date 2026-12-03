@@ -28,7 +28,7 @@ g.HTMLElement = dom.window.HTMLElement;
 const { parseBookPage } = await import('../src/shamela/parseBook');
 const { parsePage, parseBlocks } = await import('../src/shamela/parsePage');
 const { detectBlockType } = await import('../src/shamela/structure');
-const { normalize, parseArabicNumber } = await import('../src/lib/arabic');
+const { normalize, parseArabicNumber, findInDisplayText } = await import('../src/lib/arabic');
 const { parseCitation } = await import('../src/shamela/quranRefs');
 const { sha256 } = await import('../src/lib/hash');
 
@@ -78,6 +78,12 @@ expect(
   `→ "${normalize(vocalised)}"`,
 );
 
+// FOUND_ISSUES 89: the display pattern allows every mark `normalize` removes,
+// so a hit is located in text that carries U+0610 (a small high sign) or
+// U+08F0 (the muṣḥaf's open tanwīn), as in text that carries none.
+check('89: a hit is located across a small high sign and an open tanwīn',
+  [findInDisplayText('محمدؐ رسول الله', normalize('محمد رسول')), findInDisplayText('في ظلماتࣰ بعضها', normalize('ظلمات بعضها'))],
+  [[0, 10], [3, 15]]);
 check('arabic numerals parsed', parseArabicNumber('٦٨١'), 681);
 check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
@@ -258,7 +264,7 @@ expect(
 
 console.log('\n=== Ingest pipeline ===');
 
-const { storePage, reparsePage, TocIndex } = await import('../src/ingest/importer');
+const { storePage, reparsePage, parseDownloadedPage, TocIndex } = await import('../src/ingest/importer');
 
 type AnyRecord = Record<string, unknown>;
 
@@ -405,11 +411,18 @@ const fakeBook = {
     '',
   );
 
-  // Re-fetching a page the crawler already has (a retry, an overlapping resume)
-  // goes through storePage, not reparsePage — same guarantee required.
-  const parsed500 = parsePage(read('page-9260-500.html'), 9260)!;
+  // Re-fetching a page whose blocks are already stored (its page row lost to
+  // a reload between the two writes, which the crawler then sees as a gap)
+  // goes through the crawler's own path: parseDownloadedPage, then the
+  // blocks written over their old rows by id, then the page row
+  // (ingest/crawler.ts). The crawler deletes nothing first, so the same
+  // guarantee — same ids, no extras — has to come from the parse alone.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await storePage(storage as any, fakeBook as any, parsed500 as any, tocIndex);
+  const refetched = parseDownloadedPage(fakeBook as any, read('page-9260-500.html'), tocIndex)!;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await storage.putBlocks(refetched.blocks as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await storage.putPage(refetched.page as any);
   expect(
     're-fetching an already-stored page also reuses its block IDs',
     [...before.keys()].every((id) => storage.blocks.has(id)),
@@ -1705,7 +1718,7 @@ check(
 check('it covers every āyah', englishBundle.ayat.length, 6236);
 expect(
   'and 2:255 reads correctly',
-  quranEnglish.at(quran.flatIndexOf(2, 255))?.startsWith('Allah! There is no deity save Him'),
+  quranEnglish.at(quran.flatIndexOf(2, 255))?.startsWith('Allah! There is no deity save Him') === true,
   '',
 );
 expect(
@@ -3353,7 +3366,7 @@ console.log('\n=== Catalog import batch ===');
     expect(
       '  having returned normally, not thrown',
       true,
-      '(so the outcome must be read off the crawler, never assumed from a clean return)',
+      '(a stand-in of the old shape; the real crawler now returns how it ended — check "142" below)',
     );
   }
 
@@ -3368,8 +3381,17 @@ console.log('\n=== Catalog import batch ===');
     check('"finish this book, then stop" does NOT pause the crawler', crawler.pauseCalls, 0);
     check('  but does mark the batch stopping', batch.current.stopping, true);
 
+    // Since FOUND_ISSUES 142 it pauses the batch's own book only: one the
+    // batch is waiting behind belongs to someone else.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (batch as any).crawling = 'other';
+    await crawler.start('b1');
     batch.stopNow();
-    check('"stop now" pauses the crawler', crawler.pauseCalls, 1);
+    check('"stop now" does not pause another book’s crawl the batch is waiting behind', crawler.pauseCalls, 0);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (batch as any).crawling = 'b1';
+    batch.stopNow();
+    check('"stop now" pauses the crawler on the batch’s own book', crawler.pauseCalls, 1);
   }
 
   // --- neither fires when nothing is running ---------------------------
@@ -4324,7 +4346,7 @@ console.log('\n=== Taqrīb entries parse out of the body (Amendment 17 Part 3) =
   const graded = parseTaqribEntry('١٢٣- فلان بن فلان الكوفي ثقة حافظ من الثالثة مات سنة عشر');
   check('a qualified grading is read whole', graded?.profile.ibnHajar?.value, 'ثقة حافظ');
   check('  the ṭabaqa comes with it', graded?.profile.generation?.value, 'الثالثة');
-  expect('  and the death clause', graded?.profile.death?.value.startsWith('مات سنة'), '');
+  expect('  and the death clause', graded?.profile.death?.value.startsWith('مات سنة') === true, '');
   check('  with the nisba as the known-as', graded?.profile.knownAs?.value, 'الكوفي');
 
   const silent = parseTaqribEntry('١٢٤- فلان بن فلان');
@@ -4377,7 +4399,7 @@ console.log('\n=== Itqan shards convert, and merge with Taqrīb (Amendment 17 Pa
 
   // "-" means the file has no value. Printing it would claim the source
   // addressed the question and had nothing to say, which is a different claim.
-  check('  a "-" placeholder is absent, not a value', profile.laqab ?? profile.knownAs, null);
+  check('  a "-" placeholder is absent, not a value', profile.knownAs, null);
   check('  and so is a "-" death', profile.death, null);
 
   // The card's «حكم ابن حجر» row must be Ibn Ḥajar's, not an aggregate that
@@ -4973,7 +4995,9 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
   const env = { ALLOWED_ORIGINS: ALLOWED };
   const PROXY = 'https://hashiya-proxy.test.workers.dev';
 
-  let sent: { target: string; method: string; body: unknown; headers: Record<string, string> } | null = null;
+  // Declared through a cast: a plain `= null` lets TypeScript narrow it to
+  // null for good, since it cannot see the stubbed fetch below assign it.
+  let sent = null as { target: string; method: string; body: unknown; headers: Record<string, string> } | null;
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (target: string, init: RequestInit) => {
     sent = {
@@ -5075,6 +5099,10 @@ console.log('\n=== The deployed proxy (proxy/worker.js) ===');
     check('  and never the Origin or a Cookie', [sent?.headers.origin, sent?.headers.cookie], [undefined, undefined]);
     check('  the session id and Retry-After are passed back and exposed to the page', [response.headers.get('Mcp-Session-Id'), response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], ['session-1', '5', 'Mcp-Session-Id, Retry-After']);
     response = await call('/shamela/book/1');
+    // Since the faster import the crawl reads a 429's Retry-After
+    // (ingest/rateLimiter.ts), so /shamela exposes it — and only it.
+    check('  /shamela passes Retry-After back, and not the session id', [response.headers.get('Retry-After'), response.headers.get('Mcp-Session-Id'), response.headers.get('Access-Control-Expose-Headers')], ['5', null, 'Retry-After']);
+    response = await call('/dorar/x');
     check('  other routes pass neither back', [response.headers.get('Retry-After'), response.headers.get('Access-Control-Expose-Headers')], [null, null]);
     response = await call('/shamela-mcp/', { Origin: ALLOWED });
     check('  a GET on it is refused', response.status, 405);
@@ -5617,6 +5645,9 @@ console.log('\n=== Shared views ===');
   // -- the read-only adapter
 
   const shareStorage = new ShareStorageAdapter(bundle, ownStorage);
+  // The app holds it as a StorageAdapter, whose writes take arguments; the
+  // class's own signatures drop the ones it ignores.
+  const shareAsAdapter: import('../src/platform/storage/StorageAdapter').StorageAdapter = shareStorage;
 
   check('the shared book is readable', (await shareStorage.getBook(BOOK))?.title, 'شرح رياض الصالحين');
   check('an unrelated book is not', await shareStorage.getBook('shamela-1'), undefined);
@@ -5650,15 +5681,15 @@ console.log('\n=== Shared views ===');
 
   // The acceptance criterion, stated as a test: nothing a visitor does while
   // reading a shared chapter can write that chapter into their own library.
-  await shareStorage.putBook({} as never);
-  await shareStorage.putBlocks([] as never);
-  await shareStorage.putCard({} as never);
-  await shareStorage.putExplanationCard({} as never);
-  await shareStorage.putMarks([] as never);
-  await shareStorage.putEntities([] as never);
-  await shareStorage.putReadingPosition({} as never);
-  await shareStorage.putHadith({} as never);
-  await shareStorage.putNarratorProfiles([] as never);
+  await shareAsAdapter.putBook({} as never);
+  await shareAsAdapter.putBlocks([] as never);
+  await shareAsAdapter.putCard({} as never);
+  await shareAsAdapter.putExplanationCard({} as never);
+  await shareAsAdapter.putMarks([] as never);
+  await shareAsAdapter.putEntities([] as never);
+  await shareAsAdapter.putReadingPosition({} as never);
+  await shareAsAdapter.putHadith({} as never);
+  await shareAsAdapter.putNarratorProfiles([] as never);
   check('no write reaches the visitor’s own database', ownWrites, 0);
 
   let exportRefused = '';
@@ -5722,6 +5753,7 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
       keys: () => [...items.keys()],
       get: (key: string) => items.get(key) ?? null,
       set: (key: string, value: string) => void items.set(key, value),
+      remove: (key: string) => void items.delete(key),
       items,
     };
   }
@@ -5745,6 +5777,7 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
     'shamela-reader.onboarded': '1',
     'shamela-reader.catalogOffered': '1',
     'shamela-reader.anthropic-api-key': 'sk-ant-test',
+    'shamela-reader.reading-mode.book-1': 'reading',
     'someone-else.flag': 'x',
   });
 
@@ -5772,7 +5805,12 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
   expect('  and measures the unpacked size', summary.uncompressedBytes > withKeys.size, '');
 
   // Pass 2 replaces the tablet with an exact copy.
-  const targetLocal = makeLocal({ 'shamela-reader.gemini-api-key': 'only-here' });
+  // A book in Reading mode on this tablet that the sender had in Study,
+  // where Study is the entry's absence (FOUND_ISSUES 156).
+  const targetLocal = makeLocal({
+    'shamela-reader.gemini-api-key': 'only-here',
+    'shamela-reader.reading-mode.old-book': 'reading',
+  });
   await restoreDevice(withKeys, target.storage, { local: targetLocal });
   expect(
     'the receiving tablet becomes an exact copy',
@@ -5785,6 +5823,8 @@ console.log('\n=== Moving a whole tablet to another, as one file ===');
   check('  the API key comes across when asked for', targetLocal.items.get('shamela-reader.anthropic-api-key'), 'sk-ant-test');
   check('  a key only on this tablet is kept', targetLocal.items.get('shamela-reader.gemini-api-key'), 'only-here');
   check('  another app’s storage is not copied', targetLocal.items.has('someone-else.flag'), false);
+  check('  a book the sender read in Reading mode comes across in it', targetLocal.items.get('shamela-reader.reading-mode.book-1'), 'reading');
+  check('  a book in Reading mode only on this tablet goes back to Study', targetLocal.items.has('shamela-reader.reading-mode.old-book'), false);
 
   const keyless = makeLocal({});
   const fresh = makeDevice(11, { books: [], pages: [], blocks: [], qulEntries: [], narratorProfiles: [], glossary: [], cards: [] });
@@ -5900,7 +5940,7 @@ console.log('\n=== Moving a tablet through the proxy instead of a saved file ===
       },
       async get(key: string) {
         const found = store.get(key);
-        return found ? new Response(found.bytes).body : null;
+        return found ? new Response(found.bytes as Uint8Array<ArrayBuffer>).body : null;
       },
       async delete(key: string) {
         store.delete(key);
@@ -6046,7 +6086,7 @@ console.log('\n=== A selection survives its blocks scrolling out of the virtuali
   const stored = [0, 1, 2, 3].map((i) => ({
     id: `v:p1:${i}`,
     text: `الفقرة ${i} من الكتاب`,
-  })) as unknown as Parameters<typeof readSelection>[0];
+  })) as unknown as NonNullable<Parameters<typeof readSelection>[0]>;
 
   // Only the two endpoints are mounted, as when the blocks between them have
   // scrolled out of the virtualized range: 1 and 2 are not in the DOM at all.
@@ -6857,11 +6897,26 @@ console.log('\nGemini: source pieces, partial replies, the rest of a passage');
     '«متن للتجربة» الحديث',
     '«متن للتجربة» أو كما قال',
     '«متن للتجربة» [البخاري: ١]',
+    '«متن للتجربة» في رواية لمسلم',
+    '«متن للتجربة» فرواه مسلم',
+    '«متن للتجربة» رواهما الشيخان',
+    '«متن للتجربة» أخرجاه',
+    '«متن للتجربة» وأخرجهما أحمد',
     'قال: «متن للتجربة».',
     'متن للتجربة بلا علامات',
   ]) {
     check(`not flagged: ${tail}`, hadithQuotationOverrun(tail), null);
   }
+
+  // FOUND_ISSUES 93: the commentary after the closing mark is read as it is,
+  // not through `stripApparatus`, which is for a matn and not for sharḥ
+  // prose. Its isnād rule took «… قال:» for a chain and left «الحديث»,
+  // which hid the overrun; and it stripped «متفق عليه … وقال النووي:» to what
+  // follows the colon, which reported a takhrīj as commentary.
+  check('93: words that open like a chain after the quotation are still caught',
+    hadithQuotationOverrun('«متن للتجربة». وفي الباب عن النبي قال: الحديث'), 'وفي الباب عن النبي قال: الحديث');
+  check('93: a takhrīj naming a companion, then another scholar, is not reported as commentary',
+    hadithQuotationOverrun('«متن للتجربة» متفق عليه من حديث أبي هريرة رضي الله عنه، وقال النووي: صحيح'), null);
 
   const unpaired = 'قال: "متن بلا إغلاق ثم كلام بعده.';
   check(
@@ -7298,18 +7353,81 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   // عمران», before an āyah that begins with it.
   // 3:185, whose next āyah begins with «ل» («لَتُبۡلَوُنَّ»), as «آل» folds;
   // detected whole, as one entity. (3:190 was the first case written: its
-  // opening is also 2:164's, and detection splits it in two, on main as
-  // here — FOUND_ISSUES 145 — so it is checked below for 130's part only.)
+  // opening is also 2:164's, and detection split it in two until
+  // FOUND_ISSUES 145, checked after 140's below; here for 130's part only.)
   const imran = 'قال تعالى: (كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ وَإِنَّمَا تُوَفَّوْنَ أُجُورَكُمْ يَوْمَ الْقِيَامَةِ فَمَنْ زُحْزِحَ عَنِ النَّارِ وَأُدْخِلَ الْجَنَّةَ فَقَدْ فَازَ وَمَا الْحَيَاةُ الدُّنْيَا إِلَّا مَتَاعُ الْغُرُورِ) (آل عمران: ١٨٥)';
   check('nor does «(آل عمران» after 3:185',
     detectEntities('v130', [{ id: 'v130:0', order: 0, type: 'body', text: imran }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').map((e) => e.reference), ['3:185']);
   const imran190 = 'قال تعالى: (إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ لَآياتٍ لِأُولِي الْأَلْبَابِ) (آل عمران: ١٩٠)';
-  check('  nor after 3:190, which no reference takes into 3:191 (its split with 2:164 is 145)',
+  check('  nor after 3:190, which no reference takes into 3:191',
     detectEntities('v130', [{ id: 'v130:1', order: 0, type: 'body', text: imran190 }] as never[], { quran, hadithCollection: null })
       .filter((e) => e.type === 'quran').some((e) => e.reference.includes('3:191')), false);
   check('  and only the verses the words quote are shown',
     shown(await enrichSegments([verse(cited, '112:1-112:2')], depsFor(cited, citedPlaced))).map((s) => s[0]), ['112:1', '112:2']);
+  // FOUND_ISSUES 140: 820 āyāt end with U+200F, which the fold kept, so a
+  // quotation across the end of one stopped there. 2:7 is one of them.
+  const versesIn = (text: string) =>
+    detectEntities('v140', [{ id: 'v140:0', order: 0, type: 'body', text }] as never[], { quran, hadithCollection: null })
+      .filter((e) => e.type === 'quran').map((e) => `${e.reference} ${e.matchQuality}`);
+  check('140: a quotation across the end of an āyah closed by U+200F is one entity, its first words kept',
+    versesIn('قال: (ولهم عذاب عظيم ومن الناس من يقول آمنا بالله) وهذا'), ['2:7-2:8 exact']);
+  check('  and «إن الله على كل شيء قدير» run into 2:21 the same',
+    versesIn('قال: (إن الله على كل شيء قدير يا أيها الناس اعبدوا ربكم الذي خلقكم) وهذا'), ['2:20-2:21 exact']);
+  // Ties are compared on the whole words both sides keep: a letter of the
+  // book's next or previous word that agrees with part of a muṣḥaf word does
+  // not make one of several equal quotations the only one.
+  check('140: «وما للظالمين من أنصار» (2:270, 3:192, 5:72) with a «ل» after it is still a tie',
+    versesIn('وقال تعالى (وَمَا لِلظَّالِمِينَ مِنْ أَنْصَارٍ) لكن هذا'), ['2:270 partial']);
+  check('  so is the basmala before a word whose «ل» completes 27:31’s «ألا» (1:1 or 27:30)',
+    versesIn('بسم الله الرحمن الرحيم المقدمة'), ['1:1 partial']);
+  check('  and «الحمد لله رب العالمين» after «قال», whose «ل» agrees with 39:75’s «وقيل»',
+    versesIn('قال: الحمد لله رب العالمين وهذا'), ['1:2 partial']);
+  // The eleven-letter floor is on the longest of the tied runs, so it does
+  // not depend on which tied āyah comes first: «يا أيها الذين آمنوا» folds to
+  // ten letters, and is found as a tie whatever word follows it (review of
+  // 140: with the floor on the first tie's run, only before a word in «ل»).
+  check('  the floor does not depend on the order of the tied āyāt',
+    [versesIn('قال {يا أيها الذين آمنوا} وهذا'), versesIn('قال {يا أيها الذين آمنوا} فأرعها سمعك')], [['2:104 partial'], ['2:104 partial']]);
+  // The comparison of fix batch 3 against its base (book 9260): a function
+  // word of two folded letters or fewer at a run's edge («وما», «أو ما»,
+  // «أن», «فإن», «قال») is a whole muṣḥaf word in one āyah and part of one in
+  // the others, and decided the tie, so a phrase of the commentary was named
+  // after that āyah, as exact. Ties are compared without such words.
+  expect('  a phrase ending in a short function word is still a tie: «في سبيل الله، وما» is not 3:146 exact',
+    versesIn('والإنفاق في سبيل الله، وما أشبه ذلك').every((v) => !v.endsWith('exact')), JSON.stringify(versesIn('والإنفاق في سبيل الله، وما أشبه ذلك')));
+  expect('  nor «… أو ما» (two short words)', versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك').every((v) => !v.endsWith('exact')), JSON.stringify(versesIn('أو على المجاهدين في سبيل الله أو ما أشبه ذلك')));
+  expect('  nor «بالله واليوم الآخر أن» 9:44', versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر').every((v) => !v.endsWith('exact')), JSON.stringify(versesIn('لا يحل لامرأة تؤمن بالله واليوم الآخر أن تسافر')));
+  const shortEdge = 'والإنفاق في سبيل الله، وما أشبه ذلك';
+  const shortEdgeEntity = detectEntities('v140', [{ id: 'v140:0', order: 0, type: 'body', text: shortEdge }] as never[], { quran, hadithCollection: null })
+    .find((e) => e.type === 'quran');
+  check('  the tie still takes in the short word: the entity ends after «وما»',
+    shortEdgeEntity ? shortEdge.slice(shortEdgeEntity.startOffset, shortEdgeEntity.endOffset) : null, 'في سبيل الله، وما');
+  // FOUND_ISSUES 145: the book's «اللَّيْلِ» has two lāms, the muṣḥaf's one,
+  // so the run stopped there, and the opening before it, which 2:164 shares,
+  // was named after 2:164. Two runs one book word apart, one quotation in
+  // the muṣḥaf with that word spelled within two letters, are joined.
+  check('145: all of 3:190 quoted is one entity, 3:190, not 2:164 and the rest',
+    versesIn(imran190), ['3:190 exact']);
+  check('  unvowelled, in braces, the same',
+    versesIn('{إن في خلق السماوات والأرض واختلاف الليل والنهار لآيات لأولي الألباب}'), ['3:190 exact']);
+  check('  and all of 2:164 to «البحر», split at the same word, is one entity, 2:164',
+    versesIn('(إِنَّ فِي خَلْقِ السَّمَاوَاتِ وَالْأَرْضِ وَاخْتِلافِ اللَّيْلِ وَالنَّهَارِ وَالْفُلْكِ الَّتِي تَجْرِي فِي الْبَحْرِ)'), ['2:164 exact']);
+  // A word of two or three letters in the gap joins whatever it is, as two
+  // letters change it (DECISIONS, fix batch 3, 145): «في» for 2:255's «من».
+  check('  a short word the book has for the muṣḥaf’s («في» for «من») joins them too',
+    versesIn('له ما في السماوات وما في الأرض في ذا الذي يشفع عنده إلا بإذنه'), ['2:255 exact']);
+  check('  a word of the book’s own more than two letters from the muṣḥaf’s does not join them',
+    versesIn('إن في خلق السماوات والأرض واختلاف وهذا والنهار لآيات لأولي الألباب'), ['2:164 partial', '3:190 exact']);
+  // FOUND_ISSUES 139: a book word whose letters end the āyah before the
+  // quotation was taken into it. «عاد» folds to the end of 89:6's «بِعَادٍ».
+  const ad = 'من عقوبة عاد (إِرَمَ ذَاتِ الْعِمَادِ الَّتِي لَمْ يُخْلَقْ مِثْلُهَا فِي الْبِلادِ)';
+  const adVerse = detectEntities('v139', [{ id: 'v139:0', order: 0, type: 'body', text: ad }] as never[], { quran, hadithCollection: null })
+    .filter((e) => e.type === 'quran');
+  check('139: a start inside the last word of an āyah moves to the next āyah: «عاد» is not taken into 89:6',
+    adVerse.map((e) => [e.reference, ad.slice(e.startOffset).startsWith('(إِرَمَ')]), [['89:7-89:8', true]]);
+  check('  a start inside a word in mid-āyah is kept: «كلمة الله هي العليا» for 9:40’s «وَكَلِمَةُ ٱللَّهِ»',
+    versesIn('ليكون (كلمة الله هي العليا) وهذا'), ['9:40 exact']);
   const wide: Placed[] = [{ ...ikhlasPlaced[0], reference: '112:1-112:4' }];
   check('a model’s range wider than the words is cut to them in the same way',
     shown(await enrichSegments([verse(ikhlas, '112:1-112:4')], depsFor(ikhlas, wide))).map((s) => s[0]), ['112:1', '112:2']);
@@ -7465,7 +7583,7 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
     [woven[1].reference, woven[1].english, woven[1].partOf ?? null, woven[1].arabic === quran.textOf(2, 286)], ['2:286', 'English of 2:286', null, true]);
 
   // ---- 133: the model's English for scripture left in its prose is marked.
-  const { quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
+  const { copiedEnglish, quotationGroups, locateRenderings, markModelWording, modelWordingLabel, shiftModelWording, UNIDENTIFIED_QUOTATION } = await import('../src/retrieval/modelWording');
   const wovenProse = `${lead}(${A})${middle}`;
   const bracketed: Segment = { ...prose(wovenProse), english: 'A test commentary, He said: (Allah does not burden a soul beyond its capacity), and in it is a statement, then He said:' };
   const [markedProse] = await enrichSegments([bracketed, verse(`(${B}) (آل عمران: ٢٠٠)`, '3:200')], depsFor(text, placed));
@@ -7480,6 +7598,16 @@ console.log('\n=== Verse segments are given the verse under their words (FOUND_I
   check('133: the same verse rendered without brackets: no span is guessed, the whole English is marked',
     [wholeMarked.modelWording?.map((m) => [m.kind, m.name, m.where, m.span ?? null]), modelWordingLabel(wholeMarked.modelWording ?? [])],
     [[['quran', '2:286', 'below', null]], "Dashed line: this English is the model's and may hold its own wording of 2:286; verified translation below."]);
+  // "Copy English" (FOUND_ISSUES 134): the clipboard keeps no italics and no
+  // dashed line, so the same words are marked in text.
+  check('134: Copy English marks a found rendering between asterisks, with the label after it',
+    copiedEnglish(bracketed.english, markedProse.modelWording ?? [], verseSpan ? [verseSpan] : []),
+    "A test commentary, He said: *(Allah does not burden a soul beyond its capacity)*, and in it is a statement, then He said:\n[Between asterisks: the model's wording of 2:286; verified translation below.]");
+  check('  and, where no span was found, says the whole English is the model’s',
+    copiedEnglish(unbracketed.english, (wholeMarked.modelWording ?? []).map(({ span: _span, ...mark }) => mark), []),
+    "A test commentary, He said that Allah does not burden a soul beyond its capacity, and in it is a statement.\n[This English is the model's and may hold its own wording of 2:286; verified translation below.]");
+  check('  and leaves an English with no marks as it is',
+    copiedEnglish('Plain English.', [], []), 'Plain English.');
   const [noVerse] = await enrichSegments([unbracketed], depsFor(text, placed, ['2:286']));
   check('  a woven verse that could not be fetched: marked, with no verified translation',
     noVerse.modelWording?.map((m) => [m.name, m.where]), [['2:286', 'none']]);
@@ -7975,6 +8103,43 @@ console.log('\nVowelling on cards: a ḥadīth, from its source, only when the l
   check('a ḥadīth whose source is not on this device is left plain', absent.ok, false);
   const dorar = await ask({ arabic: VOWEL_MATN, source: 'dorar.net', reference: 'dorar:x' });
   check('  as is one with no verified Arabic (dorar.net gives none)', dorar.ok, false);
+
+  // FOUND_ISSUES 160: a ḥadīth the card identified by its text, in a
+  // collection whose numbers are not citable, keeps the model's number,
+  // far from the entry's position (`bukhari:7` here), or a reference in
+  // words `findLocalHadith` cannot read («Ṣaḥīḥ al-Bukhārī 7»); the entry was
+  // looked for only near a readable number. Now the text search is run
+  // again. The invented entry at position 400 of an in-memory Bukhārī,
+  // imported as the app imports one.
+  const { commitHadithJsonImport } = await import('../src/retrieval/hadithJsonImport');
+  const { hadithJsonCollection } = await import('../src/retrieval/hadithJson');
+  const rows = new Map<string, { id: string; resourceId: string; key: string; value: unknown }>();
+  const resources = new Map<string, { id: string; collection?: string; kind: string }>();
+  const textStorage = {
+    async putQulEntries(list: { id: string; resourceId: string; key: string; value: unknown }[]) { for (const row of list) rows.set(row.id, row); },
+    async getQulEntry(resourceId: string, key: string) { return rows.get(`${resourceId}|${key}`); },
+    async getQulEntries(resourceId: string, keys: string[]) { return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter(Boolean); },
+    async putQulResource(resource: { id: string; kind: string; collection?: string }) { resources.set(resource.id, resource); },
+    async listQulResources() { return [...resources.values()]; },
+    async deleteQulResource(id: string) { resources.delete(id); },
+    async getHadith() { return undefined; },
+  } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+  const entryAt = (number: number, arabic: string) => ({
+    key: `bukhari:${number}`,
+    value: { t: 'hadith-json', number, idInBook: number, chapterId: 1, chapterEnglish: '', narrator: 'An invented narrator', text: 'An invented English.', arabic },
+  });
+  await commitHadithJsonImport(textStorage, {
+    collection: hadithJsonCollection('bukhari')!, name: 'bukhari', details: [], sample: '', fileName: 'bukhari.json', byteSize: 0,
+    entries: [entryAt(400, VOWEL_SOURCE)],
+  } as never);
+  const far = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'bukhari:7' }));
+  check('160: a ḥadīth identified by its text far from its cited number is vowelled from the entry the text search chooses',
+    [far.ok, far.ok && far.text.startsWith('مَنْ حَفِظَ'), far.ok && far.source], [true, true, 'hadith-json']);
+  check('  labelled by the collection the search chose, by name where its numbers are not citable (review of 160)', far.ok && far.reference, 'Ṣaḥīḥ al-Bukhārī');
+  const unread = hadithVowels({ arabic: VOWEL_MATN }, await hadithVowelSource(textStorage, { arabic: VOWEL_MATN, source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' }));
+  check('  and one whose reference is words, not collection:number, the same', [unread.ok, unread.ok && unread.reference], [true, 'Ṣaḥīḥ al-Bukhārī']);
+  const unrelated = await hadithVowelSource(textStorage, { arabic: 'كلام لا يوجد في أي حديث من الأحاديث المستوردة هنا أبدا', source: 'hadith-json', reference: 'Ṣaḥīḥ al-Bukhārī 7' });
+  check('  words the search does not find are still left plain, with a reason', [unrelated.ok, !unrelated.ok && unrelated.reason !== ''], [false, true]);
 }
 
 const vowelRealFetch = globalThis.fetch;
@@ -8207,6 +8372,10 @@ console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowe
     // source's own requests and its 429 handling run as in the app.
     const sent: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
     const replay = (answers: { status: number; body: string; headers?: Record<string, string> }[]) => ({
+      // HttpClient.head (the fast import's question to turath.io); MCP never sends one.
+      head: async () => {
+        throw new Error('no HEAD in this check');
+      },
       get: async () => { throw new Error('GET is not used'); },
       post: async (url: string, body: string, options: { headers?: Record<string, string> } = {}) => {
         sent.push({ url, body: JSON.parse(body) as Record<string, unknown>, headers: options.headers ?? {} });
@@ -8442,6 +8611,21 @@ console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowe
       expect('the verse is cut out as scripture (here a part of 2:255), never given to the model', cut.segments.some((s) => s.type === 'quran' && (s.english !== '' || s.partOf === '2:255')) && !cut.prose.some((p) => p.text.includes('الْقَيُّومُ')), `(${kinds.join(', ')})`);
       expect('quoted speech ((…)) is cut out as a ḥadīth piece with its note, never given to the model', cut.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !cut.prose.some((p) => p.text.includes('علامتي')), `(${kinds.join(', ')})`);
       expect('the prose around them is what remains for the model', cut.prose.length >= 2 && cut.prose.every((p) => cut.segments[p.slot].type === 'prose'), `(${cut.prose.length} prose pieces)`);
+      // FOUND_ISSUES 148: speech the book does not mark, after a prophetic
+      // formula and a colon, and a quotation that holds a footnote marker,
+      // reached the model as prose. Invented words throughout.
+      const unmarked = await cutPassage('شرح مصنوع للتجربة. قال ﷺ: كلام نبوي مصنوع للتجربة هنا. ثم شرح بعده.');
+      expect('148: words after «قال ﷺ:», to the sentence’s end, are cut out as quoted speech',
+        unmarked.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE && s.arabic.includes('نبوي')) && !unmarked.prose.some((p) => p.text.includes('نبوي')),
+        JSON.stringify(unmarked.segments.map((s) => `${s.type}:${s.arabic}`)));
+      expect('148: …and the commentary on either side is still prose', unmarked.prose.some((p) => p.text.includes('شرح مصنوع')) && unmarked.prose.some((p) => p.text.includes('بعده')), JSON.stringify(unmarked.prose));
+      const spelled = await cutPassage('شرح مصنوع. قال صلى الله عليه وسلم: كلام نبوي آخر مصنوع هنا. انتهى الشرح.');
+      expect('148: …the same with the formula spelled out', !spelled.prose.some((p) => p.text.includes('نبوي')), JSON.stringify(spelled.prose));
+      const marker = await cutPassage('ثم روى «كلام منقول فيه علامة حاشية (١) بين القوسين» وختم.');
+      expect('148: a footnote marker inside «…» does not make the quotation a citation: cut out',
+        marker.segments.some((s) => s.type === 'hadith' && s.note === QUOTED_SPEECH_NOTE) && !marker.prose.some((p) => p.text.includes('منقول')), JSON.stringify(marker.segments.map((s) => `${s.type}:${s.arabic}`)));
+      const doubled = await cutPassage('ثم روى ((كلام منقول فيه علامة حاشية (٢) بين القوسين)) وختم.');
+      expect('148: …and inside ((…))', !doubled.prose.some((p) => p.text.includes('منقول')), JSON.stringify(doubled.prose));
 
       check('quotes are made with no translation: nothing is asked until Translate is tapped',
         [sentToGemini.length, quotesFromPages([notePage], ['حبس النفس']).quotes.every((entry) => entry.translation === undefined)], [0, true]);
@@ -8997,6 +9181,664 @@ console.log('\nVowelling on cards: Keep as card carries the vowelling; Show vowe
   check('the seeded profiles all list your books, turath, Shamela; only Ḥanafī fiqh is descriptive', SEEDED_RESEARCH_PROFILES.map((profile) => [profile.name, profile.sources, profile.descriptive === true]),
     [['Same author first', ['own-books', 'turath', 'shamela-mcp'], false], ['Ḥadīth commentary', ['own-books', 'turath', 'shamela-mcp'], false], ['Language', ['own-books', 'turath', 'shamela-mcp'], false], ['Ḥanafī fiqh', ['own-books', 'turath', 'shamela-mcp'], true]]);
   check('  and turath is offered to profiles already saved', LIBRARY_SOURCE_IDS, ['own-books', 'turath', 'shamela-mcp']);
+}
+
+// ===================================================== FASTER IMPORT: CRAWL
+
+console.log('\n=== Crawl pace: the rate limiter backs off and recovers ===');
+
+{
+  const { RateLimiter, SHAMELA_PACE, retryAfterMs } = await import('../src/ingest/rateLimiter');
+
+  // A clock whose time moves only when every sleeper is waiting: the earliest
+  // timer fires, time jumps to it. Deterministic, and a minute takes no time.
+  function virtualClock() {
+    let time = 0;
+    const timers: { at: number; resolve: () => void }[] = [];
+    return {
+      now: () => time,
+      sleep(ms: number, signal?: AbortSignal) {
+        return new Promise<void>((resolve) => {
+          if (signal?.aborted || ms <= 0) return resolve();
+          const timer = { at: time + ms, resolve };
+          timers.push(timer);
+          signal?.addEventListener('abort', () => {
+            const index = timers.indexOf(timer);
+            if (index >= 0) timers.splice(index, 1);
+            resolve();
+          });
+        });
+      },
+      /** Let everything runnable run, then fire the earliest timer; until nothing is left. */
+      async drain() {
+        for (;;) {
+          for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+          if (timers.length === 0) return;
+          timers.sort((a, b) => a.at - b.at);
+          const next = timers.shift()!;
+          time = Math.max(time, next.at);
+          next.resolve();
+        }
+      },
+    };
+  }
+
+  type Outcome = { kind: 'clean' } | { kind: 'throttled'; retryAfterMs: number | null };
+
+  /** `count` requests through one limiter, each answering after `latency` with `answer(i)`. */
+  async function run(count: number, answer: (i: number) => Outcome, latency = 100, settings = SHAMELA_PACE) {
+    const clock = virtualClock();
+    const limiter = new RateLimiter(settings, clock);
+    const starts: number[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const rates: number[] = [];
+    const work = Array.from({ length: count }, async (_, i) => {
+      const ticket = await limiter.acquire();
+      if (!ticket) return;
+      starts[i] = clock.now();
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await clock.sleep(latency);
+      inFlight--;
+      limiter.release(ticket, answer(i));
+      rates[i] = limiter.rate;
+    });
+    await clock.drain();
+    await Promise.all(work);
+    return { starts, maxInFlight, rates, limiter, clock };
+  }
+
+  {
+    const { starts, maxInFlight } = await run(40, () => ({ kind: 'clean' }));
+    const sorted = [...starts].sort((a, b) => a - b);
+    const gaps = sorted.slice(1).map((t, i) => t - sorted[i]);
+    check('forty clean pages answering in 0.1 s: one at a time is enough at four a second', maxInFlight, 1);
+    check('  and never two starts closer than a quarter second (four a second at most)', Math.min(...gaps), 250);
+    check('  so forty pages take 9.75 s of starts, not more', sorted[sorted.length - 1] - sorted[0], 9750);
+  }
+  {
+    // Slow answers: the in-flight limit binds, not the rate.
+    const { starts, maxInFlight } = await run(9, () => ({ kind: 'clean' }), 3000);
+    const sorted = [...starts].sort((a, b) => a - b);
+    check('answers taking 3 s: three in flight, the fourth starts when the first answers', [maxInFlight, sorted[3]], [3, 3000]);
+  }
+  {
+    // Page 10 comes back 429 with Retry-After: 20 (seconds).
+    const { starts, rates } = await run(20, (i) => (i === 10 ? { kind: 'throttled', retryAfterMs: 20_000 } : { kind: 'clean' }));
+    const answeredAt = starts[10] + 100;
+    const later = starts.filter((t) => t > answeredAt);
+    check('a 429 halves the rate: four a second becomes two', rates[10], 2);
+    check('  and Retry-After holds every new request until it has passed', Math.min(...later) >= answeredAt + 20_000, true);
+    const sortedLater = later.sort((a, b) => a - b);
+    check('  after which they start half a second apart', sortedLater[2] - sortedLater[1], 500);
+  }
+  {
+    // Three in flight all answer 503 together: one episode, one halving.
+    const { rates } = await run(3, () => ({ kind: 'throttled', retryAfterMs: null }), 2000);
+    check('three requests in flight all throttled: the rate is halved once, not three times', rates, [2, 2, 2]);
+  }
+  {
+    // Back off, then 50 clean pages raise it a half step; 100 a full step.
+    const { rates } = await run(121, (i) => (i === 0 ? { kind: 'throttled', retryAfterMs: null } : { kind: 'clean' }));
+    check('it recovers slowly: half a page a second per fifty clean pages', [rates[0], rates[49], rates[50], rates[99], rates[100]], [2, 2, 2.5, 2.5, 3]);
+  }
+  {
+    // A run of throttles stops at the floor.
+    const { rates } = await run(12, () => ({ kind: 'throttled', retryAfterMs: null }), 10);
+    check('a run of back-offs stops at a quarter page a second', rates[rates.length - 1], 0.25);
+  }
+  {
+    // An hour's Retry-After is held to five minutes.
+    const { starts } = await run(2, (i) => (i === 0 ? { kind: 'throttled', retryAfterMs: 3_600_000 } : { kind: 'clean' }), 100, { ...SHAMELA_PACE, maxInFlight: 1 });
+    check('a Retry-After of an hour holds the next request five minutes', starts[1] - (starts[0] + 100), 300_000);
+  }
+  check('Retry-After in seconds and as an HTTP date', [retryAfterMs('7', 0), retryAfterMs('Thu, 01 Jan 1970 00:00:10 GMT', 4000), retryAfterMs(undefined, 0), retryAfterMs('soon', 0)], [7000, 6000, null, null]);
+  {
+    // A pause while waiting for a slot or a turn gives nothing back held.
+    const clock = virtualClock();
+    const limiter = new RateLimiter({ ...SHAMELA_PACE, maxInFlight: 1 }, clock);
+    const pause = new AbortController();
+    const first = await limiter.acquire(pause.signal);
+    const second = limiter.acquire(pause.signal);
+    pause.abort();
+    check('a pause while waiting for a slot returns no ticket and holds nothing', [first !== null, await second, limiter.active], [true, null, 1]);
+    limiter.release(first!, { kind: 'clean' });
+    check('  and the slot comes back when the request out answers', limiter.active, 0);
+  }
+}
+
+console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
+
+{
+  const { Crawler } = await import('../src/ingest/crawler');
+  const { createBookFromPreview } = await import('../src/ingest/importer');
+
+  const BOOK_ID = 'shamela-777001';
+  const PAGES = 60;
+  const fast = { maxInFlight: 3, maxPerSecond: 1000, minPerSecond: 1, recoverAfter: 50, recoverStep: 0.5, maxHoldMs: 300_000 };
+
+  /** A synthetic Shamela page: the markup parsePage reads, and two paragraphs of made-up text. */
+  const pageHtml = (shamelaId: number, page: number, total = PAGES) =>
+    `<html><body><a href="https://shamela.ws/book/${shamelaId}/${total}">الأخيرة</a>` +
+    `<div class="nass margin-top-10" data-page-id="${page}" data-page-num="${page + 4}">` +
+    `<p><span id="p1" class="anchor"></span>هذه الصفحة رقم ${page} من كتاب تجريبي.</p>` +
+    `<p><span id="p2" class="anchor"></span>وفيها فقرة ثانية للصفحة ${page}.</p></div></body></html>`;
+
+  type Row = Record<string, unknown>;
+  function makeStorage() {
+    const books = new Map<string, Row>();
+    const pages = new Map<string, Row>();
+    const blocks = new Map<string, Row>();
+    const toc: Row[] = [];
+    const crawlStates = new Map<string, Row>();
+    const log: string[] = [];
+    let failPutPagesAt: number | null = null;
+    let putPagesCalls = 0;
+    const storage = {
+      books, pages, blocks, log,
+      failPutPagesOnCall(n: number) { failPutPagesAt = n; },
+      async getBook(id: string) { return books.get(id) ? { ...books.get(id) } : undefined; },
+      async putBook(book: Row) { books.set(book.id as string, { ...book }); log.push('book'); },
+      async listTocNodes(bookId: string) { return toc.filter((n) => n.bookId === bookId); },
+      async putTocNodes(nodes: Row[]) { toc.push(...nodes); },
+      async listFetchedPageIndices(bookId: string) {
+        return [...pages.values()].filter((p) => p.bookId === bookId).map((p) => p.pageIndex as number).sort((a, b) => a - b);
+      },
+      async countPages(bookId: string) { return [...pages.values()].filter((p) => p.bookId === bookId).length; },
+      async getCrawlState(bookId: string) { return crawlStates.get(bookId); },
+      async putCrawlState(state: Row) { crawlStates.set(state.bookId as string, state); log.push('state'); },
+      async putPages(rows: Row[]) {
+        putPagesCalls++;
+        if (failPutPagesAt !== null && putPagesCalls === failPutPagesAt) throw new Error('QuotaExceededError (simulated)');
+        for (const row of rows) pages.set(row.id as string, row);
+        log.push(`pages:${rows.length}`);
+      },
+      async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); log.push(`blocks:${rows.length}`); },
+      async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
+      async listBiographyEntries() { return []; },
+      async clearEntities() {},
+      async putEntities() {},
+      async listEntities() { return []; },
+      async countBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId).length; },
+    };
+    return storage;
+  }
+
+  async function seedBook(storage: ReturnType<typeof makeStorage>, totalPages = PAGES) {
+    await createBookFromPreview(storage as never, {
+      shamelaId: 777001, bookId: BOOK_ID, title: 'كتاب تجريبي', author: '', publisher: '', edition: '',
+      volumeCount: 1, category: '', structureProfile: 'generic', totalPages, volumeStarts: [], toc: [], role: 'reading',
+    });
+  }
+
+  /** A Shamela stand-in: counts every request by page, and lets a test step in before it answers. */
+  type Override = { status: number; headers?: Record<string, string> };
+  function makeHttp(before?: (page: number, count: number) => Promise<Override | void> | Override | void) {
+    const requests = new Map<number, number>();
+    let total = 0;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    return {
+      requests,
+      get total() { return total; },
+      get maxInFlight() { return maxInFlight; },
+      async get(url: string) {
+        const page = Number(/\/(\d+)$/.exec(url)?.[1]);
+        requests.set(page, (requests.get(page) ?? 0) + 1);
+        const mine = ++total;
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        try {
+          await new Promise((r) => setTimeout(r, 2 + (page % 3)));
+          const override = await before?.(page, mine);
+          if (override) return { status: override.status, ok: false, body: '', headers: override.headers ?? {} };
+          return { status: 200, ok: true, body: pageHtml(777001, page), headers: {} };
+        } finally {
+          inFlight--;
+        }
+      },
+      async post() { throw new Error('not used'); },
+    };
+  }
+
+  // --- a whole crawl: two stages, batched writes, blocks before pages ----
+  {
+    const storage = makeStorage();
+    await seedBook(storage);
+    const http = makeHttp();
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const outcome = await crawler.start(BOOK_ID);
+    const book = storage.books.get(BOOK_ID)!;
+    check('a crawl of sixty pages completes, every page fetched exactly once', [outcome, http.requests.size, Math.max(...http.requests.values())], ['complete', PAGES, 1]);
+    check('  with three requests in flight at most', http.maxInFlight <= 3 && http.maxInFlight >= 2, true);
+    check('  every page and its blocks stored, the book complete', [storage.pages.size, storage.blocks.size, book.importStatus, book.fetchedPages], [PAGES, PAGES * 2, 'complete', PAGES]);
+    const writes = storage.log.filter((entry) => entry.startsWith('pages:')).map((entry) => Number(entry.slice(6)));
+    check('  written in batches of twenty, not page by page', writes.length <= 4 && writes.every((n) => n <= 20) && writes.reduce((a, b) => a + b, 0) === PAGES, true, );
+    const firstPages = storage.log.indexOf('pages:20');
+    check('  each batch\'s blocks written before its pages (the page row is the progress record)', storage.log[firstPages - 1], 'blocks:40');
+    const progress = crawler.current!;
+    check('  the progress has a speed and nothing left', [progress.status, progress.secondsLeft], ['complete', 0]);
+  }
+
+  // --- resume: no page lost, none fetched twice ----------------------------
+  {
+    const storage = makeStorage();
+    await seedBook(storage);
+    let crawler: InstanceType<typeof Crawler>;
+    // Pause when the 25th request goes out: two or three are on the wire then.
+    const http = makeHttp((_page, count) => {
+      if (count === 25) crawler.pause();
+    });
+    crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const first = await crawler.start(BOOK_ID);
+    const requestedBeforePause = [...http.requests.keys()].sort((a, b) => a - b);
+    const storedAtPause = [...storage.pages.values()].map((p) => p.pageIndex as number).sort((a, b) => a - b);
+    check('paused part-way: the crawl says paused', [first, crawler.current!.status], ['paused', 'paused']);
+    check('  every page requested before the pause is stored — the ones in flight finished and were written', storedAtPause, requestedBeforePause);
+    check('  and the crawl state names the first gap', (await storage.getCrawlState(BOOK_ID))!.nextPage, storedAtPause.length + 1);
+    const second = await crawler.start(BOOK_ID);
+    check('resumed: complete, all sixty stored', [second, storage.pages.size], ['complete', PAGES]);
+    check('  and no page was fetched twice across the two runs', Math.max(...http.requests.values()), 1);
+    check('  every page fetched', http.requests.size, PAGES);
+  }
+
+  // --- a write that fails keeps what was written, and resume refetches only the rest
+  {
+    const storage = makeStorage();
+    await seedBook(storage);
+    storage.failPutPagesOnCall(2);
+    const http = makeHttp();
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    let thrown = '';
+    try {
+      await crawler.start(BOOK_ID);
+    } catch (error) {
+      thrown = (error as Error).message;
+    }
+    const kept = new Set(storage.pages.keys());
+    check('a write that fails (a full disk) fails the crawl with its error', [thrown, crawler.current!.status, crawler.isRunning], ['QuotaExceededError (simulated)', 'failed', false]);
+    expect('  having stopped asking for pages: far fewer than the book were requested', http.total < PAGES, `(${http.total})`);
+    const second = await crawler.start(BOOK_ID);
+    const refetched = [...http.requests.entries()].filter(([, n]) => n > 1).map(([page]) => page);
+    check('  resumed: complete, and only pages that never landed were fetched again', [second, storage.pages.size, refetched.length > 0 && refetched.every((page) => !kept.has(`${BOOK_ID}:p${page}`))], ['complete', PAGES, true]);
+  }
+
+  // --- a 429 slows the crawl, and the page is fetched again ------------------
+  {
+    const storage = makeStorage();
+    await seedBook(storage, 20);
+    let refused = false;
+    const http = makeHttp((page) => {
+      if (page === 5 && !refused) {
+        refused = true;
+        return { status: 429, headers: { 'retry-after': '1' } };
+      }
+    });
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const rates: number[] = [];
+    crawler.subscribe((p) => rates.push(p.allowedRate));
+    const started = Date.now();
+    const outcome = await crawler.start(BOOK_ID);
+    check('a 429 on page 5: the crawl still completes, page 5 fetched twice', [outcome, http.requests.get(5)], ['complete', 2]);
+    check('  the rate it allows was halved', Math.min(...rates), fast.maxPerSecond / 2);
+    check('  and its Retry-After of a second was waited out', Date.now() - started >= 1000, true);
+  }
+
+  // --- 404 and repeated failures end as failed pages, not a hang ----------
+  {
+    const storage = makeStorage();
+    await seedBook(storage, 8);
+    const http = makeHttp((page) => (page === 3 ? { status: 404 } : page === 6 ? { status: 503 } : undefined));
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const outcome = await crawler.start(BOOK_ID);
+    check('a 404 is not retried; a 503 three times, then both are failed pages', [outcome, http.requests.get(3), http.requests.get(6), crawler.current!.failedPages.sort()], ['failed', 1, 3, [3, 6]]);
+    check('  the other pages are stored and the book is left in progress', [storage.pages.size, storage.books.get(BOOK_ID)!.importStatus], [6, 'in-progress']);
+  }
+
+  // --- FOUND_ISSUES 143: two starts in the same moment ----------------------
+  {
+    const storage = makeStorage();
+    await seedBook(storage, 20);
+    const http = makeHttp();
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const [a, b] = await Promise.all([crawler.start(BOOK_ID), crawler.start(BOOK_ID)]);
+    check('  the progress names the book from the first call, before any storage read', (() => {
+      const c = new Crawler(http as never, storage as never, { pace: fast });
+      void c.start('shamela-777009').catch(() => undefined);
+      return c.current?.bookId;
+    })(), 'shamela-777009');
+    check('143: two starts together — one crawls, the other is told busy at once', [a, b], ['complete', 'busy']);
+    check('  and each page was asked for once', Math.max(...http.requests.values()), 1);
+    {
+      const c = new Crawler(http as never, storage as never, { pace: fast });
+      const pending = c.start(BOOK_ID);
+      check('  isRunning is true from the first call, before any storage read', c.isRunning, true);
+      await pending;
+    }
+    {
+      // 2c of the review: an unknown book fails on its own progress, not the last book's.
+      const c = new Crawler(http as never, storage as never, { pace: fast });
+      await c.start(BOOK_ID);
+      let thrown = '';
+      try {
+        await c.start('shamela-404404');
+      } catch (error) {
+        thrown = (error as Error).message;
+      }
+      check('  a start that fails in its first reads reports on its own book', [thrown, c.current!.bookId, c.current!.status], ['Unknown book shamela-404404', 'shamela-404404', 'failed']);
+      check('  and the book before it still reads complete', storage.books.get(BOOK_ID)!.importStatus, 'complete');
+    }
+  }
+
+  // --- FOUND_ISSUES 142: a batch book while another crawls ------------------
+  {
+    const { CatalogImportBatch } = await import('../src/catalog/importBatch');
+    const storage = makeStorage();
+    // Another book, already crawling when the batch reaches its own.
+    const OTHER = 'shamela-777002';
+    await createBookFromPreview(storage as never, {
+      shamelaId: 777002, bookId: OTHER, title: 'كتاب آخر', author: '', publisher: '', edition: '',
+      volumeCount: 1, category: '', structureProfile: 'generic', totalPages: 30, volumeStarts: [], toc: [], role: 'reading',
+    });
+    // The batch's preview reads a landing page and page 1; both stand in here.
+    const landing = read('book-9260.html').replaceAll('9260', '777001');
+    const pages = makeHttp();
+    const http = {
+      ...pages,
+      async get(url: string) {
+        if (/\/book\/777001$/.test(url)) return { status: 200, ok: true, body: landing, headers: {} };
+        if (/\/book\/777002\/\d+$/.test(url)) {
+          await new Promise((r) => setTimeout(r, 5));
+          const page = Number(/(\d+)$/.exec(url)![1]);
+          return { status: 200, ok: true, body: pageHtml(777002, page, 30), headers: {} };
+        }
+        return pages.get(url);
+      },
+    };
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const otherCrawl = crawler.start(OTHER);
+    const batch = new CatalogImportBatch(http as never, storage as never, crawler);
+    const entryRow = { shamelaId: 777001, title: 'كتاب تجريبي', titleEn: 'test', author: '', role: 'reading' as const, category: '', group: 'g', approxPages: 1, description: '', recommended: false };
+    const waitingSeen: string[] = [];
+    batch.subscribe((state) => {
+      const row = state.rows[0];
+      if (row?.error) waitingSeen.push(row.error);
+    });
+    // What the row says while its own book is crawling.
+    const duringOwnCrawl: (string | null)[] = [];
+    crawler.subscribe((progress) => {
+      if (progress.bookId === BOOK_ID && progress.status === 'running' && progress.fetchedPages > 0) {
+        duringOwnCrawl.push(batch.current.rows[0]?.error ?? null);
+      }
+    });
+    await batch.start([entryRow]);
+    await otherCrawl;
+    const row = batch.current.rows[0];
+    const book = storage.books.get(BOOK_ID);
+    check('142: a batch book started while another crawls waits, then is crawled — not reported done uncrawled', [row.status, book?.importStatus, (book?.fetchedPages as number) > 0], ['done', 'complete', true]);
+    check('  the row said it was waiting meanwhile', waitingSeen.some((e) => e.startsWith('Waiting for another book')), true);
+    check('  and stopped saying so once its own crawl began (nothing in red during it)', duringOwnCrawl.length > 0 && duringOwnCrawl.every((error) => error === null), true);
+    check('  and the other book finished too', storage.books.get(OTHER)!.importStatus, 'complete');
+  }
+}
+
+// ================================================ FASTER IMPORT: TURATH.IO
+
+console.log('\n=== turath converter over the recorded 9260 file ===');
+
+{
+  const { decodeTurathBook, turathPage, turathToc, turathVolumeStarts, turathParagraph, turathBookFileUrl } = await import('../src/ingest/turathBook');
+  const { TocIndex } = await import('../src/ingest/importer');
+  const { honorificPieces, expandHonorifics } = await import('../src/lib/arabic');
+  const TURATH = join(FIXTURES, 'sources', 'turath');
+
+  check('the book file is fetched from files.turath.io directly, no Worker', turathBookFileUrl(9260), 'https://files.turath.io/books-v3/9260.json');
+
+  if (!existsSync(join(TURATH, 'file-books-v3-9260.json'))) {
+    console.log('  (skipped: fixtures/sources/turath/file-books-v3-9260.json not present)');
+  } else {
+    const file = decodeTurathBook(JSON.parse(readFileSync(join(TURATH, 'file-books-v3-9260.json'), 'utf8')))!;
+    check('its keys decode: id, name, pages, headings', [file.id, file.name, file.pages.length, file.headings.length], [9260, 'شرح رياض الصالحين لابن عثيمين', 3784, 357]);
+    check('  and the info card is Shamela\'s', file.info.split('\n')[0], 'الكتاب: شرح رياض الصالحين');
+    check('a file that is not a turath book file is refused', [decodeTurathBook({ x: 1 }), decodeTurathBook(null), decodeTurathBook([])], [null, null, null]);
+
+    const toc = turathToc(file);
+    check('the headings become the contents: 357 entries, nested by level', [toc.length, toc[3].title, toc[3].depth, toc[4].depth, toc[4].parentKey], [357, 'آداب عامة', 0, 1, 't3']);
+    check('  a heading\'s honorific ligature is written out (contents are only shown and searched)', toc[1].title, 'مقدمة الإمام النووي رحمه الله');
+    check('volume starts from the pages\' volumes', turathVolumeStarts(file).length, 6);
+
+    const book = { id: 'shamela-9260', structureProfile: 'hadith-commentary' as const, volumeStarts: turathVolumeStarts(file) };
+    const tocIndex = new TocIndex(toc.map((node) => ({ id: `shamela-9260:toc${node.order}`, bookId: 'shamela-9260', parentId: null, title: node.title, pageIndex: node.pageIndex, order: node.order, depth: node.depth })));
+    const page30 = turathPage(book, 30, file.pages[29], tocIndex);
+    check('page 30: the printed volume and page, as the crawl has them', [page30.page.volume, page30.page.printPage], [1, 35]);
+    check('  ids, order and contents node formed as the Shamela import forms them', [page30.blocks[0].id, page30.blocks[0].order, page30.blocks[0].tocNodeId], ['shamela-9260:p30:0', 30000, 'shamela-9260:toc4']);
+    const hadith4 = page30.blocks.find((b) => b.text.startsWith('٤-وعن'))!;
+    check('  ḥadīth 4 is a matn with its number, its companion formula a ligature (﵄)', [hadith4.type, hadith4.hadithNumber, hadith4.text.includes('﵄')], ['hadith_matn', '4', true]);
+    check('  Block.text is turath\'s exactly: the ligature kept, no markup', [hadith4.text.includes('رضي الله عنهما'), /<|&amp;/.test(page30.blocks.map((b) => b.text).join(''))], [false, false]);
+    check('  the search index has the words (blockSearchText expands the ligatures)', hadith4.normalized.includes(normalize('رضي الله عنهما')), true);
+    const quoted = page30.blocks.find((b) => b.text.includes('«إن بالمدينة'))!;
+    check('  «» is quoted speech', quoted.spans.filter((s) => s.kind === 'quote').map((s) => quoted.text.slice(s.start, s.start + 6)), ['«إن با', '«إلا ش']);
+    // Page 30 ends inside «رجعنا …: a quotation the page does not close is not marked.
+    const open = page30.blocks.find((b) => b.text.includes('«رجعنا'))!;
+    check('  one left open at the page’s end is not marked', open.spans.filter((s) => s.kind === 'quote').length, 0);
+    const nested = turathParagraph('قال: «رجعنا فقال: «إن أقوامًا خلفنا» ثم سكت»');
+    check('  outermost only, where turath nests them', nested.spans.map((s) => nested.text.slice(s.start, s.end)), ['«رجعنا فقال: «إن أقوامًا خلفنا» ثم سكت»']);
+
+    const page1 = turathPage(book, 1, file.pages[0], tocIndex);
+    check('page 1: a title <span> covering its line is a chapter heading', [page1.blocks[1].text, page1.blocks[1].type], ['المقدمة', 'chapter_title']);
+
+    // Verses: turath prints most the way Shamela does, (…) then [سورة: n].
+    let verse: { text: string; ref?: string } | null = null;
+    for (const [index, source] of file.pages.entries()) {
+      const converted = turathPage(book, index + 1, source, tocIndex);
+      for (const block of converted.blocks) {
+        const quran = block.spans.find((s) => s.kind === 'quran' && s.reference);
+        if (quran && block.text.includes('[الأحزاب: ٧٢]')) {
+          verse = { text: block.text.slice(quran.start, quran.end), ref: quran.reference };
+          break;
+        }
+      }
+      if (verse) break;
+    }
+    check('a verse in (…) followed by [الأحزاب: ٧٢] is Qurʾān, with its reference', [verse?.text.endsWith('جَهُولًا)'), verse?.ref], [true, '33:72']);
+
+    // The whole book converts, and agrees with the crawl where it can be told
+    // without the owner's export: same pages, every page has blocks.
+    let blocks = 0;
+    let empty = 0;
+    for (const [index, source] of file.pages.entries()) {
+      const converted = turathPage(book, index + 1, source, tocIndex);
+      blocks += converted.blocks.length;
+      if (converted.blocks.length === 0) empty++;
+    }
+    check('all 3,784 pages convert; 14,592 blocks (the crawl has 14,583, missing three pages: FOUND_ISSUES 152)', [blocks, empty], [14592, 0]);
+  }
+
+  // Footnotes: the notes after the «_________» rule are footnote blocks.
+  if (existsSync(join(TURATH, 'page-1673-1179.json'))) {
+    const recorded = JSON.parse(readFileSync(join(TURATH, 'page-1673-1179.json'), 'utf8'));
+    const converted = turathPage(
+      { id: 'shamela-1673', structureProfile: 'hadith-commentary' },
+      1179,
+      { text: recorded.text, vol: '2', page: 100 },
+      new TocIndex([]),
+    );
+    const notes = converted.blocks.filter((b) => b.type === 'footnote');
+    check('a page with a note: the note is a footnote block, after the text', [notes.length, notes[0]?.text.startsWith('(^١) هذا فيه نظر'), converted.blocks[converted.blocks.length - 1].type], [1, true, 'footnote']);
+    check('  and nothing of the rule is left in the text', converted.blocks.some((b) => b.text.includes('_____')), false);
+  }
+
+  check('a title span inside a line is emphasis, not a heading', (() => {
+    const p = turathParagraph('قال <span data-type="title">تنبيه:</span> هذا كلام');
+    return [p.text, p.wholeBlockIsHeading, p.spans];
+  })(), ['قال تنبيه: هذا كلام', false, [{ start: 4, end: 10, kind: 'emphasis' }]]);
+  check('entities decoded, as turath uses them', turathParagraph('أ &amp; ب &quot;ج&quot;').text, 'أ & ب "ج"');
+  check('an unvowelled parenthesis is not a verse; a vowelled one is', [
+    turathParagraph('وهذا (قول الجمهور) عندهم').spans.length,
+    turathParagraph('قال تعالى: (إِنَّ اللَّهَ مَعَ الصَّابِرِينَ) والصبر').spans.map((s) => s.kind),
+  ], [0, ['quran']]);
+
+  // Display: the ligature stays in the page for the selection's offsets; the
+  // words are drawn instead (ui/reader/BlockText.tsx, .honorific in index.css).
+  const pieces = honorificPieces('قال النبي ﷺ: «...» عن أبي هريرة﵁');
+  check('honorificPieces keeps every character, in order', pieces.map((p) => p.text).join(''), 'قال النبي ﷺ: «...» عن أبي هريرة﵁');
+  check('  and gives each ligature the words expandHonorifics would write', pieces.filter((p) => p.words).map((p) => p.words), ['صلى الله عليه وسلم', ' رضي الله عنه']);
+  check('  a text with none is one piece, untouched', honorificPieces('بسم الله'), [{ text: 'بسم الله' }]);
+  check('  expandHonorifics agrees', expandHonorifics('هريرة﵁'), 'هريرة رضي الله عنه');
+  check('  a ligature opening a segment is spaced by the letter before the segment', honorificPieces('﵁ قال', { before: 'ة' })[0].words, ' رضي الله عنه');
+}
+
+console.log('\n=== Fast import from turath: refused for a book already here, falls back, resumes ===');
+
+{
+  const { Crawler, TurathRefusedError } = await import('../src/ingest/crawler');
+  const { turathRefusal } = await import('../src/ingest/turathImport');
+  const { createBookFromPreview } = await import('../src/ingest/importer');
+
+  type Row = Record<string, unknown>;
+  function makeStorage() {
+    const books = new Map<string, Row>();
+    const pages = new Map<string, Row>();
+    const blocks = new Map<string, Row>();
+    const toc = new Map<string, Row>();
+    const crawlStates = new Map<string, Row>();
+    return {
+      books, pages, blocks, toc,
+      async getBook(id: string) { return books.get(id) ? { ...books.get(id) } : undefined; },
+      async putBook(book: Row) { books.set(book.id as string, { ...book }); },
+      async listTocNodes(bookId: string) { return [...toc.values()].filter((n) => n.bookId === bookId); },
+      async putTocNodes(nodes: Row[]) { for (const node of nodes) toc.set(node.id as string, node); },
+      async listFetchedPageIndices(bookId: string) { return [...pages.values()].filter((p) => p.bookId === bookId).map((p) => p.pageIndex as number); },
+      async countPages(bookId: string) { return [...pages.values()].filter((p) => p.bookId === bookId).length; },
+      async getCrawlState(bookId: string) { return crawlStates.get(bookId); },
+      async putCrawlState(state: Row) { crawlStates.set(state.bookId as string, state); },
+      async putPages(rows: Row[]) { for (const row of rows) pages.set(row.id as string, row); },
+      async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); },
+      async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
+      async listBiographyEntries() { return []; },
+      async clearEntities() {},
+      async putEntities() {},
+    };
+  }
+
+  const ID = 777003;
+  const BOOK = `shamela-${ID}`;
+  const preview = {
+    shamelaId: ID, bookId: BOOK, title: 'كتاب تجريبي', author: '', publisher: '', edition: '', volumeCount: 1,
+    category: '', structureProfile: 'generic' as const, totalPages: 3, volumeStarts: [], toc: [], role: 'reading' as const,
+  };
+  // A made-up turath book file, keys encoded as turath encodes them.
+  const enc = (i: number) => String.fromCharCode(0x064b + i);
+  const fileJson = JSON.stringify({
+    [enc(0)]: { [enc(1)]: ID, [enc(2)]: 'كتاب تجريبي', [enc(6)]: 'الكتاب: كتاب تجريبي' },
+    [enc(13)]: { [enc(15)]: [{ title: 'الباب الأول', level: 1, page: 1 }, { title: 'فصل ﵀', level: 2, page: 2 }] },
+    pages: [
+      { text: '<span data-type="title" id=toc-1>الباب الأول</span>\nقال الشيخ ﵀: هذا أول الكتاب.', vol: '1', page: 1 },
+      { text: 'فصل ﵀\nوعن أبي هريرة ﵁ قال: «كلام».\n_________\n(^١) حاشية المحقق.', vol: '1', page: 2 },
+      { text: 'الصفحة الثالثة.', vol: '1', page: 3 },
+    ],
+  });
+  const shamelaPage = (page: number) =>
+    `<html><body><a href="https://shamela.ws/book/${ID}/3">3</a><div class="nass" data-page-id="${page}" data-page-num="${page}"><p>صفحة شاملة ${page}.</p></div></body></html>`;
+  function makeHttp(turathAnswer: 'file' | 404 | 'offline') {
+    const asked: string[] = [];
+    return {
+      asked,
+      async get(url: string) {
+        asked.push(url);
+        if (url.startsWith('https://files.turath.io/')) {
+          if (turathAnswer === 'offline') throw new TypeError('Failed to fetch');
+          if (turathAnswer === 404) return { status: 404, ok: false, body: 'Not found', headers: {} };
+          return { status: 200, ok: true, body: fileJson, headers: {} };
+        }
+        const page = Number(/(\d+)$/.exec(url)![1]);
+        return { status: 200, ok: true, body: shamelaPage(page), headers: {} };
+      },
+      async head() { return { status: 200, ok: true, body: '', headers: {} }; },
+      async post() { throw new Error('not used'); },
+    };
+  }
+  const fast = { maxInFlight: 3, maxPerSecond: 1000, minPerSecond: 1, recoverAfter: 50, recoverStep: 0.5, maxHoldMs: 1000 };
+
+  // --- a new book: one request, pages, blocks, footnotes, the source -----
+  {
+    const storage = makeStorage();
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const outcome = await crawler.startTurath(preview);
+    const book = storage.books.get(BOOK)!;
+    check('fast import of a new book: one request, to files.turath.io, and complete', [outcome, http.asked.length, http.asked[0]], ['complete', 1, `https://files.turath.io/books-v3/${ID}.json`]);
+    check('  the book records its source as turath, its pages as turath\'s', [book.source, book.importStatus, book.totalPages, book.fetchedPages, storage.pages.size], ['turath', 'complete', 3, 3, 3]);
+    check('  the contents are turath\'s headings', [...storage.toc.values()].map((n) => [n.title, n.parentId]), [['الباب الأول', null], ['فصل رحمه الله', `${BOOK}:toc0`]]);
+    const page2 = [...storage.blocks.values()].filter((b) => b.pageId === `${BOOK}:p2`).map((b) => [b.type, b.text]);
+    check('  page 2: the text exactly as turath gives it, then its footnote', page2, [['body', 'فصل ﵀'], ['body', 'وعن أبي هريرة ﵁ قال: «كلام».'], ['footnote', '(^١) حاشية المحقق.']]);
+  }
+
+  // --- refused for a book already in the library ----------------------------
+  {
+    const storage = makeStorage();
+    await createBookFromPreview(storage as never, preview);
+    const before = JSON.stringify([...storage.books.values()]);
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    let refused: unknown = null;
+    try {
+      await crawler.startTurath(preview);
+    } catch (error) {
+      refused = error;
+    }
+    check('a book already in the library is refused, with the reason', [refused instanceof TurathRefusedError, (refused as Error)?.message.includes('anchored to that text')], [true, true]);
+    check('  nothing was asked of turath and nothing written', [http.asked.length, JSON.stringify([...storage.books.values()]), storage.pages.size], [0, before, 0]);
+    check('  the crawler is free again, its progress on that book, failed', [crawler.isRunning, crawler.current?.bookId, crawler.current?.status], [false, BOOK, 'failed']);
+    check('turathRefusal: none for a new book; a reason for a Shamela one and a turath one', [
+      turathRefusal(undefined),
+      turathRefusal({ title: 'x', source: undefined })?.startsWith('This book is already in your library, imported from Shamela'),
+      turathRefusal({ title: 'x', source: 'turath' })?.startsWith('This book is already in your library, imported from turath.io'),
+    ], [null, true, true]);
+  }
+
+  // --- no file at turath: the Shamela crawl takes over, cleanly --------------
+  for (const answer of [404, 'offline'] as const) {
+    const storage = makeStorage();
+    const http = makeHttp(answer);
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    const outcome = await crawler.startTurath(preview);
+    const book = storage.books.get(BOOK)!;
+    const texts = [...storage.blocks.values()].map((b) => b.text);
+    check(`turath ${answer === 404 ? 'has no file (404)' : 'unreachable'}: the book is crawled from Shamela instead`, [outcome, book.source, book.importStatus, storage.pages.size, texts.every((t) => String(t).startsWith('صفحة شاملة'))], ['complete', 'shamela', 'complete', 3, true]);
+    check('  and the reason stays on the progress', String(crawler.current?.lastError).endsWith('so the book is being crawled from Shamela instead.'), true);
+  }
+
+  // --- a turath book imported again from a Shamela preview stays turath's ----
+  {
+    const storage = makeStorage();
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    await crawler.startTurath(preview);
+    const before = JSON.stringify([[...storage.books.values()], [...storage.toc.values()]]);
+    // Add book's crawl button and the catalog batch both do this.
+    const returned = await createBookFromPreview(storage as never, { ...preview, totalPages: 5, toc: [{ key: 'k', parentKey: null, title: 'عنوان شاملة', pageIndex: 1, order: 0, depth: 0 }] });
+    check('review of step 2: a Shamela preview of a turath book changes nothing — contents, page total, status', [returned.source, JSON.stringify([[...storage.books.values()], [...storage.toc.values()]]) === before], ['turath', true]);
+    const outcome = await crawler.start(BOOK);
+    check('  and the crawl that follows continues it from turath', [outcome, http.asked.filter((u) => u.includes('shamela.ws')).length, storage.books.get(BOOK)!.totalPages], ['complete', 0, 3]);
+  }
+
+  // --- a turath book paused part-way resumes from turath, not Shamela ---------
+  {
+    const storage = makeStorage();
+    const http = makeHttp('file');
+    const crawler = new Crawler(http as never, storage as never, { pace: fast });
+    // Paused as soon as the file is converted: nothing is stored yet.
+    const off = crawler.subscribe((progress) => {
+      if (progress.step === 'storing') crawler.pause();
+    });
+    const first = await crawler.startTurath(preview);
+    off();
+    check('a turath import paused before its pages were written: paused, the book row there', [first, storage.books.get(BOOK)?.source, storage.pages.size], ['paused', 'turath', 0]);
+    const second = await crawler.start(BOOK);
+    check('  Resume continues from turath — never a Shamela crawl of the gaps', [second, http.asked.filter((u) => u.includes('shamela.ws')).length, storage.pages.size, storage.books.get(BOOK)!.importStatus], ['complete', 0, 3, 'complete']);
+  }
 }
 
 // ------------------------------------------------------------------ done

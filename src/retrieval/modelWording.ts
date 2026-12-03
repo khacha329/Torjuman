@@ -163,6 +163,15 @@ export function locateRenderings(
   return spans;
 }
 
+/** An editor's footnote marker, «(١)» to «(٩٩٩)». */
+const FOOTNOTE_MARKER = /\([0-9٠-٩]{1,3}\)/g;
+
+/**
+ * The book's marks for speech, ((…)) and «…». Inside ((…)) a footnote marker
+ * «(١)» may stand; any other parenthesis ends the match, as before 148.
+ */
+const QUOTED_SPEECH = /\(\(((?:[^()]|\([0-9٠-٩]{1,3}\))+)\)\)|«([^«»]+)»/g;
+
 /**
  * Runs of a ḥadīth's words that a prose segment's Arabic quotes between the
  * book's marks for speech, ((…)) and «…», at least MIN_QUOTED_WORDS long:
@@ -171,10 +180,14 @@ export function locateRenderings(
  */
 export function quotedSpeechIn(arabic: string): { start: number; end: number }[] {
   const out: { start: number; end: number }[] = [];
-  for (const match of arabic.matchAll(/\(\(([^()]+)\)\)|«([^«»]+)»/g)) {
+  for (const match of arabic.matchAll(QUOTED_SPEECH)) {
     const inner = match[1] ?? match[2] ?? '';
     if (mushafWords(inner).filter((word) => word.folded !== '').length < MIN_QUOTED_WORDS) continue;
-    if (/[0-9٠-٩]/.test(inner)) continue;
+    // A digit makes the quotation a citation («البخاري ١٢٣»), except a
+    // footnote marker «(١)», which the editor sets inside a quoted ḥadīth as
+    // anywhere else: until FOUND_ISSUES 148 one was enough to leave the
+    // ḥadīth unmarked, and on a Sources quote to send it to the model.
+    if (/[0-9٠-٩]/.test(inner.replace(FOOTNOTE_MARKER, ''))) continue;
     out.push({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length });
   }
   return out;
@@ -228,6 +241,16 @@ export function hasVerifiedHadith(segment: TranslatedSegment): boolean {
  */
 export function modelWordingLabel(marks: readonly ModelWording[]): string {
   const whole = marks.some((mark) => mark.span === undefined);
+  const parts = wordingParts(marks);
+  // The label says which words it means by their style, so it does not lean
+  // on colour or on a hover (the tablet has none).
+  return whole
+    ? `Dashed line: this English is the model's and may hold its own wording of ${parts.join('. And of ')}.`
+    : `In italics, dashed underline: the model's wording of ${parts.join('. And of ')}.`;
+}
+
+/** What the marks render and where each one's verified translation is: «9:40; verified translation below». */
+function wordingParts(marks: readonly ModelWording[]): string[] {
   const named = (list: readonly ModelWording[]) => [...new Set(list.map((mark) => mark.name))].join(', ');
   const parts: string[] = [];
   const groups: [ModelWording['where'], string][] = [
@@ -239,11 +262,40 @@ export function modelWordingLabel(marks: readonly ModelWording[]): string {
     const list = marks.filter((mark) => mark.where === where);
     if (list.length > 0) parts.push(`${named(list)}; ${tail}`);
   }
-  // The label says which words it means by their style, so it does not lean
-  // on colour or on a hover (the tablet has none).
-  return whole
-    ? `Dashed line: this English is the model's and may hold its own wording of ${parts.join('. And of ')}.`
-    : `In italics, dashed underline: the model's wording of ${parts.join('. And of ')}.`;
+  return parts;
+}
+
+/**
+ * A segment's English as "Copy English" puts it on the clipboard, with the
+ * model's wording of scripture marked in text, since a clipboard keeps no
+ * italics and no dashed line (FOUND_ISSUES 134, the owner's "Never present
+ * model text for scripture without that marking"). Each found rendering is
+ * put between asterisks, and a line in brackets after the English says what
+ * they mark, in the screen label's words; where the renderings could not be
+ * placed (`spans` empty, the screen's dashed line) the bracketed line says the
+ * whole English is the model's and may hold its wording. `marks` and `spans`
+ * are the card's own reading of them (`wordingOf` in TranslationCardView), so
+ * the clipboard and the screen mark the same words. With no marks the English
+ * is returned as it is.
+ */
+export function copiedEnglish(
+  english: string,
+  marks: readonly ModelWording[],
+  spans: readonly { start: number; end: number }[],
+): string {
+  if (marks.length === 0) return english;
+  const parts = wordingParts(marks).join('. And of ');
+  if (spans.length === 0) {
+    return `${english}\n[This English is the model's and may hold its own wording of ${parts}.]`;
+  }
+  let out = '';
+  let at = 0;
+  for (const span of spans) {
+    out += `${english.slice(at, span.start)}*${english.slice(span.start, span.end)}*`;
+    at = span.end;
+  }
+  out += english.slice(at);
+  return `${out}\n[Between asterisks: the model's wording of ${parts}.]`;
 }
 
 /** A ḥadīth segment as a label names it: «Riyāḍ aṣ-Ṣāliḥīn 60», «Ṣaḥīḥ al-Bukhārī», or its reference as it stands. */

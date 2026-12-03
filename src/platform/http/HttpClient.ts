@@ -34,6 +34,13 @@ export interface HttpClient {
    * session id in one.
    */
   post(url: string, body: string, options?: HttpRequestOptions): Promise<HttpResponse & { headers: Record<string, string> }>;
+  /**
+   * A HEAD: whether something is there, without its body. Added for the fast
+   * import, which asks whether turath.io has a book's file (6.8 MB for 9260)
+   * before offering it (ingest/turathImport.ts `turathHasBook`, asked by
+   * the Add book screen). `body` is ''.
+   */
+  head(url: string, options?: HttpRequestOptions): Promise<HttpResponse>;
 }
 
 export class HttpError extends Error {
@@ -46,4 +53,16 @@ export class HttpError extends Error {
     this.status = status;
     this.url = url;
   }
+}
+
+/**
+ * Whether `error` is WebHttpClient's ProxyUnavailableError: a host that needs
+ * the proxy, asked for in a build made without one. Told by name, so a caller
+ * holding only this interface need not import the web client (a native client
+ * never throws it), as Shamela's MCP source and turath.io's already told it.
+ * The error's message names the host and the reason only; each caller that
+ * shows it says what that means for its own request (FOUND_ISSUES 147).
+ */
+export function isProxyUnavailable(error: unknown): error is Error & { origin: string } {
+  return error instanceof Error && error.name === 'ProxyUnavailableError';
 }

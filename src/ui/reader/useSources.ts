@@ -5,13 +5,14 @@ import { newId } from '../../lib/id';
 import type {
   Block,
   LibrarySourceId,
+  ProviderId,
   ResearchCard,
   ResearchProfile,
   SourcesCard,
   SourcesExplanation,
   TranslationCard,
 } from '../../types';
-import { TranslationError } from '../../translation/TranslationProvider';
+import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
 import { explainQuotes, EXPLAIN_PROVIDER_ID, explainModelFor } from '../../translation/explain';
 import { suggestTerms, translateQuote } from '../../translation/sources';
 import { cutPassage } from '../../translation/offline/passageCut';
@@ -27,6 +28,7 @@ import { queryFromSelection, quotesFromPages, settleInterrupted, termsFromQuery 
 import { activeResearchProfile } from '../../retrieval/library/researchProfiles';
 import { isOnlineNow } from '../../app/useOnline';
 import type { SelectionAnchor } from './selection';
+import { NOTHING_BILLED } from './cloudTranslation';
 
 // Sources and Explain, answered into one card (the owner's order "Split
 // Explain into a free Sources and a paid Explain", 2026-12-02).
@@ -52,7 +54,19 @@ const NOTHING_FOUND_OFFLINE =
   'Importing a commentary — Fatḥ al-Bārī, or an-Nawawī’s Sharḥ Ṣaḥīḥ Muslim — as a reference work ' +
   'would give this something to search. Settings → Library → Reference works.';
 
-export function useSources(bookId: string, blocks: Block[]) {
+/**
+ * The translator's session totals (`useTranslator`'s `countRequest`), which a
+ * Sources card's requests share: Suggest terms and a quote's Translate on
+ * Gemini, Explain on Claude (FOUND_ISSUES 159). Each request is counted as it
+ * is answered, and what it billed when it is done (`requests` 0).
+ */
+export type CountRequest = (
+  providerId: ProviderId,
+  result: Pick<TranslationResult, 'usage' | 'costUsd'>,
+  requests?: number,
+) => void;
+
+export function useSources(bookId: string, blocks: Block[], countRequest: CountRequest) {
   const { storage, http, settings, activeProfile } = useApp();
   const [cards, setCards] = useState<ResearchCard[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -174,16 +188,24 @@ export function useSources(bookId: string, blocks: Block[]) {
       setNotice(null);
       setStage(card.id, 'Suggesting search phrases…');
       try {
-        const result = await suggestTerms({ apiKey, selection: card.selection, context: contextOf(card), profile: profileFor(card) });
+        const result = await suggestTerms({
+          apiKey,
+          selection: card.selection,
+          context: contextOf(card),
+          profile: profileFor(card),
+          onRequest: () => countRequest(SOURCES_PROVIDER_ID, NOTHING_BILLED),
+        });
+        countRequest(SOURCES_PROVIDER_ID, { usage: result.usage, costUsd: null }, 0);
         await change(card.id, (latest) => ({ ...latest, query: result.terms.join('\n'), termsSuggestedBy: result.model }));
       } catch (caught) {
         const error = caught instanceof TranslationError ? caught : new TranslationError('api', String(caught));
+        if (error.usage) countRequest(SOURCES_PROVIDER_ID, { usage: error.usage, costUsd: null }, 0);
         setNotice(`No search phrases were suggested: ${error.message}`);
       } finally {
         setStage(card.id, null);
       }
     },
-    [change, contextOf, profileFor, setStage],
+    [change, contextOf, countRequest, profileFor, setStage],
   );
 
   /** The confirmed search: the sources searched, the pages opened, the quotes sliced and checked. */
@@ -327,10 +349,16 @@ export function useSources(bookId: string, blocks: Block[]) {
             sunnahApiKey: '',
             hadithScope: null,
           }),
+        onRequest: () => countRequest(SOURCES_PROVIDER_ID, NOTHING_BILLED),
       });
+      // What the request billed, a failed one's included (translateQuote
+      // never throws: a failure is a translation with status 'error').
+      if (translation.usage) {
+        countRequest(SOURCES_PROVIDER_ID, { usage: translation.usage, costUsd: translation.costUsd ?? null }, 0);
+      }
       await change(card.id, withTranslation(translation));
     },
-    [change, http, settings.quranTranslationId, settings.quranTranslationName, storage],
+    [change, countRequest, http, settings.quranTranslationId, settings.quranTranslationName, storage],
   );
 
   /** Run one explanation onto the card; `replacing` is a failed one that kept nothing, replaced in place. */
@@ -367,7 +395,15 @@ export function useSources(bookId: string, blocks: Block[]) {
       await change(card.id, withExplanation(loading));
       setStage(card.id, 'Explaining…');
       try {
-        const result = await explainQuotes({ apiKey, model, selection: card.selection, quotes: card.quotes, profile: profileFor(card) });
+        const result = await explainQuotes({
+          apiKey,
+          model,
+          selection: card.selection,
+          quotes: card.quotes,
+          profile: profileFor(card),
+          onRequest: () => countRequest(EXPLAIN_PROVIDER_ID, NOTHING_BILLED),
+        });
+        countRequest(EXPLAIN_PROVIDER_ID, { usage: result.usage, costUsd: costOf(model, result.usage) }, 0);
         await change(
           card.id,
           withExplanation({
@@ -384,6 +420,8 @@ export function useSources(bookId: string, blocks: Block[]) {
         );
       } catch (caught) {
         const error = caught instanceof TranslationError ? caught : new TranslationError('api', caught instanceof Error ? caught.message : String(caught));
+        // A failure that was billed adds what it billed, as a card's does.
+        if (error.usage) countRequest(EXPLAIN_PROVIDER_ID, { usage: error.usage, costUsd: costOf(model, error.usage) }, 0);
         await change(
           card.id,
           withExplanation({
@@ -400,7 +438,7 @@ export function useSources(bookId: string, blocks: Block[]) {
         setStage(card.id, null);
       }
     },
-    [activeProfile.model, change, profileFor, setStage],
+    [activeProfile.model, change, countRequest, profileFor, setStage],
   );
 
   const explain = useCallback((card: SourcesCard) => runExplanation(card), [runExplanation]);

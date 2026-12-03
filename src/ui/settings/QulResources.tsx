@@ -4,6 +4,7 @@ import { commitQulImport, inspectQulFile, type QulInspection } from '../../qul/i
 import { QulFormatError } from '../../qul/read';
 import { liveSqlJsRuntimes } from '../../qul/sqlite';
 import { SEED_APPROX_BYTES, SEED_MANIFEST, type SeedProgress } from '../../qul/seed';
+import { formatBytes } from '../../lib/format';
 import type { QulResource } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
 
@@ -227,7 +228,7 @@ export function QulResources() {
         <div className="mt-4 rounded-md border border-accent/40 bg-accent/5 p-3">
           <p className="text-sm font-medium">{pending.label}</p>
           <p className="mt-0.5 text-xs text-muted">
-            {pending.fileName} · {(pending.byteSize / 1_048_576).toFixed(2)} MB ·{' '}
+            {pending.fileName} · {formatBytes(pending.byteSize)} ·{' '}
             {pending.format === 'sqlite' ? 'read from SQLite' : 'JSON'}
           </p>
 
@@ -282,7 +283,7 @@ export function QulResources() {
               )}
               <span className="shrink-0 text-[11px] text-muted">
                 {resource.entryCount.toLocaleString()} entries ·{' '}
-                {(resource.byteSize / 1_048_576).toFixed(2)} MB
+                {formatBytes(resource.byteSize)}
               </span>
               <Button variant="danger" onClick={() => void remove(resource)}>
                 Remove
@@ -294,16 +295,14 @@ export function QulResources() {
               from a list of per-file sizes. */}
           <p className="pt-1 text-[11px] text-muted">
             {resources.length} resource{resources.length === 1 ? '' : 's'} ·{' '}
-            {(
-              resources.reduce((total, resource) => total + resource.byteSize, 0) / 1_048_576
-            ).toFixed(2)}{' '}
-            MB on this device, of which{' '}
-            {(
+            {formatBytes(resources.reduce((total, resource) => total + resource.byteSize, 0))} on
+            this device, of which{' '}
+            {formatBytes(
               resources
                 .filter((resource) => resource.seed)
-                .reduce((total, resource) => total + resource.byteSize, 0) / 1_048_576
-            ).toFixed(2)}{' '}
-            MB is the bundled set.
+                .reduce((total, resource) => total + resource.byteSize, 0),
+            )}{' '}
+            is the bundled set.
           </p>
         </div>
       )}

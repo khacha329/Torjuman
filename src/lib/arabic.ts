@@ -160,9 +160,20 @@ const HAMZA_SEAT = /[\u0624\u0626\u0654\u0655]/g;
 const DECOMPOSED_SEAT =
   /[\u064A\u0648\u0649][\u064B-\u0653\u0656-\u065F\u0670\u06D6-\u06ED]*\u0654/g;
 
+/**
+ * The right-to-left mark, deleted on both sides. 820 āyāt of the bundled
+ * muṣḥaf end with an invisible U+200F after an open tanwīn; book text never
+ * has one. Kept by the fold, it stood in the corpus between those āyāt and
+ * the next, so a quotation running across such an āyah's end stopped at it
+ * and was found, if at all, as two runs that must each reach four words
+ * (FOUND_ISSUES 140): «ولهم عذاب عظيم ومن الناس …» across 2:7–2:8 lost its
+ * first three words.
+ */
+const RTL_MARK = /\u200F/g;
+
 export function quranFold(input: string): string {
   let folded = normalize(
-    input.replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
+    input.replace(RTL_MARK, '').replace(DECOMPOSED_SEAT, '').replace(/ى/g, 'ا').replace(HAMZA_SEAT, ''),
   )
     // Alef and the standalone hamza carry no information that survives the
     // difference between the two orthographies, so both go. ءَامَنُوا in the
@@ -424,8 +435,17 @@ const VARIANTS: Record<string, string> = {
  * character outside the class followed by any marks in it, which can be read
  * only one way, so a failing match does not backtrack over the ways of
  * dividing a run of marks.
+ *
+ * Every mark `normalize` removes, and tatweel. Until FOUND_ISSUES 89 this left
+ * out U+0610–U+061A (the small high signs, the honorific signs among them)
+ * and U+08D3–U+08FF (Arabic Extended-A, where Ḥafṣ Uthmānī writes its open
+ * tanwīn), so a search hit whose text carried one was found in
+ * `Block.normalized` and not located in the display text, and such a mark
+ * inside a takhrīj or isnād formula kept `stripApparatus` from matching it.
+ * None of the owner's seven imported books holds one (measured 2026-12-02);
+ * a muṣḥaf text or another edition may.
  */
-export const DISPLAY_MARK_CLASS = '\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640';
+export const DISPLAY_MARK_CLASS = '\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u08D3-\\u08FF\\u0640';
 const MARKS = `[${DISPLAY_MARK_CLASS}]*`;
 
 /**
@@ -521,6 +541,50 @@ export const HONORIFIC_LIGATURES: readonly (readonly [string, string])[] = [
 
 const HONORIFIC_WORDS = new Map(HONORIFIC_LIGATURES);
 const HONORIFIC_CHARS = new RegExp(`[${HONORIFIC_LIGATURES.map(([ligature]) => ligature).join('')}]`, 'g');
+
+/**
+ * A block's search index (Block.normalized): `normalize` over the text with
+ * its honorific ligatures written out, so «رضي الله عنه» typed into search
+ * finds a book imported from turath.io, which writes ﵁. Shamela's text has
+ * no ligatures, so for a crawled book this is `normalize` exactly.
+ */
+export function blockSearchText(text: string): string {
+  return normalize(expandHonorifics(text));
+}
+
+/**
+ * `text` cut where it holds an honorific ligature: each piece is either plain
+ * text, or one ligature character with the words to show in its place (with
+ * the spaces `expandHonorifics` would put round them). For a display that
+ * must keep the text's own characters in the page — the reader's blocks,
+ * whose selection offsets count characters (ui/reader/BlockText.tsx) — while
+ * showing the words.
+ */
+export function honorificPieces(
+  text: string,
+  /**
+   * The characters either side of `text` in the whole, when `text` is one
+   * piece of a longer run (BlockText draws a block in segments): a ligature
+   * at a piece's edge is spaced by its real neighbour, so «هريرة» ending one
+   * segment and «﵁» opening the next still read «هريرة رضي الله عنه».
+   */
+  around: { before?: string; after?: string } = {},
+): { text: string; words?: string }[] {
+  const pieces: { text: string; words?: string }[] = [];
+  let last = 0;
+  for (const match of text.matchAll(HONORIFIC_CHARS)) {
+    const offset = match.index;
+    if (offset > last) pieces.push({ text: text.slice(last, offset) });
+    const previous = offset > 0 ? text[offset - 1] : around.before;
+    const before = previous !== undefined && !/\s/.test(previous) ? ' ' : '';
+    const next = text[offset + match[0].length] ?? around.after;
+    const after = next !== undefined && /[\p{L}\p{N}]/u.test(next) ? ' ' : '';
+    pieces.push({ text: match[0], words: before + (HONORIFIC_WORDS.get(match[0]) ?? match[0]) + after });
+    last = offset + match[0].length;
+  }
+  if (last < text.length) pieces.push({ text: text.slice(last) });
+  return pieces;
+}
 
 /**
  * `text` with every honorific ligature written out as its words, a space put

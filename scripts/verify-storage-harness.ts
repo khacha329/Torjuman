@@ -28,8 +28,8 @@
 // al-Ikhlāṣ 112:1–2 copied from the committed public/quran/uthmani.json, so
 // that verse detection has something to find.
 //
-// Not type-checked by `tsc -b` (scripts/ is outside both tsconfig projects),
-// like verify-requests.ts; Vite strips the types. Rows are written loosely as
+// Type-checked by `tsc -b` through tsconfig.scripts.json, like every
+// scripts/*.ts (FOUND_ISSUES 88); Vite strips the types. Rows are written loosely as
 // `Row` and handed to the adapter `as never`: the adapter stores whatever it is
 // given, and a row shaped exactly like the domain type would add nothing the
 // check can see.
@@ -38,6 +38,7 @@ import { IdbStorageAdapter } from '../src/platform/storage/IdbStorageAdapter';
 import { exportBook, importBookFile } from '../src/library/transfer';
 import { exportDevice, inspectDeviceFile, restoreDevice } from '../src/library/deviceTransfer';
 import { ShareStorageAdapter } from '../src/share/ShareStorageAdapter';
+import type { StorageAdapter } from '../src/platform/storage/StorageAdapter';
 import { letterFold, normalize } from '../src/lib/arabic';
 import { BOOK_STORES } from '../src/platform/storage/idbSchema';
 
@@ -496,6 +497,7 @@ const phases: Record<string, Phase> = {
       ['putTocNodes', 'putTocNodes', () => s.putTocNodes(rows.tocNodes as never)],
       ['listTocNodes', 'listTocNodes', () => s.listTocNodes(A)],
       ['putPage', 'putPage', () => s.putPage(r('pages'))],
+      ['putPages', 'putPages', () => s.putPages([r('pages')])],
       ['getPage', 'getPage', () => s.getPage(A, 1)],
       ['listFetchedPageIndices', 'listFetchedPageIndices', () => s.listFetchedPageIndices(A)],
       ['listPageMeta', 'listPageMeta', () => s.listPageMeta(A)],
@@ -656,6 +658,18 @@ const phases: Record<string, Phase> = {
     await record.step('listPageMeta A', () => s.listPageMeta(A));
     await record.step('countPages A', () => s.countPages(A));
     await record.step('countPages B', () => s.countPages(B));
+    // The crawl's batch write (ingest/crawler.ts), after the reads above so
+    // their record stands: an empty batch, then two new pages and one already
+    // stored, rewritten, in one call, and the reads that show it.
+    await record.step('putPages([])', () => s.putPages([]));
+    await record.step('putPages A p4, p5 and p1 again', () => s.putPages([
+      page(A, 4, { volume: 2, printPage: 6 }),
+      page(A, 5, { volume: 2, printPage: 7 }),
+      page(A, 1, { volume: 1, printPage: 10 }),
+    ] as never));
+    await record.step('listFetchedPageIndices A after putPages', () => s.listFetchedPageIndices(A));
+    await record.step('listPageMeta A after putPages', () => s.listPageMeta(A));
+    await record.step('countPages A after putPages', () => s.countPages(A));
     return record.result();
   },
 
@@ -1379,7 +1393,11 @@ const phases: Record<string, Phase> = {
       tocNodes: [], cards: [], explanations: [], sharh: [], marks: [], entities: [],
       resolved: { narrators: [], hadiths: [] },
     };
-    const s = new ShareStorageAdapter(bundle as never, own);
+    // Held as the app holds it, a StorageAdapter: the class's own signatures
+    // drop the arguments it ignores, and these calls pass them as the app does.
+    // The four bulk calls at the end pass none, so they go through the class.
+    const share = new ShareStorageAdapter(bundle as never, own);
+    const s: StorageAdapter = share;
     await record.snapshot('before');
     const r = (name: keyof typeof rows, i = 0) => rows[name][i] as never;
     const ignored: [string, () => unknown][] = [
@@ -1387,6 +1405,7 @@ const phases: Record<string, Phase> = {
       ['deleteStagedImports', () => s.deleteStagedImports()],
       ['adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', () => s.putTocNodes(rows.tocNodes as never)], ['putPage', () => s.putPage(r('pages'))],
+      ['putPages', () => s.putPages([r('pages')])],
       ['putBlocks', () => s.putBlocks(rows.blocks as never)], ['deleteBlocksForPage', () => s.deleteBlocksForPage(`${A}:p1`)],
       ['putEntities', () => s.putEntities(rows.entities as never)], ['clearEntities', () => s.clearEntities(A)],
       ['putMarks', () => s.putMarks([mark('mark-share', A)] as never)], ['deleteMarks', () => s.deleteMarks(['mark-a1'])],
@@ -1466,11 +1485,11 @@ const phases: Record<string, Phase> = {
     for (const [label, call] of reads) await record.step(label, call);
     await record.step('schemaVersion (delegated)', () => s.schemaVersion);
     await record.step('exportWork', () => s.exportWork());
-    await record.step('importWork', () => s.importWork());
+    await record.step('importWork', () => share.importWork());
     await record.step('listStoreNames', () => s.listStoreNames());
-    await record.step('countStoreRows', () => s.countStoreRows());
-    await record.step('readStoreRows', () => s.readStoreRows());
-    await record.step('putStoreRows', () => s.putStoreRows());
+    await record.step('countStoreRows', () => share.countStoreRows());
+    await record.step('readStoreRows', () => share.readStoreRows());
+    await record.step('putStoreRows', () => share.putStoreRows());
     await record.step('clearAllStores', () => s.clearAllStores());
     return record.result();
   },
