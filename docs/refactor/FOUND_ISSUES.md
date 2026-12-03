@@ -4686,19 +4686,30 @@ sheet with the ḥadīth open.
 **The whole ḥadīth's Arabic, built (2026-12-03, the owner's answer 1c;
 DECISIONS, "Fix batch 3", 128).** Open, the toggle now shows the whole
 ḥadīth's Arabic above its English, read from the imported collection and
-never stored: `wholeHadithArabic` (`retrieval/wholeHadithArabic.ts`) runs
-the text search over every imported collection on the part's words and
-takes the first candidate whose English, composed as the card composes it
-(`composeEnglish`), is exactly the part's `wholeHadith.english`; that
-equality is the proof it is the ḥadīth whose English is shown (the search
-here has no tiers or hints, so it may rank another collection's copy first,
-the trap the review of 160 found). A sunnah.com `wholeHadith` (on-device
-cards only), an empty match, or no imported collection: nothing, silently.
+never stored: `wholeHadithArabic` (`retrieval/wholeHadithArabic.ts`) finds
+the entry again by the routes that found it (the part's reference through
+`findLocalHadith` where it is `collection:number`; the text search over
+every imported collection for six words and more; for a short quotation of
+three to five words, which the text search refuses, the collection its note
+names read whole, as the short-quotation search reads it: the review of the
+first version found those parts never got the Arabic) and takes an entry
+only when its English, composed as the card composes it
+(`composeEnglish`), is exactly the part's `wholeHadith.english`. An entry
+with other English is never shown under it (the search here has no tiers
+or hints, so it may rank another collection's copy first, the trap the
+review of 160 found). Two entries of one collection with the same English
+(a repetition with another chain) are not told apart: the first found is
+shown, under a heading that names no number. A sunnah.com `wholeHadith`
+(on-device cards only), no match, or no imported collection: nothing,
+silently. Reading mode's quick translations draw the same toggle and show
+it too. Nothing is written but the text index's own self-heal, which any
+text search may do for a collection imported before indexes existed.
 `useWholeHadithArabic` reads it when the toggle opens and keeps it in the
 component's memory; the card record, cache keys, backups, transfers and
 shared chapters are unchanged. Checks: V (the entry's Arabic for the kept
-English; none for another English, for a sunnah.com one, or with nothing
-imported); P's two whole-ḥadīth scenarios wait for the Arabic after the
+English; for a four-word part by its reference and, with a reference in
+words, by the collection its note names; none for another English, for a
+sunnah.com one, for a collection not imported, or with nothing imported); P's two whole-ḥadīth scenarios wait for the Arabic after the
 tap, assert it is the invented entry's and is absent when closed, and were
 re-recorded (only those two scenarios changed: their description and the
 opened state). Not checked on the tablet: the first open in a session loads

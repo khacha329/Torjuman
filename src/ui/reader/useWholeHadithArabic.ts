@@ -16,10 +16,12 @@ import { wholeHadithArabic } from '../../retrieval/wholeHadithArabic';
  * already there, and the Arabic is an addition to it.
  */
 export function useWholeHadithArabic(
-  segment: Pick<TranslatedSegment, 'arabic' | 'wholeHadith'> | null,
+  segment: Pick<TranslatedSegment, 'arabic' | 'wholeHadith' | 'reference' | 'partOf'> | null,
 ): string | null {
   const { storage } = useApp();
-  const key = segment?.wholeHadith ? `${segment.arabic}\u0000${segment.wholeHadith.english}` : null;
+  const key = segment?.wholeHadith
+    ? [segment.arabic, segment.wholeHadith.english, segment.reference ?? '', segment.partOf ?? ''].join('\u0000')
+    : null;
   const [read, setRead] = useState<{ key: string; arabic: string | null } | null>(null);
 
   useEffect(() => {

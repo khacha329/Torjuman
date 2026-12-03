@@ -878,19 +878,21 @@ function MarkedEnglish({
 function WholeHadith({
   hadith,
   whole,
-  partArabic,
+  part,
   open,
   onToggle,
 }: {
   /** The ḥadīth's name, as the part note has it (`TranslatedSegment.partOf`). */
   hadith: string;
   whole: NonNullable<TranslatedSegment['wholeHadith']>;
-  /** The part's own Arabic, which the whole ḥadīth is found again from. */
-  partArabic: string;
+  /** The part itself, which the whole ḥadīth is found again from. */
+  part: Pick<TranslatedSegment, 'arabic' | 'reference'>;
   open: boolean;
   onToggle: () => void;
 }) {
-  const arabic = useWholeHadithArabic(open ? { arabic: partArabic, wholeHadith: whole } : null);
+  const arabic = useWholeHadithArabic(
+    open ? { arabic: part.arabic, reference: part.reference, partOf: hadith, wholeHadith: whole } : null,
+  );
   return (
     <WholeBehindToggle
       marker={{ 'data-whole-hadith': open ? 'open' : 'closed' }}
@@ -1353,7 +1355,7 @@ export function SegmentView({
       )}
 
       {whole && segment.partOf !== undefined && (
-        <WholeHadith hadith={segment.partOf} whole={whole} partArabic={segment.arabic} open={wholeOpen} onToggle={onToggleWhole} />
+        <WholeHadith hadith={segment.partOf} whole={whole} part={segment} open={wholeOpen} onToggle={onToggleWhole} />
       )}
       {wholeVerse && segment.partOf !== undefined && (
         <WholeVerse reference={segment.partOf} whole={wholeVerse} open={wholeOpen} onToggle={onToggleWhole} />
