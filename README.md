@@ -216,7 +216,10 @@ What changes with a dump file:
   the new file by its Arabic and renamed. One that cannot be matched is
   dropped and counted, never pointed at another ḥadīth. Make a work backup
   first; Settings says so. Cards made before the switch keep their own pick
-  but no longer show a carried confirmation until retranslated.
+  but no longer show a carried confirmation until retranslated. A part's
+  «Show the full ḥadīth» on such a card loses the whole ḥadīth's Arabic,
+  because its stored English is hadith-json's wording, not the dump's; no
+  other ḥadīth's Arabic is shown in its place. Retranslating restores it.
 - **Settings shows each collection's source and age.** The age is counted
   from the day the file was converted. sunnah.com's terms ask that an offline
   copy be refreshed at least monthly, so past 30 days Settings says how:

@@ -479,6 +479,10 @@ Built as the revised design says. Where the code settled a detail:
   - D and P identical to their records; L holds; T ok.
   - U: only the branch's 14 intended `.html` files differ from main's capture on this PC, and their manifest lines match. The PNG lines are owed (a container `--write-manifest`).
   - B 1,116,401 bytes against main's 1,099,871, about +16.5 KB for the whole branch.
+- **Main merged again** (7a35682: #52 the whole ḥadīth's Arabic, #53, #54 selection P1). #52's short-quotation route now takes the newest import (`hadithResourceFor`). A part on a card made before its collection was re-imported from the dump loses that Arabic, because its stored English is hadith-json's wording (README; the review of 7a35682). The checks at 7a35682:
+  - T ok; L holds; V 1793/1793; H 429/429; D and P identical to their records.
+  - U: every `.html` line of the manifest matches on this PC (194/386 files, as on main; the rest are the PNGs), and only the branch's 14 files differ from main's own capture here.
+  - B 1,118,279 bytes against main's 1,101,769 at 1d5d57a (+16.5 KB).
 
 ### 7. Settings
 
