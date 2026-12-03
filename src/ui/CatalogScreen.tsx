@@ -130,10 +130,10 @@ export function CatalogScreen({
               <section key={group} className="mb-5">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <h2 className="text-sm font-semibold">{group}</h2>
-                  {/* Testers are told to press this (docs/TESTER_GUIDE.md), so
-                      the set they import is the one the guide describes. The
-                      recommended flags are left alone: the owner's own first
-                      run is unchanged. */}
+                  {/* One tap for the set the tester guide will describe (step 4
+                      of docs/plans/tester-bundle.md writes that guide and
+                      tells testers to press this). The recommended flags are
+                      left alone: the owner's own first run is unchanged. */}
                   {group === TESTER_GROUP && (
                     <Button
                       disabled={groupEntriesList.every((entry) => selected.has(entry.shamelaId))}
