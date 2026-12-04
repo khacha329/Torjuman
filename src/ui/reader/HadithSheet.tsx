@@ -123,6 +123,7 @@ export function HadithSheet({
           scope: collection
             ? { collection, numberHint: printed !== undefined ? Number(printed) : undefined }
             : undefined,
+          ...(entity.matchedBy ? { matchedBy: entity.matchedBy } : {}),
         },
         {
           sunnahApiKey: secrets.getSunnahKey(),
@@ -148,6 +149,7 @@ export function HadithSheet({
   }, [
     contextText,
     entity.bookId,
+    entity.matchedBy,
     entity.reference,
     http,
     online,

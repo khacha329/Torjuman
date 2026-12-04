@@ -579,11 +579,11 @@ it catches detection failures and text corrupted by the Shamela parse at import
 time rather than mid-lesson. On the first 50 pages it holds exactly one entry, a
 two-word fragment below the four-word threshold.
 
-### Ḥadīth quoted mid-text: built, not wired yet
+### Ḥadīth quoted mid-text
 
-A ḥadīth is an entity today only when it is a whole `hadith_matn` block,
-numbered or not; one the commentary quotes inside its own prose is found by
-nothing. `quran/inlineHadith.ts` is the detector for those (step 3a of
+Until step 3c a ḥadīth was an entity only when it was a whole `hadith_matn`
+block, numbered or not; one the commentary quotes inside its own prose was found
+by nothing. `quran/inlineHadith.ts` is the detector for those (step 3a of
 `docs/plans/tester-bundle.md`, which is step 6 of
 `docs/plans/hadith-text-matching.md`). Unlike verses, a ḥadīth is not found by
 content alone: the collections' narrative and chain formulae recur in any
@@ -598,13 +598,41 @@ entities exactly. A confident match is an `exact` entity with the dataset's
 reference; an ambiguous or unconfident one is `partial` and unnamed; a cue
 followed by a quotation nothing matched is `unresolved` (not marked).
 
-**Nothing calls it yet.** Step 3c wires it into detection, and step 3d makes the
-sheet ask neither sunnah.com nor dorar for such a mark, so a fragment's Arabic is
-never cached as a whole ḥadīth's; the marks do not ship without it. Before
-either, the owner runs `npm run measure:inline-hadith` on the PC (the tester
-books' turath files and the collections, all gitignored; its report and labels
-template go to `local-data/results/`) and labels its list, and the constants and
-cue list are tuned on those labels (step 3b). Check H holds the synthetic cases.
+**Where it runs.** `regenerateEntities` runs it after `detectEntities`, at the
+end of an import, after a book transfer, from Re-detect, and on open when stale,
+over every ḥadīth collection imported in Settings (the book's own first, then
+Bukhārī, Muslim, the rest). **With no collection imported it finds nothing**,
+and a book is written exactly as before. The book row records which collections
+it was detected against (`Book.hadithIndexStamp`), so importing a collection
+re-detects each book on its next open, the way finishing a biographical work
+does for names. A dictionary gets none. Settings → Verse and ḥadīth detection
+counts the ḥadīth found mid-text and the unidentified cues, and how long the
+detection took.
+
+**The sheet stays local.** A mark found mid-text (`Entity.matchedBy: 'text'`)
+answers from the imported collections only: it asks neither sunnah.com nor
+dorar, and reads and writes nothing in the `hadiths` cache, whose records stand
+for a whole ḥadīth while the mark is a fragment of one (R6 of the old plan, the
+owner's Q28). So its sheet shows no grading. On device, the ḥadīth in a
+selection are looked up per entity, not per reference, so two quotations of one
+ḥadīth stay two; `segmentSelection` cuts the marks and the unidentified cues out
+of the model's prose like every other ḥadīth.
+
+**Measured** by `npm run measure:inline-hadith` on the tester books' turath files
+and the ten hadith-json collections (2026-12-04; the plan's Design 3.6 holds the
+table). Precision, on labels made by Claude and not yet checked by the owner, is
+1.00 on the four short books, 0.97 on Ibn ʿUthaymīn's sharḥ of the Forty and
+0.98 on a 120-mark sample of 9260's 779 marks: the owner's floor of 0.95 (Q23)
+holds. **Recall is low:** 12 of the 73 ḥadīth quotations listed on the sampled
+pages are marked (0.75 in the Forty itself, 0.06–0.17 in the sharḥs, none or
+nearly none in the Uṣūl books). Of the 61 missed, 29 the matcher finds without
+the cue gate, 31 nothing finds (short pieces under scan mode's six-word floor,
+prayer formulas, wording woven into the author's sentence), 3 a cue saw and
+nothing matched. One tuning came from the labels (step 3b): Riyāḍ and the
+Forty keep an-Nawawī's takhrīj, gradings and glosses inside each entry, and a
+chain that starts in them is refused (`entryApparatus`), which removed five of
+the eleven wrong marks. Check H holds the synthetic cases; check V asserts over
+9260's fixture pages that the numbered matn entities are unchanged.
 
 ## Offline operation
 

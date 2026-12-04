@@ -113,11 +113,21 @@ const BOOKS: readonly { id: number; sample: number }[] = [
  * ḥadīth per block: its count, and the marks it makes that the gated run
  * does not, are lower bounds.
  */
+/** Missed quotations counted by reason, for the report and the printed summary (counts only, no book text). */
+function missedSummary(missed: readonly { why: string }[]): string {
+  const counts = new Map<string, number>();
+  for (const miss of missed) counts.set(miss.why, (counts.get(miss.why) ?? 0) + 1);
+  return [...counts].map(([why, count]) => `${count} ${why}`).join(', ');
+}
+
 const UNGATED_NOTE =
   'The ungated run (scan mode alone) reads each block as one window and finds at most one ḥadīth per block, so its counts are lower bounds. Gated and ungated marks are matched by overlapping spans.';
 
 /** Words of context either side of a detection in the report. */
 const CONTEXT_WORDS = 10;
+
+/** Words of a named dataset entry printed under a mark, for labelling: enough to pass most isnāds and reach the matn. */
+const ENTRY_WORDS = 60;
 
 const RESULTS = join(root, 'local-data', 'results');
 const REPORT = join(RESULTS, 'inline-hadith.md');
@@ -259,6 +269,8 @@ interface Summary {
   candidateReads: number;
   msPer100: number;
   unnumberedMatn: number;
+  /** Missed listed quotations, counted by reason. */
+  missed: string;
   guard: string;
 }
 const summaries: Summary[] = [];
@@ -351,25 +363,53 @@ for (const { id, sample } of BOOKS) {
   template.listed[String(id)] = Object.fromEntries(pages.map((page) => [String(page), listedForBook[String(page)] ?? []]));
   let listed = 0;
   let found = 0;
+  const missed: { page: number; words: string; why: string }[] = [];
   for (const page of pages) {
     const onPage = blocks.filter((block) => pageOf(block) === page);
     for (const item of listedForBook[String(page)] ?? []) {
       listed++;
       const words = typeof item === 'string' ? item : item.words;
       const where = (typeof item === 'string' ? onPage : onPage.filter((block) => block.id === item.block))
-        .map((block) => ({ block, hit: findInDisplayText(block.text, normalize(letterFold(words))) }))
-        .find((place) => place.hit);
-      if (
-        where &&
-        marks.some((mark) => {
-          const start = byId.get(mark.startBlockId)!;
-          const end = byId.get(mark.endBlockId)!;
-          const at = byId.get(where.block.id)!;
-          const offset = where.hit![0];
-          return (start < at || (start === at && mark.startOffset <= offset)) && (at < end || (at === end && offset < mark.endOffset));
+        // The words as copied from the block first: the folded search cannot
+        // cross a ﷺ or a comma between two words (letterFold drops them, and
+        // its pattern wants only whitespace there), which is most quotations.
+        .map((block) => {
+          const at = block.text.indexOf(words);
+          const hit: [number, number] | null =
+            at !== -1 ? [at, at + words.length] : findInDisplayText(block.text, normalize(letterFold(words)));
+          return { block, hit };
         })
-      ) {
+        .find((place) => place.hit);
+      // Found when a mark overlaps the listed words anywhere, not only where
+      // they begin: a chain usually starts a few words into a quotation (past
+      // «أنه قال», or where the dataset's wording first agrees), and the
+      // reader sees a mark on the quotation either way. So list the
+      // quotation's words, up to its first 25, not a phrase from its middle.
+      const covers = (entity: Entity) => {
+        if (!where) return false;
+        const start = byId.get(entity.startBlockId)!;
+        const end = byId.get(entity.endBlockId)!;
+        const at = byId.get(where.block.id)!;
+        const [from, to] = where.hit!;
+        const beginsBefore = start < at || (start === at && entity.startOffset < to);
+        const endsAfter = at < end || (at === end && from < entity.endOffset);
+        return beginsBefore && endsAfter;
+      };
+      if (where && marks.some(covers)) {
         found++;
+      } else {
+        // Why a listed quotation was missed, for the report: the words were
+        // not found on the page (a listing slip), a cue saw it but nothing
+        // matched (an unidentified cue covers it), scan mode alone would have
+        // marked it (the gate cost it), or nothing came near it.
+        const why = !where
+          ? 'not found on the page'
+          : unresolved.some(covers)
+            ? 'an unidentified cue covers it'
+            : ungatedEntities?.some((e) => e.matchQuality !== 'unresolved' && covers(e))
+              ? 'only the ungated run marks it'
+              : 'nothing marks it';
+        missed.push({ page, words: words.split(/\s+/).slice(0, 8).join(' '), why });
       }
     }
   }
@@ -408,6 +448,7 @@ for (const { id, sample } of BOOKS) {
     windows: windows.length,
     candidateReads,
     msPer100: (inlineMs / converted.totalPages) * 100,
+    missed: missedSummary(missed),
     unnumberedMatn,
     guard,
   };
@@ -439,6 +480,14 @@ for (const { id, sample } of BOOKS) {
     say(`- \`${keyOf(id, mark)}\` [${labels.detections[keyOf(id, mark)] || ' '}] p${pageOf(blocks[byId.get(mark.startBlockId)!])} · ${mark.matchQuality} · ${about}`);
     say(`  - cue (${detection?.window.cue?.phrase ?? '—'}): ${detection ? cueText(blocks, detection.window) : '—'}`);
     say(`  - ${excerpt(blocks, byId, mark)}`);
+    // The dataset's words for what the mark chose, so a label can say whether
+    // the right ḥadīth was named and not only whether a ḥadīth was quoted
+    // (step 3b's labels were read against these lines).
+    const named = result?.ambiguous ? result.contenders : detection?.chain ? [detection.chain] : [];
+    for (const contender of named) {
+      const arabic = arabicOf(contender.collection, contender.number);
+      if (arabic) say(`  - entry ${contender.collection}:${contender.number}: ${arabic.split(/\s+/).slice(0, ENTRY_WORDS).join(' ')}`);
+    }
   }
   say();
   say('### Unidentified cues (unresolved, not marked)');
@@ -463,6 +512,11 @@ for (const { id, sample } of BOOKS) {
   say(`### Sampled pages for recall (${pages.length}${sample === 0 ? ', all' : ''})`);
   say();
   say(`Listed ${listed}, found ${found}. List each page's ḥadīth quotations under "listed" → "${id}" → page in the labels file.`);
+  if (missed.length > 0) {
+    say();
+    say(`Missed (${missedSummary(missed)}):`);
+    for (const miss of missed) say(`- p${miss.page} · ${miss.why}: ${miss.words}…`);
+  }
   say();
   for (const page of pages) {
     say(`#### ${id} page ${page}`);
@@ -487,7 +541,7 @@ const tail = [
   UNGATED_NOTE,
   `Riyāḍ guard (9260): ${nineTwoSixty ? nineTwoSixty.guard : 'not measured (no turath file)'}.`,
   ...summaries.map((s) => `${s.id}: ${s.gatedOnly ?? '—'} gated marks overlap no ungated mark.`),
-  ...summaries.map((s) => `${s.id}: windows ${s.windows}, candidate reads ${s.candidateReads}, unnumbered matn blocks ${s.unnumberedMatn}${s.stale ? `, ${s.stale} stale labels` : ''}.`),
+  ...summaries.map((s) => `${s.id}: windows ${s.windows}, candidate reads ${s.candidateReads}, unnumbered matn blocks ${s.unnumberedMatn}${s.stale ? `, ${s.stale} stale labels` : ''}${s.missed ? `; recall missed: ${s.missed}` : ''}.`),
   ...(missing.length ? ['', 'Not measured, no turath file:', ...missing.map((line) => `- ${line}`)] : []),
 ];
 lines.splice(8, 0, '## Summary', '', ...table, ...tail, '');

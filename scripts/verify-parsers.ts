@@ -1081,6 +1081,63 @@ expect(
   `e.g. ${resolvedHadith[0]?.reference}`,
 );
 
+// The Riyāḍ guard (docs/plans/tester-bundle.md, Design 3.6; step 3c): with
+// ḥadīth found mid-text added, the numbered matn entities — block, offsets,
+// reference, quality — are exactly what they were without it, and no inline
+// entity starts or ends in a matn block. Run with the hadith-json files of
+// 9260's search order (Riyāḍ, Bukhārī, Muslim) from hadith-json/, gitignored
+// like fixtures/; the full book is measured by `npm run measure:inline-hadith`.
+{
+  const { readHadithJson } = await import('../src/retrieval/hadithJson');
+  const { buildHadithIndex } = await import('../src/retrieval/hadithText');
+  const { inlineHadithScope, detectInlineHadith, inlineReference } = await import('../src/quran/inlineHadith');
+  const { withInlineHadith } = await import('../src/quran/entityService');
+  const files = ['riyad_assalihin.json', 'bukhari.json', 'muslim.json'].map((name) => join('hadith-json', name));
+  if (files.every((file) => existsSync(file))) {
+    const entries = new Map<string, Map<number, import('../src/types').HadithJsonEntry>>();
+    const indexes: import('../src/retrieval/hadithText').HadithTextIndex[] = [];
+    const numbering = new Map<string, 'sunnah' | 'position'>();
+    for (const file of files) {
+      const reading = readHadithJson(JSON.parse(readFileSync(file, 'utf8')), file);
+      const values = reading.entries.map((entry) => entry.value);
+      entries.set(reading.collection.slug, new Map(values.map((value) => [value.number, value])));
+      numbering.set(reading.collection.slug, reading.sunnah ? 'sunnah' : 'position');
+      indexes.push(await buildHadithIndex(reading.collection.slug, values));
+    }
+    const order = inlineHadithScope('riyadussalihin', new Set(entries.keys()));
+    const ordered = order.map((slug) => indexes.find((index) => index.collection === slug)!);
+    const inline = detectInlineHadith(
+      'shamela-9260',
+      detectionBlocks,
+      detected,
+      ordered,
+      (collection, number) => entries.get(collection)?.get(number)?.arabic,
+      (collection, number) => {
+        const entry = entries.get(collection)?.get(number);
+        return entry ? inlineReference(collection, entry, numbering.get(collection) ?? 'position') : null;
+      },
+    );
+    const merged = withInlineHadith(detected, inline);
+    const matnOf = (list: readonly { type: string; matchedBy?: string; startBlockId: string; startOffset: number; endBlockId: string; endOffset: number; reference: string; matchQuality: string }[]) =>
+      JSON.stringify(
+        list
+          .filter((e) => e.type === 'hadith' && e.matchedBy === undefined)
+          .map((e) => [e.startBlockId, e.startOffset, e.endBlockId, e.endOffset, e.reference, e.matchQuality]),
+      );
+    console.log(`  inline ḥadīth over 50 pages of 9260: ${inline.length} (${inline.filter((e) => e.matchQuality !== 'unresolved').length} marked)`);
+    check('the Riyāḍ guard: numbered matn entities are unchanged with inline ḥadīth added', matnOf(merged), matnOf(detected));
+    const typeOf = new Map(detectionBlocks.map((block) => [block.id, block.type]));
+    expect(
+      'the Riyāḍ guard: no inline ḥadīth starts or ends in a matn block',
+      inline.every((e) => typeOf.get(e.startBlockId) !== 'hadith_matn' && typeOf.get(e.endBlockId) !== 'hadith_matn'),
+      '',
+    );
+    expect('inline ḥadīth are found on these pages at all', inline.some((e) => e.matchQuality !== 'unresolved'), '');
+  } else {
+    console.log('  the Riyāḍ guard: not run, no hadith-json/ files for Riyāḍ, Bukhārī and Muslim');
+  }
+}
+
 // Offsets must be usable by the renderer and the selection code.
 expect(
   'entity offsets lie inside their anchor blocks',
@@ -9812,6 +9869,9 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
       async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); log.push(`blocks:${rows.length}`); },
       async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
       async listBiographyEntries() { return []; },
+      // No ḥadīth collection: regenerateEntities reads the list for the
+      // inline pass (step 3c) and, with none, writes the book as before.
+      async listQulResources() { return []; },
       async clearEntities() {},
       async putEntities() {},
       async listEntities() { return []; },
@@ -10172,6 +10232,9 @@ console.log('\n=== Fast import from turath: refused for a book already here, fal
       async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); },
       async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
       async listBiographyEntries() { return []; },
+      // No ḥadīth collection: regenerateEntities reads the list for the
+      // inline pass (step 3c) and, with none, writes the book as before.
+      async listQulResources() { return []; },
       async clearEntities() {},
       async putEntities() {},
     };

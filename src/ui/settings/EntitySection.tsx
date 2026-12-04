@@ -55,8 +55,10 @@ export function EntitySection() {
       <h2 className="text-base font-semibold">Verse and ḥadīth detection</h2>
       <p className="mt-0.5 mb-4 text-sm text-muted">
         Quoted verses are matched against the bundled muṣḥaf on this device — no model
-        call and no network. Re-run detection after a parser change; it rebuilds the
-        markers only and leaves your translation cards untouched.
+        call and no network. Ḥadīth quoted mid-text are matched against the ḥadīth
+        collections imported here, after words like «قال رسول الله». Re-run detection
+        after a parser change; it rebuilds the markers only and leaves your translation
+        cards untouched.
       </p>
 
       <p className="mb-4 rounded-md border border-rule bg-parchment px-3 py-2 text-xs text-muted">
@@ -79,7 +81,16 @@ export function EntitySection() {
               <span className="shrink-0 text-[11px] text-muted">
                 {summary
                   ? `${summary.exact} exact · ${summary.partial} ambiguous · ` +
-                    `${summary.crossBlock} across pages · ${summary.unresolved} unmarked`
+                    `${summary.crossBlock} across pages · ${summary.unresolved} unmarked` +
+                    // Ḥadīth found mid-text, and cues whose quotation matched
+                    // nothing (counted in "unmarked" too): shown only once a
+                    // collection gave some, so a book with none reads as before.
+                    (summary.inlineHadith + summary.unidentifiedCues > 0
+                      ? ` · ${summary.inlineHadith} ḥadīth found mid-text · ${summary.unidentifiedCues} unidentified`
+                      : '') +
+                    (summary.detectedMs !== undefined
+                      ? ` · detected in ${(summary.detectedMs / 1000).toFixed(1)} s`
+                      : '')
                   : '—'}
               </span>
               {busy === book.id ? (

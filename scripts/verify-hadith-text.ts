@@ -113,6 +113,7 @@ import {
   inlineReference,
   matchInlineWindows,
   ungatedWindows,
+  entryApparatus,
   type InlineHadithEntity,
 } from '../src/quran/inlineHadith';
 import { stripApparatus } from '../src/retrieval/sharh';
@@ -3475,6 +3476,114 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     expect('inline: …printed where the numbers are citable (Riyāḍ)', riyad?.reference === 'riyadussalihin:12' && riyad.label === 'Riyāḍ aṣ-Ṣāliḥīn 12', riyad);
     const scope = inlineHadithScope('riyadussalihin', new Set(['nasai', 'muslim', 'riyadussalihin', 'bukhari']));
     expect('inline: the scope: the book\'s own collection, Bukhārī, Muslim, the rest', scope.join() === 'riyadussalihin,bukhari,muslim,nasai', scope);
+  }
+}
+
+// Step 3b: an entry's own apparatus. The Riyāḍ and Forty datasets keep
+// an-Nawawī's takhrīj, gradings and glosses inside each entry, and a sharḥ
+// quotes them after «قوله»; a chain that starts in them matched the editor's
+// words, not the ḥadīth. Synthetic words around the real formulae, placed
+// last so every seeded word above is what it was.
+{
+  const folded = (arabic: string) => foldForMatch(arabic).words;
+  const at = (arabic: string, word: string) => folded(arabic).indexOf(word);
+  const matn = text(words(12));
+  const gloss = text(words(8));
+  const second = text(words(12));
+
+  const glossed = `عن ${text(words(2))} قال قال رسول الله صلى الله عليه وسلم ${matn} رواه مسلم قوله ${gloss}`;
+  const stretches = entryApparatus('riyadussalihin', folded(glossed));
+  expect(
+    "apparatus: «رواه مسلم» and the gloss after it, to the entry's end",
+    stretches.length === 1 && stretches[0][0] === at(glossed, 'رواه') && stretches[0][1] === folded(glossed).length,
+    stretches,
+  );
+  const two = `عن ${text(words(2))} قال ${matn} رواه مسلم وعن ${text(words(2))} قال ${second}`;
+  const resumed = entryApparatus('nawawi40', folded(two));
+  expect('apparatus: a second narration («وعن …») is the ḥadīth again', resumed.length === 1 && resumed[0][1] === at(two, 'وعن'), resumed);
+  const variant = `${matn} رواه الترمذي وقال حديث حسن صحيح وفي رواية ${second}`;
+  const variantStretches = entryApparatus('nawawi40', folded(variant));
+  expect('apparatus: …and so is a variant («وفي رواية …»)', variantStretches.length === 1 && variantStretches[0][1] === at(variant, 'وفي'), variantStretches);
+  const graded = `${matn} حديث حسن صحيح رويناه في كتاب الحجة`;
+  const gradedStretches = entryApparatus('nawawi40', folded(graded));
+  expect('apparatus: a grading opens it («حديث حسن صحيح، رويناه …»)', gradedStretches.length === 1 && gradedStretches[0][0] === at(graded, 'حديث'), gradedStretches);
+  const isnad = `حدثنا ${text(words(2))} ذكر حديثا رواه عن النبي صلى الله عليه وسلم ${matn}`;
+  expect("apparatus: only an-Nawawī's two datasets have one (a Muslim isnād says «رواه»)", entryApparatus('muslim', folded(isnad)).length === 0);
+
+  // End to end: the sharḥ quotes the gloss after «قوله», and the matn after
+  // «قال رسول الله ﷺ».
+  const riyad: IndexableEntry[] = [...filler(1, 20), { number: 21, arabic: glossed }, ...filler(22, 20)];
+  arabicByCollection.set('riyadussalihin', new Map(riyad.map((e) => [e.number, e.arabic])));
+  const index = await buildHadithIndex('riyadussalihin', riyad);
+  const blockOf = (id: string, body: string): Block => ({
+    id,
+    bookId: 'apparatus',
+    pageId: 'apparatus:p1',
+    order: 1,
+    type: 'sharh',
+    text: body,
+    normalized: body,
+    contentHash: '',
+    hadithNumber: null,
+    tocNodeId: null,
+    spans: [],
+    anchor: null,
+  });
+  const marks = (body: string) => {
+    const blocks = [blockOf('a:1', body)];
+    const windows = inlineHadithWindows(blocks, []);
+    return inlineHadithEntities(
+      'apparatus',
+      blocks,
+      matchInlineWindows(blocks, windows, [index], arabicOf),
+      (collection, number) => ({ reference: `${collection}:${number}`, label: `Ḥadīth ${number}` }),
+      0,
+    ).filter((e) => e.matchQuality !== 'unresolved');
+  };
+  const onGloss = marks(`${text(words(6))} قوله: ${gloss} ${text(words(6))}`);
+  expect('apparatus: the gloss quoted after «قوله» is not a ḥadīth mark', onGloss.length === 0, onGloss.map((e) => e.reference));
+  const onMatn = marks(`${text(words(6))} قال رسول الله ﷺ: «${matn}» ${text(words(6))}`);
+  expect('apparatus: the matn quoted after «قال رسول الله ﷺ» still is', onMatn.length === 1 && onMatn[0].reference === 'riyadussalihin:21', onMatn.map((e) => e.reference));
+
+  // segmentSelection cuts an inline ḥadīth like every other: marked or
+  // unidentified, its words never reach the on-device model.
+  const body = `${text(words(6))} قال رسول الله ﷺ: «${matn}» ${text(words(6))}`;
+  const block = blockOf('a:2', body);
+  const from = body.indexOf('«');
+  const to = body.indexOf('»') + 1;
+  const syntheticQuran = new QuranIndex({ edition: 'synthetic', counts: [1], ayat: [text(words(5))] });
+  const syntheticEnglish = new QuranEnglish({ translation: 'synthetic', ayat: ['Synthetic āyah.'] });
+  for (const quality of ['exact', 'unresolved'] as const) {
+    const entity: Entity = {
+      id: `inline-${quality}`,
+      bookId: 'apparatus',
+      startBlockId: block.id,
+      startOffset: from,
+      endBlockId: block.id,
+      endOffset: to,
+      type: 'hadith',
+      reference: quality === 'exact' ? 'riyadussalihin:21' : '',
+      matchQuality: quality,
+      detectedAt: 0,
+      matchedBy: 'text',
+    };
+    const segmented = segmentSelection({
+      blocks: [block],
+      entities: [entity],
+      startBlockId: block.id,
+      startOffset: 0,
+      endBlockId: block.id,
+      endOffset: body.length,
+      quran: syntheticQuran,
+      english: syntheticEnglish,
+      hadithLookup: () => null,
+    });
+    const offered = segmented.prose.map((span) => span.text).join(' ');
+    expect(
+      `apparatus: segmentSelection cuts an inline ḥadīth (${quality}) out of the model's prose`,
+      segmented.segments.some((segment) => segment.type === 'hadith') && !matn.split(' ').some((word) => offered.includes(word)),
+      segmented.segments.map((segment) => segment.type),
+    );
   }
 }
 

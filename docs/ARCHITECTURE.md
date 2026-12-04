@@ -150,7 +150,7 @@ flowchart TD
   store["batched writes: putBlocks, putPages, crawl state, book row<br/>ingest/crawler.ts"]
   done{"Every page stored.<br/>book.role?"}
   roots["buildRootIndex<br/>dictionary/dictionaryService.ts"]
-  ents["regenerateEntities: detectEntities<br/>quran/entityService.ts, quran/detectEntities.ts"]
+  ents["regenerateEntities: detectEntities, then ḥadīth quoted mid-text<br/>over the imported collections (stamped on the book)<br/>quran/entityService.ts, quran/detectEntities.ts, quran/inlineHadith.ts"]
   pick --> preview --> has
   has -- "yes: Fast import" --> tfile --> tconv --> create
   has -- "no, or Crawl from Shamela" --> create
@@ -210,7 +210,10 @@ flowchart TD
   dorar["searchDorar via /dorar: gradings, narrators<br/>retrieval/dorar.ts"]
   put["storage.putHadith"]
   sheet["HadithSheet, or the card's segment<br/>ui/reader/HadithSheet.tsx, retrieval/enrich.ts"]
-  ref --> look --> cache
+  inline["A mark found mid-text (matchedBy 'text'):<br/>the imported collections only, by number or text;<br/>no cache, no sunnah.com, no dorar"]
+  ref --> look
+  look -- "found mid-text" --> inline --> sheet
+  look -- "any other" --> cache
   cache -- "stored, graded (or offline)" --> agree
   cache -- "not yet" --> local
   local -- "not found" --> short -- "not found" --> text
