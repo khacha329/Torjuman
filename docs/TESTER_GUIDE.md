@@ -9,7 +9,8 @@ You need an Android tablet (a phone works too) and Chrome. There is no
 account: your books, translations and key are kept on your device. What goes
 out is what a lookup needs: a passage you translate goes to the translation
 service under your key, a phrase you look up in **Sources** to turath.io and
-Shamela, and a ḥadīth you open to dorar.net for its grading.
+Shamela, a ḥadīth you open to dorar.net for its grading, and a verse you tap
+to quran.com for its English (the verse's number, not your text).
 
 ## 1. Install it
 
@@ -70,8 +71,9 @@ Use the tablet in both orientations, landscape and portrait.
   English.
 - **Ḥadīth.** Tap a numbered ḥadīth in **Sharḥ al-Arbaʿīn an-Nawawiyya**
   (شرح الأربعين النووية) or **Sharḥ Riyāḍ aṣ-Ṣāliḥīn** (شرح رياض الصالحين).
-  Ḥadīth quoted inside the commentary's own text are marked too, but only if your setup came with ḥadīth collections; the
-  owner will tell you whether it did.
+  Ḥadīth quoted inside the commentary's own text are marked too, but only
+  if your setup came with ḥadīth collections; the owner will tell you
+  whether it did.
 - **Translating a paragraph in Reading mode.** In the reader's top bar,
   switch from **Study** to **Reading**, then tap a paragraph: its translation
   opens under it. Switch back to **Study** to select text.

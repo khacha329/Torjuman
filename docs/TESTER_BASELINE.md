@@ -24,8 +24,9 @@ guide, `docs/TESTER_GUIDE.md`, is written around it.
    al-Arbaʿūn with Ibn Rajab's additions (147927), Usd al-Ghāba (1110) and
    Taqrīb at-Tahdhīb (8609). Then, under **Tester books**, tap **Select the
    tester books**: the button at the bottom must read **Import 7 selected**
-   (239, 11257, 11252, 12836, 9260, 21812 and al-Miṣbāḥ, 12145). Tap it and
-   wait until every book is complete.
+   (239, 11257, 11252, 12836, 9260, 21812 and al-Miṣbāḥ, 12145). Tap it,
+   wait until every book is complete, then tap **Go to the library** to
+   leave the catalog; Settings is reachable from there.
 3. **Resources.** Add only what the repository's record lets you give away
    (plan, Design 2.6; `docs/RESOURCES.md`):
 
