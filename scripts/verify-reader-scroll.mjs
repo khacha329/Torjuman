@@ -1932,14 +1932,17 @@ async function landscapeControls(browser, base, profile) {
     };
     const width = await page.evaluate(() => window.innerWidth);
     const start = (await panelState(page)).aside;
-    // 120 px to the right: narrower by the drag. (To the left first, as the
+    // 60 px to the right: narrower by the drag. (It was 120 px; from the 384 px
+    // ceiling of the UI feedback plan's step 2a, 120 px would cross
+    // PANEL_MIN_WIDTH, and the clamp, not the pointer, would decide the width.
+    // To the left first, as the
     // plan put it, cannot widen it here: 960 px is already at the clamp's
     // ceiling, PANEL_MAX_SHARE of the screen: 40%, 384 px, since the UI
     // feedback plan's step 2a; 45% and 432 px before it.)
-    const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 120));
+    const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 60));
     check(
-      'dragging the divider 120 px right narrows the panel to the pointer, and stores that width',
-      narrower.aside === width - narrower.to && Math.abs(start - narrower.aside - 120) <= 6 && narrower.stored === narrower.aside,
+      'dragging the divider 60 px right narrows the panel to the pointer, and stores that width',
+      narrower.aside === width - narrower.to && Math.abs(start - narrower.aside - 60) <= 6 && narrower.stored === narrower.aside,
       `panel ${start} → ${narrower.aside} (pointer at ${narrower.to}), stored ${narrower.stored}`,
     );
     // Far to the left: held at the clamp's ceiling, in the panel and in the setting.

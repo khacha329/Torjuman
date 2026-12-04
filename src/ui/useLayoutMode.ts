@@ -36,9 +36,9 @@ export const PANEL_MAX_SHARE = 0.4;
 // same numbers (`pr-12 pl-4 sm:pl-16`); they are Tailwind classes there so the
 // small-screen switch stays in CSS.
 
-/** The right gutter, the margin side: BlockRow's 44 px margin tap target (`-right-11 w-11`) and the card dot inside it, plus 4. */
+/** The right gutter, the margin side: BlockRow's 44 px margin tap target (`-right-11 w-11`), and 4 px more for the card dot, which from 640 px up (`sm:-right-7`) reaches 48 px from the text. */
 export const GUTTER_RIGHT = 48;
-/** The left gutter from 640 px up: BlockRow's ج/ص citation (`-left-16 w-12`), 64 px from the text. */
+/** The left gutter from 640 px up: BlockRow's ج/ص citation (`-left-16 w-12`), whose box spans 16 to 64 px from the text. */
 export const GUTTER_LEFT = 64;
 /** The left gutter below 640 px, where the citation is hidden: only the translated bar (`-left-3`) is drawn there. */
 export const GUTTER_LEFT_NARROW = 16;
