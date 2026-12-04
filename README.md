@@ -1772,6 +1772,12 @@ system chip occupies.
 - Labels come from `title` on a pointer and a long-press flyout on a touchscreen,
   where neither hover nor tooltips exist.
 - Meaning and Dictionary appear only for a single-word selection, as before.
+- **It decides nothing itself.** Which actions are offered, and whether each
+  is ready, busy or unavailable, is `actionsFor` in
+  `ui/reader/selectionActions.ts`, a pure function of the selection and what
+  is imported. The rail renders that list and calls `run(id)`. A native menu
+  in a Capacitor build would take the same list (`SelectionAction` in
+  `types`) (docs/plans/selection.md, step P4b).
 
 Positioning needs the selection's vertical centre, so `peekSelection` now returns
 one. That is a *position* read fresh on each debounced `selectionchange`, not a

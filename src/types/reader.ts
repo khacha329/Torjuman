@@ -16,3 +16,37 @@ export type PanelScope = 'visible' | 'section' | 'all';
  * Persisted per device, like `panelCollapsed`.
  */
 export type PanelPosition = 'auto' | 'beside' | 'sheet';
+
+/**
+ * The actions offered on a selection, in the order the selection rail shows
+ * them. A type of their own, apart from the rail that presents them, so that
+ * another presenter (a native menu in a Capacitor build, say) can take the
+ * same list from `types`, which `platform` may import, without reaching into
+ * `ui/reader` (docs/plans/selection.md, Design §3). Grow joins it with the
+ * action itself, in step P7.
+ */
+export type SelectionActionId =
+  | 'translate'
+  | 'sources'
+  | 'biography'
+  | 'meaning'
+  | 'dictionary'
+  | 'markRead'
+  | 'markSkip'
+  | 'clearMarks';
+
+/**
+ * One action as offered for the selection now.
+ *
+ * - `group`: the actions fall in four groups, and a presenter separates them
+ *   (the rail draws a divider before every group but the first, 'phrase').
+ * - `state`: 'ready' to run; 'busy' while the same action is already running
+ *   (Translate, while a translation is under way); 'unavailable' when what it
+ *   needs is missing (no biographical work or dictionary imported, a meaning
+ *   not cached and no way to ask). Both of the last two are shown disabled.
+ */
+export interface SelectionAction {
+  id: SelectionActionId;
+  group: 'phrase' | 'name' | 'word' | 'marks';
+  state: 'ready' | 'busy' | 'unavailable';
+}

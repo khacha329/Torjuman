@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as selectionLog from '../../services/selectionLog';
-import type { Block } from '../../types';
+import type { Block, SelectionActionId } from '../../types';
 import { isSingleWord } from '../../dictionary/roots';
 import {
   peekSelection,
@@ -131,11 +131,10 @@ export function useSelectionController({
 
   /**
    * Run an action against the selection as it stands right now. `action`
-   * names it for the selection log, with the anchor it resolved to (the
-   * rail's ids, as the selection plan's SelectionActionId will name them).
+   * names it for the selection log, with the anchor it resolved to.
    */
   const withSelection = useCallback(
-    (action: string, act: (anchor: SelectionAnchor) => void) => {
+    (action: SelectionActionId, act: (anchor: SelectionAnchor) => void) => {
       const resolved = readSelection(blocks);
       if (selectionLog.isRecording()) {
         selectionLog.record('action', { action, ...selectionLog.describeAnchor(resolved) });

@@ -1091,6 +1091,16 @@ from where it landed and is tried once more.
 - `SelectionRail` takes `actions` and `run`. It renders the same buttons in
   the same order with the same labels and DOM.
 - Checks: T B L S R; **U unchanged**, which is the proof; P unchanged; X.
+- *As built (2026-12-04).* `SelectionActionId` and `SelectionAction` (the
+  id, its group and its state: ready, busy, unavailable) are in
+  `types/reader.ts`. Grow joins the type in P7, with the action. `actionsFor`
+  is in `ui/reader/selectionActions.ts`, with the rail's comments on each
+  condition. `run` is built in `ReaderSheets`, from a table of what each id
+  does: it is `withSelection(id, …)`, so the controller's `withSelection`
+  stays the one place an action resolves and runs. That is where 4c's
+  `acting` goes. The hook does not take the handlers, because they need
+  `runTranslate`, which `ReaderScreen` defines after the hook's call.
+  Calling the hook later would move its effects past others.
 
 **4c. States and the tap rule (behaviour).**
 
