@@ -23,10 +23,17 @@ import type { MouseEvent, PointerEvent } from 'react';
 // backdrop, which closes the menu — not to the card the press began on. So
 // the one click that follows the lift is swallowed at the window, in the
 // capture phase, and the listener goes after a short while if no click comes.
+//
+// The Library's book cards now take `useCardDrag` (ui/useCardDrag.ts), where a
+// long press arms a drag and opens the menu only if the card is lifted without
+// moving. That hook imports the hold, the slop and the swallowed click from
+// here rather than keeping a second copy, so the two gestures agree on what a
+// long press is; the owner chose to keep this file as that shared half
+// (docs/plans/ui-feedback.md, Q23).
 
-const HOLD_MS = 500;
+export const HOLD_MS = 500;
 /** How far a finger may drift and still be pressing, in CSS pixels. */
-const SLOP_PX = 10;
+export const SLOP_PX = 10;
 /** How long after the lift a click still counts as the lift's own. */
 const CLICK_WINDOW_MS = 400;
 /** How long a long press may stay held before its lift is no longer watched. */
@@ -42,7 +49,7 @@ export interface LongPressHandlers {
 }
 
 /** Drops the next click anywhere in the page, if it comes soon. */
-function swallowNextClick(): void {
+export function swallowNextClick(): void {
   const swallow = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();

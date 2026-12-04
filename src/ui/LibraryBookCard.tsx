@@ -3,18 +3,19 @@ import { navigate } from '../app/router';
 import type { Book } from '../types';
 import { percentOf } from '../lib/format';
 import { Button, ProgressBar, Spinner } from './kit';
-import { useLongPress } from './useLongPress';
+import { useCardDrag, type CardDragEvents } from './useCardDrag';
 
 // One book in the Library grid. Moved out of LibraryScreen.tsx when the
 // Library gained pins, a manual order and folders; the card's body is as it
 // was, with the arranging controls added above the title.
 //
 // The arranging controls are buttons — Pin, Move up, Move down and ⋯ for the
-// menu — and a long press anywhere on the card opens the same menu. No drag:
-// on the tablet a drag across a scrolling grid fights the page's own scroll,
-// and a press-and-hold that starts a drag is the same gesture that starts a
-// text selection. In share mode (`arranging` false) none of it is rendered
-// and the card takes no long press.
+// menu — and the card itself drags (ui/useCardDrag.ts): held half a second
+// on a touchscreen, at once with a mouse. Held and let go without moving, it
+// opens the same menu as ⋯. The Library draws where a drop would land and
+// writes it; the card only looks lifted while held and faded while dragged.
+// In share mode (`arranging` false) none of it is rendered and the card
+// takes no press.
 
 export function LibraryBookCard({
   book,
@@ -30,6 +31,7 @@ export function LibraryBookCard({
   onPin,
   onMove,
   onOpenMenu,
+  drag,
 }: {
   book: Book;
   isCrawling: boolean;
@@ -44,15 +46,28 @@ export function LibraryBookCard({
   onPin: () => void;
   onMove: (delta: -1 | 1) => void;
   onOpenMenu: () => void;
+  /** The Library's half of a drag: where it lands, and the write. */
+  drag: CardDragEvents;
 }) {
   const percent = percentOf(book.fetchedPages, book.totalPages);
-  const press = useLongPress(onOpenMenu, arranging);
+  const press = useCardDrag({ ...drag, onLongPress: onOpenMenu, enabled: arranging });
+
+  // Lifted: raised a little, so the hold is seen to have taken. Dragging: the
+  // card stays in its place, faded, while a copy follows the pointer. At rest
+  // the classes are exactly what they were before the drag existed.
+  const look =
+    press.state === 'lifted'
+      ? 'scale-[1.02] shadow-lg transition-transform'
+      : press.state === 'dragging'
+        ? 'opacity-40 shadow-sm'
+        : 'shadow-sm';
 
   return (
     <div
-      {...press}
+      ref={press.ref}
+      {...press.handlers}
       data-book-card={book.shamelaId}
-      className={`flex flex-col rounded-lg border bg-surface p-4 shadow-sm ${
+      className={`flex flex-col rounded-lg border bg-surface p-4 ${look} ${
         pinned ? 'border-accent/50' : 'border-rule'
       } ${arranging ? 'select-none [-webkit-touch-callout:none]' : ''}`}
     >
