@@ -508,6 +508,28 @@ deliberately excluded from `AppSettings`, so the backup JSON never carries a
 billable key. Under Capacitor they move to encrypted preferences; only
 `src/services/secrets.ts` changes.
 
+### Direction and alignment
+
+The app's chrome is English and its books are Arabic, so every screen mixes
+the two. Three rules keep each in its own direction. Every English container
+is `dir="ltr"` with the `ltr-isolate` class (`unicode-bidi: isolate`), so its
+direction cannot leak into a sibling. Every Arabic island inside it, from a
+reader paragraph to a quote in a card, is `dir="rtl"`; an Arabic run inside
+an English sentence goes through `BidiText` (`components/BidiText.tsx`), one
+`<bdi>` per run. And alignment is **inherited as `start`**, not set as
+`left` or `right`, so each element resolves it in its own direction: an
+English container's text starts at the left, an Arabic block inside it at
+the right.
+
+`ltr-isolate` used to say `text-align: left`. text-align is inherited, and
+`left` is absolute, so every Arabic block below an English container (the
+reader's own paragraphs included: the reader's root is one) was set flush
+left, its last line ending at the left edge. A tester reported it, in words
+that swapped left and right (`docs/plans/ui-feedback.md`, item 4). Alignment
+moves no line break, so the fix changed no block's height and no jump.
+An element that must sit at one side whatever its parent's direction (the
+Library card's title, the contents rows) says so with its own `text-right`.
+
 ## The glossary sources
 
 `glossary-sources/retained.json` and `glossary-sources/project.json` hold the two
