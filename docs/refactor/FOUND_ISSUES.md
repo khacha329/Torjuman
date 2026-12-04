@@ -7140,3 +7140,19 @@ the review of 4b61aa5. A fix adds the measured sizes as profiles (or
 replaces the old ones) and re-baselines what they record (S, R, U's
 captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
 change too, is the owner's call. Left: outside P3's scope.
+
+## 198. Check P's "stalled" watchdog bounds the whole run, not a stall (2026-12-04, measured)
+
+`scripts/verify-translate.mjs` sets one `setTimeout` of `STALL_MS` (10 min)
+when it starts and never resets it, so it limits the whole run and names
+whatever step happens to be running when the time is up. A healthy run takes
+about 320 s on the owner's PC (321 s and 323 s on selection P4a and P4b).
+With the machine loaded, two runs on P4b (1119d09) printed
+`FAIL — stalled for 10 min at:` two different scenarios, which had not
+stalled. The same commit then passed alone, identical to `translate.json`,
+in 321 s. The message reads as a hang in the named scenario, and the margin
+is only about 2×. The comment says the watchdog is "the same as check R";
+whether R's has the same shape was not checked. A fix resets the timer on
+every `step()`, so it measures time without progress as its message says,
+keeping a larger cap on the whole run if one is wanted. Left: outside
+selection P4b, which changes no check.
