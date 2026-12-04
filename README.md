@@ -6,6 +6,11 @@ passages.
 
 Everything runs client-side. There is no backend.
 
+Testing it: testers follow [docs/TESTER_GUIDE.md](docs/TESTER_GUIDE.md), one
+page with no keys in it; the owner builds the setup they receive, the tester
+baseline sent through the whole-tablet transfer, with
+[docs/TESTER_BASELINE.md](docs/TESTER_BASELINE.md).
+
 ## Running it
 
 ```bash

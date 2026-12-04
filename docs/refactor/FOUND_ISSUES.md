@@ -7332,7 +7332,22 @@ px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
 that plan (Q11): its step 3d gives Search the card panel's place side by side
 and a drawer in portrait.
 
-## 211. Two comments say the reader pane is right to left (2026-12-05, by reading)
+## 211. A whole-tablet file says "Your API keys" when the box was ticked, not when a key was written (2026-12-05, by reading)
+
+**Move to another tablet** ticks **Include my API keys** by default
+(`useState(true)` in `src/ui/settings/DeviceTransfer.tsx`), and the file's
+header records the box, `includesApiKeys: options.includeApiKeys`
+(`src/library/deviceTransfer.ts`), not whether any key was there to copy.
+The receive screen reads the header and says **Your API keys**
+(`src/ui/ReceiveTransferScreen.tsx`). So a file from a tablet with every key
+field empty, sent with the box left ticked, promises keys it does not carry,
+and a tester following the guide would skip making their own. Found by the
+review of the tester guide (step 4), which now has the owner untick the box
+and tell each tester whether a key is included, rather than trusting the
+screen. A fix writes `includesApiKeys` from the keys actually copied; it
+changes the transfer header and would be checked by D. Left for the owner.
+
+## 212. Two comments say the reader pane is right to left (2026-12-05, by reading)
 
 `src/ui/reader/TranslationCardView.tsx:185-186` says "the reader pane around
 it is dir="rtl"", and `src/components/BidiText.tsx:8-10` says "The reader pane
@@ -7343,7 +7358,7 @@ Found by the review of the UI feedback plan's step 1, which relies on the
 real arrangement (README, "Direction and alignment"). A fix rewrites both
 comments and asks the owner whether the unused `Ltr` should go.
 
-## 212. The narrator card's source tag puts its gap on the wrong side (2026-12-05, by reading)
+## 216. The narrator card's source tag puts its gap on the wrong side (2026-12-05, by reading)
 
 `src/ui/reader/NarratorCard.tsx:57`: the source tag is a `dir="ltr"` span with
 `ms-2` inside a right-to-left `dd`. `ms-` is the span's own inline start,
@@ -7364,3 +7379,5 @@ The fix the review proposed is `dir="rtl"` on the `dl`: the labels move to
 the right and each value, aligned by `start`, sits just to its label's left.
 That is a design change for the owner to judge on the tablet, not part of
 the alignment fix.
+
+(Numbered 216 at the merge with main: 213–215 were taken by the Library drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)
