@@ -2220,26 +2220,58 @@ stays above zero by design: 469 before the pass and 220 after on those cards,
 ## Arranging the library
 
 The Library shows **Pinned** first, then each **folder** in the order it was
-made, then **Unfiled**. A book can be pinned, moved up or down within its
-section, and filed in at most one folder; a folder can be created, renamed,
+made, then **Unfiled**. A book can be pinned, dragged to any place in any
+section, moved one place earlier or later from its menu, and filed in at
+most one folder; a folder can be created, renamed,
 collapsed and deleted, and deleting one moves its books to Unfiled — no book
 is deleted with it. With no pin and no folder there are no headings and the
 order is the one the Library always had, newest import first. The rules are
 `library/arrangement.ts`; the screen is `ui/LibraryScreen.tsx` with its card,
 menu and folder heading beside it.
 
-**Buttons and a long press, not drag.** Each card has Pin, Move up, Move down
-and ⋯; a long press anywhere on the card opens the same menu as ⋯. A drag
-across a grid that scrolls the page fights the page's own scroll on the
-tablet, and a press-and-hold that starts a drag is the gesture that starts a
-text selection. The long press is a timer on pointer events
-(`ui/useLongPress.ts`), not `contextmenu` alone, which Android Chrome does not
-fire over text it would rather select (`contextmenu` still opens it, for a
-right-click). After it opens the menu, the click the lift produces is dropped
-at the window, within 400 ms: in Chromium it lands on whatever is under the
-finger when it lifts — the menu's backdrop, which would close the menu again.
-Arranging writes go one at a time, each computed from the stores as they are
-then, so a quick second tap cannot undo the first.
+**Drag, armed by a long press.** Each card has Pin and ⋯, and the card
+itself drags: on a touchscreen (finger or S Pen) after a still half-second
+hold, which lifts it; with a mouse as soon as it moves 6 px with the button
+down. A bar in the accent colour shows where it will land, and the Library's
+box scrolls when the pointer nears its top or bottom edge. Every section is a
+drop target, its heading too, so a book is dragged into or out of a folder,
+Pinned or Unfiled, and a collapsed or empty folder takes it on its heading,
+at the top. The place in a row is read in the grid's own direction, so a
+right-to-left Library would need no change to the drag. The menu keeps
+**Move earlier** / **Move later** for the keyboard, a screen reader, or a
+place a drag cannot reach comfortably.
+
+This reverses an earlier decision: until this change the cards had Move up and
+Move down arrows and no drag. A tester found the arrows made no sense where
+the grid runs left to right (the PC, three to a row): "up" moved a book one
+place left, "down" one place right. The two objections to dragging were met
+this way (docs/plans/ui-feedback.md, D3). *A drag fights the tablet's
+scroll*: the card keeps the browser's own panning, so a swipe that starts on
+a card still scrolls the Library; only after the hold does a non-passive
+`touchmove` listener, on the card since before the touch began (Chromium
+decides at `touchstart` whether a touch's moves can be cancelled), stop the
+pan, and the card takes pointer capture. A finger that moves before the hold
+is up was scrolling, and the press is dropped. *A press-and-hold starts a
+text selection*: the card is `select-none` with `-webkit-touch-callout: none`
+while arranging, and `contextmenu` is always cancelled — taken as the hold
+when it comes during a press, as Android's own long press does. No library
+for it: Pointer Events, capture, a non-passive `touchmove`,
+`getBoundingClientRect` and `requestAnimationFrame` are all it needs
+(`ui/useCardDrag.ts`).
+
+A long press still opens the menu: held and let go **without moving**, a
+card opens the same menu as ⋯; a right-click opens it too. The hold is a timer
+on pointer events (`ui/useLongPress.ts`, whose hold, slop and click-dropping
+`useCardDrag` imports), not `contextmenu` alone, which Android Chrome does not
+fire over text it would rather select. After that lift, and after a mouse's
+drag, the click it produces is dropped at the window, within 400 ms: in
+Chromium it lands on whatever is under the pointer when it lifts — the
+menu's backdrop, which would close the menu again, or a title, which would
+open a book. A touch that has moved produces no click, so none is waited for
+(waiting ate the next real tap). Escape, or the system cancelling the
+pointer, ends a drag with nothing written. Arranging writes go one at a time,
+each computed from the stores as they are then, so a quick second tap or
+drop cannot undo the first.
 
 **Stored apart from the book, by Shamela ID.** Pins, places and folder
 membership are rows in `bookPlacements`, keyed by Shamela ID; the folders are
@@ -2258,9 +2290,11 @@ others in its section and nothing else; a move renumbers the whole section
 0, 1, 2…, so the books in it that had no place take one and nothing can jump
 past them later. A book with no place sits above the placed ones, newest
 first, so a book just imported appears at the top of Unfiled, where it
-always has. A book that changes section — pinned, unpinned, filed — arrives
-at the top of the section it enters. A pinned book is shown only under
-Pinned and goes back to its folder when unpinned.
+always has. A book that changes section by Pin, Unpin or the menu's folder
+list arrives at the top of the section it enters; one dragged there arrives
+where it is dropped, and only that section is renumbered (`placeBook`). A
+pinned book is shown only under Pinned and goes back to its folder when
+unpinned; dragged out of Pinned, it goes where it is dropped instead.
 
 **Hidden in share mode.** Every arranging control is under `useReadOnly()`
 (`app/readOnly.ts` says why hidden rather than disabled), and
@@ -2269,9 +2303,13 @@ The shared route never shows the Library today; this is the backstop if it
 ever does.
 
 Checked by `npm run verify:library` (Playwright, both tablet sizes and a
-desktop: every control above, a long press on a title and on a card, a reload,
-a book deleted and its `books` row written again as an import would, and
-screenshots into `.verify/library/`)
+desktop: every control above, a long press on a title and on a card, drags
+with a held raw touch on the tablets and a mouse on the desktop — before and
+after a card by its halves, into and out of folders and Pinned, onto a
+collapsed folder's heading, a swipe that must scroll and move nothing, a
+drag cancelled, the box scrolled at its edge — the layout and the stored rows
+after each, a reload, a book deleted and its `books` row written again as an
+import would, and screenshots into `.verify/library/`)
 and by check D (the two stores through both upgrade branches, every backup and
 transfer path, and the share adapter).
 

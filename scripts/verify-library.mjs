@@ -1,5 +1,6 @@
-// The Library's arrangement — pins, Move up / Move down, folders — checked in
-// a real browser on the tablet's two sizes and a desktop.
+// The Library's arrangement — pins, drag to reorder, Move earlier / Move
+// later, folders — checked in a real browser on the tablet's two sizes and a
+// desktop.
 //
 //   npm run verify:library
 //   VERIFY_URL=http://localhost:4173/ node scripts/verify-library.mjs   (against a running build)
@@ -7,12 +8,15 @@
 // Added with lane UI-2. What it drives, on each profile, through the real
 // screen and nothing else (no test hook in the app): six synthetic books
 // written straight into IndexedDB, then
-//   - the order before anything is arranged: newest import first, no headings;
+//   - the order before anything is arranged: newest import first, no headings,
+//     and on each card Pin and ⋯ only (the Move up / Move down arrows went
+//     when drag came, step 4c);
 //   - Pin to top from a card's button, and the Pinned heading it brings;
-//   - Move down from a card's button, and the rows it stores;
+//   - a drag that moves a book one place later, and the rows it stores;
 //   - a long press on a card's TITLE (touch on the tablets, a held mouse on
-//     the desktop): the menu opens, the press does not open the book, and the
-//     menu's Move up moves it;
+//     the desktop), let go without moving: the menu opens, the press does not
+//     open the book, Move later is disabled on the last book, and the menu's
+//     Move earlier and Move later move it;
 //   - New folder; filing two books in it, one from the ⋯ button's menu and one
 //     from a long press; Rename; collapse, a reload (it stays collapsed), and
 //     open again;
@@ -23,9 +27,9 @@
 //   - Delete folder: its books move to the top of Unfiled, the folder is
 //     gone, no book is deleted;
 //   - Unpin, which sends the book back to the top of Unfiled;
-//   - Pin on one book and Move down on another pressed back to back, before
-//     the first write has been read back: both must land;
-//   - drag to reorder (docs/plans/ui-feedback.md, step 4b), with raw CDP
+//   - Pin on one book and the menu's Move later on another pressed back to
+//     back, before the first write has been read back: both must land;
+//   - drag to reorder (docs/plans/ui-feedback.md, steps 4b and 4c), with raw CDP
 //     touches held 700 ms on the tablets and the mouse with no hold on the
 //     desktop: a book dropped on the right half of another lands after it,
 //     on the left half before it (the row's direction, with the second card
@@ -285,8 +289,10 @@ async function runProfile(browser, base, name, contextOptions) {
   // ---- nothing arranged ------------------------------------------------
   await expectLayout(page, 'unarranged: one section, newest import first', [['Other books', all]]);
   check('unarranged: no heading', await page.getByRole('heading', { name: /Pinned|Unfiled|Other books/ }).count(), 0);
-  check('unarranged: Move up disabled on the first card', await card(page, 880006).getByRole('button', { name: 'Move up' }).isDisabled(), true);
-  check('unarranged: Move down disabled on the last card', await card(page, 880001).getByRole('button', { name: 'Move down' }).isDisabled(), true);
+  check('unarranged: no card has a Move button', await page.getByRole('button', { name: /^Move/ }).count(), 0);
+  check('unarranged: each card has Pin and ⋯',
+    [await page.getByRole('button', { name: 'Pin to top' }).count(), await page.getByRole('button', { name: 'More' }).count()],
+    [6, 6]);
   await shot('01-unarranged');
 
   // ---- pin -------------------------------------------------------------
@@ -297,13 +303,13 @@ async function runProfile(browser, base, name, contextOptions) {
   ]);
   check('pin: stored', await placements(page), [[880003, true, 0, null]]);
 
-  // ---- Move down by button ---------------------------------------------
-  await press(card(page, 880006).getByRole('button', { name: 'Move down' }));
-  await expectLayout(page, 'Move down: swaps with the next book', [
+  // ---- a drag one place later -----------------------------------------
+  await dragOnto(card(page, 880006), card(page, 880005), 0.75);
+  await expectLayout(page, 'drag onto the next book\'s right half: after it', [
     ['Pinned', [880003]],
     ['Other books', [880005, 880006, 880004, 880002, 880001]],
   ]);
-  check('Move down: the section is renumbered', await placements(page), [
+  check('drag one place later: the section is renumbered', await placements(page), [
     [880001, false, 4, null], [880002, false, 3, null], [880003, true, 0, null],
     [880004, false, 2, null], [880005, false, 0, null], [880006, false, 1, null],
   ]);
@@ -316,12 +322,23 @@ async function runProfile(browser, base, name, contextOptions) {
   await page.waitForTimeout(300);
   check('long press on the title: the book is not opened', await page.evaluate(() => location.hash), '#/');
   await shot('02-menu');
-  await press(menu.getByRole('button', { name: 'Move up' }));
-  await expectLayout(page, 'menu Move up: moves it, the menu stays', [
+  check('menu: Move later disabled on the last book', await menu.getByRole('button', { name: 'Move later' }).isDisabled(), true);
+  await press(menu.getByRole('button', { name: 'Move earlier' }));
+  await expectLayout(page, 'menu Move earlier: moves it, the menu stays', [
     ['Pinned', [880003]],
     ['Other books', [880005, 880006, 880004, 880001, 880002]],
   ]);
-  check('menu stays open after Move up', await menu.isVisible(), true);
+  check('menu stays open after Move earlier', await menu.isVisible(), true);
+  await press(menu.getByRole('button', { name: 'Move later' }));
+  await expectLayout(page, 'menu Move later: moves it back', [
+    ['Pinned', [880003]],
+    ['Other books', [880005, 880006, 880004, 880002, 880001]],
+  ]);
+  await press(menu.getByRole('button', { name: 'Move earlier' }));
+  await expectLayout(page, 'menu Move earlier again', [
+    ['Pinned', [880003]],
+    ['Other books', [880005, 880006, 880004, 880001, 880002]],
+  ]);
   await press(menu.getByRole('button', { name: 'Close' }));
   check('menu closes', await menu.count(), 0);
 
@@ -433,18 +450,26 @@ async function runProfile(browser, base, name, contextOptions) {
   // unpinned and wrote the pin away.
   // Both clicks in one synchronous task, so the second certainly comes before
   // any write or re-render. (Two Playwright taps run in parallel are one
-  // two-finger touch, and one of them never becomes a click.)
+  // two-finger touch, and one of them never becomes a click.) The Move is
+  // the menu's Move later, since the card has no arrow now: 880005's menu is
+  // opened first, and the card's Pin under its backdrop is clicked from the
+  // page, which no backdrop stops.
+  await press(card(page, 880005).getByRole('button', { name: 'More' }));
+  await menu.waitFor({ timeout: 3000 }).catch(() => {});
   await page.evaluate(() => {
-    const button = (id, name) =>
-      document.querySelector(`[data-book-card="${id}"] button[aria-label="${name}"]`);
-    button(880004, 'Pin to top').click();
-    button(880005, 'Move down').click();
+    const pinButton = document.querySelector('[data-book-card="880004"] button[aria-label="Pin to top"]');
+    const later = Array.from(document.querySelectorAll('[role="dialog"] button')).find(
+      (button) => button.textContent.trim() === 'Move later',
+    );
+    pinButton.click();
+    later.click();
   });
-  await expectLayout(page, 'Pin then Move at once: both land', [
+  await expectLayout(page, 'Pin then Move later at once: both land', [
     ['Pinned', [880004]],
     ['Other books', [880003, 880002, 880006, 880005, 880001]],
   ]);
-  check('Pin then Move at once: the pin is stored', (await placements(page)).find(([id]) => id === 880004)?.[1], true);
+  check('Pin then Move later at once: the pin is stored', (await placements(page)).find(([id]) => id === 880004)?.[1], true);
+  await press(menu.getByRole('button', { name: 'Close' }));
 
   // ---- drag to reorder -------------------------------------------------
   // From Pinned [880004] and Other books [880003, 880002, 880006, 880005,

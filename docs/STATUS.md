@@ -76,7 +76,7 @@ library sources", "Explain with turath") were settled by
 | Screen wake lock during an import | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | Tablet check in Chrome and DuckDuckGo |
 | Shamela import (crawl through the proxy, resumable) | Library | ≤ v0.4.0 | ~40–50 min for 9260 until [#48](https://github.com/khacha329/Torjuman/pull/48); stops when the app closes; 152 open; 193 open (since 2026-12-03 a crawled book gets only its top-level contents) |
 | Book catalog and batch import | Library | ≤ v0.4.0 | 142, 143 fixed in [#48](https://github.com/khacha329/Torjuman/pull/48) |
-| Library folders, pin and move books | Library | v0.6.29 ([#32](https://github.com/khacha329/Torjuman/pull/32)) | |
+| Library folders, pin and move books | Library | v0.6.29 ([#32](https://github.com/khacha329/Torjuman/pull/32)); drag to reorder on `claude/library-drag` (UI feedback steps 4a–4c) | On the branch: the Move up / Move down arrows are gone; a card drags (held half a second on touch and pen, at once with a mouse) within and across sections, folder headings included; the menu says Move earlier / Move later; verify:library drives it with held touches and a mouse. Waits on the owner's tablet check (Chrome, DuckDuckGo, S Pen, the PC), then a PR |
 | Work backup, book transfer | Library | ≤ v0.4.0 | 77–81 fixed in v0.6.31 |
 | Whole-tablet transfer; Send through the proxy | Library | v0.6.6; relay v0.6.9 | Both tablets on the same version |
 | Shared chapters (read-only links) | Library | v0.6.0 | Republishing mints a new link |

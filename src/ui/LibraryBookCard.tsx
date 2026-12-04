@@ -9,13 +9,19 @@ import { useCardDrag, type CardDragEvents } from './useCardDrag';
 // Library gained pins, a manual order and folders; the card's body is as it
 // was, with the arranging controls added above the title.
 //
-// The arranging controls are buttons — Pin, Move up, Move down and ⋯ for the
-// menu — and the card itself drags (ui/useCardDrag.ts): held half a second
-// on a touchscreen, at once with a mouse. Held and let go without moving, it
-// opens the same menu as ⋯. The Library draws where a drop would land and
-// writes it; the card only looks lifted while held and faded while dragged.
-// In share mode (`arranging` false) none of it is rendered and the card
-// takes no press.
+// The arranging controls are two buttons — Pin, and ⋯ for the menu — and the
+// card itself, which drags (ui/useCardDrag.ts): held half a second on a
+// touchscreen, at once with a mouse. Held and let go without moving, it opens
+// the same menu as ⋯, whose Move earlier / Move later are the keyboard's and
+// the screen reader's way to reorder.
+//
+// The card had Move up and Move down arrows until the Library learned to
+// drag. In a grid that runs left to right, then down, "up" moved a book one
+// place left and "down" one place right — the tester's complaint, and the
+// reason for the drag (docs/plans/ui-feedback.md, item 3). The Library draws
+// where a drop would land and writes it; the card only looks lifted while
+// held and faded while dragged. In share mode (`arranging` false) none of it
+// is rendered and the card takes no press.
 
 export function LibraryBookCard({
   book,
@@ -26,10 +32,7 @@ export function LibraryBookCard({
   onResume,
   arranging,
   pinned,
-  canMoveUp,
-  canMoveDown,
   onPin,
-  onMove,
   onOpenMenu,
   drag,
 }: {
@@ -41,10 +44,7 @@ export function LibraryBookCard({
   onResume: () => void;
   arranging: boolean;
   pinned: boolean;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
   onPin: () => void;
-  onMove: (delta: -1 | 1) => void;
   onOpenMenu: () => void;
   /** The Library's half of a drag: where it lands, and the write. */
   drag: CardDragEvents;
@@ -75,12 +75,6 @@ export function LibraryBookCard({
         <div className="mb-2 flex items-center gap-1">
           <IconButton label={pinned ? 'Unpin' : 'Pin to top'} pressed={pinned} onClick={onPin}>
             <PinIcon filled={pinned} />
-          </IconButton>
-          <IconButton label="Move up" onClick={() => onMove(-1)} disabled={!canMoveUp}>
-            <ArrowIcon up />
-          </IconButton>
-          <IconButton label="Move down" onClick={() => onMove(1)} disabled={!canMoveDown}>
-            <ArrowIcon />
           </IconButton>
           <IconButton label="More" onClick={onOpenMenu}>
             <span aria-hidden="true" className="text-lg leading-none">
@@ -155,7 +149,7 @@ export function LibraryBookCard({
   );
 }
 
-/** A 44 px square: a finger's width on the tablet, and four still fit a row. */
+/** A 44 px square: a finger's width on the tablet. */
 function IconButton({
   label,
   onClick,
@@ -196,21 +190,6 @@ function PinIcon({ filled }: { filled: boolean }) {
         fill={filled ? 'currentColor' : 'none'}
         stroke="currentColor"
         strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ArrowIcon({ up = false }: { up?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path
-        d={up ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>

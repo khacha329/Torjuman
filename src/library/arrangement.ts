@@ -116,8 +116,9 @@ function renumbered(
 }
 
 /**
- * Move Up (-1) or Move Down (+1) within the book's own section: the rows to
- * write, or none when it is already at that end.
+ * Move earlier (-1) or Move later (+1) within the book's own section — the
+ * book menu's two items: the rows to write, or none when it is already at
+ * that end.
  */
 export function moveBook(
   sections: readonly LibrarySection[],
