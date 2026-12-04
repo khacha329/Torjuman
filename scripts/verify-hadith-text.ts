@@ -3687,8 +3687,11 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
 
     // The cap note: with today's sunnah.com requests used up, a sheet with no
     // English says sunnah.com was not asked, unless it never would have been.
-    // An unknown quotation, so neither sheet finds an English; the second,
-    // an ordinary numbered ḥadīth, shows the cap really is reached here.
+    // An unknown quotation under a number of a collection not imported, so
+    // neither sheet finds an English; both references parse, so only the
+    // mark's `matchedBy` keeps the first from the note (an empty reference
+    // would be "not asked" anyway, and the clause would pass without the
+    // fix). The second, an ordinary sheet, shows the cap really is reached.
     const { SUNNAH_COUNT_ENTRY, SUNNAH_PER_DAY, utcDay } = await import('../src/retrieval/sunnahLimits');
     const { SUNNAH_CAP_NOTE } = await import('../src/retrieval/sunnah');
     const counters = new Map<string, string>([[SUNNAH_COUNT_ENTRY, JSON.stringify({ day: utcDay(Date.now()), count: SUNNAH_PER_DAY })]]);
@@ -3703,7 +3706,7 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     try {
       const unknown = text(words(12));
       const options = { online: true, preferred: 'sunnah' as const, sunnahApiKey: 'fake-key' };
-      const atCap = await lookupHadith(http, storage, { reference: '', arabicText: unknown, matchedBy: 'text' }, options);
+      const atCap = await lookupHadith(http, storage, { reference: 'bukhari:5', arabicText: unknown, matchedBy: 'text' }, options);
       const numbered = await lookupHadith(http, storage, { reference: 'bukhari:5', arabicText: unknown }, options);
       expect('R6: at the sunnah.com cap, no cap note for a mark found mid-text; an ordinary sheet gets one',
         atCap.sunnahNote === undefined && numbered.sunnahNote === SUNNAH_CAP_NOTE, [atCap.sunnahNote, numbered.sunnahNote]);
