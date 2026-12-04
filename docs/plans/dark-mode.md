@@ -893,6 +893,15 @@ mode, at merge"). Asked whether shares stay light too, the owner chose
   light, so their dark PNGs change (owed to the container with the rest).
 - Check R: the theme-switch scenario first checks that a dark device with no
   choice stays light, then chooses System and switches as before (R 118).
+- Run after the merge, at 46e1a23: R 118/118, S 183/183; U's 394 captures,
+  every dark `.html` its light twin's, chosen themes and the default drawn
+  as asserted, 210 first frames each in its theme. Its `.html` lines: 12
+  new (theme-default, theme-default--display, share-error-dark-chosen, in
+  four profiles), the four share-error-light-chosen lines gone, and
+  settings--device-transfer-exporting's four, whose count of records went
+  from 1,265 to 1,266: U now writes a settings row (Theme: System) into
+  every seeded page, where before the row was written only for a page that
+  set some other setting. Its PNG lines stay owed to the container.
 - Main merged in again first: dark mode's found issues are now 199–205
   (main took 194 and 198; `claude/catalog-fast-import` 195–197), and the
   device harness's notice selector (`src/app/devHooks.ts`, from selection
