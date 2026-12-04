@@ -7346,3 +7346,52 @@ review of the tester guide (step 4), which now has the owner untick the box
 and tell each tester whether a key is included, rather than trusting the
 screen. A fix writes `includesApiKeys` from the keys actually copied; it
 changes the transfer header and would be checked by D. Left for the owner.
+
+## 213. Closing a book's menu leaves the keyboard's focus nowhere (2026-12-05, by reading)
+
+`LibraryBookMenu` moves the focus into its panel when it opens
+(`panel.current?.focus()` in its effect, `src/ui/LibraryBookMenu.tsx`), but
+nothing gives it back when the menu closes — by Close, Escape, a tap on the
+backdrop, or a pin or folder choice that closes it. The panel unmounts with
+the focus inside it, so the focus falls to the document's body and a keyboard
+user starts again from the top of the Library rather than from the card's ⋯.
+Not new: it has been so since the menu came (v0.6.29, #32). It matters more
+now: since the Library learned to drag (`docs/plans/ui-feedback.md`, steps
+4a–4c), the menu's Move earlier / Move later are the only way to reorder
+without a drag, so a keyboard user moving a book several places opens the
+menu again each time from wherever the focus fell. Found by the review of
+`claude/library-drag`. A fix remembers the element that had the focus when the
+menu opened (the card's ⋯, or the card for a long press) and focuses it again
+on close. Left for the owner.
+
+## 214. A card press whose lift never arrives is never cleared (2026-12-05, by reading)
+
+`useCardDrag` (`src/ui/useCardDrag.ts`) clears a press only on the window's
+`pointerup` or `pointercancel` for that pointer, or on Escape followed by
+one of them. If neither ever arrives — the tab hidden in the middle of a hold
+or a drag, the app switched away on Android, a WebView that drops the event —
+the press stays: `onPointerDown` returns early while `press.current` is set,
+so that card takes no press, long press or drag again until the Library is
+left and reopened; and if it was dragging, `useDropTargets`' animation-frame
+loop (`tick`) keeps running with the last pointer position, so a pointer
+left near the box's top or bottom edge keeps scrolling the Library. Pointer
+capture makes a lost lift unlikely in Chrome, and it has not been seen; the
+tablet's DuckDuckGo is the browser to watch (README trap 8). Found by the
+review of `claude/library-drag`. A fix ends the press, and cancels any drag
+with nothing written, on `visibilitychange` to hidden and on the window's
+`blur`. Left for the owner.
+
+## 215. Two fingers dragging two cards share one drag, and the first lift drops the second book (2026-12-05, by reading)
+
+Each card's `useCardDrag` keeps its own press, but the Library has one
+`useDropTargets` with one session. A second card lifted and dragged by
+another finger while the first is dragging calls `onDragStart`, which
+replaces the session with the second book (the first's frame loop is
+cancelled, its bar and copy now the second's). When the first finger lifts,
+its card calls `onDragEnd` with its own point, and the session ends there —
+so the second book is dropped where the first finger was, and the second
+finger's own lift then finds no session and writes nothing. Two-handed
+dragging is not something the owner does, and no check drives it. Found by
+the review of `claude/library-drag`. A fix ignores `onDragStart` while a
+session is running (or keys the session by the card that started it, and
+ignores events from any other). Left for the owner.

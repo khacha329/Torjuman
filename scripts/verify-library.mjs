@@ -37,9 +37,11 @@
 //     the box and moves nothing (a mouse wheel on the desktop); a drag ended
 //     by touchCancel or Escape writes nothing; a drag held at the box's
 //     bottom edge scrolls it; a drop into an empty folder, among a folder's
-//     books (at the drop place), onto a collapsed folder's heading (its top),
-//     and out of Pinned (unpinned, where it was dropped); and a tap or click
-//     on a title still opens the book.
+//     books (at the drop place), from a folder into Pinned (pinned there, its
+//     folder kept, so Unpin later sends it home), out of a folder into
+//     Unfiled, onto a collapsed folder's heading (its top), and out of Pinned
+//     (unpinned, where it was dropped); and a tap or click on a title still
+//     opens the book.
 // Every step checks the order the screen shows, section by section, and the
 // steps that store something check the rows in `bookPlacements` and
 // `libraryFolders` with raw IndexedDB.
@@ -170,7 +172,6 @@ async function runProfile(browser, base, name, contextOptions) {
   const shot = (file) => page.screenshot({ path: join(dir, `${file}.png`) });
   const press = (locator) => (touch ? locator.tap() : locator.click());
 
-  /** Holds on the element's centre for 700 ms: a touch on the tablets, the mouse on the desktop. */
   /** The Library's scroll box: its scrollTop, or scrolled to a place. */
   const scrollTop = () => page.evaluate(() => document.querySelector('.flex-1.overflow-auto').scrollTop);
   const scrollBoxTo = (top) =>
@@ -250,6 +251,7 @@ async function runProfile(browser, base, name, contextOptions) {
     await drag(from, () => pointIn(onto, fx, fy), options);
   };
 
+  /** Holds on the element's centre for 700 ms: a touch on the tablets, the mouse on the desktop. */
   const longPress = async (locator) => {
     // Raw touches land where they are sent: on a card below the fold, nothing.
     await locator.scrollIntoViewIfNeeded();
@@ -574,28 +576,47 @@ async function runProfile(browser, base, name, contextOptions) {
   await expectLayout(page, `drag (${where}) into a folder: filed at the drop place`, [
     ['Pinned', [880004]], ['Drop', [880003, 880005]], ['Unfiled', [880006, 880002, 880001]],
   ]);
+  const dropRows = async () =>
+    (await idb(page, 'all', 'bookPlacements'))
+      .map((row) => [row.shamelaId, row.pinned, row.position, row.folderId === null ? null : 'Drop'])
+      .sort((a, b) => a[0] - b[0]);
+  const rowOf = async (id) => (await dropRows()).find(([rowId]) => rowId === id);
+  // Out of a folder and into Pinned at once, before the pinned book: pinned
+  // there, and its folder kept, as Pin keeps it (placeBook's Pinned branch).
+  await dragOnto(card(page, 880005), card(page, 880004), 0.25);
+  await expectLayout(page, `drag (${where}) from a folder into Pinned: pinned at the drop place`, [
+    ['Pinned', [880005, 880004]], ['Drop', [880003]], ['Unfiled', [880006, 880002, 880001]],
+  ]);
+  check(`drag (${where}) into Pinned: stored pinned, first, its folder kept`,
+    [await rowOf(880005), await rowOf(880004)],
+    [[880005, true, 0, 'Drop'], [880004, true, 1, null]]);
+  // Out of a folder into Unfiled: unfiled, at the drop place.
+  await dragOnto(card(page, 880003), card(page, 880006), 0.75);
+  await expectLayout(page, `drag (${where}) out of a folder into Unfiled: unfiled at the drop place`, [
+    ['Pinned', [880005, 880004]], ['Drop', []], ['Unfiled', [880006, 880003, 880002, 880001]],
+  ]);
+  check(`drag (${where}) out of a folder: stored unfiled`, await rowOf(880003), [880003, false, 1, null]);
   await press(dropHeading);
   await expectLayout(page, 'the folder collapsed', [
-    ['Pinned', [880004]], ['Drop', []], ['Unfiled', [880006, 880002, 880001]],
+    ['Pinned', [880005, 880004]], ['Drop', []], ['Unfiled', [880006, 880003, 880002, 880001]],
   ]);
   await dragOnto(card(page, 880006), dropHeading, 0.5);
   await expectLayout(page, `drag (${where}) onto a collapsed folder's heading: into it`, [
-    ['Pinned', [880004]], ['Drop', []], ['Unfiled', [880002, 880001]],
+    ['Pinned', [880005, 880004]], ['Drop', []], ['Unfiled', [880003, 880002, 880001]],
   ]);
-  await dragOnto(card(page, 880004), card(page, 880002), 0.75);
+  await dragOnto(card(page, 880004), card(page, 880003), 0.75);
   await expectLayout(page, `drag (${where}) out of Pinned: unpinned, where it was dropped`, [
-    ['Drop', []], ['Unfiled', [880002, 880004, 880001]],
+    ['Pinned', [880005]], ['Drop', []], ['Unfiled', [880003, 880004, 880002, 880001]],
   ]);
+  // The book dragged into Pinned kept its folder, so Unpin sends it home.
+  await press(card(page, 880005).getByRole('button', { name: 'Unpin' }));
   await press(dropHeading);
-  await expectLayout(page, `drag (${where}): the collapsed folder's drop went to its top`, [
-    ['Drop', [880006, 880003, 880005]], ['Unfiled', [880002, 880004, 880001]],
+  await expectLayout(page, `drag (${where}): Unpin sends a book dragged into Pinned back to its folder; the heading's drop went to the top`, [
+    ['Drop', [880005, 880006]], ['Unfiled', [880003, 880004, 880002, 880001]],
   ]);
-  const dropRows = (await idb(page, 'all', 'bookPlacements'))
-    .map((row) => [row.shamelaId, row.pinned, row.position, row.folderId === null ? null : 'Drop'])
-    .sort((a, b) => a[0] - b[0]);
-  check(`drag (${where}) across sections: stored`, dropRows, [
-    [880001, false, 2, null], [880002, false, 0, null], [880003, false, 1, 'Drop'],
-    [880004, false, 1, null], [880005, false, 2, 'Drop'], [880006, false, 0, 'Drop'],
+  check(`drag (${where}) across sections: stored`, await dropRows(), [
+    [880001, false, 3, null], [880002, false, 2, null], [880003, false, 0, null],
+    [880004, false, 1, null], [880005, false, 0, 'Drop'], [880006, false, 1, 'Drop'],
   ]);
   await scrollBoxTo(0);
   await shot('06-dragged-across');

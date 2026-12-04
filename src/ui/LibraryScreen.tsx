@@ -33,10 +33,11 @@ import { useDropTargets } from './useCardDrag';
 // share mode (app/readOnly.ts says why hidden).
 //
 // A book is moved by dragging its card (ui/useCardDrag.ts has the gesture),
-// or one place at a time by its menu's Move earlier / Move later. Every section shown is a drop target, its heading included, so a
-// book can be dragged into or out of a folder, Pinned or Unfiled, and onto a
-// collapsed folder's heading (the folder's top); the rule for what a drop
-// writes is `placeBook`. The scroll box is the one that scrolls at its edges
+// or one place at a time by its menu's Move earlier / Move later. Every
+// section shown is a drop target, its heading included, so a book can be
+// dragged into or out of a folder, Pinned or Unfiled, and onto a collapsed
+// folder's heading (the folder's top); the rule for what a drop writes is
+// `placeBook`. The scroll box is the one that scrolls at its edges
 // while a card is dragged, because the Library scrolls in its own box, not
 // the page.
 

@@ -2295,10 +2295,11 @@ for it: Pointer Events, capture, a non-passive `touchmove`,
 (`ui/useCardDrag.ts`).
 
 A long press still opens the menu: held and let go **without moving**, a
-card opens the same menu as ⋯; a right-click opens it too. The hold is a timer
-on pointer events (`ui/useLongPress.ts`, whose hold, slop and click-dropping
-`useCardDrag` imports), not `contextmenu` alone, which Android Chrome does not
-fire over text it would rather select. After that lift, and after a mouse's
+card opens the same menu as ⋯; a right-click opens it too. The hold is
+`useCardDrag`'s own timer on pointer events (500 ms, `HOLD_MS`, which it
+imports from `ui/useLongPress.ts` with the slop and the click-dropping), not
+`contextmenu` alone, which Android Chrome does not fire over text it would
+rather select. After that lift, and after a mouse's
 drag, the click it produces is dropped at the window, within 400 ms: in
 Chromium it lands on whatever is under the pointer when it lifts — the
 menu's backdrop, which would close the menu again, or a title, which would
@@ -2340,8 +2341,9 @@ ever does.
 Checked by `npm run verify:library` (Playwright, both tablet sizes and a
 desktop: every control above, a long press on a title and on a card, drags
 with a held raw touch on the tablets and a mouse on the desktop — before and
-after a card by its halves, into and out of folders and Pinned, onto a
-collapsed folder's heading, a swipe that must scroll and move nothing, a
+after a card by its halves, into a folder (empty, and among its books), from
+a folder into Pinned (its folder kept, so Unpin sends it home), out of a
+folder into Unfiled, out of Pinned, onto a collapsed folder's heading, a swipe that must scroll and move nothing, a
 drag cancelled, the box scrolled at its edge — the layout and the stored rows
 after each, a reload, a book deleted and its `books` row written again as an
 import would, and screenshots into `.verify/library/`)

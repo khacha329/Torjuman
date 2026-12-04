@@ -2,8 +2,8 @@ import type { Book, BookPlacement, LibraryFolder } from '../types';
 
 // How the Library lays out its books: Pinned first, then each folder in the
 // order it was made, then Unfiled; and the placement rows a pin, a move, a
-// change of folder or a drop writes. Pure, so the Library screen holds no ordering rule
-// of its own and the rules read in one place.
+// change of folder or a drop writes. Pure, so the Library screen holds no
+// ordering rule of its own and the rules read in one place.
 //
 // A section's order is its books' `position`s, lowest first. A book with no
 // position — every book before this existed, and every book imported since —
