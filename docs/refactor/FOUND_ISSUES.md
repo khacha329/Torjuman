@@ -7319,3 +7319,15 @@ change nothing. Step 3b's review fixed this for marks found mid-text only
 (`!entity.matchedBy`), which never ask sunnah.com (R6). Found by that
 review. A fix asks `lookupHadith`'s `notAsked` reason in the sheet. Left for
 the owner.
+
+## 210. With Search open, the reader's text column can be 0 px wide (2026-12-05, measured)
+
+The search column (its sticky wrapper in `ui/reader/ReaderScreen.tsx`,
+`w-[min(24rem,80vw)]`, around `SearchPanel`) takes
+384 px whatever is left beside it. At 960×600 with the card panel shown the
+text column measured 0 px of text inside 160 px of gutter, so Arabic renders
+one word per line; at 600×960 it is 68 px; at 1440×900 with the panel, 378
+px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
+"Item 1", the `jump-search-digits--*` screenshots). The owner chose a fix in
+that plan (Q11): its step 3d gives Search the card panel's place side by side
+and a drawer in portrait.
