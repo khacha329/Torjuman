@@ -528,7 +528,11 @@ left, its last line ending at the left edge. A tester reported it, in words
 that swapped left and right (`docs/plans/ui-feedback.md`, item 4). Alignment
 moves no line break, so the fix changed no block's height and no jump.
 Arabic inside a button, which centres its content by default (the Library
-card's title, the contents rows), says so with the button's own `text-right`.
+card's title, the contents rows), says so with the button's own `text-right`. And an
+Arabic value that belongs beside an English label in a box stretched to the
+end of its row (`dir="auto"` on a `flex-1` cell, as the ḥadīth sheet's
+diagnostics are) keeps `text-left`, or `start` would carry it a screen's
+width away from its label.
 
 ## The glossary sources
 

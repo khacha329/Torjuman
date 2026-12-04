@@ -26,11 +26,16 @@ import { Button, Spinner } from '../kit';
 // Moved verbatim from EntitySheet.tsx in restructure Phase 5 step 5e1
 // (docs/refactor/plans/phase5-big-ui-files.md).
 
+// The value stays beside its label whatever its script: `text-left`, not the
+// inherited `start`. Its box stretches to the end of the row (flex-1), and
+// since `ltr-isolate` aligns to `start` (docs/plans/ui-feedback.md, step 1) an
+// Arabic value, which `dir="auto"` makes right to left, would otherwise sit at
+// the far right, a screen's width from its English label.
 function Diagnostic({ label, children }: { label: string; children: string }) {
   return (
     <div className="flex flex-wrap gap-x-2">
       <dt className="font-medium">{label}</dt>
-      <dd dir="auto" className="min-w-0 flex-1 break-all">
+      <dd dir="auto" className="min-w-0 flex-1 break-all text-left">
         {children}
       </dd>
     </div>
