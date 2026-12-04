@@ -1609,6 +1609,11 @@ Given on 2026-12-03: **Q1–Q20 as recommended.** Stated in particular:
 - **Q17.** This order, P8 included.
 - **Q18.** Yes: W must pass on the owner's PC before P4c, P5, P6 and P7
   merge.
+  For P4c (2026-12-04) the owner ruled that W passes when it is no worse
+  than P3's baseline: the run had P3's counts (13 pass, 3 fail, 8 baseline),
+  with W8's injected double-tap failing in both orientations and W4 in
+  landscape, and W6's new case passing. Merged on that word, before the
+  owner's M-PC, W8-by-finger and H7 checks.
 - **Q20.** Leave the drawing for now; decide after W12.
 
 The rest (Q1–Q5, Q7, Q9, Q11, Q15, Q16, Q19) as recommended in Questions.
