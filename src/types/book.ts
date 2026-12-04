@@ -49,9 +49,10 @@ export interface Book {
    */
   nameIndexSize?: number;
   /**
-   * The ḥadīth collections this book's inline ḥadīth were found against
+   * The ḥadīth collections this book's inline ḥadīth were searched for in
    * (`hadithIndexStamp` in quran/entityService.ts): each imported collection's
-   * resource id and import time, joined. The same idea as `nameIndexSize`:
+   * newest resource id and import time, joined, as attempted, whether or not
+   * every index loaded. The same idea as `nameIndexSize`:
    * import a collection after the book and its next open re-detects it, so
    * the ḥadīth it quotes become marks without Re-detect (Q21). Absent when no
    * collection was imported, which `ensureEntities` reads as "none", so the

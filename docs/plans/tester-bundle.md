@@ -733,9 +733,11 @@ numbers are after step 3b's one tuning (`entryApparatus`, below).
   that began on an-Nawawī's attribution). The four starting values below are
   unchanged.
 - **The Riyāḍ guard.** No inline entity starts or ends in a matn block on
-  any book; check V asserts over 9260's 50 fixture pages that the numbered
-  matn entities are identical with the inline ḥadīth added
-  (`withInlineHadith`, the function `regenerateEntities` uses).
+  any book; check V asserts the same over 9260's 50 fixture pages.
+  The numbered matn entities are identical with the inline ḥadīth added by
+  construction: `withInlineHadith`, the function `regenerateEntities` uses,
+  only appends to `detectEntities`' own. V checks that too, to catch a later
+  merge that edits them, but it is not where the guard can fail.
 - **The harness, changed in step 3b:** every mark prints the dataset entry it
   named (its first 60 words), so a label can judge the identification; a
   listed quotation counts as found when a mark overlaps it anywhere, and is

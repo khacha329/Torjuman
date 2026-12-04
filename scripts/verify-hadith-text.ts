@@ -3685,6 +3685,33 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       requests === 0 && cacheReads === 0 && cacheWrites === 0 && sheet.sunnahNote === undefined, [requests, cacheReads, cacheWrites, sheet.sunnahNote]);
     expect('R6: …and its English comes from the import', sheet.record?.english === 'english', sheet.record);
 
+    // The cap note: with today's sunnah.com requests used up, a sheet with no
+    // English says sunnah.com was not asked, unless it never would have been.
+    // An unknown quotation, so neither sheet finds an English; the second,
+    // an ordinary numbered ḥadīth, shows the cap really is reached here.
+    const { SUNNAH_COUNT_ENTRY, SUNNAH_PER_DAY, utcDay } = await import('../src/retrieval/sunnahLimits');
+    const { SUNNAH_CAP_NOTE } = await import('../src/retrieval/sunnah');
+    const counters = new Map<string, string>([[SUNNAH_COUNT_ENTRY, JSON.stringify({ day: utcDay(Date.now()), count: SUNNAH_PER_DAY })]]);
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => counters.get(key) ?? null,
+        setItem: (key: string, value: string) => void counters.set(key, value),
+      },
+    });
+    try {
+      const unknown = text(words(12));
+      const options = { online: true, preferred: 'sunnah' as const, sunnahApiKey: 'fake-key' };
+      const atCap = await lookupHadith(http, storage, { reference: '', arabicText: unknown, matchedBy: 'text' }, options);
+      const numbered = await lookupHadith(http, storage, { reference: 'bukhari:5', arabicText: unknown }, options);
+      expect('R6: at the sunnah.com cap, no cap note for a mark found mid-text; an ordinary sheet gets one',
+        atCap.sunnahNote === undefined && numbered.sunnahNote === SUNNAH_CAP_NOTE, [atCap.sunnahNote, numbered.sunnahNote]);
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+
     resources.clear();
     await ensureEntities(storage, books.get('wiring')!);
     expect('wiring: with every collection removed, re-detected once, the mark and the stamp gone',

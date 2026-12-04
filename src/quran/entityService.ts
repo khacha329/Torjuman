@@ -129,7 +129,11 @@ async function detectInlineHadithIn(
   if (imported.length === 0) return [];
   const own = book.hadithCollection ?? hadithCollectionFor(book.title) ?? sharhCollectionFor(book);
   const scope = inlineHadithScope(own, new Set(imported.map((resource) => resource.collection!)));
-  const loaded = await loadHadithIndexes(storage, scope);
+  // Logged, since the book is stamped as attempted and the failure would
+  // otherwise stay silent until Re-detect (review of b56295e).
+  const loaded = await loadHadithIndexes(storage, scope, undefined, (collection, error) =>
+    console.warn(`Ḥadīth quoted mid-text: the ${collection} index did not load, so it was not searched:`, error),
+  );
   if (loaded.length === 0) return [];
 
   const indexes = loaded.map((item) => item.index);
