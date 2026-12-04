@@ -55,8 +55,21 @@
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
 // receives a mid-selection screenshot of each layout.
 
+import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
+
+/**
+ * The panel's share of the screen at most, read from the source the way
+ * verify-markup reads the theme key: the panel-drag scenario checks the clamp
+ * at exactly this share, and a copy here would go stale when it moves (it did:
+ * 0.45 to 0.40 in the UI feedback plan's step 2a).
+ */
+const PANEL_MAX_SHARE = Number(
+  /export const PANEL_MAX_SHARE = ([0-9.]+);/.exec(
+    readFileSync(new URL('../src/ui/useLayoutMode.ts', import.meta.url), 'utf8'),
+  )[1],
+);
 
 const BOOK = 'shamela-515151';
 const BLOCKS = 1500;
@@ -1921,7 +1934,8 @@ async function landscapeControls(browser, base, profile) {
     const start = (await panelState(page)).aside;
     // 120 px to the right: narrower by the drag. (To the left first, as the
     // plan put it, cannot widen it here: 960 px is already at the clamp's
-    // ceiling, 45% of the screen, 432 px.)
+    // ceiling, PANEL_MAX_SHARE of the screen: 40%, 384 px, since the UI
+    // feedback plan's step 2a; 45% and 432 px before it.)
     const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 120));
     check(
       'dragging the divider 120 px right narrows the panel to the pointer, and stores that width',
@@ -1931,8 +1945,8 @@ async function landscapeControls(browser, base, profile) {
     // Far to the left: held at the clamp's ceiling, in the panel and in the setting.
     const wider = await drag(200);
     check(
-      '  dragged far left it stops at the clamp (45% of the screen), and stores the clamped width',
-      wider.aside === Math.floor(width * 0.45) && wider.stored === wider.aside,
+      `  dragged far left it stops at the clamp (${PANEL_MAX_SHARE * 100}% of the screen), and stores the clamped width`,
+      wider.aside === Math.floor(width * PANEL_MAX_SHARE) && wider.stored === wider.aside,
       `panel ${wider.aside}, stored ${wider.stored}`,
     );
     check(

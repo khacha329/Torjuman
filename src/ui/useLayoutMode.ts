@@ -20,8 +20,28 @@ export const DIVIDER_WIDTH = 6;
 export const PANEL_MIN_WIDTH = 300;
 /** Nor wider than this, on any screen. */
 export const PANEL_MAX_WIDTH = 760;
-/** And never more than this share of the viewport, so the text keeps the larger part. */
-export const PANEL_MAX_SHARE = 0.45;
+/**
+ * And never more than this share of the viewport, so the text keeps the larger
+ * part. It was 0.45; at 960×600 that drew the panel 432 px wide and left the
+ * Arabic 310 px of text, which testers called cramped (docs/plans/ui-feedback.md,
+ * item 1, Q5). At 0.40 the panel is 384 px, still above PANEL_MIN_WIDTH. This
+ * is a ceiling: the divider drags the panel narrower than it, never wider.
+ */
+export const PANEL_MAX_SHARE = 0.4;
+
+// The text column's gutters: the empty space either side of the Arabic, sized
+// to the furniture drawn in it and no wider. They were 80 px each side (48 on
+// a phone-sized screen), which testers called too much empty space
+// (docs/plans/ui-feedback.md, item 1). BlockList's padding classes must say the
+// same numbers (`pr-12 pl-4 sm:pl-16`); they are Tailwind classes there so the
+// small-screen switch stays in CSS.
+
+/** The right gutter, the margin side: BlockRow's 44 px margin tap target (`-right-11 w-11`) and the card dot inside it, plus 4. */
+export const GUTTER_RIGHT = 48;
+/** The left gutter from 640 px up: BlockRow's ج/ص citation (`-left-16 w-12`), 64 px from the text. */
+export const GUTTER_LEFT = 64;
+/** The left gutter below 640 px, where the citation is hidden: only the translated bar (`-left-3`) is drawn there. */
+export const GUTTER_LEFT_NARROW = 16;
 /** At or above this width, side by side in any orientation: desktop is unchanged. */
 export const DESKTOP_MIN_WIDTH = 1024;
 

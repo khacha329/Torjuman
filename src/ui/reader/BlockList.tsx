@@ -538,12 +538,16 @@ export function BlockList({
           one: absolutely-positioned virtual items resolve against the padding
           box, so combining the two would push every block under the top edge
           and let it run into the horizontal padding. */}
-      {/* The max width is widened to exactly offset the wider gutters, so the
-          Arabic measure is unchanged from before markers existed: 52rem − 2×5rem
-          is the same 42rem of text as the previous 48rem − 2×3rem. */}
-      {/* Small-screen padding is 48px so the 44px margin tap target fits
-          inside it rather than overflowing the block. */}
-      <div className="mx-auto w-full max-w-[52rem] px-12 py-10 sm:px-20">
+      {/* The gutters are what the margin furniture needs and no more
+          (GUTTER_RIGHT, GUTTER_LEFT and GUTTER_LEFT_NARROW in useLayoutMode,
+          which say what each holds): 48px on the right for the 44px margin
+          tap target, 64px on the left for the ج/ص citation, 16px on the left
+          below 640px where the citation is hidden. They were 80px each side
+          (48 on a small screen), which testers read as too much empty space
+          (docs/plans/ui-feedback.md, item 1). The max width is the 42rem
+          (672px) text cap plus the two gutters, 49rem, so the Arabic measure
+          on a wide screen is what it was. */}
+      <div className="mx-auto w-full max-w-[49rem] py-10 pr-12 pl-4 sm:pl-16">
         <div ref={listRef} className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {items.map((item) => {
             const block = blocks[item.index];
