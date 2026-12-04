@@ -7352,3 +7352,16 @@ Arabic value. Found by the review of the UI feedback plan's step 1; inferred
 from the CSS, not seen (U has no rijāl work imported). A fix uses `me-2`, or a
 gap on the parent.
 
+The same card's field table has a second direction problem, which step 1 made
+visible. Its `<dl className="grid grid-cols-[auto_1fr]">` has no `dir`, so it
+is left to right: each Arabic label sits in the left column and its value in
+the column to its right, a mirrored table for an Arabic reader. Before step 1
+the value stood flush left beside its label; since `ltr-isolate` aligns by
+`start`, the right-to-left `dd` carries it to the far right of its column,
+the width of the card away from the label. `text-left` on the `dd` would only
+bring back the mirrored order (and a ragged right edge on wrapped values).
+The fix the review proposed is `dir="rtl"` on the `dl`: the labels move to
+the right and each value, aligned by `start`, sits just to its label's left.
+That is a design change for the owner to judge on the tablet, not part of
+the alignment fix.
+
