@@ -1902,7 +1902,7 @@ and the card dot. On the left, 64 px from 640 px up for the ج/ص citation of a
 page's first paragraph, and 16 px below that, where the citation is hidden and
 only the translated bar is drawn. Until testers said there was too much empty
 space either side of the Arabic (`docs/plans/ui-feedback.md`, item 1) the
-gutters were 80 px each; the constants and what each holds are in
+gutters were 80 px each (48 below 640 px); the constants and what each holds are in
 `ui/useLayoutMode.ts` (`GUTTER_*`), and `BlockList`'s padding classes match
 them.
 
@@ -1927,8 +1927,9 @@ measured column (`textHeightFor` in `ui/reader/blockLayout.ts`), so a new
 Text width is the same event as rotating the tablet or opening the panel;
 `TYPE_CHROME` holds vertical margins only; and the reading position is a
 block order, restored when the reader comes back from Settings. Check R jumps
-at Narrow and Full, and changes the width in Settings and back, at both
-tablet sizes.
+at Narrow and Full and changes the width in Settings and back; in landscape
+it hides the cards first, so the two widths really differ, and in portrait,
+narrower than every cap, it checks the jump and the position only.
 
 ## The card panel
 

@@ -64,11 +64,18 @@ export const DEFAULT_READING_WIDTH: ReadingWidth = 'medium';
  * the cap plus both wide-screen gutters, or undefined for no limit. Below
  * 640 px the left gutter is narrower, but no screen that narrow reaches the
  * smallest cap, so the box never binds there.
+ *
+ * A stored value this version does not know (a backup from a later version
+ * that added a choice, or an edited row) reads as the default: looking it up
+ * would give undefined, and undefined plus the gutters is NaN, which React
+ * drops from the style, leaving the column with no limit at all.
  */
 export function readingBoxMaxWidth(choice: ReadingWidth | undefined): number | undefined {
-  const cap = READING_WIDTH_CAP[choice ?? DEFAULT_READING_WIDTH];
+  const known = choice !== undefined && Object.hasOwn(READING_WIDTH_CAP, choice);
+  const cap = READING_WIDTH_CAP[known ? choice : DEFAULT_READING_WIDTH];
   return cap === null ? undefined : cap + GUTTER_LEFT + GUTTER_RIGHT;
 }
+
 /** At or above this width, side by side in any orientation: desktop is unchanged. */
 export const DESKTOP_MIN_WIDTH = 1024;
 

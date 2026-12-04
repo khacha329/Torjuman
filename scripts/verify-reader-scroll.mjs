@@ -43,13 +43,16 @@
 //     the reader renders (FOUND_ISSUES 48); a second pointer during a divider
 //     drag (FOUND_ISSUES 50); leaving the reader mid-drag (FOUND_ISSUES
 //     51); the divider dragged with a finger (its width reported, its end
-//     judged)
+//     judged); each Text width landing a ص jump, and a width changed in
+//     Settings and back keeping the top block (docs/plans/ui-feedback.md,
+//     step 2b; the cards hidden, so the widths differ)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
 //     under the open cards sheet (FOUND_ISSUES 52); the centred jump
 //     (FOUND_ISSUES 40);
-//     double-tap
+//     double-tap; the two Text width scenarios (the screen narrower than
+//     every cap, so they check the jump and the position, not a new width)
 //
 // Like verify-selection.mjs it needs Chromium through Playwright, and is kept
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
@@ -845,14 +848,21 @@ async function textWidthScenarios(browser, base, profile) {
     };
     const column = () =>
       page.evaluate(() => Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
-    const full = await choose('full');
-    const fullColumn = await column();
+    // Narrow first, then Full: from the default (Medium, which with the cards
+    // hidden at 960 is as wide as Full) each is then a real change of width.
     const narrow = await choose('narrow');
     const narrowColumn = await column();
+    const full = await choose('full');
+    const fullColumn = await column();
     check(
       'the text width changed in Settings: back in the book, the same block is at the top (±1)',
       before !== null && Math.abs(full - before) <= 1 && Math.abs(narrow - before) <= 1,
-      `top ${before} → ${full} at Full (${fullColumn}px) → ${narrow} at Narrow (${narrowColumn}px)`,
+      `top ${before} → ${narrow} at Narrow (${narrowColumn}px) → ${full} at Full (${fullColumn}px)`,
+    );
+    check(
+      '  and the column really changed width (in portrait the screen is narrower than both)',
+      profile.short === 'portrait' || narrowColumn !== fullColumn,
+      `Narrow ${narrowColumn}px, Full ${fullColumn}px`,
     );
   });
 }
@@ -2034,10 +2044,9 @@ async function landscapeControls(browser, base, profile) {
     // 60 px to the right: narrower by the drag. (It was 120 px; from the 384 px
     // ceiling of the UI feedback plan's step 2a, 120 px would cross
     // PANEL_MIN_WIDTH, and the clamp, not the pointer, would decide the width.
-    // To the left first, as the
-    // plan put it, cannot widen it here: 960 px is already at the clamp's
-    // ceiling, PANEL_MAX_SHARE of the screen: 40%, 384 px, since the UI
-    // feedback plan's step 2a; 45% and 432 px before it.)
+    // To the left first, as the plan put it, cannot widen it here: 960 px is
+    // already at the clamp's ceiling, PANEL_MAX_SHARE of the screen: 40%,
+    // 384 px, since the UI feedback plan's step 2a; 45% and 432 px before it.)
     const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 60));
     check(
       'dragging the divider 60 px right narrows the panel to the pointer, and stores that width',
