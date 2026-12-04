@@ -7151,8 +7151,8 @@ With the machine loaded, two runs on P4b (1119d09) printed
 `FAIL — stalled for 10 min at:` two different scenarios, which had not
 stalled. The same commit then passed alone, identical to `translate.json`,
 in 321 s. The message reads as a hang in the named scenario, and the margin
-is only about 2×. The comment says the watchdog is "the same as check R";
-whether R's has the same shape was not checked. A fix resets the timer on
-every `step()`, so it measures time without progress as its message says,
-keeping a larger cap on the whole run if one is wanted. Left: outside
-selection P4b, which changes no check.
+is only about 2×. Check R's is the same: one never-reset `setTimeout` in
+`scripts/verify-reader-scroll.mjs` (found by the review of 0f478b6). A fix
+resets the timer on every `step()`, so it measures time without progress as
+its message says, keeping a larger cap on the whole run if one is wanted. Left: outside
+selection P4b, which changes no check. The fix covers both P and R.

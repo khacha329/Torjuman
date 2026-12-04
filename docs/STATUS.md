@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **38** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-04** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): nothing merged since v0.6.35 · Open found issues: **38** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three

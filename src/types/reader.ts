@@ -40,10 +40,11 @@ export type SelectionActionId =
  *
  * - `group`: the actions fall in four groups, and a presenter separates them
  *   (the rail draws a divider before every group but the first, 'phrase').
- * - `state`: 'ready' to run; 'busy' while it cannot run yet (Translate, while
- *   any translation is under way: a retranslate or a batch counts too); 'unavailable' when what it
- *   needs is missing (no biographical work or dictionary imported, a meaning
- *   not cached and no way to ask). Both of the last two are shown disabled.
+ * - `state`: 'ready' to run; 'busy' while it cannot run yet (Translate,
+ *   while any translation is under way: a retranslate or a batch counts
+ *   too); 'unavailable' when what it needs is missing (no biographical work
+ *   or dictionary imported, a meaning not cached and no way to ask). Both of
+ *   the last two are shown disabled.
  */
 export interface SelectionAction {
   id: SelectionActionId;
