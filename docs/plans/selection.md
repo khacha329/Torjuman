@@ -1233,6 +1233,64 @@ measured order, and S emulates it.
 
 **Risks:** the R2 and R3 entries below.
 
+*As built (2026-12-05), on `claude/reading-long-press`:*
+
+- **CSS.** `.reader-reading-mode` now sets only `-webkit-touch-callout:
+  none` on the paragraphs and their marked words, which keep Study's
+  `user-select: text`; the quick translation keeps `user-select: none`.
+- **Taps.** `handleBlockPointer` sends every tap `tapAllowed` lets through
+  to `onParagraphTap` in Reading mode, before it looks for an entity.
+  `onEntityTap` lost its Reading-mode branch and serves Study's taps and
+  the chips.
+- **Chips.** `QuickTranslationView` takes the block's `entities` (from
+  `entitiesByBlock`, through `BlockRow`) and `onOpenEntity` (BlockList's
+  stable callback onto `onEntityTap`). One chip per entity, in text order,
+  labelled `label ?? reference` as the sheets' headers are, styled with the
+  marked words' own classes, after everything else in the box and whatever
+  the status. A ḥadīth with no label shows its raw reference
+  (`riyadussalihin:1`), as `HadithSheet`'s header does.
+- **The rail.** The Reading-mode override in `ReaderScreen` is gone.
+  `actionsFor` takes **no mode**: with Q6 (Study's full rail) and Q7 (marks
+  yes) both answered "as in Study", a mode would change nothing, and a
+  parameter that changes nothing is a rule nobody can see. It goes in if
+  Reading mode ever offers a different list.
+- **Double-tap.** `dictionaryWordFor` (module-private in
+  `useSelectionController.ts`) takes `readSelection` when it is a single
+  word and `wordAtPoint` otherwise; the controller no longer takes
+  `inReadingMode`. One thing the plan did not foresee: where a double-tap
+  selects a word (Chromium), its second click made a selection, so the tap
+  rule refuses it and it never reached the waiting single tap, which then
+  opened the paragraph 300 ms later under the dictionary. The `dblclick`
+  handler now cancels the waiting tap itself (`cancelWaitingTap`, which is
+  `useSingleTap().cancel`). R's "neither opened the paragraph" check is the
+  one that guards it.
+- **190.** On the native road a double-tap on an honorific's drawn words
+  selects the sign and asks the dictionary for it, now in Reading mode as
+  in Study; on the point road (the tablet) it finds nothing, as before. S
+  pins both.
+- **Checks.** Each new case was run on the old code first and failed
+  there (S 183/201, R's Reading-mode scenarios 22/28). On the code merged
+  with main: T, B, L, docs:map and C pass; S 201/201 (18 new, six per
+  profile: the Reading-mode long press, rail with Study's list, Translate,
+  tap while selected, its control, and Study's double-tap with no word
+  selected, plus Reading mode's); R 122/122 (the user-select case changed,
+  not dropped; four new, the verse tap and its chip in each orientation);
+  V 1769/1769. **P was not unchanged**, as the plan expected: eleven of its
+  Reading-mode captures (reading-scripture, the eight ahead-* scenarios,
+  vowel-matn-block, vowel-verse-cut) read the quick translation's text,
+  which now ends with the chips line. The record was re-baselined; the run
+  equals the old record with exactly the suffix "In this paragraph:" and
+  one chip removed from those eleven values, and nothing else differs. U:
+  every `.html` line matches the manifest unchanged (394; on the owner's
+  PC the PNG lines always differ, FOUND_ISSUES 104's container re-record).
+  U's Reading-mode captures tap block 0, which has no marked entity, so
+  none of them shows the chips line; a capture of it would need its PNG
+  lines recorded in the container, so the chips are pinned by R and P and
+  shown in the PR's screenshots instead.
+- **W.** W6's Reading half and W7 now judge P5 (they were baselines).
+  W7's chip step is not automated: the harness's origin has no key, so a
+  tap shows the no-key notice, not a quick translation.
+
 ### P6 — positions kept, restored (owner's 4). Branch `claude/selection-positions`
 
 **Changes:**
