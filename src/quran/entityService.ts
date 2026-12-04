@@ -1,9 +1,19 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, Book, Entity, EntityRange, PlacedVerse } from '../types';
+import type { Block, Book, Entity, EntityRange, HadithJsonEntry, PlacedVerse, QulResource } from '../types';
 import { detectEntities, hadithCollectionFor, unmatchedDelimitedSpans } from './detectEntities';
 import { loadQuranIndex } from './quranIndex';
+import {
+  inlineCandidates,
+  inlineHadithEntities,
+  inlineHadithScope,
+  inlineHadithWindows,
+  inlineReference,
+  matchInlineWindows,
+} from './inlineHadith';
 import { buildPersonIndex } from '../biography/detectNames';
 import { isBiographicalWork } from '../biography/service';
+import { hadithResourceFor, sharhCollectionFor } from '../retrieval/hadithJson';
+import { loadHadithIndexes } from '../retrieval/hadithTextIndex';
 
 // Building and rebuilding a book's entities.
 //
@@ -20,6 +30,12 @@ export interface EntityBuildResult {
   crossBlock: number;
   /** Delimiter-paired spans that matched nothing — the useful diagnostic. */
   unmatched: { blockId: string; text: string }[];
+  /** Ḥadīth found mid-text by their words (`matchedBy: 'text'`) and marked: identified or uncertain. */
+  inlineHadith: number;
+  /** Cues whose quotation matched no imported ḥadīth: stored `unresolved`, not marked (Q19). */
+  unidentifiedCues: number;
+  /** How long the whole detection took, when it was just run (not when counted from storage). */
+  detectedMs?: number;
 }
 
 export function summarize(
@@ -33,7 +49,114 @@ export function summarize(
     unresolved: entities.filter((entity) => entity.matchQuality === 'unresolved').length,
     crossBlock: entities.filter((entity) => entity.startBlockId !== entity.endBlockId).length,
     unmatched,
+    inlineHadith: entities.filter((entity) => entity.matchedBy === 'text' && entity.matchQuality !== 'unresolved').length,
+    unidentifiedCues: entities.filter((entity) => entity.matchedBy === 'text' && entity.matchQuality === 'unresolved').length,
   };
+}
+
+/**
+ * A book's entities with the ḥadīth found mid-text added. `detectEntities`'
+ * own come first and unchanged, numbered matn included: the Riyāḍ guard of
+ * docs/plans/tester-bundle.md (Design 3.6), which check V asserts over 9260's
+ * fixture pages with this function. The inline pass never scans a matn
+ * block, so nothing here overlaps a matn entity.
+ */
+export function withInlineHadith(detected: readonly Entity[], inline: readonly Entity[]): Entity[] {
+  return [...detected, ...inline];
+}
+
+/**
+ * The resource the inline pass reads for each imported ḥadīth collection:
+ * the newest import of each, chosen by `hadithResourceFor` exactly as
+ * `loadHadithIndexes` chooses it, so the stamp below names what was searched
+ * and not an older copy left beside it.
+ */
+function searchedCollections(resources: readonly QulResource[]): QulResource[] {
+  const collections = new Set<string>();
+  for (const resource of resources) {
+    if (resource.kind === 'hadith-json' && resource.collection) collections.add(resource.collection);
+  }
+  return [...collections]
+    .map((collection) => hadithResourceFor(resources, collection))
+    .filter((resource): resource is QulResource => resource !== undefined);
+}
+
+/**
+ * What the inline pass was built against: each imported collection's newest
+ * resource and its import time, sorted and joined, or '' with none imported.
+ * Stored as `Book.hadithIndexStamp`; `ensureEntities` re-detects a book whose
+ * stamp is not the current one, as it does for `nameIndexSize`, so importing
+ * a collection marks the ḥadīth in books imported before it on their next
+ * open (Q21).
+ *
+ * Both sides compute it from the resource list with this one function. The
+ * first version stamped the book with the collections that had loaded but
+ * compared against every hadith-json row, so a second import of a collection,
+ * or one whose index failed to load, made every open of every book re-detect
+ * it (review of b51d483).
+ */
+export function hadithIndexStamp(resources: readonly QulResource[]): string {
+  return searchedCollections(resources)
+    .map((resource) => `${resource.id}@${resource.importedAt}`)
+    .sort()
+    .join(',');
+}
+
+/**
+ * Ḥadīth quoted mid-text (docs/plans/tester-bundle.md, Design 3; step 3c):
+ * the pure detector of quran/inlineHadith.ts over every imported collection,
+ * in the order the text search uses, with the candidates' Arabic read once per
+ * collection between its two phases. Runs after `detectEntities`, so the
+ * verify scripts and the share adapter, which have no index, call that as
+ * before, and so its verse entities can be kept out of the cue windows.
+ *
+ * The caller stamps the book with what was attempted, whether or not every
+ * index loaded. A collection whose index cannot load is skipped (and
+ * `loadHadithIndexes` forgets the failure, so the next load tries again), but
+ * the book is not re-detected on every open for it: a lost index fails the
+ * same way each time, and re-detecting 9260 costs seconds per open. Settings
+ * → Re-detect, or importing the collection again, which changes the stamp,
+ * brings the marks back.
+ */
+async function detectInlineHadithIn(
+  storage: StorageAdapter,
+  book: Book,
+  blocks: Block[],
+  entities: readonly Entity[],
+  resources: readonly QulResource[],
+): Promise<Entity[]> {
+  const imported = searchedCollections(resources);
+  if (imported.length === 0) return [];
+  const own = book.hadithCollection ?? hadithCollectionFor(book.title) ?? sharhCollectionFor(book);
+  const scope = inlineHadithScope(own, new Set(imported.map((resource) => resource.collection!)));
+  // Logged, since the book is stamped as attempted and the failure would
+  // otherwise stay silent until Re-detect (review of b56295e).
+  const loaded = await loadHadithIndexes(storage, scope, undefined, (collection, error) =>
+    console.warn(`Ḥadīth quoted mid-text: the ${collection} index did not load, so it was not searched:`, error),
+  );
+  if (loaded.length === 0) return [];
+
+  const indexes = loaded.map((item) => item.index);
+  const windows = inlineHadithWindows(blocks, entities);
+  const wanted = inlineCandidates(indexes, windows);
+  const entries = new Map<string, HadithJsonEntry>();
+  for (const { resource, index } of loaded) {
+    const numbers = wanted.get(index.collection);
+    if (!numbers?.length) continue;
+    const rows = await storage.getQulEntries(
+      resource.id,
+      numbers.map((number) => `${index.collection}:${number}`),
+    );
+    for (const row of rows) {
+      if (row.value.t === 'hadith-json') entries.set(`${index.collection}:${row.value.number}`, row.value);
+    }
+  }
+  const numbering = new Map(loaded.map(({ resource, index }) => [index.collection, resource.numbering === 'sunnah' ? 'sunnah' : 'position'] as const));
+  const detections = matchInlineWindows(blocks, windows, indexes, (collection, number) => entries.get(`${collection}:${number}`)?.arabic);
+  return inlineHadithEntities(book.id, blocks, detections, (collection, number) => {
+    const entry = entries.get(`${collection}:${number}`);
+    return entry ? inlineReference(collection, entry, numbering.get(collection) ?? 'position') : null;
+  });
 }
 
 /** Detect from scratch and replace whatever was stored for this book. */
@@ -44,10 +167,12 @@ export async function regenerateEntities(
   // The name index is read across ALL books, not this one: the names being
   // marked come from whichever biographical dictionaries are imported, and the
   // book being scanned is normally not one of them.
-  const [quran, blocks, people] = await Promise.all([
+  const started = Date.now();
+  const [quran, blocks, people, resources] = await Promise.all([
     loadQuranIndex(),
     storage.listBlocks(book.id),
     storage.listBiographyEntries(),
+    storage.listQulResources(),
   ]);
 
   // Names are not marked inside a name dictionary.
@@ -59,20 +184,46 @@ export async function regenerateEntities(
   // Commentaries stay marked; only the biographical works themselves opt out.
   const marksNames = !isBiographicalWork(book);
 
-  const entities = detectEntities(book.id, blocks, {
+  const detected = detectEntities(book.id, blocks, {
     quran,
     hadithCollection: book.hadithCollection ?? hadithCollectionFor(book.title),
     people: marksNames ? buildPersonIndex(people) : undefined,
   });
+  // A dictionary is looked up, never read, and gets no entities from its
+  // import (ingest/crawler.ts); Re-detect on one still finds no ḥadīth in it.
+  const stamp = book.role === 'dictionary' ? '' : hadithIndexStamp(resources);
+  let inline: Entity[] = [];
+  if (stamp) {
+    // A storage error in the ḥadīth pass (a row read refused, a quota) must
+    // not cost the book its verses: `detectEntities`' own are kept and the
+    // book is stamped as attempted, like a collection that failed to load.
+    try {
+      inline = await detectInlineHadithIn(storage, book, blocks, detected, resources);
+    } catch (error) {
+      console.warn('Ḥadīth quoted mid-text were not detected:', error);
+    }
+  }
+  const entities = withInlineHadith(detected, inline);
 
   await storage.clearEntities(book.id);
   await storage.putEntities(entities);
 
   // Stamped so `ensureEntities` can tell stale from merely present. Recorded
   // even when this book does not mark names, so it is not rebuilt forever.
-  await storage.putBook({ ...book, nameIndexSize: people.length });
+  // The ḥadīth stamp only when a collection is imported: with none the
+  // row is written exactly as before step 3c (check D's book rows), and a
+  // stamp left from collections since removed goes.
+  const { hadithIndexStamp: _previous, ...rest } = book;
+  await storage.putBook({
+    ...rest,
+    nameIndexSize: people.length,
+    ...(stamp ? { hadithIndexStamp: stamp } : {}),
+  });
 
-  return summarize(entities, unmatchedDelimitedSpans(blocks, entities));
+  return {
+    ...summarize(entities, unmatchedDelimitedSpans(blocks, detected)),
+    detectedMs: Date.now() - started,
+  };
 }
 
 /**
@@ -99,7 +250,11 @@ export async function ensureEntities(
   // thousands. Comparing against the index size the layer was built with makes
   // finishing an import heal itself instead of needing Re-detect.
   const indexSize = (await storage.listBiographyEntries()).length;
-  const current = existing.length > 0 && book.nameIndexSize === indexSize;
+  // The same for the imported ḥadīth collections, which the inline pass reads.
+  // An absent stamp is "none imported", so a book detected with none is
+  // current while there are none, and is not re-detected on every open.
+  const stamp = book.role === 'dictionary' ? '' : hadithIndexStamp(await storage.listQulResources());
+  const current = existing.length > 0 && book.nameIndexSize === indexSize && (book.hadithIndexStamp ?? '') === stamp;
   if (current) return existing;
 
   await regenerateEntities(storage, book);

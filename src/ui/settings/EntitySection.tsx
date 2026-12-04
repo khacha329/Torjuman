@@ -55,8 +55,10 @@ export function EntitySection() {
       <h2 className="text-base font-semibold">Verse and ḥadīth detection</h2>
       <p className="mt-0.5 mb-4 text-sm text-muted">
         Quoted verses are matched against the bundled muṣḥaf on this device — no model
-        call and no network. Re-run detection after a parser change; it rebuilds the
-        markers only and leaves your translation cards untouched.
+        call and no network. Ḥadīth quoted mid-text are matched against the ḥadīth
+        collections imported here, after words like «قال رسول الله». Re-run detection
+        after a parser change; it rebuilds the markers only and leaves your translation
+        cards untouched.
       </p>
 
       <p className="mb-4 rounded-md border border-rule bg-parchment px-3 py-2 text-xs text-muted">
@@ -96,6 +98,22 @@ export function EntitySection() {
                 >
                   {summary.unmatched.length} unmatched
                 </button>
+              )}
+              {/* Ḥadīth found mid-text, cues whose quotation matched nothing
+                  (counted in "unmarked" too) and the time a Re-detect took, on
+                  a line of their own: added to the counts above they made one
+                  span too wide for the row at 600 px, and it does not shrink.
+                  Shown only once there is something to say, so a book with no
+                  collection's marks reads as before. */}
+              {summary && (summary.inlineHadith + summary.unidentifiedCues > 0 || summary.detectedMs !== undefined) && (
+                <span className="basis-full text-[11px] text-muted">
+                  {[
+                    ...(summary.inlineHadith + summary.unidentifiedCues > 0
+                      ? [`${summary.inlineHadith} ḥadīth found mid-text`, `${summary.unidentifiedCues} unidentified`]
+                      : []),
+                    ...(summary.detectedMs !== undefined ? [`detected in ${(summary.detectedMs / 1000).toFixed(1)} s`] : []),
+                  ].join(' · ')}
+                </span>
               )}
 
               {/* The diagnostic worth reading: a bracketed span that looks like

@@ -231,9 +231,12 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       const firstOrder = orderOf.get(card.startBlockId) ?? 0;
       const lastOrder = orderOf.get(card.endBlockId) ?? 0;
       const blockTexts = new Map(blocks.map((block) => [block.id, block.text]));
-      // reference -> the matn the book prints for it, for the imported dataset
-      // to be confirmed against.
-      const references = new Map<string, string>();
+      // entity id -> its reference and the matn the book prints for it, for
+      // the imported dataset to be confirmed against. Keyed by entity, not by
+      // reference: two ḥadīth found mid-text with one reference are two spans,
+      // and keyed by reference the second replaced the first as the matn the
+      // import was confirmed against (docs/plans/tester-bundle.md, Design 3.4).
+      const references = new Map<string, { entity: Entity; matn: string }>();
       for (const entity of entities) {
         if (entity.type !== 'hadith' || !entity.reference) continue;
         const startOrder = orderOf.get(entity.startBlockId);
@@ -254,10 +257,10 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         // 677c4df; the owner's answer, 2026-11-23). The start block stays the
         // fallback where the entity's span gives nothing (an end block not in
         // the book, or an empty range); a missing start block gives '' either way.
-        references.set(
-          entity.reference,
-          entityText(entity, blocks) || (blockTexts.get(entity.startBlockId) ?? ''),
-        );
+        references.set(entity.id, {
+          entity,
+          matn: entityText(entity, blocks) || (blockTexts.get(entity.startBlockId) ?? ''),
+        });
       }
       // The book's collection, for a ḥadīth its reference does not find (step
       // T2): a sharḥ of one of the six main books, whose references are
@@ -288,8 +291,12 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
       // segment can say why after the cut (the card and the sheet say so too).
       const refusedOnDevice = new Map<string, string>();
       const records = await Promise.all(
-        [...references].map(async ([reference, matn]) => {
-          const cached = await storage.getHadith(reference);
+        [...references].map(async ([id, { entity, matn }]) => {
+          const reference = entity.reference;
+          // A ḥadīth found mid-text reads no cached record: those stand for a
+          // whole ḥadīth under its reference, and the sheet does not read
+          // them for it either (`HadithQuery.matchedBy`, R6).
+          const cached = entity.matchedBy === 'text' ? undefined : await storage.getHadith(reference);
           // A cached English (sunnah.com's own) wins where its Arabic agrees
           // with the book's matn (FOUND_ISSUES 116); one that does not is
           // logged and left out, as the card and the sheet leave it out.
@@ -309,7 +316,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
             refusedOnDevice.set(reference, `${cached.collection}:${cached.number}`);
             record = undefined;
           }
-          if (record?.english) return [reference, record, null] as const;
+          if (record?.english) return [id, record, null] as const;
           const byNumber = await findLocalHadith(storage, reference, matn);
           if (byNumber) {
             const local = {
@@ -321,28 +328,28 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
               // against the dataset's and counts as whole (FOUND_ISSUES 116).
               entityIsPart: byNumber.shortQuote === true && shortQuoteIsPart(byNumber.entry.arabic, matn),
             };
-            return [reference, record, local] as const;
+            return [id, record, local] as const;
           }
           // A short quotation from its collection reference, as the sheet and
           // the card find it (docs/plans/hadith-short-quote.md, step 5).
           const byShort = await findShortByReference(storage, reference, matn);
-          if (byShort) return [reference, record, found(byShort.local, byShort.text)] as const;
-          if (!scope) return [reference, record, null] as const;
+          if (byShort) return [id, record, found(byShort.local, byShort.text)] as const;
+          if (!scope) return [id, record, null] as const;
           const printed = /[#:](\d+)$/.exec(reference)?.[1];
           const byText = await lookupByText(
             storage,
             { collection: scope, numberHint: printed !== undefined ? Number(printed) : undefined },
             matn,
           );
-          return [reference, record, byText.local ? found(byText.local, byText.text) : null] as const;
+          return [id, record, byText.local ? found(byText.local, byText.text) : null] as const;
         }),
       );
       const cache = new Map<string, VerifiedHadith>();
-      for (const [reference, record, local] of records) {
+      for (const [id, record, local] of records) {
         if (record?.english) {
           // sunnah.com's record is named by its own number. Whether the
           // entity's words are all of it is not known here (FOUND_ISSUES 116).
-          cache.set(reference, {
+          cache.set(id, {
             arabic: record.arabic,
             english: record.english,
             name: hadithNameForPart(record.collection, record.number, true),
@@ -350,7 +357,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         } else if (local) {
           // The book's own matn stays the Arabic; segmentSelection falls back to
           // the selected text when this is empty.
-          cache.set(reference, { arabic: '', source: 'hadith-json', ...local });
+          cache.set(id, { arabic: '', source: 'hadith-json', ...local });
         }
       }
 
@@ -363,7 +370,7 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         endOffset: card.endOffset,
         quran,
         english,
-        hadithLookup: (reference) => cache.get(reference) ?? null,
+        hadithLookup: (_reference, entity) => (entity ? cache.get(entity.id) : undefined) ?? null,
       });
       // A ḥadīth left without English because its cached sunnah.com record
       // did not agree with the text says so, beside the offline note.

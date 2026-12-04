@@ -1629,7 +1629,7 @@ Given on 2026-12-03: **Q1–Q20 as recommended.** Stated in particular:
     selection across «أبا هريرة﵁» carries the sign once. Two findings: the
     drawn honorific words are not highlighted (FOUND_ISSUES 190, now seen),
     and a drag over the page's empty margin selects from the top of the
-    page (FOUND_ISSUES 210). Grow waits for P7.
+    page (FOUND_ISSUES 212). Grow waits for P7.
   - W8 by finger, on the tablet: fails as the injected run did, and the
     cause is measured: DuckDuckGo sends both taps (44–77 ms) and a
     `dblclick`, but a double-tap makes no word selection (a caret), and
