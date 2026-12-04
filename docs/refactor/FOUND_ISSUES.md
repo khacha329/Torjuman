@@ -7141,6 +7141,55 @@ replaces the old ones) and re-baselines what they record (S, R, U's
 captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
 change too, is the owner's call. Left: outside P3's scope.
 
+## 195. ARCHITECTURE flow 3 draws the catalog batch through turath's HEAD check, which the batch never made (2026-12-03, by reading; found by the review of the tester-bundle plan)
+
+Flow 3 in `docs/ARCHITECTURE.md` draws "Add book or catalog batch" going
+through "turath has it (HEAD), book not in the library?" and the fast
+import. Only Add book did (`ui/ImportScreen.tsx`, `confirmTurath`).
+`CatalogImportBatch.importOne` (`catalog/importBatch.ts`) read the Shamela
+preview and crawled, always, so a catalog batch crawled even the books
+turath.io has.
+
+**Fixed** (2026-12-03, step 1b of docs/plans/tester-bundle.md, the owner's
+answer to its Q6: every group, not only the testers') by making the code what
+the diagram draws, not the other way round. `importOne` now asks
+`turathHasBook` after the preview. For a book turath.io has that is not in the
+library it calls `crawler.startTurath({ ...preview, role: entry.role })`,
+waiting on 'busy' as the crawl does. The diagram is unchanged.
+
+## 196. "Stop now" pressed during a catalog book's preview did not stop that book (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
+
+`CatalogImportBatch.stopNow` pauses the crawler only for the batch's own
+book, `this.crawling`, which is set just before the import starts. While a
+book was still in its first reads (Shamela's landing page and page 1, and
+the book row written), "Stop now" set `cancelled`, and `importOne` then
+started the import anyway. On the crawl road that meant a whole Shamela
+crawl after the reader had pressed Stop. Step 1b added the turath HEAD (up to
+15 s) to those reads, which made the window wider.
+
+**Fixed** (2026-12-03, in step 1b itself, since that step widened it).
+`importOne` looks once its reads are done, and on the crawl road again after
+the book row is written, at a flag only "Stop now" sets. On the first look
+the row is skipped with nothing written. On the second the book is in the
+library with no page fetched, and the row says resume it from there.
+"Finish this book, then stop" sets only `cancelled`, so a book in its preview
+reads still imports, as that button says. A first fix tested `cancelled`
+and broke this; the review of f29bab5 caught it. Checked by
+`verify:catalog-batch`: "stopped in the preview" (fails with the look
+removed) and "finish during the preview".
+
+## 197. "Finish this book, then stop" pressed while a catalog book waits its turn ends the wait, so that book is not imported (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
+
+A batch book whose import answers 'busy' (another import holds the crawler:
+Add book, or a book resumed from the Library) waits in
+`CatalogImportBatch.importOne`'s loop, `while (outcome === 'busy' &&
+!this.cancelled)`. `finishCurrentThenStop` sets `cancelled`, so the wait ends
+and the book in hand is never started. On the crawl road it is left
+'partial' with an empty book row; on the turath road (step 1b) it is
+'skipped'. The button says the book in progress will finish. The crawl road
+behaved the same on main before step 1b. A fix waits on in that loop unless
+`haltNow` (Stop now) is set. Left: it is older than step 1b and outside it.
+
 ## 198. Check P's "stalled" watchdog bounds the whole run, not a stall (2026-12-04, measured)
 
 `scripts/verify-translate.mjs` sets one `setTimeout` of `STALL_MS` (10 min)
