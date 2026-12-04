@@ -38,9 +38,10 @@ import { hadithNameForPart } from '../retrieval/hadithChoices';
 // collection in between, exactly as the text search does
 // (`searchHadithText`): `inlineHadithWindows` (blocks → windows), then the
 // caller reads what `inlineCandidates` names, then `matchInlineWindows` and
-// `inlineHadithEntities`. Nothing in the app calls it yet: step 3c wires it
-// into `regenerateEntities`, and step 3d makes the sheet ask neither sunnah.com
-// nor dorar for an inline match (R6, Q28) — the marks do not ship without it.
+// `inlineHadithEntities`. `regenerateEntities` (quran/entityService.ts) runs it
+// after `detectEntities` over every imported collection (step 3c), and the
+// sheet asks neither sunnah.com nor dorar for an inline match
+// (`HadithQuery.matchedBy`, R6, Q28; step 3d).
 // ---------------------------------------------------------------------------
 
 /**
@@ -73,6 +74,66 @@ export const CUE_SLACK_WORDS = 3;
  * ﷺ: «نعم»» is an answer, not a report to look up.
  */
 export const MIN_UNIDENTIFIED_WORDS = 4;
+
+/**
+ * Folded words that open a dataset entry's own apparatus: the takhrīj
+ * («رواه مسلم», «أخرجه», «متفق عليه») and a grading («حديث حسن صحيح»,
+ * «رويناه في كتاب الحجة»), with whatever follows them up to the next
+ * narration («وعن …») or variant («وفي رواية …», «وفي لفظ …»), which is the
+ * ḥadīth's text again.
+ *
+ * Step 3b, from the labels of 2026-12-04 (docs/plans/tester-bundle.md,
+ * Design 3.6). The Riyāḍ and Forty datasets keep an-Nawawī's apparatus inside
+ * each entry, and a sharḥ quotes that apparatus too, after «قوله» or after the
+ * «عن النبي» of an isnād it discusses. Five of the ten ✗ in the labelled
+ * marks were exactly that, across 21812, 12836 and 9260: an attribution
+ * («رواه إماما المحدثين …», 21812 p10), a grading («حديث حسن صحيح، رويناه …»,
+ * p392), an isnād remark («فأسقط أبا سعيد، وله طرق …», 21812 p323 and 12836
+ * p64) and a word gloss («المرآة هو بفتح الميم …», 9260 p3238), each matched
+ * confidently to the entry that carries it. Those words are the editor's,
+ * not the ḥadīth, so a chain that starts in them is refused.
+ *
+ * Only those two collections (APPARATUS_COLLECTIONS): the first version read
+ * every collection and cost a real quotation in 9260 (p2937), because a
+ * Muslim isnād says «ذكر حديثا رواه عن النبي» before its matn. And the
+ * apparatus ends where a narration or variant resumes: the first version ran
+ * it to the entry's end and cost Forty 27's second narration («رواه مسلم.
+ * وعن وابصة …», 21812 p268).
+ */
+const APPARATUS_WORDS = new Set(['رواه', 'ورواه', 'فرواه', 'اخرجه', 'واخرجه', 'فاخرجه', 'رويناه', 'ورويناه']);
+
+/** The datasets whose entries carry an editor's apparatus after the matn: an-Nawawī's two books. */
+const APPARATUS_COLLECTIONS = new Set(['riyadussalihin', 'nawawi40']);
+
+/**
+ * The stretches of an entry that are its apparatus, in its `foldForMatch`
+ * words (the words `TextCandidate.entryStart` counts), each [from, to), in
+ * order. Empty for a collection outside APPARATUS_COLLECTIONS.
+ */
+export function entryApparatus(collection: string, words: readonly string[]): [number, number][] {
+  if (!APPARATUS_COLLECTIONS.has(collection)) return [];
+  const out: [number, number][] = [];
+  let open = -1;
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const next = words[i + 1];
+    if (open === -1) {
+      const opens =
+        APPARATUS_WORDS.has(word) ||
+        ((word === 'متفق' || word === 'ومتفق') && next === 'عليه') ||
+        ((word === 'حديث' || word === 'هذا') && (next === 'حسن' || next === 'صحيح'));
+      if (opens) open = i;
+    } else {
+      const resumes = word === 'وعن' || (word === 'وفي' && (next === 'روايه' || next === 'رواية' || next === 'لفظ'));
+      if (resumes) {
+        out.push([open, i]);
+        open = -1;
+      }
+    }
+  }
+  if (open !== -1) out.push([open, words.length]);
+  return out;
+}
 
 /**
  * How far into the following block a window reads: 40 words, the verses' own
@@ -716,7 +777,15 @@ function matchWindow(
 ): InlineDetection {
   const none: InlineDetection = { window, outcome: 'none', result: null, chain: null, start: null, end: null };
   const result = window.words.length > 0 ? findHadithByText(indexes, window.text, { mode: 'scan', arabicOf }) : null;
-  const chain = result ? result.chosen ?? result.contenders[0] ?? null : null;
+  const best = result ? result.chosen ?? result.contenders[0] ?? null : null;
+  // A chain that starts in the entry's own apparatus matched the editor's
+  // words, not the ḥadīth (APPARATUS_WORDS, step 3b).
+  const source = best ? arabicOf(best.collection, best.number) : undefined;
+  const inApparatus =
+    best !== null &&
+    source !== undefined &&
+    entryApparatus(best.collection, foldForMatch(source).words).some(([from, to]) => best.entryStart >= from && best.entryStart < to);
+  const chain = inApparatus ? null : best;
 
   if (result && chain) {
     // The matcher's words are the window's with the honorifics deleted;
@@ -782,9 +851,9 @@ function extendClose(text: string, offset: number): number {
 // ------------------------------------------------------------------ entities
 
 /**
- * An inline ḥadīth entity. `matchedBy` marks it as found by text, so the sheet
- * asks neither sunnah.com nor dorar for it (step 3d, R6, Q28). It becomes an
- * optional field of `Entity` itself in step 3c; until then it is this type's.
+ * An inline ḥadīth entity. `matchedBy` (an optional field of `Entity`) marks
+ * it as found by text, so the sheet asks neither sunnah.com nor dorar for it
+ * (step 3d, R6, Q28).
  */
 export type InlineHadithEntity = Entity & { type: 'hadith'; matchedBy: 'text' };
 
