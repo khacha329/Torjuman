@@ -10,6 +10,7 @@
 //   platform/storage/IdbStorageAdapter   with the idb*.ts files beside it, the only IndexedDB code
 //   library/transfer                     the per-book file (exportBook, importBookFile)
 //   library/deviceTransfer               the whole-tablet file (export, inspect, restore)
+//   library/starterPack                  the starter pack (export, inspect, import)
 //   share/ShareStorageAdapter            the adapter over a shared bundle
 //
 // and exposes one function per scenario phase on `window.__dcheckHarness`.
@@ -37,6 +38,8 @@
 import { IdbStorageAdapter } from '../src/platform/storage/IdbStorageAdapter';
 import { exportBook, importBookFile } from '../src/library/transfer';
 import { exportDevice, inspectDeviceFile, restoreDevice } from '../src/library/deviceTransfer';
+import { exportStarterPack, importStarterPack, inspectStarterPack, packLicence } from '../src/library/starterPack';
+import { workBackupFile } from '../src/library/workBackup';
 import { ShareStorageAdapter } from '../src/share/ShareStorageAdapter';
 import { commitHadithJsonImport } from '../src/retrieval/hadithJsonImport';
 import { hadithJsonCollection } from '../src/retrieval/hadithJson';
@@ -451,6 +454,114 @@ const ALL_STORES = Object.keys(syntheticRows());
 const WORK_STORES = ['cards', 'explanationCards', 'sharhCards', 'marks', 'glossary', 'profiles', 'positions',
   'wordGlosses', 'quranVerses', 'hadiths', 'shareRecords', 'qulCompilations', 'bookPlacements', 'libraryFolders',
   'hadithConfirmations', 'quickTranslations', 'settings'];
+
+/** The four stores a starter pack may carry, written here by hand, not taken from the module. */
+const PACK_STORES = ['qulResources', 'qulEntries', 'glossary', 'profiles'];
+
+/** The resources ticked for the pack in `pack-export`. */
+const PACK_TICKED = ['qul-d1', 'qul_src_tirmidhi', 'qul_src_bukhari', 'qul-seed-matching-ayah'];
+
+/** A hadith-json resource row of `collection`, as a sunnah.com dump import writes it. */
+function collectionResource(id: string, collection: string, name: string, entryCount: number, extra: Row = {}): Row {
+  return {
+    id, kind: 'hadith-json', name, fileName: `${collection}.json`, byteSize: 100, entryCount, format: 'json',
+    importedAt: T0, collection, numbering: 'sunnah', sourceUpdatedAt: '2026-06-17', honorifics: 'normalize', ...extra,
+  };
+}
+
+/** One ḥadīth row; `n` makes the Arabic differ from row to row. */
+function hadithRow(resourceId: string, collection: string, n: number, arabic = 'حديث تجريبي'): Row {
+  return {
+    id: `${resourceId}|${collection}:${n}`, resourceId, key: `${collection}:${n}`,
+    value: { t: 'hadith-json', number: n, arabic: `${arabic} ${n}`, text: `report ${n}` },
+  };
+}
+
+/**
+ * The QUL rows the sending tablet holds beside `syntheticRows`' tafsīr
+ * (qul-d1), for the starter-pack scenario only, so no older scenario's rows
+ * change:
+ *   - qul-d1-b, a tafsīr not ticked, whose id begins with qul-d1's: its rows
+ *     sort just before qul-d1's ('-' is below '|'), and none may travel;
+ *   - Tirmidhī and Bukhārī from sunnah.com's dump, ticked: Tirmidhī with a
+ *     text-index part and a number map, which travel with it (Q11); Bukhārī
+ *     with 501 rows, so the file holds three lines of it (250, 250, 1) and
+ *     the import writes one full chunk of 500, then the last row with the
+ *     resource row;
+ *   - Mālik from hadith-json (personal use) and the seeded sūrah
+ *     introductions (in copyright), which the export refuses;
+ *   - the seeded matching-ayah, ticked although every install has it.
+ */
+function packSourceRows(): Rows {
+  return {
+    qulResources: [
+      { id: 'qul-d1-b', kind: 'tafsir', name: 'Synthetic tafsir B', fileName: 'b.json', byteSize: 10, entryCount: 1, format: 'json', importedAt: T0 },
+      collectionResource('qul_src_tirmidhi', 'tirmidhi', 'Jāmiʿ at-Tirmidhī — sunnah.com', 2),
+      collectionResource('qul_src_bukhari', 'bukhari', 'Ṣaḥīḥ al-Bukhārī — sunnah.com', 501),
+      { ...collectionResource('qul_src_malik', 'malik', 'Muwaṭṭaʾ Mālik — hadith-json', 1), numbering: undefined },
+      {
+        id: 'qul-seed-surah-info-en', kind: 'surah-info', name: 'Surah info', fileName: 'surah-info-en.json', byteSize: 10,
+        entryCount: 1, format: 'json', importedAt: T0, seed: { slug: 'surah-info-en', version: 1 },
+      },
+      {
+        id: 'qul-seed-matching-ayah', kind: 'ayah-matching', name: 'Matching ayah', fileName: 'matching-ayah.json', byteSize: 10,
+        entryCount: 1, format: 'json', importedAt: T0, seed: { slug: 'matching-ayah', version: 1 },
+      },
+    ],
+    qulEntries: [
+      { id: 'qul-d1-b|112:1', resourceId: 'qul-d1-b', key: '112:1', value: { text: 'تفسير لم يختر' } },
+      hadithRow('qul_src_tirmidhi', 'tirmidhi', 1),
+      hadithRow('qul_src_tirmidhi', 'tirmidhi', 2),
+      { id: 'qul_src_tirmidhi|idx:tirmidhi:0', resourceId: 'qul_src_tirmidhi', key: 'idx:tirmidhi:0', value: { t: 'hadith-index', v: 1, part: 0, hashes: 'AAAA', postings: 'AAAA' } },
+      { id: 'qul_src_tirmidhi|num:tirmidhi', resourceId: 'qul_src_tirmidhi', key: 'num:tirmidhi', value: { t: 'hadith-numbers', v: 2, collection: 'tirmidhi', map: { 1: [1], 2: [2] } } },
+      // Bare rows, so the record's copy of the file stays small.
+      ...Array.from({ length: 501 }, (_, i) => ({
+        id: `qul_src_bukhari|bukhari:${i + 1}`, resourceId: 'qul_src_bukhari', key: `bukhari:${i + 1}`, value: { number: i + 1 },
+      })),
+      hadithRow('qul_src_malik', 'malik', 1),
+      { id: 'qul-seed-surah-info-en|1', resourceId: 'qul-seed-surah-info-en', key: '1', value: { text: 'introduction' } },
+      { id: 'qul-seed-matching-ayah|112:1', resourceId: 'qul-seed-matching-ayah', key: '112:1', value: { matches: [] } },
+    ],
+  };
+}
+
+/**
+ * The receiving tablet of `pack-import`'s merge: books and the work on them,
+ * a settings row and a published share, its own glossary (one term the pack
+ * has, spelled الاخلاص where the pack spells الإخلاص), a profile under the
+ * pack's profile id, its own Tirmidhī under another id, its own seeded
+ * matching-ayah with other rows, and a row an interrupted import of the
+ * pack's Bukhārī left (no resource row lists it).
+ */
+function packTargetRows(): Rows {
+  const all = syntheticRows();
+  return {
+    books: all.books,
+    blocks: all.blocks,
+    cards: [card('card-target', A, 'cache-target')],
+    marks: all.marks,
+    quickTranslations: all.quickTranslations,
+    settings: all.settings,
+    shareRecords: all.shareRecords,
+    glossary: [
+      { id: 'gloss-target', arabic: 'كلمة', english: 'word', note: null, addedAt: T0 },
+      { id: 'gloss-target-ikhlas', arabic: 'الاخلاص', english: 'devotion', note: null, addedAt: T0 + 5 },
+    ],
+    profiles: [{ id: 'profile-d', name: 'The tester’s own edit', systemPrompt: 'Translate freely.', providerId: 'gemini', model: 'synthetic-model' }],
+    qulResources: [
+      collectionResource('qul_target_tirmidhi', 'tirmidhi', 'Jāmiʿ at-Tirmidhī — the tester’s own', 1, { importedAt: T0 + 9 }),
+      {
+        id: 'qul-seed-matching-ayah', kind: 'ayah-matching', name: 'Matching ayah (seeded here)', fileName: 'matching-ayah.json',
+        byteSize: 10, entryCount: 1, format: 'json', importedAt: T0 + 9, seed: { slug: 'matching-ayah', version: 1 },
+      },
+    ],
+    qulEntries: [
+      hadithRow('qul_target_tirmidhi', 'tirmidhi', 1, 'نص الجهاز'),
+      { id: 'qul-seed-matching-ayah|112:1', resourceId: 'qul-seed-matching-ayah', key: '112:1', value: { matches: ['here'] } },
+      { id: 'qul_src_bukhari|stale:1', resourceId: 'qul_src_bukhari', key: 'stale:1', value: { left: 'by an interrupted import' } },
+    ],
+  };
+}
 
 const phases: Record<string, Phase> = {
   // -------------------------------------------------- schema and upgrades
@@ -1396,6 +1507,166 @@ const phases: Record<string, Phase> = {
     const old = new File([variants[0][1]], 'x.hashiya-device');
     await record.step('restoreDevice, schemaVersion 10', () => restoreDevice(old, s));
     untouched['after restoreDevice, schemaVersion 10'] = await same(before);
+    record.extra.untouched = untouched;
+    return record.result();
+  },
+
+  // -------------------------------------------------- starter pack
+
+  /**
+   * Design 2.7 of docs/plans/tester-bundle.md: the sending tablet holds a row
+   * in every store, the fake keys in localStorage, and the QUL resources of
+   * `packSourceRows`. Four are ticked; the licence rule refuses two others,
+   * and an id that is not here is refused too.
+   */
+  async 'pack-export'() {
+    const record = new Recorder();
+    pageHelpers().setLocal(SOURCE_LOCAL);
+    const s = await opened(record);
+    await seedRaw(ALL_STORES);
+    await pageHelpers().put(packSourceRows());
+    await record.step('packLicence of every resource here', async () =>
+      (await s.listQulResources()).map((resource) => ({ id: resource.id, ...packLicence(resource) })));
+    for (const [label, ids] of [
+      ['in copyright', ['qul-d1', 'qul-seed-surah-info-en']],
+      ['personal use', ['qul_src_malik']],
+      ['not on this tablet', ['qul-d1', 'qul_not_here']],
+    ] as const) {
+      await record.step(`exportStarterPack, ${label}`, () => exportStarterPack(s, { resourceIds: ids, appVersion: 'd-check' }));
+    }
+    // What the owner's answers to Q8 and Q9 make the first real pack: no
+    // resource ticked, the glossary and the profiles only. Its lines, short.
+    await record.step('exportStarterPack, nothing ticked', async () =>
+      (await textOf(await exportStarterPack(s, { resourceIds: [], appVersion: 'd-check' })))
+        .split('\n').filter((line) => line !== '')
+        .map((line) => {
+          const value = JSON.parse(line) as Row;
+          return value.kind === 'rows' ? `rows ${value.store as string} ${(value.rows as unknown[]).length}` : line;
+        }));
+    const progress: string[] = [];
+    let out: File | undefined;
+    await record.step('exportStarterPack', async () => {
+      out = await exportStarterPack(s, {
+        resourceIds: PACK_TICKED,
+        appVersion: 'd-check',
+        onProgress: (p) => progress.push(`${p.phase} ${p.done} ${p.message}`),
+      });
+      return { name: out.name, type: out.type };
+    });
+    if (out) record.extra.files = { pack: await fileRecord(out) };
+    record.extra.progress = progress;
+    return record.result();
+  },
+
+  /**
+   * The pack opened on a fresh install, then again (every resource now kept),
+   * or on a tablet that already holds books, work, its own glossary, a profile
+   * under the pack's profile id, its own copy of one collection, its own
+   * seeded matching-ayah, and rows an interrupted import of another
+   * collection left behind. Every store but the four must be byte-identical
+   * before and after, and localStorage untouched.
+   */
+  async 'pack-import'(input) {
+    const record = new Recorder();
+    pageHelpers().setLocal(TARGET_LOCAL);
+    const s = await opened(record);
+    const merge = input.mode === 'merge';
+    if (merge) await pageHelpers().put(packTargetRows());
+    const before = await pageHelpers().rows();
+    const localBefore = pageHelpers().local();
+    const file = fileFrom(input.base64 as string, 'hashiya-starter.hashiya-pack.gz');
+    // The file's compressed size is the browser's gzip, not this code's, so
+    // it is checked against the file rather than recorded.
+    const sized = (summary: unknown) => {
+      const value = summary as { fileBytes?: number } | undefined;
+      return value ? { ...value, fileBytes: value.fileBytes === file.size ? 'the file’s size' : value.fileBytes } : value;
+    };
+    const progress: string[] = [];
+    const onProgress = (p: { phase: string; done: number; message: string }) => progress.push(`${p.phase} ${p.done} ${p.message}`);
+    await record.step('inspectStarterPack', async () => sized(await inspectStarterPack(file, s)));
+    record.extra.inspectWroteNothing = await same({ rows: before, local: localBefore });
+    await record.step('importStarterPack', async () => sized(await importStarterPack(file, s, onProgress)));
+    if (!merge) await record.step('importStarterPack again', async () => sized(await importStarterPack(file, s)));
+    const after = await pageHelpers().rows();
+    const others = (rows: Rows) => JSON.stringify(Object.entries(rows).filter(([store]) => !PACK_STORES.includes(store)));
+    record.extra.otherStoresUntouched = others(after) === others(before);
+    record.extra.localStorageUntouched = JSON.stringify(pageHelpers().local()) === JSON.stringify(localBefore);
+    const terms = (after.glossary ?? []).map((entry) => normalize(entry.arabic as string));
+    record.extra.glossaryOneEntryPerTerm = terms.length === new Set(terms).size;
+    if (merge) {
+      // This tablet's own Tirmidhī and matching-ayah, row for row; none of the
+      // pack's copies; and the interrupted import's rows gone.
+      const own = (rows: Rows) => JSON.stringify([
+        (rows.qulResources ?? []).filter((row) => ['qul_target_tirmidhi', 'qul-seed-matching-ayah'].includes(row.id as string)),
+        (rows.qulEntries ?? []).filter((row) => ['qul_target_tirmidhi', 'qul-seed-matching-ayah'].includes(row.resourceId as string)),
+      ]);
+      record.extra.ownCopiesKept = own(after) === own(before);
+      record.extra.packCopyOfKeptCollectionAbsent = !(after.qulEntries ?? []).some((row) => row.resourceId === 'qul_src_tirmidhi');
+      record.extra.interruptedRowsGone = !(after.qulEntries ?? []).some((row) => row.id === 'qul_src_bukhari|stale:1');
+    }
+    record.extra.progress = progress;
+    return record.result();
+  },
+
+  /**
+   * Every file a pack reader must refuse, each through both passes, each
+   * leaving the database and localStorage as they were.
+   */
+  async 'pack-refusals'(input) {
+    const record = new Recorder();
+    pageHelpers().setLocal(TARGET_LOCAL);
+    const s = await opened(record);
+    await pageHelpers().put({
+      books: [book('shamela-990009', 990009, 'كتاب على الجهاز الآخر')],
+      glossary: [{ id: 'gloss-target', arabic: 'كلمة', english: 'word', note: null, addedAt: T0 }],
+    });
+    const before = { rows: await pageHelpers().rows(), local: pageHelpers().local() };
+    // Made here, from this tablet's rows, before anything is tried: a real
+    // whole-tablet file and a real work backup.
+    const device = await exportDevice(s, { includeApiKeys: false });
+    const backup = workBackupFile(await s.exportWork());
+
+    const text = input.text as string;
+    const lines = text.split('\n');
+    const header = JSON.parse(lines[0]) as Record<string, unknown>;
+    // The text ends in a newline, so the end marker is the last but one.
+    const endIndex = lines.length - 2;
+    const end = JSON.parse(lines[endIndex]) as { counts: Record<string, number> };
+    const withHeader = (changed: Record<string, unknown>) => [JSON.stringify({ ...header, ...changed }), ...lines.slice(1)].join('\n');
+    const insertAt = (index: number, line: unknown) => [...lines.slice(0, index), JSON.stringify(line), ...lines.slice(index)].join('\n');
+    const gzip = fileFrom(input.base64 as string, 'x.hashiya-pack.gz');
+    const variants: [string, Blob][] = [
+      ['a newer pack version', new Blob([withHeader({ version: 2 })])],
+      ['a local line', new Blob([insertAt(endIndex, { kind: 'local', items: { 'shamela-reader.onboarded': '1' } })])],
+      ['a cards rows line', new Blob([insertAt(1, { kind: 'rows', store: 'cards', rows: [card('card-pack', A, 'cache-pack')] })])],
+      ['a header that names cards', new Blob([withHeader({ stores: [...(header.stores as string[]), 'cards'] })])],
+      ['a whole-tablet file', device],
+      ['a work backup', backup],
+      ['a single book file', new Blob([`${JSON.stringify({ kind: 'header', version: 1, book: {}, toc: [], counts: { pages: 0, blocks: 0 } })}\n`])],
+      ['a file cut short (gzip)', gzip.slice(0, Math.floor(gzip.size / 2))],
+      ['no end marker', new Blob([[...lines.slice(0, endIndex), ''].join('\n')])],
+      ['counts that disagree with the end marker', new Blob([[...lines.slice(0, endIndex), JSON.stringify({ ...end, counts: { ...end.counts, glossary: end.counts.glossary + 1 } }), ''].join('\n')])],
+      ['a line after the end marker', new Blob([`${text}${JSON.stringify({ kind: 'rows', store: 'glossary', rows: [] })}\n`])],
+      ['rows of a resource the header does not list', new Blob([withHeader({
+        resources: (header.resources as Row[]).filter((resource) => resource.id !== 'qul_src_bukhari'),
+      })])],
+      // The keep decision is made from the header's collection, before the
+      // resource row arrives; a row naming another would get past it.
+      ['a resource row whose collection disagrees with its header', new Blob([lines.map((line) => {
+        if (line === '') return line;
+        const parsed = JSON.parse(line) as { kind: string; store?: string; rows?: Row[] };
+        if (parsed.kind !== 'rows' || parsed.store !== 'qulResources') return line;
+        return JSON.stringify({ ...parsed, rows: parsed.rows!.map((row) => (row.id === 'qul_src_bukhari' ? { ...row, collection: 'muslim' } : row)) });
+      }).join('\n')])],
+    ];
+    const untouched: Record<string, boolean> = {};
+    for (const [label, blob] of variants) {
+      const file = new File([blob], 'x.hashiya-pack.gz');
+      await record.step(`inspectStarterPack, ${label}`, () => inspectStarterPack(file, s));
+      untouched[`after inspect, ${label}`] = await same(before);
+      await record.step(`importStarterPack, ${label}`, () => importStarterPack(file, s));
+      untouched[`after import, ${label}`] = await same(before);
+    }
     record.extra.untouched = untouched;
     return record.result();
   },

@@ -32,6 +32,7 @@ import { QuranSection } from './QuranSection';
 import { BackupSection } from './BackupSection';
 import { ExperimentalOnly, ExperimentalSection } from './ExperimentalSection';
 import { SelectionLogSection } from './SelectionLogSection';
+import { StarterPack } from './StarterPack';
 
 // Settings, in five tabs. Twenty-two sections in one column had become a long
 // scroll on the tablet, so they are grouped by what the owner comes to do —
@@ -161,12 +162,21 @@ const PANELS: Record<SettingsTab, ReactNode> = {
   // The order the single column had for these three, which their own text
   // relies on: the work backup points to "Move to another tablet above" and
   // "Library transfer below", and Library transfer to "the work backup
-  // above".
+  // above". The starter pack, when shown, sits between the first two, which
+  // keeps every one of those directions true.
   data: (
     <>
       <Collapsible>
         <DeviceTransfer />
       </Collapsible>
+      {/* Beside the tablet transfer it borrows its routes from, and only while
+          Experimental features is on: the owner's tool for testers (Q26 of
+          docs/plans/tester-bundle.md), not something every user needs. */}
+      <ExperimentalOnly>
+        <Collapsible>
+          <StarterPack />
+        </Collapsible>
+      </ExperimentalOnly>
       <Collapsible>
         <BackupSection />
       </Collapsible>

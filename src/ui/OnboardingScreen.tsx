@@ -204,6 +204,17 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
             Moving from another tablet? Bring everything across instead
           </button>
         </p>
+        {/* A tester's way in (docs/plans/tester-bundle.md, Design 2.9, Q16):
+            the same receive screen, which tells a pack from a tablet file. A
+            pack brings no setup flags, so this screen comes back after it. */}
+        <p className="mt-2 text-sm">
+          <button
+            className="underline hover:text-ink"
+            onClick={() => navigate({ name: 'receive', shared: false })}
+          >
+            Have a starter pack? Open it
+          </button>
+        </p>
       </div>
     </div>
   );

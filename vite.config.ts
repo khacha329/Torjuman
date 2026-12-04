@@ -442,8 +442,9 @@ export default defineConfig({
             files: [
               {
                 name: 'transfer',
-                // JSON for the work backup, which since lane C can be shared
-                // here too; the receive screen tells the two apart.
+                // gzip for a tablet file or a starter pack, JSON for the work
+                // backup, which since lane C can be shared here too; the
+                // receive screen tells the three apart.
                 accept: [
                   'application/gzip',
                   'application/x-gzip',

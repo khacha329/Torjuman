@@ -2,7 +2,8 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import { API_KEY_STORAGE_KEYS } from '../services/secrets';
 import { formatBytes } from '../lib/format';
 import { READING_MODE_PREFIX } from '../lib/localKeys';
-import { canGunzip, canGzip, gunzipStream, gzipStream } from '../lib/gzip';
+import { canGzip, gzipStream } from '../lib/gzip';
+import { readLines as readNdjsonLines, toLine, type NdjsonMessages } from './ndjsonFile';
 
 // Moving everything on one tablet to another, as one file.
 //
@@ -411,10 +412,17 @@ export async function roomFor(summary: DeviceTransferSummary): Promise<string | 
 
 // ----------------------------------------------------------------- helpers
 
-function toLine(value: Line): string {
-  // JSON.stringify leaves Arabic as raw UTF-8 rather than \uXXXX escapes,
-  // which would triple a file that is mostly Arabic.
-  return `${JSON.stringify(value)}\n`;
+/** The reader's messages, as they were when the helpers lived here (ndjsonFile.ts). */
+const MESSAGES: NdjsonMessages = {
+  notThisFormat: 'That is not a tablet transfer file, or it is damaged.',
+  cutShort:
+    'The file is incomplete: it was probably cut short while being sent. Send it again from the other tablet.',
+  noDecompression: 'This browser cannot read compressed transfer files.',
+};
+
+/** The file's lines (ndjsonFile.ts), as this file's own line type. */
+function readLines(file: Blob, size = { bytes: 0 }): AsyncGenerator<Line> {
+  return readNdjsonLines<Line>(file, MESSAGES, size);
 }
 
 function totalOf(counts: Record<string, number>): number {
@@ -437,74 +445,4 @@ function parseHeader(line: Line, schemaVersion: number): HeaderLine {
     );
   }
   return line;
-}
-
-/**
- * The file's lines, decompressed if it is gzip.
- *
- * Decided by the gzip magic bytes, not the filename: sharing apps rename files
- * and change their extensions, and the content does not lie.
- */
-async function* readLines(file: Blob, size = { bytes: 0 }): AsyncGenerator<Line> {
-  const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
-  const gzipped = magic[0] === 0x1f && magic[1] === 0x8b;
-
-  let stream: ReadableStream = file.stream();
-  if (gzipped) {
-    if (!canGunzip()) {
-      throw new Error('This browser cannot read compressed transfer files.');
-    }
-    stream = gunzipStream(stream);
-  }
-
-  const reader = (stream as ReadableStream<Uint8Array>).getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-
-  try {
-    for (;;) {
-      let done: boolean;
-      let value: Uint8Array | undefined;
-      try {
-        ({ done, value } = await reader.read());
-      } catch {
-        // A gzip stream cut off mid-member fails here rather than ending.
-        throw new Error(
-          'The file is incomplete: it was probably cut short while being sent. Send it again from the other tablet.',
-        );
-      }
-      if (done) break;
-      size.bytes += value?.byteLength ?? 0;
-      buffer += decoder.decode(value, { stream: true });
-
-      let newline = buffer.indexOf('\n');
-      while (newline !== -1) {
-        const text = buffer.slice(0, newline);
-        buffer = buffer.slice(newline + 1);
-        if (text.trim() !== '') yield parseLine(text);
-        newline = buffer.indexOf('\n');
-      }
-    }
-
-    buffer += decoder.decode();
-    // Every line the writer emits ends in a newline, so anything left over is
-    // a final line that was cut off.
-    if (buffer.trim() !== '') {
-      throw new Error(
-        'The file is incomplete: it was probably cut short while being sent. Send it again from the other tablet.',
-      );
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-function parseLine(text: string): Line {
-  try {
-    const value: unknown = JSON.parse(text);
-    if (typeof value === 'object' && value !== null && 'kind' in value) return value as Line;
-  } catch {
-    // Falls through to the same message.
-  }
-  throw new Error('That is not a tablet transfer file, or it is damaged.');
 }

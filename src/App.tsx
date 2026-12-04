@@ -58,7 +58,11 @@ function Routes() {
   // Receiving a whole tablet skips them too. It is what a new tablet does
   // first, and the file brings both setup flags with it — asking for a key and
   // a catalog choice beforehand would be setting up a tablet about to be
-  // replaced.
+  // replaced. A starter pack opens on the same screen, ahead of the gates for
+  // another reason: onboarding's "Have a starter pack? Open it" link has to
+  // reach it before the gates are passed. It brings no flags and replaces
+  // nothing, so its Continue goes to the Library, and on a fresh install the two
+  // gates below then run as usual.
   if (route.name === 'receive') {
     return <ReceiveTransferScreen shared={route.shared} />;
   }
