@@ -7346,3 +7346,38 @@ review of the tester guide (step 4), which now has the owner untick the box
 and tell each tester whether a key is included, rather than trusting the
 screen. A fix writes `includesApiKeys` from the keys actually copied; it
 changes the transfer header and would be checked by D. Left for the owner.
+
+## 212. Two comments say the reader pane is right to left (2026-12-05, by reading)
+
+`src/ui/reader/TranslationCardView.tsx:185-186` says "the reader pane around
+it is dir="rtl"", and `src/components/BidiText.tsx:8-10` says "The reader pane
+is correctly RTL" and points to an `Ltr` helper below. The reader's root is
+`dir="ltr"` with `ltr-isolate` (`ReaderScreen.tsx:654`), no wrapper in the
+reader is right to left, and `Ltr` has no caller in `src/` or `scripts/`.
+Found by the review of the UI feedback plan's step 1, which relies on the
+real arrangement (README, "Direction and alignment"). A fix rewrites both
+comments and asks the owner whether the unused `Ltr` should go.
+
+## 216. The narrator card's source tag puts its gap on the wrong side (2026-12-05, by reading)
+
+`src/ui/reader/NarratorCard.tsx:57`: the source tag is a `dir="ltr"` span with
+`ms-2` inside a right-to-left `dd`. `ms-` is the span's own inline start,
+its left, so the gap falls on the far side of the tag, not between it and the
+Arabic value. Found by the review of the UI feedback plan's step 1; inferred
+from the CSS, not seen (U has no rijāl work imported). A fix uses `me-2`, or a
+gap on the parent.
+
+The same card's field table has a second direction problem, which step 1 made
+visible. Its `<dl className="grid grid-cols-[auto_1fr]">` has no `dir`, so it
+is left to right: each Arabic label sits in the left column and its value in
+the column to its right, a mirrored table for an Arabic reader. Before step 1
+the value stood flush left beside its label; since `ltr-isolate` aligns by
+`start`, the right-to-left `dd` carries it to the far right of its column,
+the width of the card away from the label. `text-left` on the `dd` would only
+bring back the mirrored order (and a ragged right edge on wrapped values).
+The fix the review proposed is `dir="rtl"` on the `dl`: the labels move to
+the right and each value, aligned by `start`, sits just to its label's left.
+That is a design change for the owner to judge on the tablet, not part of
+the alignment fix.
+
+(Numbered 216 at the merge with main: 213–215 were taken by the Library drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)

@@ -84,8 +84,11 @@ function Attempt({ record }: { record: RetrievalRecord }) {
                 <dt className="text-[10px] text-muted">{label}</dt>
                 {/* dir="auto" throughout: a value here can be a URL, an HTTP
                     body, or a line of Arabic, and forcing either direction
-                    mangles the other. */}
-                <dd dir="auto" className="font-mono text-[10px] break-words">
+                    mangles the other. `text-left`, not the inherited `start`:
+                    an Arabic value (a narrator, the words searched) would
+                    otherwise sit at the far end of the 1fr column, away from
+                    its label, as the ḥadīth sheet's diagnostics did. */}
+                <dd dir="auto" className="font-mono text-[10px] break-words text-left">
                   {value}
                 </dd>
               </div>
