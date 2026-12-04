@@ -1702,9 +1702,22 @@ Two subtleties worth knowing:
 
 ## Dark mode
 
-Settings → Display → **Theme**: System (the default), Light or Dark, kept
-per device. The plan, with every measurement and the owner's answers, is
+Settings → Display → **Theme**: System, Light or Dark, kept per device. The
+plan, with every measurement and the owner's answers, is
 [docs/plans/dark-mode.md](docs/plans/dark-mode.md).
+
+### The default: Light, then System
+
+A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`),
+which is **Light for the first release**, so nothing looks different to
+anyone until they choose Dark. It moves to System after the owner's tablet
+check in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode").
+The default is not stored: `AppSettings.theme` stays unset until a choice is
+made, and the localStorage mirror is removed while it is unset, so changing
+the one constant (and the pre-paint script's copy, which check C holds equal)
+moves every device that never chose, from its first frame. A default
+written into the settings row would have stayed Light on every device that
+had saved any setting.
 
 ### Tokens, not `dark:` classes
 
@@ -1739,7 +1752,8 @@ sets `<html data-theme>` before the body is parsed. Without the attribute the
 page is light, so a failed script leaves the app as it looked before dark
 mode. Check U loads every page it captures this way and requires the
 resolved theme on `<html>` when `<body>` is inserted, and no other value
-after. Headless Chromium on the owner's PC paints only for a screenshot, so
+after. With no mirror (no choice made) the script draws its copy of the
+default. Headless Chromium on the owner's PC paints only for a screenshot, so
 the frame itself cannot be caught; nothing paints before `<body>`, and the
 colours follow the attribute alone.
 
@@ -1751,10 +1765,13 @@ restore copies the mirror with the row.
 
 ### Shares and the status bar
 
-A shared chapter (`#/share/<id>/<key>`) follows the visitor's system setting,
-whatever this device has chosen: it is someone else's text, read in the
-visitor's own light. The pre-paint script tests the hash with the same
-pattern `parseHash` uses, and check C holds the two equal.
+A shared chapter (`#/share/<id>/<key>`) is drawn in the default, whatever
+this device has chosen: it is someone else's text. The plan's D6 had it
+follow the visitor's system setting, read in the visitor's own light; it
+does once the default is System. For the first release the owner ruled it
+light like everything else, so a visitor with a dark phone sees nothing
+new. The pre-paint script tests the hash with the same pattern `parseHash`
+uses, and check C holds the two equal.
 
 Android's status bar takes its colour from two `theme-color` metas with
 `prefers-color-scheme` media queries, which serve System with no script. An
@@ -1793,9 +1810,9 @@ browser) reads the tokens from `index.css` and computes, in both themes:
   and between the markers (madhhab, the skip and read bands, verse, name), at
   least 3 between tints that sit side by side on the page.
 - **The sources**: no colour outside `index.css` and no `dark:` variant;
-  every colour token with a dark value; `index.html`'s key, share pattern
-  and theme-color metas against `theme.ts`, `router.ts` and the page
-  colours.
+  every colour token with a dark value; `index.html`'s key, default, share
+  pattern and theme-color metas against `theme.ts`, `router.ts` and the
+  page colours.
 
 `ALLOWED` lists a shortfall C lets pass while it gets no worse, each with its
 FOUND_ISSUES entry. It is empty: the four light shortfalls C found when it
@@ -1810,6 +1827,10 @@ U's `.html` is the same in both themes, because the theme lives in CSS and on
 `<html>`, which no capture holds. So U asserts that each dark `.html` equals
 its light twin (Settings' "Right now: dark." hint excepted), and that a
 chosen theme draws, pixel for pixel, what that theme's system setting draws.
+Its seeded pages choose System, so the dark profiles draw dark; with no
+choice, and in a share, every profile draws the light reader page and the
+light share page, also pixel for pixel. R checks that a dark device with no
+choice stays light, then switches the theme with System chosen.
 The colours themselves are only in the PNGs, and PNG lines are written in
 the Linux container (DECISIONS item 98): on the PC a dark screenshot is
 compared with no record, only with another of the same run. U's synthetic

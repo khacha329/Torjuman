@@ -45,8 +45,8 @@
 // stroke; a named colour such as 'white' in a style object is not seen),
 // except the two black shadows D3 keeps; no `dark:` variant; once there is
 // a dark block, every colour token and tint has a value in it; and
-// index.html agrees with app/theme.ts and
-// router.ts (the pre-paint script's localStorage key, its share pattern
+// index.html agrees with app/theme.ts and router.ts (the pre-paint script's
+// localStorage key, its default equal to DEFAULT_THEME, its share pattern
 // equal to parseHash's, and once they exist the two theme-color metas'
 // colours equal the page colour of each theme, written by the script each
 // in its own theme's place).
@@ -563,9 +563,16 @@ const themeSource = readFileSync(join(ROOT, 'src/app/theme.ts'), 'utf8');
 const key = /export const THEME_KEY = '([^']+)'/.exec(themeSource)?.[1];
 if (!key) failures.push('src/app/theme.ts: THEME_KEY not found');
 else if (!html.includes(`localStorage.getItem('${key}')`)) failures.push(`index.html: the pre-paint script does not read '${key}' (THEME_KEY)`);
-// A share follows the system (D6): the script tests the hash with the
-// pattern parseHash gives a share, written there without the '#' and with
-// its two groups, so read it from router.ts and compare.
+// The default a device with no choice is drawn in (Light for the first
+// release, System later): the script's `fallback` is DEFAULT_THEME's copy,
+// and a difference would paint the first frame in one theme and switch.
+const fallback = /export const DEFAULT_THEME: ThemeChoice = '([a-z]+)'/.exec(themeSource)?.[1];
+if (!fallback) failures.push('src/app/theme.ts: DEFAULT_THEME not found');
+else if (!html.includes(`var fallback = '${fallback}';`)) failures.push(`index.html: the pre-paint script's fallback is not '${fallback}' (DEFAULT_THEME)`);
+// A share takes the default (D6 as ruled for the first release): the script
+// tests the hash with the pattern parseHash gives a share, written there
+// without the '#' and with its two groups, so read it from router.ts and
+// compare.
 const routerSource = readFileSync(join(ROOT, 'src/app/router.ts'), 'utf8');
 const sharePattern = /const share = (\/\^\\\/share.*\$\/)\.exec\(path\)/.exec(routerSource)?.[1];
 if (!sharePattern) failures.push("src/app/router.ts: parseHash's share pattern not found");
@@ -596,7 +603,7 @@ if (metaFor.light && metaFor.dark) {
   else if (written[1].toLowerCase() !== metaFor.dark || written[2].toLowerCase() !== metaFor.light)
     failures.push(`index.html: the pre-paint script writes ${written[1]} for dark and ${written[2]} for light; the metas say ${metaFor.dark} and ${metaFor.light}`);
 }
-console.log(`index.html: the pre-paint key${metas.length ? ` and ${metas.length} theme-color metas` : ''} checked`);
+console.log(`index.html: the pre-paint key, its default${metas.length ? ` and ${metas.length} theme-color metas` : ''} checked`);
 
 console.log(
   failures.length === 0

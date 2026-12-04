@@ -1795,3 +1795,26 @@ the order left a choice, and one part of an issue is left for you.
    - check that a confirmation made before the re-import still shows on a
      card made after it;
    - check that Settings shows each collection's source and age.
+
+## Dark mode, at merge, 2026-12-04 — the owner's word
+
+The plan is `docs/plans/dark-mode.md` (approved 2026-12-03, "Approve as
+recommended"); its "At merge" section under step 7 records how each of these
+was built.
+
+1. **The default theme is Light for the first release, so nothing changes
+   for anyone until they pick Dark.** It moves to **System after the
+   owner's tablet check in daylight and at night** (the plan's step 7). The
+   default is `DEFAULT_THEME` in `src/app/theme.ts`, with a copy in the
+   pre-paint script in `index.html` (check C fails when they differ). It is
+   never stored: `AppSettings.theme` stays unset until a choice is made, so
+   changing those two lines moves every device that never chose. A device
+   that chose Light keeps Light. The same change moves check U's
+   `theme-default` and share comparisons (`chosenAgainstSystem`) and check
+   R's "no choice stays light" check, which say so.
+2. **A shared chapter takes the default too** ("Shares light too"). The
+   plan's D6, a share following the visitor's system, returns with the move
+   to System.
+3. **Both proposed CLAUDE.md rules are accepted**: check C's Commands row
+   with the colour-token Style rule (`8ce5da6`), and C before pushing
+   (`662040e`).

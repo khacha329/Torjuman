@@ -25,25 +25,41 @@ import { useRoute } from './router';
  */
 export const THEME_KEY = 'shamela-reader.theme';
 
+/**
+ * The theme of a device that has not chosen one, and of every shared
+ * chapter. Light for the first release, so nothing looks different to anyone
+ * until they choose Dark; it moves to System after the owner's tablet check
+ * in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode"). It is
+ * not stored: `AppSettings.theme` stays unset until a choice is made, so
+ * moving this one value moves every device that never chose. The pre-paint
+ * script in `index.html` holds its own copy (check C holds the two equal).
+ */
+export const DEFAULT_THEME: ThemeChoice = 'light';
+
 /** The palette actually drawn: the choice with System resolved. */
 export type ResolvedTheme = 'light' | 'dark';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 /**
- * Which palette to draw. A shared chapter follows only the visitor's system
- * setting, whatever this device has chosen (D6, the owner's rule): the
- * pre-paint script applies the same rule by testing the hash against the
- * pattern `parseHash` in router.ts gives a share (index.html keeps a copy).
+ * The choice in force: this device's, or DEFAULT_THEME when it has made none
+ * (or the value is not one of the three). A shared chapter takes
+ * DEFAULT_THEME whatever this device has chosen: D6 had it follow the
+ * visitor's system, which it does again once the default is System; until
+ * then a visitor with a dark phone sees it light, as the owner ruled for the
+ * first release. The pre-paint script applies the same rule by testing the
+ * hash against the pattern `parseHash` in router.ts gives a share
+ * (index.html keeps a copy).
  */
-export function resolveTheme(
-  choice: ThemeChoice,
-  systemDark: boolean,
-  onShareRoute: boolean,
-): ResolvedTheme {
-  const effective = onShareRoute ? 'system' : choice;
-  if (effective === 'dark') return 'dark';
-  if (effective === 'light') return 'light';
+export function effectiveChoice(choice: ThemeChoice | undefined, onShareRoute: boolean): ThemeChoice {
+  if (onShareRoute) return DEFAULT_THEME;
+  return choice === 'light' || choice === 'dark' || choice === 'system' ? choice : DEFAULT_THEME;
+}
+
+/** Which palette to draw for a choice in force (effectiveChoice's). */
+export function resolveTheme(choice: ThemeChoice, systemDark: boolean): ResolvedTheme {
+  if (choice === 'dark') return 'dark';
+  if (choice === 'light') return 'light';
   return systemDark ? 'dark' : 'light';
 }
 
@@ -87,12 +103,23 @@ export function useSystemDark(): boolean {
   return useSyncExternalStore(subscribeSystem, systemIsDark);
 }
 
-function writeMirror(choice: ThemeChoice): void {
+/**
+ * The mirror holds a choice only once one is made. With none it is removed,
+ * so the pre-paint script falls back to its own copy of DEFAULT_THEME, which
+ * is this build's: a device that never chose follows the default when it
+ * moves, from the first frame, instead of keeping the old default's value
+ * for one load.
+ */
+function writeMirror(choice: ThemeChoice | undefined): void {
   try {
-    if (localStorage.getItem(THEME_KEY) !== choice) localStorage.setItem(THEME_KEY, choice);
+    if (choice === undefined) {
+      if (localStorage.getItem(THEME_KEY) !== null) localStorage.removeItem(THEME_KEY);
+    } else if (localStorage.getItem(THEME_KEY) !== choice) {
+      localStorage.setItem(THEME_KEY, choice);
+    }
   } catch {
-    // Non-fatal: the next opening paints its first frame from the system
-    // setting, and this component corrects it as soon as settings load.
+    // Non-fatal: the next opening paints its first frame from the default,
+    // and this component corrects it as soon as settings load.
   }
 }
 
@@ -118,12 +145,13 @@ export function ThemeSync(): null {
   // painted frame only.
   useLayoutEffect(() => {
     // In a share the choice is ignored for the metas as for the palette.
-    applyTheme(resolveTheme(choice, systemDark, onShareRoute), onShareRoute ? 'system' : choice);
+    const effective = effectiveChoice(choice, onShareRoute);
+    applyTheme(resolveTheme(effective, systemDark), effective);
   }, [choice, systemDark, onShareRoute]);
 
   useEffect(() => {
-    // Never from a share: a share follows the system whatever is chosen
-    // (D6), and the visitor's view of someone else's chapter has nothing to
+    // Never from a share: a share takes the default whatever is chosen
+    // (D6 as ruled for the first release), and the visitor's view of someone else's chapter has nothing to
     // say about this device's choice. The settings in context there are this
     // device's own (StorageOverride passes them through), so a write would be
     // correct, but keeping the share out of it leaves the mirror one writer:

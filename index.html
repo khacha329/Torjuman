@@ -33,23 +33,27 @@
       for it would paint the page light and then switch, a white flash at
       night. src/app/theme.ts mirrors the choice in localStorage under the key
       below (THEME_KEY there: keep the two equal) and holds the same rules in
-      resolveTheme and applyTheme. A shared chapter follows the visitor's
-      system setting only; the pattern below is the one parseHash in
-      src/app/router.ts gives a share (keep the two equal), so a malformed
-      share link, which the router sends to the Library, is drawn in the
-      chosen theme from the start. A value in the mirror other than light or
-      dark is read as system, as resolveTheme would.
+      effectiveChoice, resolveTheme and applyTheme. With no choice in the
+      mirror (none made yet) the page takes `fallback`, DEFAULT_THEME there
+      (keep the two equal): Light for the first release, System after the
+      owner's tablet check (docs/refactor/DECISIONS.md). A value in the
+      mirror other than the three is read as the default, as effectiveChoice
+      reads it. A shared chapter takes the default whatever is chosen; the
+      pattern below is the one parseHash in src/app/router.ts gives a share
+      (keep the two equal), so a malformed share link, which the router sends
+      to the Library, is drawn in the chosen theme from the start.
       Without the attribute the page is light, so if this script fails the
       app looks as it did before dark mode.
     -->
     <script>
       (function () {
-        var choice = 'system';
+        var fallback = 'light';
+        var choice = fallback;
         try {
-          choice = localStorage.getItem('shamela-reader.theme') || 'system';
+          choice = localStorage.getItem('shamela-reader.theme') || fallback;
         } catch (e) {}
-        if (choice !== 'light' && choice !== 'dark') choice = 'system';
-        if (/^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(location.hash)) choice = 'system';
+        if (choice !== 'light' && choice !== 'dark' && choice !== 'system') choice = fallback;
+        if (/^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(location.hash)) choice = fallback;
         var dark =
           choice === 'dark' ||
           (choice !== 'light' &&

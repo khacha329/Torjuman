@@ -254,6 +254,10 @@ wants a `--color-shadow` token anyway.)
 
 ### D4. The setting: `AppSettings.theme`, mirrored for the first paint
 
+**Changed at merge (2026-12-04, the owner):** the default is Light for the
+first release, and it is not stored: `theme` is optional and unset until a
+choice is made, drawn as `DEFAULT_THEME`. See "At merge" under step 7.
+
 - `types/settings.ts`: `export type ThemeChoice = 'system' | 'light' |
   'dark'` and `theme: ThemeChoice` in `AppSettings`, with a doc comment;
   `DEFAULT_SETTINGS.theme = 'system'` (`AppContext.tsx:32-60`). Old rows get
@@ -326,6 +330,11 @@ to the work backup, and Settings would need its own subscribe store. Q5.
 - The PWA manifest keeps `#fbf9f4` (Not doing; R5, Q9).
 
 ### D6. Shared views follow the visitor's system only
+
+**Changed at merge (2026-12-04, the owner):** for the first release a share
+takes the default, Light, like a device with no choice; it follows the
+visitor's system again when the default moves to System. See "At merge"
+under step 7.
 
 `resolveTheme` ignores the choice when the route is `share` — in the
 pre-paint script (hash test) and in `ThemeSync` (`useRoute()`). The mirror is
@@ -849,9 +858,44 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
 4. Cards, Sources, Explain, a verse sheet, a ḥadīth sheet, the rail, a
    popover, Settings.
 5. In daylight, the same pages in light: unchanged from today.
-6. A shared link with Dark chosen: follows the system.
+6. A shared link with Dark chosen: light (the default, at merge).
 7. In DuckDuckGo with its own theme set the other way from Android: which
    does System follow? (R4.)
+8. With no theme chosen (a fresh install, or before choosing): light on a
+   dark Android too, no flash, the status bar light. For items 1–3 choose
+   System or Dark first: the default is Light (at merge).
+
+### At merge (2026-12-04)
+
+The owner, before merging: "make the default Light, not System, so nothing
+changes for anyone until they pick Dark"; the default moves to System after
+the tablet check in daylight and at night (docs/refactor/DECISIONS.md, "Dark
+mode, at merge"). Asked whether shares stay light too, the owner chose
+"Shares light too". As built:
+
+- `DEFAULT_THEME = 'light'` in `app/theme.ts`; `effectiveChoice` gives it
+  for an unset or unknown choice and for every share; `resolveTheme` takes
+  the choice in force. `AppSettings.theme` is optional and
+  `DEFAULT_SETTINGS` leaves it out, so the default is never written into
+  the row; ThemeSync removes the mirror while nothing is chosen. The
+  pre-paint script's `fallback` is the default's copy; check C fails when
+  the two differ (probed). Moving the default is these two lines plus U's
+  comparisons below and R's first check.
+- Settings → Display shows an unset choice as the default it draws: Light,
+  "Always light on this device."
+- Check U: every seeded page chooses System, so the dark profiles still draw
+  dark and every light `.html` is what it was. New captures in every plain
+  profile: `theme-default` and `theme-default--display` (no choice);
+  `share-error-dark-chosen` replaces `share-error-light-chosen`.
+  chosenAgainstSystem holds `theme-default` and every `share-error` to the
+  light profile's. Unseeded pages and shares in the dark profiles are now
+  light, so their dark PNGs change (owed to the container with the rest).
+- Check R: the theme-switch scenario first checks that a dark device with no
+  choice stays light, then chooses System and switches as before (R 118).
+- Main merged in again first: dark mode's found issues are now 199–205
+  (main took 194 and 198; `claude/catalog-fast-import` 195–197), and the
+  device harness's notice selector (`src/app/devHooks.ts`, from selection
+  P3) follows `bg-amber-50`'s rename to `bg-notice`, which check C caught.
 
 ## Checks
 
@@ -1018,6 +1062,10 @@ question takes its recommended answer:
 13. Q13: the owed release re-record (FOUND_ISSUES 104) lands on main first;
     if not, it is a separate first commit with its own list.
 14. Q14: yes, the PR may propose the CLAUDE.md Style rule and Commands row.
+
+Given 2026-12-04, at merge: both proposed CLAUDE.md rules accepted; the
+default is Light for the first release, System after the tablet check; a
+share takes the default too ("Shares light too").
 
 ## Appendix A — direct colours by meaning (at 9249be5)
 

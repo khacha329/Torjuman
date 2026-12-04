@@ -4,7 +4,7 @@ import {
   SIDE_BY_SIDE_MIN_WIDTH,
   useLayoutMode,
 } from '../useLayoutMode';
-import { useSystemDark } from '../../app/theme';
+import { effectiveChoice, useSystemDark } from '../../app/theme';
 import type { PanelPosition, ThemeChoice } from '../../types';
 import { Field, inputClass } from '../kit';
 import { Section } from './Section';
@@ -23,6 +23,8 @@ export function DisplaySection() {
   const { settings, updateSettings } = useApp();
   const layout = useLayoutMode();
   const systemDark = useSystemDark();
+  // An unset choice shows as the default it draws (Light for now).
+  const theme = effectiveChoice(settings.theme, false);
 
   return (
     <Section title="Display">
@@ -31,14 +33,14 @@ export function DisplaySection() {
         <Field
           label="Theme"
           hint={
-            settings.theme === 'system'
+            theme === 'system'
               ? `Follows this device's setting. Right now: ${systemDark ? 'dark' : 'light'}.`
-              : `Always ${settings.theme} on this device.`
+              : `Always ${theme} on this device.`
           }
         >
           <select
             className={inputClass}
-            value={settings.theme}
+            value={theme}
             onChange={(event) => void updateSettings({ theme: event.target.value as ThemeChoice })}
           >
             <option value="system">System</option>

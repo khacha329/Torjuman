@@ -134,15 +134,17 @@ export interface AppSettings {
   activeResearchProfileId?: string;
   /**
    * The palette: follow the device's light/dark setting, or always one of
-   * them (docs/plans/dark-mode.md). System by default. Mirrored in
-   * localStorage by app/theme.ts so `index.html` can apply it before the
-   * first paint; this field stays the source of truth and travels in the
-   * work backup with the rest of the settings. A shared chapter ignores it
-   * and follows the visitor's system setting. Settings saved before it
-   * existed get it from AppContext's defaults — an optional value in an
-   * existing row, not a schema change (trap 6).
+   * them (docs/plans/dark-mode.md). Unset until the reader chooses, and
+   * AppContext's defaults leave it out: an unset choice draws
+   * `DEFAULT_THEME` (app/theme.ts; Light for now, System after the owner's
+   * tablet check), so moving the default moves every device that never
+   * chose, which a stored default would not. Mirrored in localStorage by
+   * app/theme.ts so `index.html` can apply it before the first paint; this
+   * field stays the source of truth and travels in the work backup with the
+   * rest of the settings. A shared chapter ignores it and takes the default.
+   * An optional value in an existing row, not a schema change (trap 6).
    */
-  theme: ThemeChoice;
+  theme?: ThemeChoice;
 }
 
 /** Settings → Display → Theme. */
