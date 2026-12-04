@@ -7332,6 +7332,15 @@ px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
 that plan (Q11): its step 3d gives Search the card panel's place side by side
 and a drawer in portrait.
 
+**Fixed in the UI feedback plan's step 3d** (branch `claude/search-page-jump`):
+beside the text, Search is drawn in the card panel's place, as wide as the
+panel and divider, which with the panel and edge tab are not drawn while it
+is open; in portrait, and with the cards hidden, it is a drawer over the
+text. Check R measures the text
+column at 960×600 with the panel shown: 518 px with Search open as without it
+(at least `MIN_READING_WIDTH`), the top block unchanged; at 600×960, 548 px
+under the drawer.
+
 ## 211. Two comments say the reader pane is right to left (2026-12-05, by reading)
 
 `src/ui/reader/TranslationCardView.tsx:185-186` says "the reader pane around
@@ -7375,3 +7384,26 @@ import), `jumpToPage` (`useReaderNavigation.ts`) finds no block and does
 nothing, after Search has already closed. A fix would take the first block
 at or after that page index. Found by the review of the UI feedback plan's
 steps 3a–3b; not seen (no synthetic book has an empty page).
+
+## 218. A width change leaves blocks measured at the old width until they mount again (2026-12-05, measured; cause inferred)
+
+When the text column changes width (the search column opening, the panel
+shown or hidden, rotation), `BlockList` re-estimates every block from the new
+width, but the virtualizer keeps the heights it measured for blocks mounted
+before the change; a block that is no longer mounted keeps its old height
+until it mounts again. A long jump made soon after such a change can then be
+aimed from stale heights. Seen in the UI feedback plan's step 3c, where check
+R's jumps went through Search while Search still opened as a column beside
+the panel: Search opened (the text 134 px at 960×600, 164 at 600×960), closed,
+and two frames later the jump to ص 141 from far down the book landed at block
+1391 in landscape and 1399 in portrait instead of 700, and in "the reading
+position is restored once" a jump to ص 20 from block 700 stayed at 699. Step
+3d removed the width change from Search altogether: it takes the panel's
+width beside the text, and is a drawer over the text in portrait and with the
+cards hidden (check R makes the two jumps above with the cards hidden, and
+they land). The issue itself stays open for the other width changes followed
+quickly by a long jump (Show or Hide cards, a divider drag, a rotation, then
+a read-mark arrow or Contents), none of which this branch changes. The cause
+is inferred from TanStack Virtual's size cache, not traced; a fix might call
+the virtualizer's `measure()` when the column width changes. Numbered
+218 after 216 and 217 (the Library drag branch holds 213–215).

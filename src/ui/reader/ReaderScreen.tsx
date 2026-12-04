@@ -191,7 +191,12 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   // Computed up here because the marker handler needs it: the panel being open
   // decides whether a marker tap scrolls the panel or opens a popover.
-  const panelVisible = sideBySide && !settings.panelCollapsed;
+  //
+  // Search takes the panel's place while it is open beside the text (the UI
+  // feedback plan's step 3d), so the panel is not open then, and a marker
+  // opens its popover as with the panel hidden. Its collapsed setting is not
+  // touched: closing Search gives the panel back as it was.
+  const panelVisible = sideBySide && !settings.panelCollapsed && !showSearch;
 
   /**
    * What the Visible scope reads, held still while the reader is moving.
@@ -668,6 +673,33 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     />
   );
 
+  // Where Search opens: in the card panel's place when the panel is beside
+  // the text, or else as a drawer over the text (portrait, or the cards
+  // hidden). Either way the text column keeps its width, so opening Search
+  // moves nobody and a "Go to" jump is aimed at the layout it lands in: a
+  // column added beside a hidden panel narrowed the text, and jumps made
+  // just after it closed missed by hundreds of blocks (FOUND_ISSUES 218).
+  const searchBeside = sideBySide && !settings.panelCollapsed;
+
+  const searchPanel = (
+    <SearchPanel
+      bookId={bookId}
+      pageMeta={pageMeta}
+      currentVolume={currentMeta?.volume ?? null}
+      inShare={readOnly}
+      focusRequest={searchFocus}
+      onClose={() => setShowSearch(false)}
+      onJumpToPage={jumpToPageFromSearch}
+      onJump={(result: SearchResult) => {
+        if (result.range) setMatch({ blockId: result.block.id, range: result.range });
+        // The drawer covers the text it would show; beside the text, Search
+        // stays open for the next result, as it always has.
+        if (!searchBeside) setShowSearch(false);
+        jumpToBlock(result.block.id);
+      }}
+    />
+  );
+
   return (
     // The app shell is English. Only the reading surface itself is RTL, and it
     // sets that on its own blocks — direction is never inherited across here.
@@ -693,6 +725,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         whollyInView={whollyInView}
         listRef={listRef}
         setShowToc={setShowToc}
+        showSearch={showSearch}
         setShowSearch={setShowSearch}
         shareButtonRef={shareButtonRef}
         setShowShare={setShowShare}
@@ -855,21 +888,24 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           )}
         </div>
 
-        {showSearch && (
-          <div className="sticky w-[min(24rem,80vw)] shrink-0 self-start" style={stickyColumn}>
-            <SearchPanel
-              bookId={bookId}
-              pageMeta={pageMeta}
-              currentVolume={currentMeta?.volume ?? null}
-              inShare={readOnly}
-              focusRequest={searchFocus}
-              onClose={() => setShowSearch(false)}
-              onJumpToPage={jumpToPageFromSearch}
-              onJump={(result: SearchResult) => {
-                if (result.range) setMatch({ blockId: result.block.id, range: result.range });
-                jumpToBlock(result.block.id);
-              }}
-            />
+        {/* Search beside the text takes the card panel's place: the panel,
+            its divider and its edge tab are not drawn while it is open, and
+            it is exactly as wide as the panel and divider were. A search
+            column added beside the panel at 384 px left the text 0 px wide at
+            960×600 (FOUND_ISSUES 210); and at the panel's width the text
+            column keeps its width, so opening Search reflows nothing and
+            moves nobody from where they were reading (trap 7). With the
+            cards hidden there is no place to take, and Search is the drawer
+            below. */}
+        {showSearch && searchBeside && (
+          <div
+            className="sticky shrink-0 self-start"
+            style={{
+              ...stickyColumn,
+              width: DIVIDER_WIDTH + clampPanelWidth(dragWidth ?? settings.panelWidth, viewportWidth),
+            }}
+          >
+            {searchPanel}
           </div>
         )}
 
@@ -909,7 +945,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         {/* Collapsed, the panel leaves an edge tab behind. A control that
             disappears along with the thing it controls is how a collapsed
             panel becomes a permanently collapsed one. The divider position is
-            remembered, so reopening restores the width it had. */}
+            remembered, so reopening restores the width it had. It stays
+            while Search's drawer covers it: taking its 20 px away would
+            change the text's width, which Search must not (FOUND_ISSUES 218). */}
         {sideBySide && settings.panelCollapsed && (
           <button
             onClick={() => void updateSettings({ panelCollapsed: false })}
@@ -944,6 +982,20 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               {cardPanel}
             </div>
           )}
+        </div>
+      )}
+
+      {/* In portrait, and beside the text with the cards hidden, Search is
+          a drawer over the text, as Contents is: a column beside the text
+          took 384 of 600 px in portrait and left the Arabic 68 px wide
+          (FOUND_ISSUES 210), and with the cards hidden it narrowed the text
+          (FOUND_ISSUES 218). Over the text it changes no width, so the
+          reader is where it was when Search closes; a result or a "Go to"
+          row closes it, and a tap on the shaded text does too. */}
+      {showSearch && !searchBeside && (
+        <div className="fixed inset-0 z-40 flex" role="dialog" aria-label="Search this book">
+          <button className="flex-1 bg-scrim/20" onClick={() => setShowSearch(false)} aria-label="Close search" />
+          <div className="h-full w-[min(26rem,85vw)] shadow-xl">{searchPanel}</div>
         </div>
       )}
 

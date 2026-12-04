@@ -1583,8 +1583,9 @@ and Android's handles only autoscroll the **document** — dragged to the edge o
 a nested scroller nothing moves, and they clip wrongly against its edges. So
 the reader is a window virtualizer (`useWindowVirtualizer`): the page itself
 scrolls, the header is `position: sticky`, and in side-by-side layout the card
-panel (and the search column) is a sticky column scrolling on its own; in
-portrait the cards sheet is held to the bottom of the screen.
+panel (or Search, in its place) is a sticky column scrolling on its own; in
+portrait the cards sheet is held to the bottom of the screen, and Search is a
+drawer over the text, as it is beside the text with the cards hidden.
 
 The margin is wide — 200 blocks either side of the screen stay mounted — so a
 finger-dragged selection of about 200 paragraphs never spans an unmounted
@@ -1965,8 +1966,24 @@ focused, so the jump is still one tap from where it was.
   `settleOn` to chase the change. Aimed after, it is the same jump Contents
   makes.
 
+**Where Search opens.** Beside the text, Search takes the card panel's place
+while it is open: the panel, its divider and its edge tab are not drawn, and
+Search is exactly as wide as the panel and divider were, so the text column
+keeps its width and opening Search moves nothing (trap 7). It used to open as
+a fixed 384 px column beside the panel, which left the text 0 px wide at
+960×600 (FOUND_ISSUES 210). The header's button reads Show cards while Search
+has the place, and gives it back. In portrait, and beside the text with the
+cards hidden, Search is a drawer over the text, like Contents; a result, a
+"Go to" row or a tap on the shaded text closes it. So Search never changes
+the text's width: a column added beside hidden cards narrowed the text, and a
+long "Go to" jump made just after it closed was aimed from heights measured
+at the narrow width and missed by hundreds of blocks (FOUND_ISSUES 218).
+
 Check R types the number in each digit set, presses the row and presses
-Enter, asks for a page the book does not have, and searches a two-part book;
+Enter (and counts the jump's writes: one for a page near the top, so the jump
+was aimed after Search closed), asks for a page the book does not have,
+searches a two-part book, and checks Search's place at both tablet sizes and
+with the cards hidden, where it makes the two long jumps that once missed;
 every scenario that jumped with the old box now jumps through Search with the
 same criteria.
 

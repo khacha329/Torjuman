@@ -45,13 +45,15 @@
 //     51); the divider dragged with a finger (its width reported, its end
 //     judged); Search's "Go to ج… ص…" rows for a page number, typed in
 //     each digit set, pressed and by Enter, a page the book does not have,
-//     and a book in two parts (docs/plans/ui-feedback.md, item 2)
+//     and a book in two parts, the header's ج/ص opening Search, and Search
+//     in the card panel's place (docs/plans/ui-feedback.md, item 2)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
 //     under the open cards sheet (FOUND_ISSUES 52); the centred jump
 //     (FOUND_ISSUES 40);
-//     double-tap; Search's "Go to" rows, as in landscape
+//     double-tap; Search's "Go to" rows, as in landscape, and Search as a
+//     drawer over the text
 //
 // Like verify-selection.mjs it needs Chromium through Playwright, and is kept
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
@@ -69,6 +71,13 @@ import { preview } from 'vite';
  */
 const PANEL_MAX_SHARE = Number(
   /export const PANEL_MAX_SHARE = ([0-9.]+);/.exec(
+    readFileSync(new URL('../src/ui/useLayoutMode.ts', import.meta.url), 'utf8'),
+  )[1],
+);
+
+/** The narrowest text column the side-by-side layout allows, read from the source as above. */
+const MIN_READING_WIDTH = Number(
+  /export const MIN_READING_WIDTH = ([0-9]+);/.exec(
     readFileSync(new URL('../src/ui/useLayoutMode.ts', import.meta.url), 'utf8'),
   )[1],
 );
@@ -407,7 +416,10 @@ async function runChecks(page, layout) {
     JSON.stringify(found),
   );
   check('  with the blocks on screen edge to edge', (await contiguity(page)).worst <= 1.5, JSON.stringify(await contiguity(page)));
-  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+  // In portrait Search is a drawer that a result closes (docs/plans/ui-feedback.md,
+  // step 3d); beside the text it stays open and is closed here.
+  const searchClose = page.getByRole('button', { name: 'Close', exact: true });
+  if (await page.getByPlaceholder('بحث في هذا الكتاب…').count()) await searchClose.first().click();
 
   // Scrolling back up over blocks laid out for the first time: their real
   // heights replace the estimates as they come on screen, and the page must not
@@ -1002,6 +1014,119 @@ async function seedPartsBook(page) {
   await settle(page);
 }
 
+/** The text column's width, and what stands beside it: the panel, its divider, its edge tab, the Search drawer. */
+async function besideText(page) {
+  return page.evaluate(() => {
+    const column = document.querySelector('.reader-surface')?.parentElement?.getBoundingClientRect();
+    const drawer = document.querySelector('[role="dialog"][aria-label="Search this book"]');
+    const box = document.querySelector('input[placeholder="بحث في هذا الكتاب…"]');
+    return {
+      column: column ? Math.round(column.width) : null,
+      panel: document.querySelector('aside') !== null,
+      divider: document.querySelector('[role="separator"][aria-label="Resize card panel"]') !== null,
+      edgeTab: document.querySelector('button[aria-label="Show cards"]') !== null,
+      drawer: drawer !== null,
+      searchWidth: box ? Math.round(box.parentElement.parentElement.getBoundingClientRect().width) : null,
+    };
+  });
+}
+
+/**
+ * Search's place (docs/plans/ui-feedback.md, step 3d; FOUND_ISSUES 210):
+ * beside the text it takes the card panel's place — panel, divider and edge
+ * tab gone, the text column as wide as with the panel, so opening it moves
+ * nothing — and in portrait it is a drawer over the text that a result
+ * closes. Either way a result still brings its block to the middle.
+ */
+async function searchPlaceScenario(browser, base, profile) {
+  await scenario(browser, base, profile, 'Search takes the panel\'s place, or is a drawer, and the text keeps its width', async (page) => {
+    await jumpToPrinted(page, 120);
+    const before = { ...(await besideText(page)), top: await topBlock(page) };
+    await openSearch(page);
+    await settle(page, 600);
+    const open = { ...(await besideText(page)), top: await topBlock(page) };
+    if (profile.short === 'landscape') {
+      check(
+        '  beside the text: no panel, divider or edge tab while Search is open, and the text column keeps its width (at least MIN_READING_WIDTH)',
+        before.panel && !open.panel && !open.divider && !open.edgeTab && !open.drawer &&
+          open.column === before.column && open.column >= MIN_READING_WIDTH,
+        `before ${JSON.stringify(before)}, open ${JSON.stringify(open)}`,
+      );
+    } else {
+      check(
+        '  in portrait: Search is a drawer over the text, and the text column keeps its width',
+        open.drawer && open.column === before.column,
+        `before ${JSON.stringify(before)}, open ${JSON.stringify(open)}`,
+      );
+    }
+    check('  and opening it moves nothing: the same block is at the top', before.top !== null && open.top === before.top, `top ${before.top} → ${open.top}`);
+
+    await page.getByPlaceholder(SEARCH_PLACEHOLDER).fill(SEARCH_WORD);
+    await page.getByText('1 result').waitFor({ timeout: 10_000 });
+    await page.locator('button', { hasText: SEARCH_WORD }).first().click();
+    await settle(page, 900);
+    const found = await placement(page, SEARCH_BLOCK);
+    const middle = found && (found.top + found.bottom) / 2;
+    const visibleMiddle = found && (found.headerBottom + found.viewport) / 2;
+    const stillOpen = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 1;
+    check(
+      profile.short === 'landscape'
+        ? `  a result brings block ${SEARCH_BLOCK} to the middle, and Search stays open beside it`
+        : `  a result closes the drawer and brings block ${SEARCH_BLOCK} to the middle`,
+      found !== null && Math.abs(middle - visibleMiddle) < found.viewport * 0.2 &&
+        stillOpen === (profile.short === 'landscape'),
+      `${JSON.stringify(found)}, Search open ${stillOpen}`,
+    );
+
+    if (profile.short === 'landscape') {
+      // The header's cards button gives the panel its place back.
+      await page.getByRole('button', { name: 'Show cards', exact: true }).click();
+      await settle(page, 400);
+      const after = await besideText(page);
+      const closed = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0;
+      check('  Show cards in the header closes Search and the panel is back', closed && after.panel && after.divider, JSON.stringify({ closed, ...after }));
+    }
+  });
+
+  // With the cards hidden there is no panel's place to take, so Search is a
+  // drawer here too: a column there narrowed the text, and the long jumps
+  // made just after it closed missed by hundreds of blocks (FOUND_ISSUES 218,
+  // seen in step 3c). The same jumps as runChecks' and "the reading position
+  // is restored once": ص 141 from far down the book, then ص 20 from there.
+  if (profile.short !== 'landscape') return;
+  await scenario(browser, base, profile, 'Search with the cards hidden: a drawer, and long Go-row jumps land', async (page) => {
+    await page.getByRole('button', { name: 'Hide cards', exact: true }).click();
+    await settle(page, 400);
+    await jumpToPrinted(page, pageOf(SEARCH_BLOCK));
+    const before = { ...(await besideText(page)), top: await topBlock(page) };
+    await openSearch(page);
+    await settle(page, 600);
+    const open = { ...(await besideText(page)), top: await topBlock(page) };
+    check(
+      '  with the cards hidden, Search is a drawer and the text column keeps its width and its top block',
+      !before.panel && open.drawer && open.column === before.column && open.top === before.top,
+      `before ${JSON.stringify(before)}, open ${JSON.stringify(open)}`,
+    );
+    const results = [];
+    for (const [printed, index] of [[pageOf(700), firstBlockOfPage(pageOf(700))], [20, firstBlockOfPage(20)]]) {
+      await countJumpWrites(page);
+      await jumpToPrinted(page, printed);
+      results.push({ printed, spot: await placement(page, index), top: await topBlock(page), index, writes: await jumpWrites(page) });
+    }
+    for (const { printed, spot, top, index, writes } of results) {
+      // Landing only, as runChecks and the restore scenario judge these: a
+      // long jump through never-measured blocks takes settleOn several
+      // passes however Search closed (4 for ص 20 from block 700, measured),
+      // so the writes are reported here, not bounded.
+      check(
+        `  ص ${printed} from where the reader was: its first block (${index}) just below the header`,
+        landedBelowHeader(spot) && top === index,
+        `top block ${top}, ${JSON.stringify(spot)}, ${writes} jump writes`,
+      );
+    }
+  });
+}
+
 /**
  * Search finds pages too (docs/plans/ui-feedback.md, item 2, steps 3b–3c):
  * a query that is a page number offers "Go to ج… ص…" rows above the text
@@ -1011,6 +1136,7 @@ async function seedPartsBook(page) {
  * is offered, the reader's own part first.
  */
 async function searchPageScenarios(browser, base, profile) {
+  await searchPlaceScenario(browser, base, profile);
   await scenario(browser, base, profile, 'Search: the header\'s ج/ص opens it, focused, and the page boxes are gone', async (page) => {
     const header = page.locator('header');
     const old = {
@@ -1033,6 +1159,16 @@ async function searchPageScenarios(browser, base, profile) {
     const first = await focused();
     check('  a tap on the ج/ص opens Search with its box focused', first.focused, JSON.stringify(first));
 
+    if (profile.short === 'portrait') {
+      // In portrait Search is a drawer over the header as well (step 3d), so
+      // the ج/ص cannot be tapped again while it is open; the shaded text
+      // beside the drawer closes it.
+      await page.getByRole('button', { name: 'Close search', exact: true }).tap();
+      await settle(page, 300);
+      const closed = (await box.count()) === 0;
+      check('  in portrait, a tap on the shaded text beside the drawer closes Search', closed, `Search closed ${closed}`);
+      return;
+    }
     // Typed, then the focus taken away; a second tap must give it back
     // without closing Search, the number selected to be typed over.
     await box.fill(arabicDigits(120));

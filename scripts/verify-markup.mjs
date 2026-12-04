@@ -1803,7 +1803,9 @@ async function readerCaptures(fresh, profile, dir) {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const input = page.getByPlaceholder('بحث في هذا الكتاب…');
   await input.fill(SEARCH_WORD);
-  const searchColumn = page.locator('div.sticky.self-start', { has: input });
+  // Beside the text, Search is a sticky column in the card panel's place; in
+  // portrait it is a drawer over the text (docs/plans/ui-feedback.md, step 3d).
+  const searchColumn = page.locator('div.sticky.self-start, [role="dialog"][aria-label="Search this book"]', { has: input });
   await searchColumn.getByText(/^\d+ results?$/).waitFor();
   await capture(page, dir, 'reader-search', searchColumn);
   await page.context().close();

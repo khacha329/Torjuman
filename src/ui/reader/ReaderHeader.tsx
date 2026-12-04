@@ -34,6 +34,7 @@ export function ReaderHeader({
   whollyInView,
   listRef,
   setShowToc,
+  showSearch,
   setShowSearch,
   shareButtonRef,
   setShowShare,
@@ -56,6 +57,7 @@ export function ReaderHeader({
   whollyInView: { first: number; last: number } | null;
   listRef: RefObject<BlockListHandle | null>;
   setShowToc: Dispatch<SetStateAction<boolean>>;
+  showSearch: boolean;
   setShowSearch: Dispatch<SetStateAction<boolean>>;
   shareButtonRef: RefObject<HTMLSpanElement | null>;
   setShowShare: Dispatch<SetStateAction<boolean>>;
@@ -133,12 +135,22 @@ export function ReaderHeader({
           <Button onClick={() => setShowShare(true)}>Share</Button>
         </span>
       )}
+      {/* While Search has the panel's place (beside the text), the cards
+          are not on screen whatever the setting says, so the button offers
+          them: Show cards closes Search and opens the panel. */}
       {sideBySide && (
         <Button
-          onClick={() => void updateSettings({ panelCollapsed: !settings.panelCollapsed })}
+          onClick={() => {
+            if (showSearch) {
+              setShowSearch(false);
+              if (settings.panelCollapsed) void updateSettings({ panelCollapsed: false });
+              return;
+            }
+            void updateSettings({ panelCollapsed: !settings.panelCollapsed });
+          }}
           title="Ctrl/⌘ + \"
         >
-          {settings.panelCollapsed ? 'Show cards' : 'Hide cards'}
+          {settings.panelCollapsed || showSearch ? 'Show cards' : 'Hide cards'}
         </Button>
       )}
     </header>
