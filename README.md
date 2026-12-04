@@ -1116,8 +1116,9 @@ orthography and hamza is folded to ء only at the end. Folding first turns
 proclitic list entirely.
 
 No new gesture: the floating toolbar gains **Dictionary** when the selection is
-a single word, and double-tap opens it directly by hooking the browser's own
-native word selection.
+a single word, and double-tap opens it directly, from the browser's own word
+selection where it makes one and from the word under the point where it does
+not (see "Selection actions").
 
 ### Meaning — the English half
 
@@ -1325,16 +1326,31 @@ mode; it travels in a whole-tablet transfer, not in the work backup). A
 shared chapter is always read in Study and shows no switch: a visitor has no
 key.
 
-**Gestures.** In Reading mode nothing on the reading surface can be selected
-(`.reader-reading-mode` in `index.css`), so a long press brings up no handles and
-no system bar, and the margin is not a marking control (marks still show). A
-tap on a paragraph opens or closes its quick translation; it waits 300 ms
-first (`readingTap.ts`), so the two clicks of a double-tap never open and
-close it, and a double-tap still opens the dictionary — on the word found
-from where the finger landed (`wordAtPoint`), since there is no selection to
-read. A tap on a verse, ḥadīth or name still opens its sheet, through the
-same wait. A paragraph that is entirely a verse is therefore tapped for its
-sheet, which has the verse's own English.
+**Gestures: a tap translates, a long press selects** (selection step P5,
+`docs/plans/selection.md`, at the owner's request; it reversed two of
+`lecture-mode.md`'s decisions, D5 and D6, as DECISIONS records).
+
+- **A tap anywhere on a paragraph** opens or closes its quick translation —
+  on a verse, a ḥadīth or a name in it too, so a paragraph that is entirely
+  a verse is translated like any other. The tap waits 300 ms first
+  (`readingTap.ts`), so the two clicks of a double-tap never open and close
+  it. Under the quick translation, **"In this paragraph:"** has a chip for
+  each verse, ḥadīth and name marked in the paragraph; a chip opens the same
+  sheet a tap on the words opens in Study, anchored to the chip. The chips
+  show whatever the translation's state, loading or failed included.
+- **A long press selects**, natively, as in Study: the same handles, the
+  same system bar, and once the selection settles the same rail with
+  Study's whole list (Translate, Sources, Biography, Meaning, Dictionary and
+  the marks). Only the quick translation stays unselectable
+  (`.reader-reading-mode` in `index.css`). The click a long press may send
+  translates nothing, and a tap while text is selected only clears it: both
+  are refused by the selection controller's tap rule (`tapAllowed`, see
+  "When a selection counts, and when a tap does").
+- **The margin is not a marking control** (marks still show), so a tap near
+  it while following a lesson marks nothing; marks are made from the rail.
+- **A double-tap opens the dictionary**, as in Study (see "Selection
+  actions").
+- Switching from Study to Reading clears any selection.
 
 **The same pipeline as a card, a cheaper model.** A quick translation is the
 paragraph whole, translated by `translateOnCloud` (`ui/reader/cloudTranslation.ts`)
@@ -1512,7 +1528,8 @@ tap on bare text, and opened the name or verse under it.
 
 The controller remembers each gesture on the text from its pointerdown, using
 capture-phase passive listeners. `tapAllowed`, which BlockList asks before an
-entity tap or a Reading-mode paragraph tap, says no when the gesture:
+entity tap in Study or a paragraph tap in Reading mode (where text selects
+too since step P5), says no when the gesture:
 - began with a selection;
 - was held 500 ms or longer (Android's long-press time on the tablet);
 - moved 8 px or more;
@@ -1557,7 +1574,17 @@ aiming at a control never starts a selection and never summons the system bar
 over the app.
 
 Double-tap on a word skips the bar entirely and opens the dictionary sheet
-directly, since the intent there is unambiguous.
+directly, since the intent there is unambiguous. The word is the browser's
+word selection where the double-tap made one (Chrome on a desktop), and
+otherwise the word measured under the point (`wordAtPoint`); either way the
+selection, or the caret, is cleared (`dictionaryWordFor` in
+`useSelectionController.ts`). Both, because DuckDuckGo on the owner's tablet
+sends both taps and a `dblclick` but selects no word, leaving a caret (W8 by
+finger, 2026-12-05): before selection step P5 Study read the selection only
+and opened nothing there. The drawn words of an honorific have no
+characters to measure, so a double-tap on them finds nothing on the tablet
+(FOUND_ISSUES 190). A Reading-mode tap still waiting for its 300 ms is
+dropped by the double-tap.
 
 ### Selection log
 

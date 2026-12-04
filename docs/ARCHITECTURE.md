@@ -91,21 +91,31 @@ flowchart TD
 
 ### 2. Reading mode: tap a paragraph
 
-A tap in Reading mode asks the cheaper Gemini default (Flash-Lite) for a quick
-translation, stores it apart from cards, and translates ahead. Machine
+A tap in Reading mode, anywhere on a paragraph (a verse, ḥadīth or name in it
+included), asks the cheaper Gemini default (Flash-Lite) for a quick
+translation, stores it apart from cards, and translates ahead; the
+paragraph's verses, ḥadīth and names open from chips under it. A long press
+selects instead, as in Study, and goes to flow 1 through the rail. Machine
 vowelling is shown only when its letters are the paragraph's own.
 
 ```mermaid
 flowchart TD
+  press["Press on a paragraph: tapAllowed<br/>ui/reader/useSelectionController.ts, BlockList.tsx"]
+  long["Long press: native selection, the rail<br/>(flow 1)"]
   tap["Tap a paragraph: useSingleTap<br/>ui/reader/readingTap.ts, readingMode.ts"]
   cached{"getQuickTranslationByCacheKey,<br/>then getCardByCacheKey<br/>ui/reader/useQuickTranslations.ts"}
   cloud["translateOnCloud on QUICK_TRANSLATION_MODEL<br/>(= GEMINI_DEFAULT_MODEL, translation/models.ts)<br/>same steps as flow 1"]
   quick["storage.putQuickTranslation: quickTranslations store"]
-  view["Quick tab: QuickTranslationView, QuickList"]
+  view["QuickTranslationView, Quick tab: QuickList"]
+  chips["In this paragraph: chips<br/>EntitySheet, BiographySheet"]
   ahead["translateAheadOf (useQuickTranslations.ts)<br/>aheadBlocks, aheadCount: ui/reader/translateAhead.ts"]
   keep["Keep as card: cardFromQuick + vowelsFromQuick<br/>translationSteps.ts, translation/cardVowelling.ts"]
   cards["storage.putCard: cards store"]
+  press -- "held, moved or made a selection" --> long
+  press -- "text was selected" --> clear["Only clears the selection"]
+  press -- "a tap" --> tap
   tap --> cached
+  view --> chips
   cached -- "found" --> view
   view -- "complete" --> ahead
   cached -- "not found" --> cloud --> quick --> view
