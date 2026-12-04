@@ -264,9 +264,10 @@
 // profile's reader-page, Light chosen in a dark one the light profile's,
 // that no choice draws the light profile's reader-page in both, and that
 // every share-error draws the light profile's (chosenAgainstSystem). And
-// every page newPage loads is checked for its first frame: <html data-theme> is the resolved theme when <body> is
-// inserted, before React mounts, and never anything else after; the body
-// ends on that theme's page colour (no flash at night; see newPage).
+// every page newPage loads is checked for its first frame: <html
+// data-theme> is the resolved theme when <body> is inserted, before React
+// mounts, and never anything else after; the body ends on that theme's
+// page colour (no flash at night; see newPage).
 //
 // `--compare <A> <B> --rename <map.json>` compares two dumps after renaming
 // classes in A's .html through the map ({ "bg-white": "bg-surface", … }),

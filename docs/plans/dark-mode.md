@@ -793,7 +793,7 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
     the page again. The one exception is a file with no mirror: from a
     build before dark mode, or (since the Light default, at merge) from a
     device that never chose; the first load keeps this tablet's old mirror
-    until ThemeSync runs (FOUND_ISSUES 206) (src/app/theme.ts says so; trap 6 asks for one version on
+    until ThemeSync runs (FOUND_ISSUES 206; trap 6 asks for one version on
     both tablets). U now writes the mirror just before the reload.
   - **The container**: main has not had the release re-record yet (STATUS),
     so Q13's order holds: that first, on main, then main merged here and
