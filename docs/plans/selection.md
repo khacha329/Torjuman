@@ -1119,6 +1119,35 @@ from where it landed and is tried once more.
   - a held press then release is not a tap;
   - `acting` ignores a `selectionchange` from `removeAllRanges`.
 - W6 on the owner's PC.
+- *As built (2026-12-04).*
+  - **Where it lives.** The states, the pointer memory and `tapAllowed` are
+    in `useSelectionController`.
+  - **What the listeners hear.** A pointerdown counts only on the text
+    (`[data-block-id]`). A down on the rail must not move a settled selection
+    back to `selecting`, which would take the rail away under the finger.
+    The ups and cancels are heard on the window.
+  - **The rail.** It reads `selection.active` as before. The hook returns the
+    peek as inactive unless the state is `settled`.
+  - **The thresholds.** A tap must be under 500 ms (the tablet's
+    `long_press_timeout`) and move under 8 px. A pointer with no up for
+    10 s is forgotten, so a lost pointerup cannot hold the rail back.
+    `acting` gives its clearing 500 ms to arrive.
+  - **A click with no gesture of its own.** If no pointerup came in the
+    1 s before it (a keyboard or scripted click), only the old rule decides:
+    the selection as it stands.
+  - **The clearing is the browser's.** By H2 the tap has already collapsed
+    the selection; `tapAllowed` only keeps its click from doing anything
+    more.
+  - **The pins.** They stay in BlockList's effect, unchanged. Moving them
+    into the hook would change nothing that can be seen; P6, which ties
+    positions to the selection's life, is where their start and stop
+    belong.
+  - **W6.** It gains the case where the rule changes the outcome, on the
+    tablet: a long-press on a plain word, then a tap on a marked name
+    (nothing must open). A control follows, the same tap with nothing
+    selected, which must open the name's sheet so that a miss cannot pass.
+  - **S.** It gains the tap rule in each profile, and the states around
+    Translate in the selection report (183 checks).
 
 **Docs:**
 

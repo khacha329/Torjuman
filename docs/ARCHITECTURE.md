@@ -73,7 +73,7 @@ replaces every verse and ḥadīth with its verified text before the card is kep
 
 ```mermaid
 flowchart TD
-  sel["Selection: readSelection, pinned endpoints<br/>ui/reader/selection.ts, selectionPins.ts"]
+  sel["Selection, settled; the action runs in acting: useSelectionController<br/>readSelection, pinned endpoints: ui/reader/selection.ts, selectionPins.ts"]
   key["cacheKeyFor (selection, profile, glossary hash, provider, model)<br/>translation/prompt.ts"]
   hit{"storage.getCardByCacheKey<br/>ui/reader/useTranslator.ts"}
   load["loadingCard, translationRequestFor<br/>ui/reader/translationSteps.ts"]
