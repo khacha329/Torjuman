@@ -113,6 +113,13 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   const [showToc, setShowToc] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  // Bumped each time the header's ج/ص asks for Search, so that its box takes
+  // the focus again when Search was already open (autoFocus acts on mount).
+  const [searchFocus, setSearchFocus] = useState(0);
+  const openSearch = useCallback(() => {
+    setShowSearch(true);
+    setSearchFocus((count) => count + 1);
+  }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   /** The name being looked up, and what the sheet anchors to. */
@@ -679,8 +686,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         book={book}
         activeTocTitle={activeTocTitle}
         currentMeta={currentMeta}
-        pageMeta={pageMeta}
-        jumpToPage={jumpToPage}
+        openSearch={openSearch}
         marks={marks}
         visibleBlock={visibleBlock}
         middleBlock={middleBlock}
@@ -856,6 +862,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               pageMeta={pageMeta}
               currentVolume={currentMeta?.volume ?? null}
               inShare={readOnly}
+              focusRequest={searchFocus}
               onClose={() => setShowSearch(false)}
               onJumpToPage={jumpToPageFromSearch}
               onJump={(result: SearchResult) => {

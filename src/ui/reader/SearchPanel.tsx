@@ -77,6 +77,7 @@ export function SearchPanel({
   pageMeta,
   currentVolume,
   inShare,
+  focusRequest,
   onJump,
   onJumpToPage,
   onClose,
@@ -87,6 +88,8 @@ export function SearchPanel({
   currentVolume: number | null;
   /** A shared chapter holds only its own pages, and the "no page" row says so. */
   inShare: boolean;
+  /** Changes when the header's ج/ص asks for Search: the box takes the focus again. */
+  focusRequest: number;
   onJump: (result: SearchResult) => void;
   onJumpToPage: (pageIndex: number) => void;
   onClose: () => void;
@@ -96,6 +99,16 @@ export function SearchPanel({
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
   const requestId = useRef(0);
+  const box = useRef<HTMLInputElement>(null);
+
+  // autoFocus gives the box the focus when Search opens; a tap on the
+  // header's ج/ص with Search already open must give it back, with what was
+  // typed selected, so that a new number replaces the old one.
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    box.current?.focus();
+    box.current?.select();
+  }, [focusRequest]);
 
   // Not debounced, unlike the text search: it reads the page list in memory,
   // and the row must be there for an Enter typed straight after the number.
@@ -145,6 +158,7 @@ export function SearchPanel({
     <div dir="ltr" className="ltr-isolate flex h-full flex-col border-l border-rule bg-surface">
       <div className="flex shrink-0 items-center gap-2 border-b border-rule p-3">
         <input
+          ref={box}
           className={inputClass}
           dir="rtl"
           autoFocus

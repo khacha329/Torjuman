@@ -368,9 +368,9 @@ async function runChecks(page, layout) {
   }
 
   // ---- jump to page (ج/ص) -----------------------------------------------------
-  await page.getByLabel('Printed page').fill('120');
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
-  await settle(page, 900);
+  // Through Search's "Go to" row since the header's ج/ص boxes went
+  // (docs/plans/ui-feedback.md, step 3c); the criteria are the boxes'.
+  await jumpToPrinted(page, 120);
   const jumped = await placement(page, firstBlockOfPage(120));
   check(
     'jump to ص 120 puts its first block just below the header',
@@ -421,9 +421,7 @@ async function runChecks(page, layout) {
 
   // ---- reading position survives a reload ------------------------------------------
   // Block 700 opens page 141; the jump puts it at the top, below the header.
-  await page.getByLabel('Printed page').fill(String(pageOf(700)));
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
-  await settle(page, 900);
+  await jumpToPrinted(page, pageOf(700));
   const before = await topBlock(page);
   check('(before reloading, block 700 is the one at the top)', before === 700, `top block ${before}`);
   await page.waitForTimeout(1300); // saved 900ms after scrolling stops
@@ -755,10 +753,18 @@ async function readMarkSequence(page) {
   );
 }
 
-/** The jump to ج/ص page `printed`, as the header's Go does it. */
+/**
+ * The jump to ج/ص page `printed`: Search opened by its header button (unless
+ * it is open already), the number typed, and its "Go to ج١ ص…" row pressed,
+ * which closes Search before the jump. Until the UI feedback plan's step 3c
+ * this typed the number into the header's ص box and pressed Go; every caller
+ * continues from the same state as then (Search closed, the page at the top).
+ */
 async function jumpToPrinted(page, printed) {
-  await page.getByLabel('Printed page').fill(String(printed));
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+  if ((await box.count()) === 0) await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await box.fill(String(printed));
+  await page.getByRole('button', { name: `Go to ج١ ص${arabicDigits(printed)}`, exact: true }).click();
   await settle(page, 900);
 }
 
@@ -1005,6 +1011,43 @@ async function seedPartsBook(page) {
  * is offered, the reader's own part first.
  */
 async function searchPageScenarios(browser, base, profile) {
+  await scenario(browser, base, profile, 'Search: the header\'s ج/ص opens it, focused, and the page boxes are gone', async (page) => {
+    const header = page.locator('header');
+    const old = {
+      inputs: await header.locator('input').count(),
+      go: await header.getByRole('button', { name: 'Go', exact: true }).count(),
+    };
+    const height = await header.evaluate((element) => Math.round(element.getBoundingClientRect().height));
+    check('  the header has no ج/ص boxes and no Go button', old.inputs === 0 && old.go === 0, `${old.inputs} inputs, ${old.go} Go buttons; header ${height}px tall`);
+    console.log(`  report: ${JSON.stringify({ headerHeight: height })}`);
+
+    const chip = page.getByTitle('Find a word or a page');
+    await chip.tap();
+    const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+    await box.waitFor({ timeout: 5000 });
+    const focused = () => box.evaluate((element) => ({
+      focused: document.activeElement === element,
+      selected: element.selectionStart === 0 && element.selectionEnd === element.value.length,
+      value: element.value,
+    }));
+    const first = await focused();
+    check('  a tap on the ج/ص opens Search with its box focused', first.focused, JSON.stringify(first));
+
+    // Typed, then the focus taken away; a second tap must give it back
+    // without closing Search, the number selected to be typed over.
+    await box.fill(arabicDigits(120));
+    await box.evaluate((element) => element.blur());
+    await chip.tap();
+    await settle(page, 300);
+    const again = await focused();
+    const open = (await box.count()) === 1;
+    check(
+      '  with Search open, a second tap keeps it open and focuses the box, what was typed selected',
+      open && again.focused && again.selected && again.value === arabicDigits(120),
+      JSON.stringify({ open, ...again }),
+    );
+  });
+
   await scenario(browser, base, profile, 'Search: a page number offers its Go row first, and the row lands', async (page) => {
     const row = `Go to ج١ ص${arabicDigits(12)}`;
     for (const typed of [arabicDigits(12), extendedDigits(12), '12']) {

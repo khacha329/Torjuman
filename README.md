@@ -1930,6 +1930,46 @@ block order, restored when the reader comes back from Settings. Check R jumps
 at Narrow and Full, and changes the width in Settings and back, at both
 tablet sizes.
 
+### Search finds pages too
+
+The header used to hold a jump to a printed page: a ج box, a ص box and a Go
+button. Testers found it redundant beside Search, and it took about a third of
+the header's first line, which in portrait pushed the header onto a second
+line (`docs/plans/ui-feedback.md`, item 2). It is gone. A page number typed
+into **Search** now offers the page, and the ج/ص chip in the header, which
+shows where the reader is, is a button that opens Search with the box
+focused, so the jump is still one tap from where it was.
+
+- **The forms** (`readPageQuery` in `lib/arabic.ts`): the whole query must be
+  `١٢`, `ص١٢` (or `ص ١٢`), `ج٢ ص١٢` in either order with or without spaces,
+  or `٢/١٢`. Digits may be Western, Arabic-Indic (٠–٩) or the Extended set a
+  Persian or Urdu keyboard types (۰–۹), mixed (`foldDigits`). A number inside
+  a phrase ("باب ١٢") is a text search only: it is what a reader types to find
+  a chapter heading, not a page. `parseArabicNumber`, which the Shamela parsers
+  use, was not changed.
+- **Volumes.** "Page ١٢" is the printed page (ص), as the old box meant it.
+  Printed pages start again in every part, so there is one "Go to ج… ص١٢" row
+  per part that has page ١٢, the part the reader is in first; typing the part
+  (`ج٢ ص١٢`, `٢/١٢`) leaves one. A page with no printed number cannot be named;
+  a number the book does not have gets one disabled row, "No page ١٢ in this
+  book" ("in this chapter" in a shared chapter, which holds only its own
+  pages), where the old box did nothing at all.
+- **Rows first, then the text.** The text search still runs for a number: a
+  Shamela book prints numbers (footnote markers, cited pages), and searching
+  for them is real. The page rows come first, because a number on its own is
+  far more often a page, and **Enter** takes the first row.
+- **Close, then jump.** A row closes Search and the jump is made two animation
+  frames later (`jumpToPageFromSearch` in `ReaderScreen`). Closing can give the
+  text its width back, which changes every paragraph's height (trap 7); a jump
+  aimed before that would be computed from the narrow column and leave
+  `settleOn` to chase the change. Aimed after, it is the same jump Contents
+  makes.
+
+Check R types the number in each digit set, presses the row and presses
+Enter, asks for a page the book does not have, and searches a two-part book;
+every scenario that jumped with the old box now jumps through Search with the
+same criteria.
+
 ## The card panel
 
 Three mechanisms keep the panel usable once it holds hundreds of cards, all
