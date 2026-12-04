@@ -245,7 +245,10 @@ export async function lookupHadith(
   // same Arabic, and «Muslim 8» or a Forty number is a 404 there. The card has
   // the same rule (`enrichHadith`). A refresh of a cached record is not
   // affected: terms ask that it be kept current.
+  // A ḥadīth found mid-text is never asked either (R6): without this, a
+  // reached daily cap would add a note about a service it never called.
   const notAsked =
+    inline ||
     !parsed ||
     SUNNAH_COM_SKIPPED.has(parsed.collection) ||
     (options.preferred !== 'sunnah' &&

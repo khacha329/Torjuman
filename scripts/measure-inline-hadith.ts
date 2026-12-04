@@ -26,7 +26,7 @@
 //   - the owner's labels, local-data/inline-hadith-labels.json, when present
 //     (the format is below).
 //
-// Runs, per book, what the app will run (step 3c): the turath converter
+// Runs, per book, what the app runs since step 3c: the turath converter
 // (`convertTurathBook`), verse and matn detection (`detectEntities`), then
 // quran/inlineHadith.ts over the collections in the book's search order; and
 // the same windows without the cue gate (scan mode alone), so the owner sees
@@ -37,7 +37,7 @@
 //     matched words with ten words either side, the ḥadīth chosen, confident
 //     or not), every unidentified cue, the ungated detections, the sampled
 //     pages' text for listing recall, counts, timings, and the half of the
-//     Riyāḍ guard step 3a can check (no inline entity in a matn block);
+//     Riyāḍ guard that can fail (no inline entity in a matn block);
 //   - local-data/results/inline-hadith-labels.template.json: every detection's
 //     key with its label so far, and the sampled pages with what is listed so
 //     far. Fill it in and save it as local-data/inline-hadith-labels.json.
@@ -326,19 +326,18 @@ for (const { id, sample } of BOOKS) {
     ungatedMs = performance.now() - startedUngated;
   }
 
-  // ---- the Riyāḍ guard (Design 3.6), as far as step 3a can check it. The
-  // inline pass is not merged into detection until step 3c, so the matn
-  // entities are detectEntities' own and cannot have changed; what is tested
-  // here is the other half, that no inline entity starts or ends inside a
-  // matn block. The comparison of matn entities before and after a real
-  // merge arrives with 3c's wiring (and in V).
+  // ---- the Riyāḍ guard (Design 3.6). The wiring (`withInlineHadith`,
+  // step 3c) appends the inline entities after detectEntities' own, so the
+  // matn entities cannot change; what is tested here is the half that can
+  // fail, that no inline entity starts or ends inside a matn block. Check V
+  // asserts the same over 9260's fixture pages.
   const matnEntities = entities.filter((e) => e.type === 'hadith').length;
   const intoMatn = inline.filter(
     (e) => blocks[byId.get(e.startBlockId)!].type === 'hadith_matn' || blocks[byId.get(e.endBlockId)!].type === 'hadith_matn',
   ).length;
   const guard =
     intoMatn === 0
-      ? `no inline entity starts or ends in a matn block; matn entities ${matnEntities} (detectEntities' own: nothing is merged before step 3c, whose wiring brings the before-and-after comparison)`
+      ? `no inline entity starts or ends in a matn block; matn entities ${matnEntities} (detectEntities' own, which the wiring appends to and never edits)`
       : `BROKEN: ${intoMatn} inline entities start or end in a matn block; matn entities ${matnEntities}`;
   const unnumberedMatn = blocks.filter((block) => block.type === 'hadith_matn' && !block.hadithNumber).length;
 

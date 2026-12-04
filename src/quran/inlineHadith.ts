@@ -85,7 +85,7 @@ export const MIN_UNIDENTIFIED_WORDS = 4;
  * Step 3b, from the labels of 2026-12-04 (docs/plans/tester-bundle.md,
  * Design 3.6). The Riyāḍ and Forty datasets keep an-Nawawī's apparatus inside
  * each entry, and a sharḥ quotes that apparatus too, after «قوله» or after the
- * «عن النبي» of an isnād it discusses. Five of the eleven ✗ in the labelled
+ * «عن النبي» of an isnād it discusses. Five of the ten ✗ in the labelled
  * marks were exactly that, across 21812, 12836 and 9260: an attribution
  * («رواه إماما المحدثين …», 21812 p10), a grading («حديث حسن صحيح، رويناه …»,
  * p392), an isnād remark («فأسقط أبا سعيد، وله طرق …», 21812 p323 and 12836

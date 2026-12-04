@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-04** · Live: **[v0.6.36](#releases)** · Next tag (v0.6.37): ḥadīth found mid-text (tester bundle 3b–3d) and the tester guide · Open found issues: **42** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-04** · Live: **[v0.6.36](#releases)** · Next tag (v0.6.37): ḥadīth found mid-text (tester bundle 3b–3d) and the tester guide · Open found issues: **45** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -23,7 +23,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 ## Merged, next release
 
-Nothing yet: `main` is the v0.6.35 tag (`9249be5`).
+Nothing yet: `main` is the v0.6.36 tag (`e5f5d57`).
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
@@ -127,6 +127,7 @@ library sources", "Explain with turath") were settled by
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | On-device translator | Translation | v0.6.31, behind Experimental features | FOUND_ISSUES 86, 87, 90, 117 parked |
+| Tester starter pack (tester bundle 2a–2c): export a pack of books and resources, import it into a fresh install; and the staging proxy's dev origins for port 5183 | Library | [#62](https://github.com/khacha329/Torjuman/pull/62), `claude/starter-pack`, draft; [#68](https://github.com/khacha329/Torjuman/pull/68), `claude/staging-dev-origins`, draft (nothing merged needs it) | Parked on the owner's word, 2026-12-04 (DECISIONS, "Tester bundle: the starter pack parked"): built, gates passed, the tablet and PC runs not done. Resume only if testers need packs across DB versions or merged into an existing install |
 
 ## Releases
 

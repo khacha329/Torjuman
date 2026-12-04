@@ -616,7 +616,9 @@ for a whole ḥadīth while the mark is a fragment of one (R6 of the old plan, t
 owner's Q28). So its sheet shows no grading. On device, the ḥadīth in a
 selection are looked up per entity, not per reference, so two quotations of one
 ḥadīth stay two; `segmentSelection` cuts the marks and the unidentified cues out
-of the model's prose like every other ḥadīth.
+of the model's prose like every other ḥadīth, and machine vowelling leaves
+them as they are, unidentified cues included, as it does every ḥadīth entity
+(`blockScriptureRanges`).
 
 **Measured** by `npm run measure:inline-hadith` on the tester books' turath files
 and the ten hadith-json collections (2026-12-04; the plan's Design 3.6 holds the
@@ -626,13 +628,13 @@ table). Precision, on labels made by Claude and not yet checked by the owner, is
 holds. **Recall is low:** 12 of the 73 ḥadīth quotations listed on the sampled
 pages are marked (0.75 in the Forty itself, 0.06–0.17 in the sharḥs, none or
 nearly none in the Uṣūl books). Of the 61 missed, 29 the matcher finds without
-the cue gate, 31 nothing finds (short pieces under scan mode's six-word floor,
+the cue gate, 29 nothing finds (short pieces under scan mode's six-word floor,
 prayer formulas, wording woven into the author's sentence), 3 a cue saw and
 nothing matched. One tuning came from the labels (step 3b): Riyāḍ and the
 Forty keep an-Nawawī's takhrīj, gradings and glosses inside each entry, and a
 chain that starts in them is refused (`entryApparatus`), which removed five of
-the eleven wrong marks. Check H holds the synthetic cases; check V asserts over
-9260's fixture pages that the numbered matn entities are unchanged.
+the ten wrong marks. Check H holds the synthetic cases; check V asserts over
+9260's fixture pages that no mark found mid-text lies in a numbered matn block.
 
 ## Offline operation
 

@@ -210,7 +210,7 @@ flowchart TD
   dorar["searchDorar via /dorar: gradings, narrators<br/>retrieval/dorar.ts"]
   put["storage.putHadith"]
   sheet["HadithSheet, or the card's segment<br/>ui/reader/HadithSheet.tsx, retrieval/enrich.ts"]
-  inline["A mark found mid-text (matchedBy 'text'):<br/>the imported collections only, by number or text;<br/>no cache, no sunnah.com, no dorar"]
+  inline["A mark found mid-text (matchedBy 'text'):<br/>the imported entry it names, or (uncertain)<br/>a text search in the book's own collection only;<br/>no cache, no sunnah.com, no dorar"]
   ref --> look
   look -- "found mid-text" --> inline --> sheet
   look -- "any other" --> cache

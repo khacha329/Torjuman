@@ -1125,7 +1125,10 @@ expect(
           .map((e) => [e.startBlockId, e.startOffset, e.endBlockId, e.endOffset, e.reference, e.matchQuality]),
       );
     console.log(`  inline ḥadīth over 50 pages of 9260: ${inline.length} (${inline.filter((e) => e.matchQuality !== 'unresolved').length} marked)`);
-    check('the Riyāḍ guard: numbered matn entities are unchanged with inline ḥadīth added', matnOf(merged), matnOf(detected));
+    // withInlineHadith only appends, so this line holds by construction; it is
+    // kept to catch a later merge that edits or reorders `detectEntities`' own.
+    // The guard proper is the next one: no inline entity in a matn block.
+    check('the Riyāḍ guard: withInlineHadith leaves the numbered matn entities as detected', matnOf(merged), matnOf(detected));
     const typeOf = new Map(detectionBlocks.map((block) => [block.id, block.type]));
     expect(
       'the Riyāḍ guard: no inline ḥadīth starts or ends in a matn block',

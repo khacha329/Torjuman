@@ -694,7 +694,8 @@ Two changes are needed:
 
 Filled in from the harness on 2026-12-04 (step 3b). **The labels are
 Claude's, not the owner's**: four Claude agents labelled every mark of the five
-smaller books and a seeded sample of 120 of 9260's 801 marks, against each
+smaller books and a seeded sample of 120 of 9260's 801 marks (its count before the
+tuning below; 779 after), against each
 mark's text and the dataset entry it named, and listed the quotations on the
 sampled pages. They are in `local-data/inline-hadith-labels.json` (gitignored),
 with a reason for every ✗ and every unsure ✓, for the owner to check. The
@@ -716,7 +717,7 @@ numbers are after step 3b's one tuning (`entryApparatus`, below).
   Companion's own statement after «عن رسول الله» (21812 p392), and a cue
   read on a bare «أن» in a numbered benefit (21812 p346).
 - **Recall is low**: 12 of the 73 listed quotations are marked. Of the 61
-  missed, 29 the ungated run marks (the cue gate costs them), 31 nothing
+  missed, 29 the ungated run marks (the cue gate costs them), 29 nothing
   marks (short pieces under scan mode's six-word floor, prayer formulas,
   wording woven into the author's sentence), and 3 a cue saw and nothing
   matched. The Forty itself (12836, every ḥadīth in a body block) is the
@@ -724,7 +725,7 @@ numbers are after step 3b's one tuning (`entryApparatus`, below).
   round: the gate's cost is the 29.
 - **The tuning (step 3b).** Riyāḍ and the Forty keep an-Nawawī's takhrīj,
   gradings and glosses inside each entry, and a sharḥ quotes them after
-  «قوله» or after the «عن النبي» of an isnād it discusses. Five of the eleven
+  «قوله» or after the «عن النبي» of an isnād it discusses. Five of the ten
   ✗ were that. A chain that starts in such a stretch (`entryApparatus`: from
   «رواه», «أخرجه», «متفق عليه», «حديث حسن/صحيح» or «رويناه» to the next
   «وعن …», «وفي رواية …» or «وفي لفظ …», in those two collections only) is

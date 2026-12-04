@@ -119,6 +119,7 @@ import {
 import { stripApparatus } from '../src/retrieval/sharh';
 import type {
   Block,
+  Book,
   BlockType,
   Entity,
   HadithChoice,
@@ -3584,6 +3585,113 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
       segmented.segments.some((segment) => segment.type === 'hadith') && !matn.split(' ').some((word) => offered.includes(word)),
       segmented.segments.map((segment) => segment.type),
     );
+  }
+}
+
+// Step 3c's wiring (review of b51d483): `regenerateEntities` and
+// `ensureEntities` over an in-memory store with one synthetic collection
+// imported. Re-detect marks a ḥadīth quoted mid-text and stamps the book; the
+// next open keeps what is stored; a second import of the collection, beside
+// the first, re-detects once and not on every open after; removing every
+// collection drops the stamp. Then R6: the sheet's lookup for a mark found
+// mid-text sends nothing and writes nothing to `hadiths`. Placed last so every
+// seeded word above is what it was.
+{
+  const { regenerateEntities, ensureEntities } = await import('../src/quran/entityService');
+  // detectEntities needs the muṣḥaf; served off disk as the app fetches it.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    if (String(url).endsWith('quran/uthmani.json')) {
+      const { readFileSync } = await import('node:fs');
+      return new Response(readFileSync('public/quran/uthmani.json'));
+    }
+    throw new Error(`no network in check H (${String(url)})`);
+  }) as typeof globalThis.fetch;
+  try {
+    const quoted = text(words(14));
+    const body = `${text(words(6))} قال رسول الله ﷺ: «${quoted}» ${text(words(6))}`;
+    const block: Block = {
+      id: 'wiring:1', bookId: 'wiring', pageId: 'wiring:p1', order: 1, type: 'sharh',
+      text: body, normalized: body, contentHash: '', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+    };
+    const resources = new Map<string, QulResource>();
+    const rows = new Map<string, QulEntry>();
+    const books = new Map<string, Book>();
+    let stored: Entity[] = [];
+    let detections = 0;
+    let cacheReads = 0;
+    let cacheWrites = 0;
+    const storage = {
+      async countBlocks(bookId: string) { return bookId === 'wiring' ? 1 : 0; },
+      async listBlocks(bookId: string) { return bookId === 'wiring' ? [block] : []; },
+      async listBiographyEntries() { return []; },
+      async listEntities() { return stored; },
+      async clearEntities() { stored = []; },
+      async putEntities(entities: Entity[]) { detections++; stored = entities; },
+      async getBook(id: string) { return books.get(id); },
+      async putBook(book: Book) { books.set(book.id, book); },
+      async listQulResources() { return [...resources.values()]; },
+      async putQulEntries(entries: QulEntry[]) { for (const entry of entries) rows.set(entry.id, entry); },
+      async getQulEntries(resourceId: string, keys: string[]) {
+        return keys.map((key) => rows.get(`${resourceId}|${key}`)).filter((row): row is QulEntry => row !== undefined);
+      },
+      async getHadith() { cacheReads++; return undefined; },
+      async putHadith() { cacheWrites++; },
+    } as unknown as StorageAdapter;
+    const importCollection = (id: string, importedAt: number) => {
+      const entries = [...filler(1, 20), { number: 21, arabic: quoted }, ...filler(22, 20)];
+      resources.set(id, {
+        id, kind: 'hadith-json', name: 'Riyāḍ', fileName: 'riyad_assalihin.json', byteSize: 0,
+        entryCount: entries.length, format: 'json', importedAt, collection: 'riyadussalihin',
+      });
+      for (const entry of entries) {
+        rows.set(`${id}|riyadussalihin:${entry.number}`, {
+          id: `${id}|riyadussalihin:${entry.number}`, resourceId: id, key: `riyadussalihin:${entry.number}`,
+          value: { t: 'hadith-json', number: entry.number, idInBook: entry.number, chapterId: 0, chapterEnglish: '', narrator: '', text: 'english', arabic: entry.arabic },
+        });
+      }
+    };
+    const book = { id: 'wiring', shamelaId: 0, title: 'كتاب تجريبي', category: '' } as unknown as Book;
+    books.set(book.id, book);
+    forgetLoadedIndexes();
+    importCollection('qul-riyad', 5);
+
+    const built = await regenerateEntities(storage, books.get('wiring')!);
+    const inline = stored.filter((entity) => entity.matchedBy === 'text' && entity.matchQuality !== 'unresolved');
+    expect('wiring: Re-detect marks the ḥadīth quoted mid-text', inline.length === 1 && inline[0].reference === 'riyadussalihin:21', stored.map((e) => [e.reference, e.matchQuality, e.matchedBy]));
+    expect('wiring: …counts it for Settings, and stamps the book with the collection searched', built.inlineHadith === 1 && books.get('wiring')!.hadithIndexStamp === 'qul-riyad@5', [built.inlineHadith, books.get('wiring')!.hadithIndexStamp]);
+
+    await ensureEntities(storage, books.get('wiring')!);
+    expect('wiring: the next open keeps what is stored', detections === 1, detections);
+
+    // A second import beside the first (the old row not yet removed): one
+    // re-detect against the newest, then current again.
+    importCollection('qul-riyad-2', 9);
+    await ensureEntities(storage, books.get('wiring')!);
+    await ensureEntities(storage, books.get('wiring')!);
+    expect('wiring: a newer import re-detects once, stamped with the newest, and not on every open after',
+      detections === 2 && books.get('wiring')!.hadithIndexStamp === 'qul-riyad-2@9', [detections, books.get('wiring')!.hadithIndexStamp]);
+
+    // R6: the sheet for that mark asks no service and writes no cache row,
+    // online, with a key, with sunnah.com preferred.
+    let requests = 0;
+    const http = {
+      async get() { requests++; return { ok: false, status: 404, body: '' }; },
+      async post() { requests++; return { ok: false, status: 500, body: '' }; },
+    } as unknown as HttpClient;
+    const sheet = await lookupHadith(http, storage, { reference: 'riyadussalihin:21', arabicText: quoted, matchedBy: 'text' },
+      { online: true, preferred: 'sunnah', sunnahApiKey: 'fake-key' });
+    expect('R6: a ḥadīth found mid-text: no request, no cache read or write, no sunnah.com note',
+      requests === 0 && cacheReads === 0 && cacheWrites === 0 && sheet.sunnahNote === undefined, [requests, cacheReads, cacheWrites, sheet.sunnahNote]);
+    expect('R6: …and its English comes from the import', sheet.record?.english === 'english', sheet.record);
+
+    resources.clear();
+    await ensureEntities(storage, books.get('wiring')!);
+    expect('wiring: with every collection removed, re-detected once, the mark and the stamp gone',
+      detections === 3 && !stored.some((e) => e.matchedBy) && !('hadithIndexStamp' in books.get('wiring')!), [detections, books.get('wiring')!.hadithIndexStamp]);
+  } finally {
+    globalThis.fetch = realFetch;
+    forgetLoadedIndexes();
   }
 }
 
