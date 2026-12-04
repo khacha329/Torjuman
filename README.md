@@ -1893,6 +1893,43 @@ book has no verse reference, no light skip band and no marker count above
 one in view, so those three fixes are C's arithmetic and the tablet's to
 see.
 
+## The text column
+
+The book text sits in one column between two gutters, and the gutters are only
+as wide as what is drawn in them. On the right, the margin side, 48 px: the
+44 px margin tap target (tap to mark a paragraph skipped, hold for the menu)
+and the card dot. On the left, 64 px from 640 px up for the ج/ص citation of a
+page's first paragraph, and 16 px below that, where the citation is hidden and
+only the translated bar is drawn. Until testers said there was too much empty
+space either side of the Arabic (`docs/plans/ui-feedback.md`, item 1) the
+gutters were 80 px each; the constants and what each holds are in
+`ui/useLayoutMode.ts` (`GUTTER_*`), and `BlockList`'s padding classes match
+them.
+
+How long a line may run is a setting, **Settings → Reading → Text width**:
+Narrow (672 px of text, the cap the reader always had), Medium (832 px, about
+74 characters a line at the default size, and the default) or Full (no cap).
+The caps are in px, not em, so a larger font does not also widen the column.
+Like Theme, the setting is unset until chosen and drawn as the default, so a
+later default reaches every device that never chose; it travels in the work
+backup and the whole-tablet transfer, and a shared chapter uses the visitor's
+own.
+
+On a tablet the setting rarely decides. With the card panel beside the text
+at 960×600 the panel leaves less than any cap (406 px of text since the panel
+was limited to 40% of the screen, `PANEL_MAX_SHARE`; it was 45%), and in
+portrait the screen does. It decides with the cards hidden in landscape and
+on a wide screen.
+
+A wider or narrower column changes every paragraph's line count and so its
+height (trap 7). Nothing encodes a width: the height estimates read the
+measured column (`textHeightFor` in `ui/reader/blockLayout.ts`), so a new
+Text width is the same event as rotating the tablet or opening the panel;
+`TYPE_CHROME` holds vertical margins only; and the reading position is a
+block order, restored when the reader comes back from Settings. Check R jumps
+at Narrow and Full, and changes the width in Settings and back, at both
+tablet sizes.
+
 ## The card panel
 
 Three mechanisms keep the panel usable once it holds hundreds of cards, all

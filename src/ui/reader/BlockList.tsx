@@ -72,6 +72,12 @@ interface BlockListProps {
   fontFamily: string;
   fontSize: number;
   lineHeight: number;
+  /**
+   * The text column's box at most, gutters included, in px; undefined lets it
+   * fill the column. From the Text width setting (readingBoxMaxWidth in
+   * useLayoutMode).
+   */
+  maxWidth: number | undefined;
   /** Blocks covered by a card, marked subtly along their edge. */
   translatedBlockIds: Set<string>;
   /** One entry per block that any card starts in. */
@@ -154,6 +160,7 @@ export function BlockList({
   fontFamily,
   fontSize,
   lineHeight,
+  maxWidth,
   translatedBlockIds,
   markers,
   entitiesByBlock,
@@ -544,10 +551,11 @@ export function BlockList({
           tap target, 64px on the left for the ج/ص citation, 16px on the left
           below 640px where the citation is hidden. They were 80px each side
           (48 on a small screen), which testers read as too much empty space
-          (docs/plans/ui-feedback.md, item 1). The max width is the 42rem
-          (672px) text cap plus the two gutters, 49rem, so the Arabic measure
-          on a wide screen is what it was. */}
-      <div className="mx-auto w-full max-w-[49rem] py-10 pr-12 pl-4 sm:pl-16">
+          (docs/plans/ui-feedback.md, item 1). The max width is the Text
+          width setting's cap plus the two gutters (readingBoxMaxWidth), set
+          as a style because it is a value from settings, not a fixed class;
+          with no cap (Full) the box fills the column. */}
+      <div className="mx-auto w-full py-10 pr-12 pl-4 sm:pl-16" style={{ maxWidth }}>
         <div ref={listRef} className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {items.map((item) => {
             const block = blocks[item.index];

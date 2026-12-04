@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
-import type { PanelPosition } from '../types';
+import type { PanelPosition, ReadingWidth } from '../types';
 
 // Whether the card panel sits beside the text or comes up as a bottom sheet.
 //
@@ -42,6 +42,33 @@ export const GUTTER_RIGHT = 48;
 export const GUTTER_LEFT = 64;
 /** The left gutter below 640 px, where the citation is hidden: only the translated bar (`-left-3`) is drawn there. */
 export const GUTTER_LEFT_NARROW = 16;
+
+/**
+ * The longest line of book text each Text width choice allows, in CSS pixels;
+ * null is no cap, the text fills its column. Narrow is the 42rem the reader
+ * always had; Medium, 52rem, is about 74 characters a line at the default
+ * 26 px. In px, not em, so a larger font for the eyes does not also widen the
+ * column (docs/plans/ui-feedback.md, D1 and Q3).
+ */
+export const READING_WIDTH_CAP: Record<ReadingWidth, number | null> = {
+  narrow: 672,
+  medium: 832,
+  full: null,
+};
+
+/** The choice of a device that never chose (Q3): wider than the old cap, which testers found narrow on a wide screen. */
+export const DEFAULT_READING_WIDTH: ReadingWidth = 'medium';
+
+/**
+ * The text column's box at most, gutters included, for a Text width choice:
+ * the cap plus both wide-screen gutters, or undefined for no limit. Below
+ * 640 px the left gutter is narrower, but no screen that narrow reaches the
+ * smallest cap, so the box never binds there.
+ */
+export function readingBoxMaxWidth(choice: ReadingWidth | undefined): number | undefined {
+  const cap = READING_WIDTH_CAP[choice ?? DEFAULT_READING_WIDTH];
+  return cap === null ? undefined : cap + GUTTER_LEFT + GUTTER_RIGHT;
+}
 /** At or above this width, side by side in any orientation: desktop is unchanged. */
 export const DESKTOP_MIN_WIDTH = 1024;
 

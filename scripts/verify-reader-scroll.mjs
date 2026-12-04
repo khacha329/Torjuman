@@ -761,6 +761,103 @@ async function jumpToPrinted(page, printed) {
 }
 
 /**
+ * The Text width setting (docs/plans/ui-feedback.md, step 2b). Its widths
+ * change every block's line count and so its height (trap 7): the estimates
+ * read the measured column, and these check that a jump still lands and the
+ * blocks still sit edge to edge at each width, and that changing the width in
+ * Settings and coming back keeps the reader where it was.
+ */
+async function textWidthScenarios(browser, base, profile) {
+  await scenario(browser, base, profile, 'each text width: a ص jump lands below the header', async (page) => {
+    const results = [];
+    for (const choice of ['narrow', 'full']) {
+      const row = await storedSettings(page);
+      await putRows(page, `choosing Text width: ${choice}`, { settings: [{ ...(row ?? {}), key: 'app', readingWidth: choice }] });
+      await page.reload();
+      await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+      await settle(page);
+      // With the panel beside the text a tablet's column is narrower than
+      // any cap, so every choice draws the same width; hidden, they differ.
+      const hide = page.getByRole('button', { name: 'Hide cards', exact: true });
+      if (await hide.count()) {
+        await hide.tap();
+        await settle(page, 400);
+      }
+      await jumpToPrinted(page, 120);
+      const jumped = await placement(page, firstBlockOfPage(120));
+      const column = await page.evaluate(() =>
+        Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
+      results.push({ choice, column, jumped, contiguity: await contiguity(page) });
+    }
+    for (const { choice, column, jumped, contiguity: edges } of results) {
+      check(
+        `  ${choice}: ص 120's first block just below the header, the blocks edge to edge`,
+        jumped !== null && jumped.top >= jumped.headerBottom - 2 && jumped.top <= jumped.headerBottom + 80 && edges.worst <= 1.5,
+        `column ${column}px, ${JSON.stringify(jumped)}, ${JSON.stringify(edges)}`,
+      );
+    }
+    // Where the panel can hide (landscape), Narrow and Full must really draw
+    // two widths, or the jumps above were never checked at two widths.
+    check(
+      '  the two choices drew their own widths (in portrait the screen is narrower than both)',
+      profile.short === 'portrait' || results[0].column !== results[1].column,
+      results.map(({ choice, column }) => `${choice} ${column}px`).join(', '),
+    );
+    console.log(`  report: ${JSON.stringify({ textWidths: results.map(({ choice, column }) => ({ choice, column })) })}`);
+  });
+
+  await scenario(browser, base, profile, 'the text width changed in Settings and back', async (page) => {
+    // Hidden, so that in landscape the widths differ (see the scenario above).
+    const hide = page.getByRole('button', { name: 'Hide cards', exact: true });
+    if (await hide.count()) {
+      await hide.tap();
+      await settle(page, 400);
+    }
+    await jumpToPrinted(page, pageOf(700));
+    await page.waitForTimeout(1300); // saved 900ms after scrolling stops
+    const before = await topBlock(page);
+    const choose = async (choice) => {
+      await page.goto(`${base}#/settings/reading`);
+      await page.getByLabel('Text width').selectOption(choice);
+      await page.waitForFunction(
+        async (want) => {
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('shamela-reader');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const row = await new Promise((resolve) => {
+            const request = db.transaction('settings').objectStore('settings').get('app');
+            request.onsuccess = () => resolve(request.result ?? null);
+            request.onerror = () => resolve(null);
+          });
+          db.close();
+          return row?.readingWidth === want;
+        },
+        choice,
+        { timeout: 10_000 },
+      );
+      await page.goto(`${base}#/read/${encodeURIComponent(BOOK)}`);
+      await page.locator('header').waitFor();
+      await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 10_000 }).catch(() => {});
+      await settle(page, 900);
+      return topBlock(page);
+    };
+    const column = () =>
+      page.evaluate(() => Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
+    const full = await choose('full');
+    const fullColumn = await column();
+    const narrow = await choose('narrow');
+    const narrowColumn = await column();
+    check(
+      'the text width changed in Settings: back in the book, the same block is at the top (±1)',
+      before !== null && Math.abs(full - before) <= 1 && Math.abs(narrow - before) <= 1,
+      `top ${before} → ${full} at Full (${fullColumn}px) → ${narrow} at Narrow (${narrowColumn}px)`,
+    );
+  });
+}
+
+/**
  * One scenario in a fresh context: the app booted, the book and the controls
  * rows seeded, the book opened at its top. A scenario that throws is one
  * failure, named, and the run goes on to the next.
@@ -1347,6 +1444,8 @@ async function landscapeControls(browser, base, profile) {
       `themes ${before.theme}/${dark.theme}/${after.theme}, top ${before.top}/${dark.top}/${after.top}, scrollY ${before.y}/${dark.y}/${after.y}`,
     );
   });
+
+  await textWidthScenarios(browser, base, profile);
 
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
@@ -2147,6 +2246,8 @@ async function landscapeControls(browser, base, profile) {
 }
 
 async function portraitControls(browser, base, profile) {
+  await textWidthScenarios(browser, base, profile);
+
   await scenario(browser, base, profile, 'the cards sheet opens and closes', async (page) => {
     await page.evaluate(() => window.scrollTo(0, 5000));
     await settle(page);
