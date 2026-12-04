@@ -87,6 +87,7 @@ const ACTING_LIMIT_MS = 500;
  * long at most, not for good.
  */
 const POINTER_FORGOTTEN_MS = 10_000;
+/** How long the peek waits to look again while a pointer is down (plus its 150 ms). */
 const RECHECK_MS = 1000;
 
 /** One gesture on the text, from its pointerdown. */

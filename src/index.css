@@ -177,9 +177,11 @@ pre {
    says selection over and across entities has to keep working; this is the
    rule that makes it so. A tap on marked text is handled in BlockList
    (handleBlockPointer), which opens the sheet only when the selection
-   controller allows the tap: no selection stands, and the gesture began with
-   none, was short and did not move (useSelectionController's tapAllowed);
-   check R clicks a verse and the harness taps a ḥadīth, and both still open. What a long press and a tap do on the tablet now is the
+   controller allows the tap (useSelectionController's tapAllowed): no
+   selection stands, and the gesture began with none, was short, did not
+   move, was not cancelled and made none. Check R clicks a verse and the
+   harness taps a ḥadīth, and both still open. What a long press and a tap do
+   on the tablet now is the
    owner's to confirm. */
 [data-block-id] [data-entity-id] {
   -webkit-user-select: text;
