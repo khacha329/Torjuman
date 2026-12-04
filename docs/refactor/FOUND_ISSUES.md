@@ -7124,6 +7124,39 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
+## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
+
+CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
+take the tablet as 960×600 in landscape and 600×960 in portrait. The first
+device run (check W, selection P3) measured the owner's tablet, a Samsung
+SM-X130 at devicePixelRatio 1.5, in DuckDuckGo 5.300: the page is 893×391
+CSS px in landscape (455 with the address bar hidden) and 533×751 in
+portrait. Landscape has about two thirds of the height the checks give it,
+and portrait is narrower. Layout, the card panel, popovers and every
+scroll-dependent check run at sizes the tablet does not have; W found its
+own landscape cases (a selection across three paragraphs, a target and a
+handle on screen together) much tighter there than in Chromium. Found by
+the review of 4b61aa5. A fix adds the measured sizes as profiles (or
+replaces the old ones) and re-baselines what they record (S, R, U's
+captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
+change too, is the owner's call. Left: outside P3's scope.
+
+## 198. Check P's "stalled" watchdog bounds the whole run, not a stall (2026-12-04, measured)
+
+`scripts/verify-translate.mjs` sets one `setTimeout` of `STALL_MS` (10 min)
+when it starts and never resets it, so it limits the whole run and names
+whatever step happens to be running when the time is up. A healthy run takes
+about 320 s on the owner's PC (321 s and 323 s on selection P4a and P4b).
+With the machine loaded, two runs on P4b (1119d09) printed
+`FAIL — stalled for 10 min at:` two different scenarios, which had not
+stalled. The same commit then passed alone, identical to `translate.json`,
+in 321 s. The message reads as a hang in the named scenario, and the margin
+is only about 2×. Check R's is the same: one never-reset `setTimeout` in
+`scripts/verify-reader-scroll.mjs` (found by the review of 0f478b6). A fix
+resets the timer on every `step()`, so it measures time without progress as
+its message says, keeping a larger cap on the whole run if one is wanted. Left: outside
+selection P4b, which changes no check. The fix covers both P and R.
+
 ## 199. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
 
 `src/index.css` has `@import 'tailwindcss'` and no `@source`, so Tailwind

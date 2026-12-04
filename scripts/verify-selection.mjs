@@ -38,12 +38,29 @@
 // landscape and portrait (hasTouch + isMobile).
 // Against a running build:  VERIFY_URL=http://localhost:4173/ node scripts/verify-selection.mjs
 // Otherwise it builds nothing itself; `npm run verify:selection` builds first.
+//
+// VERIFY_BROWSER=webkit runs the same cases in Playwright's WebKit, as an
+// early warning for the iPad (not the iPad itself), and reports them without
+// gating: it always exits 0 (docs/plans/selection.md, Design 1, and the
+// owner's Q3). It needs `npx playwright install webkit` once. Chromium is the
+// default and the gate.
 
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
+import {
+  BOOK, NAME, HONORIFIC, NAME_BLOCK, textOf, blockId, MARKED_BLOCK, MARKED_WORDS, MARKED_START, MARKED_END,
+  selectionRows, RENDERED_BOOK, renderedId, RADI, RAHIMA, SALLA, JALLA, RENDERED_TEXTS, at, after,
+  SEARCH_WORD, SEARCH_BLOCK, WORD, WORD_BLOCK, renderedRows,
+} from './selectionFixture.mjs';
 
-const BOOK = 'shamela-424242';
-const BLOCKS = 1200;
+const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';
+const ENGINES = { chromium, webkit };
+if (!ENGINES[BROWSER]) {
+  console.error(`VERIFY_BROWSER is chromium or webkit, not ${JSON.stringify(BROWSER)}`);
+  process.exit(2);
+}
+/** WebKit is reported, never gated on. */
+const REPORT_ONLY = BROWSER !== 'chromium';
 
 let failures = 0;
 let checks = 0;
@@ -58,41 +75,6 @@ function check(label, actual, expected) {
   );
 }
 
-// One block names a person with the honorific after the name, as this kind of
-// book does and as a touch selection usually takes it: three words of name,
-// three of honorific. The rail offers Biography for up to five words
-// (NAME_MAX_WORDS) and counted the honorific among them, so the commonest way
-// a name is written was a word too long to look up (FOUND_ISSUES 108).
-const NAME_BLOCK = 11;
-const NAME = 'عمر بن الخطاب';
-const HONORIFIC = 'رضي الله عنه';
-
-/** Distinct Arabic per block, long enough that each one wraps over lines. */
-function textOf(index) {
-  const text =
-    `الفقرة ${index}: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى، ` +
-    `فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله — نهاية ${index}.`;
-  return index === NAME_BLOCK ? `${text} رواه ${NAME} ${HONORIFIC} في خطبته.` : text;
-}
-const blockId = (index) => `${BOOK}:p1:${index}`;
-
-// One block carries marked text: an entity, as a detected verse, ḥadīth or
-// name is. BlockText renders an entity in a span of its own with
-// role="button", and index.css made every [role='button'] unselectable, so
-// the browser left those words out of Selection.toString() — which was where a
-// selection inside one block took its text (readSelection), and is still what
-// the rail reads to decide what to offer (peekSelection). Found on the
-// owner's book by the reproduction harness (FOUND_ISSUES 107): a marked name
-// selected for Biography gave the rail nothing to show, and a name selected
-// with «رضي الله عنه» after it was looked up as «رضي الله عنه» alone. Since
-// FOUND_ISSUES 187's fix readSelection takes one block's text from storage, so
-// what the browser itself gives back is checked here too, or the stored card
-// would no longer show a return of 107.
-const MARKED_BLOCK = 9;
-const MARKED_WORDS = 'الأعمال بالنيات';
-const MARKED_START = textOf(MARKED_BLOCK).indexOf(MARKED_WORDS);
-const MARKED_END = MARKED_START + MARKED_WORDS.length;
-
 /** What a selection from (start, offset) to (end, offset) must yield. */
 function expectedText(start, startOffset, end, endOffset) {
   if (start === end) return textOf(start).slice(startOffset, endOffset);
@@ -103,47 +85,7 @@ function expectedText(start, startOffset, end, endOffset) {
 }
 
 async function seed(page) {
-  await page.evaluate(
-    async ({ book, count, texts, marked }) => {
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open('shamela-reader');
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      const put = (store, rows) =>
-        new Promise((resolve, reject) => {
-          const tx = db.transaction(store, 'readwrite');
-          for (const row of rows) tx.objectStore(store).put(row);
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
-      await put('books', [{
-        id: book, shamelaId: 424242, title: 'كتاب الاختبار', author: '', publisher: '', edition: '',
-        volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 1,
-        importStatus: 'complete', totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null,
-        // The size of the name index the entities were built against: none is
-        // imported here, so 0 says they are current and the reader keeps the
-        // one written below instead of detecting afresh (as checks U and P do).
-        nameIndexSize: 0,
-      }]);
-      await put('entities', [marked]);
-      await put('pages', [{ id: `${book}:p1`, bookId: book, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 }]);
-      await put('blocks', Array.from({ length: count }, (_, i) => ({
-        id: `${book}:p1:${i}`, bookId: book, pageId: `${book}:p1`, order: i, type: 'body',
-        text: texts[i], normalized: texts[i], contentHash: `h${i}`, hadithNumber: null,
-        tocNodeId: null, spans: [], anchor: null,
-      })));
-      db.close();
-    },
-    {
-      book: BOOK, count: BLOCKS, texts: Array.from({ length: BLOCKS }, (_, i) => textOf(i)),
-      marked: {
-        id: 'entity-marked', bookId: BOOK, startBlockId: blockId(MARKED_BLOCK), startOffset: MARKED_START,
-        endBlockId: blockId(MARKED_BLOCK), endOffset: MARKED_END, type: 'person', reference: MARKED_WORDS,
-        label: MARKED_WORDS, matchQuality: 'exact', detectedAt: 1,
-      },
-    },
-  );
+  await putRows(page, selectionRows());
 }
 
 /** Select from a character offset in one block to one in another, as the handles would. */
@@ -300,130 +242,12 @@ function anchorsOf(card) {
 
 // ---- rendered text ------------------------------------------------------------
 //
-// Selection offsets count the characters of a paragraph's text nodes
-// (selection.ts, offsetWithin), so they mean Block.text only while the page
-// shows Block.text verbatim, under every layer BlockText draws (BlockText's
-// own comment says why). This book puts every layer in a few paragraphs: the
-// parser's four inline span kinds; a verse entity and a name entity under one
-// span mark that starts inside the one and ends inside the other; a ḥadīth
-// entity across two paragraphs with a narrator just before it; a block mark;
-// digits, Latin and tatweel; turath's honorific ligatures, one glued to a name
-// inside a name entity and ﷺ opening a segment right where a span mark ends,
-// with their words drawn by CSS (index.css, `.honorific`); a turath-style
-// paragraph with runs of two and three spaces, which turath does not collapse
-// (ingest/turathBook.ts); vowelled paragraphs with tanwīn; and a search
-// match. Every sentence was written for this check and is from no book,
-// except the few words of Qurʾān (20:114) the verse entity covers.
-// Measured first on c509596 and e97fb41 (docs/plans/selection.md, M1–M5).
+// The second book (renderedRows, in selectionFixture.mjs, says what it holds).
 
-const RENDERED_BOOK = 'shamela-434343';
-const renderedId = (index) => `${RENDERED_BOOK}:p1:${index}`;
-const RADI = '﵁'; // ﵁ رضي الله عنه
-const RAHIMA = '﵀'; // ﵀ رحمه الله
-const SALLA = 'ﷺ'; // ﷺ صلى الله عليه وسلم
-const JALLA = 'ﷻ'; // ﷻ جل جلاله
-const RENDERED_TEXTS = [
-  'تنبيه: قال الشيخ في درسه إن قوله تعالى ﴿وقل رب زدني علما﴾ [طه: ١١٤] أصل في طلب المزيد، وذكر خالد بن سعيد قول بعضهم ((من صبر على الدرس فهم)) ثم مضى.',
-  'حدثنا يوسف بن حماد قال: كان شيخنا يقول للطلاب: «اجلسوا للعلم بسكينة،',
-  'واسألوا عما لا تعلمون» ثم يبدأ الدرس بعد ذلك.',
-  'باب في آداب المجلس وفي العمل بالعلم، وفيه مسائل يذكرها المعلم لطلابه أول كل درس.',
-  'سنة ١٤٤٥ هـ (2024 م) قرأنا الجـــزء 3 من كتاب Notes على الشيـخ، وعدد صفحاته ٢٥ صفحة.',
-  `وذكر الشيخ أبا هريرة${RADI} في درسه، وكان يصلي على النبي ${SALLA} في أوله، وذكر مالكا${RAHIMA} ثم قال: الله ${JALLA} أعلم.`,
-  'قال  المعلم   لطلابه:  اقرؤوا   الدرس  قبل   المجلس.',
-  `قَالَ شَيْخٌ${RAHIMA}: طَالِبٌ صَادِقٌ يَجِدُ عِلْمًا نَافِعًا، وَذَكَرَ أَنَسًا${RADI} فِي دَرْسِهِ.`,
-  'كَتَبَ طَالِبٌ دَرْسًا جَدِيدًا فِي دَفْتَرٍ صَغِيرٍ.',
-  'وفي آخر المجلس قدم المضيف سفرجلا للحاضرين ثم انصرفوا.',
-  ...Array.from({ length: 14 }, (_, i) => `فقرة ${i + 10} من الكتاب الثاني، كتبت للتحقق من النص المعروض وليست من كتاب حقيقي.`),
-];
-/** Where `phrase` starts in a paragraph of the rendered-text book (the first occurrence). */
-function at(index, phrase) {
-  const offset = RENDERED_TEXTS[index].indexOf(phrase);
-  if (offset === -1) throw new Error(`"${phrase}" is not in paragraph ${index}`);
-  return offset;
-}
-/** Where `phrase` ends in a paragraph of the rendered-text book. */
-const after = (index, phrase) => at(index, phrase) + phrase.length;
-const SEARCH_WORD = 'سفرجل';
-const SEARCH_BLOCK = 9;
-/** A word whose root is the dictionary's one entry, for the double-tap control. */
-const WORD = 'العمل';
-const WORD_BLOCK = 3;
-const RENDERED_DICTIONARY = 'shamela-535353';
 /** The paragraph Reading mode's quick translation opens under: plain text under a block mark. */
 const QUICK_BLOCK = 3;
 /** A plain paragraph (one text node, no layer) for FOUND_ISSUES 191's element ends. */
 const ELEMENT_BLOCK = 12;
-
-function renderedRows() {
-  const range = (index, phrase) => ({ startBlockId: renderedId(index), startOffset: at(index, phrase), endBlockId: renderedId(index), endOffset: after(index, phrase) });
-  const entity = (id, type, reference, anchors) => ({
-    id, bookId: RENDERED_BOOK, ...anchors, type, reference, label: reference, matchQuality: 'exact', detectedAt: 1,
-  });
-  const mark = (id, kind, scope, anchors) => ({
-    id, bookId: RENDERED_BOOK, ...anchors, kind, scope, note: null, createdAt: 1, collapsed: false,
-  });
-  const spans = [
-    { start: at(0, 'تنبيه:'), end: after(0, 'تنبيه:'), kind: 'emphasis' },
-    { start: at(0, 'وقل رب زدني علما'), end: after(0, 'وقل رب زدني علما'), kind: 'quran' },
-    { start: at(0, '[طه: ١١٤]'), end: after(0, '[طه: ١١٤]'), kind: 'quran_ref', reference: '20:114' },
-    { start: at(0, '((من صبر'), end: after(0, 'فهم))'), kind: 'quote' },
-  ];
-  const blank = (index) => ({
-    id: renderedId(index), bookId: RENDERED_BOOK, pageId: `${RENDERED_BOOK}:p1`, order: index, type: 'body',
-    text: RENDERED_TEXTS[index], normalized: RENDERED_TEXTS[index], contentHash: `r${index}`, hadithNumber: null,
-    tocNodeId: null, spans: index === 0 ? spans : [], anchor: null,
-  });
-  // The dictionary: one page, one root entry (ع م ل), as check R seeds it. Synthetic.
-  const entryText = '(ع م ل) : مدخل تجريبي للتحقق من المعجم، وليس من كتاب حقيقي.';
-  return {
-    books: [
-      {
-        id: RENDERED_BOOK, shamelaId: 434343, title: 'كتاب النص المعروض', author: '', publisher: '', edition: '',
-        volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 2, importStatus: 'complete',
-        totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null, nameIndexSize: 0,
-      },
-      {
-        id: RENDERED_DICTIONARY, shamelaId: 535353, title: 'معجم تجريبي', author: '', publisher: '', edition: '',
-        volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 3, importStatus: 'complete',
-        totalPages: 1, fetchedPages: 1, volumeStarts: [1], hadithCollection: null, role: 'dictionary',
-      },
-    ],
-    pages: [
-      { id: `${RENDERED_BOOK}:p1`, bookId: RENDERED_BOOK, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 },
-      { id: `${RENDERED_DICTIONARY}:p1`, bookId: RENDERED_DICTIONARY, pageIndex: 1, volume: 1, printPage: 1, rawHtml: '', fetchedAt: 1 },
-    ],
-    blocks: [
-      ...RENDERED_TEXTS.map((_, index) => blank(index)),
-      {
-        id: `${RENDERED_DICTIONARY}:p1:0`, bookId: RENDERED_DICTIONARY, pageId: `${RENDERED_DICTIONARY}:p1`, order: 0, type: 'body',
-        text: entryText, normalized: entryText, contentHash: 'd0', hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
-      },
-    ],
-    dictionaryEntries: [{ id: 'dict-r', bookId: RENDERED_DICTIONARY, root: 'عمل', rootDisplay: 'ع م ل', pageIndex: 1, volume: 1, printPage: 1 }],
-    entities: [
-      entity('r-verse', 'quran', '20:114', range(0, 'وقل رب زدني علما')),
-      entity('r-name', 'person', 'خالد بن سعيد', range(0, 'خالد بن سعيد')),
-      entity('r-hadith', 'hadith', 'synthetic:1', {
-        startBlockId: renderedId(1), startOffset: at(1, '«'), endBlockId: renderedId(2), endOffset: after(2, '»'),
-      }),
-      entity('r-narrator', 'narrator', 'يوسف بن حماد', range(1, 'يوسف بن حماد')),
-      entity('r-glued', 'person', 'أبا هريرة', range(5, `أبا هريرة${RADI}`)),
-    ],
-    marks: [
-      // Starts inside the verse and ends inside the name.
-      mark('r-read-across', 'read', 'span', {
-        startBlockId: renderedId(0), startOffset: at(0, 'زدني'), endBlockId: renderedId(0), endOffset: after(0, 'خالد بن'),
-      }),
-      mark('r-skip-block', 'skip', 'block', {
-        startBlockId: renderedId(3), startOffset: 0, endBlockId: renderedId(3), endOffset: RENDERED_TEXTS[3].length,
-      }),
-      // Ends exactly where ﷺ starts, so the sign opens the next segment.
-      mark('r-read-before-sign', 'read', 'span', {
-        startBlockId: renderedId(5), startOffset: at(5, 'يصلي'), endBlockId: renderedId(5), endOffset: at(5, SALLA),
-      }),
-    ],
-  };
-}
 
 /** Write synthetic rows ({ store: [row, …] }) straight into the app's database. */
 async function putRows(page, rows) {
@@ -848,13 +672,21 @@ async function selectionReport(page, base, touch) {
     void dialog.dismiss();
   };
   page.on('dialog', onDialog);
-  await page.evaluate(() => navigator.clipboard.writeText(''));
+  // WebKit refuses the page's own clipboard calls without a user gesture
+  // (NotAllowedError). In its report-only run the refusal is printed and the
+  // report reads as empty, so the checks below say what is missing; Chromium
+  // has the permissions and still fails outright if the clipboard does.
+  const clipboard = (call) => (BROWSER === 'chromium' ? call() : call().catch((error) => {
+    console.log(`  (${BROWSER}'s clipboard refused: ${error.message.split('\n')[0]})`);
+    return '';
+  }));
+  await clipboard(() => page.evaluate(() => navigator.clipboard.writeText('')));
   await page.getByRole('button', { name: 'Copy selection report', exact: true }).click();
   await page.getByText('Copied to the clipboard.').waitFor({ timeout: 3000 }).catch(() => {});
   page.off('dialog', onDialog);
   // The system clipboard's line endings are the platform's: Windows hands the
   // text back with CRLF.
-  const report = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
+  const report = (await clipboard(() => page.evaluate(() => navigator.clipboard.readText()))).replace(/\r\n/g, '\n');
   if (prompted) console.log(`  (the clipboard was refused; the prompt said: ${prompted})`);
   console.log(`  (report: ${report.split('\n').length} lines)`);
 
@@ -875,6 +707,20 @@ async function selectionReport(page, base, touch) {
     true);
   check('  and the anchor Translate resolved, as its length and its first and last 12 characters',
     report.split('\n').some((line) => line.endsWith(action)), true);
+  // P4c: the controller's transitions. Translate runs in `acting`, which
+  // ignores the selectionchange of its own clearing: no peek is recorded
+  // between the action and the return to idle.
+  const lines = report.split('\n');
+  const at = lines.findIndex((line) => line.endsWith(action));
+  const idle = lines.findIndex((line, index) => index > at && line.includes('  state  from="acting" to="idle"'));
+  check('  and the states: settled before the action, acting for it, then idle on its own clearing',
+    {
+      settled: lines.slice(0, Math.max(at, 0)).some((line) => line.includes('  state  from="selecting" to="settled" cause="peek"')),
+      acting: lines[at + 1]?.includes('  state  from="settled" to="acting" cause="translate"') ?? false,
+      idle: idle > at ? lines[idle].includes('cause="acted"') : false,
+      peeksWhileActing: idle > at ? lines.slice(at, idle).filter((line) => line.includes('  selectionchange  ')).length : null,
+    },
+    { settled: true, acting: true, idle: true, peeksWhileActing: 0 });
   const keys = await page.evaluate(() =>
     Object.keys(localStorage).filter((key) => /key/i.test(key)).map((key) => localStorage.getItem(key)));
   check('  no API key in it (the fake test-key-never-sent included)',
@@ -887,11 +733,77 @@ async function selectionReport(page, base, touch) {
   check('  Clear empties it', await count.textContent(), '0 records kept (the last 500).');
 }
 
+/**
+ * P4c's tap rule (docs/plans/selection.md): a tap is decided by its gesture
+ * from pointerdown, not by the selection when its click arrives. With text
+ * selected, a tap on a marked entity only clears the selection; a press held
+ * past the long-press time is not a tap either. A tap on the same entity with
+ * nothing selected opens it, which is what makes the two refusals mean
+ * something. The hold is a mouse press in every profile: Playwright has no
+ * touch hold.
+ */
+async function tapRule(page, touch) {
+  console.log('  -- the tap rule (P4c) --');
+  const sheets = page.locator('[role="dialog"]');
+  const rail = page.getByRole('toolbar', { name: 'Actions for the selected text' });
+  const entity = page.locator(`[data-block-id="${blockId(MARKED_BLOCK)}"] [data-entity-id="entity-marked"]`);
+  const tapEntity = () => (touch ? entity.tap() : entity.click());
+  const closeSheets = async () => {
+    await page.keyboard.press('Escape');
+    await sheets.first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+  };
+
+  // A fresh page: in portrait the cards sheet the translations above opened
+  // covers the text, and a tap must reach the name, not the sheet.
+  await page.reload();
+  await entity.waitFor();
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await entity.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  await tapEntity();
+  check('the tap rule: a tap on a marked name with nothing selected opens its sheet',
+    await sheets.first().waitFor({ timeout: 3000 }).then(() => true, () => false), true);
+  await closeSheets();
+
+  await select(page, blockId(7), 3, blockId(7), 20);
+  await page.waitForTimeout(300); // settled: the rail is up
+  const railUp = await rail.count();
+  await tapEntity();
+  await page.waitForTimeout(600); // past the debounce
+  check('  with text selected, a tap on it clears the selection and opens nothing',
+    {
+      railUp,
+      selected: await page.evaluate(() => !(window.getSelection()?.isCollapsed ?? true)),
+      sheets: await sheets.count(),
+      rail: await rail.count(),
+    },
+    { railUp: 1, selected: false, sheets: 0, rail: 0 });
+  await closeSheets();
+
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await page.waitForTimeout(300);
+  const box = await entity.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  check('  a press held 700 ms on it and released is not a tap: nothing opens', await sheets.count(), 0);
+  await closeSheets();
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+}
+
 async function runProfile(browser, base, name, contextOptions, screenshot) {
   console.log(`\n=== ${name} ===`);
   const context = await browser.newContext(contextOptions);
   // For "Copy selection report", read back through the real clipboard.
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  // Chromium's permission names. WebKit does not know them, and refuses them
+  // not at grantPermissions but at the next newPage (tried: "Unknown
+  // permission: clipboard-write"), so they are not asked for there; its "Copy
+  // selection report" checks then report what its clipboard did instead.
+  if (BROWSER === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  }
   const page = await context.newPage();
   page.on('pageerror', (error) => console.log(`  pageerror: ${error.message}`));
   // No translation leaves the machine: the provider's network is cut, so the
@@ -1039,6 +951,7 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   check('  nor for six words that are not a name', await offersBiography('وإنما لكل امرئ ما نوى، فمن'), false);
   await page.evaluate(() => window.getSelection().removeAllRanges());
 
+  await tapRule(page, contextOptions.hasTouch === true);
   await renderedText(page, base, contextOptions.hasTouch === true);
   await selectionReport(page, base, contextOptions.hasTouch === true);
 
@@ -1050,7 +963,8 @@ const own = process.env.VERIFY_URL
   : await preview({ preview: { port: 4174, strictPort: false }, logLevel: 'warn' });
 const base = process.env.VERIFY_URL ?? own.resolvedUrls.local[0];
 
-const browser = await chromium.launch();
+if (REPORT_ONLY) console.log(`${BROWSER}: report only, never gating`);
+const browser = await ENGINES[BROWSER].launch();
 try {
   await runProfile(browser, base, 'Desktop', { viewport: { width: 1280, height: 800 } });
   await runProfile(browser, base, 'Touch tablet, landscape 960×600', {
@@ -1070,5 +984,9 @@ try {
   await own?.close();
 }
 
+if (REPORT_ONLY) {
+  console.log(`\nREPORT (${BROWSER}, report only, not gating) — ${checks - failures}/${checks} checks passed\n`);
+  process.exit(0);
+}
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);
 process.exit(failures === 0 ? 0 : 1);

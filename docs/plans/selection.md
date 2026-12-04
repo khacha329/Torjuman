@@ -761,7 +761,7 @@ park it, though the turath sources make that less advisable than before.
 | New file | Directory | Imports | Edge new? |
 | --- | --- | --- | --- |
 | `services/selectionLog.ts` | services | types | no (services → types exists) |
-| `app/devHooks.ts` (dev only) | app | services, platform/storage, types | no |
+| `app/devHooks.ts` (dev only) | app | services, platform/storage, lib, types | **yes, app → lib** (found building P3: `READING_MODE_PREFIX` from `lib/localKeys.ts`, rather than a second copy of the key's name; the rules allow it) |
 | `ui/reader/useSelectionController.ts` | ui/reader | ui/reader, app, services, lib, types | no |
 | `ui/settings/SelectionLogSection.tsx` | ui/settings | services, ui/kit, app | no |
 | `lib/textUnits.ts`, `lib/anchor.ts` | lib | types | no |
@@ -769,7 +769,7 @@ park it, though the turath sources make that less advisable than before.
 
 No new top-level `src/` directory, so trap 1's list in `deploy.yml:54-70`
 is unchanged. `npm run layers -- --check` and `npm run docs:map -- --check`
-are expected unchanged at every step. Each step still runs both.
+are expected unchanged at every step but P3, whose one new edge (app → lib) moves the map's edge count from 144 to 145. Each step still runs both.
 
 ## Steps
 
@@ -780,7 +780,7 @@ follow the table.
 | --- | --- | --- | --- | --- |
 | **P1** display-text guard [6] | `scripts/verify-selection.mjs`, `selection.ts` (comment), `FOUND_ISSUES.md` (the next free numbers at filing: 187–190 today) | S asserts `textContent` = `Block.text` under every layer, honorific ligatures and a space run included, and adds M3's offset cases. FOUND_ISSUES 187 (selection text: clusters and space runs), 188 (`contentHash` unread), 189 (two word rules), 190 (drawn honorific words not selectable or hit). Then, in its own commit if Q1 says so: `readSelection` takes single-block text from `Block.text` | T B L S R | low |
 | **P2** selection log [2] | `services/selectionLog.ts`, `ReaderScreen.tsx`, `BlockList.tsx`, `ui/settings/SelectionLogSection.tsx`, `SettingsScreen.tsx`, `ExperimentalSection.tsx` (list line), `markup.sha256` | the ring buffer and its hooks; "Copy selection report" | T B L S R U | U re-baseline (a new settings section) |
-| **P3** device harness and baseline [1] | `vite.config.ts` (plugin), `main.tsx` (DEV import), `app/devHooks.ts`, `scripts/selectionFixture.mjs` + `.d.mts` (shared with S), `scripts/verify-device.mjs`, `scripts/check-dev-only.mjs`, `package.json` (`build`, the five client `verify:*` builds, `verify:device`), S and R (`VERIFY_BROWSER`) | the adb harness (W); the dev-only sink and seed; the dist check; WebKit switch; **a baseline W run of today's behaviour, H1–H10** | T B (incl. dist check) L S R; W on the owner's PC; S/WebKit report | the dev code reaching a build (caught by the check) |
+| **P3** device harness and baseline [1] | `vite.config.ts` (plugin), `main.tsx` (DEV import), `app/devHooks.ts`, `ReaderScreen.tsx` (the peek record's anchor), `scripts/selectionFixture.mjs` + `.d.mts` (shared with S), `scripts/verify-device.mjs`, `scripts/check-dev-only.mjs`, `package.json` (`build`, the five client `verify:*` builds, `verify:device`), S and R (`VERIFY_BROWSER`) | the adb harness (W); the dev-only sink and seed; the dist check; WebKit switch; **a baseline W run of today's behaviour, H1–H10** | T B (incl. dist check) L S R; W on the owner's PC; S/WebKit report | the dev code reaching a build (caught by the check) |
 | **P4** controller [3] | 4a `useSelectionController.ts`, `ReaderScreen.tsx`; 4b `ReaderSheets.tsx`, `SelectionRail.tsx`, `types/reader.ts`; 4c the hook, `BlockList.tsx`, `readingTap.ts` use | 4a, 4b structure only; 4c states and the tap rule | 4a/4b: T B L S R U P unchanged; 4c: T B L S R (+ new cases) W | 4c changes when a tap counts |
 | **P5** Reading mode long-press [7] | `index.css`, `BlockList.tsx`, `ReaderScreen.tsx`, `QuickTranslationView.tsx`, `BlockRow.tsx`, R, U, README, DECISIONS, STATUS, ARCHITECTURE flow 2 | selection on in Reading mode; tap = whole paragraph even on entities; entity details inside the quick translation; rail (and its marks) in Reading mode | T B L S R U P W M | reverses D6; entity taps change |
 | **P6** positions and restore [4] | the hook, `BlockList.tsx` (freeze), `selection.ts`, README | positions kept; endpoint blocks' layers frozen; restore on loss | T B L S R W | restore fighting the user; no handles after restore (H3) |
@@ -930,7 +930,10 @@ follow the table.
   - `GET` returns the records as JSON lines;
   - `DELETE` clears;
   - `GET /__hashiya/fixture/<name>` serves rows built by
-    `scripts/selectionFixture.mjs`, typed by its `.d.mts`.
+    `scripts/selectionFixture.mjs`, typed by its `.d.mts`;
+  - `/__hashiya/go` (added during the tablet run) holds one seed route for
+    the harness tab to follow, taken once: DuckDuckGo opens every intent in
+    a new tab, and a full run opened about fifty.
 - **`main.tsx`**: `if (import.meta.env.DEV) void import('./app/devHooks')`.
 - **`app/devHooks.ts`**:
   - subscribes to `selectionLog` and POSTs each record with `fetch`
@@ -1007,6 +1010,68 @@ follow the table.
 - It cannot press the S Pen button.
 - Its double-tap timing may be unrealistic.
 
+**Baseline, the owner's tablet, 2026-12-03.** Samsung SM-X130, Android 16,
+DuckDuckGo 5.300.0, `long_press_timeout` 500 ms, devicePixelRatio 1.5. In
+DuckDuckGo the page is **893×391 CSS px in landscape** (455 with the address
+bar hidden) and 533×751 in portrait, not the 960×600 and 600×960 the
+project's docs assume for the tablet. The last full run: 13 PASS, 3 FAIL,
+8 BASELINE.
+
+- PASS in both orientations: W1, W2, W4, W5, W6, W12; W3 in portrait.
+- FAIL: W3 in landscape (H5: the held handle scrolled the page 1 px, and
+  in landscape's 391 px the next paragraph was not on screen for the end to
+  reach; the run before, 7 px was enough and it passed). W8 in both, the
+  double-tap: two injected taps 166–207 ms apart in that run (164–217 ms
+  over the later runs) open no dictionary. Whether
+  a finger's double-tap does is the owner's check.
+- BASELINE (later steps): W7, W9, W10, W11.
+- **Intermittent in landscape: W3 and W4.** Over the later runs each passed
+  about half the time. W3 depends on how far a held handle happens to scroll
+  (H5); W4 on how far DuckDuckGo carries the flings back up a 391 px page,
+  which sometimes leaves `w4-start` out of reach of the slow drags. Their
+  assertions are unchanged; a landscape FAIL of either is read with the run's
+  detail line, and a later step that needs them (P6) makes them dependable
+  or replaces the fling with a jump.
+
+What it answers:
+
+- **H1** A long-press that selects is followed by no click: in Study on
+  plain and on marked text (0 of 3), and in Reading mode.
+- **H2** A tap while text is selected collapses the selection before the
+  click arrives ("range" at pointerdown, "caret" at click).
+- **H3** A selection set with `setBaseAndExtent` gets no draggable native
+  handle (no grab point moved its end): P6's restore cannot rely on handles
+  appearing.
+- **H4** A selection survives rotating and rotating back.
+- **H5** A handle held at the bottom edge barely scrolls the page (1–7 px in
+  landscape over the runs, none in portrait). A selection past the screen is made by
+  dragging, scrolling and dragging again.
+- **H6** Not measurable on cue on the device (as planned).
+- **H7** An injected stylus swipe arrives as `pen` and selects nothing; the
+  side button is the owner's check.
+- **H8** `selectionchange` arrives during a handle drag: 20 in a portrait
+  drag, 2 in landscape's shorter one.
+- **H9** The system action bar (Translate, Copy, Select all, Share, Web
+  search, Manage apps; "⋮" in portrait) floats just above the selection, over
+  the reader's header when the selection is near the top. No item in it is
+  DuckDuckGo's own, in the screenshots.
+- **H10** Across ﵁ the browser's text equals `Block.text`'s
+  (`p1:5@15–29`). A long-press on the drawn words of ﷺ selects nothing
+  (190). Across a space run the browser gives 27 characters where
+  `Block.text` has 32: the runs collapse (187's reach, which P1 already
+  reads from `Block.text`).
+
+What the tablet runs changed in the harness: the page's place is read from
+the WebView's bounds (`uiautomator dump`) and every gesture is fenced inside
+them, after guessed taps landed on Samsung's taskbar and opened two apps;
+calibration follows DuckDuckGo's address bar both ways; a harness tab is sent
+on through `/__hashiya/go` instead of a new tab per case, and goes to
+`about:blank` when hidden, so no old tab saves a reading position over the
+seed's; scrolling waits for flings to settle and stops short of
+pull-to-refresh; a selection is stretched by drag, scroll, drag; and a
+long-press that lands more than 20 px off and selects nothing recalibrates
+from where it landed and is tried once more.
+
 ### P4 — the controller (owner's 3). Branch `claude/selection-controller`
 
 **4a. Extraction, structure only.**
@@ -1026,6 +1091,16 @@ follow the table.
 - `SelectionRail` takes `actions` and `run`. It renders the same buttons in
   the same order with the same labels and DOM.
 - Checks: T B L S R; **U unchanged**, which is the proof; P unchanged; X.
+- *As built (2026-12-04).* `SelectionActionId` and `SelectionAction` (the
+  id, its group and its state: ready, busy, unavailable) are in
+  `types/reader.ts`. Grow joins the type in P7, with the action. `actionsFor`
+  is in `ui/reader/selectionActions.ts`, with the rail's comments on each
+  condition. `run` is built in `ReaderSheets`, from a table of what each id
+  does: it is `withSelection(id, …)`, so the controller's `withSelection`
+  stays the one place an action resolves and runs. That is where 4c's
+  `acting` goes. The hook does not take the handlers, because they need
+  `runTranslate`, which `ReaderScreen` defines after the hook's call.
+  Calling the hook later would move its effects past others.
 
 **4c. States and the tap rule (behaviour).**
 
@@ -1044,6 +1119,37 @@ follow the table.
   - a held press then release is not a tap;
   - `acting` ignores a `selectionchange` from `removeAllRanges`.
 - W6 on the owner's PC.
+- *As built (2026-12-04).*
+  - **Where it lives.** The states, the pointer memory and `tapAllowed` are
+    in `useSelectionController`.
+  - **What the listeners hear.** A pointerdown counts only on the text
+    (`[data-block-id]`). A down on the rail must not move a settled selection
+    back to `selecting`, which would take the rail away under the finger.
+    The ups and cancels are heard on the window.
+  - **The rail.** It reads `selection.active` as before. The hook returns the
+    peek as inactive unless the state is `settled`.
+  - **The thresholds.** A tap must be under 500 ms (the tablet's
+    `long_press_timeout`) and move under 8 px. A pointer with no up for
+    10 s is forgotten, and while one is down on a selection the peek looks
+    again every second. A lost pointerup therefore holds the rail back for
+    about 10 s at most, not for good.
+    `acting` gives its clearing 500 ms to arrive.
+  - **A click with no gesture of its own.** If no pointerup came in the
+    1 s before it (a keyboard or scripted click), only the old rule decides:
+    the selection as it stands.
+  - **The clearing is the browser's.** By H2 the tap has already collapsed
+    the selection; `tapAllowed` only keeps its click from doing anything
+    more.
+  - **The pins.** They stay in BlockList's effect, unchanged. Moving them
+    into the hook would change nothing that can be seen; P6, which ties
+    positions to the selection's life, is where their start and stop
+    belong.
+  - **W6.** It gains the case where the rule changes the outcome, on the
+    tablet: a long-press on a plain word, then a tap on a marked name
+    (nothing must open). A control follows, the same tap with nothing
+    selected, which must open the name's sheet so that a miss cannot pass.
+  - **S.** It gains the tap rule in each profile, and the states around
+    Translate in the selection report (183 checks).
 
 **Docs:**
 
@@ -1503,6 +1609,11 @@ Given on 2026-12-03: **Q1–Q20 as recommended.** Stated in particular:
 - **Q17.** This order, P8 included.
 - **Q18.** Yes: W must pass on the owner's PC before P4c, P5, P6 and P7
   merge.
+  For P4c (2026-12-04) the owner ruled that W passes when it is no worse
+  than P3's baseline: the run had P3's counts (13 pass, 3 fail, 8 baseline),
+  with W8's injected double-tap failing in both orientations and W4 in
+  landscape, and W6's new case passing. Merged on that word, before the
+  owner's M-PC, W8-by-finger and H7 checks.
 - **Q20.** Leave the drawing for now; decide after W12.
 
 The rest (Q1–Q5, Q7, Q9, Q11, Q15, Q16, Q19) as recommended in Questions.

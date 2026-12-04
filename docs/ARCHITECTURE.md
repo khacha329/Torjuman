@@ -73,7 +73,7 @@ replaces every verse and ḥadīth with its verified text before the card is kep
 
 ```mermaid
 flowchart TD
-  sel["Selection: readSelection, pinned endpoints<br/>ui/reader/selection.ts, selectionPins.ts"]
+  sel["Selection, settled; the action runs in acting: useSelectionController<br/>readSelection, pinned endpoints: ui/reader/selection.ts, selectionPins.ts"]
   key["cacheKeyFor (selection, profile, glossary hash, provider, model)<br/>translation/prompt.ts"]
   hit{"storage.getCardByCacheKey<br/>ui/reader/useTranslator.ts"}
   load["loadingCard, translationRequestFor<br/>ui/reader/translationSteps.ts"]
@@ -262,7 +262,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 144 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 145 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -276,7 +276,7 @@ flowchart TB
   L1 --> L0
   L2 --> L0
   L2 --> L1
-  L3 -.-> L0
+  L3 --> L0
   L3 --> L1
   L3 --> L2
   L4 --> L0
@@ -441,7 +441,7 @@ flowchart TB
 | Directory | Layer | Imports (_t_: types only) |
 | --- | --- | --- |
 | `(root)` | 4 | app, services, ui, ui/reader, ui/settings, ui/share |
-| `app` | 3 | catalog, ingest, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
+| `app` | 3 | catalog, ingest, lib, platform/device, platform/http, platform/storage, qul, retrieval, services, translation, translation/providers, types _t_ |
 | `biography` | 2 | platform/storage _t_, retrieval, services, types _t_ |
 | `catalog` | 2 | ingest, platform/http _t_, platform/storage _t_, services, types _t_ |
 | `components` | 1 | nothing |

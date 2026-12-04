@@ -135,6 +135,13 @@ interface BlockListProps {
    * listener is attached for it at all.
    */
   logSelection: boolean;
+  /**
+   * Whether a click on the text is a tap that should open what is under it
+   * (useSelectionController's `tapAllowed`): decided by the gesture from its
+   * pointerdown, since a tap that clears a selection has collapsed it by the
+   * time its click arrives (docs/plans/selection.md, P4c).
+   */
+  tapAllowed: (event: MouseEvent) => boolean;
 }
 
 function pageIndexOf(block: Block): number {
@@ -168,6 +175,7 @@ export function BlockList({
   topInset,
   bottomInset,
   logSelection,
+  tapAllowed,
 }: BlockListProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -217,17 +225,20 @@ export function BlockList({
    * two interactions have to coexist: a tap opens the entity, a long-press and
    * drag selects text freely — including across and inside entities. Making the
    * entity a button would capture the pointer and break the drag. Instead the
-   * click is only treated as a tap when it left no selection behind, so any
-   * drag falls through to the normal selection path untouched.
+   * click is only treated as a tap when `tapAllowed` says so: it left no
+   * selection behind, and its gesture began with none, was short, did not
+   * move and made none (useSelectionController.ts). So any drag falls through
+   * to the normal selection path untouched, and a tap that only clears a
+   * selection opens nothing.
    *
    * In Reading mode a tap that hit no entity goes to `onParagraphTap`, which
    * shows or hides the paragraph's quick translation. Nothing can be selected
-   * there (index.css, `.reader-reading-mode`), so the selection test above passes.
+   * there (index.css, `.reader-reading-mode`), so only the gesture's length and
+   * movement can refuse it.
    */
   const handleBlockPointer = useCallback(
     (event: React.MouseEvent<HTMLParagraphElement>) => {
-      const selection = window.getSelection();
-      if (selection && !selection.isCollapsed) return;
+      if (!tapAllowed(event.nativeEvent)) return;
 
       const target = (event.target as HTMLElement).closest?.('[data-entity-id]');
       if (!(target instanceof HTMLElement)) {
@@ -251,7 +262,7 @@ export function BlockList({
       // as the reader scrolls, which needs the live element to measure.
       if (range) onEntityTap(range.entity, target);
     },
-    [blocks, indexById, entitiesByBlock, onEntityTap, onParagraphTap],
+    [blocks, indexById, entitiesByBlock, onEntityTap, onParagraphTap, tapAllowed],
   );
 
   // Pins are recorded the instant a selection starts — see selectionPins.ts.

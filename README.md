@@ -579,6 +579,33 @@ it catches detection failures and text corrupted by the Shamela parse at import
 time rather than mid-lesson. On the first 50 pages it holds exactly one entry, a
 two-word fragment below the four-word threshold.
 
+### Ḥadīth quoted mid-text: built, not wired yet
+
+A ḥadīth is an entity today only when it is a whole `hadith_matn` block,
+numbered or not; one the commentary quotes inside its own prose is found by
+nothing. `quran/inlineHadith.ts` is the detector for those (step 3a of
+`docs/plans/tester-bundle.md`, which is step 6 of
+`docs/plans/hadith-text-matching.md`). Unlike verses, a ḥadīth is not found by
+content alone: the collections' narrative and chain formulae recur in any
+commentary. So a match counts only after a cue — «قال رسول الله», «عن النبي …
+أنه قال», «قوله ﷺ», «في الحديث» and the rest of the plan's list — and only when
+the matched words start within twelve words of it. «قوله تعالى» and «قوله ﷿» are
+verse cues and open nothing: the cues are read on their own fold, the sign
+written out and only the persons' honorifics deleted, because the matcher's fold
+deletes «عز وجل» with every phrase of the honorific table (FOUND_ISSUES 186). A
+`hadith_matn` block is never scanned, so Riyāḍ's numbered matn keep their
+entities exactly. A confident match is an `exact` entity with the dataset's
+reference; an ambiguous or unconfident one is `partial` and unnamed; a cue
+followed by a quotation nothing matched is `unresolved` (not marked).
+
+**Nothing calls it yet.** Step 3c wires it into detection, and step 3d makes the
+sheet ask neither sunnah.com nor dorar for such a mark, so a fragment's Arabic is
+never cached as a whole ḥadīth's; the marks do not ship without it. Before
+either, the owner runs `npm run measure:inline-hadith` on the PC (the tester
+books' turath files and the collections, all gitignored; its report and labels
+template go to `local-data/results/`) and labels its list, and the constants and
+cue list are tuned on those labels (step 3b). Check H holds the synthetic cases.
+
 ## Offline operation
 
 A new user with no API key can install the app, download a book once, and
@@ -1461,6 +1488,42 @@ The signal is `selectionchange` on `document`, debounced at 150 ms. It is not
 above the WebView, so dragging them delivers no pointer event to the page at
 all — a `pointerup` handler fires only on some later, unrelated tap.
 
+### When a selection counts, and when a tap does
+
+`ui/reader/useSelectionController.ts` owns the selection's state, in four
+steps (docs/plans/selection.md, step P4c):
+
+- **idle**: nothing selected.
+- **selecting**: a selection exists and is changing. Either a pointer is down
+  on the text, or the last `selectionchange` came less than 150 ms ago. The
+  handles send no pointer events, so for a handle drag the time is the only
+  signal.
+- **settled**: still for 150 ms, with no pointer down on the text. The rail
+  shows only here, so it is out of the way while a selection is being made
+  or a handle dragged.
+- **acting**: an action is running. The `selectionchange` its own clearing
+  sends is ignored, then the state is idle again.
+
+**A tap is decided at pointerdown, not at click.** On Android a tap on the page
+collapses the selection *before* its click arrives. P3 measured it in
+DuckDuckGo on the tablet: "range" at pointerdown, "caret" at click (H2). So a
+tap meant only to clear a selection looked, by the time of its click, like a
+tap on bare text, and opened the name or verse under it.
+
+The controller remembers each gesture on the text from its pointerdown, using
+capture-phase passive listeners. `tapAllowed`, which BlockList asks before an
+entity tap or a Reading-mode paragraph tap, says no when the gesture:
+- began with a selection;
+- was held 500 ms or longer (Android's long-press time on the tablet);
+- moved 8 px or more;
+- was cancelled; or
+- made a selection.
+
+The clearing itself is still the browser's. Each transition goes to the
+selection log as a `state` record, and so does each tap the gesture refused,
+with its reason. A tap refused because a selection still stood at its click
+is not recorded.
+
 ### The page scrolls, not a box inside it
 
 A selection several screens long has to be dragged with the native handles,
@@ -1522,9 +1585,73 @@ books the checks build, never on a real book.
   `selectionchange`; its pointer, click and viewport listeners are not
   attached at all.
 
-The selection controller's states (step P4 of `docs/plans/selection.md`)
-and restored or lost selections (P6) will be recorded too; the record kinds
-for them are already named.
+The selection controller's states are recorded as `state` records: every
+transition with its cause, and every tap refused with its reason (step P4c
+of `docs/plans/selection.md`). Restored or lost selections (P6) will be
+recorded too; their record kinds are already named.
+
+### Testing on the tablet
+
+Check W (`npm run verify:device`, `scripts/verify-device.mjs`) makes real
+touches in DuckDuckGo on the tablet through adb and asserts on what the app
+recorded. It runs on the owner's PC with the tablet on USB:
+
+1. Once: on the tablet, Developer options → USB debugging on; connect it and
+   accept "Allow USB debugging?". `adb devices` must list it as `device`.
+2. In one terminal, and left running: `npm run dev -- --port 5181 --strictPort`.
+3. In another: `npm run verify:device`. It runs `adb reverse tcp:5181
+   tcp:5181` itself, opens DuckDuckGo on `http://localhost:5181`, and turns
+   the tablet to landscape and then portrait (and back as it was at the
+   end). The first time, dismiss whatever DuckDuckGo shows over the page,
+   and run it again. `--only W1,W12` and `--orientation landscape` narrow a
+   run; `--dry` prints the gestures without touching anything. `--bar
+   bottom` is for a DuckDuckGo with its address bar moved to the bottom.
+
+It touches only DuckDuckGo's page. Each orientation starts by reading the
+WebView's bounds from Android (`uiautomator dump`), and a gesture with any
+point outside them, or above the page's top as calibration follows it, is
+refused and stops that case. The first tablet runs guessed the page's place
+instead, missed Samsung's taskbar, and opened Google Messages and Google
+Photos from it. And it normally opens one tab per run: DuckDuckGo opens every intent
+in a new tab (Chrome's `com.android.browser.application_id` does not stop
+it), so after the first case the harness leaves the next seed route at the
+dev server's `/__hashiya/go`, and the harness tab, polling while in front,
+goes there itself; when it does not within 6 s, an intent opens another
+tab. A harness tab sent to the background goes to
+`about:blank`, so it cannot save its reading position over the next seed's.
+
+It prints PASS, FAIL, NOT-REALISTIC (adb cannot make the gesture as a finger
+does: a double-tap's two taps come too far apart) or BASELINE (a case for a
+later step, recorded and not judged) per case and orientation, then what the
+run says about the plan's questions H1–H10. Screenshots go to
+`.verify/device/`, which is gitignored.
+
+How it sees anything: in a dev build only, `src/app/devHooks.ts` sends every
+selection-log record to the dev server (`/__hashiya/selection-log`, a Vite
+plugin in `vite.config.ts` that answers loopback only), and reports where the
+fixture's words, the selection's ends and the rail are on screen. The
+harness reads that back. `#/dev/seed/device` writes the synthetic books of
+`scripts/selectionFixture.mjs` (the ones check S selects in Chromium) and
+turns **Experimental features on for that origin**, where it stays on until
+switched off; nothing else in a dev session touches settings, and nothing
+touches a key. `localhost:5181` is an origin of its own, so the owner's
+library is never seen. None of it reaches a build: `npm run build` (and with
+it the deploy and `npm run stage`) fails if `dist/` holds the sink's path or
+the dev hook's marker (`scripts/check-dev-only.mjs`).
+
+Checks S and R also run in Playwright's WebKit as an early warning for the
+iPad: `VERIFY_BROWSER=webkit node scripts/verify-selection.mjs` (S) and
+`VERIFY_BROWSER=webkit node scripts/verify-reader-scroll.mjs` (R's
+Reading-mode scenarios), against a build, after `npx playwright install
+webkit` once. They report and never gate. At P3, S passed 149 of 171 there:
+WebKit refuses the page's clipboard calls without a gesture, so the five
+selection-report checks fail in each profile; FOUND_ISSUES 187's tanwīn case
+in each; 190's double-tap on ﷺ on touch; and, in landscape on touch, a
+selection across marked text and Biography for a name. R's Reading-mode
+scenarios passed 19 of 21.
+
+What only a finger shows: the S Pen's side button, a real double-tap, and
+how the long-press and the system bar feel.
 
 ## Reading marks
 
@@ -1802,6 +1929,14 @@ system chip occupies.
 - Labels come from `title` on a pointer and a long-press flyout on a touchscreen,
   where neither hover nor tooltips exist.
 - Meaning and Dictionary appear only for a single-word selection, as before.
+- **It decides nothing itself.** Which actions are offered, and whether each
+  is ready, busy or unavailable, is `actionsFor` in
+  `ui/reader/selectionActions.ts`, a pure function of the selection (one
+  word, short enough to be a name), the shared view, whether a translation is
+  under way, what is imported, and whether a meaning is cached or can be asked
+  for. The rail renders that list and calls `run(id)`. A native menu in a
+  Capacitor build would take the same list (`SelectionAction` in `types`)
+  (docs/plans/selection.md, step P4b).
 
 Positioning needs the selection's vertical centre, so `peekSelection` now returns
 one. That is a *position* read fresh on each debounced `selectionchange`, not a
