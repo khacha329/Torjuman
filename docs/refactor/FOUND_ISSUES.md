@@ -7093,3 +7093,50 @@ asked, and the sheet show the key prompt only then. It changes the note's
 text in check U's reader captures. Left: outside the order, and harmless
 beyond a misleading link.
 
+
+## 193. Shamela's contents expander is now a `<button>`, so a crawled book gets only its top-level contents (2026-12-03, measured; found while rebuilding the catalog for the tester books)
+
+`parseBookPage` (`shamela/parseBook.ts:170-175`) finds a collapsed contents
+branch by its expander, `child.tagName === 'A' && classList.contains('exp_bu')`,
+and the importer then fetches each branch from `/ajax/titlechilds/<book>/<id>`
+(`ingest/importer.ts:105-114`). On 2026-12-03 shamela.ws writes the expander
+as `<button type="button" data-id="20" data-book-id="1110" class="exp_bu">`.
+The recorded fixtures (`fixtures/book-12145.html` and the others) have the old
+`<a href="javascript:;" … class="… exp_bu">`, so check V still passes. With
+the live page no branch is found, so no branch is fetched. Measured on 1110
+(Usd al-Ghāba): the landing page parses to 38 contents entries where the
+catalog records 8,148. The same for 8609 (42 against 249) and 10906 (26
+against 6,162). The branch endpoint itself still answers: `titlechilds/1110/20`
+returned its `<ul>` of entries. Whether 9260's contents are still all inline
+was not checked.
+
+Effect, by reading: every book crawled from Shamela from now on, Add book or
+a catalog batch, gets only its top-level contents. The contents panel and
+contents jumps are thinner, and a biography's name index, which is built from
+its contents entries, finds almost nothing. Books already imported are not
+affected, and neither is the fast import from turath, which builds the
+contents from turath's own file. `npm run catalog` fails its edition
+fingerprint on the four biographies for the same reason. This is why
+`CATALOG_ONLY` exists (`scripts/build-catalog.ts`). A fix accepts the
+expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
+`parseTocBranch`, and needs a recorded landing page in the new markup for V.
+`build-catalog.ts` counts only the landing page's contents, so its fingerprint
+would also have to expand branches as the importer does. Left: outside step
+1a of docs/plans/tester-bundle.md.
+
+## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
+
+CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
+take the tablet as 960×600 in landscape and 600×960 in portrait. The first
+device run (check W, selection P3) measured the owner's tablet, a Samsung
+SM-X130 at devicePixelRatio 1.5, in DuckDuckGo 5.300: the page is 893×391
+CSS px in landscape (455 with the address bar hidden) and 533×751 in
+portrait. Landscape has about two thirds of the height the checks give it,
+and portrait is narrower. Layout, the card panel, popovers and every
+scroll-dependent check run at sizes the tablet does not have; W found its
+own landscape cases (a selection across three paragraphs, a target and a
+handle on screen together) much tighter there than in Chromium. Found by
+the review of 4b61aa5. A fix adds the measured sizes as profiles (or
+replaces the old ones) and re-baselines what they record (S, R, U's
+captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
+change too, is the owner's call. Left: outside P3's scope.

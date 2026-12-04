@@ -93,6 +93,19 @@ import { ReaderCardPanel } from './ReaderCardPanel';
 // rejected (Design §6.3, Q10): its value is new on every render, so every consumer would
 // re-render anyway, and its reads are harder to check than a props list.
 
+/**
+ * A peek's anchor for its selection-log record: where it starts and ends, and
+ * the stored text's length and two ends under names of their own, beside the
+ * browser's text that the peek's own `length`, `first` and `last` describe.
+ * The two differ where FOUND_ISSUES 187 would have (a split harakah, a run of
+ * spaces), which is what the device harness's W2 and W12 look for.
+ */
+function anchorFieldsForLog(anchor: SelectionAnchor | null): selectionLog.SelectionLogFields {
+  if (!anchor) return { start: null, end: null };
+  const { start, end, length, first, last } = selectionLog.describeAnchor(anchor);
+  return { start, end, anchorLength: length, anchorFirst: first, anchorLast: last };
+}
+
 export function ReaderScreen({ bookId }: { bookId: string }) {
   // The profile as it runs: the batch's estimate is for the model that will
   // answer, which for a parked on-device profile is the default cloud one.
@@ -436,7 +449,19 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
    * needs to show, choose its actions and place itself — whether a selection
    * exists, whether it is one word or short enough to be a name, its text, and
    * its vertical centre.
+   *
+   * The one exception is the selection log, and only while it records: each
+   * peek's record carries the anchor `readSelection` resolves at that moment
+   * (block ids and offsets, and the stored text's length and two ends beside
+   * the browser's). The device harness asserts on those offsets, since a
+   * gesture on the tablet ends in a peek rather than an action
+   * (docs/plans/selection.md, P3). The blocks are read through a ref, so the
+   * listener is still added once.
    */
+  const blocksForLog = useRef(blocks);
+  useEffect(() => {
+    blocksForLog.current = blocks;
+  }, [blocks]);
   useEffect(() => {
     let timer: number;
 
@@ -455,6 +480,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
             short: peek.shortSelection,
             centerY: peek.centerY === null ? null : Math.round(peek.centerY),
             ...selectionLog.excerpt(peek.text),
+            ...anchorFieldsForLog(peek.active ? readSelection(blocksForLog.current) : null),
           });
         }
       }, 150);

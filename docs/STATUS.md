@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-03** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): FOUND_ISSUES 186 fixed ([#58](https://github.com/khacha329/Torjuman/pull/58)), the tester bundle plan ([#57](https://github.com/khacha329/Torjuman/pull/57)) · Open found issues: **35** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-04** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): FOUND_ISSUES 186 fixed ([#58](https://github.com/khacha329/Torjuman/pull/58)), the tester books group ([#60](https://github.com/khacha329/Torjuman/pull/60)), selection P3's tablet harness ([#63](https://github.com/khacha329/Torjuman/pull/63)) · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -16,18 +16,20 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | `claude/device-harness` (P3; local, not pushed; plan `docs/plans/selection.md`, approved 2026-12-03) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35. P3, the adb/DuckDuckGo harness: one commit (check S takes its books from `scripts/selectionFixture.mjs`) and uncommitted edits (dev hooks, `check-dev-only`, `vite.config.ts`); then the baseline W run (H1–H10) on the owner's PC and tablet; last touched 3 Dec 16:29 |
-| Tester bundle: tester books group, private starter pack, ḥadīth found mid-text by content, tester guide | Library, Ḥadīth | `claude/tester-catalog` (local, not pushed; plan `docs/plans/tester-bundle.md`, [#57](https://github.com/khacha329/Torjuman/pull/57)) | Step 0 (186) merged in [#58](https://github.com/khacha329/Torjuman/pull/58). Next steps built locally: last commit "Check U: seed the ḥadīth text index at INDEX_VERSION 2" with uncommitted edits (README, STATUS, FOUND_ISSUES); last touched 3 Dec 18:41 |
-| Open found issues | Maintenance | — | 35 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review) |
+| Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | plan `docs/plans/selection.md` (approved 2026-12-03); P3 merged in [#63](https://github.com/khacha329/Torjuman/pull/63) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35; P3 (check W, `npm run verify:device`, the dev server's selection-log sink, S and R in WebKit) on `main`, not yet tagged. Baseline W run on the owner's tablet: 13 pass, 3 fail (W8's double-tap in both orientations; W3 in landscape), 8 baseline; H1–H10 in the plan. Next: the owner checks a finger double-tap (W8) and the S Pen button (H7), then P4 |
+| Tester bundle: tester books in the catalog, a private starter pack, ḥadīth found mid-text, a tester guide | Library, Ḥadīth | plan `docs/plans/tester-bundle.md` (approved 2026-12-03); step 0 in [#58](https://github.com/khacha329/Torjuman/pull/58), 1a in [#60](https://github.com/khacha329/Torjuman/pull/60) (merged); open: 1b [#61](https://github.com/khacha329/Torjuman/pull/61), 2a–2c [#62](https://github.com/khacha329/Torjuman/pull/62), 3a [#64](https://github.com/khacha329/Torjuman/pull/64) | #61 (the catalog batch on the turath road; FOUND_ISSUES 195–197), #62 (starter pack export and receive screen) and #64 (the inline ḥadīth detector, pure and not wired) are open PRs waiting for review and the owner's merge word; then step 3b (wiring) and the guide. Q8 waits on sunnah.com's answer |
+| Open found issues | Maintenance | — | 37 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192, 193, 194 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review, 193 from rebuilding the catalog: Shamela's contents expander is now a button; 194 from selection P3's tablet run: the checks' tablet sizes are not the tablet's viewport) |
 
 ## Merged, next release
 
-`main` is `6808ac4`, two PRs past the v0.6.35 tag (`9249be5`).
+`main` is `3620278`, four feature PRs past the v0.6.35 tag (`9249be5`).
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| FOUND_ISSUES 186 fixed: the isnād closer and the ḥadīth folds read turath's honorific signs; saved confirmations keep their key (turath's 9260 now confirms 1,602 numbered matns, the crawled copy 1,600; was 1,295) | Ḥadīth, Library | [#58](https://github.com/khacha329/Torjuman/pull/58) | Tag v0.6.36; no DB change |
-| Plan: tester bundle (tester books, private starter pack, ḥadīth found mid-text, tester guide), approved by the owner's answers of 2026-12-03 | Library, Ḥadīth | [#57](https://github.com/khacha329/Torjuman/pull/57) (plan `docs/plans/tester-bundle.md`) | Plan only, no code in the tag |
+| FOUND_ISSUES 186 fixed: the isnād closer and the ḥadīth folds read turath's honorific signs; saved confirmations keep their key | Ḥadīth, Library | [#58](https://github.com/khacha329/Torjuman/pull/58) | Tag v0.6.36; no DB change |
+| Plan: tester bundle, approved by the owner's answers of 2026-12-03 | Library, Ḥadīth | [#57](https://github.com/khacha329/Torjuman/pull/57) (plan `docs/plans/tester-bundle.md`) | Plan only, no code in the tag |
+| A "Tester books" catalog group and its select button; check U seeds INDEX_VERSION 2 | Library | [#60](https://github.com/khacha329/Torjuman/pull/60) | Tag v0.6.36; tablet check |
+| Selection P3: check W on the tablet through adb/DuckDuckGo, the dev selection-log sink, S and R in WebKit | Reading | [#63](https://github.com/khacha329/Torjuman/pull/63) | Dev-only code; the dist check runs in every build. Tag v0.6.36 |
 
 ## Waiting on the owner
 
@@ -71,10 +73,10 @@ library sources", "Explain with turath") were settled by
 | Ḥadīth numbering, verified excerpts, picker when unsure | Ḥadīth | v0.6.30 ([#35](https://github.com/khacha329/Torjuman/pull/35)) | |
 | Verified ḥadīth English from hadith-json | Ḥadīth | v0.6.16 ([#16](https://github.com/khacha329/Torjuman/pull/16)) | Personal use; the files are never committed |
 | dorar.net gradings and narrators | Ḥadīth | ≤ v0.4.0 | |
-| Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 9260 in 4.9 s on the PC; tablet check; both tablets on this version before moving a turath book; 178–185 open; 186 fixed in [#58](https://github.com/khacha329/Torjuman/pull/58) |
+| Fast import from turath's book file (new books only; Shamela crawl as fallback; `Book.source`; footnote blocks) | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 9260 in 4.9 s on the PC; tablet check; both tablets on this version before moving a turath book; 178–185 open; 186 fixed on `claude/fix-186` (turath's 9260 now confirms 1,602 numbered matns, the crawled copy 1,600; was 1,295) |
 | Faster Shamela import: download and parse overlapped, batched writes, rate limiter (3 in flight, 4 pages/s, back-off), speed and time left; 142, 143 fixed | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | 11244: 207 s → 38 s on the PC; tablet check; Retry-After on `/shamela` needs `npm run proxy:deploy` (not confirmed by the sync) |
 | Screen wake lock during an import | Library | v0.6.34 ([#48](https://github.com/khacha329/Torjuman/pull/48)) | Tablet check in Chrome and DuckDuckGo |
-| Shamela import (crawl through the proxy, resumable) | Library | ≤ v0.4.0 | ~40–50 min for 9260 until [#48](https://github.com/khacha329/Torjuman/pull/48); stops when the app closes; 152 open |
+| Shamela import (crawl through the proxy, resumable) | Library | ≤ v0.4.0 | ~40–50 min for 9260 until [#48](https://github.com/khacha329/Torjuman/pull/48); stops when the app closes; 152 open; 193 open (since 2026-12-03 a crawled book gets only its top-level contents) |
 | Book catalog and batch import | Library | ≤ v0.4.0 | 142, 143 fixed in [#48](https://github.com/khacha329/Torjuman/pull/48) |
 | Library folders, pin and move books | Library | v0.6.29 ([#32](https://github.com/khacha329/Torjuman/pull/32)) | |
 | Work backup, book transfer | Library | ≤ v0.4.0 | 77–81 fixed in v0.6.31 |

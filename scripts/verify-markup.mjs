@@ -305,6 +305,12 @@ function build(name, proxyUrl) {
     process.stderr.write(result.stderr ?? '');
     throw new Error(`vite build (${name}) exited ${result.status}`);
   }
+  // As every client build is: no dev-only code in it (scripts/check-dev-only.mjs).
+  const devOnly = spawnSync(process.execPath, [join(ROOT, 'scripts/check-dev-only.mjs'), outDir], { cwd: ROOT, encoding: 'utf8' });
+  if (devOnly.status !== 0) {
+    process.stderr.write(devOnly.stderr ?? '');
+    throw new Error(`build ${name}: dev-only code reached it`);
+  }
   console.log(`  built ${name} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   return outDir;
 }
@@ -389,9 +395,13 @@ function seedHadithJson() {
       resource('qul-u-stale', 'bukhari', 'Synthetic dump collection converted long ago', 7277, 9 * 1048576, { updated: '2026-01-15 16:22:35', days: 40 }),
     ],
     qulEntries: [
+      // `v` is INDEX_VERSION (src/retrieval/hadithText.ts), copied because this
+      // script cannot import TypeScript: a row of another version reads as
+      // stale, "not built yet", and the "80,222 positions" capture below never
+      // appears. It was 1 until FOUND_ISSUES 186 (#58) made it 2.
       {
         id: 'qul-u-built|idx:riyadussalihin:0', resourceId: 'qul-u-built', key: 'idx:riyadussalihin:0',
-        value: { t: 'hadith-index', v: 1, collection: 'riyadussalihin', part: 0, keys: '', values: '', entries: 1896, positions: 80222, builtMs: 1234 },
+        value: { t: 'hadith-index', v: 2, collection: 'riyadussalihin', part: 0, keys: '', values: '', entries: 1896, positions: 80222, builtMs: 1234 },
       },
     ],
   };
@@ -1654,7 +1664,11 @@ async function proxyCaptures(browser, base, profile, dir) {
   await page.getByText('bundled copy').waitFor();
   const boxes = page.locator('input[type="checkbox"]');
   const count = await boxes.count();
-  for (let i = 0; i < count; i++) await boxes.nth(i).setChecked(i === 0);
+  // Untick all, then tick the first: a book listed in two groups (`alsoIn`,
+  // the tester group) has two boxes sharing one selection, so unticking its
+  // second box after ticking the first would untick both.
+  for (let i = 0; i < count; i++) await boxes.nth(i).setChecked(false);
+  await boxes.nth(0).setChecked(true);
   await page.getByRole('button', { name: 'Import 1 selected' }).click();
   // At 0% the bar is zero-width, so "attached" rather than "visible".
   await page.locator('.rounded-md.border .bg-accent').first().waitFor({ state: 'attached' });
