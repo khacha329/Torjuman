@@ -7124,7 +7124,7 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
-## 194. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
+## 199. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
 
 `src/index.css` has `@import 'tailwindcss'` and no `@source`, so Tailwind
 v4's automatic source detection scans every file git does not ignore,
@@ -7145,7 +7145,7 @@ becomes a rule as well (the review of dark mode's 2a), so the fix needs
 `@source not "../scripts";` beside it, or an explicit `source()`. Left: its
 own change.
 
-## 195. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
+## 200. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
 
 A jump (search result, card, contents) marks the paragraph it lands on
 with a brief tint, `bg-flash/70` (`ui/reader/BlockRow.tsx:131`, before dark
@@ -7160,7 +7160,7 @@ the colour, so it cannot catch it. A fix puts the flash on an overlay or
 gives it an `!important`-free higher-specificity rule in `index.css`. Left:
 its own change.
 
-## 196. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
+## 201. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
 
 The band that marks a skipped block in the margin (`ui/reader/BlockRow.tsx`,
 `bg-skip`, `#d9a441` on `#fbf9f4`) measures 2.14:1, below WCAG 1.4.11's 3:1
@@ -7179,7 +7179,7 @@ measures 3.38 light and 7.72 dark (3:1 for a mark) and allows it no longer.
 The marker group's closest light pair is now Mālikī/skip band, 10.9 ΔE00
 against its floor of 10.
 
-## 197. The ص page number is 2.63:1 (2026-12-03, measured)
+## 202. The ص page number is 2.63:1 (2026-12-03, measured)
 
 The printed-page number in the reader's left margin
 (`ui/reader/BlockRow.tsx`, `text-muted/70` at 11 px) measures 2.63:1 on the
@@ -7193,7 +7193,7 @@ by a thousandth: muted on the page is the palette's tightest text pair
 number is full `text-muted`, in BlockRow.tsx; check C measures 4.50 (4.501)
 light and 6.71 dark and allows it no longer.
 
-## 198. The verse reference is 3.62:1 (2026-12-03, measured)
+## 203. The verse reference is 3.62:1 (2026-12-03, measured)
 
 A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,
 `text-verse/70` at 0.8em) measures 3.62:1 on the page, below 4.5:1 for small
@@ -7204,7 +7204,7 @@ step 4b (7.39 light, 8.80 dark). Allowed in C until then.
 reference is full `text-verse`, in annotations.ts; check C measures 7.39
 light and 8.80 dark and allows it no longer.
 
-## 199. The card-marker count is 2.75:1 (2026-12-03, measured)
+## 204. The card-marker count is 2.75:1 (2026-12-03, measured)
 
 When several cards start in one block, the margin marker shows their count
 (`CardMarkerDot` in `ui/reader/BlockRow.tsx`, `text-accent/70` on
@@ -7215,9 +7215,9 @@ dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
 **Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the
 card-marker count is full `text-accent`, in BlockRow.tsx; check C measures
 4.73 light and 6.24 dark on the count's own accent/15 pill and allows it no
-longer. The pill on the button's hover tint is a separate state, 200.
+longer. The pill on the button's hover tint is a separate state, 205.
 
-## 200. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
+## 205. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
 
 When several cards start in one block, CardMarkerDot (`ui/reader/BlockRow.tsx`)
 draws the count in `text-accent` on its own `bg-accent/15` pill, and the

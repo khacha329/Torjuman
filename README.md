@@ -1659,7 +1659,7 @@ browser) reads the tokens from `index.css` and computes, in both themes:
 - **WCAG contrast** for every listed pair: 54 held to a floor (4.5:1 for
   text, 3:1 for marks) and six quiet ones reported only (rules, the
   translated-range strip, the narrator and name underlines, the matn edge,
-  and the hovered marker count, FOUND_ISSUES 200). The
+  and the hovered marker count, FOUND_ISSUES 205). The
   tightest is `muted` on the page in light, 4.50 (4.501), shared by takhrīj,
   footnotes and the ج/ص numbers.
 - **CIEDE2000 distinctness**: at least 10 between the column's text colours
@@ -1673,7 +1673,7 @@ browser) reads the tokens from `index.css` and computes, in both themes:
 `ALLOWED` lists a shortfall C lets pass while it gets no worse, each with its
 FOUND_ISSUES entry. It is empty: the four light shortfalls C found when it
 was written (the skip band, ص, the verse reference, the marker count:
-FOUND_ISSUES 196–199) were fixed, which is why the light skip band is now
+FOUND_ISSUES 201–204) were fixed, which is why the light skip band is now
 darker than the other skip marks (`--color-skip-band`). The deploy workflow
 runs C beside the layer and map checks.
 

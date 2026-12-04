@@ -349,14 +349,14 @@ const PAIRS = [
   ['q4', 'Matn edge: accent/50 on matn (quiet)', ['accent/50', 'matn'], ['matn'], null],
   ['q5', 'Rules and borders: rule on the page (quiet)', ['rule'], ['parchment'], null],
   // The count's pill on the button's own hover tint, which can stay after a
-  // tap on Android: reported, not held to a floor (FOUND_ISSUES 200).
+  // tap on Android: reported, not held to a floor (FOUND_ISSUES 205).
   ['q6', 'Card-marker count, hovered: accent on accent/15 twice', ['accent'], ['accent/15', 'accent/15', 'parchment'], null],
 ];
 
 // Pairs that fall short, each recorded in FOUND_ISSUES, and the ratio they
 // had then: C passes them while they are no worse, and fails on any
 // shortfall not here. Empty since dark mode's step 4b fixed the four it held
-// (15, 46, 47, 48: FOUND_ISSUES 196–199). A shortfall found later is filed
+// (15, 46, 47, 48: FOUND_ISSUES 201–204). A shortfall found later is filed
 // first and listed here as `'<theme> <pair>': { ratio, issue }` only if the
 // owner chooses to leave it.
 const ALLOWED = {};

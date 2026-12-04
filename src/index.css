@@ -154,7 +154,7 @@
   --color-skip: #d9a441;
   /* The skip margin band, the primary sign of a skip (README, "Reading
      marks"), darker than the skip colour in light because #d9a441 is only
-     2.14:1 on the page, below the 3:1 a mark needs (FOUND_ISSUES 196; the
+     2.14:1 on the page, below the 3:1 a mark needs (FOUND_ISSUES 201; the
      owner's Q8). Every other skip mark keeps the skip colour. */
   --color-skip-band: #b07f22;
   /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
