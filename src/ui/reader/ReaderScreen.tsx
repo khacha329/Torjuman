@@ -476,6 +476,23 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const { flashBlockId, flash, jumpToBlock, jumpToPage, focusCard } =
     useReaderNavigation({ blocks, listRef, setActiveCardId });
 
+  /**
+   * A "Go to ج… ص…" row in Search: Search closes, and the jump is made two
+   * animation frames later. Closing can give the text its width back, which
+   * changes every paragraph's height (trap 7); aimed before that, the jump
+   * would be computed from the narrow column's heights and `settleOn` left to
+   * chase the change. One frame lets the closed layout be measured, the second
+   * lets the height estimates that read it render, so the jump is computed as
+   * Contents' is.
+   */
+  const jumpToPageFromSearch = useCallback(
+    (pageIndex: number) => {
+      setShowSearch(false);
+      requestAnimationFrame(() => requestAnimationFrame(() => jumpToPage(pageIndex)));
+    },
+    [jumpToPage],
+  );
+
   // Text→panel sync now runs through the margin marker rather than a tap on
   // the paragraph itself. Tapping the text is how you place a cursor before
   // selecting, so making it also move the panel fought with selection.
@@ -837,7 +854,10 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
             <SearchPanel
               bookId={bookId}
               pageMeta={pageMeta}
+              currentVolume={currentMeta?.volume ?? null}
+              inShare={readOnly}
               onClose={() => setShowSearch(false)}
+              onJumpToPage={jumpToPageFromSearch}
               onJump={(result: SearchResult) => {
                 if (result.range) setMatch({ blockId: result.block.id, range: result.range });
                 jumpToBlock(result.block.id);

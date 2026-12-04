@@ -43,13 +43,15 @@
 //     the reader renders (FOUND_ISSUES 48); a second pointer during a divider
 //     drag (FOUND_ISSUES 50); leaving the reader mid-drag (FOUND_ISSUES
 //     51); the divider dragged with a finger (its width reported, its end
-//     judged)
+//     judged); Search's "Go to ج… ص…" rows for a page number, typed in
+//     each digit set, pressed and by Enter, a page the book does not have,
+//     and a book in two parts (docs/plans/ui-feedback.md, item 2)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
 //     under the open cards sheet (FOUND_ISSUES 52); the centred jump
 //     (FOUND_ISSUES 40);
-//     double-tap
+//     double-tap; Search's "Go to" rows, as in landscape
 //
 // Like verify-selection.mjs it needs Chromium through Playwright, and is kept
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
@@ -857,6 +859,289 @@ async function textWidthScenarios(browser, base, profile) {
   });
 }
 
+/** A number in Arabic-Indic digits (٠–٩), as an Arabic keyboard types it. */
+const arabicDigits = (value) => String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+/** A number in Extended Arabic-Indic digits (۰–۹), as a Persian or Urdu keyboard types it. */
+const extendedDigits = (value) => String(value).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+const SEARCH_PLACEHOLDER = 'بحث في هذا الكتاب…';
+
+/** Search, opened by the header's button; its box. */
+async function openSearch(page) {
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+  await box.waitFor({ timeout: 5000 });
+  return box;
+}
+
+/**
+ * The rows under Search's box, top to bottom: the "Go to" rows, the "No page"
+ * row and the text results, each as its text and whether it is disabled.
+ * Once the text search has answered (its status line counts the results), so
+ * that the order judged is the final one.
+ */
+async function searchRows(page) {
+  // Past the text search's 250 ms debounce first: until it starts, the status
+  // line still counts the previous query's results.
+  await page.waitForTimeout(400);
+  await page.waitForFunction((placeholder) => {
+    const box = document.querySelector(`input[placeholder="${placeholder}"]`);
+    const status = box?.parentElement?.nextElementSibling?.textContent ?? '';
+    return /^\d+ results?$/.test(status.trim());
+  }, SEARCH_PLACEHOLDER, { timeout: 10_000 });
+  return page.evaluate((placeholder) => {
+    const box = document.querySelector(`input[placeholder="${placeholder}"]`);
+    const list = box.parentElement.parentElement.lastElementChild;
+    return Array.from(list.querySelectorAll('button')).map((button) => ({
+      text: button.innerText.replace(/\s+/g, ' ').trim(),
+      disabled: button.disabled,
+    }));
+  }, SEARCH_PLACEHOLDER);
+}
+
+const isPageRow = (row) => row.text.startsWith('Go to ') || row.text.startsWith('No page ');
+
+/** Counts the jump writes from here on, as `centredJump` does; read with `jumpWrites`. */
+async function countJumpWrites(page) {
+  await page.evaluate(() => {
+    window.__jumps = 0;
+    if (window.__jumpsCounted) return;
+    window.__jumpsCounted = true;
+    const scrollTo = window.scrollTo.bind(window);
+    window.scrollTo = (...args) => {
+      const options = args[0];
+      if (options && typeof options === 'object' && options.behavior !== undefined) window.__jumps++;
+      return scrollTo(...args);
+    };
+  });
+}
+const jumpWrites = (page) => page.evaluate(() => window.__jumps);
+
+/**
+ * Risk R5 of docs/plans/ui-feedback.md: a "Go to" row closes Search and jumps
+ * two frames later, so the jump is aimed at the layout without the search
+ * column. To ص 12, near the top, it then lands on its first aim — one write,
+ * `scrollToIndex`'s, in every run at both tablet sizes. Aimed while the
+ * column was still there (the jump made first and Search closed after, tried
+ * once on purpose), the text widened under it and this failed at both sizes;
+ * the landing criterion alone may still pass, since settleOn converges. To
+ * ص 120, 600 blocks down, the first aim rests on estimated heights, and one
+ * run in three took a second pass in portrait however Search closed: two
+ * writes, the bound `centredJump` allows in landscape. Jumped first, that
+ * one landed on another page altogether (ص 219).
+ */
+const PAGE_JUMP_MAX_WRITES = 1;
+const PAGE_JUMP_DEEP_MAX_WRITES = 2;
+
+/** Where the block with this id sits on screen, as `placement` says it for the main book. */
+async function placementOf(page, id) {
+  return page.evaluate((id) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const header = document.querySelector('header');
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return {
+      top: Math.round(rect.top),
+      bottom: Math.round(rect.bottom),
+      headerBottom: Math.round(header?.getBoundingClientRect().bottom ?? 0),
+      viewport: window.innerHeight,
+    };
+  }, id);
+}
+
+/** The criterion of the header's old ج/ص jump: the page's first block just below the header. */
+const landedBelowHeader = (spot) =>
+  spot !== null && spot.top >= spot.headerBottom - 2 && spot.top <= spot.headerBottom + 80;
+
+/** A book in two parts, each printing its pages from 1 (synthetic). */
+const PARTS_BOOK = 'shamela-515154';
+const PARTS_PAGES = 30;
+const PARTS_PER_PAGE = 4;
+const partsBlockId = (pageIndex, n) => `${PARTS_BOOK}:p${pageIndex}:${(pageIndex - 1) * PARTS_PER_PAGE + n}`;
+
+async function seedPartsBook(page) {
+  const pages = PARTS_PAGES * 2;
+  const blocks = [];
+  for (let pageIndex = 1; pageIndex <= pages; pageIndex++) {
+    const volume = pageIndex <= PARTS_PAGES ? 1 : 2;
+    const printPage = pageIndex - (volume - 1) * PARTS_PAGES;
+    for (let n = 0; n < PARTS_PER_PAGE; n++) {
+      const order = (pageIndex - 1) * PARTS_PER_PAGE + n;
+      // Arabic-Indic numbers in the text, as a Shamela book prints them, so
+      // that "١٢" is a text search with results as well as a page.
+      const text = `فقرة ${arabicDigits(n + 1)} من الصفحة ${arabicDigits(printPage)} في الجزء ${arabicDigits(volume)}، وفيها بيان لما سبق من القول. `.repeat(1 + (order % 3));
+      blocks.push({
+        id: partsBlockId(pageIndex, n), bookId: PARTS_BOOK, pageId: `${PARTS_BOOK}:p${pageIndex}`, order, type: 'body',
+        text, normalized: text, contentHash: `t${order}`, hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      });
+    }
+  }
+  await putRows(page, 'seeding the two-part book', {
+    books: [{
+      id: PARTS_BOOK, shamelaId: 515154, title: 'كتاب في جزأين', author: '', publisher: '', edition: '',
+      volumeCount: 2, category: '', structureProfile: 'generic', importedAt: 3, importStatus: 'complete',
+      totalPages: pages, fetchedPages: pages, volumeStarts: [1, PARTS_PAGES + 1], hadithCollection: null,
+    }],
+    pages: Array.from({ length: pages }, (_, i) => {
+      const volume = i < PARTS_PAGES ? 1 : 2;
+      return {
+        id: `${PARTS_BOOK}:p${i + 1}`, bookId: PARTS_BOOK, pageIndex: i + 1, volume,
+        printPage: i + 1 - (volume - 1) * PARTS_PAGES, rawHtml: '', fetchedAt: 1,
+      };
+    }),
+    blocks,
+  });
+  await page.evaluate((book) => { location.hash = `#/read/${encodeURIComponent(book)}`; }, PARTS_BOOK);
+  await page.locator(`[data-block-id="${partsBlockId(1, 0)}"]`).waitFor({ timeout: 10_000 });
+  await settle(page);
+}
+
+/**
+ * Search finds pages too (docs/plans/ui-feedback.md, item 2, steps 3b–3c):
+ * a query that is a page number offers "Go to ج… ص…" rows above the text
+ * results; a row, or Enter, closes Search and lands the page's first block
+ * just below the header — the criterion the header's ج/ص input was held to;
+ * a page the book does not have says so; in a two-part book each part's page
+ * is offered, the reader's own part first.
+ */
+async function searchPageScenarios(browser, base, profile) {
+  await scenario(browser, base, profile, 'Search: a page number offers its Go row first, and the row lands', async (page) => {
+    const row = `Go to ج١ ص${arabicDigits(12)}`;
+    for (const typed of [arabicDigits(12), extendedDigits(12), '12']) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page, 400);
+      const box = await openSearch(page);
+      await box.fill(typed);
+      const rows = await searchRows(page);
+      const pageRows = rows.filter(isPageRow);
+      const textRows = rows.filter((entry) => !isPageRow(entry));
+      // This book writes its numbers in Western digits ("الفقرة 12"), so only
+      // "12" also finds text; the two-part book below has Arabic-Indic ones.
+      check(
+        `  "${typed}": one Go row, ${row}, first, the text results under it`,
+        pageRows.length === 1 && rows[0]?.text === row && !rows[0].disabled &&
+          (typed !== '12' || textRows.length > 0) && rows.slice(1).every((entry) => !isPageRow(entry)),
+        `${rows.length} rows: ${rows.slice(0, 3).map((entry) => entry.text.slice(0, 30)).join(' | ')}`,
+      );
+      await countJumpWrites(page);
+      await page.getByRole('button', { name: row, exact: true }).click();
+      await settle(page, 900);
+      const closed = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0;
+      const spot = await placement(page, firstBlockOfPage(12));
+      const edges = await contiguity(page);
+      const writes = await jumpWrites(page);
+      check(
+        `  pressing it closes Search and puts ص 12's first block just below the header, the blocks edge to edge, on its first aim`,
+        closed && landedBelowHeader(spot) && edges.worst <= 1.5 && writes <= PAGE_JUMP_MAX_WRITES,
+        `Search closed ${closed}, ${JSON.stringify(spot)}, ${JSON.stringify(edges)}, ${writes} jump writes`,
+      );
+    }
+
+    // Enter takes the first row, from deeper in the book.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page, 400);
+    const box = await openSearch(page);
+    await box.fill(arabicDigits(120));
+    await page.getByRole('button', { name: `Go to ج١ ص${arabicDigits(120)}`, exact: true }).waitFor({ timeout: 5000 });
+    await countJumpWrites(page);
+    await box.press('Enter');
+    await settle(page, 900);
+    const closed = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0;
+    const spot = await placement(page, firstBlockOfPage(120));
+    const edges = await contiguity(page);
+    const writes = await jumpWrites(page);
+    check(
+      '  Enter on "١٢٠" does the same: Search closed, ص 120\'s first block just below the header, edge to edge, in at most two aims',
+      closed && landedBelowHeader(spot) && edges.worst <= 1.5 && writes <= PAGE_JUMP_DEEP_MAX_WRITES,
+      `Search closed ${closed}, ${JSON.stringify(spot)}, ${JSON.stringify(edges)}, ${writes} jump writes`,
+    );
+    const indicator = await page.locator('header').innerText();
+    check('  and the ج/ص indicator follows', indicator.includes(`ص${arabicDigits(120)}`), indicator.match(/ج[^\s]*\s?ص[^\s]*/)?.[0] ?? indicator.slice(0, 60));
+  });
+
+  await scenario(browser, base, profile, 'Search: a page the book does not have says so', async (page) => {
+    const missing = 9999;
+    const box = await openSearch(page);
+    await box.fill(arabicDigits(missing));
+    const rows = await searchRows(page);
+    const want = `No page ${arabicDigits(missing)} in this book`;
+    check(
+      `  "${arabicDigits(missing)}": one disabled row, "${want}", and no Go row`,
+      rows[0]?.text === want && rows[0].disabled && !rows.some((entry) => entry.text.startsWith('Go to ')),
+      rows.map((entry) => `${entry.text}${entry.disabled ? ' (disabled)' : ''}`).slice(0, 3).join(' | '),
+    );
+    const before = await page.evaluate(() => Math.round(window.scrollY));
+    await box.press('Enter');
+    await settle(page, 600);
+    const after = await page.evaluate(() => Math.round(window.scrollY));
+    const open = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 1;
+    check('  Enter then does nothing: the page stays put and Search stays open', before === after && open, `scrollY ${before} → ${after}, open ${open}`);
+  });
+
+  await scenario(browser, base, profile, 'Search: a two-part book offers each part\'s page, the reader\'s part first', async (page) => {
+    await seedPartsBook(page);
+    const first = `Go to ج١ ص${arabicDigits(12)}`;
+    const second = `Go to ج٢ ص${arabicDigits(12)}`;
+
+    let box = await openSearch(page);
+    await box.fill(`ص${arabicDigits(12)}`);
+    let rows = await searchRows(page);
+    check(
+      `  "ص١٢" in part 1: two rows, ${first} then ${second}`,
+      rows[0]?.text === first && rows[1]?.text === second && rows.filter(isPageRow).length === 2,
+      rows.slice(0, 3).map((entry) => entry.text.slice(0, 30)).join(' | '),
+    );
+
+    await box.fill(arabicDigits(12));
+    rows = await searchRows(page);
+    check(
+      '  "١٢": the same two rows, and the text results under them (the book prints ١٢)',
+      rows[0]?.text === first && rows[1]?.text === second && rows.length > 2 && rows.slice(2).every((entry) => !isPageRow(entry)),
+      `${rows.length} rows: ${rows.slice(0, 3).map((entry) => entry.text.slice(0, 30)).join(' | ')}`,
+    );
+
+    await page.getByRole('button', { name: second, exact: true }).click();
+    await settle(page, 900);
+    const spot = await placementOf(page, partsBlockId(PARTS_PAGES + 12, 0));
+    check(
+      `  ${second} lands part 2's page 12 just below the header`,
+      (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0 && landedBelowHeader(spot),
+      JSON.stringify(spot),
+    );
+
+    // The reader is taken to the end of the book (part 2) with Search already
+    // open: opening a search column beside the text narrows it, and before
+    // step 3d that reflow alone could carry the reader back into part 1.
+    // The page's height is still being measured in the narrowed column, so
+    // its end moves as it is reached: scrolled to the end again until the
+    // header names part 2 (a few tries at most).
+    box = await openSearch(page);
+    const part = async () => (await page.locator('header').innerText()).match(/ج[^\s]*\s?ص[^\s]*/)?.[0] ?? '(no ج/ص)';
+    for (let attempt = 0; attempt < 6 && !(await part()).startsWith('ج٢'); attempt++) {
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      await settle(page, 600);
+    }
+    await box.fill(`ص${arabicDigits(12)}`);
+    rows = await searchRows(page);
+    const indicator = await part();
+    check(
+      `  "ص١٢" again, the reader now in part 2: ${second} first`,
+      indicator.startsWith('ج٢') && rows[0]?.text === second && rows[1]?.text === first,
+      `${rows.slice(0, 2).map((entry) => entry.text).join(' | ')}; the header says ${indicator}`,
+    );
+
+    for (const typed of [`ج${arabicDigits(2)} ص${arabicDigits(12)}`, `ص${arabicDigits(12)} ج${arabicDigits(2)}`, `${arabicDigits(2)}/${arabicDigits(12)}`]) {
+      await box.fill(typed);
+      rows = await searchRows(page);
+      check(
+        `  "${typed}": one row, ${second}`,
+        rows.filter(isPageRow).length === 1 && rows[0]?.text === second,
+        rows.slice(0, 2).map((entry) => entry.text.slice(0, 30)).join(' | '),
+      );
+    }
+  });
+}
+
 /**
  * One scenario in a fresh context: the app booted, the book and the controls
  * rows seeded, the book opened at its top. A scenario that throws is one
@@ -1446,6 +1731,7 @@ async function landscapeControls(browser, base, profile) {
   });
 
   await textWidthScenarios(browser, base, profile);
+  await searchPageScenarios(browser, base, profile);
 
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
@@ -2320,6 +2606,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
+  await searchPageScenarios(browser, base, profile);
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';

@@ -85,6 +85,7 @@ check('89: a hit is located across a small high sign and an open tanwīn',
   [findInDisplayText('محمدؐ رسول الله', normalize('محمد رسول')), findInDisplayText('في ظلماتࣰ بعضها', normalize('ظلمات بعضها'))],
   [[0, 10], [3, 15]]);
 check('arabic numerals parsed', parseArabicNumber('٦٨١'), 681);
+check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
 // The reader's Search box takes a page number (docs/plans/ui-feedback.md, D2
 // and the owner's answers to Q7 and Q9): the whole query, in one of four
@@ -119,7 +120,6 @@ const pageQueries: [string, { volume: number | null; page: number } | null][] = 
 for (const [query, expected] of pageQueries) {
   check(`readPageQuery(${JSON.stringify(query)})`, readPageQuery(query), expected);
 }
-check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
 // ------------------------------------------------------------- citations
 

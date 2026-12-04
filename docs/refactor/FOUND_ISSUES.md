@@ -7352,3 +7352,26 @@ Arabic value. Found by the review of the UI feedback plan's step 1; inferred
 from the CSS, not seen (U has no rijāl work imported). A fix uses `me-2`, or a
 gap on the parent.
 
+
+## 216. A text search could answer after its query was cut below two characters (2026-12-05, by reading)
+
+`SearchPanel.run` (`src/ui/reader/SearchPanel.tsx`) returned early for a
+query shorter than two characters without moving `requestId`, so a search
+already running for a longer query wrote its results under the box after the
+query had been cut ("١٢" to "١") or cleared, and "Searching…" could stay. Old,
+but easier to reach once a single digit became a query of its own (a page).
+Numbered 216 because the Library drag branch holds 213–215. Found by the
+review of the UI feedback plan's steps 3a–3b.
+
+**Fixed in the UI feedback plan's step 3b** (branch `claude/search-page-jump`):
+the early return moves `requestId` and clears `searching`.
+
+## 217. A "Go to" row can name a page with no blocks, and then does nothing (2026-12-05, by reading)
+
+A "Go to ج… ص…" row in Search (`pagesNamed`, `src/ui/reader/SearchPanel.tsx`)
+takes the first `PageMeta` with that printed page, as the header's old ج/ص
+input did. If that page holds no blocks (a blank or image-only page in the
+import), `jumpToPage` (`useReaderNavigation.ts`) finds no block and does
+nothing, after Search has already closed. A fix would take the first block
+at or after that page index. Found by the review of the UI feedback plan's
+steps 3a–3b; not seen (no synthetic book has an empty page).
