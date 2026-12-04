@@ -1,5 +1,11 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { Block, Entity, TocNode, TranslationCard } from '../../types';
+import type {
+  Block,
+  Entity,
+  SelectionActionId,
+  TocNode,
+  TranslationCard,
+} from '../../types';
 import type { useMarks } from './useMarks';
 import type { useSources } from './useSources';
 import { MarginMenu } from './MarginMenu';
@@ -18,6 +24,7 @@ import { ShareChapter } from './ShareChapter';
 import { TocDrawer } from './TocDrawer';
 import type { SelectionAnchor } from './selection';
 import { SelectionRail } from './SelectionRail';
+import { actionsFor } from './selectionActions';
 import type { useTranslator } from './useTranslator';
 import type { useWordLookup } from './useWordLookup';
 import type { useReaderNavigation } from './useReaderNavigation';
@@ -81,7 +88,7 @@ export function ReaderSheets({
   translator: ReturnType<typeof useTranslator>;
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
   biographyAvailable: boolean;
-  withSelection: (action: string, act: (anchor: SelectionAnchor) => void) => void;
+  withSelection: (action: SelectionActionId, act: (anchor: SelectionAnchor) => void) => void;
   setBiography: Dispatch<SetStateAction<{ selection: string; anchor: HTMLElement } | null>>;
   runTranslate: (anchor: SelectionAnchor) => Promise<void>;
   sources: ReturnType<typeof useSources>;
@@ -119,54 +126,51 @@ export function ReaderSheets({
   jumpToPage: ReturnType<typeof useReaderNavigation>['jumpToPage'];
 }) {
   const meaningAvailable = useMeaningAvailable(selection.text, selection.singleWord);
+  // The rail's actions: which are offered (actionsFor, selectionActions.ts)
+  // and what each does to the selection it resolves (`run`). The rail only
+  // presents them (docs/plans/selection.md, step P4b).
+  const actions = actionsFor(selection, {
+    readOnly,
+    busy: translator.busy,
+    dictionaryAvailable: dictionary !== null,
+    meaningAvailable,
+    biographyAvailable,
+  });
+  const actionFor: Record<SelectionActionId, (anchor: SelectionAnchor) => void> = {
+    biography: (anchor) => {
+      const element = blockElementFor(anchor.startBlockId);
+      if (element) setBiography({ selection: anchor.sourceText, anchor: element });
+    },
+    translate: (anchor) => void runTranslate(anchor),
+    sources: (anchor) => {
+      void sources.create(anchor, translator.cards).then((card) => setActiveCardId(card.id));
+    },
+    dictionary: (anchor) => {
+      const element = blockElementFor(anchor.startBlockId);
+      if (element) {
+        setGloss(null);
+        lookUpWord(anchor.sourceText, element);
+      }
+    },
+    meaning: (anchor) => {
+      const element = blockElementFor(anchor.startBlockId);
+      const block = blocks.find((entry) => entry.id === anchor.startBlockId);
+      if (element && block) {
+        // Both results share one sheet, so the dictionary entry is
+        // fetched alongside — asking for one never blocks the other.
+        if (dictionary) lookUpWord(anchor.sourceText, element);
+        void requestGloss(anchor.sourceText, block.text, block.type, element);
+      }
+    },
+    markRead: (anchor) => void marks.markSelection(anchor, 'read'),
+    markSkip: (anchor) => void marks.markSelection(anchor, 'skip'),
+    clearMarks: (anchor) => void marks.clearMarksIn(anchor),
+  };
+  const run = (id: SelectionActionId) => withSelection(id, actionFor[id]);
   return (
     <>
       {selection.active && (
-        <SelectionRail
-          singleWord={selection.singleWord}
-          shortSelection={selection.shortSelection}
-          centerY={selection.centerY}
-          busy={translator.busy}
-          dictionaryAvailable={dictionary !== null}
-          biographyAvailable={biographyAvailable}
-          meaningAvailable={meaningAvailable}
-          onBiography={() =>
-            withSelection('biography', (anchor) => {
-              const element = blockElementFor(anchor.startBlockId);
-              if (element) setBiography({ selection: anchor.sourceText, anchor: element });
-            })
-          }
-          onTranslate={() => withSelection('translate', (anchor) => void runTranslate(anchor))}
-          onSources={() =>
-            withSelection('sources', (anchor) => {
-              void sources.create(anchor, translator.cards).then((card) => setActiveCardId(card.id));
-            })
-          }
-          onDictionary={() =>
-            withSelection('dictionary', (anchor) => {
-              const element = blockElementFor(anchor.startBlockId);
-              if (element) {
-                setGloss(null);
-                lookUpWord(anchor.sourceText, element);
-              }
-            })
-          }
-          onMeaning={() =>
-            withSelection('meaning', (anchor) => {
-              const element = blockElementFor(anchor.startBlockId);
-              const block = blocks.find((entry) => entry.id === anchor.startBlockId);
-              if (element && block) {
-                // Both results share one sheet, so the dictionary entry is
-                // fetched alongside — asking for one never blocks the other.
-                if (dictionary) lookUpWord(anchor.sourceText, element);
-                void requestGloss(anchor.sourceText, block.text, block.type, element);
-              }
-            })
-          }
-          onMarkRead={() => withSelection('markRead', (anchor) => void marks.markSelection(anchor, 'read'))}
-          onMarkSkip={() => withSelection('markSkip', (anchor) => void marks.markSelection(anchor, 'skip'))}
-          onClearMarks={() => withSelection('clearMarks', (anchor) => void marks.clearMarksIn(anchor))}
-        />
+        <SelectionRail actions={actions} centerY={selection.centerY} run={run} />
       )}
 
       {biography && (

@@ -21,6 +21,7 @@
     "measure:sunnah-dump": "vite build --ssr scripts/measure-sunnah-dump.ts --outDir .verify/sunnah-dump --logLevel warn && node .verify/sunnah-dump/measure-sunnah-dump.js",
     "measure:turath-import": "vite build --ssr scripts/measure-turath-import.ts --outDir .verify/turath-import --logLevel warn && node .verify/turath-import/measure-turath-import.js",
     "measure:hadith-corpus": "vite build --ssr scripts/measure-hadith-corpus.ts --outDir .verify/corpus --logLevel warn && node .verify/corpus/measure-hadith-corpus.js",
+    "measure:inline-hadith": "vite build --ssr scripts/measure-inline-hadith.ts --outDir .verify/inline-hadith --logLevel warn && node .verify/inline-hadith/measure-inline-hadith.js",
     "verify:selection": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-selection.mjs",
     "verify:reader": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-reader-scroll.mjs",
     "verify:markup": "node scripts/verify-markup.mjs",

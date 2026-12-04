@@ -11,7 +11,6 @@ import {
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
 import { secrets } from '../../services/secrets';
-import * as selectionLog from '../../services/selectionLog';
 import { hrefFor } from '../../app/router';
 import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
@@ -20,7 +19,6 @@ import { useMarks } from './useMarks';
 import { useSources } from './useSources';
 import { ensureBiographyIndexes } from '../../biography/service';
 import { ensureNarratorSources } from '../../biography/narratorService';
-import { isSingleWord } from '../../dictionary/roots';
 import {
   ensureEntities,
   markableByBlock,
@@ -43,13 +41,7 @@ import {
   type VisibleRange,
 } from './cardLayout';
 import { SearchPanel, type SearchResult } from './SearchPanel';
-import {
-  peekSelection,
-  readSelection,
-  wordAtPoint,
-  type SelectionAnchor,
-  type SelectionPeek,
-} from './selection';
+import type { SelectionAnchor } from './selection';
 import { useReadingMode, type ReadingMode } from './readingMode';
 import { useQuickTranslations } from './useQuickTranslations';
 import { useSingleTap } from './readingTap';
@@ -65,6 +57,7 @@ import {
 import { useWordLookup } from './useWordLookup';
 import { useReadingPosition } from './useReadingPosition';
 import { useReaderNavigation } from './useReaderNavigation';
+import { useSelectionController } from './useSelectionController';
 import { usePanelControls } from './usePanelControls';
 import { useHeaderHeight } from './useHeaderHeight';
 import { ReaderHeader } from './ReaderHeader';
@@ -79,32 +72,22 @@ import { ReaderCardPanel } from './ReaderCardPanel';
 // the block list, the search column, the divider and the card panel, or the
 // bottom sheet. Its parts (ReaderHeader, CommentaryBars, ReaderSheets,
 // ReaderCardPanel) and hooks (useWordLookup, useReadingPosition,
-// useReaderNavigation, usePanelControls, useHeaderHeight) take what they use
-// as props and parameters of the same names.
+// useReaderNavigation, usePanelControls, useHeaderHeight,
+// useSelectionController) take what they use as props and parameters of the
+// same names.
 //
-// It stays at about 850 lines on purpose (restructure Phase 5, Design §6.5
-// and Q11 of docs/refactor/plans/phase5-big-ui-files.md). What is left is the
-// state those parts share and the code that writes it, the columns' JSX, and
-// the props handed to the parts. Two candidates were left here: the data
-// loading, because a hook holding the blocks would be called before
-// useTranslator and every open would send its storage requests in a different
-// order; and the selection tracking, whose doc comment sits above the wrong
-// effect (FOUND_ISSUES 30). Splitting further means a context, which was
-// rejected (Design §6.3, Q10): its value is new on every render, so every consumer would
-// re-render anyway, and its reads are harder to check than a props list.
-
-/**
- * A peek's anchor for its selection-log record: where it starts and ends, and
- * the stored text's length and two ends under names of their own, beside the
- * browser's text that the peek's own `length`, `first` and `last` describe.
- * The two differ where FOUND_ISSUES 187 would have (a split harakah, a run of
- * spaces), which is what the device harness's W2 and W12 look for.
- */
-function anchorFieldsForLog(anchor: SelectionAnchor | null): selectionLog.SelectionLogFields {
-  if (!anchor) return { start: null, end: null };
-  const { start, end, length, first, last } = selectionLog.describeAnchor(anchor);
-  return { start, end, anchorLength: length, anchorFirst: first, anchorLast: last };
-}
+// It was kept at about 850 lines on purpose (restructure Phase 5, Design
+// §6.5 and Q11 of docs/refactor/plans/phase5-big-ui-files.md), and has grown
+// since to about 980. What is left is the state those parts share and the
+// code that writes it, the columns' JSX, and the props handed to the parts.
+// The data loading was left here, because a hook holding the blocks would be
+// called before useTranslator and every open would send its storage requests
+// in a different order. The selection tracking, the other candidate then, has
+// since moved to useSelectionController (docs/plans/selection.md, step P4a),
+// so that the rules on when a selection counts can sit in one hook. Splitting
+// further means a context, which was rejected (Design §6.3, Q10): its value is
+// new on every render, so every consumer would re-render anyway, and its reads
+// are harder to check than a props list.
 
 export function ReaderScreen({ bookId }: { bookId: string }) {
   // The profile as it runs: the batch's estimate is for the model that will
@@ -131,13 +114,6 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const [showSearch, setShowSearch] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const [selection, setSelection] = useState<SelectionPeek>({
-    active: false,
-    singleWord: false,
-    shortSelection: false,
-    text: '',
-    centerY: null,
-  });
   /** The name being looked up, and what the sheet anchors to. */
   const [biography, setBiography] = useState<{
     selection: string;
@@ -423,163 +399,23 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     };
   }, [storage]);
 
-  /**
-   * The selection log records while Experimental features is on, and only
-   * while the reader is open: the module reads no settings, so the reader
-   * passes the flag (services/selectionLog.ts). The records stay after the
-   * reader closes, for Settings → About → Selection log to copy.
-   */
+  // The selection log records while Experimental features is on; BlockList
+  // takes the flag too, for its pointer records.
   const logSelection = settings.experimentalFeatures;
-  useEffect(() => {
-    selectionLog.setRecording(logSelection);
-    return () => selectionLog.setRecording(false);
-  }, [logSelection]);
-
-  /**
-   * Track whether a selection exists, so the selection rail can show.
-   *
-   * `selectionchange` on `document`, not `pointerup` on the reader: on Android
-   * the selection handles are native UI drawn above the WebView, so dragging
-   * them delivers no pointer event to the page at all. A pointerup handler
-   * fires only on some later, unrelated tap. selectionchange *is* delivered
-   * during handle drags, which makes it the only correct signal here.
-   *
-   * Debounced because it fires continuously during a drag. Nothing is resolved
-   * against the stored blocks here: `peekSelection` keeps only what the rail
-   * needs to show, choose its actions and place itself — whether a selection
-   * exists, whether it is one word or short enough to be a name, its text, and
-   * its vertical centre.
-   *
-   * The one exception is the selection log, and only while it records: each
-   * peek's record carries the anchor `readSelection` resolves at that moment
-   * (block ids and offsets, and the stored text's length and two ends beside
-   * the browser's). The device harness asserts on those offsets, since a
-   * gesture on the tablet ends in a peek rather than an action
-   * (docs/plans/selection.md, P3). The blocks are read through a ref, so the
-   * listener is still added once.
-   */
-  const blocksForLog = useRef(blocks);
-  useEffect(() => {
-    blocksForLog.current = blocks;
-  }, [blocks]);
-  useEffect(() => {
-    let timer: number;
-
-    const onSelectionChange = () => {
-      // The selection log counts every raw event and records each peek
-      // (services/selectionLog.ts): one boolean test each while it is off.
-      selectionLog.noteSelectionChange();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const peek = peekSelection();
-        setSelection(peek);
-        if (selectionLog.isRecording()) {
-          selectionLog.record('selectionchange', {
-            active: peek.active,
-            singleWord: peek.singleWord,
-            short: peek.shortSelection,
-            centerY: peek.centerY === null ? null : Math.round(peek.centerY),
-            ...selectionLog.excerpt(peek.text),
-            ...anchorFieldsForLog(peek.active ? readSelection(blocksForLog.current) : null),
-          });
-        }
-      }, 150);
-    };
-
-    document.addEventListener('selectionchange', onSelectionChange);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('selectionchange', onSelectionChange);
-    };
-  }, []);
-
-  /**
-   * Run an action against the selection as it stands right now. `action`
-   * names it for the selection log, with the anchor it resolved to (the
-   * rail's ids, as the selection plan's SelectionActionId will name them).
-   */
-  const withSelection = useCallback(
-    (action: string, act: (anchor: SelectionAnchor) => void) => {
-      const resolved = readSelection(blocks);
-      if (selectionLog.isRecording()) {
-        selectionLog.record('action', { action, ...selectionLog.describeAnchor(resolved) });
-      }
-      if (!resolved) return;
-      act(resolved);
-      window.getSelection()?.removeAllRanges();
-      setSelection({
-        active: false,
-        singleWord: false,
-        shortSelection: false,
-        text: '',
-        centerY: null,
-      });
-    },
-    [blocks],
-  );
-
-  /**
-   * Double-tap opens the dictionary directly.
-   *
-   * No new gesture is introduced: selecting a word on double-click is already
-   * native browser behaviour, so this hooks the resulting selection rather than
-   * reimplementing word detection.
-   *
-   * Except in Reading mode, where nothing can be selected (index.css,
-   * `.reader-reading-mode`) and the word is found from where the finger landed
-   * instead (`wordAtPoint`, docs/plans/lecture-mode.md D6).
-   */
-  useEffect(() => {
-    const onDoubleClick = (event: MouseEvent) => {
-      if (!dictionary) return;
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest?.('[data-block-id]')) return;
-
-      if (inReadingMode) {
-        const found = wordAtPoint(blocks, event.clientX, event.clientY);
-        if (found && isSingleWord(found.word)) {
-          if (selectionLog.isRecording()) {
-            selectionLog.record('action', {
-              action: 'dictionary',
-              via: 'dblclick, Reading mode',
-              ...selectionLog.excerpt(found.word),
-            });
-          }
-          lookUpWord(found.word, found.element);
-        }
-        return;
-      }
-
-      const found = readSelection(blocks);
-      if (!found || !isSingleWord(found.sourceText)) return;
-      if (selectionLog.isRecording()) {
-        selectionLog.record('action', {
-          action: 'dictionary',
-          via: 'dblclick',
-          ...selectionLog.describeAnchor(found),
-        });
-      }
-
-      const element = target.closest('[data-block-id]');
-      if (element instanceof HTMLElement) {
-        lookUpWord(found.sourceText, element);
-        // The action is unambiguous here, so the sheet opens directly and the
-        // rail is skipped. Clearing the selection also takes the system bar
-        // with it.
-        window.getSelection()?.removeAllRanges();
-        setSelection({
-        active: false,
-        singleWord: false,
-        shortSelection: false,
-        text: '',
-        centerY: null,
-      });
-      }
-    };
-
-    document.addEventListener('dblclick', onDoubleClick);
-    return () => document.removeEventListener('dblclick', onDoubleClick);
-  }, [blocks, dictionary, inReadingMode, lookUpWord]);
+  // The selection, the actions run on it, the double-tap and the selection
+  // log (useSelectionController.ts, docs/plans/selection.md P4).
+  const {
+    selection,
+    withSelection,
+    reset: resetSelection,
+    tapAllowed,
+  } = useSelectionController({
+    blocks,
+    logSelection,
+    dictionary,
+    inReadingMode,
+    lookUpWord,
+  });
 
   /**
    * Switching to Reading mode drops any selection, so its rail and handles do not
@@ -590,14 +426,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       if (mode === 'reading') {
         // The margin menu too: marking is off in Reading mode.
         setMarginMenu(null);
-        window.getSelection()?.removeAllRanges();
-        setSelection({
-          active: false,
-          singleWord: false,
-          shortSelection: false,
-          text: '',
-          centerY: null,
-        });
+        resetSelection();
       }
       // A paragraph or entity tap still waiting for its 300 ms is dropped:
       // it belongs to the mode being left. So is translating ahead, a run
@@ -607,7 +436,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       if (mode === 'study') quick.stopAhead();
       storeReadingMode(mode);
     },
-    [quick.stopAhead, singleTap, storeReadingMode],
+    [quick.stopAhead, resetSelection, singleTap, storeReadingMode],
   );
 
   const runTranslate = useCallback(
@@ -996,6 +825,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               topInset={headerHeight}
               bottomInset={bottomInset}
               logSelection={logSelection}
+              tapAllowed={tapAllowed}
             />
           )}
         </div>

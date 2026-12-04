@@ -105,6 +105,16 @@ import {
 } from '../src/translation/offline/segmentSelection';
 import { splitSentences } from '../src/translation/offline/sentences';
 import { QuranEnglish, QuranIndex } from '../src/quran/quranIndex';
+import {
+  inlineCandidates,
+  inlineHadithEntities,
+  inlineHadithScope,
+  inlineHadithWindows,
+  inlineReference,
+  matchInlineWindows,
+  ungatedWindows,
+  type InlineHadithEntity,
+} from '../src/quran/inlineHadith';
 import { stripApparatus } from '../src/retrieval/sharh';
 import type {
   Block,
@@ -3230,6 +3240,242 @@ expect('onChunk: not called under BUILD_CHUNK ḥadīth', chunks === 0 && alpha.
     [...repicked.keys()],
   );
   expect('186: a passage with no earlier key clears only its own key, and only when taken back', confirmationKeysToClear(plain!, false).join() === plain!.key && confirmationKeysToClear(plain!, true).length === 0);
+}
+
+// ------------- ḥadīth quoted mid-text (tester-bundle plan, step 3a)
+//
+// The pure detector, quran/inlineHadith.ts: a ḥadīth the commentary quotes in
+// its own prose, found by its words after a cue. Synthetic words, as above;
+// the only real Arabic is the cues and the honorifics, which are what these
+// cases are about. Placed after 186's section so every seeded word above is
+// what it was.
+{
+  const companion = text(words(2));
+  const matn = words(14);
+  const sharedSentence = words(14);
+  const zeta: IndexableEntry[] = [
+    ...filler(1, 20),
+    // As the dataset prints it: chain, Companion, the ṣalāh spelled, the matn.
+    { number: 21, arabic: `عن ${companion} رضي الله عنه قال قال رسول الله صلى الله عليه وسلم ${text(matn)}` },
+    ...filler(22, 20),
+    // Two different ḥadīth that share one sentence: a quotation of that sentence alone is either.
+    { number: 42, arabic: text([...words(12), ...sharedSentence, ...words(12)]) },
+    ...filler(43, 20),
+    { number: 63, arabic: text([...words(12), ...sharedSentence, ...words(12)]) },
+    ...filler(64, 10),
+  ];
+  arabicByCollection.set('zeta', new Map(zeta.map((e) => [e.number, e.arabic])));
+  const indexZeta = await buildHadithIndex('zeta', zeta);
+
+  const blockOf = (id: string, order: number, body: string, type: BlockType = 'sharh'): Block => ({
+    id,
+    bookId: 'inline',
+    pageId: 'inline:p1',
+    order,
+    type,
+    text: body,
+    normalized: body,
+    contentHash: '',
+    hadithNumber: type === 'hadith_matn' ? '7' : null,
+    tocNodeId: null,
+    spans: [],
+    anchor: null,
+  });
+  // The app's two phases, with the contract `find` keeps above: the matcher
+  // may ask only for the Arabic `inlineCandidates` named.
+  const detect = (blocks: Block[], entities: Entity[] = []): InlineHadithEntity[] => {
+    const windows = inlineHadithWindows(blocks, entities);
+    const allowed = inlineCandidates([indexZeta], windows);
+    const detections = matchInlineWindows(blocks, windows, [indexZeta], (collection, number) => {
+      if (!allowed.get(collection)?.includes(number)) failures.push(`inline: arabicOf asked for ${collection}:${number}, not named by inlineCandidates`);
+      return arabicOf(collection, number);
+    });
+    return inlineHadithEntities('inline', blocks, detections, (collection, number) => ({ reference: `${collection}:${number}`, label: `Ḥadīth ${number}` }), 0);
+  };
+  const covered = (blocks: Block[], entity: Entity) => {
+    const start = blocks.find((block) => block.id === entity.startBlockId)!;
+    const end = blocks.find((block) => block.id === entity.endBlockId)!;
+    return start === end
+      ? start.text.slice(entity.startOffset, entity.endOffset)
+      : `${start.text.slice(entity.startOffset)}|${end.text.slice(0, entity.endOffset)}`;
+  };
+  const brief = (entities: Entity[]) => entities.map((e) => ({ reference: e.reference, quality: e.matchQuality, start: e.startOffset, end: e.endOffset }));
+  const before = text(words(6));
+  const after = text(words(6));
+  // A fatḥa on every word's first letter: the book is vowelled, the fold is not.
+  const vowelled = matn.map((w) => `${w[0]}َ${w.slice(1)}`).join(' ');
+
+  // A cue and a quotation: found, with the dataset's reference, and the
+  // entity's offsets on the book's own letters, harakāt and «» included.
+  {
+    const blocks = [blockOf('i:1', 1, `${before} قال رسول الله ﷺ: «${vowelled}» ${after}`)];
+    const found = detect(blocks);
+    expect(
+      'inline: «قال رسول الله ﷺ: «…»» finds the ḥadīth, exact, by text',
+      found.length === 1 && found[0].type === 'hadith' && found[0].reference === 'zeta:21' && found[0].matchQuality === 'exact' && found[0].matchedBy === 'text',
+      brief(found),
+    );
+    expect('inline: its span is the quotation, delimiters and harakāt included', found.length === 1 && covered(blocks, found[0]) === `«${vowelled}»`, found[0] && covered(blocks, found[0]));
+  }
+  {
+    // Shamela's printing: the ṣalāh spelled, the quotation in ((…)).
+    const blocks = [blockOf('i:2', 1, `${before} فقال رسول الله صلى الله عليه وسلم: ((${text(matn)})) ${after}`)];
+    const found = detect(blocks);
+    expect(
+      'inline: the spelled ṣalāh and ((…)): found, the doubled brackets in the span',
+      found.length === 1 && found[0].reference === 'zeta:21' && covered(blocks, found[0]) === `((${text(matn)}))`,
+      { found: brief(found), text: found[0] && covered(blocks, found[0]) },
+    );
+  }
+
+  // A quotation with no cue: not found by the gated run, though scan mode
+  // alone finds it. The gate is what refuses it.
+  {
+    const blocks = [blockOf('i:3', 1, `${before} وهذا «${text(matn)}» ${after}`)];
+    expect('inline: a quotation with no cue is not found', detect(blocks).length === 0, brief(detect(blocks)));
+    const ungated = matchInlineWindows(blocks, ungatedWindows(blocks, []), [indexZeta], arabicOf, { gate: false });
+    expect(
+      '…though scan mode without the gate finds it',
+      ungated.length === 1 && ungated[0].outcome === 'identified' && ungated[0].chain?.number === 21,
+      ungated.map((d) => d.outcome),
+    );
+  }
+
+  // The gate: the matched words must start within CUE_GAP_WORDS of the cue's
+  // end. A sentence of commentary between them, and the cue is not this
+  // ḥadīth's.
+  {
+    const near = detect([blockOf('i:23', 1, `${before} قال رسول الله ${text(words(5))} ${text(matn)} ${after}`)]);
+    expect('inline: the gate: a match five words after the cue is kept', near.length === 1 && near[0].reference === 'zeta:21', brief(near));
+    const far = detect([blockOf('i:24', 1, `${before} قال رسول الله ${text(words(16))} ${text(matn)} ${after}`)]);
+    expect('inline: the gate: one sixteen words after it is not', far.length === 0, brief(far));
+  }
+
+  // «قوله تعالى» and turath's «قوله ﷿» are verse cues, not ḥadīth cues;
+  // «قوله ﷺ» is one. The same quotation each time, which the index holds.
+  {
+    const verseCue = detect([blockOf('i:4', 1, `${before} قوله تعالى: «${text(matn)}» ${after}`)]);
+    expect('inline: «قوله تعالى» is not a cue', verseCue.length === 0, brief(verseCue));
+    const turathVerseCue = detect([blockOf('i:5', 1, `${before} قوله ﷿: «${text(matn)}» ${after}`)]);
+    expect('inline: turath\'s «قوله ﷿» is not a cue (the cue fold keeps the divine honorific)', turathVerseCue.length === 0, brief(turathVerseCue));
+    const spelledVerseCue = detect([blockOf('i:6', 1, `${before} في قوله عز وجل: «${text(matn)}» ${after}`)]);
+    expect('inline: «في قوله عز وجل» is not a cue', spelledVerseCue.length === 0, brief(spelledVerseCue));
+    const hisWord = detect([blockOf('i:7', 1, `${before} قوله ﷺ: «${text(matn)}» ${after}`)]);
+    expect('inline: «قوله ﷺ» is a cue', hisWord.length === 1 && hisWord[0].reference === 'zeta:21', brief(hisWord));
+  }
+
+  // «قوله صلى الله عليه وعلى آله وسلم»: a ṣalāh the table does not hold, so
+  // the cue fold keeps it, and its «الله» must not make «قوله» a verse cue.
+  {
+    const found = detect([blockOf('i:8', 1, `${before} قوله صلى الله عليه وعلى آله وسلم: «${text(matn)}» ${after}`)]);
+    expect('inline: «قوله صلى الله عليه وعلى آله وسلم» is still a cue', found.length === 1 && found[0].reference === 'zeta:21', brief(found));
+  }
+
+  // A ḥadīth inside a matn block is never scanned: the block is already one
+  // entity (detectEntities), and an inline one must not start inside it. Nor
+  // does a cue at the end of the block before it reach into it.
+  {
+    const matnBlock = [blockOf('i:9', 1, `قال رسول الله ﷺ: «${text(matn)}»`, 'hadith_matn')];
+    expect('inline: a matn block opens no window', inlineHadithWindows(matnBlock, []).length === 0);
+    expect('inline: …and gives no inline entity', detect(matnBlock).length === 0, brief(detect(matnBlock)));
+    const leadIn = [blockOf('i:10', 1, `${before} قال رسول الله ﷺ:`), blockOf('i:11', 2, `«${text(matn)}»`, 'hadith_matn')];
+    expect('inline: a cue before a matn block does not reach into it', detect(leadIn).length === 0, brief(detect(leadIn)));
+  }
+
+  // The slack: a Companion's name between «عن» and «أنه قال». «عليه السلام»
+  // (and turath's ﵇) beside the name is deleted by the cue fold, so it costs
+  // none of the CUE_SLACK_WORDS; four other words are too many.
+  {
+    const spelled = detect([blockOf('i:12', 1, `${before} عن ${companion} عليه السلام أنه قال: «${text(matn)}» ${after}`)]);
+    expect('inline: the slack across «عليه السلام»: «عن <name> عليه السلام أنه قال» is a cue', spelled.length === 1 && spelled[0].reference === 'zeta:21', brief(spelled));
+    const sign = detect([blockOf('i:13', 1, `${before} عن ${companion} ﵇ أنه قال: «${text(matn)}» ${after}`)]);
+    expect('inline: …and across turath\'s ﵇', sign.length === 1 && sign[0].reference === 'zeta:21', brief(sign));
+    const windows = inlineHadithWindows([blockOf('i:13', 1, `${before} عن ${companion} ﵇ أنه قال: «${text(matn)}» ${after}`)], []);
+    expect('inline: …the cue being «عن … أنه قال»', windows.length === 1 && windows[0].cue?.phrase === 'عن … أنه قال', windows.map((w) => w.cue?.phrase));
+    const tooLong = detect([blockOf('i:14', 1, `${before} عن ${companion} ${text(words(2))} أنه قال: «${text(matn)}» ${after}`)]);
+    expect('inline: four words between «عن» and «أنه قال» are past the slack: no cue', tooLong.length === 0, brief(tooLong));
+  }
+
+  // A cue whose quotation matches nothing: an unresolved entity, not marked,
+  // when the quotation is delimited and long enough (Q19).
+  {
+    const unknown = text(words(8));
+    const blocks = [blockOf('i:15', 1, `${before} قال رسول الله ﷺ: «${unknown}» ${after}`)];
+    const found = detect(blocks);
+    expect(
+      'inline: an unidentified delimited quotation is an unresolved entity over the quotation',
+      found.length === 1 && found[0].matchQuality === 'unresolved' && found[0].reference === '' && found[0].matchedBy === 'text' && covered(blocks, found[0]) === `«${unknown}»`,
+      { found: brief(found), text: found[0] && covered(blocks, found[0]) },
+    );
+    const short = detect([blockOf('i:16', 1, `${before} قال رسول الله ﷺ: «${text(words(3))}» ${after}`)]);
+    expect('inline: …but not one under MIN_UNIDENTIFIED_WORDS', short.length === 0, brief(short));
+    const sentence = text(words(6));
+    const colonBlocks = [blockOf('i:17', 1, `${before} قال رسول الله ﷺ: ${sentence}. ${after}`)];
+    const colon = detect(colonBlocks);
+    expect(
+      'inline: after a colon, the unidentified quotation runs to the sentence\'s end',
+      colon.length === 1 && colon[0].matchQuality === 'unresolved' && covered(colonBlocks, colon[0]) === sentence,
+      { found: brief(colon), text: colon[0] && covered(colonBlocks, colon[0]) },
+    );
+    const prose = detect([blockOf('i:18', 1, `${before} قال رسول الله ${text(words(8))} ${after}`)]);
+    expect('inline: a cue with no quotation after it gives nothing', prose.length === 0, brief(prose));
+  }
+
+  // Two ḥadīth the quoted words fit equally: marked, unnamed, `partial` (Q20).
+  {
+    const found = detect([blockOf('i:19', 1, `${before} وفي الحديث: «${text(sharedSentence)}» ${after}`)]);
+    expect('inline: an ambiguous match is partial, with no reference', found.length === 1 && found[0].matchQuality === 'partial' && found[0].reference === '', brief(found));
+  }
+
+  // A quotation cut by a page break: one entity across the two blocks.
+  {
+    const blocks = [
+      blockOf('i:20', 1, `${before} قال رسول الله ﷺ: «${text(matn.slice(0, 7))}`),
+      blockOf('i:21', 2, `${text(matn.slice(7))}» ${after}`),
+    ];
+    const found = detect(blocks);
+    expect(
+      'inline: a quotation across a page break is one entity over both blocks',
+      found.length === 1 && found[0].startBlockId === 'i:20' && found[0].endBlockId === 'i:21' && found[0].reference === 'zeta:21' &&
+        covered(blocks, found[0]) === `«${text(matn.slice(0, 7))}|${text(matn.slice(7))}»`,
+      { found: brief(found), text: found[0] && covered(blocks, found[0]) },
+    );
+  }
+
+  // Words of a verse found in the same blocks are left out of every window.
+  {
+    const body = `${before} قال رسول الله ﷺ: «${text(matn)}» ${after}`;
+    const blocks = [blockOf('i:22', 1, body)];
+    const from = body.indexOf('«');
+    const verse: Entity = {
+      id: 'v', bookId: 'inline', startBlockId: 'i:22', startOffset: from, endBlockId: 'i:22', endOffset: body.indexOf('»') + 1,
+      type: 'quran', reference: '1:1', matchQuality: 'exact', detectedAt: 0,
+    };
+    const found = detect(blocks, [verse]);
+    expect('inline: words inside a verse entity are neither matched as a ḥadīth nor an unidentified one', found.length === 0, brief(found));
+    // A verse quoted after a colon, the cue not saying «تعالى», then the
+    // commentary's own words: not an unidentified ḥadīth.
+    const verseWords = text(words(5));
+    const colonBody = `${before} في قوله: ${verseWords}، ${text(words(6))}. ${after}`;
+    const colonVerse: Entity = { ...verse, startBlockId: 'i:25', endBlockId: 'i:25', startOffset: colonBody.indexOf(verseWords), endOffset: colonBody.indexOf(verseWords) + verseWords.length };
+    const afterVerse = detect([blockOf('i:25', 1, colonBody)], [colonVerse]);
+    expect('inline: a quotation that opens with a verse is not an unidentified ḥadīth', afterVerse.length === 0, brief(afterVerse));
+  }
+
+  // The reference and label (Design 3.3): a sunnah.com import by the cited
+  // number's lead, a position-numbered one by the position, never printed as
+  // a citation where the collection's numbers are not citable.
+  {
+    const sunnah = inlineReference('muslim', { number: 9, sunnahNumber: '8 a' }, 'sunnah');
+    expect('inline: a sunnah.com import: «8 a» is muslim:8, named «Ṣaḥīḥ Muslim 8a»', sunnah?.reference === 'muslim:8' && sunnah.label === 'Ṣaḥīḥ Muslim 8a', sunnah);
+    expect('inline: …an «Introduction» row has no reference', inlineReference('muslim', { number: 1, sunnahNumber: 'Introduction 9' }, 'sunnah') === null);
+    const position = inlineReference('bukhari', { number: 300 }, 'position');
+    expect('inline: a position-numbered import: the position, not printed', position?.reference === 'bukhari:300' && position.label === 'a ḥadīth of Ṣaḥīḥ al-Bukhārī', position);
+    const riyad = inlineReference('riyadussalihin', { number: 12 }, 'position');
+    expect('inline: …printed where the numbers are citable (Riyāḍ)', riyad?.reference === 'riyadussalihin:12' && riyad.label === 'Riyāḍ aṣ-Ṣāliḥīn 12', riyad);
+    const scope = inlineHadithScope('riyadussalihin', new Set(['nasai', 'muslim', 'riyadussalihin', 'bukhari']));
+    expect('inline: the scope: the book\'s own collection, Bukhārī, Muslim, the rest', scope.join() === 'riyadussalihin,bukhari,muslim,nasai', scope);
+  }
 }
 
 // ------------------------------------------------------------------- summary
