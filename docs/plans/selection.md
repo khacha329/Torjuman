@@ -1130,7 +1130,9 @@ from where it landed and is tried once more.
     peek as inactive unless the state is `settled`.
   - **The thresholds.** A tap must be under 500 ms (the tablet's
     `long_press_timeout`) and move under 8 px. A pointer with no up for
-    10 s is forgotten, so a lost pointerup cannot hold the rail back.
+    10 s is forgotten, and while one is down on a selection the peek looks
+    again every second. A lost pointerup therefore holds the rail back for
+    about 10 s at most, not for good.
     `acting` gives its clearing 500 ms to arrive.
   - **A click with no gesture of its own.** If no pointerup came in the
     1 s before it (a keyboard or scripted click), only the old rule decides:

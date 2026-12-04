@@ -82,9 +82,12 @@ const CLICK_AFTER_UP_MS = 1000;
 const ACTING_LIMIT_MS = 500;
 /**
  * A pointer that went down this long ago with no up or cancel heard is
- * forgotten, so a lost pointerup cannot hold the rail back for good.
+ * forgotten. While a pointer is down on a selection, the peek looks again
+ * every `RECHECK_MS`, so a lost pointerup holds the rail back for about this
+ * long at most, not for good.
  */
 const POINTER_FORGOTTEN_MS = 10_000;
+const RECHECK_MS = 1000;
 
 /** One gesture on the text, from its pointerdown. */
 interface Gesture {
@@ -239,6 +242,9 @@ export function useSelectionController({
         if (phaseRef.current === 'acting') return;
         if (!peek.active) setPhase('idle', 'peek');
         else if (!pointerIsDown()) setPhase('settled', 'peek');
+        // A finger still on the text: its up settles the selection. Look again
+        // in a while too, in case that up is never heard.
+        else timer = window.setTimeout(schedulePeek, RECHECK_MS);
       }, 150);
     };
 
@@ -285,6 +291,8 @@ export function useSelectionController({
     };
     const onPointerEnd = (event: PointerEvent) => {
       if (!down.delete(event.pointerId)) return;
+      // Drop any pointer whose own up was lost, so this one's up still counts.
+      pointerIsDown();
       const current = gesture.current;
       if (current && current.end === null) {
         current.end = {

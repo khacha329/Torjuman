@@ -683,6 +683,16 @@ const covers = (peek, name) => {
 const clicksSince = (seq) => appRecords(seq, 'click').length;
 
 /**
+ * Whether the rail is drawn now, and how the long-press's pointer ended. Since
+ * P4c the rail shows only once the selection has settled with no pointer down
+ * on the text, so a long-press whose up or cancel never reached the page
+ * would leave a selection with no rail: the peek alone cannot show that.
+ */
+const railShown = (where) => Object.keys(where?.rail ?? {}).length > 0;
+const pointerEnd = (seq) =>
+  appRecords(seq, 'pointerup').length ? 'pointerup' : appRecords(seq, 'pointercancel').length ? 'pointercancel' : 'neither up nor cancel';
+
+/**
  * Whether a Reading-mode tap was taken as a paragraph tap. The tablet's
  * localhost origin has no API key (the harness never writes one), so a
  * paragraph tap shows the no-key notice instead of a quick translation; either
@@ -702,6 +712,7 @@ const CASES = [
     async run(o) {
       await open(BOOK);
       const { seq, peek, error } = await longPressWord('w1-word');
+      const where = await layout();
       const shot = await device.screencap(`${o}-W1-long-press`);
       if (DRY) return;
       const expected = { start: `${t['w1-word'].blockId}@${t['w1-word'].start}`, end: `${t['w1-word'].blockId}@${t['w1-word'].end}` };
@@ -711,9 +722,10 @@ const CASES = [
       };
       if (!peek?.active) return { status: 'FAIL', detail: `no selection after the long-press (aim off by ${error ?? '?'} px)`, answers };
       const ok = peek.start === expected.start && peek.end === expected.end;
+      const rail = railShown(where);
       return {
-        status: ok ? 'PASS' : 'FAIL',
-        detail: `${peek.start} → ${peek.end}${ok ? '' : `, expected ${expected.start} → ${expected.end}`}; rail ${peek.active ? 'shown (active peek)' : 'not shown'}`,
+        status: ok && rail ? 'PASS' : 'FAIL',
+        detail: `${peek.start} → ${peek.end}${ok ? '' : `, expected ${expected.start} → ${expected.end}`}; rail ${rail ? 'shown' : 'NOT shown'} (the long-press ended with ${pointerEnd(seq)})`,
         answers,
       };
     },
@@ -888,8 +900,8 @@ const CASES = [
         await device.screencap(`${o}-W5-${name}`);
         if (DRY) continue;
         clicks.push(clicksSince(seq));
-        const ok = Boolean(peek?.active && covers(peek, name) && where.dialogs.length === 0);
-        results.push({ name, ok, text: `${name}: ${peek?.active ? `${peek.start} → ${peek.end}` : `no selection (aim off by ${error ?? '?'} px)`}${where.dialogs.length ? `, and a sheet opened (${where.dialogs.join(', ')})` : ''}` });
+        const ok = Boolean(peek?.active && covers(peek, name) && where.dialogs.length === 0 && railShown(where));
+        results.push({ name, ok, text: `${name}: ${peek?.active ? `${peek.start} → ${peek.end}${railShown(where) ? '' : `, rail NOT shown (${pointerEnd(seq)})`}` : `no selection (aim off by ${error ?? '?'} px)`}${where.dialogs.length ? `, and a sheet opened (${where.dialogs.join(', ')})` : ''}` });
       }
       if (DRY) return;
       return {

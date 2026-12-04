@@ -1519,8 +1519,10 @@ entity tap or a Reading-mode paragraph tap, says no when the gesture:
 - was cancelled; or
 - made a selection.
 
-The clearing itself is still the browser's. Each transition, and each refused
-tap with its reason, goes to the selection log as a `state` record.
+The clearing itself is still the browser's. Each transition goes to the
+selection log as a `state` record, and so does each tap the gesture refused,
+with its reason. A tap refused because a selection still stood at its click
+is not recorded.
 
 ### The page scrolls, not a box inside it
 
