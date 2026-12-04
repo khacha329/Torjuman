@@ -901,7 +901,7 @@ const CASES = [
   },
   {
     id: 'W6',
-    title: 'select, then tap elsewhere on text (Study; Reading as a baseline until P5)',
+    title: 'select, then tap elsewhere on text, then on a name (Study; Reading as a baseline until P5)',
     mirrors: 'the new tap-while-selected rule',
     async run(o) {
       await open(BOOK);
@@ -913,6 +913,25 @@ const CASES = [
       const peek = await peekSince(seq);
       const where = await layout();
       await device.screencap(`${o}-W6-study-tap`);
+
+      // P4c: the same with a marked name under the tap, where the rule changes
+      // what happens. The tap collapses the selection before its click (H2), so
+      // before P4c the click opened the name's sheet. Then the control: the
+      // same tap with nothing selected opens it, so a miss cannot pass.
+      await open(RENDERED_BOOK);
+      const onPlain = await longPressWord('w7-plain', 'long-press a plain word, to tap a name while it is selected');
+      const name = await bringIntoView('w5-name');
+      const entitySeq = await mark();
+      await device.tap(toDevice(DRY ? named('w5-name') : centre(name)), 'tap a name while text is selected');
+      await sleep(DRY ? 0 : 900);
+      const entityPeek = await peekSince(entitySeq);
+      const entityWhere = await layout();
+      await device.screencap(`${o}-W6-name-tap`);
+      const controlName = await bringIntoView('w5-name');
+      await device.tap(toDevice(DRY ? named('w5-name') : centre(controlName)), 'control: tap the name with nothing selected');
+      await sleep(DRY ? 0 : 900);
+      const controlWhere = await layout();
+      await device.screencap(`${o}-W6-name-control`);
 
       // Reading mode today: a long-press selects nothing (user-select: none), so the tap only translates.
       await open(BOOK, { mode: 'reading' });
@@ -931,9 +950,17 @@ const CASES = [
       // selection alone makes no new peek at all.
       const cleared = !where.selection && !(peek ?? currentPeek())?.active;
       const opened = where.dialogs.length > 0 || where.quickTranslations > 0;
+      const nameSelected = Boolean(onPlain.peek?.active);
+      const nameCleared = !entityWhere.selection && !(entityPeek ?? currentPeek())?.active;
+      const nameOpened = entityWhere.dialogs.length > 0;
+      const controlOpened = controlWhere.dialogs.length > 0;
+      const refused = appRecords(entitySeq, 'state').find((r) => r.fields.tap === 'refused');
+      const namePass = nameSelected && nameCleared && !nameOpened && controlOpened;
       return {
-        status: cleared && !opened ? 'PASS' : 'FAIL',
+        status: cleared && !opened && namePass ? 'PASS' : 'FAIL',
         detail: `Study: the selection ${cleared ? 'was cleared' : 'stayed'}${opened ? `, and something opened (${where.dialogs.join(', ') || `${where.quickTranslations} quick translations`})` : ', nothing opened'}. ` +
+          `A name tapped while selected: ${nameSelected ? `the selection ${nameCleared ? 'was cleared' : 'stayed'}, ${nameOpened ? `and its sheet opened (${entityWhere.dialogs.join(', ')})` : 'nothing opened'}${refused ? ` (tap refused: ${refused.fields.why})` : ''}` : 'the long-press made no selection'}; ` +
+          `the control tap on it with nothing selected ${controlOpened ? `opened ${controlWhere.dialogs.join(', ')}` : 'opened nothing (a miss: the case proves nothing)'}. ` +
           `Reading (baseline): the long-press ${reading.peek?.active ? 'selected' : 'selected nothing'}; the tap ${tapTaken(readingWhere)} (${appRecords(readingSeq, 'click').length} click)`,
         answers: {
           H2: click
