@@ -5,9 +5,11 @@ the Qurʾān verses and ḥadīth in a book, and an AI model translates any pass
 you select. It is one person's tool in testing, so some things will break: that
 is what you are here to find. Thank you.
 
-You need an Android tablet (a phone works too) and Chrome. Everything stays on
-your device. There is no account, and nothing you read or translate is sent
-anywhere but to the translation service, under your own key.
+You need an Android tablet (a phone works too) and Chrome. There is no
+account: your books, translations and key are kept on your device. What goes
+out is what a lookup needs: a passage you translate goes to the translation
+service under your key, a phrase you look up in **Sources** to turath.io and
+Shamela, and a ḥadīth you open to dorar.net for its grading.
 
 ## 1. Install it
 
@@ -29,19 +31,22 @@ numbers. It brings the books, glossary and translation settings in one step.
    another tablet? Bring everything across instead**.
 2. Under **Sent through the proxy? Enter the code**, type the code and tap
    **Fetch it**.
-3. The app lists what it is about to add: the books, the glossary, and
-   **Your API keys** or **No API keys**. Tap **Replace this tablet**. A fresh
-   install has nothing on it to lose.
+3. The app lists what the setup holds (the books, the glossary, and
+   **Your API keys** or **No API keys**) and says it will replace everything
+   on this tablet. Tap **Replace this tablet**. A fresh install has nothing on
+   it to lose.
 4. Keep the app open until it finishes. It restarts on its own, with the books
    in the Library.
 
-A code works **once**, and only for **an hour** after it was sent. If it says
-nothing was found, ask for a new code.
+A code is meant for **one** tablet, and lasts only **an hour** after it was
+sent. If the app says *No transfer with that code*, check the code, or ask for
+a new one.
 
 ## 3. Your Gemini key, if the setup had none
 
-Translation uses Google's Gemini, and needs a key. If step 2 said
-**No API keys**, make your own:
+Translation uses Google's Gemini, and needs a key. The owner tells you whether
+the setup includes one. If it does not, or if translating says there is no
+key, make your own:
 
 1. Open **https://aistudio.google.com/apikey** and sign in with a Google
    account. It is free and asks for no payment details. Read Google's terms
@@ -64,17 +69,18 @@ Use the tablet in both orientations, landscape and portrait.
 - **Verses.** Tap a marked Qurʾān verse. A sheet opens with the verse and its
   English.
 - **Ḥadīth.** Tap a numbered ḥadīth in **Sharḥ al-Arbaʿīn an-Nawawiyya**
-  (شرح الأربعين النووية) or **Sharḥ Riyāḍ aṣ-Ṣāliḥīn** (شرح رياض الصالحين). Ḥadīth quoted inside the commentary's own text
-  are marked too, but only if your setup came with ḥadīth collections; the
+  (شرح الأربعين النووية) or **Sharḥ Riyāḍ aṣ-Ṣāliḥīn** (شرح رياض الصالحين).
+  Ḥadīth quoted inside the commentary's own text are marked too, but only if your setup came with ḥadīth collections; the
   owner will tell you whether it did.
 - **Translating a paragraph in Reading mode.** In the reader's top bar,
   switch from **Study** to **Reading**, then tap a paragraph: its translation
   opens under it. Switch back to **Study** to select text.
-- **Translating a selection.** In **Study**, select a passage and tap
-  **Translate** on the bar of buttons beside it. A card with the translation
-  appears.
-- **Sources.** Select a word or phrase and tap the **Sources** button on the
-  same bar (*what the books say about this phrase*).
+- **Translating a selection.** In **Study**, select a passage. A column of
+  icon buttons appears at the left edge of the screen; the first, highlighted
+  one is **Translate**. Tap it, and a card with the translation appears. Press
+  and hold any icon to see its name.
+- **Sources.** Select a word or phrase and tap **Sources** in the same column
+  (*what the books say about this phrase*).
 - **The dictionary.** Double-tap a word in any book: its entry in
   **al-Miṣbāḥ al-Munīr** opens. The dictionary is not in the Library; it is
   listed under **Settings → Library → Reference works**.

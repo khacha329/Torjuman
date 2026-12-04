@@ -7319,3 +7319,18 @@ change nothing. Step 3b's review fixed this for marks found mid-text only
 (`!entity.matchedBy`), which never ask sunnah.com (R6). Found by that
 review. A fix asks `lookupHadith`'s `notAsked` reason in the sheet. Left for
 the owner.
+
+## 210. A whole-tablet file says "Your API keys" when the box was ticked, not when a key was written (2026-12-05, by reading)
+
+**Move to another tablet** ticks **Include my API keys** by default
+(`useState(true)` in `src/ui/settings/DeviceTransfer.tsx`), and the file's
+header records the box, `includesApiKeys: options.includeApiKeys`
+(`src/library/deviceTransfer.ts`), not whether any key was there to copy.
+The receive screen reads the header and says **Your API keys**
+(`src/ui/ReceiveTransferScreen.tsx`). So a file from a tablet with every key
+field empty, sent with the box left ticked, promises keys it does not carry,
+and a tester following the guide would skip making their own. Found by the
+review of the tester guide (step 4), which now has the owner untick the box
+and tell each tester whether a key is included, rather than trusting the
+screen. A fix writes `includesApiKeys` from the keys actually copied; it
+changes the transfer header and would be checked by D. Left for the owner.

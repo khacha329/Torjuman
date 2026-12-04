@@ -11,17 +11,21 @@ guide, `docs/TESTER_GUIDE.md`, is written around it.
   database of a different schema version, so build the baseline on the live
   app after the release is deployed. Build it again after any release that
   changes `DB_VERSION`.
-- **Use a new Chrome profile** (Chrome → profile icon → Add), on the PC or a
-  tablet, and open the live app there: **https://khacha329.github.io/Torjuman/**.
+- **Use a new Chrome profile** (Chrome → profile icon → Add) on the PC
+  (Chrome on Android has no profiles), and open the live app there:
+  **https://khacha329.github.io/Torjuman/**.
   It must have an IndexedDB of its own, holding nothing of yours.
 
 ## Fill it
 
 1. **First screen.** Tap **Skip for now**. Enter no key of yours.
-2. **Tester books.** Go to **Settings → Library → Add from catalog → Tester
-   books** and tap **Select the tester books**, then **Import 7 selected**.
-   That selects 239, 11257, 11252, 12836, 9260, 21812 and al-Miṣbāḥ (12145).
-   Wait until every book is complete.
+2. **Tester books.** The catalog opens by itself next, with the recommended
+   books already ticked. Untick the three that are not tester books:
+   al-Arbaʿūn with Ibn Rajab's additions (147927), Usd al-Ghāba (1110) and
+   Taqrīb at-Tahdhīb (8609). Then, under **Tester books**, tap **Select the
+   tester books**: the button at the bottom must read **Import 7 selected**
+   (239, 11257, 11252, 12836, 9260, 21812 and al-Miṣbāḥ, 12145). Tap it and
+   wait until every book is complete.
 3. **Resources.** Add only what the repository's record lets you give away
    (plan, Design 2.6; `docs/RESOURCES.md`):
 
@@ -38,8 +42,9 @@ guide, `docs/TESTER_GUIDE.md`, is written around it.
    still marked, and verses are marked everywhere. The tester guide tells
    testers that you will say which case they are in, so tell them.
 4. **Glossary.** Add the terms in **Settings → Translation → Glossary**.
-5. **A Gemini profile.** In **Settings → Translation → Translation
-   profiles**, make a profile on Gemini and make it the active one.
+5. **Gemini.** Nothing to create: the profile every install starts with runs
+   on Gemini. Check that **Settings → Translation → Translation** shows
+   **Gemini** chosen.
 
 ## Keep out
 
@@ -52,21 +57,25 @@ guide, `docs/TESTER_GUIDE.md`, is written around it.
 
 ## Send it, once per tester
 
-1. Go to **Settings → Data → Move to another tablet** and tap **Create the
-   transfer file**. Tick **Include my API keys** only for a tester key.
+1. Go to **Settings → Data → Move to another tablet**. **Include my API keys
+   is ticked by default: untick it** unless you entered a tester key. Ticked,
+   the tester's confirm screen says **Your API keys** even when there is none,
+   and the guide sends them past making their own. Then tap **Create the
+   transfer file**.
 2. Tap **Send through the proxy**. A code of four groups of four appears.
 3. Send that code to one tester privately. **One code serves one tester.** It
    is deleted from the proxy once that tablet has restored, and after an hour
    in any case. For the next tester, tap **Send through the proxy** again for
    a new code.
-4. Tell the tester whether the setup includes a key (so they skip or follow
-   the guide's step 3) and whether it includes ḥadīth collections.
+4. Tell the tester whether the setup includes a key (the guide's step 3
+   depends on what you say, not on the confirm screen) and whether it
+   includes ḥadīth collections.
 
 ## Check it once yourself
 
 Before the first tester, receive one code in a second new Chrome profile, as
 the guide says. The confirm screen lists the books, the glossary, and **No API
-keys** or **Your API keys**. After the restore:
+keys** (with the box unticked). After the restore:
 
 - the Library holds the six reading books, and al-Miṣbāḥ is under
   **Settings → Library → Reference works**;
