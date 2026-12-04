@@ -7030,6 +7030,16 @@ it is until W12 shows what Android does. Making the words real text would
 need a mapping between the page's offsets and `Block.text`, which the plan
 avoids.
 
+**Seen on the PC, 2026-12-05** (the owner's M-PC check of P4c, by finger in
+Chrome on the touchscreen PC, the device fixture's paragraph 5). The
+inferred line above holds: a selection from «أبا هريرة﵁» to «ثم قال: الله»
+highlights the words around the four drawn honorifics and leaves each of
+them unhighlighted, a gap the width of its words; the end handle sits after
+the drawn words. The selection's text (the selection log, `p1:5@11–87`)
+carries ﵁ and ﵀ once each. A long-press on the drawn words «رضي الله عنه»
+selects nothing. W12 has now run on the tablet too, so Q20's "decide after
+W12" is the owner's to take up.
+
 ## 191. A selection end on an element, not a text node, is counted as the block's end (2026-12-03, measured)
 
 `offsetWithin` (`ui/reader/selection.ts:37-50`) counts a position's
@@ -7279,3 +7289,27 @@ by the review of dark mode's merge commits. A fix removes
 `shamela-reader.theme` in `restoreDevice` where the reading-mode entries are
 removed, so the file's mirror, or none, applies from the first frame; it
 changes the transfer and would be checked by D. Left for the owner.
+
+## 210. A selection end dragged over the page's empty margins jumps to the top of the page (2026-12-05, measured)
+
+In Study, on the owner's touchscreen PC in Chrome (P4c's M-PC check, the
+device fixture, 1592×834): a long-press selected «الكتاب» in paragraph 20
+and the end handle was dragged down through paragraphs 21 and 22 (the
+selection log: 51, then 127, then 200 characters, start `p1:20@11`). When the
+finger went over the empty margin beside the text column, the selection
+became `p1:0@147` to `p1:20@11`, 1,395 characters: the end jumped to the top
+of the rendered rows and everything above the start was selected. The owner
+reports it as the main selection bug they meet, on the tablet too (by their
+account; the tablet case is not in a log yet).
+
+Inferred, not measured: only `[data-block-id]` and the controls set
+`user-select` (`index.css`, the rules after "The surfaces that are meant to
+be selectable"); the containers around the column keep the default, so a
+point over the margin resolves to a position in a container, not in text,
+and Chromium places the focus at a child boundary of the virtualizer's rows,
+here the first rendered row. 191 is the same family (an end on an element is
+counted as the block's end). A likely fix is `user-select: none` on the
+reader's containers, so only paragraph text can hold an end; whether the
+browser then keeps the end at the nearest text, on Chromium and in
+DuckDuckGo, is what a fix must measure (an S case dragging an end into the
+margin; W on the tablet). Left for the owner: its own change, or with P6.

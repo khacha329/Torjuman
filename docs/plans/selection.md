@@ -1200,7 +1200,9 @@ measured order, and S emulates it.
   existing Skip and Read marks. The margin stays inert.
 - **Double-tap.** `dictionaryWordFor` uses a native word selection if the
   double-tap made one (desktop Chrome), and otherwise `wordAtPoint`. Either
-  way it clears.
+  way it clears. In Study as well as Reading mode: on the tablet a
+  double-tap makes no word selection (W8 by finger, 2026-12-05), so Study's
+  double-tap, which reads only the selection, opens nothing there.
 - **Switching to Reading mode** still clears the selection
   (`controller.reset()`).
 
@@ -1349,6 +1351,9 @@ snapping at action time).
 - FOUND_ISSUES 188 answered.
 
 ### P9 — S Pen drag (owner's 9), optional. Branch `claude/pen-select`
+
+*Not built (2026-12-05): the owner's tablet, the SM-X130, takes no S Pen,
+so H7 cannot be measured and nothing asks for this step.*
 
 **Built only if P3 shows that the S Pen side-button drag (H7) does not
 select natively in DuckDuckGo.** Chromium has stylus text selection on
@@ -1614,6 +1619,24 @@ Given on 2026-12-03: **Q1–Q20 as recommended.** Stated in particular:
   with W8's injected double-tap failing in both orientations and W4 in
   landscape, and W6's new case passing. Merged on that word, before the
   owner's M-PC, W8-by-finger and H7 checks.
+  *Those checks, 2026-12-05* (by finger, read against the dev server's
+  selection log):
+  - M-PC, in Chrome on the touchscreen PC: passes. The long-press's rail
+    comes after the lift; a handle drag holds it back until the lift; a tap
+    on a name while selected is refused and opens nothing, and the same tap
+    with nothing selected opens the sheet (seen; not in the log); in
+    Reading mode a tap goes through and a long-press selects nothing; a
+    selection across «أبا هريرة﵁» carries the sign once. Two findings: the
+    drawn honorific words are not highlighted (FOUND_ISSUES 190, now seen),
+    and a drag over the page's empty margin selects from the top of the
+    page (FOUND_ISSUES 210). Grow waits for P7.
+  - W8 by finger, on the tablet: fails as the injected run did, and the
+    cause is measured: DuckDuckGo sends both taps (44–77 ms) and a
+    `dblclick`, but a double-tap makes no word selection (a caret), and
+    Study's double-tap reads the word from the selection only. Not timing.
+    P5's `dictionaryWordFor` is the fix, in Study as in Reading mode.
+  - H7 and W8 by S Pen: not checkable. The owner's SM-X130 takes no S Pen,
+    so P9 is not built unless another device asks for it.
 - **Q20.** Leave the drawing for now; decide after W12.
 
 The rest (Q1–Q5, Q7, Q9, Q11, Q15, Q16, Q19) as recommended in Questions.
