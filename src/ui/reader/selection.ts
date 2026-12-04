@@ -109,8 +109,8 @@ export function readSelection(blocks: Block[] = []): SelectionAnchor | null {
  * the nearest whitespace or punctuation on either side. Null where `offset`
  * falls on whitespace or punctuation, or outside the text.
  *
- * For Reading mode's double-tap (`wordAtPoint`), where selection is off and
- * the browser's own word selection is not there to read. Harakāt, shadda and
+ * For a double-tap that left no word selected (`wordAtPoint`): the browser's
+ * own word selection is not there to read. Harakāt, shadda and
  * tatweel are neither space nor punctuation, so they stay inside the word, and
  * the dictionary lookup folds them as it does for a selected word.
  */
@@ -127,15 +127,17 @@ export function wordAt(text: string, offset: number): { start: number; end: numb
 /**
  * The word under a point on screen, read from the stored block's text.
  *
- * Reading mode turns selection off on the reading surface (index.css,
- * `.reader-reading-mode`), so a double-tap leaves no word selected for
- * `readSelection` to read, and the dictionary has to be found from where the
- * finger landed (docs/plans/lecture-mode.md, D6). The character under the
- * point is found by measuring the block's own text with `Range` rectangles:
- * each text node first, then each character of the nodes near the point.
- * `caretRangeFromPoint` is not used, only this walk: whether it answers with
- * the character or the element's edge under `user-select: none` was not
- * measured, and a wrong word looked up is worse than none.
+ * Written for Reading mode when its text could not be selected
+ * (docs/plans/lecture-mode.md, D6), and since step P5 the fallback of every
+ * double-tap that leaves no word selected for `readSelection` to read
+ * (`dictionaryWordFor` in useSelectionController.ts): DuckDuckGo on the
+ * owner's tablet leaves only a caret, in Study as in Reading mode (W8 by
+ * finger, 2026-12-05). The character under the point is found by measuring
+ * the block's own text with `Range` rectangles: each text node first, then
+ * each character of the nodes near the point. `caretRangeFromPoint` is not
+ * used, only this walk: whether it answers with the character or the
+ * element's edge was not measured (it was written under `user-select: none`),
+ * and a wrong word looked up is worse than none.
  *
  * A finger does not land on a glyph's box. The reader's line height (1.8 to
  * 3) leaves a gap between lines that native word selection snaps across, and

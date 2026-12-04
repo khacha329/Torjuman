@@ -1,4 +1,6 @@
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
+import type { Entity, EntityRange } from '../../types';
+import { BidiText } from '../../components/BidiText';
 import { isIncomplete } from '../../translation/coverage';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { Spinner } from '../kit';
@@ -23,15 +25,58 @@ import type { InlineQuick } from './useQuickTranslations';
 // Rendered inside the block's row, after the paragraph and outside it, so its
 // text is never counted into a block offset; the virtualizer measures the row
 // with it, which is why open paragraphs are kept in memory only (D4).
+//
+// Under it, "In this paragraph:" and a chip for each verse, ḥadīth and name
+// marked in the paragraph (step P5, docs/plans/selection.md; the owner's Q8).
+// In Reading mode a tap anywhere on a paragraph translates it, a tap on a
+// marked word included, so their sheets open from here instead: the same
+// EntitySheet or BiographySheet as a tap in Study, anchored to the chip.
+// Shown whatever the translation's status, loading and failed included: the
+// details of a verse do not wait on, or fail with, the model's English.
+
+/** The kind of entity, said before its label for a screen reader, as BlockText says it. */
+function entityName(entity: Entity): string {
+  const label = entity.label ?? entity.reference;
+  return entity.type === 'quran'
+    ? `Qurʾān ${label}`
+    : entity.type === 'narrator'
+      ? `Narrator ${label}`
+      : entity.type === 'person'
+        ? `Look up ${label}`
+        : `Ḥadīth ${entity.reference}`;
+}
+
+/** The marked words' own look, so a chip reads as the words it stands for (index.css). */
+const CHIP_CLASS: Record<Entity['type'], string> = {
+  quran: 'entity-quran',
+  hadith: 'entity-hadith',
+  narrator: 'entity-narrator',
+  person: 'entity-person',
+};
 
 export const QuickTranslationView = memo(function QuickTranslationView({
   quick,
   onRetry,
+  entities,
+  onOpenEntity,
 }: {
   quick: InlineQuick;
   onRetry: (row: InlineQuick['row']) => void;
+  /** The paragraph's marked verses, ḥadīth and names (BlockRow's `entities`). */
+  entities: EntityRange[] | undefined;
+  onOpenEntity: (entity: Entity, anchor: HTMLElement) => void;
 }) {
   const { row, retrying, servedFromCard, vowelling } = quick;
+  // One chip per entity, in the order the paragraph has them. An entity has
+  // one range per block (markableByBlock), so the map only keeps the ids,
+  // which are the chips' keys, unique if that ever changes.
+  const chips = useMemo(() => {
+    const byId = new Map<string, Entity>();
+    for (const range of [...(entities ?? [])].sort((a, b) => a.start - b.start)) {
+      if (!byId.has(range.entity.id)) byId.set(range.entity.id, range.entity);
+    }
+    return [...byId.values()];
+  }, [entities]);
   const { settings } = useApp();
   const wholeOpen = useWholeHadithOpen();
   // A pick among a part's candidate ḥadīth is shown for the moment and stored
@@ -117,6 +162,24 @@ export const QuickTranslationView = memo(function QuickTranslationView({
               onPick={(pick) => setPicks((was) => ({ ...was, [index]: pick }))}
               hideArabic={segment.type === 'prose'}
             />
+          ))}
+        </div>
+      )}
+
+      {chips.length > 0 && (
+        <div data-quick-entities className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-rule pt-1.5 text-[11px] text-muted">
+          <span>In this paragraph:</span>
+          {chips.map((entity) => (
+            <button
+              key={entity.id}
+              type="button"
+              onClick={(event) => onOpenEntity(entity, event.currentTarget)}
+              aria-label={entityName(entity)}
+              title={entityName(entity)}
+              className={`entity-tint ${CHIP_CLASS[entity.type]} px-1.5 py-0.5 text-[12px] text-ink`}
+            >
+              <BidiText>{entity.label ?? entity.reference}</BidiText>
+            </button>
           ))}
         </div>
       )}

@@ -318,24 +318,34 @@ async function pointOn(page, index, phrase, sign = null) {
  * entity, so a tap there opens no sheet of its own): whether each opened the
  * dictionary sheet, and what the browser had selected when the double-tap
  * arrived (trimmed: Chromium on Windows takes the space after a word too).
+ *
+ * With `noWordSelection`, the double-tap is the tablet's: DuckDuckGo delivers
+ * both taps and a `dblclick` but selects no word, leaving a caret (W8 by
+ * finger, 2026-12-05). Chromium's word selection is collapsed to its start
+ * when the `dblclick` arrives, in the capture phase on the window, before the
+ * app's own listener on the document hears it; the sheet's heading (the root
+ * it opened on) is returned too.
  */
-async function doubleTaps(page) {
+async function doubleTaps(page, { noWordSelection = false } = {}) {
   const sheet = page.locator('[role="dialog"]', { hasText: 'Dictionary' });
   const opens = async (point) => {
-    await page.evaluate(() => {
+    await page.evaluate((collapse) => {
       window.__selectedAtDoubleTap = null;
       window.addEventListener('dblclick', () => {
-        window.__selectedAtDoubleTap = window.getSelection()?.toString().trim() ?? '';
+        const selection = window.getSelection();
+        if (collapse && selection && selection.rangeCount > 0) selection.collapseToStart();
+        window.__selectedAtDoubleTap = selection?.toString().trim() ?? '';
       }, { capture: true, once: true });
-    });
+    }, noWordSelection);
     await page.mouse.dblclick(point.x, point.y);
     const opened = await sheet.waitFor({ timeout: 3000 }).then(() => true, () => false);
     const selected = await page.evaluate(() => window.__selectedAtDoubleTap);
+    const heading = opened ? (await sheet.locator('[lang="ar"]').first().innerText()).trim() : null;
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
     await page.evaluate(() => window.getSelection().removeAllRanges());
     await page.waitForTimeout(300);
-    return { opened, selected };
+    return noWordSelection ? { opened, selected, heading } : { opened, selected };
   };
   const word = await opens(await pointOn(page, WORD_BLOCK, WORD));
   const drawn = await pointOn(page, 5, null, SALLA);
@@ -428,6 +438,17 @@ async function renderedText(page, base, touch) {
     '  190 today: in Study a double-tap on the drawn words of ﷺ selects the sign itself, and the dictionary is asked for it',
     { word: studyTaps.word.opened, sign: studyTaps.sign, drawn: studyTaps.drawnWidth > 20 },
     { word: true, sign: { opened: true, selected: SALLA }, drawn: true },
+  );
+  // Selection step P5: a double-tap that selects no word, as on the tablet,
+  // looks the word up from where it landed (dictionaryWordFor). Before P5
+  // Study read the selection only, so this opened nothing (W8 by finger).
+  // The drawn words have no characters to measure, so there it still finds
+  // nothing: 190 as Reading mode always had it.
+  const studyNoWord = await doubleTaps(page, { noWordSelection: true });
+  check(
+    '  P5: a double-tap that selects no word (the tablet\'s): in Study the word under it opens the dictionary on its root, the drawn words of ﷺ nothing (wordAtPoint, 190)',
+    { word: studyNoWord.word, sign: studyNoWord.sign.opened },
+    { word: { opened: true, selected: '', heading: 'ع م ل' }, sign: false },
   );
   const signOnly = await page.evaluate(({ id, offset }) => {
     const element = document.querySelector(`[data-block-id="${id}"]`);
@@ -620,13 +641,106 @@ async function renderedText(page, base, touch) {
     { failed, ...reading },
     { failed: true, mounted: RENDERED_TEXTS.length, mismatched: [] },
   );
+  // Since P5 Reading mode's text selects, so a double-click selects its word
+  // here as in Study, and the drawn words' double-click selects the sign and
+  // asks for it, as Study's does (above). Before P5 nothing could be selected
+  // here and the drawn words found nothing; that road is the next check's.
   const readingTaps = await doubleTaps(page);
   check(
-    '  190 today: in Reading mode too, a double-tap on a word opens the dictionary, on the drawn words nothing (wordAtPoint)',
-    { word: readingTaps.word.opened, sign: readingTaps.sign.opened },
-    { word: true, sign: false },
+    '  190 in Reading mode since P5, as in Study: a double-tap on a word opens the dictionary, on the drawn words of ﷺ the sign is selected and asked for',
+    { word: readingTaps.word.opened, sign: readingTaps.sign },
+    { word: true, sign: { opened: true, selected: SALLA } },
+  );
+  // The tablet's double-tap, which selects no word: the word from the point,
+  // the drawn words nothing (wordAtPoint, 190 as before P5). The quick
+  // translation under the word's paragraph stays open: the first click's
+  // paragraph tap was waiting, and the double-tap cancelled it.
+  const readingNoWord = await doubleTaps(page, { noWordSelection: true });
+  check(
+    '  and with no word selected (the tablet\'s double-tap): the word under it opens the dictionary on its root, the drawn words nothing, and its paragraph stays open',
+    { word: readingNoWord.word, sign: readingNoWord.sign.opened, open: await quick.count() },
+    { word: { opened: true, selected: '', heading: 'ع م ل' }, sign: false, open: 1 },
   );
   await page.evaluate((book) => localStorage.removeItem(`shamela-reader.reading-mode.${book}`), RENDERED_BOOK);
+}
+
+/**
+ * Selection step P5 (docs/plans/selection.md): in Reading mode a long press
+ * selects, as in Study, and a tap translates the whole paragraph. A long
+ * press's selection is set with setBaseAndExtent, as the handles would leave
+ * it: the rail shows, with Study's whole list (the owner's Q6 and Q7), and
+ * Translate on it makes a card. A tap on the marked name in block 9 while
+ * text is selected only clears the selection: no sheet, and no quick
+ * translation either. The same tap with nothing selected translates its
+ * paragraph and opens no sheet, which is what makes the refusal mean
+ * something. The provider's network is cut, so the quick translation shows
+ * its error panel.
+ */
+async function readingLongPress(page, touch) {
+  console.log('  -- Reading mode: a long press selects, a tap translates (P5) --');
+  const rail = page.getByRole('toolbar', { name: 'Actions for the selected text' });
+  const sheets = page.locator('[role="dialog"]');
+  const entity = page.locator(`[data-block-id="${blockId(MARKED_BLOCK)}"] [data-entity-id="entity-marked"]`);
+  const tapEntity = () => (touch ? entity.tap() : entity.click());
+  const actions = () =>
+    rail.getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+  const fresh = async () => {
+    await page.reload();
+    await entity.waitFor();
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await entity.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
+  };
+
+  // Study's list for the selection used below, to hold Reading mode's to.
+  await fresh();
+  await select(page, blockId(7), 3, blockId(7), 20);
+  await page.waitForTimeout(300);
+  const studyActions = (await rail.count()) ? await actions() : [];
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+
+  // No card from the cases above, so the card read back is this one's.
+  await clearCards(page);
+  await page.evaluate((book) => localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading'), BOOK);
+  await fresh();
+  await select(page, blockId(7), 3, blockId(7), 20);
+  await page.waitForTimeout(300);
+  const readingActions = (await rail.count()) ? await actions() : [];
+  check('Reading mode (P5): a long press\'s selection shows the rail, with Study\'s whole list, marks included',
+    { rail: await rail.count(), actions: readingActions, marks: readingActions.filter((label) => /mark/i.test(label ?? '')).length > 0 },
+    { rail: 1, actions: studyActions, marks: true });
+  const card = await translateAndRead(page);
+  check('  Translate on it makes a card of exactly that selection', anchorsOf(card),
+    { startBlockId: blockId(7), startOffset: 3, endBlockId: blockId(7), endOffset: 20 });
+
+  // A fresh page: the card just made may have opened the cards sheet over the
+  // text in portrait.
+  await fresh();
+  await select(page, blockId(7), 3, blockId(7), 20);
+  await page.waitForTimeout(300);
+  const railUp = await rail.count();
+  await tapEntity();
+  await page.waitForTimeout(800); // past the tap's 300 ms wait and the debounce
+  check('  a tap on a marked name while selected clears the selection and opens nothing: no sheet, no quick translation',
+    {
+      railUp,
+      selected: await page.evaluate(() => !(window.getSelection()?.isCollapsed ?? true)),
+      sheets: await sheets.count(),
+      quick: await page.locator('[data-quick-translation]').count(),
+      rail: await rail.count(),
+    },
+    { railUp: 1, selected: false, sheets: 0, quick: 0, rail: 0 });
+  await tapEntity();
+  await page.waitForTimeout(800);
+  check('  the same tap with nothing selected translates its paragraph, and opens no sheet',
+    {
+      quick: await page.locator(`[data-quick-translation="${blockId(MARKED_BLOCK)}"]`).count(),
+      sheets: await sheets.count(),
+    },
+    { quick: 1, sheets: 0 });
+
+  await page.evaluate((book) => localStorage.removeItem(`shamela-reader.reading-mode.${book}`), BOOK);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
 }
 
 /**
@@ -952,6 +1066,7 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await page.evaluate(() => window.getSelection().removeAllRanges());
 
   await tapRule(page, contextOptions.hasTouch === true);
+  await readingLongPress(page, contextOptions.hasTouch === true);
   await renderedText(page, base, contextOptions.hasTouch === true);
   await selectionReport(page, base, contextOptions.hasTouch === true);
 

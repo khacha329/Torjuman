@@ -119,19 +119,58 @@ function onReaderText(event: Event): boolean {
   return Boolean(target?.closest('[data-block-id]'));
 }
 
+/**
+ * The word a double-tap at the event's point asks the dictionary for, and
+ * the paragraph to anchor its sheet to: the browser's own word selection if
+ * the double-tap made one, and otherwise the word measured under the point
+ * (`wordAtPoint`). Null when neither finds a single word.
+ *
+ * Both, because browsers differ. Chrome on a desktop selects the word on a
+ * double-click, and before step P5 that selection was all Study read.
+ * DuckDuckGo on the owner's tablet delivers both taps (44–77 ms apart) and a
+ * `dblclick`, but leaves only a caret, no word selected (W8 by finger,
+ * 2026-12-05), so Study's double-tap opened nothing there. Reading mode
+ * always measured the point, since nothing could be selected in it; now that
+ * its text selects too, it takes the same two roads as Study. The selection
+ * comes first where it exists because it is the word the user saw
+ * highlighted, which `wordAtPoint`'s nearest-line rule might not pick. The
+ * drawn words of an honorific have no characters of their own, so on the
+ * point road a double-tap on them finds nothing, as before (FOUND_ISSUES 190).
+ */
+function dictionaryWordFor(
+  blocks: Block[],
+  event: MouseEvent,
+): { word: string; element: HTMLElement; via: 'selection' | 'point'; anchor: SelectionAnchor | null } | null {
+  const target = event.target instanceof Element ? event.target : null;
+  const paragraph = target?.closest('[data-block-id]');
+  const selected = readSelection(blocks);
+  if (selected && isSingleWord(selected.sourceText) && paragraph instanceof HTMLElement) {
+    return { word: selected.sourceText, element: paragraph, via: 'selection', anchor: selected };
+  }
+  const found = wordAtPoint(blocks, event.clientX, event.clientY);
+  if (found && isSingleWord(found.word)) {
+    return { word: found.word, element: found.element, via: 'point', anchor: null };
+  }
+  return null;
+}
+
 export function useSelectionController({
   blocks,
   logSelection,
   dictionary,
-  inReadingMode,
   lookUpWord,
+  cancelWaitingTap,
 }: {
   blocks: Block[];
   /** Whether the selection log records: Experimental features is on. */
   logSelection: boolean;
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
-  inReadingMode: boolean;
   lookUpWord: ReturnType<typeof useWordLookup>['lookUpWord'];
+  /**
+   * Drops a Reading-mode tap still waiting out its 300 ms (readingTap.ts):
+   * a double-tap is not a tap, whatever its first click started.
+   */
+  cancelWaitingTap: () => void;
 }) {
   const [selection, setSelection] = useState<SelectionPeek>({
     active: false,
@@ -351,71 +390,59 @@ export function useSelectionController({
   /**
    * Double-tap opens the dictionary directly.
    *
-   * No new gesture is introduced: selecting a word on double-click is already
-   * native browser behaviour, so this hooks the resulting selection rather than
-   * reimplementing word detection.
+   * No new gesture is introduced: the browser already sends a `dblclick` for a
+   * double-tap, and the word comes from its word selection where it makes one,
+   * or from where the finger landed where it does not (`dictionaryWordFor`).
+   * In Study and Reading mode alike since step P5 (docs/plans/selection.md).
    *
-   * Except in Reading mode, where nothing can be selected (index.css,
-   * `.reader-reading-mode`) and the word is found from where the finger landed
-   * instead (`wordAtPoint`, docs/plans/lecture-mode.md D6).
+   * The action is unambiguous here, so the sheet opens directly and the rail
+   * is skipped. Either way the selection is cleared: a word selection would
+   * otherwise stay up with the system bar over the sheet, and the caret a
+   * double-tap leaves on the tablet with it.
+   *
+   * A Reading-mode tap still waiting for its 300 ms is dropped too. Its own
+   * second click cancels it where a double-tap selects nothing (readingTap.ts),
+   * but where it selects a word that second click began with no selection and
+   * made one, so the tap rule refuses it and it never reaches the waiting tap,
+   * which would then open the paragraph under the dictionary.
    */
   useEffect(() => {
     const onDoubleClick = (event: MouseEvent) => {
-      if (!dictionary) return;
       const target = event.target as HTMLElement | null;
       if (!target?.closest?.('[data-block-id]')) return;
+      cancelWaitingTap();
+      if (!dictionary) return;
 
-      if (inReadingMode) {
-        const found = wordAtPoint(blocks, event.clientX, event.clientY);
-        if (found && isSingleWord(found.word)) {
-          if (selectionLog.isRecording()) {
-            selectionLog.record('action', {
-              action: 'dictionary',
-              via: 'dblclick, Reading mode',
-              ...selectionLog.excerpt(found.word),
-            });
-          }
-          lookUpWord(found.word, found.element);
-        }
-        return;
-      }
-
-      const found = readSelection(blocks);
-      if (!found || !isSingleWord(found.sourceText)) return;
+      const found = dictionaryWordFor(blocks, event);
+      if (!found) return;
       if (selectionLog.isRecording()) {
         selectionLog.record('action', {
           action: 'dictionary',
-          via: 'dblclick',
-          ...selectionLog.describeAnchor(found),
+          via: found.via === 'selection' ? 'dblclick' : 'dblclick, at the point',
+          ...(found.anchor ? selectionLog.describeAnchor(found.anchor) : selectionLog.excerpt(found.word)),
         });
       }
-
-      const element = target.closest('[data-block-id]');
-      if (element instanceof HTMLElement) {
-        lookUpWord(found.sourceText, element);
-        // The action is unambiguous here, so the sheet opens directly and the
-        // rail is skipped. Clearing the selection also takes the system bar
-        // with it.
-        startActing('dictionary');
-        window.getSelection()?.removeAllRanges();
-        setSelection({
+      lookUpWord(found.word, found.element);
+      startActing('dictionary');
+      window.getSelection()?.removeAllRanges();
+      setSelection({
         active: false,
         singleWord: false,
         shortSelection: false,
         text: '',
         centerY: null,
       });
-      }
     };
 
     document.addEventListener('dblclick', onDoubleClick);
     return () => document.removeEventListener('dblclick', onDoubleClick);
-  }, [blocks, dictionary, inReadingMode, lookUpWord, startActing]);
+  }, [blocks, cancelWaitingTap, dictionary, lookUpWord, startActing]);
 
   /**
    * Drop the selection, its handles and the system bar with it, and the
-   * rail's peek. Switching to Reading mode calls it, so the rail and handles
-   * do not outlive the mode that allowed them.
+   * rail's peek. Switching to Reading mode calls it: a selection made for
+   * Study's work is not carried into a lesson (ReaderScreen's
+   * `setReadingMode`).
    */
   const reset = useCallback(() => {
     window.getSelection()?.removeAllRanges();
@@ -430,10 +457,12 @@ export function useSelectionController({
   }, [setPhase]);
 
   /**
-   * Whether a click on the text is a tap that should do something: open the
-   * entity under it, or in Reading mode toggle the paragraph's quick
-   * translation. Asked by BlockList's `handleBlockPointer`, the one place
-   * those taps start.
+   * Whether a click on the text is a tap that should do something: in Study
+   * open the entity under it, in Reading mode toggle the paragraph's quick
+   * translation, wherever on the paragraph it lands. Asked by BlockList's
+   * `handleBlockPointer`, the one place those taps start. Since step P5 a
+   * long press selects in Reading mode too, so this is also what keeps its
+   * click from translating the paragraph it selected in.
    *
    * No while a selection stands (the rule before P4c, kept). Otherwise the
    * click's gesture decides, as remembered from its pointerdown: no if it

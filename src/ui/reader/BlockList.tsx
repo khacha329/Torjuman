@@ -78,6 +78,10 @@ interface BlockListProps {
   markers: Map<string, CardMarker>;
   /** Each block's share of the resolved entities. */
   entitiesByBlock: Map<string, EntityRange[]>;
+  /**
+   * Open a verse, ḥadīth or name: tapped in the text in Study, or its chip
+   * tapped under a quick translation in Reading mode.
+   */
   onEntityTap: (entity: Entity, anchor: HTMLElement) => void;
   /** Each block's share of the reading marks. */
   marksByBlock: Map<string, MarkRange[]>;
@@ -87,9 +91,10 @@ interface BlockListProps {
   /** Margin long-press: open the Skip / Read / Clear / Note menu. */
   onMarginHold?: (block: Block, anchor: HTMLElement) => void;
   /**
-   * Reading mode: a tap on a paragraph's text that hit no verse, ḥadīth or
-   * name (those still open their sheets). Absent in Study, where tapping the
-   * text is how a cursor is placed before selecting (see ReaderScreen).
+   * Reading mode: a tap anywhere on a paragraph's text, a verse, ḥadīth or
+   * name in it included (step P5). Absent in Study, where tapping the text is
+   * how a cursor is placed before selecting, and a marked word opens its
+   * sheet (see ReaderScreen).
    */
   onParagraphTap?: (block: Block, element: HTMLElement) => void;
   /** Reading mode: the open paragraphs' quick translations, by block id. */
@@ -231,25 +236,29 @@ export function BlockList({
    * to the normal selection path untouched, and a tap that only clears a
    * selection opens nothing.
    *
-   * In Reading mode a tap that hit no entity goes to `onParagraphTap`, which
-   * shows or hides the paragraph's quick translation. Nothing can be selected
-   * there (index.css, `.reader-reading-mode`), so only the gesture's length and
-   * movement can refuse it.
+   * In Reading mode every tap the rule allows goes to `onParagraphTap`, which
+   * shows or hides the paragraph's quick translation: a tap on a verse, a
+   * ḥadīth or a name in it too (step P5, docs/plans/selection.md; the owner
+   * asked that a tap in Reading mode always translate the whole paragraph).
+   * Their sheets open from the chips under the quick translation instead
+   * (QuickTranslationView). Text selects there as in Study since P5, so the
+   * same rule keeps a long press's click from translating.
    */
   const handleBlockPointer = useCallback(
     (event: React.MouseEvent<HTMLParagraphElement>) => {
       if (!tapAllowed(event.nativeEvent)) return;
 
-      const target = (event.target as HTMLElement).closest?.('[data-entity-id]');
-      if (!(target instanceof HTMLElement)) {
-        // Reading mode's paragraph tap: the text, not a marked word in it.
-        if (!onParagraphTap) return;
+      // Reading mode's paragraph tap: anywhere on the paragraph.
+      if (onParagraphTap) {
         const paragraph = event.currentTarget;
         const index = indexById.get(paragraph.getAttribute('data-block-id') ?? '');
         const block = index === undefined ? undefined : blocks[index];
         if (block) onParagraphTap(block, paragraph);
         return;
       }
+
+      const target = (event.target as HTMLElement).closest?.('[data-entity-id]');
+      if (!(target instanceof HTMLElement)) return;
 
       const id = target.getAttribute('data-entity-id');
       const blockId = target.closest('[data-block-id]')?.getAttribute('data-block-id');
@@ -512,8 +521,8 @@ export function BlockList({
   // and there are OVERSCAN of them either side of the screen. These always
   // call the latest handler, so nothing is lost by keeping their identity
   // fixed.
-  const latest = useRef({ onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry });
-  latest.current = { onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry };
+  const latest = useRef({ onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry, onEntityTap });
+  latest.current = { onMarginTap, onMarginHold, onMarkerClick, handleBlockPointer, onQuickRetry, onEntityTap };
   const stableMarginTap = useCallback((block: Block) => latest.current.onMarginTap?.(block), []);
   const stableMarginHold = useCallback(
     (block: Block, anchor: HTMLElement) => latest.current.onMarginHold?.(block, anchor),
@@ -529,6 +538,10 @@ export function BlockList({
   );
   const stableQuickRetry = useCallback(
     (row: InlineQuick['row']) => latest.current.onQuickRetry?.(row),
+    [],
+  );
+  const stableEntityOpen = useCallback(
+    (entity: Entity, anchor: HTMLElement) => latest.current.onEntityTap(entity, anchor),
     [],
   );
 
@@ -579,6 +592,7 @@ export function BlockList({
                 onBlockClick={stableBlockClick}
                 quick={quickByBlock?.get(block.id)}
                 onQuickRetry={stableQuickRetry}
+                onQuickEntity={stableEntityOpen}
               />
             );
           })}

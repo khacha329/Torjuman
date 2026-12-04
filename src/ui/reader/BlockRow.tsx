@@ -2,7 +2,7 @@ import {
   memo,
   useRef,
 } from 'react';
-import type { Block, EntityRange, MarkRange } from '../../types';
+import type { Block, Entity, EntityRange, MarkRange } from '../../types';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import { toArabicNumerals } from '../../lib/arabic';
 import { isDivider } from '../../shamela/structure';
@@ -48,6 +48,7 @@ export const BlockRow = memo(function BlockRow({
   onBlockClick,
   quick,
   onQuickRetry,
+  onQuickEntity,
 }: {
   index: number;
   block: Block;
@@ -73,6 +74,8 @@ export const BlockRow = memo(function BlockRow({
   /** Reading mode: the paragraph's quick translation, when it is open. */
   quick?: InlineQuick;
   onQuickRetry: (row: InlineQuick['row']) => void;
+  /** A chip under the quick translation: open that verse, ḥadīth or name. */
+  onQuickEntity: (entity: Entity, anchor: HTMLElement) => void;
 }) {
   return (
     <div
@@ -157,8 +160,12 @@ export const BlockRow = memo(function BlockRow({
 
         {/* Reading mode's quick translation, under the paragraph and outside
             it, so it is never part of a block offset. Inside the measured
-            row: opening it re-measures the row, and the rows below move. */}
-        {quick && <QuickTranslationView quick={quick} onRetry={onQuickRetry} />}
+            row: opening it re-measures the row, and the rows below move. The
+            paragraph's verses, ḥadīth and names go with it, as chips: in
+            Reading mode a tap on them is the paragraph's (step P5). */}
+        {quick && (
+          <QuickTranslationView quick={quick} onRetry={onQuickRetry} entities={entities} onOpenEntity={onQuickEntity} />
+        )}
       </div>
     </div>
   );

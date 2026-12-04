@@ -413,18 +413,20 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     blocks,
     logSelection,
     dictionary,
-    inReadingMode,
     lookUpWord,
+    cancelWaitingTap: singleTap.cancel,
   });
 
   /**
-   * Switching to Reading mode drops any selection, so its rail and handles do not
-   * outlive the mode that allowed them.
+   * Switching to Reading mode drops any selection, with its rail and handles.
+   * Reading mode selects too since step P5 (docs/plans/selection.md), but a
+   * selection made for Study's work is not what a lesson starts from, and the
+   * owner's plan keeps the clearing.
    */
   const setReadingMode = useCallback(
     (mode: ReadingMode) => {
       if (mode === 'reading') {
-        // The margin menu too: marking is off in Reading mode.
+        // The margin menu too: the margin is not a control in Reading mode.
         setMarginMenu(null);
         resetSelection();
       }
@@ -771,32 +773,31 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               translatedBlockIds={translatedBlockIds}
               markers={markers}
               entitiesByBlock={entitiesByBlock}
+              // A verse, ḥadīth or name tapped in Study, or its chip under a
+              // quick translation in Reading mode, where a tap on the text
+              // itself is the paragraph's (step P5, docs/plans/selection.md).
+              // The sheet is anchored to whichever was tapped.
               onEntityTap={(entity, anchorElement) => {
-                // In Reading mode a tap waits to be sure it is not half of a
-                // double-tap, which opens the dictionary instead (readingTap.ts).
-                const openEntity = () => {
-                  // A name opens the biographical lookup rather than the
-                  // verse/ḥadīth sheet — both kinds of it. `label` is the name as
-                  // the book printed it; `reference` is its folded form.
-                  //
-                  // The selection passed is the printed form deliberately: the
-                  // lookup re-folds it, and the sheet's header shows the reader
-                  // the words they actually tapped rather than a normalised
-                  // string they never wrote.
-                  if (entity.type === 'narrator' || entity.type === 'person') {
-                    setBiography({
-                      selection: entity.label ?? entity.reference,
-                      anchor: anchorElement,
-                    });
-                    return;
-                  }
-                  setEntitySheet({ entity, anchor: anchorElement });
-                };
-                if (inReadingMode) singleTap.tap(`entity:${entity.id}`, openEntity);
-                else openEntity();
+                // A name opens the biographical lookup rather than the
+                // verse/ḥadīth sheet — both kinds of it. `label` is the name as
+                // the book printed it; `reference` is its folded form.
+                //
+                // The selection passed is the printed form deliberately: the
+                // lookup re-folds it, and the sheet's header shows the reader
+                // the words they actually tapped rather than a normalised
+                // string they never wrote.
+                if (entity.type === 'narrator' || entity.type === 'person') {
+                  setBiography({
+                    selection: entity.label ?? entity.reference,
+                    anchor: anchorElement,
+                  });
+                  return;
+                }
+                setEntitySheet({ entity, anchor: anchorElement });
               }}
-              // Reading mode: a tap on a paragraph opens or closes its quick
-              // translation, once it is sure not to be half of a double-tap.
+              // Reading mode: a tap anywhere on a paragraph, a verse, ḥadīth or
+              // name in it included, opens or closes its quick translation, once
+              // it is sure not to be half of a double-tap.
               onParagraphTap={
                 inReadingMode ? (block) => singleTap.tap(`block:${block.id}`, () => quick.toggle(block)) : undefined
               }
@@ -806,8 +807,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               // The author's marks still render in the margin; the margin just
               // stops being a control. Undefined rather than a no-op so the
               // band also leaves the tab order — see MarginTarget. Likewise in
-              // Reading mode, where marking is off: a tap near the margin
-              // while following a lesson must not mark a passage skip.
+              // Reading mode: a tap near the margin while following a lesson
+              // must not mark a passage skip. Marks are made there from the
+              // rail, after a long press (step P5; the owner's Q7).
               onMarginTap={readOnly || inReadingMode ? undefined : (block) => void marks.toggleBlockSkip(block)}
               onMarginHold={
                 readOnly || inReadingMode
@@ -919,9 +921,10 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       )}
 
       <ReaderSheets
-        // No rail in Reading mode: nothing there can be selected, and a
-        // selection left from Study is dropped on the switch.
-        selection={inReadingMode ? { ...selection, active: false } : selection}
+        // The rail in Reading mode too, Study's whole list, marks included,
+        // since a long press selects there (step P5; the owner's Q6 and Q7).
+        // Only the margin stays inert in Reading mode.
+        selection={selection}
         translator={translator}
         dictionary={dictionary}
         biographyAvailable={biographyAvailable}

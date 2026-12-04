@@ -990,9 +990,10 @@ async function doubleTap(page, { exact = false } = {}) {
 /**
  * Reading mode's gestures (docs/plans/lecture-mode.md, step 4): the header's
  * switch is remembered for this book across a reload; the margin is not a
- * control; a drag over the text and a triple-click leave nothing selected and
- * no rail; double-tap still opens the dictionary, found from the tap's
- * position; and Study brings the margin back and forgets the entry.
+ * control; the text can be selected as in Study, and the quick translation
+ * cannot (selection step P5, which reversed lecture-mode's D6); double-tap
+ * still opens the dictionary on the word tapped; and Study brings the margin
+ * back and forgets the entry.
  */
 async function readingGestures(page) {
   const key = `shamela-reader.reading-mode.${BOOK}`;
@@ -1000,27 +1001,34 @@ async function readingGestures(page) {
   const studyButton = page.getByRole('button', { name: 'Study', exact: true });
   const marginTargets = () => page.locator('[aria-label="Tap to mark this passage skip"]').count();
   const studyMargins = await marginTargets();
-  // Aimed at the paragraph's own fourth character, measured, so the clicks
-  // below land on text at either size.
-  const onText = await page.evaluate((id) => {
-    const element = document.querySelector(`[data-block-id="${id}"]`);
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    walker.nextNode();
-    const range = document.createRange();
-    range.setStart(walker.currentNode, 3);
-    range.setEnd(walker.currentNode, 4);
-    const rect = range.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  }, blockId(0));
-  // The control is the mechanism itself, the paragraph's computed
-  // user-select, text in Study and none in Reading mode: an emulated triple-click
-  // selected the paragraph in Study at 960×600 and selected nothing at
-  // 600×960, so it cannot show that Reading mode is what stops it.
+  // The mechanism itself, the computed user-select. Until selection step P5
+  // it pinned none on the paragraphs in Reading mode, and a drag and a
+  // triple-click that selected nothing; since P5 a long press selects there
+  // as in Study (the owner's item 7), so the paragraphs must stay text, and
+  // only the quick translation under one is none. There is no key in this
+  // scenario, so no quick translation opens: a stand-in, under the same
+  // class as the reading column, measures the rule that applies to one. The
+  // selection itself, the rail and the tap rule in Reading mode are check S's
+  // (readingLongPress), which can set a selection as a long press leaves it.
   const userSelect = () =>
     page.evaluate((id) => getComputedStyle(document.querySelector(`[data-block-id="${id}"]`)).userSelect, blockId(0));
+  const quickSelect = () =>
+    page.evaluate(() => {
+      const column = document.createElement('div');
+      column.className = 'reader-reading-mode';
+      const quick = document.createElement('div');
+      quick.setAttribute('data-quick-translation', 'stand-in');
+      quick.textContent = 'stand-in';
+      column.append(quick);
+      document.body.append(column);
+      const value = getComputedStyle(quick).userSelect;
+      column.remove();
+      return value;
+    });
   const studySelect = await userSelect();
   await readingButton.tap();
   const readingSelect = await userSelect();
+  const readingQuickSelect = await quickSelect();
   const stored = await page.evaluate((name) => localStorage.getItem(name), key);
   check(
     'Reading mode: the switch is on and remembered for this book, and the margin is no longer a control',
@@ -1028,29 +1036,12 @@ async function readingGestures(page) {
     `stored ${JSON.stringify(stored)}, margin targets ${studyMargins} → ${await marginTargets()}`,
   );
 
-  const box = await page.locator(`[data-block-id="${blockId(0)}"]`).boundingBox();
-  await page.mouse.move(box.x + box.width - 10, box.y + 12);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 20, box.y + box.height - 12, { steps: 8 });
-  await page.mouse.up();
-  await page.mouse.click(onText.x, onText.y, { clickCount: 3 });
-  await settle(page, 400);
-  const left = await page.evaluate(() => ({
-    collapsed: window.getSelection()?.isCollapsed ?? true,
-    rail: document.querySelector('[role="toolbar"]') !== null,
-  }));
   check(
-    '  the text cannot be selected (user-select text → none); a drag and a triple-click select nothing, and no rail appears',
-    studySelect === 'text' && readingSelect === 'none' && left.collapsed && !left.rail,
-    `${JSON.stringify(left)}, user-select ${studySelect} → ${readingSelect}`,
+    '  the text can be selected as in Study (user-select text → text), and a quick translation cannot (none)',
+    studySelect === 'text' && readingSelect === 'text' && readingQuickSelect === 'none',
+    `paragraph ${studySelect} → ${readingSelect}, quick translation ${readingQuickSelect}`,
   );
 
-  // The triple-click above is a double-tap and then a tap, and that tap has
-  // opened block 0, which with no key here put up the notice. Dismissed, so
-  // what follows sees only the double-tap.
-  await settle(page, 500);
-  const dismiss = page.getByRole('button', { name: 'Dismiss' });
-  if (await dismiss.count()) await dismiss.first().click();
   await doubleTap(page, { exact: true });
   await page.keyboard.press('Escape');
   // The double-tap's two clicks must not also open (and close) the
@@ -1155,6 +1146,64 @@ async function readingInline(page) {
     '  and back at the top the paragraph is still open, the rows edge to edge',
     still === 1 && joinedAgain.worst <= 1.5,
     `open ${still}, ${JSON.stringify(joinedAgain)}`,
+  );
+}
+
+/**
+ * Selection step P5 (docs/plans/selection.md): in Reading mode a tap on a
+ * verse is its paragraph's. Block 12 is the verse 14:7 and nothing else, so
+ * before P5 a tap on it opened the Qurʾān sheet and its paragraph could not
+ * be translated by a tap at all. Now it opens the paragraph's quick
+ * translation and no sheet, and under it "In this paragraph:" holds the
+ * verse's chip, which opens the sheet. Every request but the app's own is
+ * aborted, so the quick translation ends in its error panel: the chips show
+ * whatever its status (the owner's Q8), and the sheet has the bundled
+ * translation.
+ */
+async function readingVerse(page, base) {
+  await ownHostOnly(page, base);
+  await page.evaluate((book) => {
+    localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-r-check-not-a-real-key');
+    localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading');
+  }, BOOK);
+  await page.reload();
+  await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+  await settle(page);
+
+  const verse = page.locator(`[data-block-id="${blockId(VERSE_BLOCK)}"] [data-entity-id]`).first();
+  if (!(await verse.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
+    check('Reading mode: the verse is detected, so a tap on it can be tested', false, 'no entity marked');
+    return;
+  }
+  // High on the screen, so its quick translation and the chip fit below it.
+  await page.evaluate(({ id, y }) => {
+    const element = document.querySelector(`[data-block-id="${id}"] [data-entity-id]`);
+    window.scrollBy(0, element.getBoundingClientRect().top - y);
+  }, { id: blockId(VERSE_BLOCK), y: POPOVER_ANCHOR_Y });
+  await settle(page, 300);
+  const box = await verse.boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + Math.min(box.height / 2, 20));
+  const quick = page.locator(`[data-quick-translation="${blockId(VERSE_BLOCK)}"]`);
+  const opened = await quick.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await settle(page, 600);
+  const sheetsAfterTap = await page.locator('[role="dialog"]').count();
+  check(
+    "Reading mode: a tap on a verse opens its paragraph's quick translation, not the verse's sheet",
+    opened && sheetsAfterTap === 0,
+    `quick translation ${opened ? 'open' : 'not open'}, sheets ${sheetsAfterTap}`,
+  );
+
+  const failed = await quick.getByRole('button', { name: /Retry/ }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  const chips = quick.locator('[data-quick-entities] button');
+  const count = await chips.count();
+  const label = count ? await chips.first().getAttribute('aria-label') : null;
+  if (count === 1) await chips.first().tap();
+  const dialog = page.locator('[role="dialog"]');
+  const sheet = await dialog.getByText('(bundled)').first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+  check(
+    `  under it, with its translation failed, "In this paragraph:" has the verse's chip, and the chip opens the verse's sheet`,
+    failed && count === 1 && /^Qurʾān /.test(label ?? '') && sheet,
+    `error panel ${failed}, chips ${count} (${JSON.stringify(label)}), sheet with the bundled translation ${sheet}`,
   );
 }
 
@@ -1292,6 +1341,7 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
+  await scenario(browser, base, profile, "Reading mode: a tap on a verse opens its paragraph, the chip its sheet", (page) => readingVerse(page, base));
 
   // Dark mode (docs/plans/dark-mode.md, the owner's Q12): switching the theme
   // changes colours only, so nothing may move. With Theme: System the app
@@ -2202,6 +2252,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
+  await scenario(browser, base, profile, "Reading mode: a tap on a verse opens its paragraph, the chip its sheet", (page) => readingVerse(page, base));
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';
