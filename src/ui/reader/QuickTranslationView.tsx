@@ -42,7 +42,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
     <div
       dir="ltr"
       data-quick-translation={row.startBlockId}
-      className="ltr-isolate mt-1 mb-4 rounded-md border border-rule bg-white/80 px-3 py-2 text-[15px] shadow-sm"
+      className="ltr-isolate mt-1 mb-4 rounded-md border border-rule bg-surface/80 px-3 py-2 text-[15px] shadow-sm"
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
         <span className="font-medium text-ink">{servedFromCard ? 'Your card' : 'Quick translation'}</span>
@@ -86,7 +86,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
       {row.status === 'error' && <ErrorPanel card={row} onRetry={() => onRetry(row)} retrying={retrying} />}
 
       {row.status === 'complete' && row.partial && (
-        <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           <strong>Only part of this paragraph was translated.</strong> {row.partial.message}
         </p>
       )}
@@ -94,7 +94,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
         !row.partial &&
         row.coverage !== undefined &&
         isIncomplete({ sourceWords: 0, translatedWords: 0, ratio: row.coverage, reachedEnd: row.reachedEnd ?? true }) && (
-          <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+          <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
             <strong>This translation is incomplete.</strong>{' '}
             {row.reachedEnd === false
               ? 'It stops before the end of the paragraph.'

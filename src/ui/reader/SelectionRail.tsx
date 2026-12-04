@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useReadOnly } from '../../app/readOnly';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { SelectionAction, SelectionActionId } from '../../types';
 import { RAIL_WIDTH } from '../useLayoutMode';
 
 // Actions for the current selection, in a vertical rail on the left edge.
@@ -33,55 +33,28 @@ import { RAIL_WIDTH } from '../useLayoutMode';
 // ---------------------------------------------------------------------------
 
 export interface SelectionRailProps {
-  /** True when the selection is exactly one word — enables the word actions. */
-  singleWord: boolean;
   /**
-   * True when the selection is short enough to be a name — roughly one to five
-   * words. Longer than that is a phrase, and offering to look it up in a
-   * biographical dictionary would be an affordance that never succeeds.
+   * The actions to offer, in order, from `actionsFor` (selectionActions.ts),
+   * which decides them; the rail only presents them (docs/plans/selection.md,
+   * step P4b).
    */
-  shortSelection: boolean;
-  busy: boolean;
-  dictionaryAvailable: boolean;
-  meaningAvailable: boolean;
-  /** Whether any biographical work is imported and indexed. */
-  biographyAvailable: boolean;
+  actions: SelectionAction[];
   /**
    * Viewport y of the middle of the selection. The rail centres on it where
    * there is room and clamps to stay wholly on screen where there is not.
    */
   centerY: number | null;
-  onTranslate: () => void;
-  /** A Sources card for the selection: a search box, prefilled, searched only when confirmed. */
-  onSources: () => void;
-  onMeaning: () => void;
-  onDictionary: () => void;
-  onBiography: () => void;
-  onMarkRead: () => void;
-  onMarkSkip: () => void;
-  onClearMarks: () => void;
+  /** Runs the tapped action on the selection. */
+  run: (id: SelectionActionId) => void;
 }
 
-export function SelectionRail({
-  singleWord,
-  shortSelection,
-  busy,
-  dictionaryAvailable,
-  meaningAvailable,
-  biographyAvailable,
-  centerY,
-  onTranslate,
-  onSources,
-  onMeaning,
-  onDictionary,
-  onBiography,
-  onMarkRead,
-  onMarkSkip,
-  onClearMarks,
-}: SelectionRailProps) {
-  const readOnly = useReadOnly();
+export function SelectionRail({ actions, centerY, run }: SelectionRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null);
+  // The word actions are offered exactly when the selection is one word
+  // (actionsFor). The rail is placed again when that changes, as it was when
+  // it took `singleWord` itself.
+  const singleWord = actions.some((action) => action.group === 'word');
 
   // Centred on the selection, clamped so the whole rail stays on screen — the
   // case that matters is a selection in the first or last line of the viewport,
@@ -108,7 +81,7 @@ export function SelectionRail({
       role="toolbar"
       aria-label="Actions for the selected text"
       // Above the card bottom sheet, which sits at z-50.
-      className="ltr-isolate no-select selection-rail fixed z-[60] flex flex-col items-center gap-1 rounded-r-xl border border-l-0 border-rule bg-white/95 py-2 shadow-[2px_0_12px_rgba(0,0,0,0.10)] backdrop-blur"
+      className="ltr-isolate no-select selection-rail fixed z-[60] flex flex-col items-center gap-1 rounded-r-xl border border-l-0 border-rule bg-surface/95 py-2 shadow-[2px_0_12px_rgba(0,0,0,0.10)] backdrop-blur"
       style={{
         top: top ?? -9999,
         left: 'env(safe-area-inset-left, 0px)',
@@ -120,106 +93,82 @@ export function SelectionRail({
       onMouseDown={(event) => event.preventDefault()}
       onTouchStart={(event) => event.preventDefault()}
     >
-      {/* Translate spends somebody's money on somebody's key, and Sources
-          makes a card whose Explain does. In a shared view there is neither
-          key nor a card list to add to, so they are absent rather than
-          disabled — see app/readOnly.ts. */}
-      {!readOnly && (
-        <>
-          <RailAction
-            label={busy ? 'Translating…' : 'Translate'}
-            onClick={onTranslate}
-            disabled={busy}
-            primary
-          >
-            {busy ? <SpinnerIcon /> : <TranslateIcon />}
-          </RailAction>
-
-          {/* Free: it asks no model. Explain is a button on the card it makes. */}
-          <RailAction label="Sources — what the books say about this phrase" onClick={onSources}>
-            <SourcesIcon />
-          </RailAction>
-        </>
-      )}
-
-      {/* Biography sits between the phrase actions and the word actions
-          because a name is neither: one to five words, which is shorter than a
-          phrase worth translating and longer than a word worth glossing.
-
-          Deliberately NOT a pre-marked tint on every name in the text. A
-          six-volume commentary names hundreds of people, and tinting them all
-          would bury the marks, entities and translated ranges already
-          competing for the same visual channels. On demand costs nothing when
-          unused. */}
-      {shortSelection && (
-        <>
-          <Divider />
-          <RailAction
-            label={
-              biographyAvailable
-                ? 'Biography — look this name up in the imported biographical works'
-                : 'Biography — none imported; Settings → Library → Add from catalog'
-            }
-            onClick={onBiography}
-            disabled={!biographyAvailable}
-          >
-            <BiographyIcon />
-          </RailAction>
-        </>
-      )}
-
-      {singleWord && (
-        <>
-          <Divider />
-          {/* Meaning is a model call; Dictionary is a lookup in a book the
-              visitor may have imported themselves, and stays. */}
-          {!readOnly && (
+      {actions.map((action, index) => {
+        const button = RAIL_BUTTONS[action.id](action.state);
+        // A divider opens every group but the phrase actions, even when
+        // nothing comes before it (a shared view has no phrase actions).
+        const opensGroup =
+          action.group !== 'phrase' && (index === 0 || actions[index - 1].group !== action.group);
+        return (
+          <Fragment key={action.id}>
+            {opensGroup && <Divider />}
             <RailAction
-              label={
-                meaningAvailable
-                  ? 'Meaning — English, as used in this sentence'
-                  : 'Meaning — not cached; needs a connection and a key. Dictionary works offline'
-              }
-              onClick={onMeaning}
-              disabled={!meaningAvailable}
+              label={button.label}
+              onClick={() => run(action.id)}
+              disabled={action.state !== 'ready'}
+              primary={button.primary}
+              muted={button.muted}
             >
-              <MeaningIcon />
+              {button.icon}
             </RailAction>
-          )}
-          <RailAction
-            label={
-              dictionaryAvailable
-                ? 'Dictionary — the classical entry for this word’s root'
-                : 'Dictionary — none imported; Settings → Library → Reference works'
-            }
-            onClick={onDictionary}
-            disabled={!dictionaryAvailable}
-          >
-            <DictionaryIcon />
-          </RailAction>
-        </>
-      )}
-
-      {/* The author's marks are shown in a shared view but cannot be changed:
-          they are the preparation being handed over, not a shared workspace. */}
-      {!readOnly && (
-        <>
-          <Divider />
-
-          <RailAction label="Mark to be read out in the session" onClick={onMarkRead}>
-            <ReadIcon />
-          </RailAction>
-          <RailAction label="Mark to be passed over" onClick={onMarkSkip}>
-            <SkipIcon />
-          </RailAction>
-          <RailAction label="Clear any marks touching this selection" onClick={onClearMarks} muted>
-            <ClearIcon />
-          </RailAction>
-        </>
-      )}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
+
+/**
+ * How each action looks on the rail: its label (the accessible name, title
+ * and long-press flyout), its icon and its tone, by its state.
+ */
+const RAIL_BUTTONS: Record<
+  SelectionActionId,
+  (state: SelectionAction['state']) => {
+    label: string;
+    icon: ReactNode;
+    primary?: boolean;
+    muted?: boolean;
+  }
+> = {
+  translate: (state) => ({
+    label: state === 'busy' ? 'Translating…' : 'Translate',
+    icon: state === 'busy' ? <SpinnerIcon /> : <TranslateIcon />,
+    primary: true,
+  }),
+  sources: () => ({
+    label: 'Sources — what the books say about this phrase',
+    icon: <SourcesIcon />,
+  }),
+  biography: (state) => ({
+    label:
+      state === 'ready'
+        ? 'Biography — look this name up in the imported biographical works'
+        : 'Biography — none imported; Settings → Library → Add from catalog',
+    icon: <BiographyIcon />,
+  }),
+  meaning: (state) => ({
+    label:
+      state === 'ready'
+        ? 'Meaning — English, as used in this sentence'
+        : 'Meaning — not cached; needs a connection and a key. Dictionary works offline',
+    icon: <MeaningIcon />,
+  }),
+  dictionary: (state) => ({
+    label:
+      state === 'ready'
+        ? 'Dictionary — the classical entry for this word’s root'
+        : 'Dictionary — none imported; Settings → Library → Reference works',
+    icon: <DictionaryIcon />,
+  }),
+  markRead: () => ({ label: 'Mark to be read out in the session', icon: <ReadIcon /> }),
+  markSkip: () => ({ label: 'Mark to be passed over', icon: <SkipIcon /> }),
+  clearMarks: () => ({
+    label: 'Clear any marks touching this selection',
+    icon: <ClearIcon />,
+    muted: true,
+  }),
+};
 
 function Divider() {
   return <span className="my-0.5 h-px w-6 bg-rule" aria-hidden />;
@@ -262,7 +211,7 @@ function RailAction({
   useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
   const tone = primary
-    ? 'bg-accent text-white hover:opacity-90'
+    ? 'bg-accent text-on-solid hover:opacity-90'
     : muted
       ? 'text-muted hover:bg-rule'
       : 'text-ink hover:bg-rule';
@@ -287,7 +236,7 @@ function RailAction({
       </button>
 
       {showLabel && (
-        <span className="pointer-events-none absolute top-1/2 left-full z-10 ms-2 -translate-y-1/2 rounded-md bg-ink px-2 py-1 text-[11px] whitespace-nowrap text-white shadow-lg">
+        <span className="pointer-events-none absolute top-1/2 left-full z-10 ms-2 -translate-y-1/2 rounded-md bg-ink px-2 py-1 text-[11px] whitespace-nowrap text-on-solid shadow-lg">
           {label}
         </span>
       )}
@@ -368,7 +317,7 @@ function ReadIcon() {
 function SkipIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
-      <rect x="3.5" y="8" width="17" height="8" rx="1.5" fill="#d9a441" opacity="0.45" />
+      <rect x="3.5" y="8" width="17" height="8" rx="1.5" className="fill-skip" opacity="0.45" />
       <path d="M6 12h12" {...stroke} />
     </svg>
   );
@@ -385,6 +334,6 @@ function ClearIcon() {
 
 function SpinnerIcon() {
   return (
-    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-on-solid/40 border-t-on-solid" />
   );
 }

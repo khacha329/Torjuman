@@ -65,7 +65,7 @@ export function ReaderHeader({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-rule bg-white/85 px-3 py-2 backdrop-blur"
+      className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-rule bg-surface/85 px-3 py-2 backdrop-blur"
     >
       {/* A shared link is a chapter, not a door into the app.
           Someone sent this to read; the library behind it is not theirs and
@@ -163,7 +163,7 @@ function ReadingModeSwitch({
           title={hint}
           aria-pressed={mode === id}
           className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
-            mode === id ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+            mode === id ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
           }`}
         >
           {label}

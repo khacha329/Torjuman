@@ -38,7 +38,7 @@ export function UpdateBar() {
     >
       <div
         role="status"
-        className="pointer-events-auto flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-rule bg-white px-4 py-2.5 text-sm shadow-lg"
+        className="pointer-events-auto flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-rule bg-surface px-4 py-2.5 text-sm shadow-lg"
       >
         {state.needRefresh ? (
           <>

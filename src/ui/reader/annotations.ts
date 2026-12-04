@@ -174,7 +174,7 @@ function pickMark(
  */
 const SPAN_CLASS: Record<InlineSpanKind, string> = {
   quran: 'text-verse font-medium',
-  quran_ref: 'text-verse/70 text-[0.8em] align-baseline',
+  quran_ref: 'text-verse text-[0.8em] align-baseline',
   quote: 'text-ink/90',
   emphasis: 'font-bold',
 };

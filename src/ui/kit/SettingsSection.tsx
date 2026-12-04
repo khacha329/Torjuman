@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-// The white card every Settings section sits in. Fifteen places — fourteen
+// The surface card every Settings section sits in. Fifteen places — fourteen
 // section files and SettingsScreen's local Section, which served seven more —
 // wrote this <section> by hand; restructure Phase 2 step 2j made it one piece.
 // That local Section is now ui/settings/Section.tsx and the seven sections it
@@ -61,7 +61,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
 
   if (!fold) {
     return (
-      <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-white p-5">
+      <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-surface p-5">
         {children}
       </section>
     );
@@ -78,7 +78,7 @@ export function SettingsSection({ children }: { children: ReactNode }) {
   };
 
   return (
-    <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-white p-5">
+    <section dir="ltr" className="ltr-isolate rounded-lg border border-rule bg-surface p-5">
       <div className="flex items-start gap-3">
         {/* Folded, the heading's own bottom margin (a heading row that sets
             one) would leave a gap under it with nothing below. */}

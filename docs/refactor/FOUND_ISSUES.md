@@ -7140,3 +7140,142 @@ the review of 4b61aa5. A fix adds the measured sizes as profiles (or
 replaces the old ones) and re-baselines what they record (S, R, U's
 captures, the Library's screenshots); which, and whether CLAUDE.md's sizes
 change too, is the owner's call. Left: outside P3's scope.
+
+## 198. Check P's "stalled" watchdog bounds the whole run, not a stall (2026-12-04, measured)
+
+`scripts/verify-translate.mjs` sets one `setTimeout` of `STALL_MS` (10 min)
+when it starts and never resets it, so it limits the whole run and names
+whatever step happens to be running when the time is up. A healthy run takes
+about 320 s on the owner's PC (321 s and 323 s on selection P4a and P4b).
+With the machine loaded, two runs on P4b (1119d09) printed
+`FAIL — stalled for 10 min at:` two different scenarios, which had not
+stalled. The same commit then passed alone, identical to `translate.json`,
+in 321 s. The message reads as a hang in the named scenario, and the margin
+is only about 2×. Check R's is the same: one never-reset `setTimeout` in
+`scripts/verify-reader-scroll.mjs` (found by the review of 0f478b6). A fix
+resets the timer on every `step()`, so it measures time without progress as
+its message says, keeping a larger cap on the whole run if one is wanted. Left: outside
+selection P4b, which changes no check. The fix covers both P and R.
+
+## 199. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
+
+`src/index.css` has `@import 'tailwindcss'` and no `@source`, so Tailwind
+v4's automatic source detection scans every file git does not ignore,
+`docs/` included. A word in a plan that happens to be a utility's name
+becomes CSS: dark mode's plan (038baa3) mentions "sepia", and the next
+build's stylesheet grew by 216 B, one unused `.sepia` rule (the verifier's
+build of 24403fa against 9249be5; no file in `src/` uses it). It is
+harmless on screen, but it means a docs-only commit changes the CSS bundle,
+so a CSS byte comparison must be against the parent on the same branch;
+and once dark mode's step 2 moves the palette classes to tokens, the class
+map it keeps in `docs/plans/` will hold every old class (`bg-amber-50`, …)
+in the bundle. Found by the review of 24403fa. A fix is one line in
+`src/index.css`, `@source not "../docs";` (or an explicit `source()`),
+which drops those rules from the bundle and moves nothing on screen; check
+U would show it. `scripts/` is scanned too: a comment in
+`scripts/verify-markup.mjs` (`bg-[url(a/b)]`, the rename helper's example)
+becomes a rule as well (the review of dark mode's 2a), so the fix needs
+`@source not "../scripts";` beside it, or an explicit `source()`. Left: its
+own change.
+
+## 200. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
+
+A jump (search result, card, contents) marks the paragraph it lands on
+with a brief tint, `bg-flash/70` (`ui/reader/BlockRow.tsx:131`, before dark
+mode's 2b `bg-amber-100/70`). A numbered matn block already carries
+`bg-matn` (`TYPE_CLASS` in `ui/reader/blockLayout.ts:20`), and Tailwind
+orders utilities of one property by name, so `.bg-matn` comes after the
+flash rule in the stylesheet and wins: the flash would not show on a matn.
+The order was the same before the rename (amber sorts before matn), so
+this is not new. Found by the review of dark mode's 2b–2e, from the built
+CSS; not seen on a device. Check R's flash test reads the class name, not
+the colour, so it cannot catch it. A fix puts the flash on an overlay or
+gives it an `!important`-free higher-specificity rule in `index.css`. Left:
+its own change.
+
+## 201. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
+
+The band that marks a skipped block in the margin (`ui/reader/BlockRow.tsx`,
+`bg-skip`, `#d9a441` on `#fbf9f4`) measures 2.14:1, below WCAG 1.4.11's 3:1
+for a mark a reader needs to see. README ("Reading marks") makes the band
+the primary signal of a skip, so it is the one skip mark that should not be
+faint. Measured by check C (`npm run verify:contrast`, pair 15) when dark
+mode's step 3 added it. The owner's Q8 (docs/plans/dark-mode.md): give the
+band its own light token, `#b07f22` (3.38:1, 12.5 ΔE00 from the read band),
+in step 4b, leaving the skip highlight's colour as it is. Allowed in C until
+then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the skip
+margin band is its own token, `--color-skip-band` (`#b07f22` in light, the
+skip colour `#d9a441` in dark), in BlockRow.tsx and index.css; check C
+measures 3.38 light and 7.72 dark (3:1 for a mark) and allows it no longer.
+The marker group's closest light pair is now Mālikī/skip band, 10.9 ΔE00
+against its floor of 10.
+
+## 202. The ص page number is 2.63:1 (2026-12-03, measured)
+
+The printed-page number in the reader's left margin
+(`ui/reader/BlockRow.tsx`, `text-muted/70` at 11 px) measures 2.63:1 on the
+page, against 4.5:1 for text; in the proposed dark palette 3.96:1. The ج
+volume number beside it is full `text-muted`, 4.50:1 (4.501), which passes
+by a thousandth: muted on the page is the palette's tightest text pair
+(check C, pair 3). Measured by check C (pair 46). The owner's Q8: full
+`text-muted` in step 4b (4.50 light, 6.71 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the ص page
+number is full `text-muted`, in BlockRow.tsx; check C measures 4.50 (4.501)
+light and 6.71 dark and allows it no longer.
+
+## 203. The verse reference is 3.62:1 (2026-12-03, measured)
+
+A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,
+`text-verse/70` at 0.8em) measures 3.62:1 on the page, below 4.5:1 for small
+text. Measured by check C (pair 47). The owner's Q8: full `text-verse` in
+step 4b (7.39 light, 8.80 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the verse
+reference is full `text-verse`, in annotations.ts; check C measures 7.39
+light and 8.80 dark and allows it no longer.
+
+## 204. The card-marker count is 2.75:1 (2026-12-03, measured)
+
+When several cards start in one block, the margin marker shows their count
+(`CardMarkerDot` in `ui/reader/BlockRow.tsx`, `text-accent/70` on
+`bg-accent/15`, 10 px) at 2.75:1, below 4.5:1 for text; in the proposed
+dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
+`text-accent` in step 4b (4.73 light, 6.24 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the
+card-marker count is full `text-accent`, in BlockRow.tsx; check C measures
+4.73 light and 6.24 dark on the count's own accent/15 pill and allows it no
+longer. The pill on the button's hover tint is a separate state, 205.
+
+## 205. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
+
+When several cards start in one block, CardMarkerDot (`ui/reader/BlockRow.tsx`)
+draws the count in `text-accent` on its own `bg-accent/15` pill, and the
+button adds `hover:bg-accent/15` behind it. Hovered, the count sits on
+accent/15 twice over the page: 3.92:1 in light (4.63 in dark), below 4.5:1
+for 10 px text. On Android a tap can leave the hover state on until the next
+tap elsewhere. Not new: before dark mode's step 4b the hover text was
+already full accent, so the hovered count was the same. Found by step 4b's
+review; check C reports it as row q6, held to no floor. A fix would drop
+the pill's own tint while the button is hovered, or the button's hover tint;
+the owner's call.
+
+## 206. A whole-tablet restore from a device that never chose a theme keeps this tablet's mirror for one load (2026-12-04, by reading)
+
+Since dark mode's Light default (at merge), a device with no theme chosen
+has no `shamela-reader.theme` entry: ThemeSync removes the mirror while
+nothing is chosen, so that moving the default moves every such device.
+`restoreDevice` (`src/library/deviceTransfer.ts`, the `local` branch) writes
+the file's `shamela-reader.*` localStorage entries over this tablet's and
+removes only the reading-mode entries, so this tablet's own mirror survives.
+A tablet with Dark chosen (or System on a dark device) that restores a file
+from a device that never chose therefore loads once in dark, from the old
+mirror, and switches to light when ThemeSync removes it: a one-load flash,
+no data lost. A file from a build before dark mode did the same before. Found
+by the review of dark mode's merge commits. A fix removes
+`shamela-reader.theme` in `restoreDevice` where the reading-mode entries are
+removed, so the file's mirror, or none, applies from the first frame; it
+changes the transfer and would be checked by D. Left for the owner.

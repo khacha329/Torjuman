@@ -98,7 +98,7 @@ export const BlockRow = memo(function BlockRow({
           >
             {pageStart.volume !== null && <div>ج{toArabicNumerals(pageStart.volume)}</div>}
             {pageStart.printPage !== null && (
-              <div className="text-muted/70">ص{toArabicNumerals(pageStart.printPage)}</div>
+              <div className="text-muted">ص{toArabicNumerals(pageStart.printPage)}</div>
             )}
           </div>
         )}
@@ -128,7 +128,7 @@ export const BlockRow = memo(function BlockRow({
           className={
             `arabic transition-colors ${TYPE_CLASS[block.type]} ` +
             (isDivider(block.text) ? 'text-center text-muted tracking-[0.5em] ' : '') +
-            (flash ? 'bg-amber-100/70 ' : '')
+            (flash ? 'bg-flash/70 ' : '')
           }
           style={{
             fontFamily: `'${fontFamily}', 'Amiri', serif`,
@@ -256,7 +256,7 @@ function MarginTarget({
           text highlight itself stay faint enough to read through. */}
       {skip && (
         <span
-          className="pointer-events-none absolute top-1 bottom-1 right-2 w-1 rounded-full bg-[#d9a441]"
+          className="pointer-events-none absolute top-1 bottom-1 right-2 w-1 rounded-full bg-skip-band"
           aria-hidden
         />
       )}
@@ -294,7 +294,7 @@ function CardMarkerDot({
       }}
       // Not part of the text flow, and not selectable, so dragging a selection
       // across the paragraph never picks it up.
-      className="absolute top-2 -right-6 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] leading-none text-accent/70 transition select-none sm:-right-7 hover:bg-accent/15 hover:text-accent"
+      className="absolute top-2 -right-6 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] leading-none text-accent transition select-none sm:-right-7 hover:bg-accent/15"
       title={count === 1 ? 'Open this translation' : `${count} translations start here`}
       aria-label={count === 1 ? 'Open translation' : `Open ${count} translations`}
     >

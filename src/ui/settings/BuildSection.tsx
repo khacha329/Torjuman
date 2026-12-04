@@ -166,7 +166,7 @@ export function BuildSection() {
           not render, which is also what a deliberately unshipped resource looks
           like. This is the only place the two are told apart. */}
       {seedOutcome && seedOutcome.missing.length > 0 && (
-        <p className="mt-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] text-rose-900">
+        <p className="mt-4 rounded-md border border-failed-edge bg-failed px-3 py-2 text-[12px] text-failed-ink">
           <strong>{seedOutcome.missing.length} bundled resource(s) missing from this
           build:</strong>{' '}
           {seedOutcome.missing.join(', ')}. These are committed to the repository and

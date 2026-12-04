@@ -200,7 +200,7 @@ export function DeviceTransfer() {
       )}
 
       {file && SAVING_IS_UNRELIABLE && !relayCode && (
-        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p className="mt-3 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           This browser cannot save a file this size to Downloads — it comes out empty.{' '}
           {RELAY_AVAILABLE
             ? 'Use Send through the proxy instead.'

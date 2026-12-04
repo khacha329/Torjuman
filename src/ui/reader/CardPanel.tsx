@@ -360,7 +360,7 @@ function PanelHeader({
   ];
 
   return (
-    <div className="no-select shrink-0 border-b border-rule bg-white/70 px-3 py-2">
+    <div className="no-select shrink-0 border-b border-rule bg-surface/70 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-md border border-rule text-[11px]">
           {tabs.map(([id, label, hint], index) => (
@@ -370,7 +370,7 @@ function PanelHeader({
               title={hint}
               aria-pressed={scope === id && !quickChosen}
               className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
-                scope === id && !quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+                scope === id && !quickChosen ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
               }`}
             >
               {label}
@@ -382,7 +382,7 @@ function PanelHeader({
               title="Reading mode's quick translations in this book, to keep as cards"
               aria-pressed={quickChosen}
               className={`border-l border-rule px-2 py-1 ${
-                quickChosen ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+                quickChosen ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
               }`}
             >
               Quick
@@ -413,7 +413,7 @@ function PanelHeader({
           value={filter}
           onChange={(event) => onFilterChange(event.target.value)}
           placeholder="Filter by Arabic or English…"
-          className="mt-2 w-full rounded-md border border-rule bg-white px-2 py-1 text-[12px] outline-none focus:border-accent"
+          className="mt-2 w-full rounded-md border border-rule bg-surface px-2 py-1 text-[12px] outline-none focus:border-accent"
         />
       )}
     </div>
@@ -441,7 +441,7 @@ function SessionTotals({ stats }: { stats: SessionStats }) {
   const free = stats.requestsByProvider.gemini;
 
   return (
-    <div className="no-select shrink-0 border-t border-rule bg-white/80 px-3 py-2 text-[11px] text-muted">
+    <div className="no-select shrink-0 border-t border-rule bg-surface/80 px-3 py-2 text-[11px] text-muted">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium text-ink">This session</span>
         {/* Requests, not translations: since FOUND_ISSUES 100 a translation's
@@ -461,7 +461,7 @@ function SessionTotals({ stats }: { stats: SessionStats }) {
           </span>
         )}
         {stats.cacheReadTokens > 0 && (
-          <span className="rounded bg-emerald-50 px-1.5 text-emerald-800">
+          <span className="rounded bg-ok px-1.5 text-ok-ink-mid">
             {stats.cacheReadTokens.toLocaleString()} tokens from cache
           </span>
         )}

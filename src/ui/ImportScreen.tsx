@@ -145,7 +145,7 @@ export function ImportScreen() {
       <div className="flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-2xl">
           {(stage.name === 'input' || stage.name === 'loading') && (
-            <div className="rounded-lg border border-rule bg-white p-6">
+            <div className="rounded-lg border border-rule bg-surface p-6">
               <Field
                 label="Shamela URL or book ID"
                 hint="For example 9260, or https://shamela.ws/book/9260"
@@ -164,7 +164,7 @@ export function ImportScreen() {
               </Field>
 
               {error && (
-                <p className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <p className="mt-3 rounded-md border border-danger-edge bg-danger p-3 text-sm text-danger-ink-mid">
                   {error}
                 </p>
               )}
@@ -173,14 +173,14 @@ export function ImportScreen() {
                   sends no CORS headers, so a browser can only reach it through
                   a proxy — the dev server's, or a deployed one. */}
               {!PROXY_AVAILABLE && (
-                <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="mt-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
                   <strong>Importing is not available in this deployment.</strong> shamela.ws
                   cannot be reached from a browser without a proxy, and this build was made
                   without one. Two ways forward: deploy{' '}
-                  <code className="rounded bg-amber-100 px-1">proxy/worker.js</code> and set
-                  the <code className="rounded bg-amber-100 px-1">PROXY_URL</code> repository
+                  <code className="rounded bg-notice-strong px-1">proxy/worker.js</code> and set
+                  the <code className="rounded bg-notice-strong px-1">PROXY_URL</code> repository
                   variable, which makes importing work here; or import on a desktop with{' '}
-                  <code className="rounded bg-amber-100 px-1">npm run dev</code> and move the
+                  <code className="rounded bg-notice-strong px-1">npm run dev</code> and move the
                   book across with{' '}
                   <a className="underline" href={hrefFor({ name: 'settings', tab: 'data' })}>
                     <strong>Library transfer</strong> in Settings
@@ -249,7 +249,7 @@ function PreviewCard({
   const minutes = Math.max(1, Math.round(preview.totalPages / SHAMELA_PACE.maxPerSecond / 60));
 
   return (
-    <div className="rounded-lg border border-rule bg-white p-6">
+    <div className="rounded-lg border border-rule bg-surface p-6">
       <h2 className="arabic mb-1 text-2xl font-semibold" dir="rtl">
         {preview.title}
       </h2>
@@ -328,7 +328,7 @@ function PreviewCard({
         </div>
       )}
       {turath === true && refusal !== null && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Fast import from turath.io is not offered: {refusal}
         </p>
       )}
@@ -358,7 +358,7 @@ function PreviewCard({
       </div>
 
       {busy && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Another book is importing now (page {busy.page.toLocaleString()} of{' '}
           {busy.total.toLocaleString()}). Books import one at a time, so this one can start when
           that one finishes or is paused; this preview stays here until then.
@@ -442,7 +442,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   // totalPages is 0 only in the moment before a crawl's first reads land.
   if (!progress || progress.bookId !== bookId || (progress.totalPages === 0 && progress.status === 'running')) {
     return (
-      <div className="rounded-lg border border-rule bg-white p-6 text-sm text-muted">
+      <div className="rounded-lg border border-rule bg-surface p-6 text-sm text-muted">
         Starting import…
       </div>
     );
@@ -452,7 +452,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   const done = progress.status === 'complete';
 
   return (
-    <div className="rounded-lg border border-rule bg-white p-6">
+    <div className="rounded-lg border border-rule bg-surface p-6">
       <h2 className="mb-1 text-lg font-semibold">
         {done ? 'Import complete' : progress.source === 'turath' ? 'Importing from turath.io' : 'Importing'}
       </h2>
@@ -478,7 +478,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       </p>
 
       {!done && progress.status === 'running' && progress.allowedRate < SHAMELA_PACE.maxPerSecond && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Shamela was slow to answer or asked the import to slow down, so it now fetches at
           most{' '}
           {progress.allowedRate.toFixed(progress.allowedRate < 1 ? 2 : 1)} pages a second
@@ -490,14 +490,14 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       )}
 
       {progress.lastError && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Last problem: {progress.lastError}
         </p>
       )}
 
       {progress.failedPages.length > 0 && (
-        <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
-          <p className="mb-2 text-amber-900">
+        <div className="mb-3 rounded-md border border-notice-edge bg-notice p-3 text-sm">
+          <p className="mb-2 text-notice-ink">
             {progress.failedPages.length} page
             {progress.failedPages.length === 1 ? '' : 's'} could not be fetched after three
             attempts: {progress.failedPages.slice(0, 12).join(', ')}

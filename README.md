@@ -1488,6 +1488,42 @@ The signal is `selectionchange` on `document`, debounced at 150 ms. It is not
 above the WebView, so dragging them delivers no pointer event to the page at
 all — a `pointerup` handler fires only on some later, unrelated tap.
 
+### When a selection counts, and when a tap does
+
+`ui/reader/useSelectionController.ts` owns the selection's state, in four
+steps (docs/plans/selection.md, step P4c):
+
+- **idle**: nothing selected.
+- **selecting**: a selection exists and is changing. Either a pointer is down
+  on the text, or the last `selectionchange` came less than 150 ms ago. The
+  handles send no pointer events, so for a handle drag the time is the only
+  signal.
+- **settled**: still for 150 ms, with no pointer down on the text. The rail
+  shows only here, so it is out of the way while a selection is being made
+  or a handle dragged.
+- **acting**: an action is running. The `selectionchange` its own clearing
+  sends is ignored, then the state is idle again.
+
+**A tap is decided at pointerdown, not at click.** On Android a tap on the page
+collapses the selection *before* its click arrives. P3 measured it in
+DuckDuckGo on the tablet: "range" at pointerdown, "caret" at click (H2). So a
+tap meant only to clear a selection looked, by the time of its click, like a
+tap on bare text, and opened the name or verse under it.
+
+The controller remembers each gesture on the text from its pointerdown, using
+capture-phase passive listeners. `tapAllowed`, which BlockList asks before an
+entity tap or a Reading-mode paragraph tap, says no when the gesture:
+- began with a selection;
+- was held 500 ms or longer (Android's long-press time on the tablet);
+- moved 8 px or more;
+- was cancelled; or
+- made a selection.
+
+The clearing itself is still the browser's. Each transition goes to the
+selection log as a `state` record, and so does each tap the gesture refused,
+with its reason. A tap refused because a selection still stood at its click
+is not recorded.
+
 ### The page scrolls, not a box inside it
 
 A selection several screens long has to be dragged with the native handles,
@@ -1549,9 +1585,10 @@ books the checks build, never on a real book.
   `selectionchange`; its pointer, click and viewport listeners are not
   attached at all.
 
-The selection controller's states (step P4 of `docs/plans/selection.md`)
-and restored or lost selections (P6) will be recorded too; the record kinds
-for them are already named.
+The selection controller's states are recorded as `state` records: every
+transition with its cause, and every tap refused with its reason (step P4c
+of `docs/plans/selection.md`). Restored or lost selections (P6) will be
+recorded too; their record kinds are already named.
 
 ### Testing on the tablet
 
@@ -1643,12 +1680,15 @@ layer introduces, sorts them, and emits one element per gap carrying the union
 of the styles over it. The DOM stays flat, selection works across the whole
 block, and a seventh layer is one more field.
 
-Each layer gets its own channel: skip is a warm amber background plus a margin
-band, read is an accent underline offset clear of Arabic descenders, entities
-are a cool green tint, translated ranges are a border in the *left* margin, and
-block type is text style. Skip's real signal is the band, which lets its
-background stay faint enough that a skipped passage is still comfortable to read
-— which matters, since the user may still be asked about one.
+Each layer gets its own channel: skip is a warm amber background
+(`--tint-skip`) plus a margin band (`--color-skip-band`), read is an
+`accent` underline offset clear of Arabic descenders, verses and ḥadīth are
+tints (`--tint-verse`, `--tint-hadith`), translated ranges are a border in
+the *left* margin, and block type is text style. Each is a token with a
+light and a dark value (see "Dark mode"). Skip's real signal is the band,
+which lets its background stay faint enough that a skipped passage is still
+comfortable to read — which matters, since the user may still be asked
+about one.
 
 Two subtleties worth knowing:
 
@@ -1659,6 +1699,147 @@ Two subtleties worth knowing:
   is applied only when a segment covers its entity whole — isolating each
   fragment separately would split one quotation across several isolates and
   change how it resolves, the opposite of the intent.
+
+## Dark mode
+
+Settings → Display → **Theme**: System, Light or Dark, kept per device. The
+plan, with every measurement and the owner's answers, is
+[docs/plans/dark-mode.md](docs/plans/dark-mode.md).
+
+### The default: Light, then System
+
+A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`),
+which is **Light for the first release**, so nothing looks different to
+anyone until they choose Dark. It moves to System after the owner's tablet
+check in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode").
+The default is not stored: `AppSettings.theme` stays unset until a choice is
+made, and the localStorage mirror is removed while it is unset, so changing
+the one constant (and the pre-paint script's copy, which check C holds equal)
+moves every device that never chose, from its first frame. A default
+written into the settings row would have stayed Light on every device that
+had saved any setting.
+
+### Tokens, not `dark:` classes
+
+Every colour is a token in `src/index.css`. The `@theme` block holds the light
+values, and Tailwind v4 compiles a utility such as `bg-surface` to
+`var(--color-surface)`; `:root[data-theme='dark']` gives every token its dark
+value. A component writes `bg-surface`, never `bg-white` and never
+`dark:bg-…`. One class per element means the two themes cannot drift apart:
+a theme is a second set of values, not a second set of classes to keep in
+step by hand across some fifty files. The reading tints (verse, ḥadīth, skip,
+selection) are custom properties in a plain `:root` block and again in the
+dark block, because dark draws them at other strengths. Check C fails on any
+palette class, bracketed colour, quoted hex or colour function in `src/`
+outside `index.css` (the two black shadows excepted; a named colour like
+`'white'` in a style object it does not see), on any `dark:` variant, which
+in Tailwind v4 follows the system rather than the chosen theme, and on a
+colour token with no dark value.
+
+Tailwind orders utilities of one property by name, not by where they appear
+in `className`, so renaming a class can change which of two conflicting ones
+wins. Step 2 of the plan renamed every colour class and compared U's dumps
+through the rename map to show that nothing else changed: the light theme
+stayed byte-identical.
+
+### Before the first paint
+
+Settings live in IndexedDB, which opens only after React has mounted. Waiting
+for it would paint the page light and then switch, a white flash at night.
+So `ThemeSync` (`src/app/theme.ts`) mirrors the choice into localStorage
+(`shamela-reader.theme`), and an inline script in `index.html` reads it and
+sets `<html data-theme>` before the body is parsed. Without the attribute the
+page is light, so a failed script leaves the app as it looked before dark
+mode. Check U loads every page it captures this way and requires the
+resolved theme on `<html>` when `<body>` is inserted, and no other value
+after. With no mirror (no choice made) the script draws its copy of the
+default. Headless Chromium on the owner's PC paints only for a screenshot, so
+the frame itself cannot be caught; nothing paints before `<body>`, and the
+colours follow the attribute alone.
+
+The mirror is out of step with the settings row only after a whole-tablet
+file with no mirror in it is restored: one from a device that never chose a
+theme (the mirror is removed while nothing is chosen) or from a build before
+dark mode. The restore copies the file's `shamela-reader.*` entries over
+this tablet's and leaves this tablet's mirror, so the next load is drawn in
+this tablet's old theme until ThemeSync runs (FOUND_ISSUES 206). A
+work-backup import calls `reload()` in the same page, and a whole-tablet
+restore of a file that has a mirror copies it with the row.
+
+### Shares and the status bar
+
+A shared chapter (`#/share/<id>/<key>`) is drawn in the default, whatever
+this device has chosen: it is someone else's text. The plan's D6 had it
+follow the visitor's system setting, read in the visitor's own light; it
+does once the default is System. For the first release the owner ruled it
+light like everything else, so a visitor with a dark phone sees nothing
+new. The pre-paint script tests the hash with the same pattern `parseHash`
+uses, and check C holds the two equal.
+
+Android's status bar takes its colour from two `theme-color` metas with
+`prefers-color-scheme` media queries, which serve System with no script. An
+explicit Light or Dark, which a media query cannot express, is written into
+both by the script and by `applyTheme`; each meta keeps its own colour in
+`data-own` for a return to System. The installed app's splash comes from the
+manifest's single `background_color`, which stays light until the tablet
+check decides otherwise (the plan's Q9).
+
+### The palette
+
+A warm dark grey, not black: page `#1c1a17`, cards `#25221e`, text
+`#e8e1d4`. Arabic body text is 13.35:1 (light 15.43:1), inside the 12–15:1
+band that keeps ḥarakāt crisp without the halation of near-white on black,
+which on a dimmed tablet smears thin strokes. Pure black was rejected: the
+screen is not known to be OLED, and maximum contrast is the night-reading
+failure, not the goal. Verse teal, name indigo and the accent's brown keep
+their hues, lightened until each reads at 7–9:1. Tints are stronger than in
+light (verse 12%, ḥadīth 9%) because a faint tint vanishes on a dark page,
+and the selection turns slate (`#7f9cc0` at 30%) because brown sat too close
+to the skip highlight. The values are a starting point; the tablet check may
+move them.
+
+### Check C
+
+`npm run verify:contrast` (`scripts/verify-contrast.mjs`, about 2 s, no
+browser) reads the tokens from `index.css` and computes, in both themes:
+
+- **WCAG contrast** for every listed pair: 54 held to a floor (4.5:1 for
+  text, 3:1 for marks) and six quiet ones reported only (rules, the
+  translated-range strip, the narrator and name underlines, the matn edge,
+  and the hovered marker count, FOUND_ISSUES 205). The
+  tightest is `muted` on the page in light, 4.50 (4.501), shared by takhrīj,
+  footnotes and the ج/ص numbers.
+- **CIEDE2000 distinctness**: at least 10 between the column's text colours
+  and between the markers (madhhab, the skip and read bands, verse, name), at
+  least 3 between tints that sit side by side on the page.
+- **The sources**: no colour outside `index.css` and no `dark:` variant;
+  every colour token with a dark value; `index.html`'s key, default, share
+  pattern and theme-color metas against `theme.ts`, `router.ts` and the
+  page colours.
+
+`ALLOWED` lists a shortfall C lets pass while it gets no worse, each with its
+FOUND_ISSUES entry. It is empty: the four light shortfalls C found when it
+was written (the skip band, ص, the verse reference, the marker count:
+FOUND_ISSUES 201–204) were fixed, which is why the light skip band is now
+darker than the other skip marks (`--color-skip-band`). The deploy workflow
+runs C beside the layer and map checks.
+
+### What check U can and cannot show
+
+U's `.html` is the same in both themes, because the theme lives in CSS and on
+`<html>`, which no capture holds. So U asserts that each dark `.html` equals
+its light twin (Settings' "Right now: dark." hint excepted), and that a
+chosen theme draws, pixel for pixel, what that theme's system setting draws.
+Its seeded pages choose System, so the dark profiles draw dark; with no
+choice, and in a share, every profile draws the light reader page and the
+light share page, also pixel for pixel. R checks that a dark device with no
+choice stays light, then switches the theme with System chosen.
+The colours themselves are only in the PNGs, and PNG lines are written in
+the Linux container (DECISIONS item 98): on the PC a dark screenshot is
+compared with no record, only with another of the same run. U's synthetic
+book has no verse reference, no light skip band and no marker count above
+one in view, so those three fixes are C's arithmetic and the tablet's to
+see.
 
 ## The card panel
 
@@ -1772,6 +1953,14 @@ system chip occupies.
 - Labels come from `title` on a pointer and a long-press flyout on a touchscreen,
   where neither hover nor tooltips exist.
 - Meaning and Dictionary appear only for a single-word selection, as before.
+- **It decides nothing itself.** Which actions are offered, and whether each
+  is ready, busy or unavailable, is `actionsFor` in
+  `ui/reader/selectionActions.ts`, a pure function of the selection (one
+  word, short enough to be a name), the shared view, whether a translation is
+  under way, what is imported, and whether a meaning is cached or can be asked
+  for. The rail renders that list and calls `run(id)`. A native menu in a
+  Capacitor build would take the same list (`SelectionAction` in `types`)
+  (docs/plans/selection.md, step P4b).
 
 Positioning needs the selection's vertical centre, so `peekSelection` now returns
 one. That is a *position* read fresh on each debounced `selectionchange`, not a

@@ -23,7 +23,7 @@ export function KeysSection() {
         ))}
         <SunnahKeyField />
 
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           <strong>Where these are kept.</strong> Keys are stored in this browser's
           localStorage on this device. That is readable by anything with access to this
           browser profile, and it is deliberately excluded from the backup file so a backup
@@ -83,7 +83,7 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
         <span className="text-sm font-medium">{provider.displayName}</span>
         <span
           className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-            provider.isFree ? 'bg-emerald-100 text-emerald-900' : 'bg-accent/15 text-accent'
+            provider.isFree ? 'bg-ok-strong text-ok-ink' : 'bg-accent/15 text-accent'
           }`}
         >
           {provider.isFree ? 'free' : 'paid'}
@@ -117,12 +117,12 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
           {state === 'testing' ? 'Testing…' : 'Test key'}
         </Button>
         {state === 'valid' && (
-          <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-800">
+          <span className="rounded bg-ok px-2 py-1 text-ok-ink-mid">
             ✓ Key works
           </span>
         )}
         {state === 'invalid' && (
-          <span className="rounded bg-red-50 px-2 py-1 text-red-800">
+          <span className="rounded bg-danger px-2 py-1 text-danger-ink-mid">
             ✕ Rejected — check you copied the whole key
           </span>
         )}
@@ -130,7 +130,7 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
             api.anthropic.com…", or a server error since FOUND_ISSUES 58), so
             it is not prefixed with "Could not reach Claude:" (FOUND_ISSUES 59). */}
         {state === 'error' && (
-          <span className="rounded bg-amber-50 px-2 py-1 text-amber-900">
+          <span className="rounded bg-notice px-2 py-1 text-notice-ink">
             Key not checked: {message}
           </span>
         )}
@@ -138,7 +138,7 @@ function ProviderKeyField({ providerId }: { providerId: CloudProviderId }) {
       </div>
 
       {state === 'valid' && unusable.length > 0 && (
-        <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">
+        <p className="mt-2 rounded bg-notice px-2 py-1 text-xs text-notice-ink">
           This key’s model list does not include{' '}
           {unusable.map((model) => `${modelLabel(providerId, model)} (${model})`).join(', ')}.
           {provider.displayName} is likely to refuse them: a profile on one fails with that reason, and

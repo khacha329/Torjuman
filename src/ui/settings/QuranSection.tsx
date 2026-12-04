@@ -50,7 +50,7 @@ export function QuranSection() {
         </select>
       </Field>
 
-      {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger-text">{error}</p>}
 
       {/* The compiled view. Off by default and stated as an addition, because
           the retrieved tabs are the interface and this one generates. */}
@@ -73,7 +73,7 @@ export function QuranSection() {
       </label>
 
       {options && !khattabAvailable && (
-        <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="mt-3 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           <strong>Dr. Mustafa Khattab's "The Clear Qurʾān" is not offered above.</strong> It
           has been withdrawn from the public quran.com API — it is absent from the{' '}
           {options.length} English translations the API now lists, and requests for its old

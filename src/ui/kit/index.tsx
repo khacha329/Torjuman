@@ -29,10 +29,10 @@ export function Button({
   type?: 'button' | 'submit';
 }) {
   const styles: Record<string, string> = {
-    default: 'border border-rule bg-white text-ink hover:bg-parchment',
-    primary: 'border border-accent bg-accent text-white hover:opacity-90',
+    default: 'border border-rule bg-surface text-ink hover:bg-parchment',
+    primary: 'border border-accent bg-accent text-on-solid hover:opacity-90',
     ghost: 'border border-transparent text-muted hover:bg-rule/40 hover:text-ink',
-    danger: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
+    danger: 'border border-danger-edge bg-surface text-danger-text hover:bg-danger',
   };
 
   return (
@@ -58,8 +58,8 @@ export function LinkButton({
   variant?: 'default' | 'primary' | 'ghost';
 }) {
   const styles: Record<string, string> = {
-    default: 'border border-rule bg-white text-ink hover:bg-parchment',
-    primary: 'border border-accent bg-accent text-white hover:opacity-90',
+    default: 'border border-rule bg-surface text-ink hover:bg-parchment',
+    primary: 'border border-accent bg-accent text-on-solid hover:opacity-90',
     ghost: 'border border-transparent text-muted hover:bg-rule/40 hover:text-ink',
   };
   return (
@@ -82,7 +82,7 @@ export function TopBar({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex shrink-0 items-center gap-4 border-b border-rule bg-white/80 px-4 py-3 backdrop-blur">
+    <header className="flex shrink-0 items-center gap-4 border-b border-rule bg-surface/80 px-4 py-3 backdrop-blur">
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-base font-semibold">{title}</h1>
         {subtitle && <p className="truncate text-xs text-muted">{subtitle}</p>}
@@ -111,7 +111,7 @@ export function Field({
 }
 
 export const inputClass =
-  'w-full rounded-md border border-rule bg-white px-3 py-2 text-sm outline-none focus:border-accent';
+  'w-full rounded-md border border-rule bg-surface px-3 py-2 text-sm outline-none focus:border-accent';
 
 export function Spinner({ label }: { label?: string }) {
   return (

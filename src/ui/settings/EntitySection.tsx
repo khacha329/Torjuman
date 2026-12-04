@@ -92,7 +92,7 @@ export function EntitySection() {
                   onClick={() =>
                     setDiagnostics(diagnostics === book.id ? null : book.id)
                   }
-                  className="shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] text-amber-900"
+                  className="shrink-0 rounded border border-notice-edge-strong bg-notice px-2 py-1 text-[11px] text-notice-ink"
                 >
                   {summary.unmatched.length} unmatched
                 </button>

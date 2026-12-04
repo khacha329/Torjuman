@@ -100,13 +100,13 @@ export function CatalogScreen({
         </p>
 
         {error && (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+          <div className="mb-4 rounded-md border border-danger-edge bg-danger p-3 text-sm text-danger-ink">
             {error}
           </div>
         )}
 
         {!PROXY_AVAILABLE && (
-          <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="mb-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
             {/* "Settings → Data → Library transfer" below names its tab but is
                 not a link: this screen is also the first-run gate (App.tsx),
                 where a link would change the address and nothing else until
@@ -114,11 +114,11 @@ export function CatalogScreen({
             <strong>Importing does not work in this build.</strong> shamela.ws sends no CORS
             headers, so a browser needs a proxy in front of it and this build was made
             without one. The list below is still the useful half: import these on a desktop
-            with <code className="rounded bg-amber-100 px-1">npm run dev</code>, export each
+            with <code className="rounded bg-notice-strong px-1">npm run dev</code>, export each
             book from Settings → Data → Library transfer, and load the files here. To import
             directly instead, deploy{' '}
-            <code className="rounded bg-amber-100 px-1">proxy/worker.js</code> and set the
-            repository variable <code className="rounded bg-amber-100 px-1">PROXY_URL</code>.
+            <code className="rounded bg-notice-strong px-1">proxy/worker.js</code> and set the
+            repository variable <code className="rounded bg-notice-strong px-1">PROXY_URL</code>.
           </div>
         )}
 
@@ -286,7 +286,7 @@ function EntryRow({
             {entry.title}
           </span>
           {entry.recommended && (
-            <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+            <span className="rounded-full bg-ok-strong px-1.5 py-0.5 text-[10px] text-ok-ink">
               recommended
             </span>
           )}
@@ -333,9 +333,9 @@ function ProgressRow({ row }: { row: EntryState }) {
         <span
           className={`shrink-0 text-[11px] ${
             row.status === 'failed'
-              ? 'text-red-700'
+              ? 'text-danger-text'
               : row.status === 'done'
-                ? 'text-emerald-700'
+                ? 'text-ok-text'
                 : 'text-muted'
           }`}
         >
@@ -347,7 +347,7 @@ function ProgressRow({ row }: { row: EntryState }) {
         <ProgressBar className="mt-2" percent={percent} />
       )}
 
-      {row.error && <p className="mt-1.5 text-[11px] text-red-700">{row.error}</p>}
+      {row.error && <p className="mt-1.5 text-[11px] text-danger-text">{row.error}</p>}
     </div>
   );
 }

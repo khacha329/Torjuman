@@ -11,6 +11,67 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>مكتبة — Shamela Reader</title>
+    <!--
+      Both themes, for the browser and for Android's status bar (D5). With
+      Theme: System the two media metas give the right bar colour with no
+      script; an explicit Light or Dark, which a media query cannot express,
+      is written into both by the script below and by applyTheme in
+      src/app/theme.ts. Each colour is its theme's page colour,
+      --color-parchment; check C (npm run verify:contrast) compares them.
+      "light dark" also tells a browser that darkens pages by itself (Chrome's
+      auto-dark, a WebView's algorithmic darkening) that this one has its own.
+      index.css narrows it per theme (color-scheme: light while light is
+      drawn), so whether such a browser darkens a page drawn light on a dark
+      device, with Theme: Light, is for the tablet to show (the plan's R4).
+    -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1a17" />
+    <!--
+      The theme, before the first paint (docs/plans/dark-mode.md, D5). The
+      choice lives in IndexedDB, which loads only after React mounts; waiting
+      for it would paint the page light and then switch, a white flash at
+      night. src/app/theme.ts mirrors the choice in localStorage under the key
+      below (THEME_KEY there: keep the two equal) and holds the same rules in
+      effectiveChoice, resolveTheme and applyTheme. With no choice in the
+      mirror (none made yet) the page takes `fallback`, DEFAULT_THEME there
+      (keep the two equal): Light for the first release, System after the
+      owner's tablet check (docs/refactor/DECISIONS.md). A value in the
+      mirror other than the three is read as the default, as effectiveChoice
+      reads it. A shared chapter takes the default whatever is chosen; the
+      pattern below is the one parseHash in src/app/router.ts gives a share
+      (keep the two equal), so a malformed share link, which the router sends
+      to the Library, is drawn in the chosen theme from the start.
+      Without the attribute the page is light, so if this script fails the
+      app looks as it did before dark mode.
+    -->
+    <script>
+      (function () {
+        var fallback = 'light';
+        var choice = fallback;
+        try {
+          choice = localStorage.getItem('shamela-reader.theme') || fallback;
+        } catch (e) {}
+        if (choice !== 'light' && choice !== 'dark' && choice !== 'system') choice = fallback;
+        if (/^#\/share\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(location.hash)) choice = fallback;
+        var dark =
+          choice === 'dark' ||
+          (choice !== 'light' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        // Each meta's own colour is kept in data-own, for applyTheme to put
+        // back when the choice returns to System; an explicit choice writes
+        // its page colour into both, which media queries cannot do.
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) {
+          metas[i].setAttribute('data-own', metas[i].getAttribute('content'));
+          if (choice !== 'system') {
+            metas[i].setAttribute('content', dark ? '#1c1a17' : '#fbf9f4');
+          }
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

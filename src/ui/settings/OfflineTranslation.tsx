@@ -268,7 +268,7 @@ export function OfflineTranslation() {
                     {diagnostics.durationMs !== null && ` in ${diagnostics.durationMs} ms`}
                   </li>
                   {diagnostics.error && (
-                    <li className="text-red-700">{diagnostics.error}</li>
+                    <li className="text-danger-text">{diagnostics.error}</li>
                   )}
                   <li>graph optimisation: {diagnostics.graphOptimization}</li>
                   <li className="mt-1 font-medium text-ink">
@@ -306,7 +306,7 @@ export function OfflineTranslation() {
                         ? /^(encoder|decoder)[a-z_]*\.onnx$/.test(name)
                         : name.includes(suffix.replace('(no suffix)', ''));
                     return (
-                      <li key={url} className={matches ? '' : 'text-amber-700'}>
+                      <li key={url} className={matches ? '' : 'text-notice-ink-soft'}>
                         {name}
                         {!matches && ' — does not match the active dtype'}
                       </li>
