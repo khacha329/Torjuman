@@ -7364,4 +7364,3 @@ The fix the review proposed is `dir="rtl"` on the `dl`: the labels move to
 the right and each value, aligned by `start`, sits just to its label's left.
 That is a design change for the owner to judge on the tablet, not part of
 the alignment fix.
-
