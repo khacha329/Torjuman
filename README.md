@@ -579,6 +579,33 @@ it catches detection failures and text corrupted by the Shamela parse at import
 time rather than mid-lesson. On the first 50 pages it holds exactly one entry, a
 two-word fragment below the four-word threshold.
 
+### Ḥadīth quoted mid-text: built, not wired yet
+
+A ḥadīth is an entity today only when it is a whole `hadith_matn` block,
+numbered or not; one the commentary quotes inside its own prose is found by
+nothing. `quran/inlineHadith.ts` is the detector for those (step 3a of
+`docs/plans/tester-bundle.md`, which is step 6 of
+`docs/plans/hadith-text-matching.md`). Unlike verses, a ḥadīth is not found by
+content alone: the collections' narrative and chain formulae recur in any
+commentary. So a match counts only after a cue — «قال رسول الله», «عن النبي …
+أنه قال», «قوله ﷺ», «في الحديث» and the rest of the plan's list — and only when
+the matched words start within twelve words of it. «قوله تعالى» and «قوله ﷿» are
+verse cues and open nothing: the cues are read on their own fold, the sign
+written out and only the persons' honorifics deleted, because the matcher's fold
+deletes «عز وجل» with every phrase of the honorific table (FOUND_ISSUES 186). A
+`hadith_matn` block is never scanned, so Riyāḍ's numbered matn keep their
+entities exactly. A confident match is an `exact` entity with the dataset's
+reference; an ambiguous or unconfident one is `partial` and unnamed; a cue
+followed by a quotation nothing matched is `unresolved` (not marked).
+
+**Nothing calls it yet.** Step 3c wires it into detection, and step 3d makes the
+sheet ask neither sunnah.com nor dorar for such a mark, so a fragment's Arabic is
+never cached as a whole ḥadīth's; the marks do not ship without it. Before
+either, the owner runs `npm run measure:inline-hadith` on the PC (the tester
+books' turath files and the collections, all gitignored; its report and labels
+template go to `local-data/results/`) and labels its list, and the constants and
+cue list are tuned on those labels (step 3b). Check H holds the synthetic cases.
+
 ## Offline operation
 
 A new user with no API key can install the app, download a book once, and
