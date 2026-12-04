@@ -35,7 +35,9 @@ export function actionsFor(
   // disabled — see app/readOnly.ts.
   if (!readOnly) {
     actions.push({ id: 'translate', group: 'phrase', state: busy ? 'busy' : 'ready' });
-    // Free: it asks no model. Explain is a button on the card it makes.
+    // A Sources card for the selection: a search box, prefilled, searched
+    // only when confirmed. Free: it asks no model. Explain is a button on
+    // the card it makes.
     actions.push({ id: 'sources', group: 'phrase', state: 'ready' });
   }
 
@@ -48,6 +50,10 @@ export function actionsFor(
   // would bury the marks, entities and translated ranges already
   // competing for the same visual channels. On demand costs nothing when
   // unused.
+  //
+  // Only for a selection short enough to be a name — roughly one to five
+  // words. Longer than that is a phrase, and offering to look it up in a
+  // biographical dictionary would be an affordance that never succeeds.
   if (shortSelection) {
     actions.push({
       id: 'biography',
@@ -56,6 +62,7 @@ export function actionsFor(
     });
   }
 
+  // The word actions, for a selection of exactly one word.
   if (singleWord) {
     // Meaning is a model call; Dictionary is a lookup in a book the
     // visitor may have imported themselves, and stays.

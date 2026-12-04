@@ -1774,8 +1774,9 @@ system chip occupies.
 - Meaning and Dictionary appear only for a single-word selection, as before.
 - **It decides nothing itself.** Which actions are offered, and whether each
   is ready, busy or unavailable, is `actionsFor` in
-  `ui/reader/selectionActions.ts`, a pure function of the selection and what
-  is imported. The rail renders that list and calls `run(id)`. A native menu
+  `ui/reader/selectionActions.ts`, a pure function of the selection (one word,
+  short enough to be a name), the shared view, whether a translation is under
+  way, and what is imported or cached. The rail renders that list and calls `run(id)`. A native menu
   in a Capacitor build would take the same list (`SelectionAction` in
   `types`) (docs/plans/selection.md, step P4b).
 
