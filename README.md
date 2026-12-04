@@ -2342,11 +2342,12 @@ Checked by `npm run verify:library` (Playwright, both tablet sizes and a
 desktop: every control above, a long press on a title and on a card, drags
 with a held raw touch on the tablets and a mouse on the desktop — before and
 after a card by its halves, into a folder (empty, and among its books), from
-a folder into Pinned (its folder kept, so Unpin sends it home), out of a
-folder into Unfiled, out of Pinned, onto a collapsed folder's heading, a swipe that must scroll and move nothing, a
-drag cancelled, the box scrolled at its edge — the layout and the stored rows
-after each, a reload, a book deleted and its `books` row written again as an
-import would, and screenshots into `.verify/library/`)
+a folder into Pinned (its folder kept, so Unpin sends it home), onto a
+collapsed folder's heading (at its top, before the book already in it), out
+of Pinned, out of a folder into Unfiled, a swipe that must scroll and move
+nothing, a drag cancelled, the box scrolled at its edge — the layout and the
+stored rows after each, a reload, a book deleted and its `books` row written
+again as an import would, and screenshots into `.verify/library/`)
 and by check D (the two stores through both upgrade branches, every backup and
 transfer path, and the share adapter).
 

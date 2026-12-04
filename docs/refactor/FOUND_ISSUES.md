@@ -7376,7 +7376,7 @@ left and reopened; and if it was dragging, `useDropTargets`' animation-frame
 loop (`tick`) keeps running with the last pointer position, so a pointer
 left near the box's top or bottom edge keeps scrolling the Library. Pointer
 capture makes a lost lift unlikely in Chrome, and it has not been seen; the
-tablet's DuckDuckGo is the browser to watch (README trap 8). Found by the
+tablet's DuckDuckGo is the browser to watch (CLAUDE.md trap 8). Found by the
 review of `claude/library-drag`. A fix ends the press, and cancels any drag
 with nothing written, on `visibilitychange` to hidden and on the window's
 `blur`. Left for the owner.
