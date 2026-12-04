@@ -527,8 +527,8 @@ reader's own paragraphs included: the reader's root is one) was set flush
 left, its last line ending at the left edge. A tester reported it, in words
 that swapped left and right (`docs/plans/ui-feedback.md`, item 4). Alignment
 moves no line break, so the fix changed no block's height and no jump.
-An element that must sit at one side whatever its parent's direction (the
-Library card's title, the contents rows) says so with its own `text-right`.
+Arabic inside a button, which centres its content by default (the Library
+card's title, the contents rows), says so with the button's own `text-right`.
 
 ## The glossary sources
 
