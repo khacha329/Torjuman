@@ -181,8 +181,7 @@ pre {
    selection stands, and the gesture began with none, was short, did not
    move, was not cancelled and made none. Check R clicks a verse and the
    harness taps a ḥadīth, and both still open. What a long press and a tap do
-   on the tablet now is the
-   owner's to confirm. */
+   on the tablet now is the owner's to confirm. */
 [data-block-id] [data-entity-id] {
   -webkit-user-select: text;
   user-select: text;
