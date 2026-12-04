@@ -7262,3 +7262,20 @@ already full accent, so the hovered count was the same. Found by step 4b's
 review; check C reports it as row q6, held to no floor. A fix would drop
 the pill's own tint while the button is hovered, or the button's hover tint;
 the owner's call.
+
+## 206. A whole-tablet restore from a device that never chose a theme keeps this tablet's mirror for one load (2026-12-04, by reading)
+
+Since dark mode's Light default (at merge), a device with no theme chosen
+has no `shamela-reader.theme` entry: ThemeSync removes the mirror while
+nothing is chosen, so that moving the default moves every such device.
+`restoreDevice` (`src/library/deviceTransfer.ts`, the `local` branch) writes
+the file's `shamela-reader.*` localStorage entries over this tablet's and
+removes only the reading-mode entries, so this tablet's own mirror survives.
+A tablet with Dark chosen (or System on a dark device) that restores a file
+from a device that never chose therefore loads once in dark, from the old
+mirror, and switches to light when ThemeSync removes it: a one-load flash,
+no data lost. A file from a build before dark mode did the same before. Found
+by the review of dark mode's merge commits. A fix removes
+`shamela-reader.theme` in `restoreDevice` where the reading-mode entries are
+removed, so the file's mirror, or none, applies from the first frame; it
+changes the transfer and would be checked by D. Left for the owner.

@@ -790,9 +790,10 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
     page (a book transfer writes no settings), so ThemeSync rewrites the
     mirror; a whole-tablet restore writes the row and the mirror together
     (it copies the `shamela-reader.*` localStorage entries) before loading
-    the page again. The one exception is a file from a build before dark
-    mode, which has neither: the first load keeps this tablet's old mirror until
-    ThemeSync runs (src/app/theme.ts says so; trap 6 asks for one version on
+    the page again. The one exception is a file with no mirror: from a
+    build before dark mode, or (since the Light default, at merge) from a
+    device that never chose; the first load keeps this tablet's old mirror
+    until ThemeSync runs (FOUND_ISSUES 206) (src/app/theme.ts says so; trap 6 asks for one version on
     both tablets). U now writes the mirror just before the reload.
   - **The container**: main has not had the release re-record yet (STATUS),
     so Q13's order holds: that first, on main, then main merged here and
@@ -917,6 +918,8 @@ change; run it at release as usual. X (the reviewer) on every commit.
 
 **U's time**: about 2 min today for 386 files; dark profiles for the plain
 build add about 170 captures (~+1.5–2 min, about 4 min in all). Q7.
+Measured: about 13 min in all on the owner's PC with step 5's captures
+(772–795 s).
 
 ## Risks
 

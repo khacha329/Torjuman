@@ -151,8 +151,8 @@ export function ThemeSync(): null {
 
   useEffect(() => {
     // Never from a share: a share takes the default whatever is chosen
-    // (D6 as ruled for the first release), and the visitor's view of someone else's chapter has nothing to
-    // say about this device's choice. The settings in context there are this
+    // (D6 as ruled for the first release), and the visitor's view of someone
+    // else's chapter has nothing to say about this device's choice. The settings in context there are this
     // device's own (StorageOverride passes them through), so a write would be
     // correct, but keeping the share out of it leaves the mirror one writer:
     // the visitor's own app, on its own screens.

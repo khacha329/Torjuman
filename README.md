@@ -1758,10 +1758,13 @@ the frame itself cannot be caught; nothing paints before `<body>`, and the
 colours follow the attribute alone.
 
 The mirror is out of step with the settings row only after a whole-tablet
-file from a build before dark mode is restored: that file has neither, so
-the next load is drawn in this tablet's old theme until ThemeSync runs. A
+file with no mirror in it is restored: one from a device that never chose a
+theme (the mirror is removed while nothing is chosen) or from a build before
+dark mode. The restore copies the file's `shamela-reader.*` entries over
+this tablet's and leaves this tablet's mirror, so the next load is drawn in
+this tablet's old theme until ThemeSync runs (FOUND_ISSUES 206). A
 work-backup import calls `reload()` in the same page, and a whole-tablet
-restore copies the mirror with the row.
+restore of a file that has a mirror copies it with the row.
 
 ### Shares and the status bar
 

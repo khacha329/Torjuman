@@ -263,8 +263,8 @@
 // byte for byte, that Dark chosen in a light profile draws the dark
 // profile's reader-page, Light chosen in a dark one the light profile's,
 // that no choice draws the light profile's reader-page in both, and that
-// every share-error draws the light profile's (chosenAgainstSystem). And every page newPage loads is checked for its
-// first frame: <html data-theme> is the resolved theme when <body> is
+// every share-error draws the light profile's (chosenAgainstSystem). And
+// every page newPage loads is checked for its first frame: <html data-theme> is the resolved theme when <body> is
 // inserted, before React mounts, and never anything else after; the body
 // ends on that theme's page colour (no flash at night; see newPage).
 //
@@ -1002,13 +1002,14 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
   // written last, just before the reload: written earlier, the first boot's
   // ThemeSync, which mounted with the default settings, put its own value
   // over it (found by the first run of this check: Dark chosen, the page at
-  // <body> was light; it now removes the mirror instead, as no choice). The app writes both together. A work-backup import
-  // writes the row alone but calls reload() in the same page (a book
-  // transfer writes no settings), so ThemeSync rewrites the mirror; a
-  // whole-tablet restore copies the mirror with the row (the
-  // shamela-reader.* localStorage entries) before loading the page again.
-  // Only a file from a build before dark mode, which has neither, leaves
-  // this tablet's mirror for one load.
+  // <body> was light; it now removes the mirror instead, as no choice).
+  // The app writes both together. A work-backup import writes the row alone
+  // but calls reload() in the same page (a book transfer writes no
+  // settings), so ThemeSync rewrites the mirror; a whole-tablet restore
+  // copies the mirror with the row (the shamela-reader.* localStorage
+  // entries) before loading the page again. A file with no mirror in it,
+  // from a device that never chose or from a build before dark mode, leaves
+  // this tablet's mirror for one load (FOUND_ISSUES 206).
   if (theme) await page.evaluate(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme]);
   // Loaded at a route, not sent there after boot, so the pre-paint script
   // sees that route's hash (a share's, for share-error-dark-chosen).

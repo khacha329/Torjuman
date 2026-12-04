@@ -1809,7 +1809,11 @@ was built.
    pre-paint script in `index.html` (check C fails when they differ). It is
    never stored: `AppSettings.theme` stays unset until a choice is made, so
    changing those two lines moves every device that never chose. A device
-   that chose Light keeps Light. The same change moves check U's
+   with Light stored keeps Light. While nothing is chosen the select already
+   shows Light, so picking Light again stores nothing: a reader who wants
+   Light for good picks another option first, then Light. A dev or staging
+   origin used before this change may hold a stored System from the old
+   default. The same change moves check U's
    `theme-default` and share comparisons (`chosenAgainstSystem`) and check
    R's "no choice stays light" check, which say so.
 2. **A shared chapter takes the default too** ("Shares light too"). The
