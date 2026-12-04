@@ -49,11 +49,12 @@
 /**
  * What a record is about.
  *
- * `state`, `restore` and `loss` are kept for the steps that produce them, so
- * the report's vocabulary is fixed now: the selection controller's state
- * transitions (`idle`, `selecting`, `settled`, `acting`) arrive in P4, and a
- * selection restored after the WebView dropped it, or lost for good, in P6.
- * Nothing records them yet.
+ * `state` is the selection controller's: each transition between `idle`,
+ * `selecting`, `settled` and `acting` with its cause, and each tap it refused
+ * with the reason (P4c). `restore` and `loss` are kept for the step that
+ * produces them, so the report's vocabulary is fixed now: a selection
+ * restored after the WebView dropped it, or lost for good, in P6. Nothing
+ * records those two yet.
  */
 export type SelectionLogKind =
   /** Once per session, when recording first starts: which browser this is. */

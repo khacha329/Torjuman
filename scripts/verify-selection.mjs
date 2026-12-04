@@ -707,6 +707,20 @@ async function selectionReport(page, base, touch) {
     true);
   check('  and the anchor Translate resolved, as its length and its first and last 12 characters',
     report.split('\n').some((line) => line.endsWith(action)), true);
+  // P4c: the controller's transitions. Translate runs in `acting`, which
+  // ignores the selectionchange of its own clearing: no peek is recorded
+  // between the action and the return to idle.
+  const lines = report.split('\n');
+  const at = lines.findIndex((line) => line.endsWith(action));
+  const idle = lines.findIndex((line, index) => index > at && line.includes('  state  from="acting" to="idle"'));
+  check('  and the states: settled before the action, acting for it, then idle on its own clearing',
+    {
+      settled: lines.slice(0, Math.max(at, 0)).some((line) => line.includes('  state  from="selecting" to="settled" cause="peek"')),
+      acting: lines[at + 1]?.includes('  state  from="settled" to="acting" cause="translate"') ?? false,
+      idle: idle > at ? lines[idle].includes('cause="acted"') : false,
+      peeksWhileActing: idle > at ? lines.slice(at, idle).filter((line) => line.includes('  selectionchange  ')).length : null,
+    },
+    { settled: true, acting: true, idle: true, peeksWhileActing: 0 });
   const keys = await page.evaluate(() =>
     Object.keys(localStorage).filter((key) => /key/i.test(key)).map((key) => localStorage.getItem(key)));
   check('  no API key in it (the fake test-key-never-sent included)',
@@ -717,6 +731,66 @@ async function selectionReport(page, base, touch) {
   // Its own Clear: Retrieval, above it, has one too.
   await page.locator('section', { has: heading }).getByRole('button', { name: 'Clear', exact: true }).click();
   check('  Clear empties it', await count.textContent(), '0 records kept (the last 500).');
+}
+
+/**
+ * P4c's tap rule (docs/plans/selection.md): a tap is decided by its gesture
+ * from pointerdown, not by the selection when its click arrives. With text
+ * selected, a tap on a marked entity only clears the selection; a press held
+ * past the long-press time is not a tap either. A tap on the same entity with
+ * nothing selected opens it, which is what makes the two refusals mean
+ * something. The hold is a mouse press in every profile: Playwright has no
+ * touch hold.
+ */
+async function tapRule(page, touch) {
+  console.log('  -- the tap rule (P4c) --');
+  const sheets = page.locator('[role="dialog"]');
+  const rail = page.getByRole('toolbar', { name: 'Actions for the selected text' });
+  const entity = page.locator(`[data-block-id="${blockId(MARKED_BLOCK)}"] [data-entity-id="entity-marked"]`);
+  const tapEntity = () => (touch ? entity.tap() : entity.click());
+  const closeSheets = async () => {
+    await page.keyboard.press('Escape');
+    await sheets.first().waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+  };
+
+  // A fresh page: in portrait the cards sheet the translations above opened
+  // covers the text, and a tap must reach the name, not the sheet.
+  await page.reload();
+  await entity.waitFor();
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await entity.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  await tapEntity();
+  check('the tap rule: a tap on a marked name with nothing selected opens its sheet',
+    await sheets.first().waitFor({ timeout: 3000 }).then(() => true, () => false), true);
+  await closeSheets();
+
+  await select(page, blockId(7), 3, blockId(7), 20);
+  await page.waitForTimeout(300); // settled: the rail is up
+  const railUp = await rail.count();
+  await tapEntity();
+  await page.waitForTimeout(600); // past the debounce
+  check('  with text selected, a tap on it clears the selection and opens nothing',
+    {
+      railUp,
+      selected: await page.evaluate(() => !(window.getSelection()?.isCollapsed ?? true)),
+      sheets: await sheets.count(),
+      rail: await rail.count(),
+    },
+    { railUp: 1, selected: false, sheets: 0, rail: 0 });
+  await closeSheets();
+
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await page.waitForTimeout(300);
+  const box = await entity.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  check('  a press held 700 ms on it and released is not a tap: nothing opens', await sheets.count(), 0);
+  await closeSheets();
+  await page.evaluate(() => window.getSelection().removeAllRanges());
 }
 
 async function runProfile(browser, base, name, contextOptions, screenshot) {
@@ -877,6 +951,7 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   check('  nor for six words that are not a name', await offersBiography('وإنما لكل امرئ ما نوى، فمن'), false);
   await page.evaluate(() => window.getSelection().removeAllRanges());
 
+  await tapRule(page, contextOptions.hasTouch === true);
   await renderedText(page, base, contextOptions.hasTouch === true);
   await selectionReport(page, base, contextOptions.hasTouch === true);
 

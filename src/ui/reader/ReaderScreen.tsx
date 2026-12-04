@@ -404,7 +404,12 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   const logSelection = settings.experimentalFeatures;
   // The selection, the actions run on it, the double-tap and the selection
   // log (useSelectionController.ts, docs/plans/selection.md P4).
-  const { selection, withSelection, reset: resetSelection } = useSelectionController({
+  const {
+    selection,
+    withSelection,
+    reset: resetSelection,
+    tapAllowed,
+  } = useSelectionController({
     blocks,
     logSelection,
     dictionary,
@@ -820,6 +825,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               topInset={headerHeight}
               bottomInset={bottomInset}
               logSelection={logSelection}
+              tapAllowed={tapAllowed}
             />
           )}
         </div>

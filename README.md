@@ -1488,6 +1488,42 @@ The signal is `selectionchange` on `document`, debounced at 150 ms. It is not
 above the WebView, so dragging them delivers no pointer event to the page at
 all — a `pointerup` handler fires only on some later, unrelated tap.
 
+### When a selection counts, and when a tap does
+
+`ui/reader/useSelectionController.ts` owns the selection's state, in four
+steps (docs/plans/selection.md, step P4c):
+
+- **idle**: nothing selected.
+- **selecting**: a selection exists and is changing. Either a pointer is down
+  on the text, or the last `selectionchange` came less than 150 ms ago. The
+  handles send no pointer events, so for a handle drag the time is the only
+  signal.
+- **settled**: still for 150 ms, with no pointer down on the text. The rail
+  shows only here, so it is out of the way while a selection is being made
+  or a handle dragged.
+- **acting**: an action is running. The `selectionchange` its own clearing
+  sends is ignored, then the state is idle again.
+
+**A tap is decided at pointerdown, not at click.** On Android a tap on the page
+collapses the selection *before* its click arrives. P3 measured it in
+DuckDuckGo on the tablet: "range" at pointerdown, "caret" at click (H2). So a
+tap meant only to clear a selection looked, by the time of its click, like a
+tap on bare text, and opened the name or verse under it.
+
+The controller remembers each gesture on the text from its pointerdown, using
+capture-phase passive listeners. `tapAllowed`, which BlockList asks before an
+entity tap or a Reading-mode paragraph tap, says no when the gesture:
+- began with a selection;
+- was held 500 ms or longer (Android's long-press time on the tablet);
+- moved 8 px or more;
+- was cancelled; or
+- made a selection.
+
+The clearing itself is still the browser's. Each transition goes to the
+selection log as a `state` record, and so does each tap the gesture refused,
+with its reason. A tap refused because a selection still stood at its click
+is not recorded.
+
 ### The page scrolls, not a box inside it
 
 A selection several screens long has to be dragged with the native handles,
@@ -1549,9 +1585,10 @@ books the checks build, never on a real book.
   `selectionchange`; its pointer, click and viewport listeners are not
   attached at all.
 
-The selection controller's states (step P4 of `docs/plans/selection.md`)
-and restored or lost selections (P6) will be recorded too; the record kinds
-for them are already named.
+The selection controller's states are recorded as `state` records: every
+transition with its cause, and every tap refused with its reason (step P4c
+of `docs/plans/selection.md`). Restored or lost selections (P6) will be
+recorded too; their record kinds are already named.
 
 ### Testing on the tablet
 
