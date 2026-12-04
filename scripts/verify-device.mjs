@@ -36,8 +36,9 @@
 //    repository unless picked for a PR).
 // 5. A line per case and orientation, PASS / FAIL / NOT-REALISTIC (adb cannot
 //    make the gesture as a finger does) / BASELINE (a case for a later step,
-//    W6's Reading half and W7 after P5, W9 after P6, W10 after P7: today's
-//    behaviour is recorded, not judged), then the answers to H1–H10.
+//    W9 after P6, W10 after P7: today's behaviour is recorded, not judged;
+//    W6's Reading half and W7 were until P5, which made them PASS or FAIL),
+//    then the answers to H1–H10.
 //
 // Only the synthetic fixture is ever opened. A report from this run may go
 // into a PR; a report from a real book may not (public repository).
@@ -704,6 +705,9 @@ function tapTaken(where) {
   return notice ? 'was taken as a paragraph tap (the no-key notice: no Gemini key on this origin)' : 'was not taken as a paragraph tap';
 }
 
+/** Whether a Reading-mode tap was taken as a paragraph tap (`tapTaken`, as a yes or no). */
+const paragraphTapTaken = (where) => !/^was not taken/.test(tapTaken(where));
+
 const CASES = [
   {
     id: 'W1',
@@ -913,7 +917,7 @@ const CASES = [
   },
   {
     id: 'W6',
-    title: 'select, then tap elsewhere on text, then on a name (Study; Reading as a baseline until P5)',
+    title: 'select, then tap elsewhere on text, then on a name (Study); select, then tap elsewhere (Reading)',
     mirrors: 'the new tap-while-selected rule',
     async run(o) {
       await open(BOOK);
@@ -945,9 +949,10 @@ const CASES = [
       const controlWhere = await layout();
       await device.screencap(`${o}-W6-name-control`);
 
-      // Reading mode today: a long-press selects nothing (user-select: none), so the tap only translates.
+      // Reading mode since P5: a long-press selects there too, and the tap
+      // while selected only clears it: no quick translation, no notice.
       await open(BOOK, { mode: 'reading' });
-      const reading = await longPressWord('w1-word', 'Reading mode: long-press w1-word (baseline: P5 makes it select)');
+      const reading = await longPressWord('w1-word', 'Reading mode: long-press w1-word');
       const readingTarget = await bringIntoView('w6-elsewhere');
       const readingSeq = await mark();
       await device.tap(toDevice(DRY ? named('w6-elsewhere') : centre(readingTarget)), 'Reading mode: tap elsewhere');
@@ -968,12 +973,14 @@ const CASES = [
       const controlOpened = controlWhere.dialogs.length > 0;
       const refused = appRecords(entitySeq, 'state').find((r) => r.fields.tap === 'refused');
       const namePass = nameSelected && nameCleared && !nameOpened && controlOpened;
+      const readingSelected = Boolean(reading.peek?.active);
+      const readingPass = readingSelected && !readingWhere.selection && !paragraphTapTaken(readingWhere) && readingWhere.dialogs.length === 0;
       return {
-        status: cleared && !opened && namePass ? 'PASS' : 'FAIL',
+        status: cleared && !opened && namePass && readingPass ? 'PASS' : 'FAIL',
         detail: `Study: the selection ${cleared ? 'was cleared' : 'stayed'}${opened ? `, and something opened (${where.dialogs.join(', ') || `${where.quickTranslations} quick translations`})` : ', nothing opened'}. ` +
           `A name tapped while selected: ${nameSelected ? `the selection ${nameCleared ? 'was cleared' : 'stayed'}, ${nameOpened ? `and its sheet opened (${entityWhere.dialogs.join(', ')})` : 'nothing opened'}${refused ? ` (tap refused: ${refused.fields.why})` : ''}` : 'the long-press made no selection'}; ` +
           `the control tap on it with nothing selected ${controlOpened ? `opened ${controlWhere.dialogs.join(', ')}` : 'opened nothing (a miss: the case proves nothing)'}. ` +
-          `Reading (baseline): the long-press ${reading.peek?.active ? 'selected' : 'selected nothing'}; the tap ${tapTaken(readingWhere)} (${appRecords(readingSeq, 'click').length} click)`,
+          `Reading: the long-press ${readingSelected ? 'selected' : 'selected nothing'}; the tap while selected ${readingWhere.selection ? 'left it' : 'cleared it'}, and ${tapTaken(readingWhere)} (${appRecords(readingSeq, 'click').length} click)`,
         answers: {
           H2: click
             ? `a tap while selected: the selection was "${down?.fields.selection}" at pointerdown and "${click.fields.selection}" at click${click.fields.selection === 'range' ? ' (still there when the click came)' : ' (collapsed before the click)'}`
@@ -985,8 +992,7 @@ const CASES = [
   {
     id: 'W7',
     title: 'Reading mode: tap a paragraph, tap a verse in it, long-press a word',
-    mirrors: 'R Reading-mode cases',
-    baseline: 'P5',
+    mirrors: 'R Reading-mode cases; S "Reading mode: a long press selects" (P5)',
     async run(o) {
       await open(RENDERED_BOOK, { mode: 'reading' });
       const plain = await bringIntoView('w7-plain');
@@ -1011,11 +1017,18 @@ const CASES = [
       const afterPress = await layout();
       await device.screencap(`${o}-W7-long-press`);
       if (DRY) return;
+      // P5: a tap anywhere is the paragraph's, a verse included (no sheet),
+      // and a long-press selects, brings the rail, and its click translates
+      // nothing (R2: the click after a long-press must not be taken).
+      const pass =
+        paragraphTapTaken(afterPlain) &&
+        paragraphTapTaken(afterVerse) && afterVerse.dialogs.length === 0 &&
+        Boolean(press.peek?.active) && railShown(afterPress) && !paragraphTapTaken(afterPress);
       return {
-        status: 'BASELINE',
+        status: pass ? 'PASS' : 'FAIL',
         detail: `tap on a paragraph: ${tapTaken(afterPlain)} (${plainClicks} click); ` +
           `tap on the verse: ${afterVerse.dialogs.length ? `a sheet (${afterVerse.dialogs.join(', ')})` : 'no sheet'}, and it ${tapTaken(afterVerse)}; ` +
-          `long-press: ${press.peek?.active ? 'a selection' : 'no selection'}, ${clicksSince(press.seq)} click after it, and it ${tapTaken(afterPress)}`,
+          `long-press: ${press.peek?.active ? 'a selection' : 'no selection'}, the rail ${railShown(afterPress) ? 'drawn' : 'not drawn'} (${pointerEnd(press.seq)}), ${clicksSince(press.seq)} click after it, and it ${tapTaken(afterPress)}`,
         answers: { H1: `Reading mode: ${clicksSince(press.seq) ? `a click followed the long-press, and it ${tapTaken(afterPress)}${/^was taken|^opened/.test(tapTaken(afterPress)) ? ' (R2)' : ''}` : 'no click after the long-press'}` },
       };
     },
