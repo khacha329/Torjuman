@@ -53,6 +53,16 @@ export interface Entity {
   label?: string;
   /** Words matched against the muṣḥaf; drives the diagnostics view. */
   matchedWords?: number;
+  /**
+   * 'text' for a ḥadīth found mid-text by its words after a cue
+   * (quran/inlineHadith.ts; docs/plans/tester-bundle.md, Design 3.3), not a
+   * `hadith_matn` block. Its sheet answers from the imported collections only
+   * and asks neither sunnah.com nor dorar, and nothing it finds is cached
+   * under its reference: the span is a fragment, and stored as a ḥadīth's
+   * Arabic it would stand for the whole (R6, Q28). Absent on every other
+   * entity. Not indexed: the `entities` store is derived and rebuilt.
+   */
+  matchedBy?: 'text';
 }
 
 /** One block's share of an entity, for rendering. */

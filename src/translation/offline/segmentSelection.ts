@@ -104,8 +104,13 @@ export function segmentSelection(options: {
   endOffset: number;
   quran: QuranIndex;
   english: QuranEnglish;
-  /** Verified hadith translations already cached locally, keyed by reference. */
-  hadithLookup: (reference: string) => VerifiedHadith | null;
+  /**
+   * Verified hadith translations already cached locally, by the entity's
+   * reference, and by the entity itself for a caller that keys them by entity
+   * (the on-device path does: two ḥadīth found mid-text can share one
+   * reference and still be two spans, docs/plans/tester-bundle.md Design 3.4).
+   */
+  hadithLookup: (reference: string, entity?: Entity) => VerifiedHadith | null;
 }): SegmentedSelection {
   const { blocks, entities, quran, english } = options;
 
@@ -360,7 +365,7 @@ export function segmentSelection(options: {
     if (letterFold(sourceText) === '') return;
 
     const reference = piece.entity?.reference ?? '';
-    const verified = reference ? options.hadithLookup(reference) : null;
+    const verified = reference ? options.hadithLookup(reference, piece.entity) : null;
 
     // A verified translation is of the whole ḥadīth, and its Arabic (when it
     // has one: sunnah.com's) is the whole ḥadīth too. Both are shown only

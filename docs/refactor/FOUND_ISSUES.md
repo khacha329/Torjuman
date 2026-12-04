@@ -7280,7 +7280,47 @@ by the review of dark mode's merge commits. A fix removes
 removed, so the file's mirror, or none, applies from the first frame; it
 changes the transfer and would be checked by D. Left for the owner.
 
-## 207. With Search open, the reader's text column can be 0 px wide (2026-12-05, measured)
+## 207. An uncertain mark found mid-text is searched for in the book's own collection only (2026-12-04, by reading)
+
+The inline pass (`quran/entityService.ts`, step 3c) searches every imported
+collection, the book's own first, then Bukhārī, Muslim and the rest
+(`inlineHadithScope`). An uncertain mark (`partial`, reference '') is then
+looked up by the sheet with `hadithScopeFor(book)`, the book's own
+collection, as every other ḥadīth sheet is (`ui/reader/HadithSheet.tsx`).
+So an uncertain mark the pass found in Bukhārī, in a sharḥ of Riyāḍ, gets a
+sheet that searched Riyāḍ and says no match; and in a book with no
+collection of its own (an Uṣūl book, 239, 11252) the sheet searches nothing.
+Identified marks are not affected: their reference names the entry. Found
+by the review of step 3b (b51d483). A fix passes the pass's scope, or the
+collections the mark's candidates came from, to the sheet's text search;
+it changes what an uncertain sheet lists and would be checked by H and the
+tablet. Left for the owner.
+
+## 208. regenerateEntities writes back the book row it was handed (2026-12-04, by reading)
+
+`regenerateEntities` ends with `putBook({ ...book, nameIndexSize, … })`,
+where `book` is the row the caller read before detection started. Detection
+takes seconds on a large book, and a change to the row in that window (a
+reading position or a rename saved meanwhile, an import's progress) is
+overwritten with the old value. Not new: the `nameIndexSize` stamp has been
+written that way since it existed; step 3c adds `hadithIndexStamp` to the
+same write. Found by the review of step 3b (b51d483). A fix reads the row
+again just before the write, or writes the two stamps alone. Left for the
+owner.
+
+## 209. The ḥadīth sheet offers a sunnah.com key where sunnah.com would not be asked (2026-12-04, by reading)
+
+When a ḥadīth sheet has no English and the miss is not a scoped one, it
+says sunnah.com carries one and offers to add a key
+(`ui/reader/HadithSheet.tsx`, the paragraph after `!scopedMiss`). For a
+collection sunnah.com is never asked by number (`SUNNAH_COM_SKIPPED`, or one
+whose newest import is sunnah.com's own dump, FOUND_ISSUES 149) a key would
+change nothing. Step 3b's review fixed this for marks found mid-text only
+(`!entity.matchedBy`), which never ask sunnah.com (R6). Found by that
+review. A fix asks `lookupHadith`'s `notAsked` reason in the sheet. Left for
+the owner.
+
+## 210. With Search open, the reader's text column can be 0 px wide (2026-12-05, measured)
 
 The search column (its sticky wrapper in `ui/reader/ReaderScreen.tsx`,
 `w-[min(24rem,80vw)]`, around `SearchPanel`) takes
@@ -7292,3 +7332,17 @@ px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
 that plan (Q11): its step 3d gives Search the card panel's place side by side
 and a drawer in portrait.
 
+## 211. A whole-tablet file says "Your API keys" when the box was ticked, not when a key was written (2026-12-05, by reading)
+
+**Move to another tablet** ticks **Include my API keys** by default
+(`useState(true)` in `src/ui/settings/DeviceTransfer.tsx`), and the file's
+header records the box, `includesApiKeys: options.includeApiKeys`
+(`src/library/deviceTransfer.ts`), not whether any key was there to copy.
+The receive screen reads the header and says **Your API keys**
+(`src/ui/ReceiveTransferScreen.tsx`). So a file from a tablet with every key
+field empty, sent with the box left ticked, promises keys it does not carry,
+and a tester following the guide would skip making their own. Found by the
+review of the tester guide (step 4), which now has the owner untick the box
+and tell each tester whether a key is included, rather than trusting the
+screen. A fix writes `includesApiKeys` from the keys actually copied; it
+changes the transfer header and would be checked by D. Left for the owner.
