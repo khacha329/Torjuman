@@ -163,8 +163,9 @@ src/
     reader/            ReaderScreen (the shared state and the columns) with
                        its hooks (useWordLookup, useReadingPosition,
                        useReaderNavigation, usePanelControls,
-                       useHeaderHeight) and parts (ReaderHeader,
-                       CommentaryBars, ReaderSheets, ReaderCardPanel);
+                       useHeaderHeight, useSelectionController) and
+                       parts (ReaderHeader, CommentaryBars, ReaderSheets,
+                       ReaderCardPanel);
                        BlockList with BlockRow and blockLayout (TYPE_CHROME,
                        settleOn); EntitySheet dispatching to QuranSheet
                        (with CompileTab) and HadithSheet; useTranslator with

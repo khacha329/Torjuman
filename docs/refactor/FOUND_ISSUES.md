@@ -7189,3 +7189,19 @@ and the book in hand is never started. On the crawl road it is left
 'skipped'. The button says the book in progress will finish. The crawl road
 behaved the same on main before step 1b. A fix waits on in that loop unless
 `haltNow` (Stop now) is set. Left: it is older than step 1b and outside it.
+
+## 198. Check P's "stalled" watchdog bounds the whole run, not a stall (2026-12-04, measured)
+
+`scripts/verify-translate.mjs` sets one `setTimeout` of `STALL_MS` (10 min)
+when it starts and never resets it, so it limits the whole run and names
+whatever step happens to be running when the time is up. A healthy run takes
+about 320 s on the owner's PC (321 s and 323 s on selection P4a and P4b).
+With the machine loaded, two runs on P4b (1119d09) printed
+`FAIL — stalled for 10 min at:` two different scenarios, which had not
+stalled. The same commit then passed alone, identical to `translate.json`,
+in 321 s. The message reads as a hang in the named scenario, and the margin
+is only about 2×. Check R's is the same: one never-reset `setTimeout` in
+`scripts/verify-reader-scroll.mjs` (found by the review of 0f478b6). A fix
+resets the timer on every `step()`, so it measures time without progress as
+its message says, keeping a larger cap on the whole run if one is wanted. Left: outside
+selection P4b, which changes no check. The fix covers both P and R.
