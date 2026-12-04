@@ -76,18 +76,18 @@ import { ReaderCardPanel } from './ReaderCardPanel';
 // useSelectionController) take what they use as props and parameters of the
 // same names.
 //
-// It stays at about 850 lines on purpose (restructure Phase 5, Design §6.5
-// and Q11 of docs/refactor/plans/phase5-big-ui-files.md). What is left is the
-// state those parts share and the code that writes it, the columns' JSX, and
-// the props handed to the parts. The data loading was left here, because a
-// hook holding the blocks would be called before useTranslator and every open
-// would send its storage requests in a different order. The selection
-// tracking, the other candidate then, has since moved to
-// useSelectionController (docs/plans/selection.md, step P4a), so that the
-// rules on when a selection counts can sit in one hook. Splitting further
-// means a context, which was
-// rejected (Design §6.3, Q10): its value is new on every render, so every consumer would
-// re-render anyway, and its reads are harder to check than a props list.
+// It was kept at about 850 lines on purpose (restructure Phase 5, Design
+// §6.5 and Q11 of docs/refactor/plans/phase5-big-ui-files.md), and has grown
+// since to about 980. What is left is the state those parts share and the
+// code that writes it, the columns' JSX, and the props handed to the parts.
+// The data loading was left here, because a hook holding the blocks would be
+// called before useTranslator and every open would send its storage requests
+// in a different order. The selection tracking, the other candidate then, has
+// since moved to useSelectionController (docs/plans/selection.md, step P4a),
+// so that the rules on when a selection counts can sit in one hook. Splitting
+// further means a context, which was rejected (Design §6.3, Q10): its value is
+// new on every render, so every consumer would re-render anyway, and its reads
+// are harder to check than a props list.
 
 export function ReaderScreen({ bookId }: { bookId: string }) {
   // The profile as it runs: the batch's estimate is for the model that will
