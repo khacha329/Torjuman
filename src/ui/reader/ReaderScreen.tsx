@@ -430,7 +430,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         setMarginMenu(null);
         resetSelection();
       }
-      // A paragraph or entity tap still waiting for its 300 ms is dropped:
+      // A paragraph tap still waiting for its 300 ms is dropped:
       // it belongs to the mode being left. So is translating ahead, a run
       // under way or one a tap still in flight would start: Study asks for
       // nothing in the background.

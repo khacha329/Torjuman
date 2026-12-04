@@ -34,7 +34,11 @@ import type { InlineQuick } from './useQuickTranslations';
 // Shown whatever the translation's status, loading and failed included: the
 // details of a verse do not wait on, or fail with, the model's English.
 
-/** The kind of entity, said before its label for a screen reader, as BlockText says it. */
+/**
+ * The chip's accessible name: the kind of entity, as BlockText says it, then
+ * the chip's own visible label, so the name contains what is shown (a
+ * ḥadīth's too, where BlockText says its reference).
+ */
 function entityName(entity: Entity): string {
   const label = entity.label ?? entity.reference;
   return entity.type === 'quran'
@@ -43,7 +47,7 @@ function entityName(entity: Entity): string {
       ? `Narrator ${label}`
       : entity.type === 'person'
         ? `Look up ${label}`
-        : `Ḥadīth ${entity.reference}`;
+        : `Ḥadīth ${label}`;
 }
 
 /** The marked words' own look, so a chip reads as the words it stands for (index.css). */

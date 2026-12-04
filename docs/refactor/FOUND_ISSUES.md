@@ -6996,6 +6996,11 @@ step P7 (Grow, and snapping at action time) uses `wordAt`'s rule and
 leaves `snapToWords` as it is, since changing it would move where new marks
 end. Left for the owner.
 
+Since selection step P5 (2026-12-05) the rules are by road, not by mode: a
+double-tap in either mode takes the browser's word selection where it made
+one and otherwise `wordAt`'s word under the point (`dictionaryWordFor`,
+`ui/reader/useSelectionController.ts`).
+
 ## 190. The drawn honorific words cannot be highlighted, hit-tested or double-tapped (2026-12-03, measured; partly inferred)
 
 A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
@@ -7011,7 +7016,7 @@ and check S on all three profiles):
   «أبا هريرة﵁» shows only the name highlighted while its text carries the
   sign (182 is how a sign then shows outside the reader).
 - In Reading mode a double-tap on the words finds no word (`wordAtPoint`,
-  `ui/reader/selection.ts:150-198`, measures only the characters' boxes),
+  `ui/reader/selection.ts:152-200`, measures only the characters' boxes),
   and nothing opens.
 - In Study a double-tap on the drawn words of a sign standing between
   spaces makes the browser select the zero-size sign, and the dictionary is
@@ -7039,6 +7044,19 @@ the drawn words. The selection's text (the selection log, `p1:5@11–87`)
 carries ﵁ and ﵀ once each. A long-press on the drawn words «رضي الله عنه»
 selects nothing. W12 has now run on the tablet too, so Q20's "decide after
 W12" is the owner's to take up.
+
+**Since selection step P5 (2026-12-05, `claude/reading-long-press`)** the two
+double-tap bullets above hold by road, not by mode. A double-tap now takes
+the browser's word selection where it made one and otherwise the word under
+the point (`dictionaryWordFor`, `ui/reader/useSelectionController.ts`), in
+Study and Reading mode alike, and Reading mode's text selects. So where the
+double-tap selects (a mouse double-click in Chromium, all of check S's
+profiles) the drawn words' sign is selected and «ﷺ» looked up in both modes;
+where it selects no word (DuckDuckGo on the tablet, W8 by finger) the point
+finds no character under the drawn words and nothing opens, in both modes,
+as before P5 (Study then read the selection only, so there it opened
+nothing at all). Check S pins both roads in both modes. The drawing itself
+is unchanged.
 
 ## 191. A selection end on an element, not a text node, is counted as the block's end (2026-12-03, measured)
 

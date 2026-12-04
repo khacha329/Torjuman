@@ -1339,7 +1339,7 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'read marks near the ends of the book count as reached', readMarkEdges);
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_LANDSCAPE));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
-  await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
+  await scenario(browser, base, profile, 'Reading mode: text selects, the quick translation does not, no margin marking, double-tap looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
   await scenario(browser, base, profile, "Reading mode: a tap on a verse opens its paragraph, the chip its sheet", (page) => readingVerse(page, base));
 
@@ -2250,7 +2250,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'a read mark under the open cards sheet is not on screen', readMarkUnderSheet);
   await scenario(browser, base, profile, 'a centred jump lands at the middle below the header', (page) => centredJump(page, CENTRED_MAX_JUMPS_PORTRAIT));
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
-  await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
+  await scenario(browser, base, profile, 'Reading mode: text selects, the quick translation does not, no margin marking, double-tap looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
   await scenario(browser, base, profile, "Reading mode: a tap on a verse opens its paragraph, the chip its sheet", (page) => readingVerse(page, base));
 }
