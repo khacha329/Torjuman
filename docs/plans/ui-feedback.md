@@ -1025,8 +1025,8 @@ scenarios. The "after" screenshots for each PR: `node scripts/capture-ui-feedbac
 - **R10. U's record mixes this plan's changes with something else**. Each
   step's dump-compare is against its own parent; step 5 records once.
 - **R11. Public repository.** All screenshots here and in the PRs are from
-  synthetic books; the "before" set is 38 PNGs, 4.9 MB (Q22 asks whether to
-  keep them all in the repository).
+  synthetic books; the "before" set is 38 PNGs, 4.9 MB, kept in the
+  repository (Q22).
 
 ## Questions
 
