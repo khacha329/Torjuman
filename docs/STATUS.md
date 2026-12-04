@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-04** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): FOUND_ISSUES 186 fixed ([#58](https://github.com/khacha329/Torjuman/pull/58)), the tester books group ([#60](https://github.com/khacha329/Torjuman/pull/60)), selection P3's tablet harness ([#63](https://github.com/khacha329/Torjuman/pull/63)) · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-04** · Live: **[v0.6.35](#releases)** · Next tag (v0.6.36): FOUND_ISSUES 186 fixed ([#58](https://github.com/khacha329/Torjuman/pull/58)), the tester books group ([#60](https://github.com/khacha329/Torjuman/pull/60)), selection P3's tablet harness ([#63](https://github.com/khacha329/Torjuman/pull/63)), the inline ḥadīth detector ([#64](https://github.com/khacha329/Torjuman/pull/64)) · Open found issues: **37** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -17,12 +17,12 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
 | Stronger selection; long-press selects in Reading mode (log, adb/DuckDuckGo harness, controller, restore, Grow, quote anchors) | Reading | plan `docs/plans/selection.md` (approved 2026-12-03); P3 merged in [#63](https://github.com/khacha329/Torjuman/pull/63) | P1 ([#54](https://github.com/khacha329/Torjuman/pull/54)) and P2 ([#56](https://github.com/khacha329/Torjuman/pull/56)) live in v0.6.35; P3 (check W, `npm run verify:device`, the dev server's selection-log sink, S and R in WebKit) on `main`, not yet tagged. Baseline W run on the owner's tablet: 13 pass, 3 fail (W8's double-tap in both orientations; W3 in landscape), 8 baseline; H1–H10 in the plan. Next: the owner checks a finger double-tap (W8) and the S Pen button (H7), then P4 |
-| Tester bundle: tester books in the catalog, a private starter pack, ḥadīth found mid-text, a tester guide | Library, Ḥadīth | plan `docs/plans/tester-bundle.md` (approved 2026-12-03); step 0 in [#58](https://github.com/khacha329/Torjuman/pull/58), 1a in [#60](https://github.com/khacha329/Torjuman/pull/60) (merged); open: 1b [#61](https://github.com/khacha329/Torjuman/pull/61), 2a–2c [#62](https://github.com/khacha329/Torjuman/pull/62), 3a [#64](https://github.com/khacha329/Torjuman/pull/64) | #61 (the catalog batch on the turath road; FOUND_ISSUES 195–197), #62 (starter pack export and receive screen) and #64 (the inline ḥadīth detector, pure and not wired) are open PRs waiting for review and the owner's merge word; then step 3b (wiring) and the guide. Q8 waits on sunnah.com's answer |
+| Tester bundle: tester books in the catalog, a private starter pack, ḥadīth found mid-text, a tester guide | Library, Ḥadīth | Plan `docs/plans/tester-bundle.md` (approved 2026-12-03). Merged: step 0 (FOUND_ISSUES 186) in [#58](https://github.com/khacha329/Torjuman/pull/58), 1a (the "Tester books" group) in [#60](https://github.com/khacha329/Torjuman/pull/60). Open: 1b in [#61](https://github.com/khacha329/Torjuman/pull/61); 2a–2c (the starter pack) in [#62](https://github.com/khacha329/Torjuman/pull/62), both waiting on review and the owner's merge word; 3a in [#64](https://github.com/khacha329/Torjuman/pull/64) (merged 2026-12-04) | 1b and 2a–2c: each waits on the owner's tablet run. 3a: the pure inline ḥadīth detector (`quran/inlineHadith.ts`, no caller yet), check H's cases and `npm run measure:inline-hadith`; waits on the owner's harness labels (precision and recall per tester book; only 9260's turath file is on the PC so far) before 3b tunes it. Q8 waits on sunnah.com's answer |
 | Open found issues | Maintenance | — | 37 open; notable 151, 152, 162, 165, 168–177, 178–185, 188–191, 192, 193, 194 (168–177 from fix batch 3's reviews, 178–185 from the faster import's, 188–191 from selection P1, 192 from #55's review, 193 from rebuilding the catalog: Shamela's contents expander is now a button; 194 from selection P3's tablet run: the checks' tablet sizes are not the tablet's viewport) |
 
 ## Merged, next release
 
-`main` is `3620278`, four feature PRs past the v0.6.35 tag (`9249be5`).
+`main` is `a4c155a`, five feature PRs past the v0.6.35 tag (`9249be5`).
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 | Plan: tester bundle, approved by the owner's answers of 2026-12-03 | Library, Ḥadīth | [#57](https://github.com/khacha329/Torjuman/pull/57) (plan `docs/plans/tester-bundle.md`) | Plan only, no code in the tag |
 | A "Tester books" catalog group and its select button; check U seeds INDEX_VERSION 2 | Library | [#60](https://github.com/khacha329/Torjuman/pull/60) | Tag v0.6.36; tablet check |
 | Selection P3: check W on the tablet through adb/DuckDuckGo, the dev selection-log sink, S and R in WebKit | Reading | [#63](https://github.com/khacha329/Torjuman/pull/63) | Dev-only code; the dist check runs in every build. Tag v0.6.36 |
+| Tester bundle step 3a: the inline ḥadīth detector (`quran/inlineHadith.ts`, pure, not wired) and its harness; check H's cases | Ḥadīth | [#64](https://github.com/khacha329/Torjuman/pull/64) | No caller yet; tag v0.6.36 only with the rest; 3b waits on the owner's labels |
 
 ## Waiting on the owner
 
