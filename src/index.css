@@ -85,6 +85,186 @@
      verse teal and the accent brown at a glance and under a reading lamp. */
   --color-name: #4d3a75;
   --color-matn: #f4efe3;
+  /* From here on: the colours components once took straight from Tailwind's
+     palette, as tokens named by what they mean, so the dark theme can give
+     each its own value (docs/plans/dark-mode.md, D2). Each light value is
+     exactly the colour it replaced, so light renders as it did. The reading
+     tints are custom properties in the :root block after this one, and
+     shadows stay black in both themes (D3). */
+  /* Cards, sheets, popovers, inputs, sections and bars: Tailwind's white. */
+  --color-surface: #fff;
+  /* Text and lines on a solid accent or ink fill: white. */
+  --color-on-solid: #fff;
+  /* The dimming behind a drawer or a sheet: black, used at 10–20%. */
+  --color-scrim: #000;
+  /* Notices: the amber bars, boxes and notes that ask for attention without
+     being an error (no key, a stale card, a URL that does not match).
+     Fills, borders and text, Tailwind's amber 50–300 and 700–900. */
+  --color-notice: oklch(98.7% 0.022 95.277);
+  --color-notice-strong: oklch(96.2% 0.059 95.617);
+  --color-notice-edge: oklch(92.4% 0.12 95.746);
+  --color-notice-edge-strong: oklch(87.9% 0.169 91.605);
+  --color-notice-ink: oklch(41.4% 0.112 45.904);
+  --color-notice-ink-mid: oklch(47.3% 0.137 46.201);
+  --color-notice-ink-soft: oklch(55.5% 0.163 48.998);
+  /* A search hit in the text (used at 70%): amber-200. */
+  --color-find: oklch(92.4% 0.12 95.746);
+  /* The paragraph a jump lands on, briefly (used at 70%): amber-100. */
+  --color-flash: oklch(96.2% 0.059 95.617);
+  /* Errors: what failed and must be dealt with. Tailwind's red 50/100/200
+     for fills and borders, 700/800/900 for text. */
+  --color-danger: oklch(97.1% 0.013 17.38);
+  --color-danger-strong: oklch(93.6% 0.032 17.717);
+  --color-danger-edge: oklch(88.5% 0.062 18.334);
+  --color-danger-text: oklch(50.5% 0.213 27.518);
+  --color-danger-ink-mid: oklch(44.4% 0.177 26.899);
+  --color-danger-ink: oklch(39.6% 0.141 25.723);
+  /* A failed lookup in Settings' retrieval log, and bundled resources
+     missing from this build (Settings → This build): rose 50/200/900, kept
+     apart from the errors above as it was. */
+  --color-failed: oklch(96.9% 0.015 12.422);
+  --color-failed-edge: oklch(89.2% 0.058 10.001);
+  --color-failed-ink: oklch(41% 0.159 10.272);
+  /* Success and "free" or "ready": Tailwind's emerald 50/100/200/300 for
+     fills and borders, 700/800/900 for text. */
+  --color-ok: oklch(97.9% 0.021 166.113);
+  --color-ok-strong: oklch(95% 0.052 163.051);
+  --color-ok-edge: oklch(90.5% 0.093 164.15);
+  --color-ok-edge-strong: oklch(84.5% 0.143 164.978);
+  --color-ok-text: oklch(50.8% 0.118 165.612);
+  --color-ok-ink-mid: oklch(43.2% 0.095 166.913);
+  --color-ok-ink: oklch(37.8% 0.077 168.94);
+  /* Neutral chips and panels that are neither good nor bad (dorar's
+     diagnostics, the on-device badge on a card, "Arabic only", "offline
+     now", the retrieval log's no-match row): Tailwind's slate 50/100/200
+     fills, 200/300/400 borders, 600/700 text. slate-200 is both a fill and
+     a border, so it is two tokens. */
+  --color-neutral: oklch(98.4% 0.003 247.858);
+  --color-neutral-mid: oklch(96.8% 0.007 247.896);
+  --color-neutral-strong: oklch(92.9% 0.013 255.508);
+  --color-neutral-edge: oklch(92.9% 0.013 255.508);
+  --color-neutral-edge-mid: oklch(86.9% 0.022 252.894);
+  --color-neutral-edge-strong: oklch(70.4% 0.04 256.788);
+  --color-neutral-ink: oklch(44.6% 0.043 257.281);
+  --color-neutral-ink-strong: oklch(37.2% 0.044 257.287);
+  /* The skip mark (docs/plans/dark-mode.md, A10): its highlight, Margin
+     menu chip, note card (border, tint, badge) and rail icon; the margin
+     band has its own token below. Not a palette colour:
+     the amber chosen for skip marks (README, "Reading marks"). */
+  --color-skip: #d9a441;
+  /* The skip margin band, the primary sign of a skip (README, "Reading
+     marks"), darker than the skip colour in light because #d9a441 is only
+     2.14:1 on the page, below the 3:1 a mark needs (FOUND_ISSUES 201; the
+     owner's Q8). Every other skip mark keeps the skip colour. */
+  --color-skip-band: #b07f22;
+  /* The "Skip" badge's text on a note card, on the skip colour at 25%. */
+  --color-skip-ink: #7a5a12;
+  /* The four madhhab colours, reserved before the feature that uses them
+     (docs/STATUS.md, Ideas; the owner's Q3): markers and tints, never text.
+     Mālikī is an olive-yellow because the skip mark is already amber; check
+     C keeps all four apart from each other, the skip and read marks, the
+     verse and the names, in both themes. */
+  --color-madhhab-maliki: #9c8a00;
+  --color-madhhab-hanafi: #2e7d32;
+  --color-madhhab-hanbali: #b3261e;
+  --color-madhhab-shafii: #1f5fbf;
+}
+
+/* The reading surface's tints, mixed from the tokens above (D2). Named here,
+   once, so the dark theme can set a tint's strength apart from its colour:
+   a 9% tint on a dark page reads weaker than on parchment. Declared on
+   :root, where data-theme sits, so each mixes the theme's own colour. */
+:root {
+  /* Native controls (select, checkbox, scrollbars) drawn light; dark below. */
+  color-scheme: light;
+  --tint-verse: color-mix(in srgb, var(--color-verse) 9%, transparent);
+  --tint-verse-hover: color-mix(in srgb, var(--color-verse) 16%, transparent);
+  --tint-hadith: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  --tint-hadith-hover: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  --tint-skip: color-mix(in srgb, var(--color-skip) 22%, transparent);
+  --selection: color-mix(in srgb, var(--color-accent) 24%, transparent);
+}
+
+/* The dark theme (docs/plans/dark-mode.md, D1 and D8; the owner's Q1: a warm
+   dark grey, not black). Set by app/theme.ts and the pre-paint script in
+   index.html as <html data-theme="dark">; every token above gets its dark
+   value here, and nothing else changes, so no component knows which theme
+   is showing. The page is a warm dark grey rather than black: the tablet is
+   not known to be OLED, and the glare of white on black smears thin strokes
+   on a dimmed screen at night; body text sits at 13.35:1, inside the 12–15:1
+   that keeps the harakāt crisp. Text colours keep their hues, lightened to
+   read at 7–9:1. Tints are a little stronger than in light, because a 9%
+   tint reads weaker on a dark page; the selection turns a cool slate, since
+   the accent's brown sat too close to the skip highlight. Every pair is
+   measured by check C (npm run verify:contrast); the values are a starting
+   point for the tablet, not a ruling. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-parchment: #1c1a17;
+  --color-ink: #e8e1d4;
+  --color-muted: #a8a093;
+  --color-rule: #3d3831;
+  --color-accent: #d4ae72;
+  --color-verse: #7fc6b5;
+  --color-name: #bcabe8;
+  --color-matn: #27231e;
+  --color-surface: #25221e;
+  --color-on-solid: #1c1a17;
+  --color-scrim: #000;
+  --color-notice: #2f2815;
+  --color-notice-strong: #3b3219;
+  --color-notice-edge: #5c4b22;
+  --color-notice-edge-strong: #6e5a28;
+  --color-notice-ink: #f2d99a;
+  --color-notice-ink-mid: #ebcb7e;
+  --color-notice-ink-soft: #e0ba66;
+  --color-find: #8f7124;
+  --color-flash: #4b3e18;
+  --color-danger: #36211e;
+  --color-danger-strong: #472720;
+  --color-danger-edge: #6a3a32;
+  --color-danger-text: #f29d8f;
+  --color-danger-ink-mid: #f5b0a4;
+  --color-danger-ink: #f8c5bb;
+  --color-failed: #352022;
+  --color-failed-edge: #6a3a3e;
+  --color-failed-ink: #f6bec7;
+  --color-ok: #182c24;
+  --color-ok-strong: #1e3b2f;
+  --color-ok-edge: #2d5a47;
+  --color-ok-edge-strong: #3c7059;
+  --color-ok-text: #74d2a8;
+  --color-ok-ink-mid: #92ddba;
+  --color-ok-ink: #b1e7cd;
+  --color-neutral: #24262b;
+  --color-neutral-mid: #2b2e34;
+  --color-neutral-strong: #34373e;
+  --color-neutral-edge: #3a3d44;
+  --color-neutral-edge-mid: #4a4e56;
+  --color-neutral-edge-strong: #5d626b;
+  --color-neutral-ink: #b5bbc5;
+  --color-neutral-ink-strong: #ccd1d9;
+  --color-skip: #d9a441;
+  /* On the dark page the skip colour itself clears 3:1 for the band. */
+  --color-skip-band: #d9a441;
+  --color-skip-ink: #e9c77f;
+  --color-madhhab-maliki: #e8d44d;
+  --color-madhhab-hanafi: #7ccf84;
+  --color-madhhab-hanbali: #f08079;
+  --color-madhhab-shafii: #86aef0;
+  /* The tints again, because dark draws them at other strengths (verse 12
+     and 19, ḥadīth 9 and 16, against light's) and the selection in another
+     hue; only --tint-skip repeats its light mix, kept beside the others so
+     the dark tints read as one list. A browser without color-mix() gets the
+     build's static fallback, which is the light colour at these strengths,
+     not a dark tint: Chrome and DuckDuckGo on the tablet both have
+     color-mix(). */
+  --tint-verse: color-mix(in srgb, var(--color-verse) 12%, transparent);
+  --tint-verse-hover: color-mix(in srgb, var(--color-verse) 19%, transparent);
+  --tint-hadith: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --tint-hadith-hover: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --tint-skip: color-mix(in srgb, var(--color-skip) 22%, transparent);
+  --selection: color-mix(in srgb, #7f9cc0 30%, transparent);
 }
 
 html,
@@ -129,7 +309,7 @@ body {
    implementation would handle RTL worse — and on Android the selection is never
    cleared, so its own highlight is what the user sees. */
 .reader-surface ::selection {
-  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  background: var(--selection);
 }
 
 /* Selectability is opt-in, not opt-out.
@@ -328,7 +508,7 @@ pre {
    inside a skipped paragraph, and Arabic with harakāt is unforgiving of low
    contrast. The margin band carries the real signal, so this can stay faint. */
 .mark-skip {
-  background-color: color-mix(in srgb, #d9a441 22%, transparent);
+  background-color: var(--tint-skip);
   border-radius: 2px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -348,17 +528,17 @@ pre {
 }
 
 .entity-quran {
-  background-color: color-mix(in srgb, var(--color-verse) 9%, transparent);
+  background-color: var(--tint-verse);
 }
 .entity-quran:hover {
-  background-color: color-mix(in srgb, var(--color-verse) 16%, transparent);
+  background-color: var(--tint-verse-hover);
 }
 
 .entity-hadith {
-  background-color: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  background-color: var(--tint-hadith);
 }
 .entity-hadith:hover {
-  background-color: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  background-color: var(--tint-hadith-hover);
 }
 
 /* Narrators sit INSIDE a tinted ḥadīth, so a third background colour would

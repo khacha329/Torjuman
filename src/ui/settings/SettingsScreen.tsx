@@ -245,7 +245,7 @@ export function SettingsScreen({ tab: routeTab }: { tab?: SettingsTab }) {
       {/* Outside the scrolling area, so the tabs stay in reach however far
           down a tab is read. It scrolls sideways on a screen too narrow for
           all five, rather than wrapping onto a second row. */}
-      <nav aria-label="Settings" className="shrink-0 border-b border-rule bg-white/80 px-6">
+      <nav aria-label="Settings" className="shrink-0 border-b border-rule bg-surface/80 px-6">
         <div className="mx-auto flex max-w-3xl gap-1 overflow-x-auto">
           {SETTINGS_TABS.map((id) => (
             <a

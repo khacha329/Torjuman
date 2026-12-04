@@ -266,7 +266,7 @@ export function BiographySheet({
               include neighbouring lives. Better to say so than to let the reader
               assume the first paragraph is the right person. */}
           {chosen && reading?.anchored === false && reading.blocks.length > 0 && (
-            <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+            <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
               The heading for this entry was not found, so the whole page is shown.
               This work prints more than one life to a page, so some of what follows
               may belong to a neighbouring entry.

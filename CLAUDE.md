@@ -28,7 +28,8 @@ its progress log. `docs/STATUS.md` says where every feature stands, and
 | `npm run layers` | import graph by directory, cycles, layer rules (`-- --check` to fail on a break) | anywhere |
 | `npm run docs:map` | rewrite the layer map in `docs/ARCHITECTURE.md` from the imports (`-- --check` to fail when stale, as the deploy workflow does; `-- --issues` to count open FOUND_ISSUES) | anywhere |
 | `node scripts/compare-bundles.mjs <a> <b>` | are two copies of `dist/assets` the same JS, build time and chunk hashes masked | anywhere |
-| `npm run verify:markup` | Playwright: DOM and screenshots of every screen showing a shared UI piece, against `docs/refactor/phase2/markup.sha256` (~2 min) | anywhere |
+| `npm run verify:markup` | Playwright: DOM and screenshots of every screen showing a shared UI piece, in light and dark, against `docs/refactor/phase2/markup.sha256` (~13 min) | anywhere |
+| `npm run verify:contrast` | check C: WCAG contrast and CIEDE2000 distinctness of the listed colour pairs in light and dark, no colour outside `src/index.css`, the pre-paint script against `app/theme.ts` (~2 s; the deploy workflow runs it) | anywhere |
 | `npm run verify:requests` | every request the provider call sites send, retries and mapped errors, with fake keys and canned responses, against `docs/refactor/phase3/requests.json` (~1 s) | anywhere |
 | `npm run verify:storage` | Playwright: the IndexedDB schema after a fresh install and every upgrade, and the rows after every storage method, backup and transfer path, against `docs/refactor/phase4/storage.json` (~20 s) | anywhere |
 | `npm run verify:translate` | Playwright: the translate pipeline through the real reader (selection → Translate, cache hit, retranslate, stale card, errors, batch, no key, Claude with cost and web search, on device) with canned Gemini and Anthropic responses and fake keys, against `docs/refactor/phase5/translate.json` (~70 s) | anywhere |
@@ -95,7 +96,8 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
   scheduled session (07:00, 14:00, 19:00, and whenever the owner asks for a
   sync) opens or updates a "docs: status sync" PR for what a PR missed.
 - Before pushing: typecheck, build, the Playwright checks the change can
-  affect, `npm run layers`, `npm run docs:map -- --check`, and the
+  affect, `npm run layers`, `npm run docs:map -- --check`,
+  `npm run verify:contrast` (the deploy runs all three), and the
   `torjuman-reviewer` agent on the commit.
   Never start the next step until the review is in.
 - Say plainly what was verified by running, what by reading, and what was not
@@ -290,5 +292,8 @@ Things that have already gone wrong once. Most have a README section; 5, 6,
   "profile"), matching the README.
 - TypeScript strict, no `any` without a comment saying why. No default
   exports. Tailwind for styling, tokens in `src/index.css`.
+- Every colour is a token in `src/index.css` with a light and a dark value;
+  no palette class (`bg-white`, `text-red-700`), `dark:` class or colour
+  literal in a component (check C, `npm run verify:contrast`).
 - Arabic text handling goes through `lib/arabic.ts` (`normalize`, folding) —
   never an ad-hoc regex over diacritics.

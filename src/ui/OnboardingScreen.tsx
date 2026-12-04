@@ -53,12 +53,12 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
           select. Translation runs on your own API key — the app never ships with one.
         </p>
 
-        <div className="rounded-lg border border-rule bg-white p-5">
+        <div className="rounded-lg border border-rule bg-surface p-5">
           {providerId === 'gemini' ? (
             <>
               <div className="mb-1 flex items-center gap-2">
                 <h2 className="font-medium">Start with Gemini</h2>
-                <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] text-emerald-900">
+                <span className="rounded-full bg-ok-strong px-1.5 py-0.5 text-[10px] text-ok-ink">
                   free
                 </span>
               </div>
@@ -71,7 +71,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 href={provider.keyHelpUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90"
+                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-on-solid hover:opacity-90"
               >
                 Get a free key from Google AI Studio →
               </a>
@@ -92,7 +92,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 href={provider.keyHelpUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-white hover:opacity-90"
+                className="mb-4 inline-block rounded-md border border-accent bg-accent px-3 py-1.5 text-sm text-on-solid hover:opacity-90"
               >
                 Create a key in the Anthropic console →
               </a>
@@ -130,13 +130,13 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
           </div>
 
           {state === 'invalid' && (
-            <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+            <p className="mt-3 rounded-md border border-danger-edge bg-danger px-3 py-2 text-xs text-danger-ink-mid">
               That key was rejected. Check you copied the whole thing — this is a key
               problem, not a usage limit.
             </p>
           )}
           {state === 'error' && (
-            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="mt-3 rounded-md border border-notice-edge bg-notice px-3 py-2 text-xs text-notice-ink">
               {/* Not "Could not reach …:" before a message that says so
                   itself (FOUND_ISSUES 59). */}
               Key not checked: {message}
@@ -150,9 +150,9 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
               (2026-11-30), and "Skip for now" above stays the way past this
               screen. */}
           {settings.experimentalFeatures && (
-            <div className="mt-4 rounded-md border border-slate-300 bg-slate-50 p-3">
+            <div className="mt-4 rounded-md border border-neutral-edge-mid bg-neutral p-3">
               <p className="mb-1 text-sm font-medium">Or translate on this device</p>
-              <p className="mb-2 text-xs text-slate-600">
+              <p className="mb-2 text-xs text-neutral-ink">
                 No account and no key. Download a translation model once (about 75 MB) and it
                 works with no network at all. Lower quality than either option above — good
                 for reading along and getting the gist, not for a passage you will teach

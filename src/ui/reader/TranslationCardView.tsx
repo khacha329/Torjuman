@@ -141,7 +141,7 @@ export function TranslationCardView({
     ...new Set(card.segments.flatMap((segment) => segment.uncertainTerms ?? [])),
   ];
 
-  const frame = `ltr-isolate rounded-lg border bg-white transition ${
+  const frame = `ltr-isolate rounded-lg border bg-surface transition ${
     isActive ? 'border-accent shadow-md' : 'border-rule shadow-sm hover:border-accent/40'
   }`;
 
@@ -248,7 +248,7 @@ export function TranslationCardView({
         ratio: card.coverage,
         reachedEnd: card.reachedEnd ?? true,
       }) && (
-        <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           <strong>This translation is incomplete.</strong>{' '}
           {card.reachedEnd === false
             ? 'It stops before the end of the passage.'
@@ -262,7 +262,7 @@ export function TranslationCardView({
           above them, like the coverage notice, with why and with the one
           action that finishes the job. */}
       {card.status === 'complete' && card.partial && (
-        <div className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <div className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           <p>
             <strong>Only part of this passage was translated.</strong> {card.partial.message}{' '}
             The segments below are what came back whole.
@@ -274,7 +274,7 @@ export function TranslationCardView({
                 event.stopPropagation();
                 onTranslateRest();
               }}
-              className="mt-1.5 rounded-md border border-current/30 bg-white/70 px-3 py-1 text-xs font-medium hover:bg-white"
+              className="mt-1.5 rounded-md border border-current/30 bg-surface/70 px-3 py-1 text-xs font-medium hover:bg-surface"
             >
               Translate the rest
             </button>
@@ -343,7 +343,7 @@ export function TranslationCardView({
       )}
 
       {isStale && card.status === 'complete' && (
-        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+        <p className="mt-3 rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
           The profile or glossary has changed since this was translated. It is left as it
           is — retranslate when you want it refreshed.
         </p>
@@ -402,7 +402,7 @@ export function TranslationCardView({
         {!readOnly && (
           <button
             onClick={onDelete}
-            className="ml-auto rounded px-2 py-1 text-red-700 hover:bg-red-50"
+            className="ml-auto rounded px-2 py-1 text-danger-text hover:bg-danger"
           >
             Delete
           </button>
@@ -424,9 +424,9 @@ function CompactBadge({ card }: { card: TranslationCard }) {
   const badge = badgeFor(card.providerId);
   const tone =
     card.providerId === 'offline'
-      ? 'border-slate-400 bg-slate-100 text-slate-700'
+      ? 'border-neutral-edge-strong bg-neutral-mid text-neutral-ink-strong'
       : badge.isFree
-        ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+        ? 'border-ok-edge-strong bg-ok text-ok-ink'
         : 'border-accent/40 bg-accent/10 text-accent';
 
   return (
@@ -450,9 +450,9 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
   // An offline card must never be mistaken for a Sonnet card when preparing a
   // lesson from it, so it gets its own colour rather than sharing the free tier's.
   const tone = offline
-    ? 'border-slate-400 bg-slate-100 text-slate-700'
+    ? 'border-neutral-edge-strong bg-neutral-mid text-neutral-ink-strong'
     : badge.isFree
-      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+      ? 'border-ok-edge-strong bg-ok text-ok-ink'
       : 'border-accent/40 bg-accent/10 text-accent';
 
   return (
@@ -462,7 +462,7 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
       </span>
       {offline && (
         <span
-          className="text-[10px] text-slate-600"
+          className="text-[10px] text-neutral-ink"
           title="Translated on this device by a machine-translation model. Good for the gist; not for a passage you will teach from."
         >
           on-device — for the gist
@@ -482,7 +482,7 @@ export function ProviderBadge({ card }: { card: TranslationCard }) {
           the profile's, this says which was asked and why it did not
           answer (lane B2, providers/fallback.ts). */}
       {card.fallback && (
-        <span className="w-full text-[10px] text-amber-800">{card.fallback.note}</span>
+        <span className="w-full text-[10px] text-notice-ink-mid">{card.fallback.note}</span>
       )}
     </div>
   );
@@ -519,7 +519,7 @@ function CostLabel({ card }: { card: TranslationCard }) {
       )}
       {cached && (
         <span
-          className="rounded bg-emerald-50 px-1 text-emerald-800"
+          className="rounded bg-ok px-1 text-ok-ink-mid"
           title={`${card.usage.cacheReadTokens.toLocaleString()} tokens served from the prompt cache instead of being re-billed as fresh input`}
         >
           cached ×{card.usage.cacheReadTokens.toLocaleString()}
@@ -561,8 +561,8 @@ export function ErrorPanel({
     kind === 'interrupted';
 
   const tone = soft
-    ? 'border-amber-200 bg-amber-50 text-amber-900'
-    : 'border-red-200 bg-red-50 text-red-900';
+    ? 'border-notice-edge bg-notice text-notice-ink'
+    : 'border-danger-edge bg-danger text-danger-ink';
 
   const heading =
     kind === 'rate-limit'
@@ -607,7 +607,7 @@ export function ErrorPanel({
           onRetry();
         }}
         disabled={retrying}
-        className={`mt-1 rounded-md border border-current/30 bg-white/70 px-3 py-1 text-xs font-medium hover:bg-white${retrying ? ' opacity-40' : ''}`}
+        className={`mt-1 rounded-md border border-current/30 bg-surface/70 px-3 py-1 text-xs font-medium hover:bg-surface${retrying ? ' opacity-40' : ''}`}
       >
         {retrying ? 'Retrying…' : 'Retry'}
       </button>
@@ -619,7 +619,7 @@ export function ErrorPanel({
           </summary>
           <div
             dir="ltr"
-            className="ltr-isolate mt-2 max-h-56 overflow-auto rounded bg-white/70 p-2 text-[12px] leading-relaxed whitespace-pre-wrap"
+            className="ltr-isolate mt-2 max-h-56 overflow-auto rounded bg-surface/70 p-2 text-[12px] leading-relaxed whitespace-pre-wrap"
           >
             <BidiText>{card.rawResponse}</BidiText>
           </div>
@@ -661,7 +661,7 @@ function RetranslateMenu({
   return (
     <>
       <button className="fixed inset-0 z-10 cursor-default" onClick={onClose} aria-hidden />
-      <div className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-lg border border-rule bg-white p-1 shadow-lg">
+      <div className="absolute bottom-full left-0 z-20 mb-1 w-64 rounded-lg border border-rule bg-surface p-1 shadow-lg">
         {/* The card's own provider and model, not the profile's: with no
             options `translate` takes the active profile's, so a card made on
             another model or profile was retranslated on that one
@@ -983,13 +983,13 @@ function WholeBehindToggle({
           event.stopPropagation();
           onToggle();
         }}
-        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-accent/40 bg-white px-3 text-left text-[13px] font-medium text-accent active:bg-accent/10"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-accent/40 bg-surface px-3 text-left text-[13px] font-medium text-accent active:bg-accent/10"
       >
         <span>{open ? hideLabel : showLabel}</span>
         <span aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5">
+        <div className="mt-2 rounded-md border border-rule bg-surface px-3 py-2.5">
           <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
             <span className="font-medium">
               <BidiText>{heading}</BidiText>
@@ -1070,7 +1070,7 @@ function HadithChoices({
               onPick(index === picked ? undefined : index);
             }}
             className={`flex min-h-11 w-full flex-col items-stretch justify-center gap-0.5 rounded-md border px-3 py-1.5 text-left active:bg-accent/10 ${
-              index === picked ? 'border-accent bg-accent/10' : 'border-accent/40 bg-white'
+              index === picked ? 'border-accent bg-accent/10' : 'border-accent/40 bg-surface'
             }`}
           >
             <span className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium text-accent">
@@ -1086,7 +1086,7 @@ function HadithChoices({
         ))}
       </div>
       {shown && picked !== undefined && (
-        <div className="mt-2 rounded-md border border-rule bg-white px-3 py-2.5" data-hadith-picked="">
+        <div className="mt-2 rounded-md border border-rule bg-surface px-3 py-2.5" data-hadith-picked="">
           <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[11px] text-muted">
             <span className="font-medium">
               <BidiText>{`${wholeHadithLabel(shown.name)}: ${hadithPickedLabel(pickedBy(picked))}`}</BidiText>
@@ -1126,7 +1126,7 @@ function HadithExcerptView({ label, english, model, fromDump }: { label: string;
         <span className="font-medium">
           <BidiText>{label}</BidiText>
         </span>
-        <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">{importedAttribution(fromDump)}</span>
+        <span className="ml-auto rounded-full bg-surface px-1.5 py-0.5 text-[10px] text-verse">{importedAttribution(fromDump)}</span>
       </div>
       <p dir="ltr" className="ltr-isolate text-[14px] leading-relaxed">
         <BidiText>{english}</BidiText>
@@ -1271,7 +1271,7 @@ export function SegmentView({
           {style.label && <span className="font-medium">{style.label}</span>}
           {segment.reference && <span>{segment.reference}</span>}
           {segment.source && segment.source !== 'model' && (
-            <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 text-[10px] text-verse">
+            <span className="ml-auto rounded-full bg-surface px-1.5 py-0.5 text-[10px] text-verse">
               {segment.source === 'hadith-json' ? importedAttribution(segment.fromDump) : segment.source}
             </span>
           )}
@@ -1326,7 +1326,7 @@ export function SegmentView({
       )}
 
       {withheld ? null : unavailable ? (
-        <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[12px] text-amber-900">
+        <p className="rounded border border-notice-edge bg-notice px-2 py-1.5 text-[12px] text-notice-ink">
           Translation unavailable
         </p>
       ) : (

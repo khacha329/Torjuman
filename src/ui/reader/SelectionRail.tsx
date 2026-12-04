@@ -81,7 +81,7 @@ export function SelectionRail({ actions, centerY, run }: SelectionRailProps) {
       role="toolbar"
       aria-label="Actions for the selected text"
       // Above the card bottom sheet, which sits at z-50.
-      className="ltr-isolate no-select selection-rail fixed z-[60] flex flex-col items-center gap-1 rounded-r-xl border border-l-0 border-rule bg-white/95 py-2 shadow-[2px_0_12px_rgba(0,0,0,0.10)] backdrop-blur"
+      className="ltr-isolate no-select selection-rail fixed z-[60] flex flex-col items-center gap-1 rounded-r-xl border border-l-0 border-rule bg-surface/95 py-2 shadow-[2px_0_12px_rgba(0,0,0,0.10)] backdrop-blur"
       style={{
         top: top ?? -9999,
         left: 'env(safe-area-inset-left, 0px)',
@@ -211,7 +211,7 @@ function RailAction({
   useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
   const tone = primary
-    ? 'bg-accent text-white hover:opacity-90'
+    ? 'bg-accent text-on-solid hover:opacity-90'
     : muted
       ? 'text-muted hover:bg-rule'
       : 'text-ink hover:bg-rule';
@@ -236,7 +236,7 @@ function RailAction({
       </button>
 
       {showLabel && (
-        <span className="pointer-events-none absolute top-1/2 left-full z-10 ms-2 -translate-y-1/2 rounded-md bg-ink px-2 py-1 text-[11px] whitespace-nowrap text-white shadow-lg">
+        <span className="pointer-events-none absolute top-1/2 left-full z-10 ms-2 -translate-y-1/2 rounded-md bg-ink px-2 py-1 text-[11px] whitespace-nowrap text-on-solid shadow-lg">
           {label}
         </span>
       )}
@@ -317,7 +317,7 @@ function ReadIcon() {
 function SkipIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
-      <rect x="3.5" y="8" width="17" height="8" rx="1.5" fill="#d9a441" opacity="0.45" />
+      <rect x="3.5" y="8" width="17" height="8" rx="1.5" className="fill-skip" opacity="0.45" />
       <path d="M6 12h12" {...stroke} />
     </svg>
   );
@@ -334,6 +334,6 @@ function ClearIcon() {
 
 function SpinnerIcon() {
   return (
-    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+    <span className="h-4 w-4 animate-spin rounded-full border-2 border-on-solid/40 border-t-on-solid" />
   );
 }

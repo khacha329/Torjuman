@@ -67,7 +67,7 @@ export function SearchPanel({
 
   return (
     // LTR chrome holding RTL snippets; each snippet declares its own direction.
-    <div dir="ltr" className="ltr-isolate flex h-full flex-col border-l border-rule bg-white">
+    <div dir="ltr" className="ltr-isolate flex h-full flex-col border-l border-rule bg-surface">
       <div className="flex shrink-0 items-center gap-2 border-b border-rule p-3">
         <input
           className={inputClass}
@@ -142,7 +142,7 @@ function renderExcerpt(result: SearchResult) {
     <>
       {from > 0 && '…'}
       {expandHonorifics(context.slice(from, start))}
-      <mark className="rounded-sm bg-amber-200/70 text-ink">{expandHonorifics(context.slice(start, end))}</mark>
+      <mark className="rounded-sm bg-find/70 text-ink">{expandHonorifics(context.slice(start, end))}</mark>
       {expandHonorifics(context.slice(end, to))}
       {to < context.length && '…'}
     </>

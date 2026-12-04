@@ -35,10 +35,10 @@ const KIND_LABEL: Record<RetrievalKind, string> = {
  * reader to chase the one outcome that never needs chasing.
  */
 const OUTCOME_STYLE: Record<RetrievalOutcome, string> = {
-  hit: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  'no-match': 'bg-slate-50 text-slate-700 border-slate-200',
-  'data-absent': 'bg-amber-50 text-amber-900 border-amber-200',
-  'lookup-failed': 'bg-rose-50 text-rose-900 border-rose-200',
+  hit: 'bg-ok text-ok-ink-mid border-ok-edge',
+  'no-match': 'bg-neutral text-neutral-ink-strong border-neutral-edge',
+  'data-absent': 'bg-notice text-notice-ink border-notice-edge',
+  'lookup-failed': 'bg-failed text-failed-ink border-failed-edge',
 };
 
 function timeOf(at: number): string {

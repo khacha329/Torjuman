@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppProvider } from './app/AppContext';
 import { secrets } from './services/secrets';
 import { navigate, useRoute } from './app/router';
+import { ThemeSync } from './app/theme';
 import { LibraryScreen } from './ui/LibraryScreen';
 import { CatalogScreen } from './ui/CatalogScreen';
 import { ImportScreen } from './ui/ImportScreen';
@@ -108,6 +109,10 @@ function Routes() {
 export function App() {
   return (
     <AppProvider>
+      {/* First, so its layout effect sets the palette before the screens'
+          own effects run and before the first screen is painted. It renders
+          nothing. */}
+      <ThemeSync />
       <Routes />
       {/* Outside Routes on purpose: an update notice must not disappear
           because the reader navigated to Settings. */}

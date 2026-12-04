@@ -680,41 +680,41 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       />
 
       {book.importStatus !== 'complete' && (
-        <p className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="shrink-0 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           This book is still importing — {book.fetchedPages.toLocaleString()} of{' '}
           {book.totalPages.toLocaleString()} pages are available so far.
         </p>
       )}
 
       {entityLoadError && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           Verses, ḥadīth and names could not be marked in this book ({entityLoadError}).
           <button
             onClick={() => {
               setEntityLoadError(null);
               setEntityAttempt((attempt) => attempt + 1);
             }}
-            className="ml-auto rounded px-1.5 hover:bg-amber-100"
+            className="ml-auto rounded px-1.5 hover:bg-notice-strong"
           >
             Try again
           </button>
-          <button onClick={() => setEntityLoadError(null)} className="rounded px-1.5 hover:bg-amber-100">
+          <button onClick={() => setEntityLoadError(null)} className="rounded px-1.5 hover:bg-notice-strong">
             Dismiss
           </button>
         </p>
       )}
 
       {sources.notice && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           {sources.notice}
-          <button onClick={() => sources.setNotice(null)} className="ml-auto rounded px-1.5 hover:bg-amber-100">
+          <button onClick={() => sources.setNotice(null)} className="ml-auto rounded px-1.5 hover:bg-notice-strong">
             Dismiss
           </button>
         </p>
       )}
 
       {inReadingMode && quick.notice && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           {quick.notice}
           <button
             onClick={() => quick.setNotice(null)}
@@ -726,11 +726,11 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
       )}
 
       {translator.notice && (
-        <p className="flex shrink-0 items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+        <p className="flex shrink-0 items-center gap-2 border-b border-notice-edge bg-notice px-3 py-1.5 text-[11px] text-notice-ink">
           {translator.notice}
           <button
             onClick={() => translator.setNotice(null)}
-            className="ml-auto rounded px-1.5 hover:bg-amber-100"
+            className="ml-auto rounded px-1.5 hover:bg-notice-strong"
           >
             Dismiss
           </button>
@@ -906,7 +906,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         <div ref={bottomBarRef} className="sticky bottom-0 z-30 flex flex-col">
           <button
             onClick={() => setSheetOpen((open) => !open)}
-            className="shrink-0 border-t border-rule bg-white py-2 text-sm text-muted"
+            className="shrink-0 border-t border-rule bg-surface py-2 text-sm text-muted"
           >
             {sheetOpen ? '▼ Hide cards' : `▲ Cards (${allCards.length})`}
           </button>
@@ -971,7 +971,7 @@ function NoKeyBanner() {
   return (
     <div
       dir="ltr"
-      className="ltr-isolate flex shrink-0 flex-wrap items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] text-emerald-900"
+      className="ltr-isolate flex shrink-0 flex-wrap items-center gap-2 border-b border-ok-edge bg-ok px-3 py-1.5 text-[11px] text-ok-ink"
     >
       <span>
         No translation key yet. Gemini's is free, needs no payment method, and takes about
@@ -979,7 +979,7 @@ function NoKeyBanner() {
       </span>
       <a
         href={hrefFor({ name: 'settings', tab: 'translation' })}
-        className="rounded border border-emerald-300 bg-white px-2 py-0.5 font-medium hover:bg-emerald-100"
+        className="rounded border border-ok-edge-strong bg-surface px-2 py-0.5 font-medium hover:bg-ok-strong"
       >
         Add a key
       </a>

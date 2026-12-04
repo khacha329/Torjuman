@@ -46,7 +46,7 @@ export function BlockText({
     const around = { before: block.text[segment.start - 1], after: block.text[segment.end] };
     let content: ReactNode = withHonorifics(slice, around);
     if (segment.highlighted) {
-      content = <mark className="rounded-sm bg-amber-200/70 text-ink">{withHonorifics(slice, around)}</mark>;
+      content = <mark className="rounded-sm bg-find/70 text-ink">{withHonorifics(slice, around)}</mark>;
     }
 
     if (classes === '' && !segment.entity) {

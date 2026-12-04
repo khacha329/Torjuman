@@ -630,10 +630,10 @@ async function panelState(page) {
   });
 }
 
-/** Whether a block's paragraph carries the flash (bg-amber-100/70). */
+/** Whether a block's paragraph carries the flash (bg-flash/70). */
 async function flashed(page, index) {
   return page.evaluate(
-    (id) => document.querySelector(`[data-block-id="${id}"]`)?.classList.contains('bg-amber-100/70') ?? null,
+    (id) => document.querySelector(`[data-block-id="${id}"]`)?.classList.contains('bg-flash/70') ?? null,
     blockId(index),
   );
 }
@@ -1292,6 +1292,48 @@ async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
+
+  // Dark mode (docs/plans/dark-mode.md, the owner's Q12): switching the theme
+  // changes colours only, so nothing may move. With Theme: System the app
+  // follows the device, so the switch here is the device's, emulated while
+  // the book is open mid-way: the top block and scrollY must be exactly as
+  // they were, through Light → Dark → Light. A margin, padding or border
+  // width that differed between the themes would move every block below it.
+  // The default is Light for the first release (DECISIONS, "Dark mode"), so
+  // first the device's switch must change nothing with no choice made; then
+  // System is chosen, in the settings row and the mirror as the app writes
+  // them, and the page loaded again.
+  await scenario(browser, base, profile, 'switching the theme moves nothing', async (page) => {
+    const theme = () => page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await settle(page, 600);
+    const unchosen = await theme();
+    await page.emulateMedia({ colorScheme: 'light' });
+    check('with no theme chosen, a dark device still draws light (the default)', unchosen === 'light', `data-theme ${unchosen}`);
+    const row = await storedSettings(page);
+    await putRows(page, 'choosing Theme: System', { settings: [{ ...(row ?? {}), key: 'app', theme: 'system' }] });
+    await page.evaluate(() => localStorage.setItem('shamela-reader.theme', 'system'));
+    await page.reload();
+    await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+    await settle(page);
+    await jumpToPrinted(page, pageOf(700));
+    await settle(page, 900);
+    const where = () =>
+      page.evaluate(() => ({ y: Math.round(window.scrollY), theme: document.documentElement.getAttribute('data-theme') }));
+    const before = { ...(await where()), top: await topBlock(page) };
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await settle(page, 600);
+    const dark = { ...(await where()), top: await topBlock(page) };
+    await page.emulateMedia({ colorScheme: 'light' });
+    await settle(page, 600);
+    const after = { ...(await where()), top: await topBlock(page) };
+    check(
+      'switching the theme Light → Dark → Light moves nothing',
+      before.theme === 'light' && dark.theme === 'dark' && after.theme === 'light' &&
+        dark.top === before.top && after.top === before.top && dark.y === before.y && after.y === before.y,
+      `themes ${before.theme}/${dark.theme}/${after.theme}, top ${before.top}/${dark.top}/${after.top}, scrollY ${before.y}/${dark.y}/${after.y}`,
+    );
+  });
 
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));

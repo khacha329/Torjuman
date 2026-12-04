@@ -52,7 +52,7 @@ export function LibraryBookCard({
     <div
       {...press}
       data-book-card={book.shamelaId}
-      className={`flex flex-col rounded-lg border bg-white p-4 shadow-sm ${
+      className={`flex flex-col rounded-lg border bg-surface p-4 shadow-sm ${
         pinned ? 'border-accent/50' : 'border-rule'
       } ${arranging ? 'select-none [-webkit-touch-callout:none]' : ''}`}
     >

@@ -59,7 +59,7 @@ export function SourcesCardView({
 
   if (card.collapsed) {
     return (
-      <article dir="ltr" className={`${frame} bg-white px-3 py-2`}>
+      <article dir="ltr" className={`${frame} bg-surface px-3 py-2`}>
         <div className="flex items-center gap-2">
           <button onClick={onToggleCollapse} className="shrink-0 rounded px-1 text-xs text-muted hover:bg-rule" aria-label="Expand sources">
             ▸
@@ -80,7 +80,7 @@ export function SourcesCardView({
   const explaining = (card.explanations ?? []).some((explanation) => explanation.status === 'loading');
 
   return (
-    <article dir="ltr" onClick={onFocus} className={`${frame} bg-white p-3`}>
+    <article dir="ltr" onClick={onFocus} className={`${frame} bg-surface p-3`}>
       <div className="mb-2 flex items-center gap-2">
         <button onClick={stop(onToggleCollapse)} className="shrink-0 rounded px-1 text-xs text-muted hover:bg-rule" aria-label="Collapse sources">
           ▾
@@ -101,7 +101,7 @@ export function SourcesCardView({
 
       {card.status === 'error' && (
         <div className="space-y-2">
-          <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] text-red-900">{card.error}</p>
+          <p className="rounded-md border border-danger-edge bg-danger p-2 text-[12px] text-danger-ink">{card.error}</p>
           {controls && (
             <button onClick={stop(controls.onSearch)} className="rounded-md border border-rule px-2 py-1 text-[12px] hover:bg-rule">
               Search again
@@ -155,7 +155,7 @@ export function SourcesCardView({
           )}
 
           {(card.sourceNotes ?? []).length > 0 && (
-            <ul className="mt-3 space-y-0.5 text-[11px] text-amber-900">
+            <ul className="mt-3 space-y-0.5 text-[11px] text-notice-ink">
               {card.sourceNotes!.map((note, index) => (
                 <li key={index}>{note}</li>
               ))}
@@ -194,7 +194,7 @@ export function SourcesCardView({
       {!readOnly && (
         <footer className="mt-3 flex items-center gap-2 border-t border-rule pt-2 text-[11px]">
           <span className="text-[10px] text-muted">Quotes are the books’ own words, found and checked by the app.</span>
-          <button onClick={stop(onDelete)} className="ml-auto rounded px-2 py-1 text-red-700 hover:bg-red-50">
+          <button onClick={stop(onDelete)} className="ml-auto rounded px-2 py-1 text-danger-text hover:bg-danger">
             Delete
           </button>
         </footer>
@@ -248,7 +248,7 @@ function QueryBox({
         <button
           onClick={stop(controls.onSearch)}
           disabled={stage !== undefined}
-          className="rounded-md bg-accent px-2.5 py-1 text-[12px] font-medium text-white hover:bg-accent/90 disabled:opacity-50"
+          className="rounded-md bg-accent px-2.5 py-1 text-[12px] font-medium text-on-solid hover:bg-accent/90 disabled:opacity-50"
         >
           Search
         </button>
@@ -299,7 +299,7 @@ function QuoteView({ quote, onTranslate }: { quote: SourceQuote; onTranslate?: (
   const footnote = quote.speaker === 'editor';
   const translation = quote.translation;
   return (
-    <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-amber-200 bg-amber-50/40' : 'border-rule bg-parchment'}`}>
+    <li className={`rounded-md border px-2 py-1.5 ${footnote ? 'border-notice-edge bg-notice/40' : 'border-rule bg-parchment'}`}>
       <RefLine number={quote.number} refOf={quote.ref} footnote={footnote} />
       <p dir="rtl" lang="ar" className="arabic text-[14px] leading-relaxed" style={{ ['--reader-line-height' as string]: '1.8' }}>
         {quote.arabic}
@@ -312,7 +312,7 @@ function QuoteView({ quote, onTranslate }: { quote: SourceQuote; onTranslate?: (
           ))}
         </div>
       )}
-      {translation?.status === 'error' && <p className="mt-1 text-[11px] text-amber-900">{translation.error}</p>}
+      {translation?.status === 'error' && <p className="mt-1 text-[11px] text-notice-ink">{translation.error}</p>}
       {translation?.rawResponse && translation.rawResponse.trim() !== '' && (
         <details className="mt-1 text-[11px]" onClick={(event) => event.stopPropagation()}>
           <summary className="cursor-pointer text-muted">The model’s reply that could not be used — kept so it is not wasted</summary>
@@ -348,8 +348,8 @@ function ExplanationView({
   onRetry?: () => void;
 }) {
   return (
-    <section className="mt-3 rounded-md border border-dashed border-amber-300 bg-amber-50/30 p-2">
-      <h4 className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-amber-900">
+    <section className="mt-3 rounded-md border border-dashed border-notice-edge-strong bg-notice/30 p-2">
+      <h4 className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-notice-ink">
         Explanation (Claude’s reading, unverified)
         <span className="text-[10px] font-normal text-muted">
           {explanation.model}
@@ -373,7 +373,7 @@ function ExplanationView({
       )}
       {explanation.status === 'error' && (
         <div className="space-y-1.5">
-          <p className="rounded-md border border-red-200 bg-red-50 p-2 text-[12px] text-red-900">{explanation.error}</p>
+          <p className="rounded-md border border-danger-edge bg-danger p-2 text-[12px] text-danger-ink">{explanation.error}</p>
           {onRetry && (
             <button
               onClick={(event) => {

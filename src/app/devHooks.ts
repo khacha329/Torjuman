@@ -295,12 +295,13 @@ function selectionLayout(): Record<string, unknown> | null {
 }
 
 /**
- * The reader's notices (the amber bars over the text), their text without the
- * Dismiss button's. Reading mode's no-key notice is how the harness tells a
- * paragraph tap was taken on an origin with no Gemini key.
+ * The reader's notices (the bars over the text, `bg-notice` since dark mode),
+ * their text without the Dismiss button's. Reading mode's no-key notice is
+ * how the harness tells a paragraph tap was taken on an origin with no Gemini
+ * key.
  */
 function notices(): string[] {
-  return Array.from(document.querySelectorAll('p.bg-amber-50'), (notice) =>
+  return Array.from(document.querySelectorAll('p.bg-notice'), (notice) =>
     Array.from(notice.childNodes)
       .filter((node) => node.nodeType === Node.TEXT_NODE)
       .map((node) => node.textContent ?? '')
@@ -398,7 +399,7 @@ function signature(): string {
     document.querySelectorAll('[role="dialog"]').length,
     document.querySelectorAll('[data-quick-translation]').length,
     document.querySelectorAll('[role="toolbar"] button').length,
-    document.querySelectorAll('p.bg-amber-50').length,
+    document.querySelectorAll('p.bg-notice').length,
   ].join('|');
 }
 

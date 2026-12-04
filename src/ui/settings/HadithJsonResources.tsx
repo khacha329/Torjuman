@@ -306,7 +306,7 @@ export function HadithJsonResources() {
       </div>
 
       {error && (
-        <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+        <div className="mt-3 rounded-md border border-danger-edge bg-danger p-3 text-xs text-danger-ink">
           <strong>Not imported.</strong> {error}
         </div>
       )}
@@ -324,7 +324,7 @@ export function HadithJsonResources() {
               <li key={detail}>{detail}</li>
             ))}
           </ul>
-          <p dir="ltr" className="mt-3 rounded border border-rule bg-white p-2 text-[13px] leading-relaxed">
+          <p dir="ltr" className="mt-3 rounded border border-rule bg-surface p-2 text-[13px] leading-relaxed">
             {pending.sample}
           </p>
           {confirmed > 0 && (
@@ -359,7 +359,7 @@ export function HadithJsonResources() {
                 Remove
               </Button>
               <span
-                className={`basis-full text-[11px] ${sources.get(resource.id)?.stale ? 'text-amber-800' : 'text-muted'}`}
+                className={`basis-full text-[11px] ${sources.get(resource.id)?.stale ? 'text-notice-ink-mid' : 'text-muted'}`}
               >
                 {describeSource(sources.get(resource.id)!)}
               </span>
@@ -371,7 +371,7 @@ export function HadithJsonResources() {
             </div>
           ))}
           {[...sources.values()].some((source) => source.stale) && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
               sunnah.com’s terms ask that an offline copy of its data be refreshed at least monthly, and a
               collection above was converted over {SUNNAH_REFRESH_DAYS} days ago. To refresh it: download the data
               dump from sunnah.com in the browser, convert it on the PC with{' '}
@@ -393,7 +393,7 @@ export function HadithJsonResources() {
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              className="rounded-md border border-rule bg-white px-2 py-1.5 text-sm"
+              className="rounded-md border border-rule bg-surface px-2 py-1.5 text-sm"
               value={chosen?.book.id ?? ''}
               onChange={(event) => {
                 setReportBookId(event.target.value);

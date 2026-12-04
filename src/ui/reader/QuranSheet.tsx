@@ -182,7 +182,7 @@ export function QuranSheet({
       }
     >
       {tabs.length > 1 && (
-        <div className="no-select sticky top-0 z-10 -mx-3 -mt-3 mb-3 flex gap-1 overflow-x-auto border-b border-rule bg-white px-3 pt-2">
+        <div className="no-select sticky top-0 z-10 -mx-3 -mt-3 mb-3 flex gap-1 overflow-x-auto border-b border-rule bg-surface px-3 pt-2">
           {tabs.map(([id, label]) => (
             <button
               key={id}
