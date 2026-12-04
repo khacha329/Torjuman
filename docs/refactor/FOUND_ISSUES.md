@@ -7279,3 +7279,16 @@ by the review of dark mode's merge commits. A fix removes
 `shamela-reader.theme` in `restoreDevice` where the reading-mode entries are
 removed, so the file's mirror, or none, applies from the first frame; it
 changes the transfer and would be checked by D. Left for the owner.
+
+## 207. With Search open, the reader's text column can be 0 px wide (2026-12-05, measured)
+
+The search column (its sticky wrapper in `ui/reader/ReaderScreen.tsx`,
+`w-[min(24rem,80vw)]`, around `SearchPanel`) takes
+384 px whatever is left beside it. At 960×600 with the card panel shown the
+text column measured 0 px of text inside 160 px of gutter, so Arabic renders
+one word per line; at 600×960 it is 68 px; at 1440×900 with the panel, 378
+px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
+"Item 1", the `jump-search-digits--*` screenshots). The owner chose a fix in
+that plan (Q11): its step 3d gives Search the card panel's place side by side
+and a drawer in portrait.
+
