@@ -123,6 +123,7 @@ export function HadithSheet({
           scope: collection
             ? { collection, numberHint: printed !== undefined ? Number(printed) : undefined }
             : undefined,
+          ...(entity.matchedBy ? { matchedBy: entity.matchedBy } : {}),
         },
         {
           sunnahApiKey: secrets.getSunnahKey(),
@@ -148,6 +149,7 @@ export function HadithSheet({
   }, [
     contextText,
     entity.bookId,
+    entity.matchedBy,
     entity.reference,
     http,
     online,
@@ -385,7 +387,9 @@ export function HadithSheet({
           {/* The key prompt is the author's business. A visitor is told the
               translation is absent — which is the honest and important part —
               without being sent to configure a service to fix it. */}
-          {!secrets.getSunnahKey() && !readOnly && (
+          {/* Nor for a ḥadīth found mid-text: its sheet never asks
+              sunnah.com (R6), so a key would change nothing here. */}
+          {!secrets.getSunnahKey() && !readOnly && !entity.matchedBy && (
             <>
               {' '}
               sunnah.com is the source that carries one, and it needs a key —{' '}
