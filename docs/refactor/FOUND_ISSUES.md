@@ -7492,7 +7492,8 @@ the virtualizer's `measure()` when the column width changes. Numbered
 
 turath.io's book files name their keys by position: key U+064B + n is the
 n-th name in `KEY_NAMES` (`ingest/turathBook.ts:53-57`), which
-`decodeKeys` (`:59-70`) maps back. Files built since about 2026-08-28 carry
+`decodeKeys` (`:59-70`) maps back. Files built by 2026-08-28 (al-Iṣāba's `date_built`; the recorded 9260
+file, built 2026-02-03, has the old list) carry
 one more name after `version`, so every key from `author_id` on is one code
 point higher: `indexes` is U+0659, not U+0658, and inside it `headings` is
 U+065B, not U+065A. `decodeTurathBook` (`:93-120`) then reads `indexes` as
@@ -7519,21 +7520,23 @@ collapsed stays collapsed. Independent of 193 (which element the expander
 is): with the old `<a>` expander the depth is still one. The owner's Siyar
 export (crawled 2026-09-10) has 106 contents lines, 26 top-level and 80 from
 their branches, where the catalog records 6,162; its name index is refused.
-al-Iṣāba's people sit at depth 4–7 (shamela.ws on 2026-12-05: 8 top-level
+al-Iṣāba's people sit at depth 4–7 (shamela.ws on 2026-12-04: 8 top-level
 nodes, the first with 24 children, 11 of them collapsed), so a crawl of it
 is expected to fail the same way. A full expansion needs about 109 branch
 requests for Siyar, 1,376 for al-Iṣāba and 379 for Usd. When the landing
 page stopped listing the whole tree is not settled (the plan's R4b). Plan:
 step 2.
 
-## 222. al-Iṣāba's lettered entries («N ز-», «N م-» …) read as unnumbered, and 2,008 are dropped (2026-12-05, measured)
+## 222. al-Iṣāba's lettered entries («N ز-», «N م-» …) read as unnumbered, and 2,013 are dropped (2026-12-05, measured)
 
 `entryNumberOf` (`biography/buildIndex.ts:165-171`) takes a heading's
 leading digits followed by a dash. al-Iṣāba numbers its additions «٤٨٠٠ ز-»,
 «١٢٠١ أ-», «… م-», «… ب-» and «… [(١)]-»; those read as having no number,
 and in a work that numbers its entries only numbered ones are indexed, so
-2,008 of the 13,854 contents lines of turath's al-Iṣāba (read with its keys
-shifted back, 220) are dropped. The number
+2,013 of the 13,854 contents lines of turath's al-Iṣāba (read with its keys
+shifted back, 220) are dropped: 1,998 «ز», 8 «م», 3 «أ», 3 «ب» and one
+«[(١)]» (`npm run measure:reference-works -- bio`; the audit's summary said
+2,008 from an earlier count with a narrower pattern). The number
 alone is not unique either («١٢٠١ أ» and «١٢٠١ ب»), so the letter must be part
 of the key. Plan: step 6.
 
@@ -7554,9 +7557,11 @@ the other surfaces outside the reader's text. Plan: step 5.
 
 `lib/arabic.ts:575` says the signs come from turath and "Shamela's own text
 has none". The owner's crawled Usd (1110) and Fatḥ al-Bārī (1673) carry them:
-U+FDFF 493 and 488 times, U+FDFE 9 and 206. Comment only. Plan: step 5.
+U+FDFF 493 and 488 times, U+FDFE 9 and 206. Comment only. 182 says the same
+of a Shamela book ("a Shamela book has none") and is wrong in the same way.
+Plan: step 5.
 
-## 225. The entry reader anchors only on a `chapter_title`, and caps an entry at 40 pages (2026-12-05, measured)
+## 225. The entry reader anchors only on a `chapter_title`, and caps an entry at 40 pages (2026-12-05, measured; the 40-page cap by reading)
 
 `entryBlocks` (`biography/service.ts:186-286`) finds an entry's start with
 `isHeadingFor` (`:296-305`), which accepts only a `chapter_title` block; when
@@ -7573,10 +7578,12 @@ step 6.
 ## 226. A refused biography index's reason is dropped, and an index is never rebuilt when its derivation changes (2026-12-05, by reading)
 
 `buildBiographyIndex` refuses a work whose contents are too few or too
-little person-shaped (`biography/buildIndex.ts:86-104`) and says why, but
-`ensureBiographyIndexes` reports only `indexed`, and the reader keeps only
-that (`ui/reader/ReaderScreen.tsx:402-403`): a refused work looks the same as
-one that returns nothing. The owner saw "detected" works that never answer.
+little person-shaped (`biography/buildIndex.ts:86-104`) and says why in
+`refusedBecause` (`:59`). `ensureBiographyIndexes` returns that too, per
+book, in `results` beside `indexed` (`biography/service.ts:122-135`), but the
+reader destructures only `{ indexed }` (`ui/reader/ReaderScreen.tsx:402-403`)
+and nothing shows the reason: a refused work looks the same as one that
+returns nothing. The owner saw "detected" works that never answer.
 `ensureBiographyIndexes` (`biography/service.ts:122`) builds an index only
 for a work that has none, so an index built by older rules, or from contents
 since repaired, is never rebuilt. Plan: step 4 (the reason shown) and step 6
@@ -7590,9 +7597,11 @@ hits in book order. A shingle common in the commentary (a formula of the
 isnād or of praise) fills its 40 from the book's first volumes, and two such
 shingles can carry a wrong passage over the two-hit threshold. On 30 Riyāḍ
 ḥadīth: Fatḥ al-Bārī returned 24 passages, 4 wrong; al-Minhāj 18, 5 wrong.
-Dropping a shingle that reaches the limit, with the front matter left out of
-the search, measured Fatḥ 4 → 2 wrong and al-Minhāj 5 → 2, at the cost of
-three ḥadīth that then return nothing; dropping alone was not measured.
+Dropping a shingle that matches more than 40 blocks measured Fatḥ 4 → 2
+wrong (right 20 → 21) and al-Minhāj 5 → 2 (right 13), at the cost of three
+ḥadīth present in the commentary that then return nothing (one in Fatḥ, two
+in al-Minhāj); leaving the front matter out of the search as well changes
+none of these numbers.
 Plan: step 8.
 
 ## 228. Sharḥ: every card is cut at 60 blocks, not at a unit of the commentary (2026-12-05, measured)
@@ -7603,7 +7612,7 @@ next `hadith_matn`. Fatḥ al-Bārī's and al-Minhāj's commentary blocks are
 not typed `hadith_matn` (Fatḥ prints «N - حدثنا» as sharḥ; al-Minhāj opens
 its lemmas «[N] قوله»), so every one of the 42 cards ran to 60 blocks. Of the
 blocks shown, 301 of 1,440 in Fatḥ (21%) and 412 of 1,080 in al-Minhāj (38%)
-quote the matn's words. Plan: step 9.
+quote the matn (three of its words in a row). Plan: step 9.
 
 ## 229. The biography sheet may keep its scroll when another candidate is chosen (2026-12-05, by reading; unconfirmed)
 

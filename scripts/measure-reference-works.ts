@@ -14,7 +14,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BiographyEntry, Block, TocNode } from '../src/types';
-import { hasTurath, loadExport, loadTurath, memoryStorage, type LoadedBook } from './referenceWorks';
+import { hasTurath, loadExport, loadTurath, memoryStorage, turathHeadingsAsTheAppReads, type LoadedBook } from './referenceWorks';
 
 const { buildBiographyIndex, entryNumberOf } = await import('../src/biography/buildIndex');
 const { lookupBiography } = await import('../src/biography/lookup');
@@ -117,6 +117,23 @@ async function bio() {
   for (const [id, title] of [[1110, 'أسد الغابة']] as const) {
     if (hasTurath(id)) turathCopies.push(indexWork(id, title, loadTurath(id, title, 'التراجم والطبقات')));
   }
+
+  // What the fast import stores today: the app's decoding with no shift
+  // (FOUND_ISSUES 220), against the shifted copies measured above.
+  say();
+  for (const id of [1110, 9767, 10906]) {
+    if (hasTurath(id)) say(`  ${id} turath, decoded as the app decodes it today: ${turathHeadingsAsTheAppReads(id)} contents lines`);
+  }
+  // al-Iṣāba's lettered entries («٤٨٠٠ ز-», «١٢٠١ أ-», «… [(١)]-»), which
+  // entryNumberOf reads as unnumbered (FOUND_ISSUES 222): a number, then a
+  // letter or a bracketed number, then the dash.
+  const isaba = works.find((work) => work.id === 9767)!;
+  const lettered = isaba.loaded.toc.filter(
+    (node) =>
+      entryNumberOf(node.title) === null &&
+      /^\s*\[?\s*[0-9٠-٩]+\s*(?:[ء-ي]|\[?\(\s*[0-9٠-٩]+\s*\)\]?)\s*[-–—]/.test(node.title),
+  );
+  say(`  9767 turath: ${lettered.length} contents lines numbered with a letter or a bracketed number, read as unnumbered`);
 
   const books = works.map((work) => ({ id: work.loaded.book.id, title: work.title }));
   const allEntries = works.flatMap((work) => work.entries);
@@ -716,4 +733,6 @@ if (mode === 'bio' || mode === 'all') await bio();
 if (mode === 'glyphs' || mode === 'all') await glyphs();
 if (mode === 'sharh' || mode === 'all') await sharh();
 
-writeFileSync(join(outDir, `${mode}.md`), out.join('\n'));
+// A variant run gets its own file, so it does not overwrite the plain one.
+const variant = (process.env.SHARH_DROP_GENERIC ? '-drop-generic' : '') + (process.env.SHARH_BODY_ONLY ? '-body-only' : '');
+writeFileSync(join(outDir, `${mode}${mode === 'sharh' ? variant : ''}.md`), out.join('\n'));

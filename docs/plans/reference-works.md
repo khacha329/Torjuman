@@ -42,7 +42,7 @@ The owner's request, in substance: **investigate, then plan; no fixes yet.**
   honorifics as words, in the reader's font (checked on the tablet, M).
 - An entry opens on its own heading and stops before the next one: on 200
   random entries, Usd 200/200 (as now), al-Iṣāba 200/200 (98 now), Siyar
-  199/200 (138 now); al-Iṣāba indexes its «N ز-» additions (≈2,008 more
+  199/200 (138 now); al-Iṣāba indexes its «N ز-» additions (≈2,013 more
   entries).
 - A sharḥ card is one unit of the commentary (Fatḥ's bāb and its «قوله»
   run, al-Minhāj's «[N]» paragraph), never cut at a block count, and wrong
@@ -123,9 +123,9 @@ The owner's request, in substance: **investigate, then plan; no fixes yet.**
   is parsed as `body`. Opens on the right heading, 200 random entries: Usd
   200, al-Iṣāba 98, Siyar (turath) 138; the 30 names: 28/28, 17/25, **1/28**.
   `MAX_ENTRY_PAGES` is 40 (`:160`); Siyar's longest measured lives run to 61.
-- **al-Iṣāba's lettered numbers drop 2,008 people.** `entryNumberOf`
-  (`buildIndex.ts:165-170`) reads «N -» only; «٤٨٠٠ ز-» (1,944 lines) and
-  «N م-», «N أ-», «N ب-», «N [(١)]-» (64) read as unnumbered and, because
+- **al-Iṣāba's lettered numbers drop 2,013 people.** `entryNumberOf`
+  (`buildIndex.ts:165-170`) reads «N -» only; «٤٨٠٠ ز-» (1,998 lines) and
+  «N م-», «N أ-», «N ب-», «N [(١)]-» (15) read as unnumbered and, because
   the work numbers, are left out as subsections (`:122-125`): 13,172 lines
   read as people, 9,971 indexed. The number alone is not unique («١٢٠١ أ»,
   «١٢٠١ ب»).
@@ -617,7 +617,7 @@ No step breaks a rule in `docs/refactor/layers.json`.
   2. Collapsed contents are expanded one level only (measured; Siyar 106
      lines, al-Iṣāba inferred).
   3. al-Iṣāba's «N ز-», «N م-», «N أ-», «N ب-», «N [(١)]-» entries read as
-     unnumbered; 2,008 dropped; the number alone is not unique (measured).
+     unnumbered; 2,013 dropped; the number alone is not unique (measured).
   4. The biography sheet and the sharḥ card print honorific signs raw, in
      the system font (by reading; the glyph coverage measured; the visible
      effect tablet-only). Cross-referenced to 182, which lists the other
@@ -714,10 +714,14 @@ No step breaks a rule in `docs/refactor/layers.json`.
   where a referenced node disappears, which must refuse and write nothing;
   they assert that `order` follows reading order after the repair, and that
   same-title siblings on one page with unequal counts are left unmatched.
+- FOUND_ISSUES: a new entry for Q13's "no for now": a repair refuses when
+  a section some block points to has no match, and a turath book that had
+  no contents keeps `tocNodeId: null` on its blocks (the Section scope does
+  not work there); fixed only if the owner later wants blocks written again.
 - ARCHITECTURE flow 3 gains the repair as a second entry to "contents";
   STATUS row; README section.
 - **Owner:** repair the tablet's Siyar (expected 106 → 6,162 lines, 0 →
-  5,889 entries) and al-Iṣāba (→ 13,854 lines; 9,971 entries, ≈11,979 after
+  5,889 entries) and al-Iṣāba (→ 13,854 lines; 9,971 entries, ≈11,984 after
   step 6), timed; check that a card or mark in a repaired book still opens
   where it did (M).
 
@@ -753,7 +757,7 @@ No step breaks a rule in `docs/refactor/layers.json`.
   measures what ships. **Expected:** 200 random — Usd 200/200, al-Iṣāba
   200/200, Siyar 199/200 (start found), next entry found 200/200/197; the
   30 names — start 28/28, 25/25, 28/28, end 28/28, 25/25, 26/28; al-Iṣāba
-  indexed 9,971 → ≈11,979. Because the prototype could not see «ز» lines,
+  indexed 9,971 → ≈11,984. Because the prototype could not see «ز» lines,
   al-Iṣāba's "no stray numbered line" must be re-read with them; a drop
   there is a finding, not a pass.
 - If Q17 allows, the four missing al-Iṣāba entries are compared with
@@ -977,7 +981,10 @@ owner's real copies, and where an entry opens on the tablet's own data.
    units now (step 9); the number route only when such a table exists.
 9. **Q9. Step 8: drop generic shingles alone, or with the front matter left
    out of the search?** Only the combination was measured (3 present ḥadīth
-   then return nothing). *Recommended:* measure dropping alone first; add
+   then return nothing). (Since measured in step 0's re-run: dropping alone
+   gives the same numbers as the combination — Fatḥ 21 right, 2 wrong;
+   al-Minhāj 13 right, 2 wrong; the same 3 lost — so the front-matter rule
+   adds nothing.) *Recommended:* measure dropping alone first; add
    the front-matter rule only if it improves on it.
 10. **Q10. Where is the profile stored?** A new per-book store (`DB_VERSION`
     15, every trap-6 item, check D re-baselined), session memory, or a
@@ -1034,8 +1041,9 @@ Given on 2026-12-05. The owner's reply took every recommendation from Q3 to
 Q18 and spelled out several; it left Q1 and Q2 as unfilled template
 placeholders, so those two are recorded as open.
 
-1. **Q1 — open.** The book and name were not given. Until they are, step 5
-   adds no scroll reset; asked again before step 5.
+1. **Q1 — open.** The book and name were not given; asked again before
+   step 5. Until they are, this session's default (not the owner's word)
+   is that step 5 adds no scroll reset.
 2. **Q2 — open.** Not answered. Steps 0–2 do not need the exports; asked
    again before step 3, which they were meant to precede.
 3. **Q3 — yes.** Step 10a may run Gemini Flash-Lite on the 81 cut entries
