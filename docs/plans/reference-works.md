@@ -203,8 +203,9 @@ the tester bundle sends friends to the fast import.
 `decodeKeys` keeps the old list for `meta` (its `id`, `name` and `info` sit
 before the inserted key and did not move) and finds `indexes` **by shape**:
 the top-level object value holding an array of objects with a string
-`title`, an integer `level` and an integer `page`; `headings` is that
-array. The keys *inside* `indexes` moved too (`headings` is U+065B, not
+`title` and a `page` field (whether each page and level is usable is left
+to the per-heading filter, so one bad heading drops only itself — as built
+in step 1); `headings` is that array. The keys *inside* `indexes` moved too (`headings` is U+065B, not
 U+065A), so the search is by shape at both levels. In Usd's rebuilt file
 `indexes` holds exactly one such array (8,148 objects; its other arrays are
 strings or empty), checked on that file only; check V's new-layout fixture
