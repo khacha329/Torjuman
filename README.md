@@ -1971,11 +1971,16 @@ focused, so the jump is still one tap from where it was.
   for them is real. The page rows come first, because a number on its own is
   far more often a page, and **Enter** takes the first row.
 - **Close, then jump.** A row closes Search and the jump is made two animation
-  frames later (`jumpToPageFromSearch` in `ReaderScreen`). Closing can give the
-  text its width back, which changes every paragraph's height (trap 7); a jump
-  aimed before that would be computed from the narrow column and leave
-  `settleOn` to chase the change. Aimed after, it is the same jump Contents
-  makes.
+  frames later (`jumpToPageFromSearch` in `ReaderScreen`). While Search could
+  open as a column beside hidden cards, closing it gave the text its width
+  back, which changes every paragraph's height (trap 7), and a jump aimed
+  before that was computed from the narrow column. Since Search takes the
+  panel's place or a drawer (below), closing it changes no width, so the wait
+  is a guard: what closing draws (the panel back in Search's place, the
+  drawer gone) is laid out before the jump is aimed, and the jump is the one
+  Contents makes. It stays because a later change to where Search opens could
+  bring a width change back, and R's count of the jump's writes would then
+  show a jump aimed too early.
 
 **Where Search opens.** Beside the text, Search takes the card panel's place
 while it is open: the panel, its divider and its edge tab are not drawn, and

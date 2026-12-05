@@ -490,12 +490,16 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   /**
    * A "Go to ج… ص…" row in Search: Search closes, and the jump is made two
-   * animation frames later. Closing can give the text its width back, which
-   * changes every paragraph's height (trap 7); aimed before that, the jump
-   * would be computed from the narrow column's heights and `settleOn` left to
-   * chase the change. One frame lets the closed layout be measured, the second
-   * lets the height estimates that read it render, so the jump is computed as
-   * Contents' is.
+   * animation frames later. When Search could open as a column beside hidden
+   * cards, closing it gave the text its width back, which changes every
+   * paragraph's height (trap 7), and a jump aimed before that was computed
+   * from the narrow column's heights (FOUND_ISSUES 219). Search now takes the
+   * panel's place or is a drawer, so closing it changes no width and the wait
+   * is a guard: one frame lets the closed layout (the panel back, the drawer
+   * gone) be measured, the second lets the height estimates that read it
+   * render, so the jump is computed as Contents' is. It is kept so that a
+   * later change to where Search opens cannot quietly bring the miss back;
+   * check R counts the jump's writes and would show a jump aimed too early.
    */
   const jumpToPageFromSearch = useCallback(
     (pageIndex: number) => {

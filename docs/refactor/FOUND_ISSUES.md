@@ -7438,7 +7438,8 @@ the right and each value, aligned by `start`, sits just to its label's left.
 That is a design change for the owner to judge on the tablet, not part of
 the alignment fix.
 
-(Numbered 216 at the merge with main: 213–215 were taken by the Library drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)
+(Numbered 216 at the merge with main: 213–215 were taken by the Library
+drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)
 
 ## 217. A text search could answer after its query was cut below two characters (2026-12-05, by reading)
 
@@ -7447,8 +7448,9 @@ query shorter than two characters without moving `requestId`, so a search
 already running for a longer query wrote its results under the box after the
 query had been cut ("١٢" to "١") or cleared, and "Searching…" could stay. Old,
 but easier to reach once a single digit became a query of its own (a page).
-Numbered 217: 213–215 are the Library drag's (#72) and 216 the narrator card's (step 1, #73). Found by the
-review of the UI feedback plan's steps 3a–3b.
+Numbered 217: 213–215 are the Library drag's (#72) and 216 the narrator
+card's (step 1, #73). Found by the review of the UI feedback plan's steps
+3a–3b.
 
 **Fixed in the UI feedback plan's step 3b** (branch `claude/search-page-jump`):
 the early return moves `requestId` and clears `searching`.
