@@ -7694,10 +7694,13 @@ Add book's preview now reads every collapsed contents branch before it
 shows anything: about 6 minutes for al-Iṣāba (1,376 requests, measured on
 the PC). The screen wake lock is held only by the crawl
 (`platform/device/wakeLock.ts`, through the crawler), and `beginActivity`,
-which holds back the update prompt, only by the catalog batch and the
+which holds back the update prompt, by the catalog batch
+(`catalog/importBatch.ts`) and by the reader's batch translation, card
+vowels and Reading mode's quick translations; not by Add book or the
 crawl. On the tablet the screen may sleep during the read; whether Android
 then throttles or freezes the tab, and so stalls or fails the read, was not
 seen. The catalog batch holds `beginActivity` for its whole run but no wake
 lock before its crawl starts either. The owner's check M (an al-Iṣāba
 preview on the tablet, timed) is where it would show. A fix takes the wake
-lock (and `beginActivity`) for the contents read as the crawl does.
+lock for the contents read as the crawl does, and `beginActivity` as the
+catalog batch does.

@@ -88,9 +88,10 @@ export async function fetchBookPreview(
   /** Reading a large book's collapsed contents takes minutes (al-Iṣāba ≈1,376 requests): its progress, and Cancel. */
   options: { onContentsProgress?: (progress: ContentsProgress) => void; signal?: AbortSignal } = {},
 ): Promise<BookPreview> {
-  // Every request carries the signal, not only the contents': Cancel (and the
-  // catalog's Stop now) is on screen from the first request to the last, and
-  // a book whose contents are all inline makes no other.
+  // Every request carries the signal, not only the contents': the catalog's
+  // Stop now is on screen from the first request to the last (and a book whose
+  // contents are all inline makes no other), and on Add book leaving the
+  // screen aborts from the first request, its Cancel once contents are read.
   const landing = await getForImport(http, bookUrl(shamelaId), { signal: options.signal });
   if (!landing.ok) {
     throw new Error(
