@@ -464,7 +464,10 @@ async function renderedText(page, base, touch) {
     { highlighted, ...searched },
     { highlighted: SEARCH_WORD, mounted: RENDERED_TEXTS.length, mismatched: [] },
   );
-  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+  // In portrait Search is a drawer that a result closes (docs/plans/ui-feedback.md,
+  // step 3d); beside the text it stays open and is closed here.
+  const searchClose = page.getByRole('button', { name: 'Close', exact: true });
+  if (await page.getByPlaceholder('بحث في هذا الكتاب…').count()) await searchClose.first().click();
 
   // ---- selections over the seams store exactly the offsets selected --------
   const cases = [

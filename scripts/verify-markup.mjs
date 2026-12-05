@@ -668,10 +668,12 @@ const SHORT_STATES = {
  * itself, so the sheet finds it by text. No index is seeded: the sheet builds
  * it on first use, as a tablet with an older import does.
  */
+const SHARH_RESOURCE_ID = 'qul-u-sharh-bukhari';
+const SHARH_IMPORTED_AT = FIXED_NOW - 7_200_000;
 function sharhCollectionRows(state) {
   if (state === 'not-imported') return {};
   if (SHORT_STATES[state]) state = 'matched';
-  const at = FIXED_NOW - 7_200_000;
+  const at = SHARH_IMPORTED_AT;
   const quote = READER_HADITH.replace(/[«»]/g, '');
   const rest = (words) => words;
   const arabic = {
@@ -682,7 +684,7 @@ function sharhCollectionRows(state) {
       rest(`وفي خبر آخر مختلف تماما عن الذي قبله ${quote} فلما سمعوا ذلك خرجوا إلى السوق مسرعين جميعا`),
     ],
   }[state];
-  const id = 'qul-u-sharh-bukhari';
+  const id = SHARH_RESOURCE_ID;
   return {
     qulResources: [{
       id, kind: 'hadith-json', name: 'Synthetic Bukhārī (check U)', fileName: 'bukhari.json', byteSize: 4096,
@@ -732,6 +734,11 @@ function seedReader({ compile = false, sharh = null } = {}) {
               nameIndexSize: 0,
               // A sharḥ of Bukhārī: category and a title fragment (Design 8).
               ...(sharh ? { title: 'شرح تجريبي على صحيح البخاري', category: 'شروح الحديث' } : {}),
+              // With the synthetic Bukhārī seeded, the stamp regenerateEntities
+              // would write (`hadithIndexStamp`, tester bundle step 3c), so
+              // ensureEntities keeps the written entities, as nameIndexSize 0
+              // does for the names.
+              ...(sharh && sharh !== 'not-imported' ? { hadithIndexStamp: `${SHARH_RESOURCE_ID}@${SHARH_IMPORTED_AT}` } : {}),
             }
           : book,
       ),
@@ -1796,7 +1803,9 @@ async function readerCaptures(fresh, profile, dir) {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const input = page.getByPlaceholder('بحث في هذا الكتاب…');
   await input.fill(SEARCH_WORD);
-  const searchColumn = page.locator('div.sticky.self-start', { has: input });
+  // Beside the text, Search is a sticky column in the card panel's place; in
+  // portrait it is a drawer over the text (docs/plans/ui-feedback.md, step 3d).
+  const searchColumn = page.locator('div.sticky.self-start, [role="dialog"][aria-label="Search this book"]', { has: input });
   await searchColumn.getByText(/^\d+ results?$/).waitFor();
   await capture(page, dir, 'reader-search', searchColumn);
   await page.context().close();

@@ -43,20 +43,49 @@
 //     the reader renders (FOUND_ISSUES 48); a second pointer during a divider
 //     drag (FOUND_ISSUES 50); leaving the reader mid-drag (FOUND_ISSUES
 //     51); the divider dragged with a finger (its width reported, its end
-//     judged)
+//     judged); each Text width landing a ص jump, and a width changed in
+//     Settings and back keeping the top block (docs/plans/ui-feedback.md,
+//     step 2b; the cards hidden, so the widths differ); Search's "Go to ج…
+//     ص…" rows for a page number, typed in each digit set, pressed and by
+//     Enter, a page the book does not have, and a book in two parts, the
+//     header's ج/ص opening Search, and Search in the card panel's place
+//     (the same plan, item 2)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
 //     under the open cards sheet (FOUND_ISSUES 52); the centred jump
 //     (FOUND_ISSUES 40);
-//     double-tap
+//     double-tap; the two Text width scenarios (the screen narrower than
+//     every cap, so they check the jump and the position, not a new width);
+//     Search's "Go to" rows, as in landscape, and Search as a drawer over
+//     the text
 //
 // Like verify-selection.mjs it needs Chromium through Playwright, and is kept
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
 // receives a mid-selection screenshot of each layout.
 
+import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
+
+/**
+ * The panel's share of the screen at most, read from the source the way
+ * verify-markup reads the theme key: the panel-drag scenario checks the clamp
+ * at exactly this share, and a copy here would go stale when it moves (it did:
+ * 0.45 to 0.40 in the UI feedback plan's step 2a).
+ */
+const PANEL_MAX_SHARE = Number(
+  /export const PANEL_MAX_SHARE = ([0-9.]+);/.exec(
+    readFileSync(new URL('../src/ui/useLayoutMode.ts', import.meta.url), 'utf8'),
+  )[1],
+);
+
+/** The narrowest text column the side-by-side layout allows, read from the source as above. */
+const MIN_READING_WIDTH = Number(
+  /export const MIN_READING_WIDTH = ([0-9]+);/.exec(
+    readFileSync(new URL('../src/ui/useLayoutMode.ts', import.meta.url), 'utf8'),
+  )[1],
+);
 
 const BOOK = 'shamela-515151';
 const BLOCKS = 1500;
@@ -353,9 +382,9 @@ async function runChecks(page, layout) {
   }
 
   // ---- jump to page (ج/ص) -----------------------------------------------------
-  await page.getByLabel('Printed page').fill('120');
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
-  await settle(page, 900);
+  // Through Search's "Go to" row since the header's ج/ص boxes went
+  // (docs/plans/ui-feedback.md, step 3c); the criteria are the boxes'.
+  await jumpToPrinted(page, 120);
   const jumped = await placement(page, firstBlockOfPage(120));
   check(
     'jump to ص 120 puts its first block just below the header',
@@ -392,7 +421,10 @@ async function runChecks(page, layout) {
     JSON.stringify(found),
   );
   check('  with the blocks on screen edge to edge', (await contiguity(page)).worst <= 1.5, JSON.stringify(await contiguity(page)));
-  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+  // In portrait Search is a drawer that a result closes (docs/plans/ui-feedback.md,
+  // step 3d); beside the text it stays open and is closed here.
+  const searchClose = page.getByRole('button', { name: 'Close', exact: true });
+  if (await page.getByPlaceholder('بحث في هذا الكتاب…').count()) await searchClose.first().click();
 
   // Scrolling back up over blocks laid out for the first time: their real
   // heights replace the estimates as they come on screen, and the page must not
@@ -406,9 +438,7 @@ async function runChecks(page, layout) {
 
   // ---- reading position survives a reload ------------------------------------------
   // Block 700 opens page 141; the jump puts it at the top, below the header.
-  await page.getByLabel('Printed page').fill(String(pageOf(700)));
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
-  await settle(page, 900);
+  await jumpToPrinted(page, pageOf(700));
   const before = await topBlock(page);
   check('(before reloading, block 700 is the one at the top)', before === 700, `top block ${before}`);
   await page.waitForTimeout(1300); // saved 900ms after scrolling stops
@@ -740,11 +770,567 @@ async function readMarkSequence(page) {
   );
 }
 
-/** The jump to ج/ص page `printed`, as the header's Go does it. */
+/**
+ * The jump to ج/ص page `printed`: Search opened by its header button (unless
+ * it is open already), the number typed, and its "Go to ج١ ص…" row pressed,
+ * which closes Search before the jump. Until the UI feedback plan's step 3c
+ * this typed the number into the header's ص box and pressed Go; every caller
+ * continues from the same state as then (Search closed, the page at the top).
+ */
 async function jumpToPrinted(page, printed) {
-  await page.getByLabel('Printed page').fill(String(printed));
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+  if ((await box.count()) === 0) await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await box.fill(String(printed));
+  await page.getByRole('button', { name: `Go to ج١ ص${arabicDigits(printed)}`, exact: true }).click();
   await settle(page, 900);
+}
+
+/**
+ * The Text width setting (docs/plans/ui-feedback.md, step 2b). Its widths
+ * change every block's line count and so its height (trap 7): the estimates
+ * read the measured column, and these check that a jump still lands and the
+ * blocks still sit edge to edge at each width, and that changing the width in
+ * Settings and coming back keeps the reader where it was.
+ */
+async function textWidthScenarios(browser, base, profile) {
+  await scenario(browser, base, profile, 'each text width: a ص jump lands below the header', async (page) => {
+    const results = [];
+    for (const choice of ['narrow', 'full']) {
+      const row = await storedSettings(page);
+      await putRows(page, `choosing Text width: ${choice}`, { settings: [{ ...(row ?? {}), key: 'app', readingWidth: choice }] });
+      await page.reload();
+      await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+      await settle(page);
+      // With the panel beside the text a tablet's column is narrower than
+      // any cap, so every choice draws the same width; hidden, they differ.
+      const hide = page.getByRole('button', { name: 'Hide cards', exact: true });
+      if (await hide.count()) {
+        await hide.tap();
+        await settle(page, 400);
+      }
+      await jumpToPrinted(page, 120);
+      const jumped = await placement(page, firstBlockOfPage(120));
+      const column = await page.evaluate(() =>
+        Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
+      results.push({ choice, column, jumped, contiguity: await contiguity(page) });
+    }
+    for (const { choice, column, jumped, contiguity: edges } of results) {
+      check(
+        `  ${choice}: ص 120's first block just below the header, the blocks edge to edge`,
+        jumped !== null && jumped.top >= jumped.headerBottom - 2 && jumped.top <= jumped.headerBottom + 80 && edges.worst <= 1.5,
+        `column ${column}px, ${JSON.stringify(jumped)}, ${JSON.stringify(edges)}`,
+      );
+    }
+    // Where the panel can hide (landscape), Narrow and Full must really draw
+    // two widths, or the jumps above were never checked at two widths.
+    check(
+      '  the two choices drew their own widths (in portrait the screen is narrower than both)',
+      profile.short === 'portrait' || results[0].column !== results[1].column,
+      results.map(({ choice, column }) => `${choice} ${column}px`).join(', '),
+    );
+    console.log(`  report: ${JSON.stringify({ textWidths: results.map(({ choice, column }) => ({ choice, column })) })}`);
+  });
+
+  await scenario(browser, base, profile, 'the text width changed in Settings and back', async (page) => {
+    // Hidden, so that in landscape the widths differ (see the scenario above).
+    const hide = page.getByRole('button', { name: 'Hide cards', exact: true });
+    if (await hide.count()) {
+      await hide.tap();
+      await settle(page, 400);
+    }
+    await jumpToPrinted(page, pageOf(700));
+    await page.waitForTimeout(1300); // saved 900ms after scrolling stops
+    const before = await topBlock(page);
+    const choose = async (choice) => {
+      await page.goto(`${base}#/settings/reading`);
+      await page.getByLabel('Text width').selectOption(choice);
+      await page.waitForFunction(
+        async (want) => {
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('shamela-reader');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const row = await new Promise((resolve) => {
+            const request = db.transaction('settings').objectStore('settings').get('app');
+            request.onsuccess = () => resolve(request.result ?? null);
+            request.onerror = () => resolve(null);
+          });
+          db.close();
+          return row?.readingWidth === want;
+        },
+        choice,
+        { timeout: 10_000 },
+      );
+      await page.goto(`${base}#/read/${encodeURIComponent(BOOK)}`);
+      await page.locator('header').waitFor();
+      await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 10_000 }).catch(() => {});
+      await settle(page, 900);
+      return topBlock(page);
+    };
+    const column = () =>
+      page.evaluate(() => Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
+    // Narrow first, then Full: from the default (Medium, which with the cards
+    // hidden at 960 is as wide as Full) each is then a real change of width.
+    const narrow = await choose('narrow');
+    const narrowColumn = await column();
+    const full = await choose('full');
+    const fullColumn = await column();
+    check(
+      'the text width changed in Settings: back in the book, the same block is at the top (±1)',
+      before !== null && Math.abs(full - before) <= 1 && Math.abs(narrow - before) <= 1,
+      `top ${before} → ${narrow} at Narrow (${narrowColumn}px) → ${full} at Full (${fullColumn}px)`,
+    );
+    check(
+      '  and the column really changed width (in portrait the screen is narrower than both)',
+      profile.short === 'portrait' || narrowColumn !== fullColumn,
+      `Narrow ${narrowColumn}px, Full ${fullColumn}px`,
+    );
+  });
+}
+
+/** A number in Arabic-Indic digits (٠–٩), as an Arabic keyboard types it. */
+const arabicDigits = (value) => String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+/** A number in Extended Arabic-Indic digits (۰–۹), as a Persian or Urdu keyboard types it. */
+const extendedDigits = (value) => String(value).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+const SEARCH_PLACEHOLDER = 'بحث في هذا الكتاب…';
+
+/** Search, opened by the header's button; its box. */
+async function openSearch(page) {
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+  await box.waitFor({ timeout: 5000 });
+  return box;
+}
+
+/**
+ * The rows under Search's box, top to bottom: the "Go to" rows, the "No page"
+ * row and the text results, each as its text and whether it is disabled.
+ * Once the text search has answered (its status line counts the results), so
+ * that the order judged is the final one.
+ */
+async function searchRows(page) {
+  // Past the text search's 250 ms debounce first: until it starts, the status
+  // line still counts the previous query's results.
+  await page.waitForTimeout(400);
+  await page.waitForFunction((placeholder) => {
+    const box = document.querySelector(`input[placeholder="${placeholder}"]`);
+    const status = box?.parentElement?.nextElementSibling?.textContent ?? '';
+    return /^\d+ results?$/.test(status.trim());
+  }, SEARCH_PLACEHOLDER, { timeout: 10_000 });
+  return page.evaluate((placeholder) => {
+    const box = document.querySelector(`input[placeholder="${placeholder}"]`);
+    const list = box.parentElement.parentElement.lastElementChild;
+    return Array.from(list.querySelectorAll('button')).map((button) => ({
+      text: button.innerText.replace(/\s+/g, ' ').trim(),
+      disabled: button.disabled,
+    }));
+  }, SEARCH_PLACEHOLDER);
+}
+
+const isPageRow = (row) => row.text.startsWith('Go to ') || row.text.startsWith('No page ');
+
+/** Counts the jump writes from here on, as `centredJump` does; read with `jumpWrites`. */
+async function countJumpWrites(page) {
+  await page.evaluate(() => {
+    window.__jumps = 0;
+    if (window.__jumpsCounted) return;
+    window.__jumpsCounted = true;
+    const scrollTo = window.scrollTo.bind(window);
+    window.scrollTo = (...args) => {
+      const options = args[0];
+      if (options && typeof options === 'object' && options.behavior !== undefined) window.__jumps++;
+      return scrollTo(...args);
+    };
+  });
+}
+const jumpWrites = (page) => page.evaluate(() => window.__jumps);
+
+/**
+ * Risk R5 of docs/plans/ui-feedback.md: a "Go to" row closes Search and jumps
+ * two frames later, so the jump is aimed at the layout without the search
+ * column. To ص 12, near the top, it then lands on its first aim — one write,
+ * `scrollToIndex`'s, in every run at both tablet sizes. Aimed while the
+ * column was still there (the jump made first and Search closed after, tried
+ * once on purpose), the text widened under it and this failed at both sizes;
+ * the landing criterion alone may still pass, since settleOn converges. To
+ * ص 120, 600 blocks down, the first aim rests on estimated heights, and one
+ * run in three took a second pass in portrait however Search closed: two
+ * writes, the bound `centredJump` allows in landscape. Jumped first, that
+ * one landed on another page altogether (ص 219).
+ */
+const PAGE_JUMP_MAX_WRITES = 1;
+const PAGE_JUMP_DEEP_MAX_WRITES = 2;
+
+/** Where the block with this id sits on screen, as `placement` says it for the main book. */
+async function placementOf(page, id) {
+  return page.evaluate((id) => {
+    const element = document.querySelector(`[data-block-id="${id}"]`);
+    const header = document.querySelector('header');
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return {
+      top: Math.round(rect.top),
+      bottom: Math.round(rect.bottom),
+      headerBottom: Math.round(header?.getBoundingClientRect().bottom ?? 0),
+      viewport: window.innerHeight,
+    };
+  }, id);
+}
+
+/** The criterion of the header's old ج/ص jump: the page's first block just below the header. */
+const landedBelowHeader = (spot) =>
+  spot !== null && spot.top >= spot.headerBottom - 2 && spot.top <= spot.headerBottom + 80;
+
+/** A book in two parts, each printing its pages from 1 (synthetic). */
+const PARTS_BOOK = 'shamela-515154';
+const PARTS_PAGES = 30;
+const PARTS_PER_PAGE = 4;
+const partsBlockId = (pageIndex, n) => `${PARTS_BOOK}:p${pageIndex}:${(pageIndex - 1) * PARTS_PER_PAGE + n}`;
+
+async function seedPartsBook(page) {
+  const pages = PARTS_PAGES * 2;
+  const blocks = [];
+  for (let pageIndex = 1; pageIndex <= pages; pageIndex++) {
+    const volume = pageIndex <= PARTS_PAGES ? 1 : 2;
+    const printPage = pageIndex - (volume - 1) * PARTS_PAGES;
+    for (let n = 0; n < PARTS_PER_PAGE; n++) {
+      const order = (pageIndex - 1) * PARTS_PER_PAGE + n;
+      // Arabic-Indic numbers in the text, as a Shamela book prints them, so
+      // that "١٢" is a text search with results as well as a page.
+      const text = `فقرة ${arabicDigits(n + 1)} من الصفحة ${arabicDigits(printPage)} في الجزء ${arabicDigits(volume)}، وفيها بيان لما سبق من القول. `.repeat(1 + (order % 3));
+      blocks.push({
+        id: partsBlockId(pageIndex, n), bookId: PARTS_BOOK, pageId: `${PARTS_BOOK}:p${pageIndex}`, order, type: 'body',
+        text, normalized: text, contentHash: `t${order}`, hadithNumber: null, tocNodeId: null, spans: [], anchor: null,
+      });
+    }
+  }
+  await putRows(page, 'seeding the two-part book', {
+    books: [{
+      id: PARTS_BOOK, shamelaId: 515154, title: 'كتاب في جزأين', author: '', publisher: '', edition: '',
+      volumeCount: 2, category: '', structureProfile: 'generic', importedAt: 3, importStatus: 'complete',
+      totalPages: pages, fetchedPages: pages, volumeStarts: [1, PARTS_PAGES + 1], hadithCollection: null,
+    }],
+    pages: Array.from({ length: pages }, (_, i) => {
+      const volume = i < PARTS_PAGES ? 1 : 2;
+      return {
+        id: `${PARTS_BOOK}:p${i + 1}`, bookId: PARTS_BOOK, pageIndex: i + 1, volume,
+        printPage: i + 1 - (volume - 1) * PARTS_PAGES, rawHtml: '', fetchedAt: 1,
+      };
+    }),
+    blocks,
+  });
+  await page.evaluate((book) => { location.hash = `#/read/${encodeURIComponent(book)}`; }, PARTS_BOOK);
+  await page.locator(`[data-block-id="${partsBlockId(1, 0)}"]`).waitFor({ timeout: 10_000 });
+  await settle(page);
+}
+
+/** The text column's width, and what stands beside it: the panel, its divider, its edge tab, the Search drawer. */
+async function besideText(page) {
+  return page.evaluate(() => {
+    const column = document.querySelector('.reader-surface')?.parentElement?.getBoundingClientRect();
+    const drawer = document.querySelector('[role="dialog"][aria-label="Search this book"]');
+    const box = document.querySelector('input[placeholder="بحث في هذا الكتاب…"]');
+    return {
+      column: column ? Math.round(column.width) : null,
+      panel: document.querySelector('aside') !== null,
+      divider: document.querySelector('[role="separator"][aria-label="Resize card panel"]') !== null,
+      edgeTab: document.querySelector('button[aria-label="Show cards"]') !== null,
+      drawer: drawer !== null,
+      searchWidth: box ? Math.round(box.parentElement.parentElement.getBoundingClientRect().width) : null,
+    };
+  });
+}
+
+/**
+ * Search's place (docs/plans/ui-feedback.md, step 3d; FOUND_ISSUES 210):
+ * beside the text it takes the card panel's place — panel, divider and edge
+ * tab gone, the text column as wide as with the panel, so opening it moves
+ * nothing — and in portrait it is a drawer over the text that a result
+ * closes. Either way a result still brings its block to the middle.
+ */
+async function searchPlaceScenario(browser, base, profile) {
+  await scenario(browser, base, profile, 'Search takes the panel\'s place, or is a drawer, and the text keeps its width', async (page) => {
+    await jumpToPrinted(page, 120);
+    const before = { ...(await besideText(page)), top: await topBlock(page) };
+    await openSearch(page);
+    await settle(page, 600);
+    const open = { ...(await besideText(page)), top: await topBlock(page) };
+    if (profile.short === 'landscape') {
+      check(
+        '  beside the text: no panel, divider or edge tab while Search is open, and the text column keeps its width (at least MIN_READING_WIDTH)',
+        before.panel && !open.panel && !open.divider && !open.edgeTab && !open.drawer &&
+          open.column === before.column && open.column >= MIN_READING_WIDTH,
+        `before ${JSON.stringify(before)}, open ${JSON.stringify(open)}`,
+      );
+    } else {
+      check(
+        '  in portrait: Search is a drawer over the text, and the text column keeps its width',
+        open.drawer && open.column === before.column,
+        `before ${JSON.stringify(before)}, open ${JSON.stringify(open)}`,
+      );
+    }
+    check('  and opening it moves nothing: the same block is at the top', before.top !== null && open.top === before.top, `top ${before.top} → ${open.top}`);
+
+    await page.getByPlaceholder(SEARCH_PLACEHOLDER).fill(SEARCH_WORD);
+    await page.getByText('1 result').waitFor({ timeout: 10_000 });
+    await page.locator('button', { hasText: SEARCH_WORD }).first().click();
+    await settle(page, 900);
+    const found = await placement(page, SEARCH_BLOCK);
+    const middle = found && (found.top + found.bottom) / 2;
+    const visibleMiddle = found && (found.headerBottom + found.viewport) / 2;
+    const stillOpen = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 1;
+    check(
+      profile.short === 'landscape'
+        ? `  a result brings block ${SEARCH_BLOCK} to the middle, and Search stays open beside it`
+        : `  a result closes the drawer and brings block ${SEARCH_BLOCK} to the middle`,
+      found !== null && Math.abs(middle - visibleMiddle) < found.viewport * 0.2 &&
+        stillOpen === (profile.short === 'landscape'),
+      `${JSON.stringify(found)}, Search open ${stillOpen}`,
+    );
+
+    if (profile.short === 'landscape') {
+      // The header's cards button gives the panel its place back.
+      await page.getByRole('button', { name: 'Show cards', exact: true }).click();
+      await settle(page, 400);
+      const after = await besideText(page);
+      const closed = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0;
+      check('  Show cards in the header closes Search and the panel is back', closed && after.panel && after.divider, JSON.stringify({ closed, ...after }));
+    }
+  });
+
+  // With the cards hidden there is no panel's place to take, so Search is a
+  // drawer here too: a column there narrowed the text, and the long jumps
+  // made just after it closed missed by hundreds of blocks (FOUND_ISSUES 219,
+  // seen in step 3c). The same jumps as runChecks' and "the reading position
+  // is restored once": ص 141 from far down the book, then ص 20 from there.
+  if (profile.short !== 'landscape') return;
+  await scenario(browser, base, profile, 'Search with the cards hidden: a drawer, and long Go-row jumps land', async (page) => {
+    await page.getByRole('button', { name: 'Hide cards', exact: true }).click();
+    await settle(page, 400);
+    await jumpToPrinted(page, pageOf(SEARCH_BLOCK));
+    const before = { ...(await besideText(page)), top: await topBlock(page) };
+    await openSearch(page);
+    await settle(page, 600);
+    const open = { ...(await besideText(page)), top: await topBlock(page) };
+    check(
+      '  with the cards hidden, Search is a drawer and the text column keeps its width and its top block',
+      !before.panel && open.drawer && open.column === before.column && open.top === before.top,
+      `before ${JSON.stringify(before)}, open ${JSON.stringify(open)}`,
+    );
+    const results = [];
+    for (const [printed, index] of [[pageOf(700), firstBlockOfPage(pageOf(700))], [20, firstBlockOfPage(20)]]) {
+      await countJumpWrites(page);
+      await jumpToPrinted(page, printed);
+      results.push({ printed, spot: await placement(page, index), top: await topBlock(page), index, writes: await jumpWrites(page) });
+    }
+    for (const { printed, spot, top, index, writes } of results) {
+      // Landing only, as runChecks and the restore scenario judge these: a
+      // long jump through never-measured blocks takes settleOn several
+      // passes however Search closed (4 for ص 20 from block 700, measured),
+      // so the writes are reported here, not bounded.
+      check(
+        `  ص ${printed} from where the reader was: its first block (${index}) just below the header`,
+        landedBelowHeader(spot) && top === index,
+        `top block ${top}, ${JSON.stringify(spot)}, ${writes} jump writes`,
+      );
+    }
+  });
+}
+
+/**
+ * Search finds pages too (docs/plans/ui-feedback.md, item 2, steps 3b–3c):
+ * a query that is a page number offers "Go to ج… ص…" rows above the text
+ * results; a row, or Enter, closes Search and lands the page's first block
+ * just below the header — the criterion the header's ج/ص input was held to;
+ * a page the book does not have says so; in a two-part book each part's page
+ * is offered, the reader's own part first.
+ */
+async function searchPageScenarios(browser, base, profile) {
+  await searchPlaceScenario(browser, base, profile);
+  await scenario(browser, base, profile, 'Search: the header\'s ج/ص opens it, focused, and the page boxes are gone', async (page) => {
+    const header = page.locator('header');
+    const old = {
+      inputs: await header.locator('input').count(),
+      go: await header.getByRole('button', { name: 'Go', exact: true }).count(),
+    };
+    const height = await header.evaluate((element) => Math.round(element.getBoundingClientRect().height));
+    check('  the header has no ج/ص boxes and no Go button', old.inputs === 0 && old.go === 0, `${old.inputs} inputs, ${old.go} Go buttons; header ${height}px tall`);
+    console.log(`  report: ${JSON.stringify({ headerHeight: height })}`);
+
+    const chip = page.getByTitle('Find a word or a page');
+    await chip.tap();
+    const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
+    await box.waitFor({ timeout: 5000 });
+    const focused = () => box.evaluate((element) => ({
+      focused: document.activeElement === element,
+      selected: element.selectionStart === 0 && element.selectionEnd === element.value.length,
+      value: element.value,
+    }));
+    const first = await focused();
+    check('  a tap on the ج/ص opens Search with its box focused', first.focused, JSON.stringify(first));
+
+    if (profile.short === 'portrait') {
+      // In portrait Search is a drawer over the header as well (step 3d), so
+      // the ج/ص cannot be tapped again while it is open; the shaded text
+      // beside the drawer closes it.
+      await page.getByRole('button', { name: 'Close search', exact: true }).tap();
+      await settle(page, 300);
+      const closed = (await box.count()) === 0;
+      check('  in portrait, a tap on the shaded text beside the drawer closes Search', closed, `Search closed ${closed}`);
+      return;
+    }
+    // Typed, then the focus taken away; a second tap must give it back
+    // without closing Search, the number selected to be typed over.
+    await box.fill(arabicDigits(120));
+    await box.evaluate((element) => element.blur());
+    await chip.tap();
+    await settle(page, 300);
+    const again = await focused();
+    const open = (await box.count()) === 1;
+    check(
+      '  with Search open, a second tap keeps it open and focuses the box, what was typed selected',
+      open && again.focused && again.selected && again.value === arabicDigits(120),
+      JSON.stringify({ open, ...again }),
+    );
+  });
+
+  await scenario(browser, base, profile, 'Search: a page number offers its Go row first, and the row lands', async (page) => {
+    const row = `Go to ج١ ص${arabicDigits(12)}`;
+    for (const typed of [arabicDigits(12), extendedDigits(12), '12']) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settle(page, 400);
+      const box = await openSearch(page);
+      await box.fill(typed);
+      const rows = await searchRows(page);
+      const pageRows = rows.filter(isPageRow);
+      const textRows = rows.filter((entry) => !isPageRow(entry));
+      // This book writes its numbers in Western digits ("الفقرة 12"), so only
+      // "12" also finds text; the two-part book below has Arabic-Indic ones.
+      check(
+        `  "${typed}": one Go row, ${row}, first, the text results under it`,
+        pageRows.length === 1 && rows[0]?.text === row && !rows[0].disabled &&
+          (typed !== '12' || textRows.length > 0) && rows.slice(1).every((entry) => !isPageRow(entry)),
+        `${rows.length} rows: ${rows.slice(0, 3).map((entry) => entry.text.slice(0, 30)).join(' | ')}`,
+      );
+      await countJumpWrites(page);
+      await page.getByRole('button', { name: row, exact: true }).click();
+      await settle(page, 900);
+      const closed = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0;
+      const spot = await placement(page, firstBlockOfPage(12));
+      const edges = await contiguity(page);
+      const writes = await jumpWrites(page);
+      check(
+        `  pressing it closes Search and puts ص 12's first block just below the header, the blocks edge to edge, on its first aim`,
+        closed && landedBelowHeader(spot) && edges.worst <= 1.5 && writes <= PAGE_JUMP_MAX_WRITES,
+        `Search closed ${closed}, ${JSON.stringify(spot)}, ${JSON.stringify(edges)}, ${writes} jump writes`,
+      );
+    }
+
+    // Enter takes the first row, from deeper in the book.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await settle(page, 400);
+    const box = await openSearch(page);
+    await box.fill(arabicDigits(120));
+    await page.getByRole('button', { name: `Go to ج١ ص${arabicDigits(120)}`, exact: true }).waitFor({ timeout: 5000 });
+    await countJumpWrites(page);
+    await box.press('Enter');
+    await settle(page, 900);
+    const closed = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0;
+    const spot = await placement(page, firstBlockOfPage(120));
+    const edges = await contiguity(page);
+    const writes = await jumpWrites(page);
+    check(
+      '  Enter on "١٢٠" does the same: Search closed, ص 120\'s first block just below the header, edge to edge, in at most two aims',
+      closed && landedBelowHeader(spot) && edges.worst <= 1.5 && writes <= PAGE_JUMP_DEEP_MAX_WRITES,
+      `Search closed ${closed}, ${JSON.stringify(spot)}, ${JSON.stringify(edges)}, ${writes} jump writes`,
+    );
+    const indicator = await page.locator('header').innerText();
+    check('  and the ج/ص indicator follows', indicator.includes(`ص${arabicDigits(120)}`), indicator.match(/ج[^\s]*\s?ص[^\s]*/)?.[0] ?? indicator.slice(0, 60));
+  });
+
+  await scenario(browser, base, profile, 'Search: a page the book does not have says so', async (page) => {
+    const missing = 9999;
+    const box = await openSearch(page);
+    await box.fill(arabicDigits(missing));
+    const rows = await searchRows(page);
+    const want = `No page ${arabicDigits(missing)} in this book`;
+    check(
+      `  "${arabicDigits(missing)}": one disabled row, "${want}", and no Go row`,
+      rows[0]?.text === want && rows[0].disabled && !rows.some((entry) => entry.text.startsWith('Go to ')),
+      rows.map((entry) => `${entry.text}${entry.disabled ? ' (disabled)' : ''}`).slice(0, 3).join(' | '),
+    );
+    const before = await page.evaluate(() => Math.round(window.scrollY));
+    await box.press('Enter');
+    await settle(page, 600);
+    const after = await page.evaluate(() => Math.round(window.scrollY));
+    const open = (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 1;
+    check('  Enter then does nothing: the page stays put and Search stays open', before === after && open, `scrollY ${before} → ${after}, open ${open}`);
+  });
+
+  await scenario(browser, base, profile, 'Search: a two-part book offers each part\'s page, the reader\'s part first', async (page) => {
+    await seedPartsBook(page);
+    const first = `Go to ج١ ص${arabicDigits(12)}`;
+    const second = `Go to ج٢ ص${arabicDigits(12)}`;
+
+    let box = await openSearch(page);
+    await box.fill(`ص${arabicDigits(12)}`);
+    let rows = await searchRows(page);
+    check(
+      `  "ص١٢" in part 1: two rows, ${first} then ${second}`,
+      rows[0]?.text === first && rows[1]?.text === second && rows.filter(isPageRow).length === 2,
+      rows.slice(0, 3).map((entry) => entry.text.slice(0, 30)).join(' | '),
+    );
+
+    await box.fill(arabicDigits(12));
+    rows = await searchRows(page);
+    check(
+      '  "١٢": the same two rows, and the text results under them (the book prints ١٢)',
+      rows[0]?.text === first && rows[1]?.text === second && rows.length > 2 && rows.slice(2).every((entry) => !isPageRow(entry)),
+      `${rows.length} rows: ${rows.slice(0, 3).map((entry) => entry.text.slice(0, 30)).join(' | ')}`,
+    );
+
+    await page.getByRole('button', { name: second, exact: true }).click();
+    await settle(page, 900);
+    const spot = await placementOf(page, partsBlockId(PARTS_PAGES + 12, 0));
+    check(
+      `  ${second} lands part 2's page 12 just below the header`,
+      (await page.getByPlaceholder(SEARCH_PLACEHOLDER).count()) === 0 && landedBelowHeader(spot),
+      JSON.stringify(spot),
+    );
+
+    // The reader is taken to the end of the book (part 2) with Search already
+    // open: opening a search column beside the text narrows it, and before
+    // step 3d that reflow alone could carry the reader back into part 1.
+    // The page's height is still being measured in the narrowed column, so
+    // its end moves as it is reached: scrolled to the end again until the
+    // header names part 2 (a few tries at most).
+    box = await openSearch(page);
+    const part = async () => (await page.locator('header').innerText()).match(/ج[^\s]*\s?ص[^\s]*/)?.[0] ?? '(no ج/ص)';
+    for (let attempt = 0; attempt < 6 && !(await part()).startsWith('ج٢'); attempt++) {
+      await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
+      await settle(page, 600);
+    }
+    await box.fill(`ص${arabicDigits(12)}`);
+    rows = await searchRows(page);
+    const indicator = await part();
+    check(
+      `  "ص١٢" again, the reader now in part 2: ${second} first`,
+      indicator.startsWith('ج٢') && rows[0]?.text === second && rows[1]?.text === first,
+      `${rows.slice(0, 2).map((entry) => entry.text).join(' | ')}; the header says ${indicator}`,
+    );
+
+    for (const typed of [`ج${arabicDigits(2)} ص${arabicDigits(12)}`, `ص${arabicDigits(12)} ج${arabicDigits(2)}`, `${arabicDigits(2)}/${arabicDigits(12)}`]) {
+      await box.fill(typed);
+      rows = await searchRows(page);
+      check(
+        `  "${typed}": one row, ${second}`,
+        rows.filter(isPageRow).length === 1 && rows[0]?.text === second,
+        rows.slice(0, 2).map((entry) => entry.text.slice(0, 30)).join(' | '),
+      );
+    }
+  });
 }
 
 /**
@@ -1335,6 +1921,9 @@ async function landscapeControls(browser, base, profile) {
     );
   });
 
+  await textWidthScenarios(browser, base, profile);
+  await searchPageScenarios(browser, base, profile);
+
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
     await page.waitForTimeout(1300); // saved 900ms after scrolling stops
@@ -1919,20 +2508,23 @@ async function landscapeControls(browser, base, profile) {
     };
     const width = await page.evaluate(() => window.innerWidth);
     const start = (await panelState(page)).aside;
-    // 120 px to the right: narrower by the drag. (To the left first, as the
-    // plan put it, cannot widen it here: 960 px is already at the clamp's
-    // ceiling, 45% of the screen, 432 px.)
-    const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 120));
+    // 60 px to the right: narrower by the drag. (It was 120 px; from the 384 px
+    // ceiling of the UI feedback plan's step 2a, 120 px would cross
+    // PANEL_MIN_WIDTH, and the clamp, not the pointer, would decide the width.
+    // To the left first, as the plan put it, cannot widen it here: 960 px is
+    // already at the clamp's ceiling, PANEL_MAX_SHARE of the screen: 40%,
+    // 384 px, since the UI feedback plan's step 2a; 45% and 432 px before it.)
+    const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 60));
     check(
-      'dragging the divider 120 px right narrows the panel to the pointer, and stores that width',
-      narrower.aside === width - narrower.to && Math.abs(start - narrower.aside - 120) <= 6 && narrower.stored === narrower.aside,
+      'dragging the divider 60 px right narrows the panel to the pointer, and stores that width',
+      narrower.aside === width - narrower.to && Math.abs(start - narrower.aside - 60) <= 6 && narrower.stored === narrower.aside,
       `panel ${start} → ${narrower.aside} (pointer at ${narrower.to}), stored ${narrower.stored}`,
     );
     // Far to the left: held at the clamp's ceiling, in the panel and in the setting.
     const wider = await drag(200);
     check(
-      '  dragged far left it stops at the clamp (45% of the screen), and stores the clamped width',
-      wider.aside === Math.floor(width * 0.45) && wider.stored === wider.aside,
+      `  dragged far left it stops at the clamp (${PANEL_MAX_SHARE * 100}% of the screen), and stores the clamped width`,
+      wider.aside === Math.floor(width * PANEL_MAX_SHARE) && wider.stored === wider.aside,
       `panel ${wider.aside}, stored ${wider.stored}`,
     );
     check(
@@ -2130,6 +2722,8 @@ async function landscapeControls(browser, base, profile) {
 }
 
 async function portraitControls(browser, base, profile) {
+  await textWidthScenarios(browser, base, profile);
+
   await scenario(browser, base, profile, 'the cards sheet opens and closes', async (page) => {
     await page.evaluate(() => window.scrollTo(0, 5000));
     await settle(page);
@@ -2202,6 +2796,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'double-tap opens the dictionary', doubleTap);
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
+  await searchPageScenarios(browser, base, profile);
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';

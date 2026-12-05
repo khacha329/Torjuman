@@ -6,6 +6,11 @@ passages.
 
 Everything runs client-side. There is no backend.
 
+Testing it: testers follow [docs/TESTER_GUIDE.md](docs/TESTER_GUIDE.md), one
+page with no keys in it; the owner builds the setup they receive, the tester
+baseline sent through the whole-tablet transfer, with
+[docs/TESTER_BASELINE.md](docs/TESTER_BASELINE.md).
+
 ## Running it
 
 ```bash
@@ -508,6 +513,33 @@ deliberately excluded from `AppSettings`, so the backup JSON never carries a
 billable key. Under Capacitor they move to encrypted preferences; only
 `src/services/secrets.ts` changes.
 
+### Direction and alignment
+
+The app's chrome is English and its books are Arabic, so every screen mixes
+the two. Three rules keep each in its own direction. Every English container
+is `dir="ltr"` with the `ltr-isolate` class (`unicode-bidi: isolate`), so its
+direction cannot leak into a sibling. Every Arabic island inside it, from a
+reader paragraph to a quote in a card, is `dir="rtl"`; an Arabic run inside
+an English sentence goes through `BidiText` (`components/BidiText.tsx`), one
+`<bdi>` per run. And alignment is **inherited as `start`**, not set as
+`left` or `right`, so each element resolves it in its own direction: an
+English container's text starts at the left, an Arabic block inside it at
+the right.
+
+`ltr-isolate` used to say `text-align: left`. text-align is inherited, and
+`left` is absolute, so every Arabic block below an English container (the
+reader's own paragraphs included: the reader's root is one) was set flush
+left, its last line ending at the left edge. A tester reported it, in words
+that swapped left and right (`docs/plans/ui-feedback.md`, item 4). Alignment
+moves no line break, so the fix changed no block's height and no jump.
+Arabic inside a button, which centres its content by default (the Library
+card's title, the contents rows), says so with the button's own `text-right`.
+And an Arabic value that belongs beside an English label in a
+box stretched to the end of its row (`dir="auto"` on a `flex-1` cell, as the
+ḥadīth sheet's diagnostics are, or on a grid's `1fr` cell, as the retrieval
+log's details are) keeps `text-left`, or `start` would carry it a screen's
+width away from its label.
+
 ## The glossary sources
 
 `glossary-sources/retained.json` and `glossary-sources/project.json` hold the two
@@ -579,11 +611,11 @@ it catches detection failures and text corrupted by the Shamela parse at import
 time rather than mid-lesson. On the first 50 pages it holds exactly one entry, a
 two-word fragment below the four-word threshold.
 
-### Ḥadīth quoted mid-text: built, not wired yet
+### Ḥadīth quoted mid-text
 
-A ḥadīth is an entity today only when it is a whole `hadith_matn` block,
-numbered or not; one the commentary quotes inside its own prose is found by
-nothing. `quran/inlineHadith.ts` is the detector for those (step 3a of
+Until step 3c a ḥadīth was an entity only when it was a whole `hadith_matn`
+block, numbered or not; one the commentary quotes inside its own prose was found
+by nothing. `quran/inlineHadith.ts` is the detector for those (step 3a of
 `docs/plans/tester-bundle.md`, which is step 6 of
 `docs/plans/hadith-text-matching.md`). Unlike verses, a ḥadīth is not found by
 content alone: the collections' narrative and chain formulae recur in any
@@ -598,13 +630,43 @@ entities exactly. A confident match is an `exact` entity with the dataset's
 reference; an ambiguous or unconfident one is `partial` and unnamed; a cue
 followed by a quotation nothing matched is `unresolved` (not marked).
 
-**Nothing calls it yet.** Step 3c wires it into detection, and step 3d makes the
-sheet ask neither sunnah.com nor dorar for such a mark, so a fragment's Arabic is
-never cached as a whole ḥadīth's; the marks do not ship without it. Before
-either, the owner runs `npm run measure:inline-hadith` on the PC (the tester
-books' turath files and the collections, all gitignored; its report and labels
-template go to `local-data/results/`) and labels its list, and the constants and
-cue list are tuned on those labels (step 3b). Check H holds the synthetic cases.
+**Where it runs.** `regenerateEntities` runs it after `detectEntities`, at the
+end of an import, after a book transfer, from Re-detect, and on open when stale,
+over every ḥadīth collection imported in Settings (the book's own first, then
+Bukhārī, Muslim, the rest). **With no collection imported it finds nothing**,
+and a book is written exactly as before. The book row records which collections
+it was detected against (`Book.hadithIndexStamp`), so importing a collection
+re-detects each book on its next open, the way finishing a biographical work
+does for names. A dictionary gets none. Settings → Verse and ḥadīth detection
+counts the ḥadīth found mid-text and the unidentified cues, and how long the
+detection took.
+
+**The sheet stays local.** A mark found mid-text (`Entity.matchedBy: 'text'`)
+answers from the imported collections only: it asks neither sunnah.com nor
+dorar, and reads and writes nothing in the `hadiths` cache, whose records stand
+for a whole ḥadīth while the mark is a fragment of one (R6 of the old plan, the
+owner's Q28). So its sheet shows no grading. On device, the ḥadīth in a
+selection are looked up per entity, not per reference, so two quotations of one
+ḥadīth stay two; `segmentSelection` cuts the marks and the unidentified cues out
+of the model's prose like every other ḥadīth, and machine vowelling leaves
+them as they are, unidentified cues included, as it does every ḥadīth entity
+(`blockScriptureRanges`).
+
+**Measured** by `npm run measure:inline-hadith` on the tester books' turath files
+and the ten hadith-json collections (2026-12-04; the plan's Design 3.6 holds the
+table). Precision, on labels made by Claude and not yet checked by the owner, is
+1.00 on the four short books, 0.97 on Ibn ʿUthaymīn's sharḥ of the Forty and
+0.98 on a 120-mark sample of 9260's 779 marks: the owner's floor of 0.95 (Q23)
+holds. **Recall is low:** 12 of the 73 ḥadīth quotations listed on the sampled
+pages are marked (0.75 in the Forty itself, 0.06–0.17 in the sharḥs, none or
+nearly none in the Uṣūl books). Of the 61 missed, 29 the matcher finds without
+the cue gate, 29 nothing finds (short pieces under scan mode's six-word floor,
+prayer formulas, wording woven into the author's sentence), 3 a cue saw and
+nothing matched. One tuning came from the labels (step 3b): Riyāḍ and the
+Forty keep an-Nawawī's takhrīj, gradings and glosses inside each entry, and a
+chain that starts in them is refused (`entryApparatus`), which removed five of
+the ten wrong marks. Check H holds the synthetic cases; check V asserts over
+9260's fixture pages that no mark found mid-text lies in a numbered matn block.
 
 ## Offline operation
 
@@ -1531,8 +1593,9 @@ and Android's handles only autoscroll the **document** — dragged to the edge o
 a nested scroller nothing moves, and they clip wrongly against its edges. So
 the reader is a window virtualizer (`useWindowVirtualizer`): the page itself
 scrolls, the header is `position: sticky`, and in side-by-side layout the card
-panel (and the search column) is a sticky column scrolling on its own; in
-portrait the cards sheet is held to the bottom of the screen.
+panel (or Search, in its place) is a sticky column scrolling on its own; in
+portrait the cards sheet is held to the bottom of the screen, and Search is a
+drawer over the text, as it is beside the text with the cards hidden.
 
 The margin is wide — 200 blocks either side of the screen stay mounted — so a
 finger-dragged selection of about 200 paragraphs never spans an unmounted
@@ -1840,6 +1903,105 @@ compared with no record, only with another of the same run. U's synthetic
 book has no verse reference, no light skip band and no marker count above
 one in view, so those three fixes are C's arithmetic and the tablet's to
 see.
+
+## The text column
+
+The book text sits in one column between two gutters, and the gutters are only
+as wide as what is drawn in them. On the right, the margin side, 48 px: the
+44 px margin tap target (tap to mark a paragraph skipped, hold for the menu)
+and the card dot. On the left, 64 px from 640 px up for the ج/ص citation of a
+page's first paragraph, and 16 px below that, where the citation is hidden and
+only the translated bar is drawn. Until testers said there was too much empty
+space either side of the Arabic (`docs/plans/ui-feedback.md`, item 1) the
+gutters were 80 px each (48 below 640 px); the constants and what each holds are in
+`ui/useLayoutMode.ts` (`GUTTER_*`), and `BlockList`'s padding classes match
+them.
+
+How long a line may run is a setting, **Settings → Reading → Text width**:
+Narrow (672 px of text, the cap the reader always had), Medium (832 px, about
+74 characters a line at the default size, and the default) or Full (no cap).
+The caps are in px, not em, so a larger font does not also widen the column.
+Like Theme, the setting is unset until chosen and drawn as the default, so a
+later default reaches every device that never chose; it travels in the work
+backup and the whole-tablet transfer, and a shared chapter uses the visitor's
+own.
+
+On a tablet the setting rarely decides. With the card panel beside the text
+at 960×600 the panel leaves less than any cap (406 px of text since the panel
+was limited to 40% of the screen, `PANEL_MAX_SHARE`; it was 45%), and in
+portrait the screen does. It decides with the cards hidden in landscape and
+on a wide screen.
+
+A wider or narrower column changes every paragraph's line count and so its
+height (trap 7). Nothing encodes a width: the height estimates read the
+measured column (`textHeightFor` in `ui/reader/blockLayout.ts`), so a new
+Text width is the same event as rotating the tablet or opening the panel;
+`TYPE_CHROME` holds vertical margins only; and the reading position is a
+block order, restored when the reader comes back from Settings. Check R jumps
+at Narrow and Full and changes the width in Settings and back; in landscape
+it hides the cards first, so the two widths really differ, and in portrait,
+narrower than every cap, it checks the jump and the position only.
+
+### Search finds pages too
+
+The header used to hold a jump to a printed page: a ج box, a ص box and a Go
+button. Testers found it redundant beside Search, and it took about a third of
+the header's first line, which in portrait pushed the header onto a second
+line (`docs/plans/ui-feedback.md`, item 2). It is gone. A page number typed
+into **Search** now offers the page, and the ج/ص chip in the header, which
+shows where the reader is, is a button that opens Search with the box
+focused, so the jump is still one tap from where it was.
+
+- **The forms** (`readPageQuery` in `lib/arabic.ts`): the whole query must be
+  `١٢`, `ص١٢` (or `ص ١٢`), `ج٢ ص١٢` in either order with or without spaces,
+  or `٢/١٢`. Digits may be Western, Arabic-Indic (٠–٩) or the Extended set a
+  Persian or Urdu keyboard types (۰–۹), mixed (`foldDigits`). A number inside
+  a phrase ("باب ١٢") is a text search only: it is what a reader types to find
+  a chapter heading, not a page. `parseArabicNumber`, which the Shamela parsers
+  use, was not changed.
+- **Volumes.** "Page ١٢" is the printed page (ص), as the old box meant it.
+  Printed pages start again in every part, so there is one "Go to ج… ص١٢" row
+  per part that has page ١٢, the part the reader is in first; typing the part
+  (`ج٢ ص١٢`, `٢/١٢`) leaves one. A page with no printed number cannot be named;
+  a number the book does not have gets one disabled row, "No page ١٢ in this
+  book" ("in this chapter" in a shared chapter, which holds only its own
+  pages), where the old box did nothing at all.
+- **Rows first, then the text.** The text search still runs for a number: a
+  Shamela book prints numbers (footnote markers, cited pages), and searching
+  for them is real. The page rows come first, because a number on its own is
+  far more often a page, and **Enter** takes the first row.
+- **Close, then jump.** A row closes Search and the jump is made two animation
+  frames later (`jumpToPageFromSearch` in `ReaderScreen`). While Search still
+  opened as a column beside the text (beside the panel, or beside hidden
+  cards), closing it gave the text its width back, which changes every paragraph's height (trap 7), and a jump aimed
+  before that was computed from the narrow column. Since Search takes the
+  panel's place or a drawer (below), closing it changes no width, so the wait
+  is a guard: what closing draws (the panel back in Search's place, the
+  drawer gone) is laid out before the jump is aimed, and the jump is the one
+  Contents makes. It stays because a later change to where Search opens could
+  bring a width change back, and R's count of the jump's writes would then
+  show a jump aimed too early.
+
+**Where Search opens.** Beside the text, Search takes the card panel's place
+while it is open: the panel, its divider and its edge tab are not drawn, and
+Search is exactly as wide as the panel and divider were, so the text column
+keeps its width and opening Search moves nothing (trap 7). It used to open as
+a fixed 384 px column beside the panel, which left the text 0 px wide at
+960×600 (FOUND_ISSUES 210). The header's button reads Show cards while Search
+has the place, and gives it back. In portrait, and beside the text with the
+cards hidden, Search is a drawer over the text, like Contents; a result, a
+"Go to" row or a tap on the shaded text closes it. So Search never changes
+the text's width: a column added beside hidden cards narrowed the text, and a
+long "Go to" jump made just after it closed was aimed from heights measured
+at the narrow width and missed by hundreds of blocks (FOUND_ISSUES 219).
+
+Check R types the number in each digit set, presses the row and presses
+Enter (and counts the jump's writes: one for a page near the top, so the jump
+was aimed after Search closed), asks for a page the book does not have,
+searches a two-part book, and checks Search's place at both tablet sizes and
+with the cards hidden, where it makes the two long jumps that once missed;
+every scenario that jumped with the old box now jumps through Search with the
+same criteria.
 
 ## The card panel
 
@@ -2220,26 +2382,59 @@ stays above zero by design: 469 before the pass and 220 after on those cards,
 ## Arranging the library
 
 The Library shows **Pinned** first, then each **folder** in the order it was
-made, then **Unfiled**. A book can be pinned, moved up or down within its
-section, and filed in at most one folder; a folder can be created, renamed,
+made, then **Unfiled**. A book can be pinned, dragged to any place in any
+section, moved one place earlier or later from its menu, and filed in at
+most one folder; a folder can be created, renamed,
 collapsed and deleted, and deleting one moves its books to Unfiled — no book
 is deleted with it. With no pin and no folder there are no headings and the
 order is the one the Library always had, newest import first. The rules are
 `library/arrangement.ts`; the screen is `ui/LibraryScreen.tsx` with its card,
 menu and folder heading beside it.
 
-**Buttons and a long press, not drag.** Each card has Pin, Move up, Move down
-and ⋯; a long press anywhere on the card opens the same menu as ⋯. A drag
-across a grid that scrolls the page fights the page's own scroll on the
-tablet, and a press-and-hold that starts a drag is the gesture that starts a
-text selection. The long press is a timer on pointer events
-(`ui/useLongPress.ts`), not `contextmenu` alone, which Android Chrome does not
-fire over text it would rather select (`contextmenu` still opens it, for a
-right-click). After it opens the menu, the click the lift produces is dropped
-at the window, within 400 ms: in Chromium it lands on whatever is under the
-finger when it lifts — the menu's backdrop, which would close the menu again.
-Arranging writes go one at a time, each computed from the stores as they are
-then, so a quick second tap cannot undo the first.
+**Drag, armed by a long press.** Each card has Pin and ⋯, and the card
+itself drags: on a touchscreen (finger or S Pen) after a still half-second
+hold, which lifts it; with a mouse as soon as it moves 6 px with the button
+down. A bar in the accent colour shows where it will land, and the Library's
+box scrolls when the pointer nears its top or bottom edge. Every section is a
+drop target, its heading too, so a book is dragged into or out of a folder,
+Pinned or Unfiled, and a collapsed or empty folder takes it on its heading,
+at the top. The place in a row is read in the grid's own direction, so a
+right-to-left Library would need no change to the drag. The menu keeps
+**Move earlier** / **Move later** for the keyboard, a screen reader, or a
+place a drag cannot reach comfortably.
+
+This reverses an earlier decision: until this change the cards had Move up and
+Move down arrows and no drag. A tester found the arrows made no sense where
+the grid runs left to right (the PC, three to a row): "up" moved a book one
+place left, "down" one place right. The two objections to dragging were met
+this way (docs/plans/ui-feedback.md, D3). *A drag fights the tablet's
+scroll*: the card keeps the browser's own panning, so a swipe that starts on
+a card still scrolls the Library; only after the hold does a non-passive
+`touchmove` listener, on the card since before the touch began (Chromium
+decides at `touchstart` whether a touch's moves can be cancelled), stop the
+pan, and the card takes pointer capture. A finger that moves before the hold
+is up was scrolling, and the press is dropped. *A press-and-hold starts a
+text selection*: the card is `select-none` with `-webkit-touch-callout: none`
+while arranging, and `contextmenu` is always cancelled — taken as the hold
+when it comes during a press, as Android's own long press does. No library
+for it: Pointer Events, capture, a non-passive `touchmove`,
+`getBoundingClientRect` and `requestAnimationFrame` are all it needs
+(`ui/useCardDrag.ts`).
+
+A long press still opens the menu: held and let go **without moving**, a
+card opens the same menu as ⋯; a right-click opens it too. The hold is
+`useCardDrag`'s own timer on pointer events (500 ms, `HOLD_MS`, which it
+imports from `ui/useLongPress.ts` with the slop and the click-dropping), not
+`contextmenu` alone, which Android Chrome does not fire over text it would
+rather select. After that lift, and after a mouse's
+drag, the click it produces is dropped at the window, within 400 ms: in
+Chromium it lands on whatever is under the pointer when it lifts — the
+menu's backdrop, which would close the menu again, or a title, which would
+open a book. A touch that has moved produces no click, so none is waited for
+(waiting ate the next real tap). Escape, or the system cancelling the
+pointer, ends a drag with nothing written. Arranging writes go one at a time,
+each computed from the stores as they are then, so a quick second tap or
+drop cannot undo the first.
 
 **Stored apart from the book, by Shamela ID.** Pins, places and folder
 membership are rows in `bookPlacements`, keyed by Shamela ID; the folders are
@@ -2258,9 +2453,11 @@ others in its section and nothing else; a move renumbers the whole section
 0, 1, 2…, so the books in it that had no place take one and nothing can jump
 past them later. A book with no place sits above the placed ones, newest
 first, so a book just imported appears at the top of Unfiled, where it
-always has. A book that changes section — pinned, unpinned, filed — arrives
-at the top of the section it enters. A pinned book is shown only under
-Pinned and goes back to its folder when unpinned.
+always has. A book that changes section by Pin, Unpin or the menu's folder
+list arrives at the top of the section it enters; one dragged there arrives
+where it is dropped, and only that section is renumbered (`placeBook`). A
+pinned book is shown only under Pinned and goes back to its folder when
+unpinned; dragged out of Pinned, it goes where it is dropped instead.
 
 **Hidden in share mode.** Every arranging control is under `useReadOnly()`
 (`app/readOnly.ts` says why hidden rather than disabled), and
@@ -2269,9 +2466,15 @@ The shared route never shows the Library today; this is the backstop if it
 ever does.
 
 Checked by `npm run verify:library` (Playwright, both tablet sizes and a
-desktop: every control above, a long press on a title and on a card, a reload,
-a book deleted and its `books` row written again as an import would, and
-screenshots into `.verify/library/`)
+desktop: every control above, a long press on a title and on a card, drags
+with a held raw touch on the tablets and a mouse on the desktop — before and
+after a card by its halves, into a folder (empty, and among its books), from
+a folder into Pinned (its folder kept, so Unpin sends it home), onto a
+collapsed folder's heading (at its top, before the book already in it), out
+of Pinned, out of a folder into Unfiled, a swipe that must scroll and move
+nothing, a drag cancelled, the box scrolled at its edge — the layout and the
+stored rows after each, a reload, a book deleted and its `books` row written
+again as an import would, and screenshots into `.verify/library/`)
 and by check D (the two stores through both upgrade branches, every backup and
 transfer path, and the share adapter).
 

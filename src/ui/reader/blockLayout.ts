@@ -49,8 +49,9 @@ export const TYPE_CHROME: Record<BlockType, number> = {
 
 /**
  * The text's height before it has been laid out. An Arabic character in
- * these faces averages about 0.43em, which makes the 42rem desktop column
- * the 60 characters a line this used to assume — but a portrait tablet's
+ * these faces averages about 0.43em, which made the old 42rem desktop column
+ * the 60 characters a line this used to assume (the column's width is a
+ * setting now, Text width, and is measured) — but a portrait tablet's
  * column, or one narrowed by the search panel, wraps far sooner, and an
  * estimate that ignores that puts every jump in the wrong place.
  */
