@@ -1,5 +1,5 @@
 # Reference works: biographies that find the person, sharḥ that finds the commentary, and a Companion profile
-Status: draft — awaiting the owner's approval
+Status: approved by the owner on 2026-12-05 (answers below; Q1 and Q2 still open)
 Base commit: e5f5d57 (main, PR #67 merged)   Branch: claude/reference-audit (this plan and step 0); one `claude/<topic>` branch and PR per step below
 
 All `file:line` references are at e5f5d57. "The audit" is
@@ -1030,3 +1030,49 @@ owner's real copies, and where an entry opens on the tablet's own data.
 
 ## Owner's answers
 
+Given on 2026-12-05. The owner's reply took every recommendation from Q3 to
+Q18 and spelled out several; it left Q1 and Q2 as unfilled template
+placeholders, so those two are recorded as open.
+
+1. **Q1 — open.** The book and name were not given. Until they are, step 5
+   adds no scroll reset; asked again before step 5.
+2. **Q2 — open.** Not answered. Steps 0–2 do not need the exports; asked
+   again before step 3, which they were meant to precede.
+3. **Q3 — yes.** Step 10a may run Gemini Flash-Lite on the 81 cut entries
+   with the key loaded through `repro-lib.mjs`; it reports tokens only; no
+   Gemini price goes into `models.ts`.
+4. **Q4 — the book's own source.** turath for a Shamela book is a second,
+   labelled button on the Reference works row.
+5. **Q5 — in the preview**, with progress and Cancel, paced by the rate
+   limiter.
+6. **Q6 — the resolver**, measured on 9260 first; a kept list only if it
+   misses often.
+7. **Q7 — yes:** the lemma paragraphs that quote this matn first; the rest
+   under "The rest of the bāb", collapsed, with "Open in the book".
+8. **Q8 — units now** (step 9); the number route parked until a trusted
+   number table exists.
+9. **Q9 — measure dropping generic shingles alone first**; the front-matter
+   rule only if it improves on it.
+10. **Q10 — the new per-book store** (`DB_VERSION` 15, every trap-6 item),
+    derived and dropped with the book, **not in the work backup**.
+11. **Q11 — agreed:** "no model writes a word; a model may choose a
+    sentence, and the field says so", with each field's way of choosing
+    shown and the footer reworded.
+12. **Q12 — one press;** quick-translation rows if step 10d shows Reading
+    mode ignores sentence-sized rows, otherwise cards.
+13. **Q13 — no for now:** the repair refuses; recorded in FOUND_ISSUES.
+14. **Q14 — the Library book menu for any book**, and the Reference works
+    row beside the refusal.
+15. **Q15 — death by phrase in all three works only after 10a's hand
+    check;** Islam and battles as candidates only; the one-call bound from
+    10a's longest entries, longer ones in windows.
+16. **Q16 — keep the scripts** and `measure:reference-works`, with
+    `assertDataIgnored` added.
+17. **Q17 — yes:** step 6 may fetch al-Iṣāba's pages for the four missing
+    entries through the dev proxy; the comparison is recorded, any fix is
+    separate.
+18. **Q18 — the caliphs in step 11**, from a small page-range table.
+
+**Order.** Step 0 lands first, then step 1 (turath keys) as its own PR,
+because the tester baseline waits on it; then the plan's order (2, 4, 3,
+5, 6, 7, 8, 9, 10a–10d, 11).
