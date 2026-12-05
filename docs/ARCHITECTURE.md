@@ -126,7 +126,10 @@ flowchart TD
 
 ### 3. Import a book
 
-From a Shamela id to stored blocks, by one of two roads. When turath.io has
+From a Shamela id to stored blocks, by one of two roads. The preview first
+reads the book's whole table of contents: Shamela's landing page lists only
+its top, and every collapsed line is fetched from `/ajax/titlechilds`, level
+by level, at the crawl's pace (al-Iṣāba: about 1,400 requests). When turath.io has
 the book and it is not in the library yet, its whole file is fetched and
 converted at once; otherwise, or when turath cannot supply it, the book is
 crawled from Shamela: one stage downloads (up to three pages in flight, four
@@ -141,6 +144,7 @@ is only ever continued by the same one.
 flowchart TD
   pick["Add book or catalog batch<br/>ui/ImportScreen.tsx, ui/useCatalogImport.ts, catalog/"]
   preview["fetchBookPreview: parseBookPage, parsePage<br/>ingest/importer.ts, shamela/parseBook.ts"]
+  contents["expandContents: every collapsed contents branch from /ajax/titlechilds,<br/>a level at a time, through RateLimiter (cancellable)<br/>ingest/expandContents.ts, shamela/parseBook.ts"]
   has{"turath has it (HEAD),<br/>book not in the library?"}
   tfile["downloadTurathBook: files.turath.io, direct<br/>ingest/turathImport.ts"]
   tconv["convertTurathBook, turathPage: pages, blocks, contents, footnotes<br/>ingest/turathBook.ts"]
@@ -151,7 +155,7 @@ flowchart TD
   done{"Every page stored.<br/>book.role?"}
   roots["buildRootIndex<br/>dictionary/dictionaryService.ts"]
   ents["regenerateEntities: detectEntities, then ḥadīth quoted mid-text<br/>over the imported collections (stamped on the book)<br/>quran/entityService.ts, quran/detectEntities.ts, quran/inlineHadith.ts"]
-  pick --> preview --> has
+  pick --> preview --> contents --> has
   has -- "yes: Fast import" --> tfile --> tconv --> create
   has -- "no, or Crawl from Shamela" --> create
   tfile -. "no file, unreachable, unreadable" .-> create

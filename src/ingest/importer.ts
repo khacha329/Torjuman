@@ -1,15 +1,15 @@
 import { isProxyUnavailable, type HttpClient, type HttpRequestOptions, type HttpResponse } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, Book, Page, TocNode } from '../types';
-import { parseBookPage, parseTocBranch, type ParsedTocNode } from '../shamela/parseBook';
+import { parseBookPage, type ParsedTocNode } from '../shamela/parseBook';
 import { parseBlocks, parsePage, type ParsedPage } from '../shamela/parsePage';
 import { detectBlockType } from '../shamela/structure';
-import { bookIdFor, bookUrl, pageUrl, tocChildrenUrl } from '../shamela/urls';
+import { bookIdFor, bookUrl, pageUrl } from '../shamela/urls';
 import { normalize } from '../lib/arabic';
 import { sha256 } from '../lib/hash';
-import { delay } from '../lib/delay';
 import { hadithCollectionFor } from '../quran/detectEntities';
 import { MISBAH_SHAMELA_ID } from '../dictionary/dictionaryService';
+import { expandContents, type ContentsProgress } from './expandContents';
 
 /** What the confirmation screen shows before any crawling starts. */
 export interface BookPreview {
@@ -25,6 +25,8 @@ export interface BookPreview {
   totalPages: number;
   volumeStarts: number[];
   toc: ParsedTocNode[];
+  /** Collapsed contents branches that could not be read after their retries; their lines are missing. 0 when every branch was read. */
+  contentsUnread?: number;
   role: Book['role'];
 }
 
@@ -83,6 +85,8 @@ export async function getForImport(http: HttpClient, url: string, options?: Http
 export async function fetchBookPreview(
   http: HttpClient,
   shamelaId: number,
+  /** Reading a large book's collapsed contents takes minutes (al-Iṣāba ≈1,376 requests): its progress, and Cancel. */
+  options: { onContentsProgress?: (progress: ContentsProgress) => void; signal?: AbortSignal } = {},
 ): Promise<BookPreview> {
   const landing = await getForImport(http, bookUrl(shamelaId));
   if (!landing.ok) {
@@ -100,18 +104,15 @@ export async function fetchBookPreview(
     );
   }
 
-  // Book 9260 ships its whole TOC inline. Other books may leave branches
-  // collapsed behind the site's own "[+]" AJAX endpoint; expand those so the
-  // confirmation screen shows the real structure.
-  const toc = [...parsed.toc];
-  for (const branch of parsed.collapsedBranches) {
-    const parent = toc.find((node) => node.key === branch.parentKey);
-    if (!parent) continue;
-    const response = await getForImport(http, tocChildrenUrl(shamelaId, branch.titleId));
-    if (!response.ok) continue;
-    toc.push(...parseTocBranch(response.body, shamelaId, parent.key, parent.depth, toc.length));
-    await delay(350);
-  }
+  // Book 9260 ships its whole TOC inline. Other books leave branches
+  // collapsed behind the site's own "[+]" AJAX endpoint, at any depth; every
+  // level is opened (expandContents) so the confirmation screen shows the
+  // real structure and a biography's name index has its people.
+  const expanded = await expandContents((url, request) => getForImport(http, url, request), shamelaId, parsed, {
+    onProgress: options.onContentsProgress,
+    signal: options.signal,
+  });
+  const toc = expanded.toc;
   toc.sort((a, b) => a.pageIndex - b.pageIndex || a.order - b.order);
 
   const firstPage = await getForImport(http, pageUrl(shamelaId, 1));
@@ -130,6 +131,7 @@ export async function fetchBookPreview(
     totalPages: page?.totalPages ?? 0,
     volumeStarts: page?.volumeStarts ?? [],
     toc,
+    contentsUnread: expanded.failed,
     role: guessRole(shamelaId, parsed.category, parsed.title),
   };
 }

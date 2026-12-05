@@ -119,9 +119,26 @@ What the site actually gives you:
   **3,784 pages**, not the ~2,500 the spec estimated.
 - **Volume boundaries** come from the "ج" dropdown: 1, 587, 1201, 1871, 2559,
   3080 for book 9260.
-- **The TOC is complete inline** for book 9260 (357 entries). Other books may
+- **The TOC is complete inline** for book 9260 (357 entries). Other books
   leave branches collapsed behind `ajax/titlechilds/{book}/{title}`, which the
-  importer expands before showing the confirmation screen.
+  importer expands before showing the confirmation screen
+  (`ingest/expandContents.ts`). A branch's own lines can be collapsed in turn
+  (al-Iṣāba's people sit four to seven levels down), so every level is
+  opened: breadth-first, a level at a time, at the crawl's pace (the
+  `RateLimiter`, three in flight, four a second, slowing on a 429, a 5xx or
+  a timeout), each branch tried three times. Nodes are appended in the order
+  each level lists them, so a book is numbered the same however the answers
+  arrive, and a book whose contents open one level deep is numbered as the
+  old one-level expansion numbered it (its stored ids are
+  `${bookId}:toc${order}`); depth-first would renumber everything after its
+  first nested branch. The expander was `<a class="exp_bu">` and since
+  2026-12-03 is `<button class="exp_bu">`; both are read (FOUND_ISSUES 193,
+  221). A branch that still fails is counted and shown beside "Index
+  entries" on the preview ("n branches could not be read"); reading the
+  contents can be cancelled, which brings the form back. It is slow for the
+  biographies (the catalog's `CATALOG_ONLY` paragraph has the times), and it
+  runs before the preview offers the fast import, which does not use it:
+  turath's file carries its own contents.
 - **Stored HTML is the `div.nass` container only** (~1.7 KB) rather than the full
   page (~44 KB). The rest is navigation chrome identical on all 3,784 pages, and
   keeping it would put ~150 MB per book in IndexedDB. Re-parsing without
@@ -2645,11 +2662,16 @@ book files on 2026-12-03. Ibn ʿUthaymīn has no sharḥ of al-Qawāʿid al-Arba
 Shamela, so al-Fawzān's is listed (the owner's choice).
 
 `CATALOG_ONLY=239,11257 npm run catalog` re-reads only the IDs named and keeps
-every other entry's facts as last recorded. It exists because on 2026-12-03
+every other entry's facts as last recorded. It was added when, on 2026-12-03,
 Shamela's book pages stopped listing collapsed contents inline (FOUND_ISSUES
-193), so the biographies' contents fingerprints fail and a full run writes
+193), so the biographies' contents fingerprints failed and a full run wrote
 nothing; the tester books were added that way, with every other non-biography
-ID re-read too.
+ID re-read too. Since the reference-works plan's step 2 the fingerprint opens
+every collapsed branch as the import does and prints the count; on
+2026-12-06 the four biographies matched exactly (Usd al-Ghāba 8,148 lines
+from 379 branch requests in about 90 s, Taqrīb 249 from 16, Siyar 6,162 from
+109 in about 25 s, al-Iṣāba 13,854 from 1,376 in about 6 minutes), so a full
+run passes again and takes about 8 minutes longer.
 
 The catalog is refreshed from `raw.githubusercontent.com` when online and falls
 back to the bundled copy otherwise, so the recommended set can be corrected by

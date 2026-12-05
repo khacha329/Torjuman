@@ -7124,6 +7124,17 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
+**Fixed on `claude/contents-depth`** (the reference-works plan's step 2,
+with 221): `isExpander` in `shamela/parseBook.ts` takes the expander as
+either element, on the landing page and inside a branch, and
+`scripts/build-catalog.ts` counts the contents after opening every branch
+the way the import does (`ingest/expandContents.ts`), printing the count.
+Check V: the recorded 2026-12 landing pages of 1110 (38 collapsed branches)
+and 9767 (8), and made-up markup in both forms read alike. Measured live on
+the PC through the dev proxy (`CATALOG_ONLY=8609,10906,1110,9767 npm run
+catalog`, 2026-12-06): 8,148, 249, 6,162 and 13,854 lines, each exactly
+the recorded fingerprint, so a full catalog run can pass again.
+
 ## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
 
 CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
@@ -7532,6 +7543,24 @@ is expected to fail the same way. A full expansion needs about 109 branch
 requests for Siyar, 1,376 for al-Iṣāba and 379 for Usd. When the landing
 page stopped listing the whole tree is not settled (the plan's R4b). Plan:
 step 2.
+
+**Fixed on `claude/contents-depth`** (the plan's step 2): `parseTocBranch`
+returns the expanders inside a branch too, and `expandContents`
+(`ingest/expandContents.ts`) opens every level, breadth-first, a level at a
+time, at the crawl's pace (`RateLimiter`), three tries a branch; nodes are
+appended in each level's order, so a one-level book keeps its old numbering.
+The import's preview shows "Reading contents: n of m branches" with Cancel,
+the catalog batch's row the same count, and the preview's "Index entries"
+names any branch that still could not be read. Check V: an al-Iṣāba branch
+whose own lines are collapsed (11 queued), and a made-up three-level tree
+against a fake server for the order, one-level numbering, 429 with
+Retry-After, 503, 404, a branch failing every try, Cancel and a network
+failure. Measured live on the PC (2026-12-06, the catalog script, which
+uses the same code): Usd 8,148 lines from 379 branch requests in about
+90 s, Siyar 6,162 from 109 in about 25 s, al-Iṣāba 13,854 from 1,376 in
+about 6 minutes — each the catalog's fingerprint exactly. Books already
+crawled keep their thin contents until the plan's step 3 ("Re-read
+contents").
 
 ## 222. al-Iṣāba's lettered entries («N ز-», «N م-» …) read as unnumbered, and 2,013 are dropped (2026-12-05, measured)
 
