@@ -118,8 +118,8 @@ async function bio() {
     if (hasTurath(id)) turathCopies.push(indexWork(id, title, loadTurath(id, title, 'التراجم والطبقات')));
   }
 
-  // What the fast import stores today: the app's decoding with no shift
-  // (FOUND_ISSUES 220), against the shifted copies measured above.
+  // What the fast import stores: the app's own decoding of each turath file
+  // (0 contents lines for every rebuilt file until FOUND_ISSUES 220's fix).
   say();
   for (const id of [1110, 9767, 10906]) {
     if (hasTurath(id)) say(`  ${id} turath, decoded as the app decodes it today: ${turathHeadingsAsTheAppReads(id)} contents lines`);

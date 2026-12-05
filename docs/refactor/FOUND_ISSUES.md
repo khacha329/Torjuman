@@ -7507,9 +7507,15 @@ recorded 9260 file is in the old layout.
 Effect, by reading: every book fast-imported from a rebuilt file since then
 has no contents: no contents panel or jumps, and a biography's name index,
 built from its contents, is refused (0 entries). `scripts/referenceWorks.ts`
-shifts the keys back for measurement only. Plan:
-`docs/plans/reference-works.md` step 1 (keys found by shape, and a
-retrieval-log line for a file with pages and no headings).
+shifted the keys back for measurement only. **Fixed on `claude/turath-keys`**
+(the plan's step 1): `meta` is still read by position (its keys sit before
+the inserted one), and the headings are found by their shape — the one
+array of `{title, level, page}` objects in a top-level object — in either
+layout; a file with none, or with two, is taken with no contents and a
+retrieval-log line ("Import", lookup failed). Check V: both layouts as tiny
+inline files, turath's rebuilt 1110 file (8,148 headings) and the recorded
+9260 (357). Books already fast-imported without contents stay so until the
+plan's step 3 ("Re-read contents").
 
 ## 221. Collapsed contents are expanded one level only (2026-12-05, measured on Siyar; al-Iṣāba inferred)
 

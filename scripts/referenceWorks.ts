@@ -109,34 +109,10 @@ export function loadExport(id: number): LoadedBook {
 }
 
 /**
- * turath.io's files built by 2026-08-28 (al-Iṣāba's `date_built`; the recorded 9260 file,
- * built 2026-02-03, has the old list) carry one more key in
- * their key list, inserted after `version`, so every key from `author_id` on
- * is one code point higher: `indexes` is U+0659, not U+0658, and its
- * `headings` U+065B, not U+065A. `decodeTurathBook` reads the old list and
- * finds no headings in a new file (the audit, cause C). For measurement
- * only, a new-layout file is shifted back one before it is decoded; the
- * recorded 9260 file, in the old layout, passes through untouched.
- */
-function shiftedKeys(raw: Record<string, unknown>): Record<string, unknown> {
-  const isNew = '\u0659' in raw && !('\u0658' in raw);
-  if (!isNew) return raw;
-  const down = (record: Record<string, unknown>, from: number) =>
-    Object.fromEntries(
-      Object.entries(record).map(([key, value]) => {
-        const code = key.length === 1 ? key.charCodeAt(0) : 0;
-        return [code >= from && code <= 0x0660 ? String.fromCharCode(code - 1) : key, value];
-      }),
-    );
-  const top = down(raw, 0x0655);
-  top['\u064b'] = down(raw['\u064b'] as Record<string, unknown>, 0x0655);
-  top['\u0658'] = down(raw['\u0659'] as Record<string, unknown>, 0x0655);
-  return top;
-}
-
-/**
  * How many contents lines the app's own decoding finds in turath's file for
- * a book, with no shift: what the fast import stores today (FOUND_ISSUES 220).
+ * a book: what the fast import stores. 0 for every rebuilt file before
+ * FOUND_ISSUES 220 was fixed, when this script had to shift the keys back
+ * itself to measure anything.
  */
 export function turathHeadingsAsTheAppReads(id: number): number {
   const raw = JSON.parse(readFileSync(join(localData, 'turath', `${id}.json`), 'utf8'));
@@ -146,7 +122,7 @@ export function turathHeadingsAsTheAppReads(id: number): number {
 /** turath.io's file for a book, converted exactly as the fast import converts it. */
 export function loadTurath(id: number, title: string, category: string): LoadedBook {
   const raw = JSON.parse(readFileSync(join(localData, 'turath', `${id}.json`), 'utf8'));
-  const file = decodeTurathBook(shiftedKeys(raw));
+  const file = decodeTurathBook(raw);
   if (!file) throw new Error(`turath file for ${id} did not decode.`);
   const book = bookRecord(id, title, category, {
     source: 'turath',
