@@ -28,7 +28,7 @@ g.HTMLElement = dom.window.HTMLElement;
 const { parseBookPage } = await import('../src/shamela/parseBook');
 const { parsePage, parseBlocks } = await import('../src/shamela/parsePage');
 const { detectBlockType } = await import('../src/shamela/structure');
-const { normalize, parseArabicNumber, findInDisplayText } = await import('../src/lib/arabic');
+const { normalize, parseArabicNumber, findInDisplayText, foldDigits, readPageQuery } = await import('../src/lib/arabic');
 const { parseCitation } = await import('../src/shamela/quranRefs');
 const { sha256 } = await import('../src/lib/hash');
 
@@ -86,6 +86,40 @@ check('89: a hit is located across a small high sign and an open tanwīn',
   [[0, 10], [3, 15]]);
 check('arabic numerals parsed', parseArabicNumber('٦٨١'), 681);
 check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+
+// The reader's Search box takes a page number (docs/plans/ui-feedback.md, D2
+// and the owner's answers to Q7 and Q9): the whole query, in one of four
+// forms, in any of the three digit sets. `parseArabicNumber` above is not
+// changed by it; these are the new functions only.
+console.log('\n=== Page numbers typed into Search ===');
+check('foldDigits: Arabic-Indic, Extended and Western, mixed', foldDigits('١۲3 ص٤'), '123 ص4');
+const pageQueries: [string, { volume: number | null; page: number } | null][] = [
+  ['12', { volume: null, page: 12 }],
+  ['١٢', { volume: null, page: 12 }],
+  ['۱۲', { volume: null, page: 12 }],
+  ['١2', { volume: null, page: 12 }],
+  ['  ١٢  ', { volume: null, page: 12 }],
+  ['ص١٢', { volume: null, page: 12 }],
+  ['ص 12', { volume: null, page: 12 }],
+  ['ج2 ص12', { volume: 2, page: 12 }],
+  ['ج٢ص١٢', { volume: 2, page: 12 }],
+  ['ج ٢ ص ١٢', { volume: 2, page: 12 }],
+  ['ص١٢ ج٢', { volume: 2, page: 12 }],
+  ['2/12', { volume: 2, page: 12 }],
+  ['٢/١٢', { volume: 2, page: 12 }],
+  ['۲/۱۲', { volume: 2, page: 12 }],
+  ['٢ / ١٢', { volume: 2, page: 12 }],
+  ['باب 12', null],
+  ['12 حديث', null],
+  ['', null],
+  ['ج2', null],
+  ['1.5', null],
+  ['12/', null],
+  ['ص', null],
+];
+for (const [query, expected] of pageQueries) {
+  check(`readPageQuery(${JSON.stringify(query)})`, readPageQuery(query), expected);
+}
 
 // ------------------------------------------------------------- citations
 
@@ -1080,6 +1114,66 @@ expect(
   resolvedHadith.every((e) => e.reference.startsWith('riyadussalihin:')),
   `e.g. ${resolvedHadith[0]?.reference}`,
 );
+
+// The Riyāḍ guard (docs/plans/tester-bundle.md, Design 3.6; step 3c): with
+// ḥadīth found mid-text added, the numbered matn entities — block, offsets,
+// reference, quality — are exactly what they were without it, and no inline
+// entity starts or ends in a matn block. Run with the hadith-json files of
+// 9260's search order (Riyāḍ, Bukhārī, Muslim) from hadith-json/, gitignored
+// like fixtures/; the full book is measured by `npm run measure:inline-hadith`.
+{
+  const { readHadithJson } = await import('../src/retrieval/hadithJson');
+  const { buildHadithIndex } = await import('../src/retrieval/hadithText');
+  const { inlineHadithScope, detectInlineHadith, inlineReference } = await import('../src/quran/inlineHadith');
+  const { withInlineHadith } = await import('../src/quran/entityService');
+  const files = ['riyad_assalihin.json', 'bukhari.json', 'muslim.json'].map((name) => join('hadith-json', name));
+  if (files.every((file) => existsSync(file))) {
+    const entries = new Map<string, Map<number, import('../src/types').HadithJsonEntry>>();
+    const indexes: import('../src/retrieval/hadithText').HadithTextIndex[] = [];
+    const numbering = new Map<string, 'sunnah' | 'position'>();
+    for (const file of files) {
+      const reading = readHadithJson(JSON.parse(readFileSync(file, 'utf8')), file);
+      const values = reading.entries.map((entry) => entry.value);
+      entries.set(reading.collection.slug, new Map(values.map((value) => [value.number, value])));
+      numbering.set(reading.collection.slug, reading.sunnah ? 'sunnah' : 'position');
+      indexes.push(await buildHadithIndex(reading.collection.slug, values));
+    }
+    const order = inlineHadithScope('riyadussalihin', new Set(entries.keys()));
+    const ordered = order.map((slug) => indexes.find((index) => index.collection === slug)!);
+    const inline = detectInlineHadith(
+      'shamela-9260',
+      detectionBlocks,
+      detected,
+      ordered,
+      (collection, number) => entries.get(collection)?.get(number)?.arabic,
+      (collection, number) => {
+        const entry = entries.get(collection)?.get(number);
+        return entry ? inlineReference(collection, entry, numbering.get(collection) ?? 'position') : null;
+      },
+    );
+    const merged = withInlineHadith(detected, inline);
+    const matnOf = (list: readonly { type: string; matchedBy?: string; startBlockId: string; startOffset: number; endBlockId: string; endOffset: number; reference: string; matchQuality: string }[]) =>
+      JSON.stringify(
+        list
+          .filter((e) => e.type === 'hadith' && e.matchedBy === undefined)
+          .map((e) => [e.startBlockId, e.startOffset, e.endBlockId, e.endOffset, e.reference, e.matchQuality]),
+      );
+    console.log(`  inline ḥadīth over 50 pages of 9260: ${inline.length} (${inline.filter((e) => e.matchQuality !== 'unresolved').length} marked)`);
+    // withInlineHadith only appends, so this line holds by construction; it is
+    // kept to catch a later merge that edits or reorders `detectEntities`' own.
+    // The guard proper is the next one: no inline entity in a matn block.
+    check('the Riyāḍ guard: withInlineHadith leaves the numbered matn entities as detected', matnOf(merged), matnOf(detected));
+    const typeOf = new Map(detectionBlocks.map((block) => [block.id, block.type]));
+    expect(
+      'the Riyāḍ guard: no inline ḥadīth starts or ends in a matn block',
+      inline.every((e) => typeOf.get(e.startBlockId) !== 'hadith_matn' && typeOf.get(e.endBlockId) !== 'hadith_matn'),
+      '',
+    );
+    expect('inline ḥadīth are found on these pages at all', inline.some((e) => e.matchQuality !== 'unresolved'), '');
+  } else {
+    console.log('  the Riyāḍ guard: not run, no hadith-json/ files for Riyāḍ, Bukhārī and Muslim');
+  }
+}
 
 // Offsets must be usable by the renderer and the selection code.
 expect(
@@ -6065,7 +6159,9 @@ console.log('\n=== The card panel sits beside the text whenever both fit ===');
   check('a desktop keeps a wide saved panel', layout.clampPanelWidth(700, 1920), 700);
   check('  but not past the maximum', layout.clampPanelWidth(900, 2560), layout.PANEL_MAX_WIDTH);
   const at900 = layout.clampPanelWidth(760, 900);
-  check('a desktop width saved at 760 is drawn at 45% on a 900px tablet', at900, 405);
+  // PANEL_MAX_SHARE of 900 px: 360 since the UI feedback plan's step 2a (40%),
+  // 405 before it (45%). Derived, so the next change to the share moves it too.
+  check(`a desktop width saved at 760 is drawn at ${layout.PANEL_MAX_SHARE * 100}% on a 900px tablet`, at900, Math.floor(900 * layout.PANEL_MAX_SHARE));
   expect('  leaving the Arabic its readable column', textLeft(at900, 900) >= layout.MIN_READING_WIDTH, `${textLeft(at900, 900)}px of text`);
   const atThreshold = layout.clampPanelWidth(760, layout.SIDE_BY_SIDE_MIN_WIDTH);
   check('at the threshold the panel is at its minimum', atThreshold, layout.PANEL_MIN_WIDTH);
@@ -9812,6 +9908,9 @@ console.log('\n=== Crawl: two stages, batched writes, resume, 142 and 143 ===');
       async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); log.push(`blocks:${rows.length}`); },
       async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
       async listBiographyEntries() { return []; },
+      // No ḥadīth collection: regenerateEntities reads the list for the
+      // inline pass (step 3c) and, with none, writes the book as before.
+      async listQulResources() { return []; },
       async clearEntities() {},
       async putEntities() {},
       async listEntities() { return []; },
@@ -10172,6 +10271,9 @@ console.log('\n=== Fast import from turath: refused for a book already here, fal
       async putBlocks(rows: Row[]) { for (const row of rows) blocks.set(row.id as string, row); },
       async listBlocks(bookId: string) { return [...blocks.values()].filter((b) => b.bookId === bookId); },
       async listBiographyEntries() { return []; },
+      // No ḥadīth collection: regenerateEntities reads the list for the
+      // inline pass (step 3c) and, with none, writes the book as before.
+      async listQulResources() { return []; },
       async clearEntities() {},
       async putEntities() {},
     };

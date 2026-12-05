@@ -26,11 +26,16 @@ import { Button, Spinner } from '../kit';
 // Moved verbatim from EntitySheet.tsx in restructure Phase 5 step 5e1
 // (docs/refactor/plans/phase5-big-ui-files.md).
 
+// The value stays beside its label whatever its script: `text-left`, not the
+// inherited `start`. Its box stretches to the end of the row (flex-1), and
+// since `ltr-isolate` aligns to `start` (docs/plans/ui-feedback.md, step 1) an
+// Arabic value, which `dir="auto"` makes right to left, would otherwise sit at
+// the far right, a screen's width from its English label.
 function Diagnostic({ label, children }: { label: string; children: string }) {
   return (
     <div className="flex flex-wrap gap-x-2">
       <dt className="font-medium">{label}</dt>
-      <dd dir="auto" className="min-w-0 flex-1 break-all">
+      <dd dir="auto" className="min-w-0 flex-1 break-all text-left">
         {children}
       </dd>
     </div>
@@ -123,6 +128,7 @@ export function HadithSheet({
           scope: collection
             ? { collection, numberHint: printed !== undefined ? Number(printed) : undefined }
             : undefined,
+          ...(entity.matchedBy ? { matchedBy: entity.matchedBy } : {}),
         },
         {
           sunnahApiKey: secrets.getSunnahKey(),
@@ -148,6 +154,7 @@ export function HadithSheet({
   }, [
     contextText,
     entity.bookId,
+    entity.matchedBy,
     entity.reference,
     http,
     online,
@@ -385,7 +392,9 @@ export function HadithSheet({
           {/* The key prompt is the author's business. A visitor is told the
               translation is absent — which is the honest and important part —
               without being sent to configure a service to fix it. */}
-          {!secrets.getSunnahKey() && !readOnly && (
+          {/* Nor for a ḥadīth found mid-text: its sheet never asks
+              sunnah.com (R6), so a key would change nothing here. */}
+          {!secrets.getSunnahKey() && !readOnly && !entity.matchedBy && (
             <>
               {' '}
               sunnah.com is the source that carries one, and it needs a key —{' '}

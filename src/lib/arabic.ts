@@ -414,6 +414,68 @@ export function parseArabicNumber(input: string): number | null {
   return out.length ? Number(out) : null;
 }
 
+/**
+ * The Extended Arabic-Indic digits (U+06F0–06F9), which a Persian or Urdu
+ * keyboard types where an Arabic one types ٠–٩. Most of them look the same as
+ * ٠–٩ (four, five and six are drawn differently), but every one is a different
+ * code point, so a number typed on one keyboard does not equal the same number
+ * typed on the other.
+ */
+const EXTENDED_ARABIC_INDIC = '۰۱۲۳۴۵۶۷۸۹';
+
+/**
+ * Every digit written in Western 0–9: Arabic-Indic (٠–٩) and Extended
+ * Arabic-Indic (۰–۹) digits are replaced one for one; everything else is left
+ * as it was. A tablet's keyboards type any of the three, mixed within one
+ * number when the user switches keyboard halfway, and a page number must mean
+ * the same thing whichever was used.
+ *
+ * Kept apart from `parseArabicNumber` on purpose (the UI feedback plan, Q9):
+ * that one feeds the Shamela parsers, and teaching it the Extended digits is a
+ * parsing change to judge on real pages, not a side effect of the page query.
+ */
+export function foldDigits(input: string): string {
+  let out = '';
+  for (const ch of input) {
+    let digit = ARABIC_INDIC.indexOf(ch);
+    if (digit < 0) digit = EXTENDED_ARABIC_INDIC.indexOf(ch);
+    out += digit >= 0 ? String(digit) : ch;
+  }
+  return out;
+}
+
+/**
+ * A page asked for by number in the reader's Search box, or null when the
+ * query is not one.
+ *
+ * Only the **whole** query counts, in one of these forms (the owner's answer
+ * to Q7 of docs/plans/ui-feedback.md): `N`; `ص N` or `صN`; `ج V ص N` in
+ * either order, with or without spaces; and `V/N`. Digits may come from any
+ * of the three sets, mixed (`foldDigits`). `page` is the printed page (ص),
+ * `volume` the part (ج) when one was typed.
+ *
+ * A number inside a phrase is not a page: "باب 12" or "12 حديث" is a search
+ * for words that a Shamela book really holds, and so is anything this does
+ * not recognise ("ج2" alone names a part, not a page; "1.5" is not a page
+ * number). Search still runs the text search for a page query too, because
+ * "١٢" is also a footnote marker and a cited page in the text; the page rows
+ * come first and the text results under them (Q6).
+ */
+export function readPageQuery(input: string): { volume: number | null; page: number } | null {
+  const query = foldDigits(input).trim();
+  let match = /^(\d+)$/.exec(query);
+  if (match) return { volume: null, page: Number(match[1]) };
+  match = /^ص\s*(\d+)$/.exec(query);
+  if (match) return { volume: null, page: Number(match[1]) };
+  match = /^ج\s*(\d+)\s*ص\s*(\d+)$/.exec(query);
+  if (match) return { volume: Number(match[1]), page: Number(match[2]) };
+  match = /^ص\s*(\d+)\s*ج\s*(\d+)$/.exec(query);
+  if (match) return { volume: Number(match[2]), page: Number(match[1]) };
+  match = /^(\d+)\s*\/\s*(\d+)$/.exec(query);
+  if (match) return { volume: Number(match[1]), page: Number(match[2]) };
+  return null;
+}
+
 /** 681 → "٦٨١". Used for the ج/ص margin so the reader stays in Arabic numerals. */
 export function toArabicNumerals(value: number): string {
   return String(value).replace(/[0-9]/g, (d) => ARABIC_INDIC[Number(d)]);

@@ -392,10 +392,20 @@ pre {
 
 /* Backstop for English containers. This does not replace <bdi> — inline runs
    still need per-run isolation — but it stops direction leaking across sibling
-   elements. */
+   elements.
+
+   The alignment is `start`, not `left`. text-align is inherited, and `left`
+   is an absolute value: it was inherited unchanged by every dir="rtl" block
+   below an English container, so the reader's own Arabic paragraphs (the
+   reader's root is one of these containers), card Arabic, Sources quotes and
+   the Settings sample were all set flush left, ragged on the right. A tester
+   reported it (docs/plans/ui-feedback.md, item 4). `start` resolves in each
+   element's own direction: left for this container's English, right for an
+   Arabic block inside it. Line breaks do not depend on alignment, so no line
+   moves. */
 .ltr-isolate {
   unicode-bidi: isolate;
-  text-align: left;
+  text-align: start;
 }
 
 /* An Arabic run embedded in English. It is already inside a <bdi>, which does

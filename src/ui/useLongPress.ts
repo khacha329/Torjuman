@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
 
-// A long press on an element, for a menu of actions on it (the Library's book
-// cards). Touch first: the owner's tablet has no right button and no hover.
+// A long press on an element, for a menu of actions on it. Touch first: the
+// owner's tablet has no right button and no hover.
+//
+// `useLongPress()` itself has no caller since the Library learned to drag:
+// the book cards, its only user, now take `useCardDrag` (ui/useCardDrag.ts),
+// whose own timer lifts a card after HOLD_MS and opens the menu only if the
+// card is let go without moving. The file is kept for HOLD_MS, SLOP_PX and
+// `swallowNextClick`, which `useCardDrag` imports, so the two gestures agree
+// on what a long press is — the owner's answer to Q23 in
+// docs/plans/ui-feedback.md: keep it and import it, and delete nothing
+// without the owner's OK. What follows describes the hook as it was written
+// for the cards, and is still true of it.
 //
 // Pointer events and a timer rather than `contextmenu` alone. Android Chrome
 // does fire `contextmenu` on a long press, but not over text it would rather
@@ -24,9 +34,9 @@ import type { MouseEvent, PointerEvent } from 'react';
 // the one click that follows the lift is swallowed at the window, in the
 // capture phase, and the listener goes after a short while if no click comes.
 
-const HOLD_MS = 500;
+export const HOLD_MS = 500;
 /** How far a finger may drift and still be pressing, in CSS pixels. */
-const SLOP_PX = 10;
+export const SLOP_PX = 10;
 /** How long after the lift a click still counts as the lift's own. */
 const CLICK_WINDOW_MS = 400;
 /** How long a long press may stay held before its lift is no longer watched. */
@@ -42,7 +52,7 @@ export interface LongPressHandlers {
 }
 
 /** Drops the next click anywhere in the page, if it comes soon. */
-function swallowNextClick(): void {
+export function swallowNextClick(): void {
   const swallow = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();

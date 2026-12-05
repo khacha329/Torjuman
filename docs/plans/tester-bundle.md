@@ -692,17 +692,57 @@ Two changes are needed:
   No inline entity starts inside a `hadith_matn` block. The same assertion
   goes into `npm run verify` (V) over the fixtures.
 
-To be filled in from the harness:
+Filled in from the harness on 2026-12-04 (step 3b). **The labels are
+Claude's, not the owner's**: four Claude agents labelled every mark of the five
+smaller books and a seeded sample of 120 of 9260's 801 marks (its count before the
+tuning below; 779 after), against each
+mark's text and the dataset entry it named, and listed the quotations on the
+sampled pages. They are in `local-data/inline-hadith-labels.json` (gitignored),
+with a reason for every ✗ and every unsure ✓, for the owner to check. The
+numbers are after step 3b's one tuning (`entryApparatus`, below).
 
 | Book | Detected | Precision | Sampled pages | Recall | Unidentified cues | Ungated detections | ms / 100 pages (PC) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 239 | | | all | | | | |
-| 11257 | | | 10 | | | | |
-| 11252 | | | all | | | | |
-| 12836 | | | 10 | | | | |
-| 21812 | | | 10 | | | | |
-| 9260 | | | 10 | | | | |
+| 239 | 4 (3 identified, 1 uncertain) | 1.00 (4/4) | all (46) | 0.10 (3/29) | 2 | 17 (13 overlap no gated mark) | 139 |
+| 11257 | 22 (16, 6) | 1.00 (22/22) | 10 | 0.00 (0/2) | 12 | 66 (45) | 208 |
+| 11252 | 1 (0, 1) | 1.00 (1/1) | all (30) | 0.09 (1/11) | 0 | 7 (6) | 80 |
+| 12836 | 29 (28, 1) | 1.00 (29/29) | 10 | 0.75 (6/8) | 1 | 50 (20) | 482 |
+| 21812 | 114 (62, 52) | 0.97 (111/114) | 10 | 0.06 (1/17) | 106 | 315 (209) | 321 |
+| 9260 | 779 (398, 381) | 0.98 (117/119 of a 120-mark sample) | 10 | 0.17 (1/6) | 251 | 2399 (1709) | 236 |
 | 9260 numbered matn unchanged | — | — | — | — | — | — | — |
+
+- **Precision** clears Q23's 0.95 on every book. Before the tuning, 21812
+  was 0.949 (112/118). The remaining ✗ are three wrong ḥadīth sharing a
+  phrase with the one quoted (21812 p203, 9260 p1988 and p2850), a
+  Companion's own statement after «عن رسول الله» (21812 p392), and a cue
+  read on a bare «أن» in a numbered benefit (21812 p346).
+- **Recall is low**: 12 of the 73 listed quotations are marked. Of the 61
+  missed, 29 the ungated run marks (the cue gate costs them), 29 nothing
+  marks (short pieces under scan mode's six-word floor, prayer formulas,
+  wording woven into the author's sentence), and 3 a cue saw and nothing
+  matched. The Forty itself (12836, every ḥadīth in a body block) is the
+  exception at 0.75. Raising recall is its own change, with a new labelling
+  round: the gate's cost is the 29.
+- **The tuning (step 3b).** Riyāḍ and the Forty keep an-Nawawī's takhrīj,
+  gradings and glosses inside each entry, and a sharḥ quotes them after
+  «قوله» or after the «عن النبي» of an isnād it discusses. Five of the ten
+  ✗ were that. A chain that starts in such a stretch (`entryApparatus`: from
+  «رواه», «أخرجه», «متفق عليه», «حديث حسن/صحيح» or «رويناه» to the next
+  «وعن …», «وفي رواية …» or «وفي لفظ …», in those two collections only) is
+  refused. It cost one ✓ the labeller had marked unsure (21812 p200, a span
+  that began on an-Nawawī's attribution). The four starting values below are
+  unchanged.
+- **The Riyāḍ guard.** No inline entity starts or ends in a matn block on
+  any book; check V asserts the same over 9260's 50 fixture pages.
+  The numbered matn entities are identical with the inline ḥadīth added by
+  construction: `withInlineHadith`, the function `regenerateEntities` uses,
+  only appends to `detectEntities`' own. V checks that too, to catch a later
+  merge that edits them, but it is not where the guard can fail.
+- **The harness, changed in step 3b:** every mark prints the dataset entry it
+  named (its first 60 words), so a label can judge the identification; a
+  listed quotation counts as found when a mark overlaps it anywhere, and is
+  looked for as copied before the folded search, which cannot cross a ﷺ or a
+  comma; every missed quotation is printed with why.
 
 Starting values, to be tuned only by this measurement (Q23):
 `CUE_WINDOW_WORDS` 80, `CUE_GAP_WORDS` 12, `CUE_SLACK_WORDS` 3,
