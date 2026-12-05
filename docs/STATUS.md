@@ -1,6 +1,6 @@
 # Status
 
-**Updated 2026-12-05** · Live: **[v0.6.36](#releases)** · Next tag (v0.6.37): ḥadīth found mid-text (tester bundle 3b–3d) and the tester guide · Open found issues: **53** (+4 parked; `npm run docs:map -- --issues`)
+**Updated 2026-12-05** · Live: **[v0.6.37](#releases)** · Next tag: nothing merged since · Open found issues: **53** (+4 parked; `npm run docs:map -- --issues`)
 
 Where every feature stands. A PR that adds, changes, finishes or parks a
 feature moves its row here (CLAUDE.md, Working pattern); a sync PR (three
@@ -26,8 +26,7 @@ Sections: [In progress](#in-progress) · [Merged, next release](#merged-next-rel
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
-| Ḥadīth quoted mid-text marked once a ḥadīth collection is imported (tester bundle 3b–3d): tuned, wired into detection and Re-detect, the sheet kept local | Ḥadīth | [#69](https://github.com/khacha329/Torjuman/pull/69) | Tablet check M: tap a mark in 9260 and 12836, online and offline, both orientations; Re-detect's time on 9260; the Settings line at 600 px. FOUND_ISSUES 207–209 open. The detection section's PNG lines owed to the container re-record |
-| The tester guide and the baseline checklist (tester bundle step 4) | Library | [#71](https://github.com/khacha329/Torjuman/pull/71) | The owner builds the baseline on the live app after v0.6.37 deploys, and checks one code in a new Chrome profile |
+| _Nothing merged since v0.6.37 ([#74](https://github.com/khacha329/Torjuman/pull/74) is open)._ | | | |
 
 ## Waiting on the owner
 
@@ -54,6 +53,8 @@ library sources", "Explain with turath") were settled by
 
 | Feature | Area | Release / branch | Next step |
 | --- | --- | --- | --- |
+| Ḥadīth quoted mid-text marked once a ḥadīth collection is imported (tester bundle 3b–3d): tuned, wired into detection and Re-detect, the sheet kept local | Ḥadīth | v0.6.37 ([#69](https://github.com/khacha329/Torjuman/pull/69)) | Tablet check M: tap a mark in 9260 and 12836, online and offline, both orientations; Re-detect's time on 9260; the Settings line at 600 px. FOUND_ISSUES 207–209 open. The detection section's PNG lines owed to the container re-record |
+| The tester guide and the baseline checklist (tester bundle step 4) | Library | v0.6.37 ([#71](https://github.com/khacha329/Torjuman/pull/71)) | The owner builds the baseline on the live app (v0.6.37 is tagged), and checks one code in a new Chrome profile |
 | Selection log (Experimental): the reader's touches, selection changes and each action's anchor (length and two 12-character ends, no key), copied from Settings → About → Selection log | Reading | v0.6.35 ([#56](https://github.com/khacha329/Torjuman/pull/56)) | The owner pastes a report from the tablet |
 | Selection P1: check S guards the rendered text; one paragraph's selected text is `Block.text` (187 fixed) | Reading | v0.6.35 ([#54](https://github.com/khacha329/Torjuman/pull/54)) | 188–191 open |
 | "Lecture" renamed "Reading" (a saved `lecture` still opens in Reading) | Reading | v0.6.34 ([#44](https://github.com/khacha329/Torjuman/pull/44)) | |
@@ -136,6 +137,7 @@ Each tag deploys to GitHub Pages. Newest first.
 
 | Tag | Date | What it shipped |
 | --- | --- | --- |
+| v0.6.37 | 2026-12-05 | Ḥadīth quoted mid-text, wired and kept local; the tester guide; UI feedback: Arabic set to the right again, a Text width choice, Go to page in Search, drag to reorder in the Library ([#69](https://github.com/khacha329/Torjuman/pull/69)–[#73](https://github.com/khacha329/Torjuman/pull/73), [#75](https://github.com/khacha329/Torjuman/pull/75)–[#77](https://github.com/khacha329/Torjuman/pull/77)) |
 | v0.6.36 | 2026-12-04 | The "Tester books" catalog group; the inline ḥadīth detector, not wired; selection P3 and P4 (check W, the selection controller and its states); dark mode, Light by default ([#57](https://github.com/khacha329/Torjuman/pull/57)–[#60](https://github.com/khacha329/Torjuman/pull/60), [#63](https://github.com/khacha329/Torjuman/pull/63)–[#67](https://github.com/khacha329/Torjuman/pull/67)) |
 | v0.6.35 | 2026-12-03 | The whole ḥadīth's Arabic (128); fix batch 4's answers; selection P1 and P2, the selection log; sunnah.com's dump as the local ḥadīth data ([#51](https://github.com/khacha329/Torjuman/pull/51)–[#56](https://github.com/khacha329/Torjuman/pull/56)) |
 | v0.6.34 | 2026-12-03 | Fix batches 3 and 4; faster import with turath's fast import, a rate limiter and the screen wake lock; Reading mode renamed, vowelling on cards; status and architecture docs ([#44](https://github.com/khacha329/Torjuman/pull/44), [#45](https://github.com/khacha329/Torjuman/pull/45), [#47](https://github.com/khacha329/Torjuman/pull/47)–[#50](https://github.com/khacha329/Torjuman/pull/50)) |
