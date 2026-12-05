@@ -20,6 +20,7 @@
     "measure:sunnah-carry": "vite build --ssr scripts/measure-sunnah-carry.ts --outDir .verify/sunnah-carry --logLevel warn && node .verify/sunnah-carry/measure-sunnah-carry.js",
     "measure:sunnah-dump": "vite build --ssr scripts/measure-sunnah-dump.ts --outDir .verify/sunnah-dump --logLevel warn && node .verify/sunnah-dump/measure-sunnah-dump.js",
     "measure:turath-import": "vite build --ssr scripts/measure-turath-import.ts --outDir .verify/turath-import --logLevel warn && node .verify/turath-import/measure-turath-import.js",
+    "measure:reference-works": "vite build --ssr scripts/measure-reference-works.ts --outDir .verify/reference-works --logLevel warn && node --max-old-space-size=12000 .verify/reference-works/measure-reference-works.js",
     "measure:hadith-corpus": "vite build --ssr scripts/measure-hadith-corpus.ts --outDir .verify/corpus --logLevel warn && node .verify/corpus/measure-hadith-corpus.js",
     "measure:inline-hadith": "vite build --ssr scripts/measure-inline-hadith.ts --outDir .verify/inline-hadith --logLevel warn && node .verify/inline-hadith/measure-inline-hadith.js",
     "verify:selection": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-selection.mjs",
