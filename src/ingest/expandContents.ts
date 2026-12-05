@@ -19,8 +19,10 @@ import { RateLimiter, realClock, retryAfterMs, SHAMELA_PACE, type PaceClock, typ
 // and then appended in the order the level listed them, each node taking
 // `order = toc.length`. So a book's nodes are numbered the same however the
 // answers arrive, and a book whose contents open one level deep is numbered
-// exactly as the one-level expansion numbered it (its stored ids,
-// `${bookId}:toc${order}`, are what a re-read keeps; the plan's Design 3).
+// exactly as the one-level expansion numbered it (its stored ids are
+// `${bookId}:toc${order}`, so such a book's ids do not move; a book stored
+// with another numbering is mapped by title path instead, the plan's
+// Design 5).
 // Depth-first was rejected: it would renumber everything after the first
 // nested branch of such a book.
 //
@@ -48,7 +50,7 @@ export interface ExpandOptions {
   requestTimeoutMs?: number;
 }
 
-/** A GET for the import: `getForImport` in the app, a recording in check V. */
+/** A GET for the import: `getForImport` in the app, `getForContents` in build-catalog, a fake server in check V. */
 export type ContentsGet = (url: string, options?: HttpRequestOptions) => Promise<HttpResponse>;
 
 /** Tries per branch: the first and two retries, as the crawl gives a page. */
@@ -77,28 +79,43 @@ export async function expandContents(
   let failed = 0;
   onProgress?.({ done, found });
 
+  // Stops every branch still waiting or on the wire: the caller's Cancel, or
+  // a branch that gave up on a network error. Without it the rest of a level
+  // (hundreds of branches in al-Iṣāba) kept asking Shamela after the read had
+  // already failed, unseen, and beside the next look-up's own limiter (the
+  // review of step 2).
+  const stop = new AbortController();
+  const live = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+
   /** One branch's HTML, or null when it could not be read. */
   const fetchBranch = async (branch: CollapsedBranch): Promise<string | null> => {
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      if (attempt > 1) await clock.sleep(1000 * 2 ** (attempt - 2), signal);
-      const ticket = await limiter.acquire(signal);
+      if (attempt > 1) await clock.sleep(1000 * 2 ** (attempt - 2), live);
+      if (live.aborted) throw aborted();
+      const ticket = await limiter.acquire(live);
       if (!ticket) throw aborted();
       const timeout = AbortSignal.timeout(timeoutMs);
       let response: HttpResponse;
       try {
         response = await get(tocChildrenUrl(shamelaId, branch.titleId), {
-          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+          signal: AbortSignal.any([live, timeout]),
         });
       } catch (error) {
-        if (signal?.aborted) {
+        if (live.aborted) {
           limiter.release(ticket, { kind: 'neutral' });
           throw aborted();
         }
         const timedOut = timeout.aborted;
         limiter.release(ticket, timedOut ? { kind: 'throttled', retryAfterMs: null } : { kind: 'neutral' });
-        // Offline or refused (a build without the proxy says so in the
-        // import's words): retrying cannot help, so the whole read fails.
-        if (!timedOut) throw error;
+        // No answer at all: retried like a timeout, as the crawler retries a
+        // page, so one Wi-Fi blip minutes into al-Iṣāba does not lose the
+        // read. Still failing on the last try means offline or refused (a
+        // build without the proxy says so in the import's words): the whole
+        // read fails with that error, and every other branch stops.
+        if (!timedOut && attempt === ATTEMPTS) {
+          stop.abort();
+          throw error;
+        }
         continue;
       }
       if (response.status === 429 || response.status >= 500) {
@@ -116,15 +133,22 @@ export async function expandContents(
   };
 
   while (level.length > 0) {
-    const answers = await Promise.all(
-      level.map(async (branch) => {
-        const html = await fetchBranch(branch);
-        done++;
-        onProgress?.({ done, found });
-        return html;
-      }),
-    );
-    if (signal?.aborted) throw aborted();
+    let answers: (string | null)[];
+    try {
+      answers = await Promise.all(
+        level.map(async (branch) => {
+          const html = await fetchBranch(branch);
+          done++;
+          onProgress?.({ done, found });
+          return html;
+        }),
+      );
+    } catch (error) {
+      // The first branch to throw decides the error; the rest are stopped.
+      stop.abort();
+      throw signal?.aborted ? aborted() : error;
+    }
+    if (live.aborted) throw aborted();
 
     const next: CollapsedBranch[] = [];
     level.forEach((branch, index) => {

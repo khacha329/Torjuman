@@ -10571,15 +10571,50 @@ console.log('\n=== Contents to any depth ===');
   }
 
   {
-    // Offline or refused: no answer at all. Retrying cannot help, so the read fails at once.
-    const get = async () => { throw new TypeError('Failed to fetch'); };
+    // No answer at all, once: a Wi-Fi blip. Retried like a timeout, as the
+    // crawler retries a page, and the read goes on.
+    const server = serve();
+    let blips = 0;
+    const get = async (url: string) => {
+      if (url.endsWith('/20') && blips++ === 0) throw new TypeError('Failed to fetch');
+      return server.get(url);
+    };
+    const expanded = await expandContents(get, 77, newForm!, { pace: fast, clock });
+    check('a network failure once: retried, every line read', [expanded.toc.length, expanded.failed, blips], [9, 0, 2]);
+  }
+
+  {
+    // Offline or refused: no answer on any try. The read fails with that
+    // error, and the rest of the level stops asking. A wide level, one
+    // request at a time; every other branch answers 503 twice, so its last
+    // try is still waiting for a slot when the failing branch gives up (the
+    // limiter serves waiters in order, so each retry queues behind them).
+    const wide = parseBookPage(
+      `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+        Array.from({ length: 12 }, (_, i) => `<li><button type="button" data-id="${30 + i}" class="exp_bu"></button><a href="https://shamela.ws/book/77/${i + 1}">باب ${i}</a></li>`).join('') +
+        `</ul></div></body></html>`,
+      77,
+    )!;
+    const asked: string[] = [];
+    const get = async (url: string) => {
+      const id = /(\d+)$/.exec(url)![1];
+      asked.push(id);
+      if (id === '31') throw new TypeError('Failed to fetch');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (asked.filter((x) => x === id).length < 3) return { status: 503, ok: false, body: '' };
+      return { status: 200, ok: true, body: branch([['س', 1]]) };
+    };
     let error: unknown = null;
     try {
-      await expandContents(get, 77, newForm!, { pace: fast, clock });
+      await expandContents(get, 77, wide, { pace: { ...fast, maxInFlight: 1 }, clock });
     } catch (caught) {
       error = caught;
     }
-    check('a network failure (not a timeout) rejects with its own error', (error as Error | null)?.message, 'Failed to fetch');
+    const askedAtFailure = asked.length;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    check('a network failure on every try rejects with its own error, after three tries', [(error as Error | null)?.message, asked.filter((x) => x === '31').length], ['Failed to fetch', 3]);
+    // Read to the end, the level would ask 11 × 3 + 3 = 36 times.
+    check('  and nothing more is asked after it: the rest of the level stopped', [asked.length, askedAtFailure < 36], [askedAtFailure, true]);
   }
 }
 

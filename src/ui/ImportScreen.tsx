@@ -580,8 +580,8 @@ function ContentsReading({ contents, onCancel }: { contents: ContentsProgress; o
       </p>
       <ProgressBar percent={percentOf(contents.done, contents.found)} />
       <p className="mt-1.5 text-xs text-muted">
-        Shamela lists this book’s contents a branch at a time, so each is fetched in turn, at the
-        same gentle pace as the import. More branches may appear as nested ones are opened.
+        Shamela lists this book’s contents a branch at a time, so they are fetched a few at a time,
+        at the same gentle pace as the import. More branches may appear as nested ones are opened.
       </p>
       <div className="mt-3">
         <Button onClick={onCancel}>Cancel</Button>

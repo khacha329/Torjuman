@@ -126,7 +126,10 @@ What the site actually gives you:
   (al-Iṣāba's people sit four to seven levels down), so every level is
   opened: breadth-first, a level at a time, at the crawl's pace (the
   `RateLimiter`, three in flight, four a second, slowing on a 429, a 5xx or
-  a timeout), each branch tried three times. Nodes are appended in the order
+  a timeout), each branch tried three times, a request with no answer at
+  all included (one that still has none fails the whole read and stops the
+  branches still waiting, so nothing keeps asking Shamela unseen). Nodes are
+  appended in the order
   each level lists them, so a book is numbered the same however the answers
   arrive, and a book whose contents open one level deep is numbered as the
   old one-level expansion numbered it (its stored ids are

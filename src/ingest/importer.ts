@@ -88,7 +88,10 @@ export async function fetchBookPreview(
   /** Reading a large book's collapsed contents takes minutes (al-Iṣāba ≈1,376 requests): its progress, and Cancel. */
   options: { onContentsProgress?: (progress: ContentsProgress) => void; signal?: AbortSignal } = {},
 ): Promise<BookPreview> {
-  const landing = await getForImport(http, bookUrl(shamelaId));
+  // Every request carries the signal, not only the contents': Cancel (and the
+  // catalog's Stop now) is on screen from the first request to the last, and
+  // a book whose contents are all inline makes no other.
+  const landing = await getForImport(http, bookUrl(shamelaId), { signal: options.signal });
   if (!landing.ok) {
     throw new Error(
       landing.status === 404
@@ -115,7 +118,9 @@ export async function fetchBookPreview(
   const toc = expanded.toc;
   toc.sort((a, b) => a.pageIndex - b.pageIndex || a.order - b.order);
 
-  const firstPage = await getForImport(http, pageUrl(shamelaId, 1));
+  const firstPage = await getForImport(http, pageUrl(shamelaId, 1), { signal: options.signal });
+  // Cancelled after the last answer arrived: still cancelled.
+  if (options.signal?.aborted) throw new DOMException('Looking up the book was cancelled.', 'AbortError');
   const page = firstPage.ok ? parsePage(firstPage.body, shamelaId) : null;
 
   return {
