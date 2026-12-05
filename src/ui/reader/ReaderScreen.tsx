@@ -678,7 +678,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   // hidden). Either way the text column keeps its width, so opening Search
   // moves nobody and a "Go to" jump is aimed at the layout it lands in: a
   // column added beside a hidden panel narrowed the text, and jumps made
-  // just after it closed missed by hundreds of blocks (FOUND_ISSUES 218).
+  // just after it closed missed by hundreds of blocks (FOUND_ISSUES 219).
   const searchBeside = sideBySide && !settings.panelCollapsed;
 
   const searchPanel = (
@@ -947,7 +947,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
             panel becomes a permanently collapsed one. The divider position is
             remembered, so reopening restores the width it had. It stays
             while Search's drawer covers it: taking its 20 px away would
-            change the text's width, which Search must not (FOUND_ISSUES 218). */}
+            change the text's width, which Search must not (FOUND_ISSUES 219). */}
         {sideBySide && settings.panelCollapsed && (
           <button
             onClick={() => void updateSettings({ panelCollapsed: false })}
@@ -989,7 +989,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
           a drawer over the text, as Contents is: a column beside the text
           took 384 of 600 px in portrait and left the Arabic 68 px wide
           (FOUND_ISSUES 210), and with the cards hidden it narrowed the text
-          (FOUND_ISSUES 218). Over the text it changes no width, so the
+          (FOUND_ISSUES 219). Over the text it changes no width, so the
           reader is where it was when Search closes; a result or a "Go to"
           row closes it, and a tap on the shaded text does too. */}
       {showSearch && !searchBeside && (

@@ -1090,7 +1090,7 @@ async function searchPlaceScenario(browser, base, profile) {
 
   // With the cards hidden there is no panel's place to take, so Search is a
   // drawer here too: a column there narrowed the text, and the long jumps
-  // made just after it closed missed by hundreds of blocks (FOUND_ISSUES 218,
+  // made just after it closed missed by hundreds of blocks (FOUND_ISSUES 219,
   // seen in step 3c). The same jumps as runChecks' and "the reading position
   // is restored once": ص 141 from far down the book, then ص 20 from there.
   if (profile.short !== 'landscape') return;

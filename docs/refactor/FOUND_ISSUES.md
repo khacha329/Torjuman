@@ -7362,7 +7362,7 @@ from the CSS, not seen (U has no rijāl work imported). A fix uses `me-2`, or a
 gap on the parent.
 
 
-## 216. A text search could answer after its query was cut below two characters (2026-12-05, by reading)
+## 217. A text search could answer after its query was cut below two characters (2026-12-05, by reading)
 
 `SearchPanel.run` (`src/ui/reader/SearchPanel.tsx`) returned early for a
 query shorter than two characters without moving `requestId`, so a search
@@ -7375,7 +7375,7 @@ review of the UI feedback plan's steps 3a–3b.
 **Fixed in the UI feedback plan's step 3b** (branch `claude/search-page-jump`):
 the early return moves `requestId` and clears `searching`.
 
-## 217. A "Go to" row can name a page with no blocks, and then does nothing (2026-12-05, by reading)
+## 218. A "Go to" row can name a page with no blocks, and then does nothing (2026-12-05, by reading)
 
 A "Go to ج… ص…" row in Search (`pagesNamed`, `src/ui/reader/SearchPanel.tsx`)
 takes the first `PageMeta` with that printed page, as the header's old ج/ص
@@ -7385,7 +7385,7 @@ nothing, after Search has already closed. A fix would take the first block
 at or after that page index. Found by the review of the UI feedback plan's
 steps 3a–3b; not seen (no synthetic book has an empty page).
 
-## 218. A width change leaves blocks measured at the old width until they mount again (2026-12-05, measured; cause inferred)
+## 219. A width change leaves blocks measured at the old width until they mount again (2026-12-05, measured; cause inferred)
 
 When the text column changes width (the search column opening, the panel
 shown or hidden, rotation), `BlockList` re-estimates every block from the new

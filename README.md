@@ -1977,7 +1977,7 @@ cards hidden, Search is a drawer over the text, like Contents; a result, a
 "Go to" row or a tap on the shaded text closes it. So Search never changes
 the text's width: a column added beside hidden cards narrowed the text, and a
 long "Go to" jump made just after it closed was aimed from heights measured
-at the narrow width and missed by hundreds of blocks (FOUND_ISSUES 218).
+at the narrow width and missed by hundreds of blocks (FOUND_ISSUES 219).
 
 Check R types the number in each digit set, presses the row and presses
 Enter (and counts the jump's writes: one for a page near the top, so the jump
