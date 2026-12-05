@@ -2,6 +2,7 @@ import type { HttpClient } from '../platform/http/HttpClient';
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Crawler } from '../ingest/crawler';
 import { createBookFromPreview, fetchBookPreview } from '../ingest/importer';
+import type { ContentsProgress } from '../ingest/expandContents';
 import type { CatalogEntry } from '../types';
 import { importOrder } from './catalogService';
 import { beginActivity } from '../services/activity';
@@ -59,6 +60,11 @@ export interface EntryState {
   status: EntryStatus;
   /** Pages fetched so far, for this row's own progress bar. */
   pagesDone: number;
+  /**
+   * While the book's collapsed contents are read, before its pages: how far.
+   * al-Iṣāba's take about 1,376 requests (ingest/expandContents.ts).
+   */
+  contents: ContentsProgress | null;
   error: string | null;
   bookId: string | null;
 }
@@ -130,8 +136,13 @@ export class CatalogImportBatch {
     // Only the batch's own book: while it waits for another book's crawl
     // (FOUND_ISSUES 142), that crawl is not the batch's to stop.
     if (this.crawling !== null && this.crawler.current?.bookId === this.crawling) this.crawler.pause();
+    // A book still reading its contents has created nothing yet: stop asking.
+    this.previewCancel?.abort();
     this.wakeWaiting();
   }
+
+  /** Cancels the contents being read for the batch's book, before its pages. */
+  private previewCancel: AbortController | null = null;
 
   /**
    * Let the book in progress finish, then stop before the next one.
@@ -171,6 +182,7 @@ export class CatalogImportBatch {
         entry,
         status: 'queued' as const,
         pagesDone: 0,
+        contents: null,
         error: null,
         bookId: null,
       })),
@@ -230,8 +242,17 @@ export class CatalogImportBatch {
     this.patchRow(entry.shamelaId, { status: 'importing', error: null });
 
     let unsubscribe: (() => void) | undefined;
+    const cancel = new AbortController();
+    this.previewCancel = cancel;
     try {
-      const preview = await fetchBookPreview(this.http, entry.shamelaId);
+      const preview = await fetchBookPreview(this.http, entry.shamelaId, {
+        signal: cancel.signal,
+        onContentsProgress: (contents) => {
+          if (contents.found > 0) this.patchRow(entry.shamelaId, { contents });
+        },
+      });
+      this.previewCancel = null;
+      this.patchRow(entry.shamelaId, { contents: null });
       if (preview.totalPages === 0) {
         throw new Error('Shamela returned no page count for this book.');
       }
@@ -285,11 +306,16 @@ export class CatalogImportBatch {
             : null,
       });
     } catch (error) {
-      this.patchRow(entry.shamelaId, {
-        status: 'failed',
-        error: error instanceof Error ? error.message : String(error),
-      });
+      // Stopped while its contents were read: nothing was created, so it is
+      // skipped like the books after it, not failed.
+      this.patchRow(
+        entry.shamelaId,
+        cancel.signal.aborted
+          ? { status: 'skipped', contents: null, error: null }
+          : { status: 'failed', contents: null, error: error instanceof Error ? error.message : String(error) },
+      );
     } finally {
+      this.previewCancel = null;
       this.crawling = null;
       unsubscribe?.();
     }

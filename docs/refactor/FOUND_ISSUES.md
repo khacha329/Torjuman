@@ -7124,6 +7124,17 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
+**Fixed on `claude/contents-depth`** (the reference-works plan's step 2,
+with 221): `isExpander` in `shamela/parseBook.ts` takes the expander as
+either element, on the landing page and inside a branch, and
+`scripts/build-catalog.ts` counts the contents after opening every branch
+the way the import does (`ingest/expandContents.ts`), printing the count.
+Check V: the recorded 2026-12 landing pages of 1110 (38 collapsed branches)
+and 9767 (8), and made-up markup in both forms read alike. Measured live on
+the PC through the dev proxy (`CATALOG_ONLY=8609,10906,1110,9767 npm run
+catalog`, 2026-12-06): 8,148, 249, 6,162 and 13,854 lines, each exactly
+the recorded fingerprint, so a full catalog run can pass again.
+
 ## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
 
 CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
@@ -7533,6 +7544,28 @@ requests for Siyar, 1,376 for al-Iṣāba and 379 for Usd. When the landing
 page stopped listing the whole tree is not settled (the plan's R4b). Plan:
 step 2.
 
+**Fixed on `claude/contents-depth`** (the plan's step 2): `parseTocBranch`
+returns the expanders inside a branch too, and `expandContents`
+(`ingest/expandContents.ts`) opens every level, breadth-first, a level at a
+time, at the crawl's pace (`RateLimiter`), three tries a branch (a network
+error too; one that persists fails the read and stops every branch still
+waiting); nodes are appended in each level's order, so a one-level book
+keeps its old numbering. Looking up a stored book again now rewrites all its
+contents ids, not only the top level's: 230.
+The import's preview shows "Reading contents: n of m branches" with Cancel,
+the catalog batch's row the same count, and the preview's "Index entries"
+names any branch that still could not be read. Check V: an al-Iṣāba branch
+whose own lines are collapsed (11 queued), and a made-up three-level tree
+against a fake server for the order, one-level numbering, 429 with
+Retry-After, 503, 404, a branch failing every try, Cancel, a network
+failure once (retried) and on every try (the rest of the level stops: 26
+requests where reading on would make 36). Measured live on the PC (2026-12-06, the catalog script, which
+uses the same code): Usd 8,148 lines from 379 branch requests in about
+90 s, Siyar 6,162 from 109 in about 25 s, al-Iṣāba 13,854 from 1,376 in
+about 6 minutes — each the catalog's fingerprint exactly. Books already
+crawled keep their thin contents until the plan's step 3 ("Re-read
+contents").
+
 ## 222. al-Iṣāba's lettered entries («N ز-», «N م-» …) read as unnumbered, and 2,013 are dropped (2026-12-05, measured)
 
 `entryNumberOf` (`biography/buildIndex.ts:165-171`) takes a heading's
@@ -7628,3 +7661,46 @@ top, so a second entry may open where the first was left. This is the one
 cause found by reading for "a lookup opens in the middle of a biography" in
 Usd, where the entry reader anchored 200 of 200. Not seen; the plan's Q1
 asks the owner in which book it happened.
+
+## 230. Looking up a stored book again writes a new numbering over its contents ids (2026-12-06, by reading; found by the review of the reference-works plan's step 2)
+
+`createBookFromPreview` (`ingest/importer.ts`) gives every contents line of
+the preview the id `${bookId}:toc${order}` and writes them with
+`putTocNodes`, which adds or overwrites rows and deletes none
+(`platform/storage/idbLibrary.ts:259-266`). A book already stored keeps its
+blocks' `tocNodeId`s. When the stored contents were numbered another way,
+the new rows land on ids that name other headings: a book crawled while
+Shamela listed its whole tree inline was numbered depth-first by
+`parseToc`'s walk (the owner's Usd export, crawled 2026-09-09, is one;
+the plan's Design 5), and the preview now numbers the collapsed levels
+breadth-first. The path is Add book on a book already in the library, then
+Crawl from Shamela (or Resume), or a catalog batch that reaches it. A
+Shamela book only: a turath book is returned untouched
+(`createBookFromPreview`'s first guard). Before step 2 the same path
+overwrote only the landing page's 38 top-level ids (Usd), since no branch
+was found (193); step 2 makes it every id. Effect, by reading: the contents
+panel and the name index of such a book show the new contents, while its
+blocks still carry the old ids, so a heading's "current section", the
+card panel's Section scope and contents jumps by block can name the wrong
+heading, until step 3's mapped re-read (Design 5) rewrites them. Not seen on
+a device. A fix leaves an existing book's contents as they are in
+`createBookFromPreview` (step 3's "Re-read contents" is the road to new
+ones), or maps them by title path as Design 5 does; the owner's choice,
+asked in step 2's PR.
+
+## 231. Nothing keeps the screen on while a preview reads a large book's contents (2026-12-06, by reading; found by the review of the reference-works plan's step 2)
+
+Add book's preview now reads every collapsed contents branch before it
+shows anything: about 6 minutes for al-Iṣāba (1,376 requests, measured on
+the PC). The screen wake lock is held only by the crawl
+(`platform/device/wakeLock.ts`, through the crawler), and `beginActivity`,
+which holds back the update prompt, by the catalog batch
+(`catalog/importBatch.ts`) and by the reader's batch translation, card
+vowels and Reading mode's quick translations; not by Add book or the
+crawl. On the tablet the screen may sleep during the read; whether Android
+then throttles or freezes the tab, and so stalls or fails the read, was not
+seen. The catalog batch holds `beginActivity` for its whole run but no wake
+lock before its crawl starts either. The owner's check M (an al-Iṣāba
+preview on the tablet, timed) is where it would show. A fix takes the wake
+lock for the contents read as the crawl does, and `beginActivity` as the
+catalog batch does.
