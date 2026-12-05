@@ -6125,7 +6125,9 @@ console.log('\n=== The card panel sits beside the text whenever both fit ===');
   check('a desktop keeps a wide saved panel', layout.clampPanelWidth(700, 1920), 700);
   check('  but not past the maximum', layout.clampPanelWidth(900, 2560), layout.PANEL_MAX_WIDTH);
   const at900 = layout.clampPanelWidth(760, 900);
-  check('a desktop width saved at 760 is drawn at 45% on a 900px tablet', at900, 405);
+  // PANEL_MAX_SHARE of 900 px: 360 since the UI feedback plan's step 2a (40%),
+  // 405 before it (45%). Derived, so the next change to the share moves it too.
+  check(`a desktop width saved at 760 is drawn at ${layout.PANEL_MAX_SHARE * 100}% on a 900px tablet`, at900, Math.floor(900 * layout.PANEL_MAX_SHARE));
   expect('  leaving the Arabic its readable column', textLeft(at900, 900) >= layout.MIN_READING_WIDTH, `${textLeft(at900, 900)}px of text`);
   const atThreshold = layout.clampPanelWidth(760, layout.SIDE_BY_SIDE_MIN_WIDTH);
   check('at the threshold the panel is at its minimum', atThreshold, layout.PANEL_MIN_WIDTH);

@@ -50,6 +50,7 @@ import { useTranslator } from './useTranslator';
 import {
   clampPanelWidth,
   DIVIDER_WIDTH,
+  readingBoxMaxWidth,
   useLayoutMode,
   useViewportWidth,
   RAIL_WIDTH,
@@ -768,6 +769,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
               fontFamily={settings.fontFamily}
               fontSize={settings.fontSize}
               lineHeight={settings.lineHeight}
+              maxWidth={readingBoxMaxWidth(settings.readingWidth)}
               translatedBlockIds={translatedBlockIds}
               markers={markers}
               entitiesByBlock={entitiesByBlock}

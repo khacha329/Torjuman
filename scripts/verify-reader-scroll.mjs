@@ -43,20 +43,36 @@
 //     the reader renders (FOUND_ISSUES 48); a second pointer during a divider
 //     drag (FOUND_ISSUES 50); leaving the reader mid-drag (FOUND_ISSUES
 //     51); the divider dragged with a finger (its width reported, its end
-//     judged)
+//     judged); each Text width landing a ص jump, and a width changed in
+//     Settings and back keeping the top block (docs/plans/ui-feedback.md,
+//     step 2b; the cards hidden, so the widths differ)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
 //     under the open cards sheet (FOUND_ISSUES 52); the centred jump
 //     (FOUND_ISSUES 40);
-//     double-tap
+//     double-tap; the two Text width scenarios (the screen narrower than
+//     every cap, so they check the jump and the position, not a new width)
 //
 // Like verify-selection.mjs it needs Chromium through Playwright, and is kept
 // out of `npm run verify` because jsdom has no layout. SCREENSHOT_DIR, if set,
 // receives a mid-selection screenshot of each layout.
 
+import { readFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright';
 import { preview } from 'vite';
+
+/**
+ * The panel's share of the screen at most, read from the source the way
+ * verify-markup reads the theme key: the panel-drag scenario checks the clamp
+ * at exactly this share, and a copy here would go stale when it moves (it did:
+ * 0.45 to 0.40 in the UI feedback plan's step 2a).
+ */
+const PANEL_MAX_SHARE = Number(
+  /export const PANEL_MAX_SHARE = ([0-9.]+);/.exec(
+    readFileSync(new URL('../src/ui/useLayoutMode.ts', import.meta.url), 'utf8'),
+  )[1],
+);
 
 const BOOK = 'shamela-515151';
 const BLOCKS = 1500;
@@ -748,6 +764,110 @@ async function jumpToPrinted(page, printed) {
 }
 
 /**
+ * The Text width setting (docs/plans/ui-feedback.md, step 2b). Its widths
+ * change every block's line count and so its height (trap 7): the estimates
+ * read the measured column, and these check that a jump still lands and the
+ * blocks still sit edge to edge at each width, and that changing the width in
+ * Settings and coming back keeps the reader where it was.
+ */
+async function textWidthScenarios(browser, base, profile) {
+  await scenario(browser, base, profile, 'each text width: a ص jump lands below the header', async (page) => {
+    const results = [];
+    for (const choice of ['narrow', 'full']) {
+      const row = await storedSettings(page);
+      await putRows(page, `choosing Text width: ${choice}`, { settings: [{ ...(row ?? {}), key: 'app', readingWidth: choice }] });
+      await page.reload();
+      await page.locator(`[data-block-id="${blockId(0)}"]`).waitFor();
+      await settle(page);
+      // With the panel beside the text a tablet's column is narrower than
+      // any cap, so every choice draws the same width; hidden, they differ.
+      const hide = page.getByRole('button', { name: 'Hide cards', exact: true });
+      if (await hide.count()) {
+        await hide.tap();
+        await settle(page, 400);
+      }
+      await jumpToPrinted(page, 120);
+      const jumped = await placement(page, firstBlockOfPage(120));
+      const column = await page.evaluate(() =>
+        Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
+      results.push({ choice, column, jumped, contiguity: await contiguity(page) });
+    }
+    for (const { choice, column, jumped, contiguity: edges } of results) {
+      check(
+        `  ${choice}: ص 120's first block just below the header, the blocks edge to edge`,
+        jumped !== null && jumped.top >= jumped.headerBottom - 2 && jumped.top <= jumped.headerBottom + 80 && edges.worst <= 1.5,
+        `column ${column}px, ${JSON.stringify(jumped)}, ${JSON.stringify(edges)}`,
+      );
+    }
+    // Where the panel can hide (landscape), Narrow and Full must really draw
+    // two widths, or the jumps above were never checked at two widths.
+    check(
+      '  the two choices drew their own widths (in portrait the screen is narrower than both)',
+      profile.short === 'portrait' || results[0].column !== results[1].column,
+      results.map(({ choice, column }) => `${choice} ${column}px`).join(', '),
+    );
+    console.log(`  report: ${JSON.stringify({ textWidths: results.map(({ choice, column }) => ({ choice, column })) })}`);
+  });
+
+  await scenario(browser, base, profile, 'the text width changed in Settings and back', async (page) => {
+    // Hidden, so that in landscape the widths differ (see the scenario above).
+    const hide = page.getByRole('button', { name: 'Hide cards', exact: true });
+    if (await hide.count()) {
+      await hide.tap();
+      await settle(page, 400);
+    }
+    await jumpToPrinted(page, pageOf(700));
+    await page.waitForTimeout(1300); // saved 900ms after scrolling stops
+    const before = await topBlock(page);
+    const choose = async (choice) => {
+      await page.goto(`${base}#/settings/reading`);
+      await page.getByLabel('Text width').selectOption(choice);
+      await page.waitForFunction(
+        async (want) => {
+          const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('shamela-reader');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          const row = await new Promise((resolve) => {
+            const request = db.transaction('settings').objectStore('settings').get('app');
+            request.onsuccess = () => resolve(request.result ?? null);
+            request.onerror = () => resolve(null);
+          });
+          db.close();
+          return row?.readingWidth === want;
+        },
+        choice,
+        { timeout: 10_000 },
+      );
+      await page.goto(`${base}#/read/${encodeURIComponent(BOOK)}`);
+      await page.locator('header').waitFor();
+      await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 10_000 }).catch(() => {});
+      await settle(page, 900);
+      return topBlock(page);
+    };
+    const column = () =>
+      page.evaluate(() => Math.round(document.querySelector('[data-index]')?.getBoundingClientRect().width ?? 0));
+    // Narrow first, then Full: from the default (Medium, which with the cards
+    // hidden at 960 is as wide as Full) each is then a real change of width.
+    const narrow = await choose('narrow');
+    const narrowColumn = await column();
+    const full = await choose('full');
+    const fullColumn = await column();
+    check(
+      'the text width changed in Settings: back in the book, the same block is at the top (±1)',
+      before !== null && Math.abs(full - before) <= 1 && Math.abs(narrow - before) <= 1,
+      `top ${before} → ${narrow} at Narrow (${narrowColumn}px) → ${full} at Full (${fullColumn}px)`,
+    );
+    check(
+      '  and the column really changed width (in portrait the screen is narrower than both)',
+      profile.short === 'portrait' || narrowColumn !== fullColumn,
+      `Narrow ${narrowColumn}px, Full ${fullColumn}px`,
+    );
+  });
+}
+
+/**
  * One scenario in a fresh context: the app booted, the book and the controls
  * rows seeded, the book opened at its top. A scenario that throws is one
  * failure, named, and the run goes on to the next.
@@ -1335,6 +1455,8 @@ async function landscapeControls(browser, base, profile) {
     );
   });
 
+  await textWidthScenarios(browser, base, profile);
+
   await scenario(browser, base, profile, 'the reading position is restored once', async (page) => {
     await jumpToPrinted(page, pageOf(700));
     await page.waitForTimeout(1300); // saved 900ms after scrolling stops
@@ -1919,20 +2041,23 @@ async function landscapeControls(browser, base, profile) {
     };
     const width = await page.evaluate(() => window.innerWidth);
     const start = (await panelState(page)).aside;
-    // 120 px to the right: narrower by the drag. (To the left first, as the
-    // plan put it, cannot widen it here: 960 px is already at the clamp's
-    // ceiling, 45% of the screen, 432 px.)
-    const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 120));
+    // 60 px to the right: narrower by the drag. (It was 120 px; from the 384 px
+    // ceiling of the UI feedback plan's step 2a, 120 px would cross
+    // PANEL_MIN_WIDTH, and the clamp, not the pointer, would decide the width.
+    // To the left first, as the plan put it, cannot widen it here: 960 px is
+    // already at the clamp's ceiling, PANEL_MAX_SHARE of the screen: 40%,
+    // 384 px, since the UI feedback plan's step 2a; 45% and 432 px before it.)
+    const narrower = await drag(Math.round((await divider.boundingBox()).x + 3 + 60));
     check(
-      'dragging the divider 120 px right narrows the panel to the pointer, and stores that width',
-      narrower.aside === width - narrower.to && Math.abs(start - narrower.aside - 120) <= 6 && narrower.stored === narrower.aside,
+      'dragging the divider 60 px right narrows the panel to the pointer, and stores that width',
+      narrower.aside === width - narrower.to && Math.abs(start - narrower.aside - 60) <= 6 && narrower.stored === narrower.aside,
       `panel ${start} → ${narrower.aside} (pointer at ${narrower.to}), stored ${narrower.stored}`,
     );
     // Far to the left: held at the clamp's ceiling, in the panel and in the setting.
     const wider = await drag(200);
     check(
-      '  dragged far left it stops at the clamp (45% of the screen), and stores the clamped width',
-      wider.aside === Math.floor(width * 0.45) && wider.stored === wider.aside,
+      `  dragged far left it stops at the clamp (${PANEL_MAX_SHARE * 100}% of the screen), and stores the clamped width`,
+      wider.aside === Math.floor(width * PANEL_MAX_SHARE) && wider.stored === wider.aside,
       `panel ${wider.aside}, stored ${wider.stored}`,
     );
     check(
@@ -2130,6 +2255,8 @@ async function landscapeControls(browser, base, profile) {
 }
 
 async function portraitControls(browser, base, profile) {
+  await textWidthScenarios(browser, base, profile);
+
   await scenario(browser, base, profile, 'the cards sheet opens and closes', async (page) => {
     await page.evaluate(() => window.scrollTo(0, 5000));
     await settle(page);

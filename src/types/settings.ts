@@ -145,7 +145,22 @@ export interface AppSettings {
    * An optional value in an existing row, not a schema change (trap 6).
    */
   theme?: ThemeChoice;
+  /**
+   * How wide the book text may run (Settings → Reading → Text width;
+   * docs/plans/ui-feedback.md, item 1). A cap on the text, not the screen:
+   * with the card panel beside the text on a tablet the panel already leaves
+   * less than any cap, so it matters with the panel hidden and on a wide
+   * screen. Unset until chosen and drawn as DEFAULT_READING_WIDTH
+   * (ui/useLayoutMode.ts), like `theme`, so a later default reaches every
+   * device that never chose. Travels in the work backup like the rest; a
+   * shared chapter uses the visitor's own. An optional value in an existing
+   * row, not a schema change (trap 6).
+   */
+  readingWidth?: ReadingWidth;
 }
 
 /** Settings → Display → Theme. */
 export type ThemeChoice = 'system' | 'light' | 'dark';
+
+/** Settings → Reading → Text width. */
+export type ReadingWidth = 'narrow' | 'medium' | 'full';
