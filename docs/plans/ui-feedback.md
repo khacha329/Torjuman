@@ -1,6 +1,8 @@
 # UI feedback: text margins, page jump in search, drag to reorder, Arabic alignment
 
-Status: approved 2026-12-05 (Q1 answered A; Q2–Q23 as recommended)
+Status: approved 2026-12-05 (Q1 answered A; Q2–Q23 as recommended); built:
+step 1 in #73, step 2 in #75, step 3 in #76, step 4 in #72; step 5 (U's PNG
+lines in the container) still to do
 Base commit: e5f5d57 (main after PR #67)   Branch: claude/ui-feedback (this plan);
 one branch per step below
 
@@ -13,6 +15,16 @@ automated alignment survey come from one script, now
 `scripts/capture-ui-feedback.mjs` (see "The capture script"), so the same
 script takes the "after" shots.
 What only the tablet can show is said where it comes up.
+
+**After.** `docs/plans/ui-feedback/after/` holds the same 38 shots taken by
+the same script on main at 68f8ca9, once steps 1–4 had merged, under the same
+names as `before/`, so each pair compares directly: `align-*` (step 1, the
+Arabic flush right), `margins*` (step 2, the gutters and the panel at most
+40%; Medium is the default Text width), `jump-*` (step 3: no ج/ص boxes in the
+header, "Go to ج… ص…" rows in Search, which takes the panel's place at
+960×600 and is a drawer at 600×960), `library*` (step 4: no arrows, the drag
+hint, Move earlier / Move later in the menu). Synthetic books only. What
+only the tablet can show is listed in each step's PR.
 
 ## Goal
 
