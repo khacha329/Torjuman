@@ -1593,8 +1593,9 @@ and Android's handles only autoscroll the **document** — dragged to the edge o
 a nested scroller nothing moves, and they clip wrongly against its edges. So
 the reader is a window virtualizer (`useWindowVirtualizer`): the page itself
 scrolls, the header is `position: sticky`, and in side-by-side layout the card
-panel (and the search column) is a sticky column scrolling on its own; in
-portrait the cards sheet is held to the bottom of the screen.
+panel (or Search, in its place) is a sticky column scrolling on its own; in
+portrait the cards sheet is held to the bottom of the screen, and Search is a
+drawer over the text, as it is beside the text with the cards hidden.
 
 The margin is wide — 200 blocks either side of the screen stay mounted — so a
 finger-dragged selection of about 200 paragraphs never spans an unmounted
@@ -1940,6 +1941,67 @@ block order, restored when the reader comes back from Settings. Check R jumps
 at Narrow and Full and changes the width in Settings and back; in landscape
 it hides the cards first, so the two widths really differ, and in portrait,
 narrower than every cap, it checks the jump and the position only.
+
+### Search finds pages too
+
+The header used to hold a jump to a printed page: a ج box, a ص box and a Go
+button. Testers found it redundant beside Search, and it took about a third of
+the header's first line, which in portrait pushed the header onto a second
+line (`docs/plans/ui-feedback.md`, item 2). It is gone. A page number typed
+into **Search** now offers the page, and the ج/ص chip in the header, which
+shows where the reader is, is a button that opens Search with the box
+focused, so the jump is still one tap from where it was.
+
+- **The forms** (`readPageQuery` in `lib/arabic.ts`): the whole query must be
+  `١٢`, `ص١٢` (or `ص ١٢`), `ج٢ ص١٢` in either order with or without spaces,
+  or `٢/١٢`. Digits may be Western, Arabic-Indic (٠–٩) or the Extended set a
+  Persian or Urdu keyboard types (۰–۹), mixed (`foldDigits`). A number inside
+  a phrase ("باب ١٢") is a text search only: it is what a reader types to find
+  a chapter heading, not a page. `parseArabicNumber`, which the Shamela parsers
+  use, was not changed.
+- **Volumes.** "Page ١٢" is the printed page (ص), as the old box meant it.
+  Printed pages start again in every part, so there is one "Go to ج… ص١٢" row
+  per part that has page ١٢, the part the reader is in first; typing the part
+  (`ج٢ ص١٢`, `٢/١٢`) leaves one. A page with no printed number cannot be named;
+  a number the book does not have gets one disabled row, "No page ١٢ in this
+  book" ("in this chapter" in a shared chapter, which holds only its own
+  pages), where the old box did nothing at all.
+- **Rows first, then the text.** The text search still runs for a number: a
+  Shamela book prints numbers (footnote markers, cited pages), and searching
+  for them is real. The page rows come first, because a number on its own is
+  far more often a page, and **Enter** takes the first row.
+- **Close, then jump.** A row closes Search and the jump is made two animation
+  frames later (`jumpToPageFromSearch` in `ReaderScreen`). While Search still
+  opened as a column beside the text (beside the panel, or beside hidden
+  cards), closing it gave the text its width back, which changes every paragraph's height (trap 7), and a jump aimed
+  before that was computed from the narrow column. Since Search takes the
+  panel's place or a drawer (below), closing it changes no width, so the wait
+  is a guard: what closing draws (the panel back in Search's place, the
+  drawer gone) is laid out before the jump is aimed, and the jump is the one
+  Contents makes. It stays because a later change to where Search opens could
+  bring a width change back, and R's count of the jump's writes would then
+  show a jump aimed too early.
+
+**Where Search opens.** Beside the text, Search takes the card panel's place
+while it is open: the panel, its divider and its edge tab are not drawn, and
+Search is exactly as wide as the panel and divider were, so the text column
+keeps its width and opening Search moves nothing (trap 7). It used to open as
+a fixed 384 px column beside the panel, which left the text 0 px wide at
+960×600 (FOUND_ISSUES 210). The header's button reads Show cards while Search
+has the place, and gives it back. In portrait, and beside the text with the
+cards hidden, Search is a drawer over the text, like Contents; a result, a
+"Go to" row or a tap on the shaded text closes it. So Search never changes
+the text's width: a column added beside hidden cards narrowed the text, and a
+long "Go to" jump made just after it closed was aimed from heights measured
+at the narrow width and missed by hundreds of blocks (FOUND_ISSUES 219).
+
+Check R types the number in each digit set, presses the row and presses
+Enter (and counts the jump's writes: one for a page near the top, so the jump
+was aimed after Search closed), asks for a page the book does not have,
+searches a two-part book, and checks Search's place at both tablet sizes and
+with the cards hidden, where it makes the two long jumps that once missed;
+every scenario that jumped with the old box now jumps through Search with the
+same criteria.
 
 ## The card panel
 

@@ -7332,6 +7332,15 @@ px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
 that plan (Q11): its step 3d gives Search the card panel's place side by side
 and a drawer in portrait.
 
+**Fixed in the UI feedback plan's step 3d** (branch `claude/search-page-jump`):
+beside the text, Search is drawn in the card panel's place, as wide as the
+panel and divider, which with the panel and edge tab are not drawn while it
+is open; in portrait, and with the cards hidden, it is a drawer over the
+text. Check R measures the text
+column at 960×600 with the panel shown: 518 px with Search open as without it
+(at least `MIN_READING_WIDTH`), the top block unchanged; at 600×960, 548 px
+under the drawer.
+
 ## 211. A whole-tablet file says "Your API keys" when the box was ticked, not when a key was written (2026-12-05, by reading)
 
 **Move to another tablet** ticks **Include my API keys** by default
@@ -7429,4 +7438,52 @@ the right and each value, aligned by `start`, sits just to its label's left.
 That is a design change for the owner to judge on the tablet, not part of
 the alignment fix.
 
-(Numbered 216 at the merge with main: 213–215 were taken by the Library drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)
+(Numbered 216 at the merge with main: 213–215 were taken by the Library
+drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)
+
+## 217. A text search could answer after its query was cut below two characters (2026-12-05, by reading)
+
+`SearchPanel.run` (`src/ui/reader/SearchPanel.tsx`) returned early for a
+query shorter than two characters without moving `requestId`, so a search
+already running for a longer query wrote its results under the box after the
+query had been cut ("١٢" to "١") or cleared, and "Searching…" could stay. Old,
+but easier to reach once a single digit became a query of its own (a page).
+Numbered 217: 213–215 are the Library drag's (#72) and 216 the narrator
+card's (step 1, #73). Found by the review of the UI feedback plan's steps
+3a–3b.
+
+**Fixed in the UI feedback plan's step 3b** (branch `claude/search-page-jump`):
+the early return moves `requestId` and clears `searching`.
+
+## 218. A "Go to" row can name a page with no blocks, and then does nothing (2026-12-05, by reading)
+
+A "Go to ج… ص…" row in Search (`pagesNamed`, `src/ui/reader/SearchPanel.tsx`)
+takes the first `PageMeta` with that printed page, as the header's old ج/ص
+input did. If that page holds no blocks (a blank or image-only page in the
+import), `jumpToPage` (`useReaderNavigation.ts`) finds no block and does
+nothing, after Search has already closed. A fix would take the first block
+at or after that page index. Found by the review of the UI feedback plan's
+steps 3a–3b; not seen (no synthetic book has an empty page).
+
+## 219. A width change leaves blocks measured at the old width until they mount again (2026-12-05, measured; cause inferred)
+
+When the text column changes width (the search column opening, the panel
+shown or hidden, rotation), `BlockList` re-estimates every block from the new
+width, but the virtualizer keeps the heights it measured for blocks mounted
+before the change; a block that is no longer mounted keeps its old height
+until it mounts again. A long jump made soon after such a change can then be
+aimed from stale heights. Seen in the UI feedback plan's step 3c, where check
+R's jumps went through Search while Search still opened as a column beside
+the panel: Search opened (the text 134 px at 960×600, 164 at 600×960), closed,
+and two frames later the jump to ص 141 from far down the book landed at block
+1391 in landscape and 1399 in portrait instead of 700, and in "the reading
+position is restored once" a jump to ص 20 from block 700 stayed at 699. Step
+3d removed the width change from Search altogether: it takes the panel's
+width beside the text, and is a drawer over the text in portrait and with the
+cards hidden (check R makes the two jumps above with the cards hidden, and
+they land). The issue itself stays open for the other width changes followed
+quickly by a long jump (Show or Hide cards, a divider drag, a rotation, then
+a read-mark arrow or Contents), none of which this branch changes. The cause
+is inferred from TanStack Virtual's size cache, not traced; a fix might call
+the virtualizer's `measure()` when the column width changes. Numbered
+219 after 217 and 218.

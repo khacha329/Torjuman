@@ -28,7 +28,7 @@ g.HTMLElement = dom.window.HTMLElement;
 const { parseBookPage } = await import('../src/shamela/parseBook');
 const { parsePage, parseBlocks } = await import('../src/shamela/parsePage');
 const { detectBlockType } = await import('../src/shamela/structure');
-const { normalize, parseArabicNumber, findInDisplayText } = await import('../src/lib/arabic');
+const { normalize, parseArabicNumber, findInDisplayText, foldDigits, readPageQuery } = await import('../src/lib/arabic');
 const { parseCitation } = await import('../src/shamela/quranRefs');
 const { sha256 } = await import('../src/lib/hash');
 
@@ -86,6 +86,40 @@ check('89: a hit is located across a small high sign and an open tanwīn',
   [[0, 10], [3, 15]]);
 check('arabic numerals parsed', parseArabicNumber('٦٨١'), 681);
 check('sha256 is real sha256', sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+
+// The reader's Search box takes a page number (docs/plans/ui-feedback.md, D2
+// and the owner's answers to Q7 and Q9): the whole query, in one of four
+// forms, in any of the three digit sets. `parseArabicNumber` above is not
+// changed by it; these are the new functions only.
+console.log('\n=== Page numbers typed into Search ===');
+check('foldDigits: Arabic-Indic, Extended and Western, mixed', foldDigits('١۲3 ص٤'), '123 ص4');
+const pageQueries: [string, { volume: number | null; page: number } | null][] = [
+  ['12', { volume: null, page: 12 }],
+  ['١٢', { volume: null, page: 12 }],
+  ['۱۲', { volume: null, page: 12 }],
+  ['١2', { volume: null, page: 12 }],
+  ['  ١٢  ', { volume: null, page: 12 }],
+  ['ص١٢', { volume: null, page: 12 }],
+  ['ص 12', { volume: null, page: 12 }],
+  ['ج2 ص12', { volume: 2, page: 12 }],
+  ['ج٢ص١٢', { volume: 2, page: 12 }],
+  ['ج ٢ ص ١٢', { volume: 2, page: 12 }],
+  ['ص١٢ ج٢', { volume: 2, page: 12 }],
+  ['2/12', { volume: 2, page: 12 }],
+  ['٢/١٢', { volume: 2, page: 12 }],
+  ['۲/۱۲', { volume: 2, page: 12 }],
+  ['٢ / ١٢', { volume: 2, page: 12 }],
+  ['باب 12', null],
+  ['12 حديث', null],
+  ['', null],
+  ['ج2', null],
+  ['1.5', null],
+  ['12/', null],
+  ['ص', null],
+];
+for (const [query, expected] of pageQueries) {
+  check(`readPageQuery(${JSON.stringify(query)})`, readPageQuery(query), expected);
+}
 
 // ------------------------------------------------------------- citations
 

@@ -852,7 +852,10 @@ scripts/capture-ui-feedback.mjs after`, copied into the PR, synthetic books only
 - Checks: T, B, L, C, S, R (+scenarios), **P** (`verify:translate`; its
   record should not move — if it holds the header or search text, the PR
   names the lines), U: `reader-search` unchanged (its query is a word);
-  nothing else, X.
+  nothing else, X. (*Corrected in step 3b:* `reader-search` does change —
+  its `.html` holds the search column, now with `enterkeyhint="search"` on the
+  box and every result's ج/ص line `dir="rtl"` (candidate D); its PNG moves
+  with the ج/ص lines. R5's first aim is judged by counting the jump's writes.)
 - M: none needed before 3c (the tablet sees it with 3c).
 
 ### Step 3c — the header input goes. Same branch
@@ -867,7 +870,9 @@ scripts/capture-ui-feedback.mjs after`, copied into the PR, synthetic books only
   input went, the number forms, volumes, why rows come before text results,
   why close-then-jump); STATUS row; ARCHITECTURE unchanged (no drawn flow
   has the page jump); docs:map (`ReaderHeader` no longer imports
-  `lib/arabic`; the directory edge `ui/reader → lib` stays).
+  `lib/arabic`; the directory edge `ui/reader → lib` stays). (*Corrected in
+  step 3c:* `ReaderHeader` still imports `toArabicNumerals` from `lib/arabic`
+  for the chip, so the layer map does not move.)
 - Checks: T, B, L, C, S, R (counts as main + 3b's), P, U — **expected to
   change**: `reader-header` (both sizes, both themes), and every full-screen
   reader capture (the header is in it): `reader-page`, `reader-page-cards`,
