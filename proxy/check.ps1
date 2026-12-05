@@ -28,7 +28,7 @@
 
 .EXAMPLE
   .\check.ps1 -WorkerUrl https://hashiya-proxy-staging.khacha329.workers.dev -Origin https://hashiya-staging.khacha329.workers.dev
-  (staging allows the staging site's origin only)
+  (staging allows the staging site's origin, and the dev server on port 5183)
 #>
 param(
   [Parameter(Mandatory = $true)]
