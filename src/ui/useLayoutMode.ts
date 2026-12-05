@@ -65,8 +65,9 @@ export const DEFAULT_READING_WIDTH: ReadingWidth = 'medium';
  * backup from a later version that added a choice, or an edited row). The
  * reader and the Settings select both read it, so they never disagree: an
  * unknown value looked up in the table would give undefined, and undefined
- * plus the gutters is NaN, which React drops from the style (no limit at
- * all), while the select would show its first option, Narrow.
+ * plus the gutters is NaN, which React writes as "NaNpx" and the browser
+ * rejects (no limit at all), while the select would show its first option,
+ * Narrow.
  */
 export function readingWidthOf(choice: ReadingWidth | undefined): ReadingWidth {
   return choice !== undefined && Object.hasOwn(READING_WIDTH_CAP, choice) ? choice : DEFAULT_READING_WIDTH;
