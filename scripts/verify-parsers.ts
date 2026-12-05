@@ -10149,11 +10149,41 @@ console.log('\n=== turath converter over the recorded 9260 file ===');
 
   check('the book file is fetched from files.turath.io directly, no Worker', turathBookFileUrl(9260), 'https://files.turath.io/books-v3/9260.json');
 
+  // FOUND_ISSUES 220: turath's files built by 2026-08-28 insert one key after
+  // `version`, so `indexes` and its `headings` sit one code point higher. Two
+  // tiny files, one per layout, with no book text: the headings are found by
+  // shape in both, `meta` still by position.
+  {
+    const heading = (title: string, page: number) => ({ title, level: 1, page });
+    const meta = { 'ٌ': 42, 'ٍ': 'كتاب', 'ّ': 'الكتاب: كتاب' };
+    const pages = [{ text: 'نص', vol: '1', page: 1 }];
+    const oldLayout = { 'ً': meta, '٘': { 'ٚ': [heading('باب', 1)], 'ٝ': ['x'] }, pages };
+    const newLayout = { 'ً': meta, 'ٙ': { 'ٚ': ['x'], 'ٛ': [heading('باب', 1)], '٠': [] }, pages };
+    const read = (raw: unknown) => {
+      const file = decodeTurathBook(raw)!;
+      return [file.id, file.name, file.info, file.headings.map((h) => h.title), file.headingsProblem];
+    };
+    check('a file in the old key layout: meta by position, headings by shape', read(oldLayout), [42, 'كتاب', 'الكتاب: كتاب', ['باب'], null]);
+    check('  and in the rebuilt layout, every key from author_id one higher: the same', read(newLayout), [42, 'كتاب', 'الكتاب: كتاب', ['باب'], null]);
+    const ambiguous = { 'ً': meta, 'ٙ': { 'ٛ': [heading('باب', 1)], 'ٟ': [heading('فصل', 1)] }, pages };
+    check('  two lists shaped like headings: none is guessed, and the file says why', read(ambiguous), [42, 'كتاب', 'الكتاب: كتاب', [], 'ambiguous']);
+    check('  no list of headings: pages kept, no contents, and why', read({ 'ً': meta, 'ٙ': { '٠': [] }, pages }), [42, 'كتاب', 'الكتاب: كتاب', [], 'none']);
+    const oneBad = { 'ً': meta, 'ٙ': { 'ٛ': [heading('باب', 1), { title: 'فصل', level: 'x', page: null }] }, pages };
+    check('  one heading with no usable page drops that heading, not the contents', read(oneBad), [42, 'كتاب', 'الكتاب: كتاب', ['باب'], null]);
+  }
+
+  if (!existsSync(join(TURATH, 'file-books-v3-1110.json'))) {
+    console.log('  (skipped: fixtures/sources/turath/file-books-v3-1110.json not present — turath\'s rebuilt Usd al-Ghāba file)');
+  } else {
+    const file = decodeTurathBook(JSON.parse(readFileSync(join(TURATH, 'file-books-v3-1110.json'), 'utf8')))!;
+    check('turath\'s rebuilt 1110 file (new key layout): id, pages, 8,148 headings, the catalog\'s count', [file.id, file.pages.length, file.headings.length, file.headingsProblem], [1110, 3699, 8148, null]);
+  }
+
   if (!existsSync(join(TURATH, 'file-books-v3-9260.json'))) {
     console.log('  (skipped: fixtures/sources/turath/file-books-v3-9260.json not present)');
   } else {
     const file = decodeTurathBook(JSON.parse(readFileSync(join(TURATH, 'file-books-v3-9260.json'), 'utf8')))!;
-    check('its keys decode: id, name, pages, headings', [file.id, file.name, file.pages.length, file.headings.length], [9260, 'شرح رياض الصالحين لابن عثيمين', 3784, 357]);
+    check('its keys decode: id, name, pages, headings', [file.id, file.name, file.pages.length, file.headings.length, file.headingsProblem], [9260, 'شرح رياض الصالحين لابن عثيمين', 3784, 357, null]);
     check('  and the info card is Shamela\'s', file.info.split('\n')[0], 'الكتاب: شرح رياض الصالحين');
     check('a file that is not a turath book file is refused', [decodeTurathBook({ x: 1 }), decodeTurathBook(null), decodeTurathBook([])], [null, null, null]);
 
