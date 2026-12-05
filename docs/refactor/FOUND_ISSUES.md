@@ -7487,3 +7487,138 @@ a read-mark arrow or Contents), none of which this branch changes. The cause
 is inferred from TanStack Virtual's size cache, not traced; a fix might call
 the virtualizer's `measure()` when the column width changes. Numbered
 219 after 217 and 218.
+
+## 220. turath's rebuilt book files shift every key from `author_id` on, so a fast import stores no contents (2026-12-05, measured; found by the reference-works audit)
+
+turath.io's book files name their keys by position: key U+064B + n is the
+n-th name in `KEY_NAMES` (`ingest/turathBook.ts:53-57`), which
+`decodeKeys` (`:59-70`) maps back. Files built by 2026-08-28 (al-Iṣāba's `date_built`; the recorded 9260
+file, built 2026-02-03, has the old list) carry
+one more name after `version`, so every key from `author_id` on is one code
+point higher: `indexes` is U+0659, not U+0658, and inside it `headings` is
+U+065B, not U+065A. `decodeTurathBook` (`:93-120`) then reads `indexes` as
+another key, finds no `headings` array, and returns a book with pages and no
+contents. Measured on turath's current files for 1110, 9767 and 10906: each
+decodes to 0 contents lines; shifted back one, they decode to 8,148, 13,854
+and 6,162, the catalog's fingerprints. `meta` (`id`, `name`, `info`) sits
+before the inserted key and still reads. Check V passes because its
+recorded 9260 file is in the old layout.
+
+Effect, by reading: every book fast-imported from a rebuilt file since then
+has no contents: no contents panel or jumps, and a biography's name index,
+built from its contents, is refused (0 entries). `scripts/referenceWorks.ts`
+shifts the keys back for measurement only. Plan:
+`docs/plans/reference-works.md` step 1 (keys found by shape, and a
+retrieval-log line for a file with pages and no headings).
+
+## 221. Collapsed contents are expanded one level only (2026-12-05, measured on Siyar; al-Iṣāba inferred)
+
+`fetchBookPreview` fetches each collapsed branch the landing page lists
+(`ingest/importer.ts:104-114`), but `parseTocBranch` returns only nodes, not
+the expanders inside a branch, so a branch whose children are themselves
+collapsed stays collapsed. Independent of 193 (which element the expander
+is): with the old `<a>` expander the depth is still one. The owner's Siyar
+export (crawled 2026-09-10) has 106 contents lines, 26 top-level and 80 from
+their branches, where the catalog records 6,162; its name index is refused.
+al-Iṣāba's people sit at depth 4–7 (shamela.ws on 2026-12-04: 8 top-level
+nodes, the first with 24 children, 11 of them collapsed), so a crawl of it
+is expected to fail the same way. A full expansion needs about 109 branch
+requests for Siyar, 1,376 for al-Iṣāba and 379 for Usd. When the landing
+page stopped listing the whole tree is not settled (the plan's R4b). Plan:
+step 2.
+
+## 222. al-Iṣāba's lettered entries («N ز-», «N م-» …) read as unnumbered, and 2,013 are dropped (2026-12-05, measured)
+
+`entryNumberOf` (`biography/buildIndex.ts:165-171`) takes a heading's
+leading digits followed by a dash. al-Iṣāba numbers its additions «٤٨٠٠ ز-»,
+«١٢٠١ أ-», «… م-», «… ب-» and «… [(١)]-»; those read as having no number,
+and in a work that numbers its entries only numbered ones are indexed, so
+2,013 of the 13,854 contents lines of turath's al-Iṣāba (read with its keys
+shifted back, 220) are dropped: 1,998 «ز», 8 «م», 3 «أ», 3 «ب» and one
+«[(١)]» (`npm run measure:reference-works -- bio`; the audit's summary said
+2,008 from an earlier count with a narrower pattern). The number
+alone is not unique either («١٢٠١ أ» and «١٢٠١ ب»), so the letter must be part
+of the key. Plan: step 6.
+
+## 223. The biography sheet and the sharḥ card print honorific signs raw, in the system font (2026-12-05, by reading; glyph coverage measured; the visible effect is tablet-only)
+
+The reader draws «ﷺ», «﵁» and the other signs as words (`withHonorifics`,
+`ui/reader/BlockText.tsx`). The biography sheet prints an entry's blocks as
+`{block.text}` (`ui/reader/BiographySheet.tsx:284`) and the sharḥ card its
+matn and passages as `{card.matnText}` and `{passage}`
+(`ui/reader/SharhCardView.tsx:109`, `:119`), in the body's system font, since
+`.arabic` sets no font family. Measured (`npm run measure:reference-works --
+glyphs`): the five works use 16 signs — U+FD40–FD45, FD47–FD4A, FD4C–FD4F,
+FDFE, FDFF — that Amiri lacks and Scheherazade New has; what the tablet's
+system font draws for them was not seen. Cross-reference 182, which lists
+the other surfaces outside the reader's text. Plan: step 5.
+
+## 224. The comment on `HONORIFIC_LIGATURES` says Shamela's text has none (2026-12-05, measured)
+
+`lib/arabic.ts:575` says the signs come from turath and "Shamela's own text
+has none". The owner's crawled Usd (1110) and Fatḥ al-Bārī (1673) carry them:
+U+FDFF 493 and 488 times, U+FDFE 9 and 206. Comment only. 182 says the same
+of a Shamela book ("a Shamela book has none") and is wrong in the same way.
+Plan: step 5.
+
+## 225. The entry reader anchors only on a `chapter_title`, and caps an entry at 40 pages (2026-12-05, measured; the 40-page cap by reading)
+
+`entryBlocks` (`biography/service.ts:186-286`) finds an entry's start with
+`isHeadingFor` (`:296-305`), which accepts only a `chapter_title` block; when
+none matches it shows the whole contents page under a notice, which opens a
+lookup mid-page or in the previous person's entry. It ends an entry at the
+next `chapter_title` that looks like a heading, or after `MAX_ENTRY_PAGES`
+(40, `:160`). On 200 random entries per work, run through this code, the
+entry opens on its own heading for Usd 200, al-Iṣāba 98 and Siyar 138; on the
+audit's 30 names (those each work holds), Usd 28 of 28, al-Iṣāba 17 of 25,
+Siyar 1 of 28. A prototype cutter that finds the entry by its own number
+and ends at the next indexed entry's number gets 200, 200 and 199. Plan:
+step 6.
+
+## 226. A refused biography index's reason is dropped, and an index is never rebuilt when its derivation changes (2026-12-05, by reading)
+
+`buildBiographyIndex` refuses a work whose contents are too few or too
+little person-shaped (`biography/buildIndex.ts:86-104`) and says why in
+`refusedBecause` (`:59`). `ensureBiographyIndexes` returns that too, per
+book, in `results` beside `indexed` (`biography/service.ts:122-135`), but the
+reader destructures only `{ indexed }` (`ui/reader/ReaderScreen.tsx:402-403`)
+and nothing shows the reason: a refused work looks the same as one that
+returns nothing. The owner saw "detected" works that never answer.
+`ensureBiographyIndexes` (`biography/service.ts:122`) builds an index only
+for a work that has none, so an index built by older rules, or from contents
+since repaired, is never rebuilt. Plan: step 4 (the reason shown) and step 6
+(a stored derivation).
+
+## 227. Sharḥ: a generic shingle keeps only its first 40 hits in book order (2026-12-05, measured)
+
+`findSharh` searches each matn shingle with `searchBlocksLoose(…,
+PER_SHINGLE_LIMIT)` (`retrieval/sharh.ts:65`, `:324`), which stops after 40
+hits in book order. A shingle common in the commentary (a formula of the
+isnād or of praise) fills its 40 from the book's first volumes, and two such
+shingles can carry a wrong passage over the two-hit threshold. On 30 Riyāḍ
+ḥadīth: Fatḥ al-Bārī returned 24 passages, 4 wrong; al-Minhāj 18, 5 wrong.
+Dropping a shingle that matches more than 40 blocks measured Fatḥ 4 → 2
+wrong (right 20 → 21) and al-Minhāj 5 → 2 (right 13), at the cost of three
+ḥadīth present in the commentary that then return nothing (one in Fatḥ, two
+in al-Minhāj); leaving the front matter out of the search as well changes
+none of these numbers.
+Plan: step 8.
+
+## 228. Sharḥ: every card is cut at 60 blocks, not at a unit of the commentary (2026-12-05, measured)
+
+`followingBlocks` (`retrieval/sharh.ts:388-410`) takes the blocks after the
+matched one up to `MAX_COMMENTARY_BLOCKS` (60, `:78`), stopping only at the
+next `hadith_matn`. Fatḥ al-Bārī's and al-Minhāj's commentary blocks are
+not typed `hadith_matn` (Fatḥ prints «N - حدثنا» as sharḥ; al-Minhāj opens
+its lemmas «[N] قوله»), so every one of the 42 cards ran to 60 blocks. Of the
+blocks shown, 301 of 1,440 in Fatḥ (21%) and 412 of 1,080 in al-Minhāj (38%)
+quote the matn (three of its words in a row). Plan: step 9.
+
+## 229. The biography sheet may keep its scroll when another candidate is chosen (2026-12-05, by reading; unconfirmed)
+
+Choosing a candidate (`ui/reader/BiographySheet.tsx:206`, `setChosen`)
+replaces the entry shown, but nothing scrolls the sheet's body back to the
+top, so a second entry may open where the first was left. This is the one
+cause found by reading for "a lookup opens in the middle of a biography" in
+Usd, where the entry reader anchored 200 of 200. Not seen; the plan's Q1
+asks the owner in which book it happened.
