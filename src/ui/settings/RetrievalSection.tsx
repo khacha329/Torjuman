@@ -25,6 +25,7 @@ const KIND_LABEL: Record<RetrievalKind, string> = {
   hadith: 'Ḥadīth',
   biography: 'Biography',
   seed: 'Resources',
+  import: 'Import',
 };
 
 /**
