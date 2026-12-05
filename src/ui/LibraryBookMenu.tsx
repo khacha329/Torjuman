@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import type { Book, LibraryFolder } from '../types';
 
 // The menu a book card opens on a long press, or from its ⋯ button: pin, Move
-// up / Move down, and the folder it is filed in. A centred panel over a
+// earlier / Move later, and the folder it is filed in. Earlier and later, not
+// up and down: in the Library's grid the next book is as often to the right
+// as below. They are the way to reorder without a drag — from a keyboard or a
+// screen reader, or where a drag is awkward. A centred panel over a
 // backdrop rather than a popover anchored to the card: on the tablet the card
 // is under the finger that opened it, and a panel in the middle of the screen
 // is never under it, never off the edge in portrait, and closes on a tap
@@ -16,8 +19,8 @@ export function LibraryBookMenu({
   pinned,
   folderId,
   folders,
-  canMoveUp,
-  canMoveDown,
+  canMoveEarlier,
+  canMoveLater,
   onPin,
   onMove,
   onFile,
@@ -28,8 +31,8 @@ export function LibraryBookMenu({
   /** The folder it is filed in, or null for Unfiled. */
   folderId: string | null;
   folders: readonly LibraryFolder[];
-  canMoveUp: boolean;
-  canMoveDown: boolean;
+  canMoveEarlier: boolean;
+  canMoveLater: boolean;
   onPin: (pinned: boolean) => void;
   onMove: (delta: -1 | 1) => void;
   onFile: (folderId: string | null) => void;
@@ -69,11 +72,11 @@ export function LibraryBookMenu({
 
         <div className="flex flex-col gap-1">
           <MenuItem onClick={() => onPin(!pinned)}>{pinned ? 'Unpin' : 'Pin to top'}</MenuItem>
-          <MenuItem onClick={() => onMove(-1)} disabled={!canMoveUp}>
-            Move up
+          <MenuItem onClick={() => onMove(-1)} disabled={!canMoveEarlier}>
+            Move earlier
           </MenuItem>
-          <MenuItem onClick={() => onMove(1)} disabled={!canMoveDown}>
-            Move down
+          <MenuItem onClick={() => onMove(1)} disabled={!canMoveLater}>
+            Move later
           </MenuItem>
         </div>
 
