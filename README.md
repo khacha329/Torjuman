@@ -1971,9 +1971,9 @@ focused, so the jump is still one tap from where it was.
   for them is real. The page rows come first, because a number on its own is
   far more often a page, and **Enter** takes the first row.
 - **Close, then jump.** A row closes Search and the jump is made two animation
-  frames later (`jumpToPageFromSearch` in `ReaderScreen`). While Search could
-  open as a column beside hidden cards, closing it gave the text its width
-  back, which changes every paragraph's height (trap 7), and a jump aimed
+  frames later (`jumpToPageFromSearch` in `ReaderScreen`). While Search still
+  opened as a column beside the text (beside the panel, or beside hidden
+  cards), closing it gave the text its width back, which changes every paragraph's height (trap 7), and a jump aimed
   before that was computed from the narrow column. Since Search takes the
   panel's place or a drawer (below), closing it changes no width, so the wait
   is a guard: what closing draws (the panel back in Search's place, the

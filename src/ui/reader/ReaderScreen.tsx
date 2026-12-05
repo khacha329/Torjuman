@@ -490,8 +490,9 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
 
   /**
    * A "Go to ج… ص…" row in Search: Search closes, and the jump is made two
-   * animation frames later. When Search could open as a column beside hidden
-   * cards, closing it gave the text its width back, which changes every
+   * animation frames later. When Search still opened as a column beside the
+   * text (beside the panel, or beside hidden cards), closing it gave the text
+   * its width back, which changes every
    * paragraph's height (trap 7), and a jump aimed before that was computed
    * from the narrow column's heights (FOUND_ISSUES 219). Search now takes the
    * panel's place or is a drawer, so closing it changes no width and the wait
