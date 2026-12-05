@@ -2560,7 +2560,7 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   `meta` and its id, name and info, because files built by 2026-08-28 insert
   a key after `version` and move every later one up a code point; the
   headings are found by their shape, the one array of `{title, level, page}`
-  objects, in either layout, and a file with none or two is imported with
+  objects, in either layout, and a file with none, or two or more, is imported with
   no contents and a line in the retrieval log, FOUND_ISSUES 220), headings → contents, each
   line → a paragraph, a title `<span>` covering a line → a heading, verses in
   ﴿﴾, or in parentheses followed by a sūra citation or densely vowelled (the

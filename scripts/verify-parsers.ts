@@ -10168,6 +10168,8 @@ console.log('\n=== turath converter over the recorded 9260 file ===');
     const ambiguous = { 'ً': meta, 'ٙ': { 'ٛ': [heading('باب', 1)], 'ٟ': [heading('فصل', 1)] }, pages };
     check('  two lists shaped like headings: none is guessed, and the file says why', read(ambiguous), [42, 'كتاب', 'الكتاب: كتاب', [], 'ambiguous']);
     check('  no list of headings: pages kept, no contents, and why', read({ 'ً': meta, 'ٙ': { '٠': [] }, pages }), [42, 'كتاب', 'الكتاب: كتاب', [], 'none']);
+    const oneBad = { 'ً': meta, 'ٙ': { 'ٛ': [heading('باب', 1), { title: 'فصل', level: 'x', page: null }] }, pages };
+    check('  one heading with no usable page drops that heading, not the contents', read(oneBad), [42, 'كتاب', 'الكتاب: كتاب', ['باب'], null]);
   }
 
   if (!existsSync(join(TURATH, 'file-books-v3-1110.json'))) {

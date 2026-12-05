@@ -78,16 +78,18 @@ function decodeKeys(value: unknown): Record<string, unknown> | null {
   return out;
 }
 
-/** An array every element of which is a heading: a string `title`, an integer `level` and `page`. */
+/**
+ * An array shaped like turath's headings: every element an object with a
+ * string `title` and a `page` field. Whether each page and level is usable is
+ * left to `decodeTurathBook`'s filter, as it was when the array was read by
+ * its key: one heading with a bad page drops that heading, not the whole
+ * contents (the review of step 1).
+ */
 function isHeadingArray(value: unknown): value is unknown[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.every((item) => {
-      if (!item || typeof item !== 'object') return false;
-      const { title, level, page } = item as Record<string, unknown>;
-      return typeof title === 'string' && Number.isInteger(Number(level)) && Number.isInteger(Number(page));
-    })
+    value.every((item) => !!item && typeof item === 'object' && typeof (item as { title?: unknown }).title === 'string' && 'page' in item)
   );
 }
 
@@ -96,7 +98,7 @@ function isHeadingArray(value: unknown): value is unknown[] {
  * by an object at the file's top level (turath's `indexes`), whatever its key.
  * Measured on turath's rebuilt Usd al-Ghāba file: `indexes` holds exactly one
  * such array (8,148 headings); its other values are arrays of strings, maps,
- * an empty array and numbers. Two candidates are not guessed between: the
+ * an empty array and numbers. Two or more candidates are not guessed between: the
  * book is taken with no contents and the import says so (`headingsProblem`).
  */
 function findHeadings(raw: Record<string, unknown>): { headings: unknown[]; problem: TurathHeadingsProblem | null } {

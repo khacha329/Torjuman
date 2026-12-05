@@ -7511,7 +7511,7 @@ shifted the keys back for measurement only. **Fixed on `claude/turath-keys`**
 (the plan's step 1): `meta` is still read by position (its keys sit before
 the inserted one), and the headings are found by their shape — the one
 array of `{title, level, page}` objects in a top-level object — in either
-layout; a file with none, or with two, is taken with no contents and a
+layout; a file with none, or with two or more, is taken with no contents and a
 retrieval-log line ("Import", lookup failed). Check V: both layouts as tiny
 inline files, turath's rebuilt 1110 file (8,148 headings) and the recorded
 9260 (357). Books already fast-imported without contents stay so until the
