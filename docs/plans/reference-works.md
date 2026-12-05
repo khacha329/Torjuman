@@ -291,7 +291,8 @@ nothing anchored to them moves.
   the repair matches each new node to an existing one by its path of
   titles (folded) from the root plus its page, and a matched node keeps
   the existing id; an unmatched new node gets `toc${n}` with `n` above the
-  book's highest existing order, so no new id can collide with an old one.
+  highest number in any of the book's existing ids (not its highest order:
+  after a repair the two differ), so no new id can collide with an old one.
   **`order` is reassigned in reading order** for every node, matched or
   new, and is independent of the id from then on (the id came from the
   order only when the book was created): `listTocNodes`
