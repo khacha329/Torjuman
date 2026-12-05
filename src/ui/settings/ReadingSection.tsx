@@ -1,6 +1,6 @@
 import { useApp } from '../../app/AppContext';
 import { Field, inputClass } from '../kit';
-import { DEFAULT_READING_WIDTH } from '../useLayoutMode';
+import { readingWidthOf } from '../useLayoutMode';
 import type { ReadingWidth } from '../../types';
 import { Section } from './Section';
 import { ExperimentalOnly } from './ExperimentalSection';
@@ -63,7 +63,7 @@ export function ReadingSection() {
         >
           <select
             className={inputClass}
-            value={settings.readingWidth ?? DEFAULT_READING_WIDTH}
+            value={readingWidthOf(settings.readingWidth)}
             onChange={(event) => void updateSettings({ readingWidth: event.target.value as ReadingWidth })}
           >
             <option value="narrow">Narrow</option>

@@ -60,15 +60,30 @@ export const READING_WIDTH_CAP: Record<ReadingWidth, number | null> = {
 export const DEFAULT_READING_WIDTH: ReadingWidth = 'medium';
 
 /**
+ * The Text width choice in effect: the stored one, or the default when none
+ * is stored or the stored one is a value this version does not know (a
+ * backup from a later version that added a choice, or an edited row). The
+ * reader and the Settings select both read it, so they never disagree: an
+ * unknown value looked up in the table would give undefined, and undefined
+ * plus the gutters is NaN, which React writes as "NaNpx" and the browser
+ * rejects (no limit at all), while the select would show its first option,
+ * Narrow.
+ */
+export function readingWidthOf(choice: ReadingWidth | undefined): ReadingWidth {
+  return choice !== undefined && Object.hasOwn(READING_WIDTH_CAP, choice) ? choice : DEFAULT_READING_WIDTH;
+}
+
+/**
  * The text column's box at most, gutters included, for a Text width choice:
  * the cap plus both wide-screen gutters, or undefined for no limit. Below
  * 640 px the left gutter is narrower, but no screen that narrow reaches the
  * smallest cap, so the box never binds there.
  */
 export function readingBoxMaxWidth(choice: ReadingWidth | undefined): number | undefined {
-  const cap = READING_WIDTH_CAP[choice ?? DEFAULT_READING_WIDTH];
+  const cap = READING_WIDTH_CAP[readingWidthOf(choice)];
   return cap === null ? undefined : cap + GUTTER_LEFT + GUTTER_RIGHT;
 }
+
 /** At or above this width, side by side in any orientation: desktop is unchanged. */
 export const DESKTOP_MIN_WIDTH = 1024;
 
