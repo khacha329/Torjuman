@@ -141,7 +141,7 @@ The owner's request, in substance: **investigate, then plan; no fixes yet.**
   `BiographySheet.tsx:283-285` and `SharhCardView.tsx:109`, `:118-120` print
   `block.text` as is; their `arabic` class sets no `font-family`
   (`index.css:286-292`), so they take the body's `ui-sans-serif, system-ui`.
-  Amiri lacks all 16 signs U+FD40–FD4F, FDFE, FDFF (Scheherazade New has
+  Amiri lacks all 16 signs the books use — U+FD40–FD45, FD47–FD4A, FD4C–FD4F, FDFE, FDFF (FD46 and FD4B occur in none) (Scheherazade New has
   them); the reader draws them as words (`BlockText.tsx`, `withHonorifics`
   over `honorificPieces`, `lib/arabic.ts:563`). Usd has 478 ﵁ and 493 ﷿,
   al-Iṣāba 4,201 ﵌, Fatḥ 2,470 ﵁. Whether the tablet's font draws them is
@@ -203,7 +203,13 @@ the tester bundle sends friends to the fast import.
 `decodeKeys` keeps the old list for `meta` (its `id`, `name` and `info` sit
 before the inserted key and did not move) and finds `indexes` **by shape**:
 the top-level object value holding an array of objects with a string
-`title` and an integer `page`; `headings` is that array. Rejected: carrying
+`title`, an integer `level` and an integer `page`; `headings` is that
+array. The keys *inside* `indexes` moved too (`headings` is U+065B, not
+U+065A), so the search is by shape at both levels. In Usd's rebuilt file
+`indexes` holds exactly one such array (8,148 objects; its other arrays are
+strings or empty), checked on that file only; check V's new-layout fixture
+pins it, and a file with two candidate arrays is refused with a log line
+rather than guessed. Rejected: carrying
 both key lists and choosing by which code point is present (what the
 measurement script does, `scripts/referenceWorks.ts:113-127`) — it fixes
 this shift and breaks on the next one. By shape survives any renumbering
@@ -222,14 +228,19 @@ silent.
 - **A breadth-first queue** in one new function, `expandContents(http,
   shamelaId, landing, { onProgress, signal })` in `ingest/`, used by
   `fetchBookPreview` and by the repair (step 3). Breadth-first, appending
-  each fetched branch's nodes with `order = toc.length` as today, means
-  every node a one-level expansion already produced keeps its order, and
-  so its id `${bookId}:toc${order}` (`importer.ts:178-181`), as long as
-  Shamela's landing page and first-level branches are unchanged. That is
-  what lets step 3 replace a crawled book's contents without stranding its
-  blocks' `tocNodeId` (they keep pointing at the node they pointed at,
-  which now has children). Rejected: depth-first, which would renumber
-  everything after the first nested branch.
+  each fetched branch's nodes with `order = toc.length` as today, numbers
+  a new import the way today's one-level expansion does, and keeps the
+  order — so the id `${bookId}:toc${order}` (`importer.ts:178-181`) — of
+  every node in a book **stored by the one-level expansion** (Siyar's
+  export has that shape: 26 top-level nodes at orders 0–25, branch
+  children from 26). **It does not keep the ids of a book crawled while
+  Shamela listed the whole tree inline**, which were numbered depth-first:
+  the owner's Usd export (crawled 2026-09-09) has its 38 top-level nodes
+  at orders 0, 19, 36, 414, 579, 610 … 8064, and a breadth-first re-read
+  would number them 0–37 and renumber nearly all 8,148. So the repair
+  never trusts the order to carry ids over; it maps them (Design 5).
+  Rejected: depth-first for new imports, which would renumber everything
+  after the first nested branch of a one-level book.
 - **Paced by the crawl's `RateLimiter`** (`ingest/rateLimiter.ts`,
   `SHAMELA_PACE`: three in flight, four a second, halving on a 429, 5xx or
   timeout, honouring Retry-After) instead of the fixed 350 ms after each
@@ -276,8 +287,18 @@ nothing anchored to them moves.
   `IdbStorageAdapter`, `ignored` in `ShareStorageAdapter` like
   `putTocNodes` at `share/ShareStorageAdapter.ts:150`). **Not a schema
   change**: no store, index or key path changes.
-- **`tocNodeId` on blocks:** for a crawled book, the breadth-first order
-  keeps every existing id (Design 3). For a turath book with no contents,
+- **`tocNodeId` on blocks — ids are mapped, not assumed.** Before writing,
+  the repair matches each new node to an existing one by its path of
+  titles (folded) from the root plus its page, and a matched node keeps
+  the existing id; an unmatched new node gets `toc${n}` with `n` above the
+  book's highest existing order, so no new id can collide with an old one.
+  Then it counts the existing nodes that some block's `tocNodeId` names and
+  that found no match. **If that count is above zero the repair stops and
+  says so** ("n sections your blocks point to are not in the new
+  contents"), writing nothing, unless Q13 says blocks are written again.
+  This covers both shapes the audit found (Design 3): a one-level book
+  matches every old node; a depth-first-numbered book (Usd's export)
+  matches by path, not order. For a turath book with no contents,
   its blocks have `tocNodeId: null` and keep it; the contents panel, jumps
   and the name index work, the card panel's Section scope does not. Writing
   every block again to fill it is Q13.
@@ -319,7 +340,7 @@ A pure `biography/entryCut.ts`, the script's measured rule made app code:
 - **Lettered numbers:** `entryNumberOf` reads «N ز-», «N م-», «N أ-», «N ب-»
   and «N [(١)]-», and the key keeps the letter («٤٨٠٠ز», «١٢٠١أ»), so
   al-Iṣāba's additions are entries and «١٢٠١ أ» and «١٢٠١ ب» stay apart.
-  `isHeadingFor`'s digit-bounded pattern (`service.ts:301`) moves into the
+  `isHeadingFor`'s digit-bounded pattern (`service.ts:302`) moves into the
   cutter with the letter.
 - **The next entry's number** is stored on each entry as an optional
   `nextEntryNumber` when the index is built. An optional value field in rows
@@ -528,6 +549,9 @@ part of this step if the owner wants it.
 `node scripts/check-layers.mjs` at e5f5d57: no cycle, all eleven rules hold.
 Edges the steps add:
 
+- step 1: **`ingest → services`** (the retrieval-log line for a turath file
+  with no headings, `services/retrievalLog.ts`). Allowed; `services` imports
+  only `lib` and `types`, so no cycle.
 - step 3: **`ui/settings → ingest`** (the repair button calls `ingest`'s
   re-read). Allowed; `ingest` imports no UI, so no cycle.
 - step 6: **`biography → lib`** if the cutter folds with `lib/arabic`
@@ -673,6 +697,9 @@ No step breaks a rule in `docs/refactor/layers.json`.
 - Check D: a scenario for `replaceTocNodes` (the book's rows replaced, other
   books' and every other store's rows untouched, the share adapter
   ignoring it); re-baseline `storage.json` for the new scenario only.
+- The id mapping (Design 5) tested on synthetic contents in both shapes
+  (one-level, and depth-first-numbered like Usd's export) and on a book
+  where a referenced node disappears, which must refuse and write nothing.
 - ARCHITECTURE flow 3 gains the repair as a second entry to "contents";
   STATUS row; README section.
 - **Owner:** repair the tablet's Siyar (expected 106 → 6,162 lines, 0 →
@@ -689,14 +716,19 @@ No step breaks a rule in `docs/refactor/layers.json`.
   (it measures fonts, not the app); it is the record of which signs need
   the words.
 - FOUND_ISSUES entries 4 and 5 fixed (5 is the comment, corrected here).
+- Rendering through `withHonorifics` brings FOUND_ISSUES 190 to the sheets:
+  the drawn words cannot be highlighted, hit-tested or double-tapped. The
+  sheets have no selection-to-card path today, so nothing is lost there,
+  but the PR says so and 190's entry names the two new surfaces.
 - **Owner — tablet only:** a turath-imported Usd entry and a Fatḥ card in
   Chrome and in DuckDuckGo show «رضي الله عنه» as words, in the reader's
   font. Nothing else can show this.
 
 ### Step 6 — the entry cutter
 
-- Design 7. Callers of `entryBlocks`: `BiographySheet.tsx:90` and the
-  measurement script. `looksLikeEntryHeading` (`buildIndex.ts:173-175`) is
+- Design 7. Callers of `entryBlocks`: `BiographySheet.tsx:90`, check V
+  (`scripts/verify-parsers.ts:3728` and `:3857`) and the measurement
+  script. `looksLikeEntryHeading` (`buildIndex.ts:173-175`) is
   used by the end loop it replaces; removed only if nothing else calls it.
 - Check V: synthetic pages (no book text) for a heading typed `body` with a
   footnote marker, a «*» and sigla heading, a lettered «ز» entry between two
@@ -747,9 +779,14 @@ No step breaks a rule in `docs/refactor/layers.json`.
 
 ### Step 10a — measure the profile's coverage (owner-approved)
 
-- Only after Q3's yes. The script reads the owner's Gemini key from
-  `local-data/keys.json` (gitignored) or an environment variable, never
-  prints or writes it, and sends the cut entries of the 30 names in the
+- Only after Q3's yes. The key is loaded only through
+  `scripts/repro-lib.mjs` (`loadKeys`), which the owner's rule makes the one
+  reader of `local-data/keys.json`, after `assertDataIgnored`; every line
+  the script prints or writes goes through `redactor`, and `assertNoKeyIn`
+  reads `local-data/results/` back at the end. No environment variable. Node
+  sends the key to Google's Gemini endpoint only, a host the script names
+  itself — the second exception to "nowhere else", after `repro-compare.mjs`'
+  judge, and it exists only if Q3 says yes. The script sends the cut entries of the 30 names in the
   three works (Usd 28, al-Iṣāba 25, Siyar 28) through the same request body
   10c will send. Output per field per work: answered, "none", invalid;
   each chosen sentence listed for the owner's hand check (subject right?
@@ -825,8 +862,21 @@ owner's real copies, and where an entry opens on the tablet's own data.
   Caught by the preview's own counts and any 429 in the log.
 - **R4 The repair writes to a book carrying the owner's work.** Only
   `tocNodes` rows change; check D asserts every other store is untouched;
-  the breadth-first order keeps existing node ids; the owner checks a card
-  and a mark after repairing (M).
+  existing node ids are kept by matching (title path and page), never by
+  order, and the repair refuses when a node some block points to has no
+  match (Design 5); check D gets both shapes — a one-level book and a
+  depth-first-numbered one — as scenarios; the owner checks a card and a
+  mark after repairing (M).
+- **R4b When Shamela's contents markup changed is not settled.** The
+  catalog runs of 2026-08-29 and 2026-09-03 recorded Siyar 6,162 and
+  al-Iṣāba 13,854 lines from the landing page alone (`build-catalog.ts`
+  counts no branches and writes nothing on a drift over 5%), so both landing
+  pages listed their whole trees then; yet the owner's Siyar crawl of
+  2026-09-10 has the one-level shape. Either the page differed by request
+  (direct or through the proxy) or something else changed. Cause A and
+  FOUND_ISSUES 193's account rest on this; Q2's exports and step 2's
+  recorded landing pages should settle it before step 3 relies on either
+  shape.
 - **R5 Index builds take time on the tablet.** The contents pass stays
   cheap (13,854 lines at most); the body pass runs only on demand, with
   progress; its time is an owner measurement (step 7).
@@ -877,7 +927,9 @@ owner's real copies, and where an entry opens on the tablet's own data.
    copy's source is known). *Recommended:* yes, before step 3.
 3. **Q3. May step 10a run Gemini Flash-Lite on the 30 names × 3 works**
    (81 cut entries, one call each) with your key from
-   `local-data/keys.json`? `models.ts` holds no Gemini price, so the run can
+   `local-data/keys.json`, loaded through `repro-lib.mjs`'s `loadKeys` and
+   redaction — a second exception, beside `repro-compare.mjs`' judge, to
+   that file's "read here and nowhere else" rule? `models.ts` holds no Gemini price, so the run can
    report tokens, not money; a price would come from Google's pricing page
    into `models.ts`. *Recommended:* yes; report tokens; add the price to
    `models.ts` only if you want the profile to show a cost.
@@ -928,13 +980,18 @@ owner's real copies, and where an entry opens on the tablet's own data.
     quick-translation rows, if 10d shows Reading mode ignores sentence-sized
     rows; otherwise cards.
 13. **Q13. After a repair, write every block again to fill `tocNodeId`?**
-    It matters only for the card panel's Section scope in a turath book
-    that had no contents. *Recommended:* no; record it in FOUND_ISSUES.
+    It matters for the card panel's Section scope in a turath book that had
+    no contents, and it is the only way past the repair's refusal when a
+    section some block points to has no match in the new contents (Design
+    5). *Recommended:* no for now: refuse, and record it in FOUND_ISSUES;
+    revisit if a refusal is ever seen on the owner's books.
 14. **Q14. Where does "Re-read contents" live?** Every book fast-imported
     from a rebuilt turath file since v0.6.34 has no contents, not only the
     biographies. *Recommended:* the Library book menu for any book (check
     `verify:library` runs), and on the Reference works row beside the
-    refusal.
+    refusal — safe for books crawled before Shamela's markup change only
+    because the repair maps ids by title path and page and refuses rather
+    than strand a block (Design 5).
 15. **Q15. Which fixed phrases ship without the model, and how long an entry
     goes to it in one call?** The strict death phrase was 10/10 on Usd,
     unchecked on al-Iṣāba and Siyar. *Recommended:* death by phrase in all
@@ -944,7 +1001,11 @@ owner's real copies, and where an entry opens on the tablet's own data.
 16. **Q16. Do the measurement scripts and `measure:reference-works` stay in
     the repository?** They read only gitignored data and hold the 30 names,
     no book text. *Recommended:* yes, like `measure:turath-import`, with the
-    prototypes replaced by app code as steps 6 and 10 land.
+    prototypes replaced by app code as steps 6 and 10 land, and with
+    `repro-lib.mjs`'s `assertDataIgnored` added so they refuse to start
+    unless git ignores `local-data/`. If no, this plan's citations of
+    `scripts/referenceWorks.ts` and `scripts/measure-reference-works.ts`
+    lines point at files that exist only on the owner's PC.
 17. **Q17. May step 6 fetch al-Iṣāba's pages for the four entries turath's
     file lacks** (Ibn ʿUmar, Ibn ʿAbbās, al-Nuʿmān b. Bashīr, Ibn ʿAmr), a
     few requests through the dev proxy? *Recommended:* yes; the comparison
