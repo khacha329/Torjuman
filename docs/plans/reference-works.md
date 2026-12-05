@@ -292,6 +292,17 @@ nothing anchored to them moves.
   titles (folded) from the root plus its page, and a matched node keeps
   the existing id; an unmatched new node gets `toc${n}` with `n` above the
   book's highest existing order, so no new id can collide with an old one.
+  **`order` is reassigned in reading order** for every node, matched or
+  new, and is independent of the id from then on (the id came from the
+  order only when the book was created): `listTocNodes`
+  (`idbLibrary.ts:273`), the share adapter's `listTocNodes` and
+  `buildBiographyIndex`'s next-entry bound (`buildIndex.ts:122`) all sort
+  on it, so a node nested into the middle of the book must sort there,
+  not at the end. **An ambiguous match is no match:** two new or two old
+  nodes with the same title path and page (siblings with one title on one
+  page) are matched in sibling position only if both sides hold the same
+  number of them; otherwise none of them is matched, which feeds the
+  refusal below.
   Then it counts the existing nodes that some block's `tocNodeId` names and
   that found no match. **If that count is above zero the repair stops and
   says so** ("n sections your blocks point to are not in the new
@@ -699,7 +710,9 @@ No step breaks a rule in `docs/refactor/layers.json`.
   ignoring it); re-baseline `storage.json` for the new scenario only.
 - The id mapping (Design 5) tested on synthetic contents in both shapes
   (one-level, and depth-first-numbered like Usd's export) and on a book
-  where a referenced node disappears, which must refuse and write nothing.
+  where a referenced node disappears, which must refuse and write nothing;
+  they assert that `order` follows reading order after the repair, and that
+  same-title siblings on one page with unequal counts are left unmatched.
 - ARCHITECTURE flow 3 gains the repair as a second entry to "contents";
   STATUS row; README section.
 - **Owner:** repair the tablet's Siyar (expected 106 → 6,162 lines, 0 →
