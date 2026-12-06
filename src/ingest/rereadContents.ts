@@ -12,9 +12,11 @@ import { isContentsRefusal, mapContents } from './contentsMapping';
 
 // "Re-read contents" (reference-works plan, Design 5; step 3): a book's
 // contents fetched again on their own and written over the stored ones,
-// for a book stored with too few — a biography crawled while Shamela hid
-// its branches (Siyar: 106 lines of 6,162), or one fast-imported from a
-// turath file whose headings could not be found (none at all).
+// for a book stored with too few — a biography crawled when the importer
+// opened only one level of Shamela's contents (Siyar: 106 lines of 6,162;
+// why Shamela's page then listed only one level is not settled, the plan's
+// R4b), or one fast-imported from a turath file whose headings could not be
+// found (none at all).
 //
 // Only the `tocNodes` rows change. Pages, blocks and everything anchored to
 // them — cards, marks, translations — are not touched, and a block keeps
@@ -97,7 +99,7 @@ async function fromTurath(
   book: Book,
   options: RereadOptions,
 ): Promise<ParsedTocNode[] | { refused: string }> {
-  const download = await downloadTurathBook(http, book.shamelaId, options.signal);
+  const download = await downloadTurathBook(http, book.shamelaId, options.signal, 'reread');
   if ('paused' in download) throw cancelled();
   if ('problem' in download) return { refused: `${download.problem}. Nothing was changed.` };
   const { file } = download;
@@ -159,6 +161,12 @@ export async function rereadContents(
 
   if (options.isCrawling?.()) return { kind: 'refused', reason: CRAWLING };
   if (options.signal?.aborted) throw cancelled();
+  // Removed while its contents were read (Remove on another row of the
+  // screen, a whole-tablet restore): its rows would be written for a book
+  // that is not there, and wait under the next import of it.
+  if (!(await storage.getBook(book.id))) {
+    return { kind: 'refused', reason: 'This book was removed while its contents were read. Nothing was written.' };
+  }
   await storage.replaceTocNodes(book.id, mapping.nodes);
   return {
     kind: 'replaced',

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { isBiographicalWork, rebuildBiographyIndex } from '../biography/service';
+import { isTaqrib } from '../biography/taqrib';
+import { buildRootIndex } from '../dictionary/dictionaryService';
 import type { ContentsProgress } from '../ingest/expandContents';
 import { rereadContents, type ContentsSource, type RereadOutcome } from '../ingest/rereadContents';
 import type { Book } from '../types';
@@ -8,9 +10,10 @@ import type { Book } from '../types';
 // "Re-read contents" as the Library's book menu and Settings → Reference
 // works both run it (reference-works plan, step 3): the re-read itself is
 // `ingest/rereadContents.ts`; this holds which book is being read, its
-// progress, Cancel, and what came of it, and rebuilds a biographical work's
-// name index once its contents are written — `ingest` does not import
-// `biography`, and the name index is built from the contents alone.
+// progress, Cancel, and what came of it, and rebuilds the index built from
+// the contents once they are written — a biographical work's name index, a
+// dictionary's root index — since `ingest` imports neither `biography` nor
+// `dictionary`.
 
 export interface RereadRunning {
   bookId: string;
@@ -53,6 +56,10 @@ export function useRereadContents(onWritten?: () => void) {
       controller.current = abort;
       setResult(null);
       setRunning({ bookId: book.id, source, progress: null });
+      // Once the contents are written, a failure or Cancel after it must not
+      // say nothing changed: it did, and the screen's counts must be read
+      // again.
+      let written: string | null = null;
       try {
         const outcome = await rereadContents(http, storage, book, source, {
           signal: abort.signal,
@@ -63,27 +70,34 @@ export function useRereadContents(onWritten?: () => void) {
           setResult({ bookId: book.id, tone: 'refused', message: outcome.reason });
           return;
         }
-        let message = describe(outcome);
-        if (isBiographicalWork(book)) {
-          const index = await rebuildBiographyIndex(storage, book);
+        written = describe(outcome);
+        let message = written;
+        // Removed after its contents were written: no index to build for it.
+        const stillThere = await storage.getBook(book.id);
+        if (stillThere && book.role === 'dictionary') {
+          const roots = await buildRootIndex(storage, stillThere);
+          message += ` Root index: ${roots.toLocaleString()} roots.`;
+        } else if (stillThere && isBiographicalWork(book)) {
+          const index = await rebuildBiographyIndex(storage, stillThere);
           message +=
             index.entries.length > 0
               ? ` Name index: ${index.entries.length.toLocaleString()} entries.`
-              : ` Still no name index: ${index.refusedBecause ?? 'no entry was found'}.`;
+              : isTaqrib(book.title)
+                ? ' No name index, by design: it is read as narrator profiles.'
+                : ` Still no name index: ${index.refusedBecause ?? 'no entry was found'}.`;
         }
         setResult({ bookId: book.id, tone: 'done', message });
-        onWritten?.();
       } catch (error) {
-        if (abort.signal.aborted) {
+        const why = error instanceof Error ? error.message : String(error);
+        if (written !== null) {
+          setResult({ bookId: book.id, tone: 'error', message: `${written} Its index could not be rebuilt: ${why}` });
+        } else if (abort.signal.aborted) {
           setResult({ bookId: book.id, tone: 'refused', message: 'Cancelled. Nothing was changed.' });
         } else {
-          setResult({
-            bookId: book.id,
-            tone: 'error',
-            message: `Could not re-read the contents: ${error instanceof Error ? error.message : String(error)}`,
-          });
+          setResult({ bookId: book.id, tone: 'error', message: `Could not re-read the contents: ${why}` });
         }
       } finally {
+        if (written !== null) onWritten?.();
         controller.current = null;
         setRunning(null);
       }

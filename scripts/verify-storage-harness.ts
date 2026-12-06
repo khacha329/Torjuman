@@ -691,6 +691,12 @@ const phases: Record<string, Phase> = {
     ] as never));
     await record.step('listTocNodes A after the refusal (as before it)', () => s.listTocNodes(A));
     await record.step('listTocNodes B after the refusal', () => s.listTocNodes(B));
+    // A row the store itself refuses (no key) once the transaction has begun
+    // and the book's rows are queued for deletion: the whole swap aborts.
+    await record.step('replaceTocNodes A with a row that has no id (aborted inside the transaction)', () => s.replaceTocNodes(A, [
+      node(A, 0, 'لن يكتب', 1, 0, null, 0), { bookId: A, parentId: null, title: 'بلا مفتاح', pageIndex: 2, order: 1, depth: 0 },
+    ] as never));
+    await record.step('listTocNodes A after the abort (as before it)', () => s.listTocNodes(A));
     await record.step('replaceTocNodes A []', () => s.replaceTocNodes(A, []));
     await record.step('listTocNodes A after [] (none)', () => s.listTocNodes(A));
     await record.step('replaceTocNodes missing []', () => s.replaceTocNodes('shamela-999999', []));

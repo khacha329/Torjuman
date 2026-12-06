@@ -566,7 +566,10 @@ Edges the steps add:
   with no headings, `services/retrievalLog.ts`). Allowed; `services` imports
   only `lib` and `types`, so no cycle.
 - step 3: **`ui/settings → ingest`** (the repair button calls `ingest`'s
-  re-read). Allowed; `ingest` imports no UI, so no cycle.
+  re-read). Allowed; `ingest` imports no UI, so no cycle. As built, also
+  **`ui → ingest`, `ui → biography`, `ui → dictionary`** (the shared hook
+  `ui/useRereadContents.ts`, which rebuilds the name or root index after
+  the write, since `ingest` imports neither). Allowed; no cycle.
 - step 6: **`biography → lib`** if the cutter folds with `lib/arabic`
   directly (today it folds through `retrieval/narrator`'s `foldName`).
   Allowed (domain may import `lib`).
@@ -710,6 +713,11 @@ No step breaks a rule in `docs/refactor/layers.json`.
 - Check D: a scenario for `replaceTocNodes` (the book's rows replaced, other
   books' and every other store's rows untouched, the share adapter
   ignoring it); re-baseline `storage.json` for the new scenario only.
+  *As built:* `family/before-init` and `share-adapter` were re-baselined
+  too, as both list every adapter method; the two contents shapes (R4) are
+  tested in check V on `mapContents`, and on the owner's exports of Siyar
+  and Usd, rather than as D scenarios, since D stores rows and the mapping
+  is a pure function.
 - The id mapping (Design 5) tested on synthetic contents in both shapes
   (one-level, and depth-first-numbered like Usd's export) and on a book
   where a referenced node disappears, which must refuse and write nothing;

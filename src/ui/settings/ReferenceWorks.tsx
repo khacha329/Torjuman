@@ -53,6 +53,11 @@ export function ReferenceWorks() {
   // with too few contents lines, which is why its name index is refused or
   // short; the counts and the name index line are read again once it writes.
   const reread = useRereadContents(refresh);
+  // While contents are being re-read nothing else on the list runs: a book
+  // removed mid-read would have its new contents written after it (the
+  // re-read checks for that too), and an index rebuilt then would be built
+  // from the old contents.
+  const locked = busy !== null || reread.running !== null;
 
   const rebuild = async (book: Book) => {
     setBusy({ id: book.id, label: 'Indexing…' });
@@ -136,7 +141,7 @@ export function ReferenceWorks() {
                 (busy?.id === book.id && busy.label === 'Indexing…' ? (
                   <Spinner label="Indexing…" />
                 ) : (
-                  <Button disabled={busy !== null} onClick={() => void rebuild(book)}>
+                  <Button disabled={locked} onClick={() => void rebuild(book)}>
                     Rebuild index
                   </Button>
                 ))}
@@ -145,7 +150,7 @@ export function ReferenceWorks() {
               ) : (
                 <Button
                   variant="danger"
-                  disabled={busy !== null}
+                  disabled={locked}
                   onClick={() => void remove(book)}
                 >
                   Remove

@@ -1,6 +1,6 @@
 import type { TocNode } from '../types';
 import type { ParsedTocNode } from '../shamela/parseBook';
-import { blockSearchText } from '../lib/arabic';
+import { expandHonorifics, foldDigits, normalize } from '../lib/arabic';
 
 // Re-read contents (reference-works plan, Design 5): new contents for a book
 // already in the library, mapped onto the ids its rows already carry.
@@ -45,9 +45,23 @@ interface Placed {
   depth: number;
 }
 
-/** A title as matched: folded as search folds it, honorific signs written out (turath writes them out, Shamela may not). */
+/**
+ * A title as matched: honorific signs written out (a stored title may carry
+ * one: an old import's, or a source that starts using them; `turathToc` has
+ * always written them out), folded as search folds it, and then letters and
+ * digits only. Punctuation goes because the two sources punctuate one
+ * heading differently: Siyar's «من مولده -صلى الله عليه وسلم- إلى هجرته
+ * الشريفة:» on Shamela has neither the dashes nor the colon in turath's file,
+ * and kept them stranded the one block section that turned on it (the
+ * owner's export, mapped onto turath's file on the PC). Digits stay, folded
+ * to one script: a numbered entry («٥ - أحمد») must not become the same
+ * title as the next one with the same name.
+ */
 function foldTitle(title: string): string {
-  return blockSearchText(title);
+  return foldDigits(normalize(expandHonorifics(title)))
+    .replace(/[^ء-ي0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** Separators that no folded title contains. */
@@ -56,9 +70,9 @@ const PAGE_JOIN = '\u0002';
 
 /**
  * The tree in reading order: each node, then its children, siblings in
- * `rank` order. A node whose parent is missing, or one caught in a parent
- * loop (a corrupt row; never written by the app), is read as a root, so
- * every node appears exactly once.
+ * `rank` order. A node whose parent is missing, or whose chain of parents
+ * runs into a loop (a corrupt row; never written by the app), is read as a
+ * root, so every node appears exactly once.
  */
 function readingOrder<T>(
   items: readonly T[],

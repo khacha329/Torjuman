@@ -59,15 +59,21 @@ export function LibraryBookMenu({
   // the panel or Escape must not walk away from it with nothing on screen
   // saying it still runs. Cancel, beside its progress, stops it.
   const close = rereading ? () => {} : onClose;
+  // Read through a ref, so the effect below runs once: re-run on each
+  // progress tick, it would take the focus back to the panel from Cancel.
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
+      if (event.key === 'Escape') closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     panel.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  }, []);
 
   // A folder that no longer exists reads as Unfiled, as the Library shows it.
   const filedIn = folderId !== null && folders.some((folder) => folder.id === folderId) ? folderId : null;

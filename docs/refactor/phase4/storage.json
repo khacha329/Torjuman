@@ -1519,6 +1519,22 @@
             ]
           }
         ],
+        [
+          "replaceTocNodes A with a row that has no id (aborted inside the transaction)",
+          {
+            "rejected": "DataError: Failed to execute 'put' on 'IDBObjectStore': Evaluating the object store's key path did not yield a value."
+          }
+        ],
+        [
+          "listTocNodes A after the abort (as before it)",
+          {
+            "value": [
+              {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الأول (مصحح)","pageIndex":1,"order":0,"depth":0},
+              {"id":"shamela-990001:toc7","bookId":"shamela-990001","parentId":"shamela-990001:toc0","title":"فرع جديد","pageIndex":1,"order":1,"depth":1},
+              {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الثاني","pageIndex":2,"order":2,"depth":0}
+            ]
+          }
+        ],
         ["replaceTocNodes A []",{"value":"(undefined)"}],
         ["listTocNodes A after [] (none)",{"value":[]}],
         ["replaceTocNodes missing []",{"value":"(undefined)"}],
@@ -1739,6 +1755,12 @@
       },
       "otherStoresUntouched": true,
       "otherBookContentsUntouched": true,
+      "uncaughtInPage": [
+        "The transaction was aborted, so the request cannot be fulfilled.",
+        "The transaction was aborted, so the request cannot be fulfilled.",
+        "The transaction was aborted, so the request cannot be fulfilled.",
+        "The transaction was aborted, so the request cannot be fulfilled."
+      ],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}

@@ -280,7 +280,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 148 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 149 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -410,6 +410,7 @@ flowchart TB
   ui --> app
   ui --> biography
   ui --> catalog
+  ui --> dictionary
   ui --> ingest
   ui --> library
   ui --> platform_http
@@ -483,7 +484,7 @@ flowchart TB
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |
 | `types` | 0 | nothing |
-| `ui` | 4 | app, biography, catalog, ingest, lib, library, platform/http, platform/storage _t_, services, shamela, translation/providers, types _t_, ui/kit |
+| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, platform/http, platform/storage _t_, services, shamela, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |

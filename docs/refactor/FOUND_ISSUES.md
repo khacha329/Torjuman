@@ -7697,7 +7697,12 @@ heading, until step 3's mapped re-read (Design 5) rewrites them. Not seen on
 a device. A fix leaves an existing book's contents as they are in
 `createBookFromPreview` (step 3's "Re-read contents" is the road to new
 ones), or maps them by title path as Design 5 does; the owner's choice,
-asked in step 2's PR.
+asked in step 2's PR. Step 3's re-read (`ingest/rereadContents.ts`) does
+not guard against it either: a catalog batch or Add book that reaches the
+same book while its contents are being re-read writes through
+`createBookFromPreview` meanwhile, and the re-read's swap then replaces
+those rows (by reading; the re-read refuses only while the crawler runs
+that book).
 
 ## 231. Nothing keeps the screen on while a preview reads a large book's contents (2026-12-06, by reading; found by the review of the reference-works plan's step 2)
 
@@ -7714,7 +7719,8 @@ seen. The catalog batch holds `beginActivity` for its whole run but no wake
 lock before its crawl starts either. The owner's check M (an al-Iṣāba
 preview on the tablet, timed) is where it would show. A fix takes the wake
 lock for the contents read as the crawl does, and `beginActivity` as the
-catalog batch does.
+catalog batch does. Step 3's Re-read contents from Shamela reads the same
+branches (al-Iṣāba's ≈1,376, about 6 minutes) and holds neither either.
 
 ## 232. A contents read whose connection is gone looks frozen, not failed (2026-12-06, seen on the tablet in check M of the reference-works plan's step 2)
 
@@ -7759,3 +7765,23 @@ every block its section again from the new contents (`TocIndex.resolve` on
 its page, as the import does), which rewrites every block of the book; the
 owner's answer was not for now, revisited if a refusal is ever seen on the
 owner's books.
+
+## 234. A fresh import numbers nested contents breadth-first, and two readers take that order as reading order (2026-12-07, by reading; found by the review of the reference-works plan's step 3)
+
+Since step 2, `expandContents` gives each branch's lines `order =
+toc.length` as it reads them, a level at a time, and `createBookFromPreview`
+stores that `order` (and the id made from it). So in a book whose contents
+nest, every line of one level sorts before every line of the next:
+al-Iṣāba's people, four to seven levels deep, are not in reading order by
+`order`. Two readers sort by `order` and take the result as reading order:
+`buildBiographyIndex`'s next-entry bound (`biography/buildIndex.ts`,
+`inOrder` and `endPageIndex: next.pageIndex`), so an entry may be bounded
+by a line from elsewhere in the book, even one on an earlier page; and the
+share sheet's "chapters after it" (`ui/reader/ShareChapter.tsx`, `ordered`).
+The contents drawer builds a tree and is not affected. Not seen on a
+device: the tablet's al-Iṣāba is a turath import (numbered in reading
+order), and its Siyar was crawled one level deep. A book's `order` is put
+in reading order by Re-read contents (step 3), which reassigns it; a fix
+for new imports gives `order` in reading order in `createBookFromPreview`
+while keeping the ids it makes today.
+

@@ -10732,6 +10732,13 @@ console.log('\n=== Re-read contents: ids mapped (reference-works step 3) ===');
   // against the words turath writes out.
   const folded = ok(mapContents(BOOK, [stored(0, 'ذكر النبي ﷺ', 2, null, 0, 0)], [parsed('t0', null, 'ذِكْرُ النَّبِيِّ صلى الله عليه وسلم', 2, 0, 0)], [`${BOOK}:toc0`]));
   check('a title matches with its vowels and honorific sign folded', short(folded.nodes[0].id), 'toc0');
+  // Shamela and turath punctuate one heading differently (Siyar's, measured
+  // on the owner's export against turath's file): punctuation is not compared.
+  const punctuated = ok(mapContents(BOOK, [stored(0, 'من مولده -صلى الله عليه وسلم- إلى هجرته الشريفة:', 167, null, 0, 0)], [parsed('t0', null, 'من مولده صلى الله عليه وسلم إلى هجرته الشريفة', 167, 0, 0)], [`${BOOK}:toc0`]));
+  check('  and with its dashes and colon left out', short(punctuated.nodes[0].id), 'toc0');
+  // Digits are compared, in either script: numbered entries with one name on one page stay apart.
+  const numbered = ok(mapContents(BOOK, [stored(0, '٥ - أحمد', 4, null, 0, 0), stored(1, '٦ - أحمد', 4, null, 1, 0)], [parsed('t0', null, '6 - أحمد', 4, 0, 0)], [`${BOOK}:toc1`]));
+  check('  a number is part of the title, whichever digits write it', [shape(numbered.nodes).map((row) => row[0]), numbered.dropped], [['toc1'], 1]);
 
   // New ids start above every id the book has used, a block's dangling one included.
   const above = ok(mapContents(BOOK, [stored(0, 'أ', 1, null, 0, 0)], [parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 2, 1, 0)], [`${BOOK}:toc0`, `${BOOK}:toc40`]));
@@ -10741,41 +10748,83 @@ console.log('\n=== Re-read contents: ids mapped (reference-works step 3) ===');
 
   // The re-read itself, against a fake Shamela and a fake store: what it
   // asks, and whether it writes.
-  const landingPage = (lines: [string, number][]) =>
+  const landingPage = (lines: [string, number][], branch = false) =>
     `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
-    lines.map(([title, page]) => `<li>-<a href="https://shamela.ws/book/77/${page}">${title}</a></li>`).join('') +
+    lines.map(([title, page], index) => `<li>${branch && index === 0 ? '<button type="button" data-id="10" class="exp_bu"></button>' : '-'}<a href="https://shamela.ws/book/77/${page}">${title}</a></li>`).join('') +
     `</ul></div></body></html>`;
-  const run = async (options: { lines: [string, number][]; stored: Toc[]; referenced: string[]; crawling?: boolean }) => {
+  // A turath file for book 77 in the rebuilt key layout (as the turath
+  // section above builds one): headings, or none, and n pages.
+  const turathFile = (headings: [string, number][] | null, pages: number) => JSON.stringify({
+    'ً': { 'ٌ': 77, 'ٍ': 'كتاب', 'ّ': 'الكتاب: كتاب' },
+    'ٙ': headings ? { 'ٚ': ['x'], 'ٛ': headings.map(([title, page]) => ({ title, level: 1, page })), '٠': [] } : { '٠': [] },
+    pages: Array.from({ length: pages }, (_, index) => ({ text: 'نص', vol: '1', page: index + 1 })),
+  });
+  const run = async (options: {
+    lines: [string, number][]; stored: Toc[]; referenced: string[]; crawling?: boolean;
+    source?: 'shamela' | 'turath'; turath?: string; bookSource?: 'shamela' | 'turath';
+    branchGone?: boolean; removed?: boolean; abortAfterFetch?: boolean;
+  }) => {
     const asked: string[] = [];
     const written: Toc[][] = [];
+    const abort = new AbortController();
     const http = {
       get: async (url: string) => {
         asked.push(url);
-        return { status: 200, ok: true, body: landingPage(options.lines) };
+        if (options.abortAfterFetch) abort.abort();
+        if (url.includes('files.turath.io')) return { status: 200, ok: true, body: options.turath ?? '' };
+        if (url.includes('titlechilds')) return { status: 404, ok: false, body: '' };
+        return { status: 200, ok: true, body: landingPage(options.lines, options.branchGone) };
       },
     } as unknown as import('../src/platform/http/HttpClient').HttpClient;
+    const book = { id: BOOK, shamelaId: 77, totalPages: 20, source: options.bookSource ?? 'shamela' } as import('../src/types').Book;
     const storage = {
+      getBook: async () => (options.removed ? undefined : book),
       listTocNodes: async () => options.stored,
       listBlockTocNodeIds: async () => options.referenced,
       replaceTocNodes: async (_bookId: string, nodes: Toc[]) => {
         written.push(nodes);
       },
     } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
-    const book = { id: BOOK, shamelaId: 77, totalPages: 20, source: 'shamela' } as import('../src/types').Book;
-    const outcome = await rereadContents(http, storage, book, 'shamela', { isCrawling: () => options.crawling ?? false });
+    let outcome: Awaited<ReturnType<typeof rereadContents>> | { threw: string };
+    try {
+      outcome = await rereadContents(http, storage, book, options.source ?? 'shamela', {
+        isCrawling: () => options.crawling ?? false, signal: abort.signal,
+      });
+    } catch (error) {
+      outcome = { threw: (error as Error).name };
+    }
     return { outcome, asked: asked.length, written };
   };
+  const refusedWith = (result: Awaited<ReturnType<typeof run>>, start: string) =>
+    'kind' in result.outcome && result.outcome.kind === 'refused' && result.outcome.reason.startsWith(start);
   const twoLines = [stored(0, 'باب أ', 1, null, 0, 0), stored(1, 'باب ب', 5, null, 1, 0)];
   const added = await run({ lines: [['باب أ', 1], ['باب ب', 5], ['باب ج', 9]], stored: twoLines, referenced: [`${BOOK}:toc1`] });
   check('re-read from Shamela: written once, ids kept, the new line numbered above', [added.outcome, added.written.length, added.written[0]?.map((node) => short(node.id))], [
     { kind: 'replaced', source: 'shamela', before: 2, after: 3, kept: 2, added: 1, dropped: 0 }, 1, ['toc0', 'toc1', 'toc2'],
   ]);
   const lost = await run({ lines: [['باب أ', 1]], stored: twoLines, referenced: [`${BOOK}:toc1`] });
-  check('  a section a paragraph points to is missing: refused, nothing written', [lost.outcome.kind, lost.written.length, lost.outcome.kind === 'refused' && lost.outcome.reason.startsWith('1 section your paragraphs point to is not in the new contents («باب ب»)')], ['refused', 0, true]);
+  check('  a section a paragraph points to is missing: refused, nothing written', [lost.written.length, refusedWith(lost, '1 section your paragraphs point to is not in the new contents («باب ب»)')], [0, true]);
   const none = await run({ lines: [], stored: twoLines, referenced: [] });
-  check('  the source lists no contents: refused, nothing written', [none.outcome.kind, none.written.length], ['refused', 0]);
+  // parseBookPage takes a page with no contents list for one it cannot read.
+  check('  a Shamela page that lists no contents: refused as unreadable, nothing written', [none.written.length, refusedWith(none, 'Shamela’s page for this book could not be read')], [0, true]);
   const busy = await run({ lines: [['باب أ', 1]], stored: twoLines, referenced: [], crawling: true });
-  check('  while the book is being crawled: refused before asking anything', [busy.outcome.kind, busy.asked, busy.written.length], ['refused', 0, 0]);
+  check('  while the book is being crawled: refused before asking anything', [busy.asked, busy.written.length, refusedWith(busy, 'This book is being imported now')], [0, 0, true]);
+  const unread = await run({ lines: [['باب أ', 1], ['باب ب', 5]], stored: twoLines, referenced: [], branchGone: true });
+  check('  a branch that could not be read: refused, nothing written', [unread.written.length, refusedWith(unread, '1 branch of the contents could not be read')], [0, true]);
+  const removed = await run({ lines: [['باب أ', 1], ['باب ب', 5]], stored: twoLines, referenced: [], removed: true });
+  check('  the book removed while its contents were read: refused, nothing written', [removed.written.length, refusedWith(removed, 'This book was removed')], [0, true]);
+  const cancelled = await run({ lines: [['باب أ', 1], ['باب ب', 5]], stored: twoLines, referenced: [], abortAfterFetch: true });
+  check('  Cancel: an AbortError, nothing written', [cancelled.outcome, cancelled.written.length], [{ threw: 'AbortError' }, 0]);
+  const fromTurath = await run({ lines: [], stored: twoLines, referenced: [`${BOOK}:toc1`], source: 'turath', turath: turathFile([['باب أ', 1], ['باب ب', 5], ['باب د', 12]], 20) });
+  check('re-read from turath for a Shamela book of as many pages: written, ids kept', [fromTurath.outcome, fromTurath.written[0]?.map((node) => short(node.id))], [
+    { kind: 'replaced', source: 'turath', before: 2, after: 3, kept: 2, added: 1, dropped: 0 }, ['toc0', 'toc1', 'toc2'],
+  ]);
+  const otherPages = await run({ lines: [], stored: twoLines, referenced: [], source: 'turath', turath: turathFile([['باب أ', 1]], 19) });
+  check('  turath’s copy with another page count: refused, nothing written', [otherPages.written.length, refusedWith(otherPages, 'turath.io’s copy has 19 pages and this book 20')], [0, true]);
+  const ownTurath = await run({ lines: [], stored: twoLines, referenced: [], source: 'turath', bookSource: 'turath', turath: turathFile([['باب أ', 1], ['باب ب', 5]], 19) });
+  check('  a turath book is its own source: the page count is not compared', [ownTurath.written.length, 'kind' in ownTurath.outcome && ownTurath.outcome.kind], [1, 'replaced']);
+  const noHeadings = await run({ lines: [], stored: twoLines, referenced: [], source: 'turath', turath: turathFile(null, 20) });
+  check('  turath’s file with no headings: refused, nothing written', [noHeadings.written.length, refusedWith(noHeadings, 'turath.io’s file for this book has no list of headings')], [0, true]);
 }
 
 // ------------------------------------------------------------------ done

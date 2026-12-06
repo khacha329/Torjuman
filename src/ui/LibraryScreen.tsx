@@ -431,12 +431,15 @@ export function LibraryScreen() {
           canMoveEarlier={menuSection.books[0]?.id !== menuBook.id}
           canMoveLater={menuSection.books[menuSection.books.length - 1]?.id !== menuBook.id}
           onPin={(pinned) => {
-            setMenuFor(null);
+            // The menu closes on a choice, except while its book's contents
+            // are being re-read: closed, nothing would show that read's
+            // progress or result.
+            if (!reread.running) closeMenu();
             void pin(menuBook, pinned);
           }}
           onMove={(delta) => void move(menuBook, delta)}
           onFile={(folderId) => {
-            setMenuFor(null);
+            if (!reread.running) closeMenu();
             void file(menuBook, folderId);
           }}
           rereading={reread.running?.bookId === menuBook.id ? reread.running : null}
