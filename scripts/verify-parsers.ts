@@ -1427,7 +1427,7 @@ if (!dictBook) {
     if (!html) continue;
     const parent = fullToc.find((node) => node.key === branch.parentKey);
     if (!parent) continue;
-    const children = parseTocBranch(html, 12145, parent.key, parent.depth, branchOrder);
+    const children = parseTocBranch(html, 12145, parent.key, parent.depth, branchOrder).toc;
     branchOrder += children.length;
     fullToc.push(...children);
   }
@@ -10425,6 +10425,196 @@ console.log('\n=== Fast import from turath: refused for a book already here, fal
     check('a turath import paused before its pages were written: paused, the book row there', [first, storage.books.get(BOOK)?.source, storage.pages.size], ['paused', 'turath', 0]);
     const second = await crawler.start(BOOK);
     check('  Resume continues from turath — never a Shamela crawl of the gaps', [second, http.asked.filter((u) => u.includes('shamela.ws')).length, storage.pages.size, storage.books.get(BOOK)!.importStatus], ['complete', 0, 3, 'complete']);
+  }
+}
+
+// ------------------------------------------- contents to any depth (step 2)
+
+// shamela.ws lists only the top of a large book's contents on its landing page;
+// each collapsed line is fetched from /ajax/titlechilds, and its own lines can be
+// collapsed in turn. The expander was `<a class="exp_bu">` and became
+// `<button class="exp_bu">` (FOUND_ISSUES 193), and the import opened one level
+// only (221). The fixtures are the two biographies' landing pages and two of
+// al-Iṣāba's branches as fetched on 2026-12-05; the expansion itself runs on
+// made-up markup against a fake server, so its order, retries, failures and
+// cancel are checked without a network.
+console.log('\n=== Contents to any depth ===');
+{
+  const { parseTocBranch } = await import('../src/shamela/parseBook');
+  const { expandContents } = await import('../src/ingest/expandContents');
+
+  const usd = parseBookPage(read('book-1110-2026-12.html'), 1110);
+  check('Usd al-Ghāba: the landing page\'s <button> expanders are read as collapsed branches', [usd?.collapsedBranches.length, usd?.collapsedBranches.slice(0, 4).map((b) => b.titleId)], [38, ['1', '20', '37', '415']]);
+  check('  each hangs under the contents line it sits on', usd?.collapsedBranches.every((b) => usd.toc.some((node) => node.key === b.parentKey)), true);
+  const isaba = parseBookPage(read('book-9767-2026-12.html'), 9767);
+  check('al-Iṣāba: 8 collapsed branches, first 1, 1816, 3563', [isaba?.collapsedBranches.length, isaba?.collapsedBranches.slice(0, 3).map((b) => b.titleId)], [8, ['1', '1816', '3563']]);
+
+  const branches: Record<string, string> = JSON.parse(read('toc-9767-branches-2026-12.json'));
+  const nested = parseTocBranch(branches['1'], 9767, 't0', 0, 500);
+  check('a branch\'s own collapsed lines are returned, not dropped (11, first 2, 17, 44)', [nested.collapsedBranches.length, nested.collapsedBranches.slice(0, 3).map((b) => b.titleId)], [11, ['2', '17', '44']]);
+  check('  its lines are one level down, numbered from startOrder, keyed under the parent', [nested.toc[0].depth, nested.toc[0].order, nested.toc[0].key, nested.toc[0].parentKey], [1, 500, 't0_b500', 't0']);
+  check('  a nested branch hangs under its own line', nested.collapsedBranches[0].parentKey, nested.toc[0].key);
+  const leaf = parseTocBranch(branches['2'], 9767, 't0_b500', 1, 600);
+  check('a branch of plain lines has none collapsed', [leaf.toc.length > 0, leaf.collapsedBranches.length, leaf.toc[0].depth], [true, 0, 2]);
+
+  // The older markup, an <a> expander, is still read: a page cached by the
+  // site's CDN, or a book not yet moved to the new template, may serve it.
+  const landing = (expander: (id: number) => string) =>
+    `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+    `<li>${expander(10)}<a href="https://shamela.ws/book/77/1">باب أ</a></li>` +
+    `<li>-<a href="https://shamela.ws/book/77/5">باب ب</a></li>` +
+    `<li>${expander(20)}<a href="https://shamela.ws/book/77/9">باب ج</a></li>` +
+    `</ul></div></body></html>`;
+  const oldForm = parseBookPage(landing((id) => `<a href="#" data-id="${id}" class="exp_bu">[+]</a>`), 77);
+  const newForm = parseBookPage(landing((id) => `<button type="button" data-id="${id}" class="exp_bu"></button>`), 77);
+  check('the old <a class="exp_bu"> and the new <button> read the same', [oldForm?.collapsedBranches, oldForm?.toc.map((n) => n.title)], [[{ titleId: '10', parentKey: 't0' }, { titleId: '20', parentKey: 't2' }], ['باب أ', 'باب ب', 'باب ج']]);
+  check('  the same as the <button> form', oldForm?.collapsedBranches, newForm?.collapsedBranches);
+  check('  and the expander is never taken for a title', newForm?.toc.map((n) => [n.title, n.pageIndex]), [['باب أ', 1], ['باب ب', 5], ['باب ج', 9]]);
+
+  // A made-up tree: 10 → (11 → (12), plain), 20 → (21). Each branch's markup
+  // lists its lines and the expanders of those that open further.
+  const branch = (lines: [string, number, number?][]) =>
+    `<ul>${lines.map(([title, page, id]) => `<li>${id ? `<button type="button" data-id="${id}" class="exp_bu"></button>` : '-'}<a href="https://shamela.ws/book/77/${page}">${title}</a></li>`).join('')}</ul>`;
+  const tree: Record<string, string> = {
+    '10': branch([['أ١', 2, 11], ['أ٢', 3]]),
+    '11': branch([['أ١أ', 2, 12]]),
+    '12': branch([['أ١أ١', 2]]),
+    '20': branch([['ج١', 10, 21]]),
+    '21': branch([['ج١أ', 11]]),
+  };
+  const fast = { maxInFlight: 3, maxPerSecond: 1000, minPerSecond: 1, recoverAfter: 50, recoverStep: 0.5, maxHoldMs: 1000 };
+  let now = 0;
+  const sleeps: number[] = [];
+  const clock = { now: () => now, sleep: async (ms: number) => { sleeps.push(ms); now += ms; } };
+  type Answer = { status: number; body?: string; headers?: Record<string, string> };
+  const serve = (override: (id: string, attempt: number) => Answer | null = () => null) => {
+    const asked: string[] = [];
+    const get = async (url: string) => {
+      const id = /\/ajax\/titlechilds\/77\/(\d+)$/.exec(url)?.[1] ?? '?';
+      asked.push(id);
+      const answer = override(id, asked.filter((x) => x === id).length) ?? (tree[id] ? { status: 200, body: tree[id] } : { status: 404, body: '' });
+      return { status: answer.status, ok: answer.status >= 200 && answer.status < 300, body: answer.body ?? '', headers: answer.headers };
+    };
+    return { get, asked };
+  };
+
+  {
+    const server = serve();
+    const progress: string[] = [];
+    const expanded = await expandContents(server.get, 77, newForm!, { pace: fast, clock, onProgress: ({ done, found }) => progress.push(`${done}/${found}`) });
+    check('every level opened: 3 landing lines and 6 under them', [expanded.toc.length, expanded.failed], [9, 0]);
+    check('  appended a level at a time: both first-level branches, then the second level, then the third', expanded.toc.slice(3).map((n) => [n.title, n.depth, n.order]),
+      [['أ١', 1, 3], ['أ٢', 1, 4], ['ج١', 1, 5], ['أ١أ', 2, 6], ['ج١أ', 2, 7], ['أ١أ١', 3, 8]]);
+    check('  each line under its own parent', expanded.toc.slice(3).map((n) => expanded.toc.find((p) => p.key === n.parentKey)?.title),
+      ['باب أ', 'باب أ', 'باب ج', 'أ١', 'ج١', 'أ١أ']);
+    // A level's branches are asked for together, so within a level they may
+    // answer in any order; the levels themselves never interleave.
+    check('  one request per branch, a level at a time', [server.asked.slice(0, 2).sort(), server.asked.slice(2, 4).sort(), server.asked.slice(4)], [['10', '20'], ['11', '21'], ['12']]);
+    check('  progress counts branches answered of those found so far', progress, ['0/2', '1/2', '2/2', '2/4', '3/4', '4/4', '4/5', '5/5']);
+  }
+
+  {
+    // A book whose contents open one level only is numbered exactly as the
+    // old one-level expansion numbered it, so its stored ids (bookId:toc<order>)
+    // stay the same on a re-read.
+    const flat: Record<string, string> = { '10': branch([['أ١', 2], ['أ٢', 3]]), '20': branch([['ج١', 10]]) };
+    const old = [...newForm!.toc];
+    let order = old.length;
+    for (const b of newForm!.collapsedBranches) {
+      const parent = old.find((node) => node.key === b.parentKey)!;
+      const children = parseTocBranch(flat[b.titleId], 77, parent.key, parent.depth, order).toc;
+      order += children.length;
+      old.push(...children);
+    }
+    const server = serve((id) => ({ status: 200, body: flat[id] }));
+    const expanded = await expandContents(server.get, 77, newForm!, { pace: fast, clock });
+    check('a one-level book: the same lines, keys and order as the one-level expansion', expanded.toc.map((n) => [n.key, n.order, n.title]), old.map((n) => [n.key, n.order, n.title]));
+  }
+
+  {
+    // A 429 is retried (after its Retry-After), a 503 too; a branch that is
+    // gone (404) is counted, not retried, and the rest of the contents is kept.
+    sleeps.length = 0;
+    const server = serve((id, attempt) =>
+      id === '20' && attempt === 1 ? { status: 429, headers: { 'retry-after': '30' } }
+      : id === '11' && attempt < 3 ? { status: 503 }
+      : id === '21' ? { status: 404 }
+      : null);
+    const patient = { ...fast, maxHoldMs: 300_000 };
+    const expanded = await expandContents(server.get, 77, newForm!, { pace: patient, clock });
+    check('a 429 and a 503 retried to an answer; a 404 counted as failed, once', [expanded.failed, expanded.toc.length, server.asked.filter((x) => x === '21').length, server.asked.filter((x) => x === '11').length], [1, 8, 1, 3]);
+    // The backoffs between tries add up to 4 s here; only the limiter holding
+    // for the 30 s Retry-After brings the waits past 30 s.
+    const waited = sleeps.reduce((total, ms) => total + ms, 0);
+    expect('  the 429\'s Retry-After (30 s) was waited out', waited >= 30_000, `(waited ${waited} ms)`);
+    const always = serve((id) => (id === '10' ? { status: 500 } : null));
+    const gaveUp = await expandContents(always.get, 77, newForm!, { pace: fast, clock });
+    check('a branch failing every try: three tries, counted, its lines missing', [always.asked.filter((x) => x === '10').length, gaveUp.failed, gaveUp.toc.some((n) => n.title === 'أ١')], [3, 1, false]);
+  }
+
+  {
+    // Cancel: the read stops and rejects with an AbortError, and asks nothing more.
+    const controller = new AbortController();
+    const server = serve();
+    const get = async (url: string) => {
+      const answer = await server.get(url);
+      controller.abort();
+      return answer;
+    };
+    let error: unknown = null;
+    try {
+      await expandContents(get, 77, newForm!, { pace: fast, clock, signal: controller.signal });
+    } catch (caught) {
+      error = caught;
+    }
+    check('cancel rejects with an AbortError and stops at the level it was on', [(error as Error | null)?.name, server.asked.length <= 2], ['AbortError', true]);
+  }
+
+  {
+    // No answer at all, once: a Wi-Fi blip. Retried like a timeout, as the
+    // crawler retries a page, and the read goes on.
+    const server = serve();
+    let blips = 0;
+    const get = async (url: string) => {
+      if (url.endsWith('/20') && blips++ === 0) throw new TypeError('Failed to fetch');
+      return server.get(url);
+    };
+    const expanded = await expandContents(get, 77, newForm!, { pace: fast, clock });
+    check('a network failure once: retried, every line read', [expanded.toc.length, expanded.failed, blips], [9, 0, 2]);
+  }
+
+  {
+    // Offline or refused: no answer on any try. The read fails with that
+    // error, and the rest of the level stops asking. A wide level, one
+    // request at a time; every other branch answers 503 twice, so its last
+    // try is still waiting for a slot when the failing branch gives up (the
+    // limiter serves waiters in order, so each retry queues behind them).
+    const wide = parseBookPage(
+      `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+        Array.from({ length: 12 }, (_, i) => `<li><button type="button" data-id="${30 + i}" class="exp_bu"></button><a href="https://shamela.ws/book/77/${i + 1}">باب ${i}</a></li>`).join('') +
+        `</ul></div></body></html>`,
+      77,
+    )!;
+    const asked: string[] = [];
+    const get = async (url: string) => {
+      const id = /(\d+)$/.exec(url)![1];
+      asked.push(id);
+      if (id === '31') throw new TypeError('Failed to fetch');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (asked.filter((x) => x === id).length < 3) return { status: 503, ok: false, body: '' };
+      return { status: 200, ok: true, body: branch([['س', 1]]) };
+    };
+    let error: unknown = null;
+    try {
+      await expandContents(get, 77, wide, { pace: { ...fast, maxInFlight: 1 }, clock });
+    } catch (caught) {
+      error = caught;
+    }
+    const askedAtFailure = asked.length;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    check('a network failure on every try rejects with its own error, after three tries', [(error as Error | null)?.message, asked.filter((x) => x === '31').length], ['Failed to fetch', 3]);
+    // Read to the end, the level would ask 11 × 3 + 3 = 36 times.
+    check('  and nothing more is asked after it: the rest of the level stopped', [asked.length, askedAtFailure < 36], [askedAtFailure, true]);
   }
 }
 
