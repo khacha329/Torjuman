@@ -7704,3 +7704,22 @@ lock before its crawl starts either. The owner's check M (an al-Iṣāba
 preview on the tablet, timed) is where it would show. A fix takes the wake
 lock for the contents read as the crawl does, and `beginActivity` as the
 catalog batch does.
+
+## 232. A contents read whose connection is gone looks frozen, not failed (2026-12-06, seen on the tablet in check M of the reference-works plan's step 2)
+
+In check M, an al-Iṣāba preview in DuckDuckGo stopped at "985 of 1268
+branches" and stayed there. The tablet reached the dev server through
+`adb reverse`, whose rule had been dropped (Android clears it when the USB
+link reconnects); the server and its proxy answered the PC at once. With no
+route, a request neither answers nor fails: `expandContents` waits out its
+30 s timeout, counts it as throttled (the `RateLimiter` halves its rate,
+down to one request every 4 s) and tries again, and a branch that times out
+three times is counted as unread while the read goes on. So a lost
+connection shows as a count that does not move for minutes, with nothing
+saying why, and could end, long after, in a preview with hundreds of
+"branches could not be read". Once the rule was restored the read
+recovered and finished with all 13,854 lines. The same holds for a tablet
+that loses its network through the Cloudflare proxy, by reading. A fix
+shows that Shamela has not answered for a while (as the crawl shows its
+waits), or fails the read when every request in flight has timed out in a
+row.
