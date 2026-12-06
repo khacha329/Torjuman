@@ -1,5 +1,5 @@
 # Reference works: biographies that find the person, sharḥ that finds the commentary, and a Companion profile
-Status: approved by the owner on 2026-12-05 (answers below; Q1 and Q2 still open)
+Status: approved by the owner on 2026-12-05 (answers below; Q1 open, Q2 skipped)
 Base commit: e5f5d57 (main, PR #67 merged)   Branch: claude/reference-audit (this plan and step 0); one `claude/<topic>` branch and PR per step below
 
 All `file:line` references are at e5f5d57. "The audit" is
@@ -1045,8 +1045,12 @@ placeholders, so those two are recorded as open.
 1. **Q1 — open.** The book and name were not given; asked again before
    step 5. Until they are, this session's default (not the owner's word)
    is that step 5 adds no scroll reset.
-2. **Q2 — open.** Not answered. Steps 0–2 do not need the exports; asked
-   again before step 3, which they were meant to precede.
+2. **Q2 — skipped (2026-12-07).** Asked again before step 3; the owner,
+   on a poor connection, put the tablet tests off and said to do as many
+   steps as possible now. By then the tablet's al-Iṣāba was a turath import
+   with its full contents, so only a crawled Siyar could have been
+   exported. Step 3 is written against the shapes the audit measured; the
+   owner's repair of a real book (step 3's M) is what checks it.
 3. **Q3 — yes.** Step 10a may run Gemini Flash-Lite on the 81 cut entries
    with the key loaded through `repro-lib.mjs`; it reports tokens only; no
    Gemini price goes into `models.ts`.

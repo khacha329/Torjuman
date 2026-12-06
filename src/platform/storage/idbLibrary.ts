@@ -273,6 +273,74 @@ export async function listTocNodes(
   return nodes.sort((a, b) => a.order - b.order);
 }
 
+/**
+ * A book's contents swapped for new ones: its rows found through the `byBook`
+ * index and deleted, and the new rows written, in one transaction, so a
+ * failure leaves the old contents whole. `putTocNodes` cannot do this: it is
+ * an upsert, and a re-read that drops or renumbers an entry would leave the
+ * old row beside the new ones (reference-works plan, Design 5).
+ *
+ * Every node must belong to the book: one that does not would survive the
+ * next replace of its own book, so it is refused before anything is touched.
+ */
+export async function replaceTocNodes(
+  handle: () => IDBPDatabase<Schema>,
+  bookId: string,
+  nodes: TocNode[],
+): Promise<void> {
+  const stray = nodes.find((node) => node.bookId !== bookId);
+  if (stray) {
+    throw new Error(`Contents entry ${stray.id} belongs to ${stray.bookId}, not ${bookId}; nothing was changed.`);
+  }
+  const tx = handle().transaction('tocNodes', 'readwrite');
+  try {
+    // Keys only: the rows themselves are not needed to delete them. The
+    // deletes are queued before the puts, and a transaction runs its
+    // requests in the order they were made, so a kept id is deleted and
+    // then written again, never the other way round.
+    const keys = await tx.store.index('byBook').getAllKeys(bookId);
+    await Promise.all([
+      ...keys.map((key) => tx.store.delete(key)),
+      ...nodes.map((node) => tx.store.put(node)),
+    ]);
+    await tx.done;
+  } catch (error) {
+    // As in adoptStagedBook: abort in case the failed request has not
+    // already, and wait for the end so nothing is left pending.
+    try {
+      tx.abort();
+    } catch {
+      // Already finished or aborted.
+    }
+    await tx.done.catch(() => {});
+    throw error;
+  }
+}
+
+/**
+ * The contents entries some block of the book names in its `tocNodeId`,
+ * each once. A contents re-read must keep every one of them (Design 5).
+ *
+ * A cursor rather than `listBlocks`, which would hold the whole book's text
+ * at once (al-Iṣāba's, on the tablet) to keep a few thousand ids; each block
+ * passes through and only its id string is kept, as `listPageMeta` does with
+ * pages.
+ */
+export async function listBlockTocNodeIds(
+  handle: () => IDBPDatabase<Schema>,
+  bookId: string,
+): Promise<string[]> {
+  const ids = new Set<string>();
+  const tx = handle().transaction('blocks', 'readonly');
+  let cursor = await tx.store.index('byBook').openCursor(bookId);
+  while (cursor) {
+    if (cursor.value.tocNodeId !== null) ids.add(cursor.value.tocNodeId);
+    cursor = await cursor.continue();
+  }
+  await tx.done;
+  return [...ids].sort();
+}
+
 export async function putPage(handle: () => IDBPDatabase<Schema>, page: Page): Promise<void> {
   await handle().put('pages', page);
 }

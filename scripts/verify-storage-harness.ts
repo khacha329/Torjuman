@@ -498,6 +498,8 @@ const phases: Record<string, Phase> = {
       ['adoptStagedBook', 'adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', 'putTocNodes', () => s.putTocNodes(rows.tocNodes as never)],
       ['listTocNodes', 'listTocNodes', () => s.listTocNodes(A)],
+      ['replaceTocNodes', 'replaceTocNodes', () => s.replaceTocNodes(A, rows.tocNodes.filter((node) => node.bookId === A) as never)],
+      ['listBlockTocNodeIds', 'listBlockTocNodeIds', () => s.listBlockTocNodeIds(A)],
       ['putPage', 'putPage', () => s.putPage(r('pages'))],
       ['putPages', 'putPages', () => s.putPages([r('pages')])],
       ['getPage', 'getPage', () => s.getPage(A, 1)],
@@ -646,6 +648,58 @@ const phases: Record<string, Phase> = {
     ] as never));
     await record.step('listTocNodes A (by order)', () => s.listTocNodes(A));
     await record.step('listTocNodes missing', () => s.listTocNodes('shamela-999999'));
+    return record.result();
+  },
+
+  /**
+   * Re-read contents (reference-works plan, step 3): a book's contents
+   * replaced in one transaction, and the section ids its blocks name. Only
+   * that book's `tocNodes` rows may change — the snapshots before and after
+   * hold every store, and the two extras compare them — and a node of
+   * another book refuses the whole call.
+   */
+  async 'family-toc-replace'() {
+    const record = new Recorder();
+    const s = await opened(record);
+    // Every store holds rows, so "untouched" below is about something.
+    await seedRaw(ALL_STORES);
+    const node = (bookId: string, index: number, title: string, page: number, order: number, parent: number | null, depth: number) => ({
+      ...toc(bookId, index, title, page), order, depth, parentId: parent === null ? null : `${bookId}:toc${parent}`,
+    });
+    await s.putTocNodes([toc(A, 0, 'الأول', 1), toc(A, 1, 'الثاني', 2), toc(A, 2, 'الثالث', 3), toc(B, 0, 'باب', 1)] as never);
+    await s.putBlocks([
+      block(A, 1, 0, 'نص في الأول.', { tocNodeId: `${A}:toc0` }),
+      block(A, 2, 1, 'نص في الثاني.', { tocNodeId: `${A}:toc1` }),
+      block(A, 2, 2, 'نص آخر في الثاني.', { tocNodeId: `${A}:toc1` }),
+      block(A, 3, 3, 'نص بلا باب.'),
+      block(B, 1, 0, 'نص في كتاب آخر.', { tocNodeId: `${B}:toc0` }),
+    ] as never);
+    await record.snapshot('before');
+    await record.step('listBlockTocNodeIds A (each once, sorted; a null skipped)', () => s.listBlockTocNodeIds(A));
+    await record.step('listBlockTocNodeIds B', () => s.listBlockTocNodeIds(B));
+    await record.step('listBlockTocNodeIds missing', () => s.listBlockTocNodeIds('shamela-999999'));
+    // toc0 and toc1 kept (toc0 retitled), toc2 gone, toc7 new and nested,
+    // order reassigned so toc7 sorts between them.
+    await record.step('replaceTocNodes A', () => s.replaceTocNodes(A, [
+      node(A, 0, 'الأول (مصحح)', 1, 0, null, 0), node(A, 7, 'فرع جديد', 1, 1, 0, 1), node(A, 1, 'الثاني', 2, 2, null, 0),
+    ] as never));
+    await record.step('listTocNodes A after (toc2 gone, toc7 between)', () => s.listTocNodes(A));
+    await record.step('listTocNodes B after (untouched)', () => s.listTocNodes(B));
+    await record.snapshot('after');
+    await record.step('replaceTocNodes A with a node of B (refused)', () => s.replaceTocNodes(A, [
+      node(A, 0, 'لن يكتب', 1, 0, null, 0), toc(B, 5, 'من كتاب آخر', 4),
+    ] as never));
+    await record.step('listTocNodes A after the refusal (as before it)', () => s.listTocNodes(A));
+    await record.step('listTocNodes B after the refusal', () => s.listTocNodes(B));
+    await record.step('replaceTocNodes A []', () => s.replaceTocNodes(A, []));
+    await record.step('listTocNodes A after [] (none)', () => s.listTocNodes(A));
+    await record.step('replaceTocNodes missing []', () => s.replaceTocNodes('shamela-999999', []));
+    await record.step('listBlockTocNodeIds A after (blocks untouched)', () => s.listBlockTocNodeIds(A));
+    const { before, after } = record.snapshots;
+    const without = (rows: Rows) => JSON.stringify({ ...rows, tocNodes: undefined });
+    const tocOf = (rows: Rows, bookId: string) => JSON.stringify((rows.tocNodes ?? []).filter((row) => row.bookId === bookId));
+    record.extra.otherStoresUntouched = without(before) === without(after);
+    record.extra.otherBookContentsUntouched = tocOf(before, B) === tocOf(after, B);
     return record.result();
   },
 
@@ -1493,7 +1547,7 @@ const phases: Record<string, Phase> = {
     const bundle = {
       version: 1, id: 'bundle-d', title: 'مشاركة تجريبية', createdAt: T0,
       sourceBook: { bookId: 'shamela-990005', shamelaId: 990005, title: 'كتاب مشارك', author: 'مؤلف', publisher: '' },
-      blocks: [block('shamela-990005', 1, 0, 'نص مشارك تجريبي.')],
+      blocks: [block('shamela-990005', 1, 0, 'نص مشارك تجريبي.', { tocNodeId: 'shamela-990005:toc0' })],
       pageMeta: [{ pageIndex: 1, volume: 1, printPage: 1 }],
       tocNodes: [], cards: [], explanations: [], sharh: [], marks: [], entities: [],
       resolved: { narrators: [], hadiths: [] },
@@ -1510,6 +1564,7 @@ const phases: Record<string, Phase> = {
       ['deleteStagedImports', () => s.deleteStagedImports()],
       ['adoptStagedBook', () => s.adoptStagedBook(r('books'), r('crawlStates'))],
       ['putTocNodes', () => s.putTocNodes(rows.tocNodes as never)], ['putPage', () => s.putPage(r('pages'))],
+      ['replaceTocNodes', () => s.replaceTocNodes(A, [])],
       ['putPages', () => s.putPages([r('pages')])],
       ['putBlocks', () => s.putBlocks(rows.blocks as never)], ['deleteBlocksForPage', () => s.deleteBlocksForPage(`${A}:p1`)],
       ['putEntities', () => s.putEntities(rows.entities as never)], ['clearEntities', () => s.clearEntities(A)],
@@ -1579,6 +1634,8 @@ const phases: Record<string, Phase> = {
       ['bundle: listBooks', () => s.listBooks()],
       ['bundle: getBook A (the visitor has it; the share does not)', () => s.getBook(A)],
       ['bundle: listBlocks A', () => s.listBlocks(A)],
+      ['bundle: listBlockTocNodeIds shared book', () => s.listBlockTocNodeIds('shamela-990005')],
+      ['bundle: listBlockTocNodeIds A (the visitor has blocks; the share does not)', () => s.listBlockTocNodeIds(A)],
       ['bundle: getCardByCacheKey (always a miss)', () => s.getCardByCacheKey('cache-a1')],
       ['bundle: getReadingPosition A (never recorded)', () => s.getReadingPosition(A)],
       ['bundle: getPage (no HTML travels)', () => s.getPage(A, 1)],

@@ -7738,3 +7738,24 @@ fails the read after three tries with "Failed to fetch". A fix
 shows that Shamela has not answered for a while (as the crawl shows its
 waits), or fails the read when every request in flight has timed out in a
 row.
+
+## 233. A contents re-read never moves a block to another section (2026-12-07, parked: the owner's Q13 in the reference-works plan, "no for now")
+
+"Re-read contents" (reference-works step 3, `ingest/rereadContents.ts`)
+writes only `tocNodes` rows, never blocks. Two things follow. **A re-read
+refuses** when a section some block points to (`Block.tocNodeId`) has no
+match in the new contents — a line Shamela or turath no longer lists, one
+moved to another page, or one of several same-title siblings on one page
+whose count changed (`ingest/contentsMapping.ts`) — and the book keeps its
+old contents. **A book that had no contents** (a fast import from a turath
+file whose headings were lost, 220) gets them, with its contents panel,
+jumps and name index, but its blocks keep `tocNodeId: null`: the card
+panel's Section scope, a shared chapter's subtree and translate-ahead's
+section bound find no section there. Likewise a block of a book whose
+contents were one level deep keeps the coarse section it was given, not the
+deeper one the re-read adds. Not seen on a device: the owner's books have
+not been repaired yet (step 3's check M). The way past both is to give
+every block its section again from the new contents (`TocIndex.resolve` on
+its page, as the import does), which rewrites every block of the book; the
+owner's answer was not for now, revisited if a refusal is ever seen on the
+owner's books.

@@ -10648,6 +10648,136 @@ console.log('\n=== Contents to any depth ===');
   }
 }
 
+console.log('\n=== Re-read contents: ids mapped (reference-works step 3) ===');
+{
+  const { mapContents, isContentsRefusal } = await import('../src/ingest/contentsMapping');
+  const { rereadContents } = await import('../src/ingest/rereadContents');
+  type Toc = import('../src/types').TocNode;
+  type Parsed = import('../src/shamela/parseBook').ParsedTocNode;
+  const BOOK = 'shamela-77';
+  // Stored rows: id number, title, page, parent's id number, order, depth.
+  const stored = (n: number, title: string, page: number, parent: number | null, order: number, depth: number): Toc => ({
+    id: `${BOOK}:toc${n}`, bookId: BOOK, parentId: parent === null ? null : `${BOOK}:toc${parent}`, title, pageIndex: page, order, depth,
+  });
+  // Parsed lines as expandContents returns them: breadth-first order.
+  const parsed = (key: string, parentKey: string | null, title: string, page: number, order: number, depth: number): Parsed => ({
+    key, parentKey, title, pageIndex: page, order, depth,
+  });
+  const short = (id: string) => id.slice(BOOK.length + 1);
+  const shape = (nodes: Toc[]) => nodes.map((node) => [short(node.id), node.title, node.order, node.parentId && short(node.parentId), node.depth]);
+  const ok = (result: ReturnType<typeof mapContents>) => {
+    if (isContentsRefusal(result)) throw new Error(`refused: ${result.stranded.map((node) => node.id).join(', ')}`);
+    return result;
+  };
+
+  // A book stored by the one-level expansion (Siyar's export): the top level
+  // at orders 0–2, one branch's children from 3. Shamela now lists a deeper
+  // line under b1 and a branch under C.
+  const oneLevel = [
+    stored(0, 'أ', 1, null, 0, 0), stored(1, 'ب', 5, null, 1, 0), stored(2, 'ج', 9, null, 2, 0),
+    stored(3, 'ب١', 5, 1, 3, 1), stored(4, 'ب٢', 6, 1, 4, 1),
+  ];
+  const oneLevelNew = [
+    parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 5, 1, 0), parsed('t2', null, 'ج', 9, 2, 0),
+    parsed('t1_b3', 't1', 'ب١', 5, 3, 1), parsed('t1_b4', 't1', 'ب٢', 6, 4, 1),
+    parsed('t2_b5', 't2', 'ج١', 10, 5, 1), parsed('t1_b3_b6', 't1_b3', 'ب١أ', 5, 6, 2),
+  ];
+  const one = ok(mapContents(BOOK, oneLevel, oneLevelNew, [`${BOOK}:toc0`, `${BOOK}:toc1`, `${BOOK}:toc3`]));
+  check('one-level book: every old entry keeps its id; new ones numbered above, in reading order; order is reading order', shape(one.nodes), [
+    ['toc0', 'أ', 0, null, 0], ['toc1', 'ب', 1, null, 0], ['toc3', 'ب١', 2, 'toc1', 1], ['toc5', 'ب١أ', 3, 'toc3', 2],
+    ['toc4', 'ب٢', 4, 'toc1', 1], ['toc2', 'ج', 5, null, 0], ['toc6', 'ج١', 6, 'toc2', 1],
+  ]);
+  check('  counted: 5 kept, 2 new, none dropped', [one.kept, one.added, one.dropped], [5, 2, 0]);
+
+  // A book crawled while Shamela listed the whole tree inline (Usd's
+  // export): numbered depth-first. A breadth-first re-read lists B second;
+  // carried over by order it would take a1's id.
+  const depthFirst = [
+    stored(0, 'أ', 1, null, 0, 0), stored(1, 'أ١', 2, 0, 1, 1), stored(2, 'أ٢', 3, 0, 2, 1),
+    stored(3, 'ب', 4, null, 3, 0), stored(4, 'ب١', 5, 3, 4, 1),
+  ];
+  const depthFirstNew = [
+    parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 4, 1, 0),
+    parsed('t0_b2', 't0', 'أ١', 2, 2, 1), parsed('t0_b3', 't0', 'أ٢', 3, 3, 1), parsed('t1_b4', 't1', 'ب١', 5, 4, 1),
+  ];
+  const deep = ok(mapContents(BOOK, depthFirst, depthFirstNew, depthFirst.map((node) => node.id)));
+  check('depth-first-numbered book: ids follow title path and page, not the new order', shape(deep.nodes), [
+    ['toc0', 'أ', 0, null, 0], ['toc1', 'أ١', 1, 'toc0', 1], ['toc2', 'أ٢', 2, 'toc0', 1], ['toc3', 'ب', 3, null, 0], ['toc4', 'ب١', 4, 'toc3', 1],
+  ]);
+  check('  nothing new, nothing dropped', [deep.kept, deep.added, deep.dropped], [5, 0, 0]);
+
+  // A section some block points to is gone from the new contents: refused.
+  const gone = mapContents(BOOK, depthFirst, depthFirstNew.filter((node) => node.title !== 'أ٢'), [`${BOOK}:toc2`]);
+  check('a referenced entry with no match refuses, naming it', isContentsRefusal(gone) ? gone.stranded.map((node) => short(node.id)) : 'written', ['toc2']);
+  const goneUnreferenced = ok(mapContents(BOOK, depthFirst, depthFirstNew.filter((node) => node.title !== 'أ٢'), [`${BOOK}:toc0`]));
+  check('  the same entry with no block on it is dropped', [goneUnreferenced.dropped, goneUnreferenced.nodes.some((node) => node.title === 'أ٢')], [1, false]);
+  const moved = mapContents(BOOK, depthFirst, depthFirstNew.map((node) => (node.title === 'أ٢' ? { ...node, pageIndex: 7 } : node)), [`${BOOK}:toc2`]);
+  check('  an entry now on another page is not the same entry', isContentsRefusal(moved) ? moved.stranded.map((node) => short(node.id)) : 'written', ['toc2']);
+
+  // Siblings with one title on one page: matched by position only when both
+  // sides have as many.
+  const twins = [stored(0, 'أ', 1, null, 0, 0), stored(1, 'فصل', 3, 0, 1, 1), stored(2, 'فصل', 3, 0, 2, 1)];
+  const twinsNew = (count: number) => [
+    parsed('t0', null, 'أ', 1, 0, 0),
+    ...Array.from({ length: count }, (_, index) => parsed(`t0_b${index + 1}`, 't0', 'فصل', 3, index + 1, 1)),
+  ];
+  const same = ok(mapContents(BOOK, twins, twinsNew(2), [`${BOOK}:toc2`]));
+  check('two old and two new same-title siblings on one page: matched in position', shape(same.nodes).map((row) => row[0]), ['toc0', 'toc1', 'toc2']);
+  const unequal = mapContents(BOOK, twins, twinsNew(3), [`${BOOK}:toc2`]);
+  check('  two old and three new: none matched, so a block on one refuses', isContentsRefusal(unequal) ? unequal.stranded.map((node) => short(node.id)) : 'written', ['toc2']);
+  const unequalFree = ok(mapContents(BOOK, twins, twinsNew(3), [`${BOOK}:toc0`]));
+  check('  with no block on them: both dropped, three new ids', [shape(unequalFree.nodes).map((row) => row[0]), unequalFree.dropped], [['toc0', 'toc3', 'toc4', 'toc5'], 2]);
+
+  // A title matched as search folds it: vowels, and an honorific sign
+  // against the words turath writes out.
+  const folded = ok(mapContents(BOOK, [stored(0, 'ذكر النبي ﷺ', 2, null, 0, 0)], [parsed('t0', null, 'ذِكْرُ النَّبِيِّ صلى الله عليه وسلم', 2, 0, 0)], [`${BOOK}:toc0`]));
+  check('a title matches with its vowels and honorific sign folded', short(folded.nodes[0].id), 'toc0');
+
+  // New ids start above every id the book has used, a block's dangling one included.
+  const above = ok(mapContents(BOOK, [stored(0, 'أ', 1, null, 0, 0)], [parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 2, 1, 0)], [`${BOOK}:toc0`, `${BOOK}:toc40`]));
+  check('a new id is above an id only a block still names', shape(above.nodes).map((row) => row[0]), ['toc0', 'toc41']);
+  const empty = ok(mapContents(BOOK, [], oneLevelNew, []));
+  check('a book with no contents (a turath import whose headings were lost): numbered from 0 in reading order', shape(empty.nodes).map((row) => row[0]), ['toc0', 'toc1', 'toc2', 'toc3', 'toc4', 'toc5', 'toc6']);
+
+  // The re-read itself, against a fake Shamela and a fake store: what it
+  // asks, and whether it writes.
+  const landingPage = (lines: [string, number][]) =>
+    `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+    lines.map(([title, page]) => `<li>-<a href="https://shamela.ws/book/77/${page}">${title}</a></li>`).join('') +
+    `</ul></div></body></html>`;
+  const run = async (options: { lines: [string, number][]; stored: Toc[]; referenced: string[]; crawling?: boolean }) => {
+    const asked: string[] = [];
+    const written: Toc[][] = [];
+    const http = {
+      get: async (url: string) => {
+        asked.push(url);
+        return { status: 200, ok: true, body: landingPage(options.lines) };
+      },
+    } as unknown as import('../src/platform/http/HttpClient').HttpClient;
+    const storage = {
+      listTocNodes: async () => options.stored,
+      listBlockTocNodeIds: async () => options.referenced,
+      replaceTocNodes: async (_bookId: string, nodes: Toc[]) => {
+        written.push(nodes);
+      },
+    } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+    const book = { id: BOOK, shamelaId: 77, totalPages: 20, source: 'shamela' } as import('../src/types').Book;
+    const outcome = await rereadContents(http, storage, book, 'shamela', { isCrawling: () => options.crawling ?? false });
+    return { outcome, asked: asked.length, written };
+  };
+  const twoLines = [stored(0, 'باب أ', 1, null, 0, 0), stored(1, 'باب ب', 5, null, 1, 0)];
+  const added = await run({ lines: [['باب أ', 1], ['باب ب', 5], ['باب ج', 9]], stored: twoLines, referenced: [`${BOOK}:toc1`] });
+  check('re-read from Shamela: written once, ids kept, the new line numbered above', [added.outcome, added.written.length, added.written[0]?.map((node) => short(node.id))], [
+    { kind: 'replaced', source: 'shamela', before: 2, after: 3, kept: 2, added: 1, dropped: 0 }, 1, ['toc0', 'toc1', 'toc2'],
+  ]);
+  const lost = await run({ lines: [['باب أ', 1]], stored: twoLines, referenced: [`${BOOK}:toc1`] });
+  check('  a section a paragraph points to is missing: refused, nothing written', [lost.outcome.kind, lost.written.length, lost.outcome.kind === 'refused' && lost.outcome.reason.startsWith('1 section your paragraphs point to is not in the new contents («باب ب»)')], ['refused', 0, true]);
+  const none = await run({ lines: [], stored: twoLines, referenced: [] });
+  check('  the source lists no contents: refused, nothing written', [none.outcome.kind, none.written.length], ['refused', 0]);
+  const busy = await run({ lines: [['باب أ', 1]], stored: twoLines, referenced: [], crawling: true });
+  check('  while the book is being crawled: refused before asking anything', [busy.outcome.kind, busy.asked, busy.written.length], ['refused', 0, 0]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

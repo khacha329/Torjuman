@@ -138,7 +138,11 @@ pages are on the wire, and writes go in batches. The crawl is resumable and
 stops when the app closes (the screen is kept on meanwhile); once every page
 is stored, a dictionary gets a root index and any other book gets its verse
 and ḥadīth entities. A book records which road it came by (`Book.source`) and
-is only ever continued by the same one.
+is only ever continued by the same one. **Re-read contents** (the Library's
+book menu, Settings → Reference works) is a second road into the contents
+alone, for a book already stored: from the book's own source, ids mapped onto
+the stored ones by title path and page, written in one swap, or refused,
+writing nothing, when a section a block points to would go.
 
 ```mermaid
 flowchart TD
@@ -155,7 +159,14 @@ flowchart TD
   done{"Every page stored.<br/>book.role?"}
   roots["buildRootIndex<br/>dictionary/dictionaryService.ts"]
   ents["regenerateEntities: detectEntities, then ḥadīth quoted mid-text<br/>over the imported collections (stamped on the book)<br/>quran/entityService.ts, quran/detectEntities.ts, quran/inlineHadith.ts"]
+  reread["Re-read contents: ui/useRereadContents.ts, ingest/rereadContents.ts<br/>Shamela through expandContents, or downloadTurathBook + turathToc"]
+  map{"mapContents: ids by title path and page;<br/>every section a block names matched?<br/>ingest/contentsMapping.ts"}
+  swap["replaceTocNodes: the book's contents swapped in one transaction<br/>platform/storage/idbLibrary.ts; then rebuildBiographyIndex"]
+  refuse["refused: nothing written"]
   pick --> preview --> contents --> has
+  reread --> map
+  map -- "yes" --> swap
+  map -- "no" --> refuse
   has -- "yes: Fast import" --> tfile --> tconv --> create
   has -- "no, or Crawl from Shamela" --> create
   tfile -. "no file, unreachable, unreadable" .-> create
@@ -269,7 +280,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 146 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 148 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -397,6 +408,7 @@ flowchart TB
   translation_offline --> translation
   translation_providers --> translation
   ui --> app
+  ui --> biography
   ui --> catalog
   ui --> ingest
   ui --> library
@@ -428,6 +440,7 @@ flowchart TB
   ui_settings --> biography
   ui_settings --> components
   ui_settings --> dictionary
+  ui_settings --> ingest
   ui_settings --> library
   ui_settings --> platform_http
   ui_settings --> qul
@@ -470,10 +483,10 @@ flowchart TB
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |
 | `types` | 0 | nothing |
-| `ui` | 4 | app, catalog, ingest, lib, library, platform/http, platform/storage _t_, services, shamela, translation/providers, types _t_, ui/kit |
+| `ui` | 4 | app, biography, catalog, ingest, lib, library, platform/http, platform/storage _t_, services, shamela, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
-| `ui/settings` | 4 | app, biography, components, dictionary, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
+| `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/share` | 4 | app, share, ui/kit, ui/reader |
 
 <!-- docs:map:end -->

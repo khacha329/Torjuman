@@ -13,11 +13,13 @@ import {
   type SectionKey,
 } from '../library/arrangement';
 import { newId } from '../lib/id';
+import { ownSource } from '../ingest/rereadContents';
 import { Button, LinkButton, TopBar } from './kit';
 import { useCrawlProgress } from './useCrawlProgress';
 import { useCatalogImport } from './useCatalogImport';
 import { LibraryBookCard } from './LibraryBookCard';
 import { LibraryBookMenu } from './LibraryBookMenu';
+import { useRereadContents } from './useRereadContents';
 import { FolderNameForm, LibraryFolderHeader, LibrarySectionHeading } from './LibraryFolderHeader';
 import { useDropTargets } from './useCardDrag';
 
@@ -88,7 +90,16 @@ export function LibraryScreen() {
   }, [refreshArrangement]);
 
   // Stable, because the menu's Escape listener is keyed on it.
-  const closeMenu = useCallback(() => setMenuFor(null), []);
+  // Re-read contents from the book menu (reference-works plan, step 3; the
+  // owner's Q14: any book, since every book fast-imported from a turath file
+  // whose headings were lost has none). Its result belongs to the menu it
+  // was started from, so it is cleared when that menu closes.
+  const reread = useRereadContents();
+  const dismissReread = reread.dismiss;
+  const closeMenu = useCallback(() => {
+    setMenuFor(null);
+    dismissReread();
+  }, [dismissReread]);
 
   const sections = useMemo(
     () => (books ? arrangeLibrary(books, placements, folders) : []),
@@ -428,6 +439,11 @@ export function LibraryScreen() {
             setMenuFor(null);
             void file(menuBook, folderId);
           }}
+          rereading={reread.running?.bookId === menuBook.id ? reread.running : null}
+          rereadResult={reread.result?.bookId === menuBook.id ? reread.result : null}
+          rereadBusy={reread.running !== null}
+          onReread={() => void reread.start(menuBook, ownSource(menuBook))}
+          onCancelReread={reread.cancel}
           onClose={closeMenu}
         />
       )}

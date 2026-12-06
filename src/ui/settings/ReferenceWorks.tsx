@@ -3,8 +3,11 @@ import { useApp } from '../../app/AppContext';
 import { navigate } from '../../app/router';
 import { buildRootIndex, MISBAH_SHAMELA_ID } from '../../dictionary/dictionaryService';
 import { listBiographyIndexStatuses, type BiographyIndexStatus } from '../../biography/service';
+import { ownSource } from '../../ingest/rereadContents';
 import type { Book } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
+import { RereadContentsStatus } from '../RereadContentsStatus';
+import { useRereadContents } from '../useRereadContents';
 
 // Consulted works live here rather than in the reading library. Two kinds, and
 // the difference matters at lookup time: a dictionary is keyed by root and
@@ -45,6 +48,11 @@ export function ReferenceWorks() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Re-read contents (reference-works plan, step 3): for a biography stored
+  // with too few contents lines, which is why its name index is refused or
+  // short; the counts and the name index line are read again once it writes.
+  const reread = useRereadContents(refresh);
 
   const rebuild = async (book: Book) => {
     setBusy({ id: book.id, label: 'Indexing…' });
@@ -144,6 +152,11 @@ export function ReferenceWorks() {
                 </Button>
               )}
               {nameIndexes[book.id] && <NameIndexLine status={nameIndexes[book.id]} />}
+              <ContentsLine
+                book={book}
+                reread={reread}
+                disabled={busy !== null}
+              />
             </div>
           ))}
         </div>
@@ -187,5 +200,47 @@ function NameIndexLine({ status }: { status: BiographyIndexStatus }) {
     <p className="w-full text-[11px] text-muted">
       Name index: not built yet. It is built the next time a book is opened in the reader.
     </p>
+  );
+}
+
+/**
+ * "Re-read contents" for one row: from the book's own source, and for a
+ * book crawled from Shamela a second button that takes turath.io's file
+ * instead — one download rather than a request for every collapsed branch
+ * (al-Iṣāba's ≈1,376), but the other source's headings (the owner's Q4).
+ * Only one runs at a time; the others are disabled meanwhile.
+ */
+function ContentsLine({
+  book,
+  reread,
+  disabled,
+}: {
+  book: Book;
+  reread: ReturnType<typeof useRereadContents>;
+  disabled: boolean;
+}) {
+  const own = ownSource(book);
+  const mine = reread.running?.bookId === book.id;
+  const blocked = disabled || reread.running !== null;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2">
+      {!mine && (
+        <>
+          <Button disabled={blocked} onClick={() => void reread.start(book, own)}>
+            Re-read contents from {own === 'turath' ? 'turath.io' : 'Shamela'}
+          </Button>
+          {own === 'shamela' && (
+            <Button variant="ghost" disabled={blocked} onClick={() => void reread.start(book, 'turath')}>
+              From turath.io instead (faster)
+            </Button>
+          )}
+        </>
+      )}
+      <RereadContentsStatus
+        running={mine ? reread.running : null}
+        result={reread.result?.bookId === book.id ? reread.result : null}
+        onCancel={reread.cancel}
+      />
+    </div>
   );
 }
