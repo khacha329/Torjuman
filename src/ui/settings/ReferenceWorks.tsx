@@ -109,8 +109,6 @@ export function ReferenceWorks() {
           {books.map((book) => (
             <div
               key={book.id}
-              // The biography sheet's "no name index" line links here.
-              id={`reference-work-${book.id}`}
               className="flex flex-wrap items-center gap-3 rounded-md border border-rule px-3 py-2"
             >
               <span className="shrink-0 rounded-full bg-rule/50 px-2 py-0.5 text-[10px]">
@@ -165,6 +163,14 @@ function NameIndexLine({ status }: { status: BiographyIndexStatus }) {
     return (
       <p className="w-full text-[11px] text-muted">
         Name index: {status.entries.toLocaleString()} entries
+      </p>
+    );
+  }
+  if (status.readAsProfiles) {
+    return (
+      <p className="w-full text-[11px] text-muted">
+        No name index, by design: its contents are letter headings, so the Biography lookup
+        reads it from its text as narrator profiles instead.
       </p>
     );
   }

@@ -3655,16 +3655,19 @@ console.log('\n=== Biographical names (Amendment 16) ===');
     expect('  the reason names the count ("Only n of m …")', Boolean(refusedStatus.refusedBecause?.startsWith(`Only ${refusedTaqrib.personCount} of 249`)), `(${refusedStatus.refusedBecause?.slice(0, 40)}…)`);
     check('a work with entries: its count, no reason, its contents not needed', biographyIndexStatus(work('u', 'أسد'), 7713, [] as never), { bookId: 'u', title: 'أسد', entries: 7713 });
     check('a work with no entries whose contents would build: not built yet, no reason', biographyIndexStatus(work('s', 'سير'), 0, names as never), { bookId: 's', title: 'سير', entries: 0 });
+    // Taqrīb has no name index by design and is read as narrator profiles:
+    // no refusal, no "another edition" advice, whatever its contents.
+    check('Taqrīb: read as profiles, no refusal, its contents not needed', biographyIndexStatus(work('q', 'تقريب التهذيب'), 0, [] as never), { bookId: 'q', title: 'تقريب التهذيب', entries: 0, readAsProfiles: true });
 
     // The sheet's line: the imported biographical works the lookup could not
     // search, from what lookupName reads already.
     const indexedEntry = { id: 'u|bio|1', bookId: 'u', name: 'عمر بن الخطاب', nameNormalized: 'عمر بن الخطاب', aliases: [{ value: 'عمر بن الخطاب', kind: 'full' }], pageIndex: 1, endPageIndex: 1, entryNumber: '1', blockIds: [], volume: 1, printPage: 1 };
     const fakeStorage = {
       listBiographyEntries: async () => [indexedEntry],
-      listBooks: async () => [work('u', 'أسد'), work('s', 'سير'), { id: 'r', title: 'رياض', role: 'reading', category: 'شروح الحديث' }],
+      listBooks: async () => [work('u', 'أسد'), work('s', 'سير'), work('q', 'تقريب التهذيب'), { id: 'r', title: 'رياض', role: 'reading', category: 'شروح الحديث' }],
     };
     const looked = await lookupName(fakeStorage as never, 'عمر بن الخطاب');
-    check('lookupName names the biographical works with no index, and only those', looked.unindexed, [{ bookId: 's', title: 'سير' }]);
+    check('lookupName names the biographical works with no index, and only those (not Taqrīb, searched as profiles)', looked.unindexed, [{ bookId: 's', title: 'سير' }]);
     check('  and still finds the name in the indexed one', looked.total, 1);
   }
 

@@ -189,7 +189,7 @@ export function BiographySheet({
           Siyar not having him (FOUND_ISSUES 226). The reason is on the work's
           row in Settings; a visitor to a shared chapter is not sent there. */}
       {result && result.unindexed.length > 0 && !readOnly && (
-        <p className="mb-3 text-[11px] text-muted">
+        <p className="mt-3 mb-3 text-[11px] text-muted">
           Not searched, because {result.unindexed.length === 1 ? 'it has' : 'they have'} no
           name index:{' '}
           {result.unindexed.map((work, index) => (

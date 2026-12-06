@@ -1232,9 +1232,10 @@ rebuilt from the contents.
 
 **A work whose contents are not people is refused, and the reason is
 shown.** Under 100 person-like lines, or under half of them, the index is
-not built: Taqrīb's 249 lines are letter headings, and a Siyar crawled
-while Shamela opened only one level of its contents had 106 lines, 81 of
-them names. A refusal is remembered by absence (the work simply has no
+not built: a Siyar crawled while the importer opened only one level of
+its contents (FOUND_ISSUES 221) had 106 lines, 81 of them names. Taqrīb's
+249 lines are letter headings, so it is refused by design and read from its
+body as narrator profiles instead (`biography/narratorService.ts`). A refusal is remembered by absence (the work simply has no
 entries, and the build is retried on each reader open, so a better edition
 or a re-read of the contents takes effect by itself), and its reason used
 to be computed and dropped: a refused work looked exactly like one that did
@@ -1244,11 +1245,12 @@ recomputed from the contents when it is shown, and nothing new is stored:
 - **Settings → Library → Reference works** gives each biographical work a
   line under its row: "Name index: 7,713 entries", "No name index:" and the
   builder's reason (as a notice, since the work stays readable and
-  searchable as an ordinary book), or "not built yet" for a work no reader
-  open has indexed. The contents are read only for a work with no entries.
+  searchable as an ordinary book), "not built yet" for a work no reader
+  open has indexed, or, for Taqrīb, that it has no name index by design and
+  is read as narrator profiles. The contents are read only for a work with no entries.
 - **The biography sheet** adds one line when any imported biographical work
-  has no index: "Not searched, because it has no name index:" and the
-  works' titles, with a link to that Settings tab. It comes from the rows
+  has no index (Taqrīb aside, which the sheet does search, as profiles):
+  "Not searched, because it has no name index:" and the works' titles, with a link to that Settings tab. It comes from the rows
   the lookup reads already, so it costs no extra read. A visitor to a
   shared chapter is not shown it, as they are not sent to Settings for
   anything else.

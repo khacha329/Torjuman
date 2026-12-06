@@ -85,7 +85,7 @@ library sources", "Explain with turath") were settled by
 | Reading marks; card panel (Visible / Section / All) | Reader | ≤ v0.6.15 | |
 | Settings in tabs, collapsible glossary | Reader | v0.6.29 ([#30](https://github.com/khacha329/Torjuman/pull/30)) | |
 | Dictionary: al-Miṣbāḥ al-Munīr, roots, Meaning | Reader | ≤ v0.4.0 | |
-| Narrator and Companion biographies | Reader | v0.4.0 | 220–226 and 229 open; plan `docs/plans/reference-works.md` (approved 2026-12-05) |
+| Narrator and Companion biographies | Reader | v0.4.0 | 220 fixed in [#79](https://github.com/khacha329/Torjuman/pull/79), 221 in [#80](https://github.com/khacha329/Torjuman/pull/80); 226 half fixed on `claude/bio-index-status` (a refused name index is shown with its reason; its rebuild half waits for step 6); 222–225 and 229 open; plan `docs/plans/reference-works.md` (approved 2026-12-05) |
 | Tappable verses and ḥadīth; QUL resources and tafsīr tabs | Reader | v0.4.0 | |
 | Cloud translation on Claude and Gemini, with fallback | Translation | v0.6.28 ([#29](https://github.com/khacha329/Torjuman/pull/29)) | |
 | Current models: Sonnet 5.5 default; Gemini 3.5 Flash-Lite default | Translation | v0.6.6; v0.6.28 | `translation/models.ts` |

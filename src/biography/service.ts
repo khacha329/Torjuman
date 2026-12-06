@@ -7,6 +7,7 @@ import {
   type BiographyIndexResult,
 } from './buildIndex';
 import { lookupBiography, type BiographyLookup } from './lookup';
+import { isTaqrib } from './taqrib';
 import { recordRetrieval } from '../services/retrievalLog';
 
 // Wiring the biographical index to storage.
@@ -49,9 +50,8 @@ export async function rebuildBiographyIndex(
  *
  * A refusal is remembered by absence (`ensureBiographyIndexes`): nothing
  * records that Siyar's contents were refused, only that it has no entries.
- * Its reason used to be computed and dropped, so a work that the sheet never
- * found anyone in looked exactly like one nobody in it was looked up from
- * (FOUND_ISSUES 226). So the reason is recomputed here, from the contents, the
+ * Its reason used to be computed and dropped, so a refused work looked
+ * exactly like one that simply did not have the person (FOUND_ISSUES 226). So the reason is recomputed here, from the contents, the
  * way the build computes it — a regex over 13,854 lines at most — and nothing
  * is stored (the plan's Design 4).
  */
@@ -60,6 +60,13 @@ export interface BiographyIndexStatus {
   title: string;
   /** Entries stored for this work. */
   entries: number;
+  /**
+   * Taqrīb: refused here by design (249 letter headings for ~8,800
+   * narrators) and read instead from its body as narrator profiles
+   * (`narratorService.ts`), so it is searched after all, and neither a refusal
+   * nor "another edition" is the right thing to say about it.
+   */
+  readAsProfiles?: true;
   /**
    * Why the index was refused, worded as `buildBiographyIndex` words it. Set
    * only for a work with no entries whose contents are refused; a work with
@@ -77,6 +84,7 @@ export function biographyIndexStatus(
 ): BiographyIndexStatus {
   const status: BiographyIndexStatus = { bookId: book.id, title: book.title, entries: entryCount };
   if (entryCount > 0) return status;
+  if (isTaqrib(book.title)) return { ...status, readAsProfiles: true };
   const refusedBecause = buildBiographyIndex(book.id, nodes, book.volumeStarts ?? []).refusedBecause;
   return refusedBecause === undefined ? status : { ...status, refusedBecause };
 }
@@ -90,8 +98,9 @@ export async function listBiographyIndexStatuses(
   for (const book of works) {
     const count = (await storage.listBiographyEntries(book.id)).length;
     // The contents are read only for a work with no entries: an indexed one
-    // needs no reason, and Usd's 8,148 lines are not read to say "8,148".
-    const nodes = count > 0 ? [] : await storage.listTocNodes(book.id);
+    // needs no reason, and Usd's 8,148 lines are not read to say "7,713".
+    // Nor are Taqrīb's: its status needs none of them.
+    const nodes = count > 0 || isTaqrib(book.title) ? [] : await storage.listTocNodes(book.id);
     statuses.push(biographyIndexStatus(book, count, nodes));
   }
   return statuses;
@@ -131,8 +140,10 @@ export async function lookupName(
   const works = books.filter(isBiographicalWork);
   // From what was read already: no extra read for the sheet's line.
   const indexed = new Set(entries.map((entry) => entry.bookId));
+  // Taqrīb is not one of them: it has no name index by design, and it is
+  // searched, as narrator profiles, in the same sheet.
   const unindexed = works
-    .filter((book) => !indexed.has(book.id))
+    .filter((book) => !indexed.has(book.id) && !isTaqrib(book.title))
     .map((book) => ({ bookId: book.id, title: book.title }));
   recordRetrieval({
     kind: 'biography',
