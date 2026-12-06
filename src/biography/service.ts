@@ -1,5 +1,5 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { BiographyEntry, Block, Book } from '../types';
+import type { BiographyEntry, Block, Book, TocNode } from '../types';
 import { foldName } from '../retrieval/narrator';
 import {
   buildBiographyIndex,
@@ -44,6 +44,70 @@ export async function rebuildBiographyIndex(
 }
 
 /**
+ * One biographical work's name index as the owner is shown it: how many
+ * entries it has, or why it has none.
+ *
+ * A refusal is remembered by absence (`ensureBiographyIndexes`): nothing
+ * records that Siyar's contents were refused, only that it has no entries.
+ * Its reason used to be computed and dropped, so a work that the sheet never
+ * found anyone in looked exactly like one nobody in it was looked up from
+ * (FOUND_ISSUES 226). So the reason is recomputed here, from the contents, the
+ * way the build computes it — a regex over 13,854 lines at most — and nothing
+ * is stored (the plan's Design 4).
+ */
+export interface BiographyIndexStatus {
+  bookId: string;
+  title: string;
+  /** Entries stored for this work. */
+  entries: number;
+  /**
+   * Why the index was refused, worded as `buildBiographyIndex` words it. Set
+   * only for a work with no entries whose contents are refused; a work with
+   * no entries whose contents would build has simply not been indexed yet
+   * (it is, the next time a book opens in the reader).
+   */
+  refusedBecause?: string;
+}
+
+/** The status of one work, from its stored entry count and, when that is 0, its contents. */
+export function biographyIndexStatus(
+  book: Book,
+  entryCount: number,
+  nodes: TocNode[],
+): BiographyIndexStatus {
+  const status: BiographyIndexStatus = { bookId: book.id, title: book.title, entries: entryCount };
+  if (entryCount > 0) return status;
+  const refusedBecause = buildBiographyIndex(book.id, nodes, book.volumeStarts ?? []).refusedBecause;
+  return refusedBecause === undefined ? status : { ...status, refusedBecause };
+}
+
+/** Every imported biographical work's status, for Settings → Reference works. */
+export async function listBiographyIndexStatuses(
+  storage: StorageAdapter,
+): Promise<BiographyIndexStatus[]> {
+  const works = (await storage.listBooks()).filter(isBiographicalWork);
+  const statuses: BiographyIndexStatus[] = [];
+  for (const book of works) {
+    const count = (await storage.listBiographyEntries(book.id)).length;
+    // The contents are read only for a work with no entries: an indexed one
+    // needs no reason, and Usd's 8,148 lines are not read to say "8,148".
+    const nodes = count > 0 ? [] : await storage.listTocNodes(book.id);
+    statuses.push(biographyIndexStatus(book, count, nodes));
+  }
+  return statuses;
+}
+
+/**
+ * A name lookup, and the imported biographical works it could not search
+ * because they have no name index — refused, or not built yet. The sheet
+ * names them, so "no entry" is not read as "not in these works" when one of
+ * the works was never searched at all.
+ */
+export interface NameLookup extends BiographyLookup {
+  unindexed: { bookId: string; title: string }[];
+}
+
+/**
  * Look a selected name up across every imported biographical work.
  *
  * Reads the whole index — three works at most, a few tens of thousands of rows
@@ -54,7 +118,7 @@ export async function rebuildBiographyIndex(
 export async function lookupName(
   storage: StorageAdapter,
   selection: string,
-): Promise<BiographyLookup> {
+): Promise<NameLookup> {
   const [entries, books] = await Promise.all([
     storage.listBiographyEntries(),
     storage.listBooks(),
@@ -65,6 +129,11 @@ export async function lookupName(
   // same on the panel: no biographical work is indexed at all, or three are and
   // none of them has him. The index size separates them.
   const works = books.filter(isBiographicalWork);
+  // From what was read already: no extra read for the sheet's line.
+  const indexed = new Set(entries.map((entry) => entry.bookId));
+  const unindexed = works
+    .filter((book) => !indexed.has(book.id))
+    .map((book) => ({ bookId: book.id, title: book.title }));
   recordRetrieval({
     kind: 'biography',
     outcome:
@@ -97,7 +166,7 @@ export async function lookupName(
     ],
   });
 
-  return result;
+  return { ...result, unindexed };
 }
 
 /** Whether any biographical work is imported and indexed at all. */

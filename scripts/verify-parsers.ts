@@ -3641,6 +3641,33 @@ console.log('\n=== Biographical names (Amendment 16) ===');
   check('a genuine name index builds', accepted.entries.length, MIN_PERSON_COUNT + 50);
   check('  and the structural heading is left out', accepted.refusedBecause, undefined);
 
+  // ---- a refusal is shown, not dropped (reference-works step 4) -----------
+  // The reason is recomputed from the contents for a work with no entries
+  // (a refusal is remembered by absence), and nothing is read for one with
+  // entries. FOUND_ISSUES 226.
+  {
+    const { biographyIndexStatus, lookupName } = await import('../src/biography/service');
+    const work = (id: string, title: string) =>
+      ({ id, title, role: 'reference', category: 'التراجم والطبقات', volumeStarts: [] }) as never;
+    const refusedStatus = biographyIndexStatus(work('t', 'تقريب'), 0, taqribShape as never);
+    check('a work with no entries whose contents are refused: its reason, in the builder\'s words',
+      [refusedStatus.entries, refusedStatus.refusedBecause], [0, refusedTaqrib.refusedBecause]);
+    expect('  the reason names the count ("Only n of m …")', Boolean(refusedStatus.refusedBecause?.startsWith(`Only ${refusedTaqrib.personCount} of 249`)), `(${refusedStatus.refusedBecause?.slice(0, 40)}…)`);
+    check('a work with entries: its count, no reason, its contents not needed', biographyIndexStatus(work('u', 'أسد'), 7713, [] as never), { bookId: 'u', title: 'أسد', entries: 7713 });
+    check('a work with no entries whose contents would build: not built yet, no reason', biographyIndexStatus(work('s', 'سير'), 0, names as never), { bookId: 's', title: 'سير', entries: 0 });
+
+    // The sheet's line: the imported biographical works the lookup could not
+    // search, from what lookupName reads already.
+    const indexedEntry = { id: 'u|bio|1', bookId: 'u', name: 'عمر بن الخطاب', nameNormalized: 'عمر بن الخطاب', aliases: [{ value: 'عمر بن الخطاب', kind: 'full' }], pageIndex: 1, endPageIndex: 1, entryNumber: '1', blockIds: [], volume: 1, printPage: 1 };
+    const fakeStorage = {
+      listBiographyEntries: async () => [indexedEntry],
+      listBooks: async () => [work('u', 'أسد'), work('s', 'سير'), { id: 'r', title: 'رياض', role: 'reading', category: 'شروح الحديث' }],
+    };
+    const looked = await lookupName(fakeStorage as never, 'عمر بن الخطاب');
+    check('lookupName names the biographical works with no index, and only those', looked.unindexed, [{ bookId: 's', title: 'سير' }]);
+    check('  and still finds the name in the indexed one', looked.total, 1);
+  }
+
   // ---- ranking and ambiguity -------------------------------------------
   const entries = [
     { name: 'عمر بن الخطاب بن نفيل القرشي', page: 10 },
