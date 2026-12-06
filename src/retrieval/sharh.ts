@@ -71,8 +71,8 @@ const MAX_SHINGLES = 10;
  * al-Sārī, Nawawī's introduction — and outscored the real passage (the
  * reference-works audit, FOUND_ISSUES 227). Dropping them, measured on 30
  * Riyāḍ ḥadīth: Fatḥ right 20 → 21, wrong 4 → 2; al-Minhāj right 13 → 13,
- * wrong 5 → 2; three ḥadīth present in a book are no longer found, since
- * their only distinctive shingles were the generic ones (the owner's Q9:
+ * wrong 5 → 2; three ḥadīth present in a book are no longer found
+ * (inferred: only generic runs reached their passage) (the owner's Q9:
  * dropping alone, which measured the same as dropping with the front matter
  * left out of the search).
  */
@@ -319,7 +319,7 @@ export async function findSharh(
       summary,
       detail: [
         ['bookId', book.id],
-        ['shingles tried', String(shingles.length)],
+        ['shingles built', String(shingles.length)],
         ['first shingle', shingles[0] ?? '(none)'],
         ...extra,
       ],

@@ -1261,16 +1261,16 @@ everywhere is not evidence.** The sharḥ card (`retrieval/sharh.ts`,
 ("shingles"), searches the commentary for each on letters alone, and takes
 the block that two or more different runs reach. A run that matches more
 than 40 blocks of the commentary is a formula of the isnād or of praise, not
-this ḥadīth's words, and since step 8 it is dropped: it used to contribute
+this ḥadīth's words, and since reference-works step 8 it is dropped: it used to contribute
 its first 40 hits in book order, so two such runs met in an early block
 (Hady al-Sārī, Nawawī's introduction) and that block came back as the
 passage (FOUND_ISSUES 227). A dropped run is not counted in the card's "n of
 m passages matched", and the retrieval log lists it. Measured on the owner's
 exports with 30 Riyāḍ ḥadīth (`npm run measure:reference-works -- sharh`,
 2026-12-07): Fatḥ al-Bārī right 20 → 21, wrong 4 → 2; al-Minhāj right 13,
-wrong 5 → 2; three ḥadīth that are in a commentary, but whose only
-distinctive runs were the generic ones, are no longer found (one in Fatḥ,
-two in al-Minhāj). Leaving the books' front matter out of the search as well
+wrong 5 → 2; three ḥadīth that are in a commentary are no longer found (one
+in Fatḥ, two in al-Minhāj; inferred, not measured: only generic runs reached
+their passage). Leaving the books' front matter out of the search as well
 was measured and changes none of these numbers, so it was not added (the
 owner's Q9). Of Fatḥ's 280 runs 40 are generic, of al-Minhāj's 26.
 

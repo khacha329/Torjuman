@@ -4293,8 +4293,12 @@ console.log('\n=== A ḥadīth finds its commentary by its own words (Amendment 
   // early in the book carry the matn's first two shingles: each matches more
   // than the limit of 40, so neither is evidence.
   const shinglesOf = matnShingles(matn);
-  const decoys = Array.from({ length: 41 }, (_, index) =>
-    mk(index + 1, 'body', `${shinglesOf[0]} ثم ${shinglesOf[1]} في موضع ${index}`));
+  // Ids of their own: findSharh scores by block id, and a decoy sharing the
+  // real block's id would be counted as it.
+  const decoys = Array.from({ length: 41 }, (_, index) => ({
+    ...mk(index + 1, 'body', `${shinglesOf[0]} ثم ${shinglesOf[1]} في موضع ${index}`),
+    id: `sharh:d${index}`,
+  }));
   const over = (list: typeof blocks) => ({
     ...storage,
     searchBlocksLoose: async (_bookId: string, query: string, limit: number) =>
@@ -4306,8 +4310,8 @@ console.log('\n=== A ḥadīth finds its commentary by its own words (Amendment 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const withGeneric = await findSharh(over([...decoys, ...blocks]) as any, work as any, matn);
   check('two generic shingles are dropped: the passage is still found, on the rest, and they are not counted as tried', [
-    withGeneric?.matnBlock.id, withGeneric?.shinglesTried, withGeneric?.shingleHits,
-  ], ['sharh:b10', shinglesOf.length - 2, shinglesOf.length - 2]);
+    withGeneric?.matnBlock.id, withGeneric?.matnBlock.type, withGeneric?.shinglesTried, withGeneric?.shingleHits,
+  ], ['sharh:b10', 'hadith_matn', shinglesOf.length - 2, shinglesOf.length - 2]);
   // Before: the first decoy met both generic runs and came back as the
   // passage, two hits being the threshold.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
