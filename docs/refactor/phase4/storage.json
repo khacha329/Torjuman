@@ -1755,12 +1755,6 @@
       },
       "otherStoresUntouched": true,
       "otherBookContentsUntouched": true,
-      "uncaughtInPage": [
-        "The transaction was aborted, so the request cannot be fulfilled.",
-        "The transaction was aborted, so the request cannot be fulfilled.",
-        "The transaction was aborted, so the request cannot be fulfilled.",
-        "The transaction was aborted, so the request cannot be fulfilled."
-      ],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}

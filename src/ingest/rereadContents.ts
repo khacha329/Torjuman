@@ -159,14 +159,16 @@ export async function rereadContents(
     };
   }
 
-  if (options.isCrawling?.()) return { kind: 'refused', reason: CRAWLING };
-  if (options.signal?.aborted) throw cancelled();
   // Removed while its contents were read (Remove on another row of the
   // screen, a whole-tablet restore): its rows would be written for a book
   // that is not there, and wait under the next import of it.
   if (!(await storage.getBook(book.id))) {
     return { kind: 'refused', reason: 'This book was removed while its contents were read. Nothing was written.' };
   }
+  // Last, with no await between it and the swap's transaction: a crawl that
+  // has not started by now reads the new contents.
+  if (options.isCrawling?.()) return { kind: 'refused', reason: CRAWLING };
+  if (options.signal?.aborted) throw cancelled();
   await storage.replaceTocNodes(book.id, mapping.nodes);
   return {
     kind: 'replaced',

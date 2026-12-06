@@ -52,8 +52,8 @@ interface Placed {
  * digits only. Punctuation goes because the two sources punctuate one
  * heading differently: Siyar's «من مولده -صلى الله عليه وسلم- إلى هجرته
  * الشريفة:» on Shamela has neither the dashes nor the colon in turath's file,
- * and kept them stranded the one block section that turned on it (the
- * owner's export, mapped onto turath's file on the PC). Digits stay, folded
+ * and that stranded the one section a block named (the owner's export,
+ * mapped onto turath's file on the PC). Digits stay, folded
  * to one script: a numbered entry («٥ - أحمد») must not become the same
  * title as the next one with the same name.
  */

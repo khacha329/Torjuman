@@ -2676,8 +2676,9 @@ numbering afresh (`ingest/contentsMapping.ts`). A new line matches an old
 one with the same titles from the root down, compared on their letters and
 digits alone (vowels, punctuation, and honorific signs against the words
 turath writes out, all folded away: Shamela's «-صلى الله عليه وسلم-» and
-colon are not in turath's heading), on the same page, and keeps its id; siblings with one title on one page match by
-position only when both sides have as many. Order cannot carry ids over: a
+colon are not in turath's heading), on the same page, and keeps its id;
+siblings with one title on one page match by position only when both sides
+have as many. Order cannot carry ids over: a
 book crawled while Shamela listed its whole tree inline was numbered
 depth-first (the owner's Usd export), a re-read breadth-first. A line with
 no match gets a new id above every id the book has used, its blocks'

@@ -293,16 +293,25 @@ export async function replaceTocNodes(
     throw new Error(`Contents entry ${stray.id} belongs to ${stray.bookId}, not ${bookId}; nothing was changed.`);
   }
   const tx = handle().transaction('tocNodes', 'readwrite');
+  // Every request made, each with its rejection handled as it is made: a
+  // put can throw synchronously (a row the store cannot key or clone), and
+  // the requests already queued then reject when the transaction aborts,
+  // with nothing awaiting them yet (check D recorded four such uncaught
+  // rejections before this).
+  const requests: Promise<unknown>[] = [];
+  const queue = (request: Promise<unknown>) => {
+    request.catch(() => {});
+    requests.push(request);
+  };
   try {
     // Keys only: the rows themselves are not needed to delete them. The
     // deletes are queued before the puts, and a transaction runs its
     // requests in the order they were made, so a kept id is deleted and
     // then written again, never the other way round.
     const keys = await tx.store.index('byBook').getAllKeys(bookId);
-    await Promise.all([
-      ...keys.map((key) => tx.store.delete(key)),
-      ...nodes.map((node) => tx.store.put(node)),
-    ]);
+    for (const key of keys) queue(tx.store.delete(key));
+    for (const node of nodes) queue(tx.store.put(node));
+    await Promise.all(requests);
     await tx.done;
   } catch (error) {
     // As in adoptStagedBook: abort in case the failed request has not
