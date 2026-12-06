@@ -1,5 +1,7 @@
 import type { SharhCard } from '../../types';
+import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
+import { withHonorifics } from './HonorificText';
 
 // A ḥadīth's commentary, retrieved from an imported sharḥ.
 //
@@ -29,7 +31,17 @@ export function SharhCardView({
   onToggleCollapse: () => void;
   onDelete: () => void;
 }) {
+  const { settings } = useApp();
   const readOnly = useReadOnly();
+  /**
+   * The matn and the passages are drawn as the reader draws a block: in the
+   * reader's own font (Amiri behind it; the `arabic` class sets no family),
+   * and with each honorific sign (﵁ ﷺ …) as its words (HonorificText.tsx),
+   * since Android's fonts lack most of these signs and a commentary imported
+   * from turath writes them on most pages (FOUND_ISSUES 223). Nothing on the
+   * card is offset-mapped, so the sign staying in the page costs nothing.
+   */
+  const readerFont = { fontFamily: `'${settings.fontFamily}', 'Amiri', serif` };
   const frame = `ltr-isolate rounded-lg border transition ${
     isActive
       ? 'border-verse shadow-md'
@@ -104,19 +116,19 @@ export function SharhCardView({
         dir="rtl"
         lang="ar"
         className="arabic mb-2 rounded-md bg-matn px-2.5 py-2 text-[15px] leading-loose"
-        style={{ ['--reader-line-height' as string]: '2.0' }}
+        style={{ ...readerFont, ['--reader-line-height' as string]: '2.0' }}
       >
-        {card.matnText}
+        {withHonorifics(card.matnText, {})}
       </p>
 
       <div
         dir="rtl"
         lang="ar"
         className="arabic space-y-2 text-[16px] leading-loose"
-        style={{ ['--reader-line-height' as string]: '2.0' }}
+        style={{ ...readerFont, ['--reader-line-height' as string]: '2.0' }}
       >
         {card.passages.map((passage, index) => (
-          <p key={index}>{passage}</p>
+          <p key={index}>{withHonorifics(passage, {})}</p>
         ))}
       </div>
 
