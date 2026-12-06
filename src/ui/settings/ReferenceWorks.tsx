@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { navigate } from '../../app/router';
 import { buildRootIndex, MISBAH_SHAMELA_ID } from '../../dictionary/dictionaryService';
+import { listBiographyIndexStatuses, type BiographyIndexStatus } from '../../biography/service';
 import type { Book } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
 
@@ -14,6 +15,9 @@ export function ReferenceWorks() {
   const { storage } = useApp();
   const [books, setBooks] = useState<Book[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  // A biographical work's name index: its count, or why it was refused
+  // (FOUND_ISSUES 226). Keyed by book id; only biographical works have one.
+  const [nameIndexes, setNameIndexes] = useState<Record<string, BiographyIndexStatus>>({});
   // Which row is working and what it is doing. Removing Fatḥ al-Bārī clears ten
   // stores and can take a few seconds even now that it batches — without a
   // label the button just sits there and the work reads as a dead press.
@@ -33,6 +37,9 @@ export function ReferenceWorks() {
       next[book.id] = (await storage.listDictionaryEntries(book.id)).length;
     }
     setCounts(next);
+
+    const statuses = await listBiographyIndexStatuses(storage);
+    setNameIndexes(Object.fromEntries(statuses.map((status) => [status.bookId, status])));
   }, [storage]);
 
   useEffect(() => {
@@ -136,10 +143,49 @@ export function ReferenceWorks() {
                   Remove
                 </Button>
               )}
+              {nameIndexes[book.id] && <NameIndexLine status={nameIndexes[book.id]} />}
             </div>
           ))}
         </div>
       )}
     </SettingsSection>
+  );
+}
+
+/**
+ * A biographical work's name index, under its row: the entry count, or that
+ * there is none and why, in the words the index builder refused it with. A
+ * refused work used to look exactly like one that simply had nobody by that
+ * name (FOUND_ISSUES 226).
+ */
+function NameIndexLine({ status }: { status: BiographyIndexStatus }) {
+  if (status.entries > 0) {
+    return (
+      <p className="w-full text-[11px] text-muted">
+        Name index: {status.entries.toLocaleString()} entries
+      </p>
+    );
+  }
+  if (status.readAsProfiles) {
+    return (
+      <p className="w-full text-[11px] text-muted">
+        No name index, by design: its contents are letter headings, so the Biography lookup
+        reads it from its text as narrator profiles instead.
+      </p>
+    );
+  }
+  if (status.refusedBecause) {
+    return (
+      // A notice, not an error: the work is still readable and searchable as
+      // an ordinary book; only the name lookup cannot use it.
+      <p className="w-full rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
+        No name index: {status.refusedBecause}
+      </p>
+    );
+  }
+  return (
+    <p className="w-full text-[11px] text-muted">
+      Name index: not built yet. It is built the next time a book is opened in the reader.
+    </p>
   );
 }

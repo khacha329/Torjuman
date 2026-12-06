@@ -1215,6 +1215,46 @@ lookup this small. Structured via a strict tool, a few hundred output tokens,
 and cached by normalized word form, so a repeated word is free and works offline
 afterwards. Lookups never write to the glossary.
 
+## Biographies and commentaries
+
+Biography looks a selected name up in the imported biographical works
+(a reference work whose Shamela category is التراجم: Usd al-Ghāba,
+al-Iṣāba, Siyar …). The reference-works plan (`docs/plans/reference-works.md`)
+reworks this area step by step; this section grows with it.
+
+**The name index is built from the work's own contents.** Each contents
+line that reads as a person becomes an entry (`biography/buildIndex.ts`),
+and where a work numbers its entries only the numbered lines count, which
+drops the subsections («إسلامه», «مقتله» …) and the front matter. The index is
+built lazily, the first time a book opens in the reader after the work is
+imported (`ensureBiographyIndexes`), and is never migrated: it can always be
+rebuilt from the contents.
+
+**A work whose contents are not people is refused, and the reason is
+shown.** Under 100 person-like lines, or under half of them, the index is
+not built: a Siyar crawled while the importer opened only one level of
+its contents (FOUND_ISSUES 221) had 106 lines, 81 of them names. Taqrīb's
+249 lines are letter headings, so it is refused by design and read from its
+body as narrator profiles instead (`biography/narratorService.ts`). A refusal is remembered by absence (the work simply has no
+entries, and the build is retried on each reader open, so a better edition
+or a re-read of the contents takes effect by itself), and its reason used
+to be computed and dropped: a refused work looked exactly like one that did
+not have the person (FOUND_ISSUES 226). Since step 4 the reason is
+recomputed from the contents when it is shown, and nothing new is stored:
+
+- **Settings → Library → Reference works** gives each biographical work a
+  line under its row: "Name index: 7,713 entries", "No name index:" and the
+  builder's reason (as a notice, since the work stays readable and
+  searchable as an ordinary book), "not built yet" for a work no reader
+  open has indexed, or, for Taqrīb, that it has no name index by design and
+  is read as narrator profiles. The contents are read only for a work with no entries.
+- **The biography sheet** adds one line when any imported biographical work
+  has no index (Taqrīb aside, which the sheet does search, as profiles):
+  "Not searched, because it has no name index:" and the works' titles, with a link to that Settings tab. It comes from the rows
+  the lookup reads already, so it costs no extra read. A visitor to a
+  shared chapter is not shown it, as they are not sent to Settings for
+  anything else.
+
 ## Sources and Explain
 
 "Dig deeper" used to re-translate a passage with web search, overwriting work

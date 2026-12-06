@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { useReadOnly } from '../../app/readOnly';
 import { navigate } from '../../app/router';
-import { entryBlocks, lookupName, type EntryReading } from '../../biography/service';
-import type { BiographyHit, BiographyLookup } from '../../biography/lookup';
+import { entryBlocks, lookupName, type EntryReading, type NameLookup } from '../../biography/service';
+import type { BiographyHit } from '../../biography/lookup';
 import { lookupNarrator, type NarratorCandidate } from '../../biography/narratorService';
 import { NarratorCard } from './NarratorCard';
 import { AnchoredPanel } from './AnchoredPanel';
@@ -45,7 +45,7 @@ export function BiographySheet({
 }) {
   const { storage } = useApp();
   const readOnly = useReadOnly();
-  const [result, setResult] = useState<BiographyLookup | null>(null);
+  const [result, setResult] = useState<NameLookup | null>(null);
   const [chosen, setChosen] = useState<BiographyHit | null>(null);
   const [reading, setReading] = useState<EntryReading | null>(null);
   /**
@@ -181,6 +181,34 @@ export function BiographySheet({
             )}
           </p>
         </div>
+      )}
+
+      {/* Works that were not searched at all, because they have no name
+          index: refused (their contents are section headings, not people) or
+          not built yet. Without this, "no entry" in Siyar read the same as
+          Siyar not having him (FOUND_ISSUES 226). The reason is on the work's
+          row in Settings; a visitor to a shared chapter is not sent there. */}
+      {result && result.unindexed.length > 0 && !readOnly && (
+        <p className="mt-3 mb-3 text-[11px] text-muted">
+          Not searched, because {result.unindexed.length === 1 ? 'it has' : 'they have'} no
+          name index:{' '}
+          {result.unindexed.map((work, index) => (
+            <span key={work.bookId}>
+              {index > 0 && ' · '}
+              <bdi dir="rtl" lang="ar" className="arabic text-[13px] text-ink">
+                {work.title}
+              </bdi>
+            </span>
+          ))}
+          . The reason is in{' '}
+          <button
+            className="underline"
+            onClick={() => navigate({ name: 'settings', tab: 'library' })}
+          >
+            Settings → Library → Reference works
+          </button>
+          .
+        </p>
       )}
 
       {result && result.total > 0 && (

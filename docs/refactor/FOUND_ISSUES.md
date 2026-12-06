@@ -7628,6 +7628,17 @@ for a work that has none, so an index built by older rules, or from contents
 since repaired, is never rebuilt. Plan: step 4 (the reason shown) and step 6
 (a stored derivation).
 
+**Partly fixed on `claude/bio-index-status`** (the plan's step 4): the
+reason is shown. `biographyIndexStatus` / `listBiographyIndexStatuses`
+(`biography/service.ts`) recompute it from the contents for a work with no
+entries, storing nothing, and Settings → Library → Reference works gives
+each biographical work its count or "No name index:" with the builder's
+words; the biography sheet names the imported works it could not search
+(`lookupName`'s `unindexed`, from the rows it reads already). Check V: the
+status of a refused, an indexed and a not-yet-built work, and `unindexed`
+against a fake storage. The second half, an index never rebuilt when its
+derivation changes, stays open for step 6.
+
 ## 227. Sharḥ: a generic shingle keeps only its first 40 hits in book order (2026-12-05, measured)
 
 `findSharh` searches each matn shingle with `searchBlocksLoose(…,
