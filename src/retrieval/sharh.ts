@@ -61,7 +61,21 @@ const SHINGLE_WORDS = 4;
 /** How many shingles to try. Bounds the work at ten passes over the index. */
 const MAX_SHINGLES = 10;
 
-/** Hits kept per shingle. A shingle matching more blocks than this is generic. */
+/**
+ * Hits a shingle may have. One matching more blocks than this is generic and
+ * is dropped, not counted as evidence.
+ *
+ * It used to contribute its first 40 hits in book order, and that is where the
+ * wrong cards came from: 40 of Fatḥ al-Bārī's 280 shingles (26 of al-Minhāj's)
+ * match more than 40 blocks, so two generic runs met in an early block — Hady
+ * al-Sārī, Nawawī's introduction — and outscored the real passage (the
+ * reference-works audit, FOUND_ISSUES 227). Dropping them, measured on 30
+ * Riyāḍ ḥadīth: Fatḥ right 20 → 21, wrong 4 → 2; al-Minhāj right 13 → 13,
+ * wrong 5 → 2; three ḥadīth present in a book are no longer found, since
+ * their only distinctive shingles were the generic ones (the owner's Q9:
+ * dropping alone, which measured the same as dropping with the front matter
+ * left out of the search).
+ */
 const PER_SHINGLE_LIMIT = 40;
 
 /**
@@ -83,7 +97,7 @@ export interface SharhPassage {
   matnBlock: Block;
   /** What follows it, up to the next ḥadīth. */
   commentary: Block[];
-  /** How many independent shingles landed here, of how many tried. */
+  /** How many independent shingles landed here, of how many tried (a generic one, dropped, is not counted as tried). */
   shingleHits: number;
   shinglesTried: number;
   /** True when the commentary hit the cap rather than a boundary. */
@@ -319,9 +333,16 @@ export async function findSharh(
   // Score by how many DISTINCT shingles reach each block. A block matching one
   // shingle twice is not better evidence than a block matching it once.
   const score = new Map<string, { block: Block; hits: number }>();
+  // Asked for one more than the limit, so a generic shingle shows itself and
+  // is dropped (PER_SHINGLE_LIMIT says why).
+  const generic: string[] = [];
 
   for (const shingle of shingles) {
-    const hits = await storage.searchBlocksLoose(book.id, shingle, PER_SHINGLE_LIMIT);
+    const hits = await storage.searchBlocksLoose(book.id, shingle, PER_SHINGLE_LIMIT + 1);
+    if (hits.length > PER_SHINGLE_LIMIT) {
+      generic.push(shingle);
+      continue;
+    }
     for (const hit of hits) {
       const existing = score.get(hit.block.id);
       if (existing) existing.hits += 1;
@@ -332,26 +353,34 @@ export async function findSharh(
   const best = [...score.values()].sort(
     (a, b) => b.hits - a.hits || a.block.order - b.block.order,
   )[0];
+  const tried = shingles.length - generic.length;
+  const dropped: [string, string][] =
+    generic.length > 0
+      ? [[`generic shingles dropped (over ${PER_SHINGLE_LIMIT} blocks each)`, generic.join(' | ')]]
+      : [];
 
   if (!best || best.hits < MIN_SHINGLE_HITS) {
     note(
       'no-match',
       best
-        ? `The best block matched only ${best.hits} of ${shingles.length} shingles, ` +
+        ? `The best block matched only ${best.hits} of ${tried} shingles, ` +
             `below the ${MIN_SHINGLE_HITS} needed. No passage is shown rather than ` +
             `a passage that might be a different ḥadīth.`
-        : 'No block in this work matched any part of the matn.',
-      [['blocks touched', String(score.size)]],
+        : tried === 0
+          ? `Every shingle of the matn is generic in this work (each matches over ${PER_SHINGLE_LIMIT} blocks), so none is evidence.`
+          : 'No block in this work matched any part of the matn.',
+      [['blocks touched', String(score.size)], ...dropped],
     );
     return null;
   }
 
   const { commentary, truncated } = await followingBlocks(storage, best.block);
 
-  note('hit', `Matched ${best.hits} of ${shingles.length} shingles.`, [
+  note('hit', `Matched ${best.hits} of ${tried} shingles.`, [
     ['block', best.block.id],
     ['commentary blocks', String(commentary.length)],
     ['runners-up', String(score.size - 1)],
+    ...dropped,
   ]);
 
   return {
@@ -359,7 +388,7 @@ export async function findSharh(
     matnBlock: best.block,
     commentary,
     shingleHits: best.hits,
-    shinglesTried: shingles.length,
+    shinglesTried: tried,
     truncated,
   };
 }

@@ -7654,6 +7654,12 @@ in al-Minhāj); leaving the front matter out of the search as well changes
 none of these numbers.
 Plan: step 8.
 
+**Fixed** in reference-works step 8 (`claude/sharh-generic`): `findSharh`
+asks for 41 hits and drops a shingle that has them; it is not counted as
+tried and the retrieval log names it. Measured with the app's own code
+(`npm run measure:reference-works -- sharh`, 2026-12-07): exactly the
+numbers above, with and without the front matter.
+
 ## 228. Sharḥ: every card is cut at 60 blocks, not at a unit of the commentary (2026-12-05, measured)
 
 `followingBlocks` (`retrieval/sharh.ts:388-410`) takes the blocks after the
