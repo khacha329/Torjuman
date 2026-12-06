@@ -7710,16 +7710,20 @@ catalog batch does.
 In check M, an al-Iṣāba preview in DuckDuckGo stopped at "985 of 1268
 branches" and stayed there. The tablet reached the dev server through
 `adb reverse`, whose rule had been dropped (Android clears it when the USB
-link reconnects); the server and its proxy answered the PC at once. With no
-route, a request neither answers nor fails: `expandContents` waits out its
+link reconnects; not checked); the server and its proxy answered the PC at
+once. With no route, a request neither answered nor failed (inferred: a
+refused connection fails at once, and the read did not end with an error):
+`expandContents` waits out its
 30 s timeout, counts it as throttled (the `RateLimiter` halves its rate,
 down to one request every 4 s) and tries again, and a branch that times out
 three times is counted as unread while the read goes on. So a lost
-connection shows as a count that does not move for minutes, with nothing
-saying why, and could end, long after, in a preview with hundreds of
+connection shows as a count that stands still for a minute and a half and
+then moves by ones and twos, with nothing saying why, and could end, long after, in a preview with hundreds of
 "branches could not be read". Once the rule was restored the read
-recovered and finished with all 13,854 lines. The same holds for a tablet
-that loses its network through the Cloudflare proxy, by reading. A fix
+recovered and finished with all 13,854 lines. The same holds, by reading,
+for any connection that stops answering without failing (Wi-Fi still
+connected with no route, as on a train). A tablet that is plainly offline
+fails the read after three tries with "Failed to fetch". A fix
 shows that Shamela has not answered for a while (as the crawl shows its
 waits), or fails the read when every request in flight has timed out in a
 row.
