@@ -1239,7 +1239,9 @@ body as narrator profiles instead (`biography/narratorService.ts`). A refusal is
 entries, and the build is retried on each reader open, so a better edition
 or a re-read of the contents takes effect by itself), and its reason used
 to be computed and dropped: a refused work looked exactly like one that did
-not have the person (FOUND_ISSUES 226). Since step 4 the reason is
+not have the person (FOUND_ISSUES 226). A work refused for thin contents is
+repaired with **Re-read contents** on its row (see "Re-reading a book's
+contents" under Importing a book), which rebuilds the index at once. Since step 4 the reason is
 recomputed from the contents when it is shown, and nothing new is stored:
 
 - **Settings → Library → Reference works** gives each biographical work a
@@ -2645,6 +2647,59 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   change — and so the whole-tablet transfer's same-schema guard does not stop
   an older app from taking a turath book, whose footnote blocks it cannot lay
   out.
+
+### Re-reading a book's contents
+
+A book stored with too few contents lines keeps them: a biography crawled
+while the importer opened only one level of Shamela's contents (Siyar: 106
+lines of 6,162, FOUND_ISSUES 221), or any book fast-imported from a turath
+file whose headings could not be found (none at all, 220). **Re-read
+contents** (reference-works plan, step 3) fetches the contents alone and
+writes them over the stored ones; pages, blocks and everything anchored to
+them are not touched. It is on the Library's book menu for any book, and on
+each row of Settings → Library → Reference works; from either, the index
+built from the contents is rebuilt straight after (a biographical work's
+name index, a dictionary's root index), and a book removed while its
+contents were being read gets nothing written. It reads from the book's own
+source (`Book.source`): Shamela's landing page and every collapsed branch,
+at the crawl's pace with progress and Cancel, or turath's file. A Shamela
+book on the Reference works row has a second button, **From turath.io
+instead (faster)**: one download rather than a request per branch
+(al-Iṣāba's 1,376), and turath's headings matched Shamela's line for line on
+Usd; refused if turath's copy has a different number of pages, since its
+headings would then point at the wrong ones.
+
+**A block keeps its section.** Each block names its section by contents id
+(`Block.tocNodeId`), and the card panel's Section scope, a shared chapter
+and translate-ahead go through it, so the re-read maps ids rather than
+numbering afresh (`ingest/contentsMapping.ts`). A new line matches an old
+one with the same titles from the root down, compared on their letters and
+digits alone (vowels, punctuation, and honorific signs against the words
+turath writes out, all folded away: Shamela's «-صلى الله عليه وسلم-» and
+colon are not in turath's heading), on the same page, and keeps its id;
+siblings with one title on one page match by position only when both sides
+have as many. Order cannot carry ids over: a
+book crawled while Shamela listed its whole tree inline was numbered
+depth-first (the owner's Usd export), a re-read breadth-first. A line with
+no match gets a new id above every id the book has used, its blocks'
+included, and `order` is given again to every line in reading order, so a
+line nested into the middle of the book sorts there. **If a section some
+block points to has no match, nothing is written** and the row says how
+many and names up to three: blocks are not written again to point
+elsewhere (the owner's Q13, FOUND_ISSUES 233). The contents are swapped in
+one transaction (`StorageAdapter.replaceTocNodes`; `putTocNodes` only adds
+and overwrites, so a dropped line would survive).
+
+On the PC, 2026-12-07, against Shamela through the dev proxy: a Siyar
+seeded with no contents re-read 0 → 6,162 lines and got a 5,889-entry name
+index; read again with two of its blocks pointed at a fourth-level and the
+last line, all 6,162 kept their ids and the rows came back identical; with
+a block pointed at a section Shamela does not list, it refused and wrote
+nothing. Mapped onto the owner's own exports (`local-data/`, crawled
+2026-09): Siyar's 106 lines, 46 of them named by its 79,465 blocks, kept
+all 106 and gained 6,056, from live Shamela and from turath's file alike;
+Usd al-Ghāba's 8,148 lines (3,290 named by blocks), numbered depth-first,
+kept all 8,148 and their order from both. Neither would have refused.
 
 ## The book catalog
 
