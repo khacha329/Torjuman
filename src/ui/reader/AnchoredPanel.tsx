@@ -281,7 +281,7 @@ export function AnchoredPanel({
   }, [anchor, reposition]);
 
   const header = (
-    <div className="no-select flex shrink-0 items-baseline gap-2 border-b border-rule bg-white px-3 py-2">
+    <div className="no-select flex shrink-0 items-baseline gap-2 border-b border-rule bg-surface px-3 py-2">
       {title}
       <button
         onClick={onClose}
@@ -301,7 +301,7 @@ export function AnchoredPanel({
     <>
       {asSheet && (
         <button
-          className="fixed inset-0 z-40 cursor-default bg-black/10"
+          className="fixed inset-0 z-40 cursor-default bg-scrim/10"
           onClick={onClose}
           aria-hidden
         />
@@ -312,8 +312,8 @@ export function AnchoredPanel({
         role="dialog"
         className={
           asSheet
-            ? 'ltr-isolate fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col rounded-t-xl border-t border-rule bg-white shadow-2xl'
-            : 'ltr-isolate fixed z-50 flex flex-col overflow-hidden rounded-lg border border-rule bg-white shadow-xl'
+            ? 'ltr-isolate fixed inset-x-0 bottom-0 z-50 flex max-h-[80vh] flex-col rounded-t-xl border-t border-rule bg-surface shadow-2xl'
+            : 'ltr-isolate fixed z-50 flex flex-col overflow-hidden rounded-lg border border-rule bg-surface shadow-xl'
         }
         style={
           asSheet

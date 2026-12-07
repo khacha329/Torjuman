@@ -199,7 +199,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
 
       <main className="mx-auto w-full max-w-lg flex-1 overflow-auto p-6">
         {state.step === 'choose' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-4 text-sm text-muted">
               On the other tablet, open <strong>Settings → Data → Move to another tablet</strong>,
               create the transfer file and send it here — with Quick Share, a cable or
@@ -247,14 +247,14 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
                   />
                   <Button type="submit">Fetch it</Button>
                 </div>
-                {codeError && <p className="mt-2 text-xs text-red-700">{codeError}</p>}
+                {codeError && <p className="mt-2 text-xs text-danger-text">{codeError}</p>}
               </form>
             )}
           </section>
         )}
 
         {(state.step === 'fetching' || state.step === 'checking' || state.step === 'restoring') && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-2 text-sm">
               {state.step === 'fetching'
                 ? 'Fetching the transfer from your proxy. Nothing on this tablet is changed yet.'
@@ -270,7 +270,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'confirm' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <h2 className="mb-1 font-medium">The file is complete</h2>
             <p className="mb-3 text-xs text-muted">
               Made {new Date(state.summary.exportedAt).toLocaleString()}
@@ -291,7 +291,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
               </li>
             </ul>
 
-            <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="mb-4 rounded-md border border-notice-edge bg-notice p-3 text-sm text-notice-ink">
               {booksHere
                 ? `Everything on this tablet — its ${booksHere.toLocaleString()} book(s) and all its work — will be replaced by the contents of this file.`
                 : 'Everything on this tablet will be replaced by the contents of this file.'}{' '}
@@ -308,7 +308,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'confirm-work' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <h2 className="mb-1 font-medium">A work backup</h2>
             <p className="mb-3 text-xs text-muted">
               Made {new Date(state.bundle.exportedAt).toLocaleString()}
@@ -332,7 +332,7 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'restored-work' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
+          <section className="rounded-lg border border-rule bg-surface p-5">
             <p className="mb-4 text-sm">{state.message}</p>
             <Button variant="primary" onClick={() => navigate({ name: 'library' })}>
               Back to the library
@@ -341,8 +341,8 @@ export function ReceiveTransferScreen({ shared }: { shared: boolean }) {
         )}
 
         {state.step === 'failed' && (
-          <section className="rounded-lg border border-rule bg-white p-5">
-            <p className="mb-4 text-sm text-red-700">{state.message}</p>
+          <section className="rounded-lg border border-rule bg-surface p-5">
+            <p className="mb-4 text-sm text-danger-text">{state.message}</p>
             <Button onClick={() => setState({ step: 'choose' })}>Choose a file</Button>
           </section>
         )}

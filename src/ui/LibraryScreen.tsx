@@ -6,17 +6,22 @@ import type { Book, BookPlacement, LibraryFolder } from '../types';
 import {
   arrangeLibrary,
   moveBook,
+  placeBook,
   placementOf,
   relocateBook,
   type LibrarySection,
+  type SectionKey,
 } from '../library/arrangement';
 import { newId } from '../lib/id';
+import { ownSource } from '../ingest/rereadContents';
 import { Button, LinkButton, TopBar } from './kit';
 import { useCrawlProgress } from './useCrawlProgress';
 import { useCatalogImport } from './useCatalogImport';
 import { LibraryBookCard } from './LibraryBookCard';
 import { LibraryBookMenu } from './LibraryBookMenu';
+import { useRereadContents } from './useRereadContents';
 import { FolderNameForm, LibraryFolderHeader, LibrarySectionHeading } from './LibraryFolderHeader';
+import { useDropTargets } from './useCardDrag';
 
 // The Library: the reading books, arranged by the owner — Pinned at the top,
 // then folders in the order they were made, then Unfiled. The ordering rules
@@ -25,9 +30,18 @@ import { FolderNameForm, LibraryFolderHeader, LibrarySectionHeading } from './Li
 //
 // With no pin and no folder the screen is one grid in the order it has always
 // had, newest import first, with no headings. The arranging controls — the
-// buttons on each card, the long-press menu, New folder, and each folder's
-// collapse, Rename and Delete — are hidden, not disabled, in share mode
-// (app/readOnly.ts says why hidden).
+// buttons on each card, its drag and its long-press menu, New folder, and
+// each folder's collapse, Rename and Delete — are hidden, not disabled, in
+// share mode (app/readOnly.ts says why hidden).
+//
+// A book is moved by dragging its card (ui/useCardDrag.ts has the gesture),
+// or one place at a time by its menu's Move earlier / Move later. Every
+// section shown is a drop target, its heading included, so a book can be
+// dragged into or out of a folder, Pinned or Unfiled, and onto a collapsed
+// folder's heading (the folder's top); the rule for what a drop writes is
+// `placeBook`. The scroll box is the one that scrolls at its edges
+// while a card is dragged, because the Library scrolls in its own box, not
+// the page.
 
 export function LibraryScreen() {
   const { storage, crawler } = useApp();
@@ -76,7 +90,16 @@ export function LibraryScreen() {
   }, [refreshArrangement]);
 
   // Stable, because the menu's Escape listener is keyed on it.
-  const closeMenu = useCallback(() => setMenuFor(null), []);
+  // Re-read contents from the book menu (reference-works plan, step 3; the
+  // owner's Q14: any book, since every book fast-imported from a turath file
+  // whose headings were lost has none). Its result belongs to the menu it
+  // was started from, so it is cleared when that menu closes.
+  const reread = useRereadContents();
+  const dismissReread = reread.dismiss;
+  const closeMenu = useCallback(() => {
+    setMenuFor(null);
+    dismissReread();
+  }, [dismissReread]);
 
   const sections = useMemo(
     () => (books ? arrangeLibrary(books, placements, folders) : []),
@@ -127,6 +150,16 @@ export function LibraryScreen() {
       const now = arrangeLibrary(booksNow.current, current, list);
       await storage.putBookPlacements(compute(now, current, list));
     });
+
+  const box = useRef<HTMLDivElement>(null);
+  const drop = useDropTargets<SectionKey, Book>({
+    box,
+    cards: '[data-book-card]',
+    onDrop: (book, target) =>
+      void writePlacements('move the book', (s, p, f) =>
+        placeBook(s, p, f, book, target, Date.now()),
+      ),
+  });
 
   const pin = (book: Book, pinned: boolean) =>
     writePlacements(pinned ? 'pin the book' : 'unpin the book', (s, p, f) =>
@@ -227,7 +260,7 @@ export function LibraryScreen() {
 
   const grid = (section: LibrarySection) => (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {section.books.map((book, index) => {
+      {section.books.map((book) => {
         const isCrawling = progress?.bookId === book.id && progress.status === 'running';
         const placement = placementOf(placements, book.shamelaId);
         return (
@@ -241,11 +274,9 @@ export function LibraryScreen() {
             onResume={() => void resume(book)}
             arranging={arranging}
             pinned={placement.pinned}
-            canMoveUp={index > 0}
-            canMoveDown={index < section.books.length - 1}
             onPin={() => void pin(book, !placement.pinned)}
-            onMove={(delta) => void move(book, delta)}
             onOpenMenu={() => setMenuFor(book.id)}
+            drag={drop.events(book)}
           />
         );
       })}
@@ -263,7 +294,7 @@ export function LibraryScreen() {
         </LinkButton>
       </TopBar>
 
-      <div className="flex-1 overflow-auto p-6">
+      <div ref={box} className="flex-1 overflow-auto p-6">
         {batch.running && (
           <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-xs">
             <span className="font-medium">
@@ -287,7 +318,7 @@ export function LibraryScreen() {
         )}
 
         {error && (
-          <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="mb-4 rounded-md border border-danger-edge bg-danger px-3 py-2 text-sm text-danger-text">
             {error}
           </p>
         )}
@@ -326,7 +357,7 @@ export function LibraryScreen() {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Button onClick={() => setCreatingFolder(true)}>New folder</Button>
                 <span className="text-xs text-muted">
-                  Hold a book, or tap its ⋯, to pin it, move it or file it in a folder.
+                  Drag a book to move it (hold it first on a touchscreen), or tap its ⋯ to pin it or file it in a folder.
                 </span>
               </div>
             )}
@@ -336,7 +367,7 @@ export function LibraryScreen() {
         {books !== null && books.length > 0 && (
           <div className="flex flex-col gap-6">
             {hasPins && pinnedSection && (
-              <section aria-label="Pinned">
+              <section ref={drop.zone('pinned')} aria-label="Pinned">
                 <LibrarySectionHeading label="Pinned" count={pinnedSection.books.length} />
                 {grid(pinnedSection)}
               </section>
@@ -350,7 +381,7 @@ export function LibraryScreen() {
                 // never shown collapsed there.
                 const collapsed = arranging && folder.collapsed;
                 return (
-                  <section key={section.key} aria-label={folder.name}>
+                  <section key={section.key} ref={drop.zone(section.key)} aria-label={folder.name}>
                     <LibraryFolderHeader
                       folder={folder}
                       count={section.books.length}
@@ -365,7 +396,7 @@ export function LibraryScreen() {
                       ) : (
                         <p className="text-sm text-muted">
                           No books in this folder yet.
-                          {arranging && ' Hold a book, or tap its ⋯, and choose this folder.'}
+                          {arranging && ' Drag a book here, or tap its ⋯ and choose this folder.'}
                         </p>
                       ))}
                   </section>
@@ -373,7 +404,7 @@ export function LibraryScreen() {
               })}
 
             {unfiledSection && (unfiledSection.books.length > 0 || hasFolders) && (
-              <section aria-label={hasFolders ? 'Unfiled' : 'Other books'}>
+              <section ref={drop.zone('unfiled')} aria-label={hasFolders ? 'Unfiled' : 'Other books'}>
                 {(hasPins || hasFolders) && (
                   <LibrarySectionHeading
                     label={hasFolders ? 'Unfiled' : 'Other books'}
@@ -397,19 +428,54 @@ export function LibraryScreen() {
           pinned={placementOf(placements, menuBook.shamelaId).pinned}
           folderId={placementOf(placements, menuBook.shamelaId).folderId}
           folders={folders}
-          canMoveUp={menuSection.books[0]?.id !== menuBook.id}
-          canMoveDown={menuSection.books[menuSection.books.length - 1]?.id !== menuBook.id}
+          canMoveEarlier={menuSection.books[0]?.id !== menuBook.id}
+          canMoveLater={menuSection.books[menuSection.books.length - 1]?.id !== menuBook.id}
           onPin={(pinned) => {
-            setMenuFor(null);
+            // The menu closes on a choice, except while its book's contents
+            // are being re-read: closed, nothing would show that read's
+            // progress or result.
+            if (!reread.running) closeMenu();
             void pin(menuBook, pinned);
           }}
           onMove={(delta) => void move(menuBook, delta)}
           onFile={(folderId) => {
-            setMenuFor(null);
+            if (!reread.running) closeMenu();
             void file(menuBook, folderId);
           }}
+          rereading={reread.running?.bookId === menuBook.id ? reread.running : null}
+          rereadResult={reread.result?.bookId === menuBook.id ? reread.result : null}
+          rereadBusy={reread.running !== null}
+          onReread={() => void reread.start(menuBook, ownSource(menuBook))}
+          onCancelReread={reread.cancel}
           onClose={closeMenu}
         />
+      )}
+
+      {/* While a card is dragged: the bar where it would land (in the accent,
+          an existing token, so check C has no new pair to measure), and a
+          copy of its title and author that follows the pointer. Both are
+          placed by useDropTargets writing their style on every move. */}
+      {drop.dragging && (
+        <>
+          <div
+            ref={drop.bar}
+            aria-hidden="true"
+            style={{ display: 'none' }}
+            className="pointer-events-none fixed z-40 rounded-full bg-accent"
+          />
+          <div
+            ref={drop.ghost}
+            aria-hidden="true"
+            className="pointer-events-none fixed top-0 left-0 z-50 w-60 rounded-lg border border-accent bg-surface p-3 shadow-lg"
+          >
+            <p className="arabic truncate text-right text-base leading-snug font-semibold" dir="rtl">
+              {drop.dragging.title}
+            </p>
+            <p className="arabic truncate text-right text-sm text-muted" dir="rtl">
+              {drop.dragging.author}
+            </p>
+          </div>
+        </>
       )}
     </div>
   );

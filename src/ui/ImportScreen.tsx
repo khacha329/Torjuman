@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { hrefFor, navigate } from '../app/router';
 import { createBookFromPreview, fetchBookPreview, type BookPreview } from '../ingest/importer';
@@ -11,6 +11,7 @@ import { Button, Field, inputClass, LinkButton, ProgressBar, Spinner, TopBar } f
 import { useCrawlProgress } from './useCrawlProgress';
 import { percentOf } from '../lib/format';
 import { SHAMELA_PACE } from '../ingest/rateLimiter';
+import type { ContentsProgress } from '../ingest/expandContents';
 
 /** The three roles a book can be imported into, and how they are described. */
 const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
@@ -21,7 +22,8 @@ const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
 
 type Stage =
   | { name: 'input' }
-  | { name: 'loading' }
+  /** `contents`: the collapsed contents being read, once there are any to read. */
+  | { name: 'loading'; contents: ContentsProgress | null }
   | {
       name: 'preview';
       preview: BookPreview;
@@ -71,9 +73,16 @@ export function ImportScreen() {
     }
 
     setError(null);
-    setStage({ name: 'loading' });
+    setStage({ name: 'loading', contents: null });
+    const cancel = new AbortController();
+    lookUpCancel.current = cancel;
     try {
-      const preview = await fetchBookPreview(http, shamelaId);
+      const preview = await fetchBookPreview(http, shamelaId, {
+        signal: cancel.signal,
+        // Only a book with collapsed contents has any to read.
+        onContentsProgress: (contents) =>
+          setStage((current) => (current.name === 'loading' && contents.found > 0 ? { name: 'loading', contents } : current)),
+      });
       if (preview.totalPages === 0) {
         setError('Found the book, but could not determine its page count. It may not have any pages.');
         setStage({ name: 'input' });
@@ -88,10 +97,17 @@ export function ImportScreen() {
         ),
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      // Cancel is not an error: the form simply comes back.
+      if (!cancel.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
       setStage({ name: 'input' });
+    } finally {
+      if (lookUpCancel.current === cancel) lookUpCancel.current = null;
     }
   };
+  // Reading a large book's contents takes minutes, so it can be cancelled; and
+  // leaving the screen cancels it, so nothing keeps asking Shamela unseen.
+  const lookUpCancel = useRef<AbortController | null>(null);
+  useEffect(() => () => lookUpCancel.current?.abort(), []);
 
   // Whether another book is crawling now (a catalog batch, say): the crawler
   // runs one book at a time, and `start` returns at once while it is busy.
@@ -145,7 +161,7 @@ export function ImportScreen() {
       <div className="flex-1 overflow-auto p-6">
         <div className="mx-auto max-w-2xl">
           {(stage.name === 'input' || stage.name === 'loading') && (
-            <div className="rounded-lg border border-rule bg-white p-6">
+            <div className="rounded-lg border border-rule bg-surface p-6">
               <Field
                 label="Shamela URL or book ID"
                 hint="For example 9260, or https://shamela.ws/book/9260"
@@ -164,7 +180,7 @@ export function ImportScreen() {
               </Field>
 
               {error && (
-                <p className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <p className="mt-3 rounded-md border border-danger-edge bg-danger p-3 text-sm text-danger-ink-mid">
                   {error}
                 </p>
               )}
@@ -173,14 +189,14 @@ export function ImportScreen() {
                   sends no CORS headers, so a browser can only reach it through
                   a proxy — the dev server's, or a deployed one. */}
               {!PROXY_AVAILABLE && (
-                <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="mt-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
                   <strong>Importing is not available in this deployment.</strong> shamela.ws
                   cannot be reached from a browser without a proxy, and this build was made
                   without one. Two ways forward: deploy{' '}
-                  <code className="rounded bg-amber-100 px-1">proxy/worker.js</code> and set
-                  the <code className="rounded bg-amber-100 px-1">PROXY_URL</code> repository
+                  <code className="rounded bg-notice-strong px-1">proxy/worker.js</code> and set
+                  the <code className="rounded bg-notice-strong px-1">PROXY_URL</code> repository
                   variable, which makes importing work here; or import on a desktop with{' '}
-                  <code className="rounded bg-amber-100 px-1">npm run dev</code> and move the
+                  <code className="rounded bg-notice-strong px-1">npm run dev</code> and move the
                   book across with{' '}
                   <a className="underline" href={hrefFor({ name: 'settings', tab: 'data' })}>
                     <strong>Library transfer</strong> in Settings
@@ -198,8 +214,11 @@ export function ImportScreen() {
                 >
                   Look up book
                 </Button>
-                {stage.name === 'loading' && <Spinner label="Reading the book page and index…" />}
+                {stage.name === 'loading' && !stage.contents && <Spinner label="Reading the book page and index…" />}
               </div>
+              {stage.name === 'loading' && stage.contents && (
+                <ContentsReading contents={stage.contents} onCancel={() => lookUpCancel.current?.abort()} />
+              )}
             </div>
           )}
 
@@ -249,7 +268,7 @@ function PreviewCard({
   const minutes = Math.max(1, Math.round(preview.totalPages / SHAMELA_PACE.maxPerSecond / 60));
 
   return (
-    <div className="rounded-lg border border-rule bg-white p-6">
+    <div className="rounded-lg border border-rule bg-surface p-6">
       <h2 className="arabic mb-1 text-2xl font-semibold" dir="rtl">
         {preview.title}
       </h2>
@@ -263,7 +282,15 @@ function PreviewCard({
         <Row label="Category" value={preview.category} arabic />
         <Row label="Volumes" value={String(preview.volumeCount)} />
         <Row label="Pages" value={preview.totalPages.toLocaleString()} />
-        <Row label="Index entries" value={preview.toc.length.toLocaleString()} />
+        <Row
+          label="Index entries"
+          value={
+            preview.toc.length.toLocaleString() +
+            (preview.contentsUnread
+              ? ` (${preview.contentsUnread.toLocaleString()} ${preview.contentsUnread === 1 ? 'branch' : 'branches'} could not be read)`
+              : '')
+          }
+        />
         <Row
           label="Structure profile"
           value={
@@ -328,7 +355,7 @@ function PreviewCard({
         </div>
       )}
       {turath === true && refusal !== null && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Fast import from turath.io is not offered: {refusal}
         </p>
       )}
@@ -358,7 +385,7 @@ function PreviewCard({
       </div>
 
       {busy && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Another book is importing now (page {busy.page.toLocaleString()} of{' '}
           {busy.total.toLocaleString()}). Books import one at a time, so this one can start when
           that one finishes or is paused; this preview stays here until then.
@@ -442,7 +469,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   // totalPages is 0 only in the moment before a crawl's first reads land.
   if (!progress || progress.bookId !== bookId || (progress.totalPages === 0 && progress.status === 'running')) {
     return (
-      <div className="rounded-lg border border-rule bg-white p-6 text-sm text-muted">
+      <div className="rounded-lg border border-rule bg-surface p-6 text-sm text-muted">
         Starting import…
       </div>
     );
@@ -452,7 +479,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
   const done = progress.status === 'complete';
 
   return (
-    <div className="rounded-lg border border-rule bg-white p-6">
+    <div className="rounded-lg border border-rule bg-surface p-6">
       <h2 className="mb-1 text-lg font-semibold">
         {done ? 'Import complete' : progress.source === 'turath' ? 'Importing from turath.io' : 'Importing'}
       </h2>
@@ -478,7 +505,7 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       </p>
 
       {!done && progress.status === 'running' && progress.allowedRate < SHAMELA_PACE.maxPerSecond && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Shamela was slow to answer or asked the import to slow down, so it now fetches at
           most{' '}
           {progress.allowedRate.toFixed(progress.allowedRate < 1 ? 2 : 1)} pages a second
@@ -490,14 +517,14 @@ function CrawlPanel({ bookId }: { bookId: string }) {
       )}
 
       {progress.lastError && (
-        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-3 rounded-md border border-notice-edge bg-notice p-2 text-xs text-notice-ink">
           Last problem: {progress.lastError}
         </p>
       )}
 
       {progress.failedPages.length > 0 && (
-        <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
-          <p className="mb-2 text-amber-900">
+        <div className="mb-3 rounded-md border border-notice-edge bg-notice p-3 text-sm">
+          <p className="mb-2 text-notice-ink">
             {progress.failedPages.length} page
             {progress.failedPages.length === 1 ? '' : 's'} could not be fetched after three
             attempts: {progress.failedPages.slice(0, 12).join(', ')}
@@ -533,6 +560,32 @@ function CrawlPanel({ bookId }: { bookId: string }) {
           the app, it resumes from where it stopped.
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The contents being read before the preview: a large book's are collapsed on
+ * Shamela's landing page and opened a branch at a time, at the crawl's pace
+ * (ingest/expandContents.ts). al-Iṣāba takes about 1,376 requests, minutes on
+ * the tablet, so the count is shown and the read can be cancelled. The total
+ * grows as nested branches are found.
+ */
+function ContentsReading({ contents, onCancel }: { contents: ContentsProgress; onCancel: () => void }) {
+  return (
+    <div className="mt-4">
+      <p className="mb-1.5 text-sm">
+        Reading contents: {contents.done.toLocaleString()} of {contents.found.toLocaleString()}{' '}
+        {contents.found === 1 ? 'branch' : 'branches'}
+      </p>
+      <ProgressBar percent={percentOf(contents.done, contents.found)} />
+      <p className="mt-1.5 text-xs text-muted">
+        Shamela lists this book’s contents a branch at a time, so they are fetched a few at a time,
+        at the same gentle pace as the import. More branches may appear as nested ones are opened.
+      </p>
+      <div className="mt-3">
+        <Button onClick={onCancel}>Cancel</Button>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,8 @@
 //   npm run verify:markup                                  (both builds, compare to the manifest)
 //   node scripts/verify-markup.mjs --write-manifest        (once, in Phase 2 step 2a)
 //   node scripts/verify-markup.mjs --compare <dirA> <dirB> (two dumps, no build)
+//   node scripts/verify-markup.mjs --compare <dirA> <dirB> --rename <map.json>
+//                                                          (the same, A's classes renamed first)
 //   VERIFY_OUT=.verify/markup/base npm run verify:markup   (dump somewhere else)
 //
 // Why it exists. Phase 2 of the restructure (docs/refactor/plans/
@@ -225,6 +227,57 @@
 //     committed (public/qul/ holds matching-ayah only), so the Similar tab is
 //     the one QUL tab here.
 //
+// Two themes (docs/plans/dark-mode.md, step 1b). Every context states its
+// colour scheme: the two profiles above are `colorScheme: 'light'`, which was
+// Playwright's default all along, written out so a change of default cannot
+// move the record. Two more profiles, 960x600-dark and 600x960-dark, run the
+// plain build again with `colorScheme: 'dark'`. Every seeded page in every
+// profile chooses Theme: System (newPage), so the app draws dark wherever it
+// would draw light (the owner's Q7: every plain-build capture; the whole run
+// took 731 s on the Windows PC with them). System is chosen rather than left
+// as the default because the default is Light for the first release
+// (DEFAULT_THEME in app/theme.ts; DECISIONS, "Dark mode"): a page with no
+// settings row to hold a choice (onboarding, an unseeded screen) and every
+// share are drawn in that default, light in the dark profiles too. The theme
+// lives only in CSS and in `<html data-theme>`, which no capture holds
+// (body.innerHTML or an element's outerHTML), so a dark capture's .html must
+// be byte-identical to its light twin's: the run asserts it, file by file,
+// and a difference fails the run before the manifest is read. One text is
+// let through: Settings → Display's Theme hint, which says "Right now: dark."
+// in dark by design (asLightTwin). The .png files
+// are what differ: index.css has had dark values since step 4. Before that
+// they equalled the light ones too (step 1b measured it: each dark .png's
+// hash against its twin's, 171 of 171 equal. `--compare` on the two
+// directories cannot say so alone, since the light one also holds the
+// proxy build's captures).
+// The dark .html lines are in the manifest; the dark .png lines are written
+// in the container like every other PNG line (DECISIONS item 98).
+//
+// A chosen theme (step 5) and none. Seven captures in every plain profile,
+// light and dark alike so the twin rule above still holds:
+// theme-dark-chosen and theme-light-chosen (reader-page with Dark or Light
+// picked in Settings), theme-<dark|light>-chosen--display, theme-default and
+// theme-default--display (no choice made: the default, Light), and
+// share-error-dark-chosen (Dark picked, loaded at a share's address, which
+// takes the default: D6 as ruled for the first release). The run asserts,
+// byte for byte, that Dark chosen in a light profile draws the dark
+// profile's reader-page, Light chosen in a dark one the light profile's,
+// that no choice draws the light profile's reader-page in both, and that
+// every share-error draws the light profile's (chosenAgainstSystem). And
+// every page newPage loads is checked for its first frame: <html
+// data-theme> is the resolved theme when <body> is inserted, before React
+// mounts, and never anything else after; the body ends on that theme's
+// page colour (no flash at night; see newPage).
+//
+// `--compare <A> <B> --rename <map.json>` compares two dumps after renaming
+// classes in A's .html through the map ({ "bg-white": "bg-surface", … }),
+// for dark mode's step 2, which moves colours written in components onto
+// tokens (docs/plans/dark-mode-class-map.json): the classes change by
+// design, and this shows that nothing else did. Only the utility itself is
+// renamed: variants (`hover:`) and an opacity modifier (`/40`) are kept, so
+// `hover:bg-white/80` becomes `hover:bg-surface/80`. Screenshots are still
+// compared byte for byte.
+//
 // Like verify-reader-scroll.mjs it needs Chromium through Playwright and is
 // kept out of `npm run verify`.
 
@@ -256,9 +309,18 @@ const STABLE_MS = 1000;
 const STABLE_LIMIT_MS = 15_000;
 
 const PROFILES = [
-  { name: '960x600', viewport: { width: 960, height: 600 } },
-  { name: '600x960', viewport: { width: 600, height: 960 } },
+  { name: '960x600', viewport: { width: 960, height: 600 }, colorScheme: 'light' },
+  { name: '600x960', viewport: { width: 600, height: 960 }, colorScheme: 'light' },
 ];
+
+// The plain build again in dark (see "Two themes" above). `twin` names the
+// light profile whose .html each capture must equal.
+const DARK_PROFILES = PROFILES.map((profile) => ({
+  ...profile,
+  name: `${profile.name}-dark`,
+  colorScheme: 'dark',
+  twin: profile.name,
+}));
 
 // ------------------------------------------------------------------ environment
 
@@ -275,6 +337,32 @@ const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf
 const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
   readFileSync(join(ROOT, 'src/platform/storage/idbSchema.ts'), 'utf8'),
 )[1]);
+/** The theme's localStorage mirror, read from src/app/theme.ts the same way. */
+const THEME_KEY = /export const THEME_KEY = '([^']+)'/.exec(readFileSync(join(ROOT, 'src/app/theme.ts'), 'utf8'))[1];
+/** The theme of a device with no choice, and of shares (DEFAULT_THEME there). */
+const DEFAULT_THEME = /export const DEFAULT_THEME: ThemeChoice = '([a-z]+)'/.exec(readFileSync(join(ROOT, 'src/app/theme.ts'), 'utf8'))[1];
+/**
+ * Each theme's page colour as getComputedStyle writes it, from index.html's
+ * theme-color metas, which check C holds equal to --color-parchment.
+ */
+const PAGE_RGB = Object.fromEntries(
+  [...readFileSync(join(ROOT, 'index.html'), 'utf8').matchAll(/<meta name="theme-color" media="\(prefers-color-scheme: (light|dark)\)" content="#([0-9a-fA-F]{6})"/g)].map(
+    ([, theme, hex]) => [theme, `rgb(${[0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`],
+  ),
+);
+/**
+ * A share's address, '#' included, as the pre-paint script tests it (check
+ * C holds that pattern equal to parseHash's in src/app/router.ts): read from
+ * index.html rather than copied a third time. A share takes the default.
+ */
+const SHARE_HASH = (() => {
+  // By plain text, the literal between "/^#" and "/.test(location.hash)".
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const end = html.indexOf('/.test(location.hash)');
+  const start = html.lastIndexOf('/^#', end);
+  if (end === -1 || start === -1) throw new Error("index.html: the pre-paint script's share test not found");
+  return new RegExp(html.slice(start + 1, end));
+})();
 
 /**
  * The QUL files committed to the repository. public/qul/ is gitignored except
@@ -580,10 +668,12 @@ const SHORT_STATES = {
  * itself, so the sheet finds it by text. No index is seeded: the sheet builds
  * it on first use, as a tablet with an older import does.
  */
+const SHARH_RESOURCE_ID = 'qul-u-sharh-bukhari';
+const SHARH_IMPORTED_AT = FIXED_NOW - 7_200_000;
 function sharhCollectionRows(state) {
   if (state === 'not-imported') return {};
   if (SHORT_STATES[state]) state = 'matched';
-  const at = FIXED_NOW - 7_200_000;
+  const at = SHARH_IMPORTED_AT;
   const quote = READER_HADITH.replace(/[«»]/g, '');
   const rest = (words) => words;
   const arabic = {
@@ -594,7 +684,7 @@ function sharhCollectionRows(state) {
       rest(`وفي خبر آخر مختلف تماما عن الذي قبله ${quote} فلما سمعوا ذلك خرجوا إلى السوق مسرعين جميعا`),
     ],
   }[state];
-  const id = 'qul-u-sharh-bukhari';
+  const id = SHARH_RESOURCE_ID;
   return {
     qulResources: [{
       id, kind: 'hadith-json', name: 'Synthetic Bukhārī (check U)', fileName: 'bukhari.json', byteSize: 4096,
@@ -644,6 +734,11 @@ function seedReader({ compile = false, sharh = null } = {}) {
               nameIndexSize: 0,
               // A sharḥ of Bukhārī: category and a title fragment (Design 8).
               ...(sharh ? { title: 'شرح تجريبي على صحيح البخاري', category: 'شروح الحديث' } : {}),
+              // With the synthetic Bukhārī seeded, the stamp regenerateEntities
+              // would write (`hadithIndexStamp`, tester bundle step 3c), so
+              // ensureEntities keeps the written entities, as nameIndexSize 0
+              // does for the names.
+              ...(sharh && sharh !== 'not-imported' ? { hadithIndexStamp: `${SHARH_RESOURCE_ID}@${SHARH_IMPORTED_AT}` } : {}),
             }
           : book,
       ),
@@ -684,15 +779,41 @@ function seedReader({ compile = false, sharh = null } = {}) {
  */
 const EXPERIMENTAL_ON = { experimentalFeatures: true };
 
-async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null } = {}) {
+async function newPage(browser, base, profile, { onboarded = true, seed = true, cards = false, sources = false, vowels = false, reader = null, hadithJson = false, network = {}, settings = null, theme, loadAt = null } = {}) {
   const context = await browser.newContext({
     viewport: profile.viewport,
+    colorScheme: profile.colorScheme,
     hasTouch: true,
     isMobile: true,
     deviceScaleFactor: 2,
     locale: 'en-US',
     timezoneId: 'UTC',
     serviceWorkers: 'block',
+  });
+  // The first frame (dark mode step 5; docs/plans/dark-mode.md, D5): the
+  // theme the page is drawn in before React mounts, which the pre-paint
+  // script in index.html decides. Headless Chromium here paints only for a
+  // screenshot (measured: no requestAnimationFrame callback and no paint
+  // timing entry ever came), so the frame itself cannot be caught. What
+  // decides it can: nothing is painted before <body> exists, and the page's
+  // colours follow <html data-theme> alone. So the init script logs the
+  // attribute's value when <body> is inserted and every value it takes
+  // after; the check below the reload wants the resolved theme at <body>
+  // and no other value since, and the page colour in the end.
+  await context.addInitScript(() => {
+    const log = { atBody: undefined, after: [] };
+    window.__themeLog = log;
+    let current = null;
+    new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes' && record.target === document.documentElement) {
+          current = document.documentElement.getAttribute('data-theme');
+          if (log.atBody !== undefined) log.after.push(current);
+        } else if (record.type === 'childList' && log.atBody === undefined && [...record.addedNodes].some((node) => node.nodeName === 'BODY')) {
+          log.atBody = current;
+        }
+      }
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme'] });
   });
   const origin = new URL(base).origin;
   await context.route('**/*', (route) => {
@@ -791,6 +912,11 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
     }, BOOK);
   }
   if (cards && reader) throw new Error('newPage: cards and reader are separate seeds');
+  // Theme: System on every seeded page (see "Two themes" above): `theme`
+  // names another choice, and `theme: null` leaves it unset, the default's
+  // case. An unseeded page has no settings row to hold one.
+  if (theme === undefined) theme = seed ? 'system' : null;
+  if (theme && !seed) throw new Error('newPage: a chosen theme is written into the seeded settings row, so it needs seed');
   const readerSeed = seed && reader ? seedReader(reader === true ? {} : reader) : null;
   if (seed) {
     // The app creates its database on boot (at DB_VERSION, read from idbSchema.ts at the top of this file, so a
@@ -856,7 +982,8 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
           : seedRows());
     // A reader seed's settings and the page's own (`settings`: Experimental
     // features for the Settings captures, since 2026-11-30).
-    const settingsPatch = readerSeed?.settings || settings ? { ...readerSeed?.settings, ...settings } : null;
+    const settingsPatch =
+      readerSeed?.settings || settings || theme ? { ...readerSeed?.settings, ...settings, ...(theme ? { theme } : {}) } : null;
     if (settingsPatch) {
       // Merged into the row the first boot wrote (idbWork.ts: one row, key
       // 'app'), so every other setting is what it would have been.
@@ -878,10 +1005,39 @@ async function newPage(browser, base, profile, { onboarded = true, seed = true, 
       }, settingsPatch);
     }
   }
+  // A chosen theme is held twice, as the app holds it: in the settings row
+  // (above) and in the mirror the pre-paint script reads. The mirror is
+  // written last, just before the reload: written earlier, the first boot's
+  // ThemeSync, which mounted with the default settings, put its own value
+  // over it (found by the first run of this check: Dark chosen, the page at
+  // <body> was light; it now removes the mirror instead, as no choice).
+  // The app writes both together. A work-backup import writes the row alone
+  // but calls reload() in the same page (a book transfer writes no
+  // settings), so ThemeSync rewrites the mirror; a whole-tablet restore
+  // copies the mirror with the row (the shamela-reader.* localStorage
+  // entries) before loading the page again. A file with no mirror in it,
+  // from a device that never chose or from a build before dark mode, leaves
+  // this tablet's mirror for one load (FOUND_ISSUES 206).
+  if (theme) await page.evaluate(([key, value]) => localStorage.setItem(key, value), [THEME_KEY, theme]);
+  // Loaded at a route, not sent there after boot, so the pre-paint script
+  // sees that route's hash (a share's, for share-error-dark-chosen).
+  if (loadAt) await page.evaluate((target) => (window.location.hash = target), loadAt);
   await page.reload();
   await page.waitForFunction(() => document.body.innerText.length > 0);
+  // No flash: the first frame is already in the theme the app resolves to,
+  // on that theme's page colour. The rule is effectiveChoice's and
+  // resolveTheme's (app/theme.ts): a share takes the default, so does an
+  // unset choice.
+  const choice = !theme || (loadAt && SHARE_HASH.test(loadAt)) ? DEFAULT_THEME : theme;
+  const expected = choice === 'system' ? profile.colorScheme : choice;
+  const first = await page.evaluate(() => ({ ...window.__themeLog, background: getComputedStyle(document.body).backgroundColor }));
+  if (first.atBody !== expected || first.after.some((value) => value !== expected) || first.background !== PAGE_RGB[expected]) {
+    throw new Error(`first frame: data-theme ${first.atBody} at <body>, then [${first.after.join(', ')}], page ${first.background}; expected ${expected} throughout on ${PAGE_RGB[expected]} (${profile.name}, theme ${theme ?? 'unset'}${loadAt ? `, at ${loadAt}` : ''})`);
+  }
+  firstFrames++;
   return page;
 }
+let firstFrames = 0;
 
 async function go(page, hash) {
   await page.evaluate((target) => {
@@ -1086,6 +1242,12 @@ async function plainCaptures(browser, base, profile, dir) {
     await capture(page, dir, name);
     await page.context().close();
   }
+  // A share takes the default whatever this device has chosen (D6 as ruled
+  // for the first release): Dark chosen, loaded at the share's address. It
+  // must still be light, in a dark profile too (chosenAgainstSystem).
+  page = await fresh({ theme: 'dark', loadAt: '#/share/x/y' });
+  await capture(page, dir, 'share-error-dark-chosen');
+  await page.context().close();
 
   page = await fresh();
   await go(page, `#/read/${encodeURIComponent(BOOK)}`);
@@ -1129,6 +1291,19 @@ async function plainCaptures(browser, base, profile, dir) {
   await offlineList.getByRole('button', { name: 'Fold this section' }).click();
   await capture(page, dir, 'settings--what-works-offline--folded', offlineList);
   await page.context().close();
+
+  // Settings → Display with a theme chosen: its hint says "Always <theme> on
+  // this device." whatever the system, and the page is drawn in that theme.
+  // And with none chosen: Light shown, "Always light on this device.", as a
+  // new device sees it.
+  for (const theme of ['dark', 'light', null]) {
+    page = await fresh({ theme });
+    await go(page, '#/settings/reading');
+    const display = section(page, 'Display');
+    await display.waitFor();
+    await capture(page, dir, theme ? `theme-${theme}-chosen--display` : 'theme-default--display', display);
+    await page.context().close();
+  }
 
   // ProgressBar 6: a book export held at "Compressing…".
   page = await fresh();
@@ -1266,7 +1441,9 @@ const ONLY_THE_DIALOG =
 const READER_BLOCK0 = `الفقرة 1: هذا نص تجريبي للتحقق من العرض، وليس من كتاب حقيقي.`;
 
 async function readerCaptures(fresh, profile, dir) {
-  const beside = profile.name === '960x600';
+  // By size, not name: the dark profiles (960x600-dark) lay out as their
+  // light twins do.
+  const beside = profile.viewport.width === 960;
   const hash = `#/read/${encodeURIComponent(BOOK)}`;
   const open = async (options = { reader: true }) => {
     const page = await fresh(options);
@@ -1377,6 +1554,17 @@ async function readerCaptures(fresh, profile, dir) {
   await page.getByTitle('Passages marked to read').waitFor();
   await capture(page, dir, 'reader-page');
   await page.context().close();
+
+  // The same page with a theme chosen in Settings (dark mode step 5): Dark
+  // on a light system, Light on a dark one, each of which must draw exactly
+  // the other system's reader-page (chosenAgainstSystem).
+  // With none chosen, the default: light on either system.
+  for (const theme of ['dark', 'light', null]) {
+    page = await open({ reader: true, theme });
+    await page.getByTitle('Passages marked to read').waitFor();
+    await capture(page, dir, theme ? `theme-${theme}-chosen` : 'theme-default');
+    await page.context().close();
+  }
 
   // Reading mode (docs/plans/lecture-mode.md): the header's switch on
   // Reading, the margin no longer a control, and block 0 tapped — its quick
@@ -1572,7 +1760,7 @@ async function readerCaptures(fresh, profile, dir) {
   await menu.waitFor();
   await capture(page, dir, 'reader-margin-menu', menu);
   await menu.getByRole('button', { name: 'Translate all…' }).click();
-  const proposal = page.locator('div.border-amber-200', { hasText: "Translate this ḥadīth's commentary?" });
+  const proposal = page.locator('div.border-notice-edge', { hasText: "Translate this ḥadīth's commentary?" });
   await proposal.waitFor();
   // The bar is in the page's flow under the sticky header, so with the page
   // scrolled to the matn it sits behind the header (the 5a review found the
@@ -1615,7 +1803,9 @@ async function readerCaptures(fresh, profile, dir) {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const input = page.getByPlaceholder('بحث في هذا الكتاب…');
   await input.fill(SEARCH_WORD);
-  const searchColumn = page.locator('div.sticky.self-start', { has: input });
+  // Beside the text, Search is a sticky column in the card panel's place; in
+  // portrait it is a drawer over the text (docs/plans/ui-feedback.md, step 3d).
+  const searchColumn = page.locator('div.sticky.self-start, [role="dialog"][aria-label="Search this book"]', { has: input });
   await searchColumn.getByText(/^\d+ results?$/).waitFor();
   await capture(page, dir, 'reader-search', searchColumn);
   await page.context().close();
@@ -1734,10 +1924,44 @@ function hashes(dir) {
   return new Map(listFiles(dir).map((file) => [file, sha256(join(dir, file))]));
 }
 
-/** The first lines where two .html dumps differ. */
-function firstDifference(a, b, context = 3) {
-  const left = readFileSync(a, 'utf8').split('\n');
-  const right = readFileSync(b, 'utf8').split('\n');
+/**
+ * Renames utilities inside every class attribute of a .html dump, keeping
+ * each one's variants and opacity modifier (see "Two themes" above). A colon
+ * or slash inside brackets (`[&>p]:`, `bg-[url(a/b)]`) is part of the value,
+ * not a separator.
+ */
+function renameClasses(html, map) {
+  const outside = (token, char) => {
+    let depth = 0;
+    let at = -1;
+    for (let i = 0; i < token.length; i++) {
+      if (token[i] === '[') depth++;
+      else if (token[i] === ']') depth--;
+      else if (token[i] === char && depth === 0) at = i;
+    }
+    return at;
+  };
+  const renameOne = (token) => {
+    const colon = outside(token, ':');
+    const variants = token.slice(0, colon + 1);
+    let utility = token.slice(colon + 1);
+    const slash = outside(utility, '/');
+    const modifier = slash === -1 ? '' : utility.slice(slash);
+    utility = slash === -1 ? utility : utility.slice(0, slash);
+    return Object.hasOwn(map, utility) ? `${variants}${map[utility]}${modifier}` : token;
+  };
+  return html.replace(/(\sclass=")([^"]*)(")/g, (_, open, value, close) =>
+    open + value.split(' ').map((token) => (token ? renameOne(token) : token)).join(' ') + close,
+  );
+}
+
+/** The first lines where two .html dumps differ (A's renamed first, if given). */
+function firstDifference(a, b, context = 3, rename = null, readRight = (text) => text) {
+  const leftText = readFileSync(a, 'utf8');
+  const left = (rename ? renameClasses(leftText, rename) : leftText).split('\n');
+  // readRight lets the dark-against-light comparison report the difference
+  // that failed it, not the Theme hint it lets through (asLightTwin).
+  const right = readRight(readFileSync(b, 'utf8')).split('\n');
   let line = 0;
   while (line < left.length && line < right.length && left[line] === right[line]) line++;
   const out = [`      first difference at line ${line + 1} (- ${relative(ROOT, a)}, + ${relative(ROOT, b)}):`];
@@ -1752,8 +1976,19 @@ function firstDifference(a, b, context = 3) {
   return out.join('\n');
 }
 
-function compareDirs(a, b) {
-  const left = hashes(a);
+const sha256Of = (text) => createHash('sha256').update(text).digest('hex');
+
+function compareDirs(a, b, rename = null) {
+  const left = rename
+    ? new Map(
+        listFiles(a).map((file) => [
+          file,
+          file.endsWith('.html')
+            ? sha256Of(renameClasses(readFileSync(join(a, file), 'utf8'), rename))
+            : sha256(join(a, file)),
+        ]),
+      )
+    : hashes(a);
   const right = hashes(b);
   const files = [...new Set([...left.keys(), ...right.keys()])].sort();
   let differ = 0;
@@ -1764,7 +1999,7 @@ function compareDirs(a, b) {
     else if (!right.has(file)) console.log(`  only in ${a}: ${file}`);
     else {
       console.log(`  differs: ${file}`);
-      if (file.endsWith('.html')) console.log(firstDifference(join(a, file), join(b, file)));
+      if (file.endsWith('.html')) console.log(firstDifference(join(a, file), join(b, file), 3, rename));
     }
   }
   console.log(`\n${differ === 0 ? 'SAME' : 'DIFFERENT'} — ${files.length - differ}/${files.length} files identical`);
@@ -1834,25 +2069,97 @@ function writeManifest() {
 const compareAt = process.argv.indexOf('--compare');
 if (compareAt !== -1) {
   const [a, b] = process.argv.slice(compareAt + 1, compareAt + 3);
-  if (!a || !b) {
-    console.error('usage: node scripts/verify-markup.mjs --compare <dirA> <dirB>');
+  const renameAt = process.argv.indexOf('--rename');
+  const mapPath = renameAt === -1 ? null : process.argv[renameAt + 1];
+  if (!a || !b || a.startsWith('--') || b.startsWith('--') || (renameAt !== -1 && !mapPath)) {
+    console.error('usage: node scripts/verify-markup.mjs --compare <dirA> <dirB> [--rename <map.json>]');
     process.exit(2);
   }
-  process.exit(compareDirs(resolve(a), resolve(b)) ? 0 : 1);
+  const rename = mapPath ? JSON.parse(readFileSync(resolve(mapPath), 'utf8')) : null;
+  if (rename) console.log(`renaming ${Object.keys(rename).length} classes in ${a} through ${mapPath}`);
+  process.exit(compareDirs(resolve(a), resolve(b), rename) ? 0 : 1);
 }
 
 const started = Date.now();
 const { preview } = await import('vite');
 console.log('Building (vite build, no tsc):');
 const builds = [
-  { name: 'plain', dir: build('plain', ''), run: plainCaptures },
-  { name: 'proxy', dir: build('proxy', PROXY), run: proxyCaptures },
+  { name: 'plain', dir: build('plain', ''), run: plainCaptures, profiles: [...PROFILES, ...DARK_PROFILES] },
+  { name: 'proxy', dir: build('proxy', PROXY), run: proxyCaptures, profiles: PROFILES },
 ];
+
+/**
+ * The one text that names the theme on purpose: Settings → Display's hint
+ * under Theme: System says which theme the device is in (the owner's Q11,
+ * "Right now: dark."). Read back as its light twin's words before the two
+ * are compared; anything else that differs still fails.
+ */
+const asLightTwin = (html) =>
+  html.split("Follows this device's setting. Right now: dark.").join("Follows this device's setting. Right now: light.");
+
+/**
+ * A chosen theme draws what that theme's system draws: Dark chosen in a
+ * light profile is byte for byte the dark profile's reader-page, and Light
+ * chosen in a dark one the light profile's. No choice draws the default,
+ * Light: the light profile's reader-page in both. A share takes the default
+ * whatever is chosen (D6 as ruled for the first release): every share-error,
+ * Dark chosen or System, is the light profile's. PNGs, since the .html is the
+ * same in both themes by construction. Written for a Light default: when it
+ * moves to System, the theme-default and share lines move with it.
+ */
+function chosenAgainstSystem() {
+  const problems = [];
+  for (const dark of DARK_PROFILES) {
+    const light = dark.twin;
+    for (const [chosen, system] of [
+      [`${light}/theme-dark-chosen.png`, `${dark.name}/reader-page.png`],
+      [`${dark.name}/theme-light-chosen.png`, `${light}/reader-page.png`],
+      [`${light}/theme-default.png`, `${light}/reader-page.png`],
+      [`${dark.name}/theme-default.png`, `${light}/reader-page.png`],
+      [`${light}/share-error-dark-chosen.png`, `${light}/share-error.png`],
+      [`${dark.name}/share-error-dark-chosen.png`, `${light}/share-error.png`],
+      [`${dark.name}/share-error.png`, `${light}/share-error.png`],
+    ]) {
+      if (sha256(join(OUT, chosen)) !== sha256(join(OUT, system))) problems.push(`  ${chosen} is not ${system}`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Every dark capture's .html against its light twin's, taken in the same
+ * build (see "Two themes" above). Returns the problems, none when they agree.
+ * The twin's directory also holds the proxy build's captures once that has
+ * run, so this runs straight after the plain build, and compares the dark
+ * profile's files with the twin's plain-build files recorded then.
+ */
+function darkAgainstLight(plainFiles) {
+  const problems = [];
+  for (const dark of DARK_PROFILES) {
+    const darkFiles = listFiles(join(OUT, dark.name)).filter((file) => file.endsWith('.html'));
+    const lightFiles = plainFiles.get(dark.twin).filter((file) => file.endsWith('.html'));
+    for (const file of lightFiles) {
+      if (!darkFiles.includes(file)) problems.push(`  ${dark.name}/${file}: not captured (${dark.twin} has it)`);
+    }
+    for (const file of darkFiles) {
+      if (!lightFiles.includes(file)) {
+        problems.push(`  ${dark.name}/${file}: not captured in ${dark.twin}`);
+        continue;
+      }
+      const a = join(OUT, dark.twin, file);
+      const b = join(OUT, dark.name, file);
+      if (readFileSync(a, 'utf8') !== asLightTwin(readFileSync(b, 'utf8'))) {
+        problems.push(`  ${dark.name}/${file}: differs from ${dark.twin}\n${firstDifference(a, b, 3, null, asLightTwin)}`);
+      }
+    }
+  }
+  return problems;
+}
 
 rmSync(OUT, { recursive: true, force: true });
 const browser = await chromium.launch();
 try {
-  for (const { name, dir, run } of builds) {
+  for (const { name, dir, run, profiles } of builds) {
     const server = await preview({
       build: { outDir: dir },
       preview: { port: 4180, strictPort: false },
@@ -1860,7 +2167,7 @@ try {
     });
     const base = server.resolvedUrls.local[0];
     try {
-      for (const profile of PROFILES) {
+      for (const profile of profiles) {
         const out = join(OUT, profile.name);
         mkdirSync(out, { recursive: true });
         const before = captured;
@@ -1870,6 +2177,23 @@ try {
     } finally {
       await server.close();
     }
+    if (name === 'plain') {
+      const plainFiles = new Map(PROFILES.map((profile) => [profile.name, listFiles(join(OUT, profile.name))]));
+      const problems = darkAgainstLight(plainFiles);
+      if (problems.length > 0) {
+        console.error(`\nFAIL — ${problems.length} dark capture(s) whose markup is not their light twin's:\n${problems.join('\n')}`);
+        await browser.close();
+        process.exit(1);
+      }
+      console.log('  dark .html: every capture identical to its light twin');
+      const chosen = chosenAgainstSystem();
+      if (chosen.length > 0) {
+        console.error(`\nFAIL — ${chosen.length} chosen-theme capture(s) not drawn as the system's theme draws them:\n${chosen.join('\n')}`);
+        await browser.close();
+        process.exit(1);
+      }
+      console.log(`  themes chosen: drawn as the system's; first frames: ${firstFrames} loads, each in its theme`);
+    }
   }
 } catch (error) {
   console.error(`\nFAIL — a capture could not be taken: ${error.message}`);
@@ -1878,6 +2202,7 @@ try {
 }
 await browser.close();
 console.log(`\n${captured} captures in ${relative(ROOT, OUT)} — ${((Date.now() - started) / 1000).toFixed(0)} s`);
+console.log(`first frames: ${firstFrames} page loads in both builds, each in its theme from <body>`);
 
 if (process.argv.includes('--write-manifest')) {
   writeManifest();

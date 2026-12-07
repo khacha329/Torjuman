@@ -31,7 +31,7 @@ export function BatchProposal({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-notice-edge bg-notice px-3 py-2 text-[12px] text-notice-ink">
       <p className="min-w-0 flex-1">
         <strong>Translate this ḥadīth's commentary?</strong>{' '}
         {estimate.blocks} block{estimate.blocks === 1 ? '' : 's'},{' '}

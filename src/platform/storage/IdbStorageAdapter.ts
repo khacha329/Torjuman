@@ -57,6 +57,7 @@ import {
   getBook,
   getCrawlState,
   getPage,
+  listBlockTocNodeIds,
   listBlocks,
   listBlocksForPage,
   listBooks,
@@ -73,6 +74,7 @@ import {
   putPage,
   putPages,
   putTocNodes,
+  replaceTocNodes,
   searchBlocks,
   searchBlocksLoose,
   type SearchEntry,
@@ -228,6 +230,14 @@ export class IdbStorageAdapter implements StorageAdapter {
 
   async listTocNodes(bookId: string): Promise<TocNode[]> {
     return listTocNodes(this.lazyHandle, bookId);
+  }
+
+  async replaceTocNodes(bookId: string, nodes: TocNode[]): Promise<void> {
+    return replaceTocNodes(this.lazyHandle, bookId, nodes);
+  }
+
+  async listBlockTocNodeIds(bookId: string): Promise<string[]> {
+    return listBlockTocNodeIds(this.lazyHandle, bookId);
   }
 
   // ---------------------------------------------------------------- pages

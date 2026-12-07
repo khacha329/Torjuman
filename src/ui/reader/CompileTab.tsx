@@ -129,7 +129,7 @@ export function CompileTab({
 
   return (
     <div>
-      <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+      <p className="mb-3 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
         <strong>Generated.</strong> This paragraph is written by a model from the other tabs
         and from nothing else. The tabs remain the sources — read them when it matters.
       </p>
@@ -162,7 +162,7 @@ export function CompileTab({
         </div>
       )}
 
-      {error && <p className="mt-2 text-[11px] text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-[11px] text-danger-text">{error}</p>}
     </div>
   );
 }

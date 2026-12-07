@@ -76,6 +76,16 @@ export interface HadithQuery {
    * exception). It never makes a match on its own.
    */
   scope?: { collection: string; numberHint?: number };
+  /**
+   * 'text' for a ḥadīth found mid-text by its words (`Entity.matchedBy`): the
+   * answer comes from the imported collections alone. Neither sunnah.com nor
+   * dorar is asked, and nothing is read from or written to the `hadiths`
+   * cache, whose records stand for a whole ḥadīth under its reference, while
+   * this span is a fragment the book quotes (R6 of
+   * docs/plans/hadith-text-matching.md; the owner's Q28 of
+   * docs/plans/tester-bundle.md). So the sheet shows no grading for it.
+   */
+  matchedBy?: 'text';
 }
 
 /** What the text search in the book's collection came to, for the sheet's wording. */
@@ -195,7 +205,8 @@ export async function lookupHadith(
     onIndexProgress?: (progress: IndexProgress) => void;
   },
 ): Promise<HadithLookupResult> {
-  const cached = query.reference ? await storage.getHadith(query.reference) : undefined;
+  const inline = query.matchedBy === 'text';
+  const cached = query.reference && !inline ? await storage.getHadith(query.reference) : undefined;
 
   // The imported dataset, if any, confirmed against the book's own matn. It is
   // applied to what is RETURNED and never to what is cached: the cache is read
@@ -234,7 +245,10 @@ export async function lookupHadith(
   // same Arabic, and «Muslim 8» or a Forty number is a 404 there. The card has
   // the same rule (`enrichHadith`). A refresh of a cached record is not
   // affected: terms ask that it be kept current.
+  // A ḥadīth found mid-text is never asked either (R6): without this, a
+  // reached daily cap would add a note about a service it never called.
   const notAsked =
+    inline ||
     !parsed ||
     SUNNAH_COM_SKIPPED.has(parsed.collection) ||
     (options.preferred !== 'sunnah' &&
@@ -283,6 +297,10 @@ export async function lookupHadith(
     const shown = text?.status === 'matched' && finished?.sourceId !== 'hadith-json' ? undefined : text;
     return { record: finished, diagnostics, text: shown, ...(sunnahNote ? { sunnahNote } : {}) };
   };
+
+  // A ḥadīth found mid-text stops here, with what the imported collections
+  // said: no network, no cache (`HadithQuery.matchedBy`).
+  if (inline) return done(null, null);
 
   // A cached sunnah.com English older than a month is fetched again while in
   // use online (sunnah.com's terms; `fetchHadith` does the refresh).

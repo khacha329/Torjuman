@@ -183,7 +183,7 @@ export function QulResources() {
       )}
 
       {!seeding && seedOutcome && Object.keys(seedOutcome.failed).length > 0 && (
-        <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="mb-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           <strong>A resource that should have installed did not.</strong> This is a real
           failure rather than a missing file — it retries on the next launch, or import it by
           hand below.
@@ -217,7 +217,7 @@ export function QulResources() {
       </div>
 
       {error && (
-        <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+        <div className="mt-3 rounded-md border border-danger-edge bg-danger p-3 text-xs text-danger-ink">
           <strong>Not imported.</strong> {error}
         </div>
       )}
@@ -241,7 +241,7 @@ export function QulResources() {
           {pending.sample && (
             <p
               dir="auto"
-              className="arabic mt-3 rounded border border-rule bg-white p-2 text-[13px] leading-relaxed"
+              className="arabic mt-3 rounded border border-rule bg-surface p-2 text-[13px] leading-relaxed"
             >
               {pending.sample}
             </p>

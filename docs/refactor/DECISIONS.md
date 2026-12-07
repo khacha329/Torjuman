@@ -1795,3 +1795,58 @@ the order left a choice, and one part of an issue is left for you.
    - check that a confirmation made before the re-import still shows on a
      card made after it;
    - check that Settings shows each collection's source and age.
+
+## Dark mode, at merge, 2026-12-04 — the owner's word
+
+The plan is `docs/plans/dark-mode.md` (approved 2026-12-03, "Approve as
+recommended"); its "At merge" section under step 7 records how each of these
+was built.
+
+1. **The default theme is Light for the first release, so nothing changes
+   for anyone until they pick Dark.** It moves to **System after the
+   owner's tablet check in daylight and at night** (the plan's step 7). The
+   default is `DEFAULT_THEME` in `src/app/theme.ts`, with a copy in the
+   pre-paint script in `index.html` (check C fails when they differ). It is
+   never stored: `AppSettings.theme` stays unset until a choice is made, so
+   changing those two lines moves every device that never chose. A device
+   with Light stored keeps Light. While nothing is chosen the select already
+   shows Light, so picking Light again stores nothing: a reader who wants
+   Light for good picks another option first, then Light. A dev or staging
+   origin used before this change may hold a stored System from the old
+   default. The same change moves check U's
+   `theme-default` and share comparisons (`chosenAgainstSystem`) and check
+   R's "no choice stays light" check, which say so.
+2. **A shared chapter takes the default too** ("Shares light too"). The
+   plan's D6, a share following the visitor's system, returns with the move
+   to System.
+3. **Both proposed CLAUDE.md rules are accepted**: check C's Commands row
+   with the colour-token Style rule (`8ce5da6`), and C before pushing
+   (`662040e`).
+
+## Tester bundle: the starter pack parked, 2026-12-04 — the owner's word
+
+The plan is `docs/plans/tester-bundle.md` (approved 2026-12-03).
+
+1. **The starter pack is parked, not merged.** Steps 2a–2c are built on
+   `claude/starter-pack` ([#62](https://github.com/khacha329/Torjuman/pull/62),
+   now a draft) and their gates passed (check D's pack scenarios, U), but
+   neither the tablet run nor the PC run was done.
+2. **Testers get a "tester baseline" instead.** The owner prepares one clean
+   install (tester books, the resources that may be shared, glossary, a Gemini
+   profile; no cards, marks or personal keys) and sends it with the existing
+   whole-tablet transfer: Settings → Move to another tablet → Send through the
+   proxy, by code. The tester types the code on the first screen. The tester
+   guide and the owner's checklist for building the baseline, both step 4,
+   are written around this route.
+3. **When the pack comes back:** only if testers need packs that cross DB
+   versions, or that merge into an install they already use. The whole-tablet
+   transfer refuses a different schema version and replaces everything on the
+   receiving tablet, which is what a pack was for.
+4. **The staging proxy's dev origins are parked with it.**
+   [#68](https://github.com/khacha329/Torjuman/pull/68) (now a draft) added
+   `http://localhost:5183` and `http://127.0.0.1:5183` to the staging Worker,
+   for the pack's tablet run through the relay from the dev server. Nothing
+   merged needs it. The staging Worker still runs that branch's
+   `ALLOWED_ORIGINS` (deployed 2026-12-04), which is harmless; the next
+   `npm run proxy:stage` from main drops the two origins. Production was never
+   changed.

@@ -26,11 +26,16 @@ import { Button, Spinner } from '../kit';
 // Moved verbatim from EntitySheet.tsx in restructure Phase 5 step 5e1
 // (docs/refactor/plans/phase5-big-ui-files.md).
 
+// The value stays beside its label whatever its script: `text-left`, not the
+// inherited `start`. Its box stretches to the end of the row (flex-1), and
+// since `ltr-isolate` aligns to `start` (docs/plans/ui-feedback.md, step 1) an
+// Arabic value, which `dir="auto"` makes right to left, would otherwise sit at
+// the far right, a screen's width from its English label.
 function Diagnostic({ label, children }: { label: string; children: string }) {
   return (
     <div className="flex flex-wrap gap-x-2">
       <dt className="font-medium">{label}</dt>
-      <dd dir="auto" className="min-w-0 flex-1 break-all">
+      <dd dir="auto" className="min-w-0 flex-1 break-all text-left">
         {children}
       </dd>
     </div>
@@ -123,6 +128,7 @@ export function HadithSheet({
           scope: collection
             ? { collection, numberHint: printed !== undefined ? Number(printed) : undefined }
             : undefined,
+          ...(entity.matchedBy ? { matchedBy: entity.matchedBy } : {}),
         },
         {
           sunnahApiKey: secrets.getSunnahKey(),
@@ -148,6 +154,7 @@ export function HadithSheet({
   }, [
     contextText,
     entity.bookId,
+    entity.matchedBy,
     entity.reference,
     http,
     online,
@@ -236,8 +243,8 @@ export function HadithSheet({
           matched on shown alongside, so a bad match is visible to the user
           even when the matcher is the thing that got it wrong. */}
       {gradings.length > 0 && (
-        <div className="mb-3 rounded-md border border-slate-300 bg-slate-50">
-          <p className="flex flex-wrap items-baseline gap-x-2 border-b border-slate-200 px-2.5 py-1.5 text-[10px] text-slate-600">
+        <div className="mb-3 rounded-md border border-neutral-edge-mid bg-neutral">
+          <p className="flex flex-wrap items-baseline gap-x-2 border-b border-neutral-edge px-2.5 py-1.5 text-[10px] text-neutral-ink">
             <span className="font-medium">dorar.net</span>
             <span>
               {gradings.length} grading{gradings.length === 1 ? '' : 's'} of this narration
@@ -249,13 +256,13 @@ export function HadithSheet({
             )}
           </p>
 
-          <ul className="divide-y divide-slate-200">
+          <ul className="divide-y divide-neutral-edge">
             {gradings.map((grading, index) => (
               <li key={index} className="px-2.5 py-2">
                 <p dir="rtl" lang="ar" className="arabic text-[15px]">
                   {grading.grade ?? '—'}
                 </p>
-                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-600">
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-neutral-ink">
                   {grading.mohdith && (
                     <span dir="rtl" lang="ar">
                       المحدث: {grading.mohdith}
@@ -336,7 +343,7 @@ export function HadithSheet({
       )}
 
       {!loading && !record?.english && scopedMiss && (
-        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mt-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           No verified English translation is available for this ḥadīth, so none is shown. A
           machine translation is deliberately not produced for ḥadīth text.
           {/* The book's own collection was searched by its text. sunnah.com is
@@ -379,13 +386,15 @@ export function HadithSheet({
       )}
 
       {!loading && !record?.english && !scopedMiss && (
-        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">
+        <p className="mt-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
           No verified English translation is available for this ḥadīth, so none is shown. A
           machine translation is deliberately not produced for ḥadīth text.
           {/* The key prompt is the author's business. A visitor is told the
               translation is absent — which is the honest and important part —
               without being sent to configure a service to fix it. */}
-          {!secrets.getSunnahKey() && !readOnly && (
+          {/* Nor for a ḥadīth found mid-text: its sheet never asks
+              sunnah.com (R6), so a key would change nothing here. */}
+          {!secrets.getSunnahKey() && !readOnly && !entity.matchedBy && (
             <>
               {' '}
               sunnah.com is the source that carries one, and it needs a key —{' '}

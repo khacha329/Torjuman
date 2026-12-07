@@ -67,7 +67,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
             // check U's capture of this list must be the same on every run.
             data-quick-row={row.startBlockId}
             dir="ltr"
-            className="ltr-isolate rounded-lg border border-rule bg-white px-3 py-2 shadow-sm"
+            className="ltr-isolate rounded-lg border border-rule bg-surface px-3 py-2 shadow-sm"
           >
             <button onClick={() => onFocus(row)} className="flex w-full min-w-0 items-center gap-2 text-left">
               <span dir="rtl" lang="ar" className="arabic min-w-0 flex-1 truncate text-right text-[14px]">
@@ -83,7 +83,7 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
               <ProviderBadge card={row} />
             </div>
             {row.status === 'error' ? (
-              <p className="mt-1.5 text-[12px] text-amber-900">
+              <p className="mt-1.5 text-[12px] text-notice-ink">
                 Translation failed: {(row.error ?? 'no reason was given').replace(/\.\s*$/, '')}. Open the
                 paragraph in Reading mode to see what came back and retry.
               </p>
@@ -119,14 +119,14 @@ export function QuickList({ rows, blocks, citationFor, isKept, isStale, onKeep, 
               </>
             )}
             {isStale(row) && row.status === 'complete' && (
-              <p className="mt-1.5 text-[11px] text-amber-900">
+              <p className="mt-1.5 text-[11px] text-notice-ink">
                 The profile or glossary has changed since this was translated.
               </p>
             )}
             <footer className="mt-2 flex items-center gap-2 text-[11px]">
               {row.status === 'complete' &&
                 (kept ? (
-                  <span className="rounded bg-emerald-50 px-2 py-1 text-emerald-900">Kept as card</span>
+                  <span className="rounded bg-ok px-2 py-1 text-ok-ink">Kept as card</span>
                 ) : (
                   <button
                     onClick={() => onKeep(row)}

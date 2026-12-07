@@ -34,7 +34,7 @@ export function RefLine({ number, refOf, footnote }: { number: number; refOf: So
         {place(refOf.volume, refOf.printPage)}
       </span>
       {footnote ? (
-        <span className="rounded-full bg-amber-100 px-1.5 text-amber-900">footnote — the editor’s or a commentator’s, not the author’s</span>
+        <span className="rounded-full bg-notice-strong px-1.5 text-notice-ink">footnote — the editor’s or a commentator’s, not the author’s</span>
       ) : (
         refOf.author && (
           <span className="arabic" dir="rtl">

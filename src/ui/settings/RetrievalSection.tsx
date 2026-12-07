@@ -25,6 +25,7 @@ const KIND_LABEL: Record<RetrievalKind, string> = {
   hadith: 'Ḥadīth',
   biography: 'Biography',
   seed: 'Resources',
+  import: 'Import',
 };
 
 /**
@@ -35,10 +36,10 @@ const KIND_LABEL: Record<RetrievalKind, string> = {
  * reader to chase the one outcome that never needs chasing.
  */
 const OUTCOME_STYLE: Record<RetrievalOutcome, string> = {
-  hit: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  'no-match': 'bg-slate-50 text-slate-700 border-slate-200',
-  'data-absent': 'bg-amber-50 text-amber-900 border-amber-200',
-  'lookup-failed': 'bg-rose-50 text-rose-900 border-rose-200',
+  hit: 'bg-ok text-ok-ink-mid border-ok-edge',
+  'no-match': 'bg-neutral text-neutral-ink-strong border-neutral-edge',
+  'data-absent': 'bg-notice text-notice-ink border-notice-edge',
+  'lookup-failed': 'bg-failed text-failed-ink border-failed-edge',
 };
 
 function timeOf(at: number): string {
@@ -84,8 +85,11 @@ function Attempt({ record }: { record: RetrievalRecord }) {
                 <dt className="text-[10px] text-muted">{label}</dt>
                 {/* dir="auto" throughout: a value here can be a URL, an HTTP
                     body, or a line of Arabic, and forcing either direction
-                    mangles the other. */}
-                <dd dir="auto" className="font-mono text-[10px] break-words">
+                    mangles the other. `text-left`, not the inherited `start`:
+                    an Arabic value (a narrator, the words searched) would
+                    otherwise sit at the far end of the 1fr column, away from
+                    its label, as the ḥadīth sheet's diagnostics did. */}
+                <dd dir="auto" className="font-mono text-[10px] break-words text-left">
                   {value}
                 </dd>
               </div>

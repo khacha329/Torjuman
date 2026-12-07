@@ -7001,7 +7001,8 @@ end. Left for the owner.
 A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
 character at `font-size: 0`, and its words are drawn by
 `.honorific::before { content: attr(data-words) }` (`index.css:114-126`;
-`withHonorifics`, `ui/reader/BlockText.tsx:96-108`), so that a paragraph's
+`withHonorifics`, `ui/reader/BlockText.tsx:96-108`, since reference-works
+step 5 in `ui/reader/HonorificText.tsx`), so that a paragraph's
 text content and offsets stay `Block.text` (check S). The words are
 therefore not text, and measured in Chromium (docs/plans/selection.md, M3,
 and check S on all three profiles):
@@ -7029,6 +7030,15 @@ tablet. Left: by the owner's answer to the plan's Q20 the drawing stays as
 it is until W12 shows what Android does. Making the words real text would
 need a mapping between the page's offsets and `Block.text`, which the plan
 avoids.
+
+Two more surfaces since reference-works step 5 (on `claude/sheet-honorifics`,
+FOUND_ISSUES 223): the biography sheet (its header, candidate names, entry
+blocks and the name it was asked for) and the sharḥ card (its matn and
+passages) draw a sign's words through the same `withHonorifics`, so there
+too the words cannot be highlighted, hit-tested or double-tapped, and a
+copy would give the sign (inferred, as above). Neither has a
+selection-to-card path (no rail, no offsets read from them), so nothing is
+lost there today.
 
 ## 191. A selection end on an element, not a text node, is counted as the block's end (2026-12-03, measured)
 
@@ -7124,6 +7134,17 @@ expander as either element (`'A'` or `'BUTTON'`) in `parseBookPage` and
 would also have to expand branches as the importer does. Left: outside step
 1a of docs/plans/tester-bundle.md.
 
+**Fixed on `claude/contents-depth`** (the reference-works plan's step 2,
+with 221): `isExpander` in `shamela/parseBook.ts` takes the expander as
+either element, on the landing page and inside a branch, and
+`scripts/build-catalog.ts` counts the contents after opening every branch
+the way the import does (`ingest/expandContents.ts`), printing the count.
+Check V: the recorded 2026-12 landing pages of 1110 (38 collapsed branches)
+and 9767 (8), and made-up markup in both forms read alike. Measured live on
+the PC through the dev proxy (`CATALOG_ONLY=8609,10906,1110,9767 npm run
+catalog`, 2026-12-06): 8,148, 249, 6,162 and 13,854 lines, each exactly
+the recorded fingerprint, so a full catalog run can pass again.
+
 ## 194. The checks' tablet profiles are not the tablet's viewport (2026-12-03, measured)
 
 CLAUDE.md and the Playwright profiles of checks S, R, U, P and the Library
@@ -7205,3 +7226,662 @@ is only about 2×. Check R's is the same: one never-reset `setTimeout` in
 resets the timer on every `step()`, so it measures time without progress as
 its message says, keeping a larger cap on the whole run if one is wanted. Left: outside
 selection P4b, which changes no check. The fix covers both P and R.
+
+## 199. Tailwind builds CSS from words in `docs/` (2026-12-03, measured)
+
+`src/index.css` has `@import 'tailwindcss'` and no `@source`, so Tailwind
+v4's automatic source detection scans every file git does not ignore,
+`docs/` included. A word in a plan that happens to be a utility's name
+becomes CSS: dark mode's plan (038baa3) mentions "sepia", and the next
+build's stylesheet grew by 216 B, one unused `.sepia` rule (the verifier's
+build of 24403fa against 9249be5; no file in `src/` uses it). It is
+harmless on screen, but it means a docs-only commit changes the CSS bundle,
+so a CSS byte comparison must be against the parent on the same branch;
+and once dark mode's step 2 moves the palette classes to tokens, the class
+map it keeps in `docs/plans/` will hold every old class (`bg-amber-50`, …)
+in the bundle. Found by the review of 24403fa. A fix is one line in
+`src/index.css`, `@source not "../docs";` (or an explicit `source()`),
+which drops those rules from the bundle and moves nothing on screen; check
+U would show it. `scripts/` is scanned too: a comment in
+`scripts/verify-markup.mjs` (`bg-[url(a/b)]`, the rename helper's example)
+becomes a rule as well (the review of dark mode's 2a), so the fix needs
+`@source not "../scripts";` beside it, or an explicit `source()`. Left: its
+own change.
+
+## 200. The jump flash may never show on a ḥadīth matn block (2026-12-03, inferred from the stylesheet)
+
+A jump (search result, card, contents) marks the paragraph it lands on
+with a brief tint, `bg-flash/70` (`ui/reader/BlockRow.tsx:131`, before dark
+mode's 2b `bg-amber-100/70`). A numbered matn block already carries
+`bg-matn` (`TYPE_CLASS` in `ui/reader/blockLayout.ts:20`), and Tailwind
+orders utilities of one property by name, so `.bg-matn` comes after the
+flash rule in the stylesheet and wins: the flash would not show on a matn.
+The order was the same before the rename (amber sorts before matn), so
+this is not new. Found by the review of dark mode's 2b–2e, from the built
+CSS; not seen on a device. Check R's flash test reads the class name, not
+the colour, so it cannot catch it. A fix puts the flash on an overlay or
+gives it an `!important`-free higher-specificity rule in `index.css`. Left:
+its own change.
+
+## 201. The skip margin band is 2.14:1 on the page, below 3:1 (2026-12-03, measured)
+
+The band that marks a skipped block in the margin (`ui/reader/BlockRow.tsx`,
+`bg-skip`, `#d9a441` on `#fbf9f4`) measures 2.14:1, below WCAG 1.4.11's 3:1
+for a mark a reader needs to see. README ("Reading marks") makes the band
+the primary signal of a skip, so it is the one skip mark that should not be
+faint. Measured by check C (`npm run verify:contrast`, pair 15) when dark
+mode's step 3 added it. The owner's Q8 (docs/plans/dark-mode.md): give the
+band its own light token, `#b07f22` (3.38:1, 12.5 ΔE00 from the read band),
+in step 4b, leaving the skip highlight's colour as it is. Allowed in C until
+then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the skip
+margin band is its own token, `--color-skip-band` (`#b07f22` in light, the
+skip colour `#d9a441` in dark), in BlockRow.tsx and index.css; check C
+measures 3.38 light and 7.72 dark (3:1 for a mark) and allows it no longer.
+The marker group's closest light pair is now Mālikī/skip band, 10.9 ΔE00
+against its floor of 10.
+
+## 202. The ص page number is 2.63:1 (2026-12-03, measured)
+
+The printed-page number in the reader's left margin
+(`ui/reader/BlockRow.tsx`, `text-muted/70` at 11 px) measures 2.63:1 on the
+page, against 4.5:1 for text; in the proposed dark palette 3.96:1. The ج
+volume number beside it is full `text-muted`, 4.50:1 (4.501), which passes
+by a thousandth: muted on the page is the palette's tightest text pair
+(check C, pair 3). Measured by check C (pair 46). The owner's Q8: full
+`text-muted` in step 4b (4.50 light, 6.71 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the ص page
+number is full `text-muted`, in BlockRow.tsx; check C measures 4.50 (4.501)
+light and 6.71 dark and allows it no longer.
+
+## 203. The verse reference is 3.62:1 (2026-12-03, measured)
+
+A verse reference inside the text (`quran_ref` in `ui/reader/annotations.ts`,
+`text-verse/70` at 0.8em) measures 3.62:1 on the page, below 4.5:1 for small
+text. Measured by check C (pair 47). The owner's Q8: full `text-verse` in
+step 4b (7.39 light, 8.80 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the verse
+reference is full `text-verse`, in annotations.ts; check C measures 7.39
+light and 8.80 dark and allows it no longer.
+
+## 204. The card-marker count is 2.75:1 (2026-12-03, measured)
+
+When several cards start in one block, the margin marker shows their count
+(`CardMarkerDot` in `ui/reader/BlockRow.tsx`, `text-accent/70` on
+`bg-accent/15`, 10 px) at 2.75:1, below 4.5:1 for text; in the proposed
+dark palette 3.89:1. Measured by check C (pair 48). The owner's Q8: full
+`text-accent` in step 4b (4.73 light, 6.24 dark). Allowed in C until then.
+
+**Fixed in dark mode's step 4b** (branch `claude/dark-mode`): the
+card-marker count is full `text-accent`, in BlockRow.tsx; check C measures
+4.73 light and 6.24 dark on the count's own accent/15 pill and allows it no
+longer. The pill on the button's hover tint is a separate state, 205.
+
+## 205. The card-marker count on its hover tint is 3.92:1 (2026-12-03, measured)
+
+When several cards start in one block, CardMarkerDot (`ui/reader/BlockRow.tsx`)
+draws the count in `text-accent` on its own `bg-accent/15` pill, and the
+button adds `hover:bg-accent/15` behind it. Hovered, the count sits on
+accent/15 twice over the page: 3.92:1 in light (4.63 in dark), below 4.5:1
+for 10 px text. On Android a tap can leave the hover state on until the next
+tap elsewhere. Not new: before dark mode's step 4b the hover text was
+already full accent, so the hovered count was the same. Found by step 4b's
+review; check C reports it as row q6, held to no floor. A fix would drop
+the pill's own tint while the button is hovered, or the button's hover tint;
+the owner's call.
+
+## 206. A whole-tablet restore from a device that never chose a theme keeps this tablet's mirror for one load (2026-12-04, by reading)
+
+Since dark mode's Light default (at merge), a device with no theme chosen
+has no `shamela-reader.theme` entry: ThemeSync removes the mirror while
+nothing is chosen, so that moving the default moves every such device.
+`restoreDevice` (`src/library/deviceTransfer.ts`, the `local` branch) writes
+the file's `shamela-reader.*` localStorage entries over this tablet's and
+removes only the reading-mode entries, so this tablet's own mirror survives.
+A tablet with Dark chosen (or System on a dark device) that restores a file
+from a device that never chose therefore loads once in dark, from the old
+mirror, and switches to light when ThemeSync removes it: a one-load flash,
+no data lost. A file from a build before dark mode did the same before. Found
+by the review of dark mode's merge commits. A fix removes
+`shamela-reader.theme` in `restoreDevice` where the reading-mode entries are
+removed, so the file's mirror, or none, applies from the first frame; it
+changes the transfer and would be checked by D. Left for the owner.
+
+## 207. An uncertain mark found mid-text is searched for in the book's own collection only (2026-12-04, by reading)
+
+The inline pass (`quran/entityService.ts`, step 3c) searches every imported
+collection, the book's own first, then Bukhārī, Muslim and the rest
+(`inlineHadithScope`). An uncertain mark (`partial`, reference '') is then
+looked up by the sheet with `hadithScopeFor(book)`, the book's own
+collection, as every other ḥadīth sheet is (`ui/reader/HadithSheet.tsx`).
+So an uncertain mark the pass found in Bukhārī, in a sharḥ of Riyāḍ, gets a
+sheet that searched Riyāḍ and says no match; and in a book with no
+collection of its own (an Uṣūl book, 239, 11252) the sheet searches nothing.
+Identified marks are not affected: their reference names the entry. Found
+by the review of step 3b (b51d483). A fix passes the pass's scope, or the
+collections the mark's candidates came from, to the sheet's text search;
+it changes what an uncertain sheet lists and would be checked by H and the
+tablet. Left for the owner.
+
+## 208. regenerateEntities writes back the book row it was handed (2026-12-04, by reading)
+
+`regenerateEntities` ends with `putBook({ ...book, nameIndexSize, … })`,
+where `book` is the row the caller read before detection started. Detection
+takes seconds on a large book, and a change to the row in that window (a
+reading position or a rename saved meanwhile, an import's progress) is
+overwritten with the old value. Not new: the `nameIndexSize` stamp has been
+written that way since it existed; step 3c adds `hadithIndexStamp` to the
+same write. Found by the review of step 3b (b51d483). A fix reads the row
+again just before the write, or writes the two stamps alone. Left for the
+owner.
+
+## 209. The ḥadīth sheet offers a sunnah.com key where sunnah.com would not be asked (2026-12-04, by reading)
+
+When a ḥadīth sheet has no English and the miss is not a scoped one, it
+says sunnah.com carries one and offers to add a key
+(`ui/reader/HadithSheet.tsx`, the paragraph after `!scopedMiss`). For a
+collection sunnah.com is never asked by number (`SUNNAH_COM_SKIPPED`, or one
+whose newest import is sunnah.com's own dump, FOUND_ISSUES 149) a key would
+change nothing. Step 3b's review fixed this for marks found mid-text only
+(`!entity.matchedBy`), which never ask sunnah.com (R6). Found by that
+review. A fix asks `lookupHadith`'s `notAsked` reason in the sheet. Left for
+the owner.
+
+## 210. With Search open, the reader's text column can be 0 px wide (2026-12-05, measured)
+
+The search column (its sticky wrapper in `ui/reader/ReaderScreen.tsx`,
+`w-[min(24rem,80vw)]`, around `SearchPanel`) takes
+384 px whatever is left beside it. At 960×600 with the card panel shown the
+text column measured 0 px of text inside 160 px of gutter, so Arabic renders
+one word per line; at 600×960 it is 68 px; at 1440×900 with the panel, 378
+px. Found by the UI feedback plan's measurements (`docs/plans/ui-feedback.md`,
+"Item 1", the `jump-search-digits--*` screenshots). The owner chose a fix in
+that plan (Q11): its step 3d gives Search the card panel's place side by side
+and a drawer in portrait.
+
+**Fixed in the UI feedback plan's step 3d** (branch `claude/search-page-jump`):
+beside the text, Search is drawn in the card panel's place, as wide as the
+panel and divider, which with the panel and edge tab are not drawn while it
+is open; in portrait, and with the cards hidden, it is a drawer over the
+text. Check R measures the text
+column at 960×600 with the panel shown: 518 px with Search open as without it
+(at least `MIN_READING_WIDTH`), the top block unchanged; at 600×960, 548 px
+under the drawer.
+
+## 211. A whole-tablet file says "Your API keys" when the box was ticked, not when a key was written (2026-12-05, by reading)
+
+**Move to another tablet** ticks **Include my API keys** by default
+(`useState(true)` in `src/ui/settings/DeviceTransfer.tsx`), and the file's
+header records the box, `includesApiKeys: options.includeApiKeys`
+(`src/library/deviceTransfer.ts`), not whether any key was there to copy.
+The receive screen reads the header and says **Your API keys**
+(`src/ui/ReceiveTransferScreen.tsx`). So a file from a tablet with every key
+field empty, sent with the box left ticked, promises keys it does not carry,
+and a tester following the guide would skip making their own. Found by the
+review of the tester guide (step 4), which now has the owner untick the box
+and tell each tester whether a key is included, rather than trusting the
+screen. A fix writes `includesApiKeys` from the keys actually copied; it
+changes the transfer header and would be checked by D. Left for the owner.
+
+## 212. Two comments say the reader pane is right to left (2026-12-05, by reading)
+
+`src/ui/reader/TranslationCardView.tsx:185-186` says "the reader pane around
+it is dir="rtl"", and `src/components/BidiText.tsx:8-10` says "The reader pane
+is correctly RTL" and points to an `Ltr` helper below. The reader's root is
+`dir="ltr"` with `ltr-isolate` (`ReaderScreen.tsx:654`), no wrapper in the
+reader is right to left, and `Ltr` has no caller in `src/` or `scripts/`.
+Found by the review of the UI feedback plan's step 1, which relies on the
+real arrangement (README, "Direction and alignment"). A fix rewrites both
+comments and asks the owner whether the unused `Ltr` should go.
+
+## 213. Closing a book's menu leaves the keyboard's focus nowhere (2026-12-05, by reading)
+
+`LibraryBookMenu` moves the focus into its panel when it opens
+(`panel.current?.focus()` in its effect, `src/ui/LibraryBookMenu.tsx`), but
+nothing gives it back when the menu closes — by Close, Escape, a tap on the
+backdrop, or a pin or folder choice that closes it. The panel unmounts with
+the focus inside it, so the focus falls to the document's body and a keyboard
+user starts again from the top of the Library rather than from the card's ⋯.
+Not new: it has been so since the menu came (v0.6.29, #32). It matters more
+now: since the Library learned to drag (`docs/plans/ui-feedback.md`, steps
+4a–4c), the menu's Move earlier / Move later are the only way to reorder
+without a drag, so a keyboard user moving a book several places opens the
+menu again each time from wherever the focus fell. Found by the review of
+`claude/library-drag`. A fix remembers the element that had the focus when the
+menu opened (the card's ⋯, or the card for a long press) and focuses it again
+on close. Left for the owner.
+
+## 214. A card press whose lift never arrives is never cleared (2026-12-05, by reading)
+
+`useCardDrag` (`src/ui/useCardDrag.ts`) clears a press only on the window's
+`pointerup` or `pointercancel` for that pointer, or on Escape followed by
+one of them. If neither ever arrives — the tab hidden in the middle of a hold
+or a drag, the app switched away on Android, a WebView that drops the event —
+the press stays: `onPointerDown` returns early while `press.current` is set,
+so that card takes no press, long press or drag again until the Library is
+left and reopened; and if it was dragging, `useDropTargets`' animation-frame
+loop (`tick`) keeps running with the last pointer position, so a pointer
+left near the box's top or bottom edge keeps scrolling the Library. Pointer
+capture makes a lost lift unlikely in Chrome, and it has not been seen; the
+tablet's DuckDuckGo is the browser to watch (CLAUDE.md trap 8). Found by the
+review of `claude/library-drag`. A fix ends the press, and cancels any drag
+with nothing written, on `visibilitychange` to hidden and on the window's
+`blur`. Left for the owner.
+
+## 215. Two fingers dragging two cards share one drag, and the first lift drops the second book (2026-12-05, by reading)
+
+Each card's `useCardDrag` keeps its own press, but the Library has one
+`useDropTargets` with one session. A second card lifted and dragged by
+another finger while the first is dragging calls `onDragStart`, which
+replaces the session with the second book (the first's frame loop is
+cancelled, its bar and copy now the second's). When the first finger lifts,
+its card calls `onDragEnd` with its own point, and the session ends there —
+so the second book is dropped where the first finger was, and the second
+finger's own lift then finds no session and writes nothing. Two-handed
+dragging is not something the owner does, and no check drives it. Found by
+the review of `claude/library-drag`. A fix ignores `onDragStart` while a
+session is running (or keys the session by the card that started it, and
+ignores events from any other). Left for the owner.
+
+## 216. The narrator card's source tag puts its gap on the wrong side (2026-12-05, by reading)
+
+`src/ui/reader/NarratorCard.tsx:57`: the source tag is a `dir="ltr"` span with
+`ms-2` inside a right-to-left `dd`. `ms-` is the span's own inline start,
+its left, so the gap falls on the far side of the tag, not between it and the
+Arabic value. Found by the review of the UI feedback plan's step 1; inferred
+from the CSS, not seen (U has no rijāl work imported). A fix uses `me-2`, or a
+gap on the parent.
+
+The same card's field table has a second direction problem, which step 1 made
+visible. Its `<dl className="grid grid-cols-[auto_1fr]">` has no `dir`, so it
+is left to right: each Arabic label sits in the left column and its value in
+the column to its right, a mirrored table for an Arabic reader. Before step 1
+the value stood flush left beside its label; since `ltr-isolate` aligns by
+`start`, the right-to-left `dd` carries it to the far right of its column,
+the width of the card away from the label. `text-left` on the `dd` would only
+bring back the mirrored order (and a ragged right edge on wrapped values).
+The fix the review proposed is `dir="rtl"` on the `dl`: the labels move to
+the right and each value, aligned by `start`, sits just to its label's left.
+That is a design change for the owner to judge on the tablet, not part of
+the alignment fix.
+
+(Numbered 216 at the merge with main: 213–215 were taken by the Library
+drag, [#72](https://github.com/khacha329/Torjuman/pull/72).)
+
+## 217. A text search could answer after its query was cut below two characters (2026-12-05, by reading)
+
+`SearchPanel.run` (`src/ui/reader/SearchPanel.tsx`) returned early for a
+query shorter than two characters without moving `requestId`, so a search
+already running for a longer query wrote its results under the box after the
+query had been cut ("١٢" to "١") or cleared, and "Searching…" could stay. Old,
+but easier to reach once a single digit became a query of its own (a page).
+Numbered 217: 213–215 are the Library drag's (#72) and 216 the narrator
+card's (step 1, #73). Found by the review of the UI feedback plan's steps
+3a–3b.
+
+**Fixed in the UI feedback plan's step 3b** (branch `claude/search-page-jump`):
+the early return moves `requestId` and clears `searching`.
+
+## 218. A "Go to" row can name a page with no blocks, and then does nothing (2026-12-05, by reading)
+
+A "Go to ج… ص…" row in Search (`pagesNamed`, `src/ui/reader/SearchPanel.tsx`)
+takes the first `PageMeta` with that printed page, as the header's old ج/ص
+input did. If that page holds no blocks (a blank or image-only page in the
+import), `jumpToPage` (`useReaderNavigation.ts`) finds no block and does
+nothing, after Search has already closed. A fix would take the first block
+at or after that page index. Found by the review of the UI feedback plan's
+steps 3a–3b; not seen (no synthetic book has an empty page).
+
+## 219. A width change leaves blocks measured at the old width until they mount again (2026-12-05, measured; cause inferred)
+
+When the text column changes width (the search column opening, the panel
+shown or hidden, rotation), `BlockList` re-estimates every block from the new
+width, but the virtualizer keeps the heights it measured for blocks mounted
+before the change; a block that is no longer mounted keeps its old height
+until it mounts again. A long jump made soon after such a change can then be
+aimed from stale heights. Seen in the UI feedback plan's step 3c, where check
+R's jumps went through Search while Search still opened as a column beside
+the panel: Search opened (the text 134 px at 960×600, 164 at 600×960), closed,
+and two frames later the jump to ص 141 from far down the book landed at block
+1391 in landscape and 1399 in portrait instead of 700, and in "the reading
+position is restored once" a jump to ص 20 from block 700 stayed at 699. Step
+3d removed the width change from Search altogether: it takes the panel's
+width beside the text, and is a drawer over the text in portrait and with the
+cards hidden (check R makes the two jumps above with the cards hidden, and
+they land). The issue itself stays open for the other width changes followed
+quickly by a long jump (Show or Hide cards, a divider drag, a rotation, then
+a read-mark arrow or Contents), none of which this branch changes. The cause
+is inferred from TanStack Virtual's size cache, not traced; a fix might call
+the virtualizer's `measure()` when the column width changes. Numbered
+219 after 217 and 218.
+
+## 220. turath's rebuilt book files shift every key from `author_id` on, so a fast import stores no contents (2026-12-05, measured; found by the reference-works audit)
+
+turath.io's book files name their keys by position: key U+064B + n is the
+n-th name in `KEY_NAMES` (`ingest/turathBook.ts:53-57`), which
+`decodeKeys` (`:59-70`) maps back. Files built by 2026-08-28 (al-Iṣāba's `date_built`; the recorded 9260
+file, built 2026-02-03, has the old list) carry
+one more name after `version`, so every key from `author_id` on is one code
+point higher: `indexes` is U+0659, not U+0658, and inside it `headings` is
+U+065B, not U+065A. `decodeTurathBook` (`:93-120`) then reads `indexes` as
+another key, finds no `headings` array, and returns a book with pages and no
+contents. Measured on turath's current files for 1110, 9767 and 10906: each
+decodes to 0 contents lines; shifted back one, they decode to 8,148, 13,854
+and 6,162, the catalog's fingerprints. `meta` (`id`, `name`, `info`) sits
+before the inserted key and still reads. Check V passes because its
+recorded 9260 file is in the old layout.
+
+Effect, by reading: every book fast-imported from a rebuilt file since then
+has no contents: no contents panel or jumps, and a biography's name index,
+built from its contents, is refused (0 entries). `scripts/referenceWorks.ts`
+shifted the keys back for measurement only. **Fixed on `claude/turath-keys`**
+(the plan's step 1): `meta` is still read by position (its keys sit before
+the inserted one), and the headings are found by their shape — the one
+array of `{title, level, page}` objects in a top-level object — in either
+layout; a file with none, or with two or more, is taken with no contents and a
+retrieval-log line ("Import", lookup failed). Check V: both layouts as tiny
+inline files, turath's rebuilt 1110 file (8,148 headings) and the recorded
+9260 (357). Books already fast-imported without contents stay so until the
+plan's step 3 ("Re-read contents").
+
+## 221. Collapsed contents are expanded one level only (2026-12-05, measured on Siyar; al-Iṣāba inferred)
+
+`fetchBookPreview` fetches each collapsed branch the landing page lists
+(`ingest/importer.ts:104-114`), but `parseTocBranch` returns only nodes, not
+the expanders inside a branch, so a branch whose children are themselves
+collapsed stays collapsed. Independent of 193 (which element the expander
+is): with the old `<a>` expander the depth is still one. The owner's Siyar
+export (crawled 2026-09-10) has 106 contents lines, 26 top-level and 80 from
+their branches, where the catalog records 6,162; its name index is refused.
+al-Iṣāba's people sit at depth 4–7 (shamela.ws on 2026-12-04: 8 top-level
+nodes, the first with 24 children, 11 of them collapsed), so a crawl of it
+is expected to fail the same way. A full expansion needs about 109 branch
+requests for Siyar, 1,376 for al-Iṣāba and 379 for Usd. When the landing
+page stopped listing the whole tree is not settled (the plan's R4b). Plan:
+step 2.
+
+**Fixed on `claude/contents-depth`** (the plan's step 2): `parseTocBranch`
+returns the expanders inside a branch too, and `expandContents`
+(`ingest/expandContents.ts`) opens every level, breadth-first, a level at a
+time, at the crawl's pace (`RateLimiter`), three tries a branch (a network
+error too; one that persists fails the read and stops every branch still
+waiting); nodes are appended in each level's order, so a one-level book
+keeps its old numbering. Looking up a stored book again now rewrites all its
+contents ids, not only the top level's: 230.
+The import's preview shows "Reading contents: n of m branches" with Cancel,
+the catalog batch's row the same count, and the preview's "Index entries"
+names any branch that still could not be read. Check V: an al-Iṣāba branch
+whose own lines are collapsed (11 queued), and a made-up three-level tree
+against a fake server for the order, one-level numbering, 429 with
+Retry-After, 503, 404, a branch failing every try, Cancel, a network
+failure once (retried) and on every try (the rest of the level stops: 26
+requests where reading on would make 36). Measured live on the PC (2026-12-06, the catalog script, which
+uses the same code): Usd 8,148 lines from 379 branch requests in about
+90 s, Siyar 6,162 from 109 in about 25 s, al-Iṣāba 13,854 from 1,376 in
+about 6 minutes — each the catalog's fingerprint exactly. Books already
+crawled keep their thin contents until the plan's step 3 ("Re-read
+contents").
+
+## 222. al-Iṣāba's lettered entries («N ز-», «N م-» …) read as unnumbered, and 2,013 are dropped (2026-12-05, measured)
+
+`entryNumberOf` (`biography/buildIndex.ts:165-171`) takes a heading's
+leading digits followed by a dash. al-Iṣāba numbers its additions «٤٨٠٠ ز-»,
+«١٢٠١ أ-», «… م-», «… ب-» and «… [(١)]-»; those read as having no number,
+and in a work that numbers its entries only numbered ones are indexed, so
+2,013 of the 13,854 contents lines of turath's al-Iṣāba (read with its keys
+shifted back, 220) are dropped: 1,998 «ز», 8 «م», 3 «أ», 3 «ب» and one
+«[(١)]» (`npm run measure:reference-works -- bio`; the audit's summary said
+2,008 from an earlier count with a narrower pattern). The number
+alone is not unique either («١٢٠١ أ» and «١٢٠١ ب»), so the letter must be part
+of the key. Plan: step 6.
+
+## 223. The biography sheet and the sharḥ card print honorific signs raw, in the system font (2026-12-05, by reading; glyph coverage measured; the visible effect is tablet-only)
+
+The reader draws «ﷺ», «﵁» and the other signs as words (`withHonorifics`,
+`ui/reader/BlockText.tsx`). The biography sheet prints an entry's blocks as
+`{block.text}` (`ui/reader/BiographySheet.tsx:284`) and the sharḥ card its
+matn and passages as `{card.matnText}` and `{passage}`
+(`ui/reader/SharhCardView.tsx:109`, `:119`), in the body's system font, since
+`.arabic` sets no font family. Measured (`npm run measure:reference-works --
+glyphs`): the five works use 16 signs — U+FD40–FD45, FD47–FD4A, FD4C–FD4F,
+FDFE, FDFF — that Amiri lacks and Scheherazade New has; what the tablet's
+system font draws for them was not seen. Cross-reference 182, which lists
+the other surfaces outside the reader's text. Plan: step 5.
+
+**Fixed on `claude/sheet-honorifics`** (reference-works step 5): the
+honorific renderer moved, verbatim, from `BlockText.tsx` to
+`ui/reader/HonorificText.tsx` (`withHonorifics`, its own commit), and the
+biography sheet (the header, the candidate names, the entry's blocks, and
+the two lines that repeat the name asked for) and the sharḥ card (its matn
+and passages) render through it, in the reader's font
+(`'${settings.fontFamily}', 'Amiri', serif`, as the dictionary and Qurʾān
+sheets do). The `.honorific` CSS draws the words, so Amiri's missing glyphs
+no longer matter there. Check S gained three cases per profile (a name
+entity whose printed form ends in ﵁ opens the sheet; a seeded sharḥ card
+carries ﵁, ﷺ and ﵀): on the old code all nine failed (no drawn sign, the
+system font), on the new code 192/192 passed. A fourth, from the review,
+checks the sheet's "No entry for …" line: 195/195. Book titles in the sheet (the
+work a candidate is from, the works not searched) are not drawn through it.
+What the tablet's fonts show is only the tablet's to say (check M, Chrome
+and DuckDuckGo). The other surfaces 182 lists are unchanged.
+
+## 224. The comment on `HONORIFIC_LIGATURES` says Shamela's text has none (2026-12-05, measured)
+
+`lib/arabic.ts:575` says the signs come from turath and "Shamela's own text
+has none". The owner's crawled Usd (1110) and Fatḥ al-Bārī (1673) carry them:
+U+FDFF 493 and 488 times, U+FDFE 9 and 206. Comment only. 182 says the same
+of a Shamela book ("a Shamela book has none") and is wrong in the same way.
+Plan: step 5.
+
+**Fixed on `claude/sheet-honorifics`** (reference-works step 5): the
+comment on `HONORIFIC_LIGATURES` now says Shamela's text writes most
+honorifics out but not all, with the counts above, and so do two more
+comments that made the same claim: `blockSearchText`'s (`lib/arabic.ts`)
+and `withHonorifics`'s (`ui/reader/HonorificText.tsx`, corrected after its
+move). Comments only. Left as they are: the comment over
+`COMPANION_FORMULA` in `shamela/structure.ts`, which says Shamela's text
+has none of ﵁–﵅, ﷺ and ﵌ (not measured here: the counts above are of
+U+FDFE and U+FDFF only, so whether that comment is wrong is open); 182's
+own wording above, the record of what was believed then; and, from the
+step's review, two comments now incomplete: `ingest/turathBook.ts`'s
+"written out only where text is shown (BlockText.tsx)", which the sheet
+and the sharḥ card now also do, and `index.css`'s `.honorific` rule
+called a turath book's, which crawled Usd and Fatḥ use too. None of these
+changes what the code does. The rijāl profile chooser's names and
+`NarratorCard` still print raw; their sources are not known to hold
+ligatures (not checked).
+
+## 225. The entry reader anchors only on a `chapter_title`, and caps an entry at 40 pages (2026-12-05, measured; the 40-page cap by reading)
+
+`entryBlocks` (`biography/service.ts:186-286`) finds an entry's start with
+`isHeadingFor` (`:296-305`), which accepts only a `chapter_title` block; when
+none matches it shows the whole contents page under a notice, which opens a
+lookup mid-page or in the previous person's entry. It ends an entry at the
+next `chapter_title` that looks like a heading, or after `MAX_ENTRY_PAGES`
+(40, `:160`). On 200 random entries per work, run through this code, the
+entry opens on its own heading for Usd 200, al-Iṣāba 98 and Siyar 138; on the
+audit's 30 names (those each work holds), Usd 28 of 28, al-Iṣāba 17 of 25,
+Siyar 1 of 28. A prototype cutter that finds the entry by its own number
+and ends at the next indexed entry's number gets 200, 200 and 199. Plan:
+step 6.
+
+## 226. A refused biography index's reason is dropped, and an index is never rebuilt when its derivation changes (2026-12-05, by reading)
+
+`buildBiographyIndex` refuses a work whose contents are too few or too
+little person-shaped (`biography/buildIndex.ts:86-104`) and says why in
+`refusedBecause` (`:59`). `ensureBiographyIndexes` returns that too, per
+book, in `results` beside `indexed` (`biography/service.ts:122-135`), but the
+reader destructures only `{ indexed }` (`ui/reader/ReaderScreen.tsx:402-403`)
+and nothing shows the reason: a refused work looks the same as one that
+returns nothing. The owner saw "detected" works that never answer.
+`ensureBiographyIndexes` (`biography/service.ts:122`) builds an index only
+for a work that has none, so an index built by older rules, or from contents
+since repaired, is never rebuilt. Plan: step 4 (the reason shown) and step 6
+(a stored derivation).
+
+**Partly fixed on `claude/bio-index-status`** (the plan's step 4): the
+reason is shown. `biographyIndexStatus` / `listBiographyIndexStatuses`
+(`biography/service.ts`) recompute it from the contents for a work with no
+entries, storing nothing, and Settings → Library → Reference works gives
+each biographical work its count or "No name index:" with the builder's
+words; the biography sheet names the imported works it could not search
+(`lookupName`'s `unindexed`, from the rows it reads already). Check V: the
+status of a refused, an indexed and a not-yet-built work, and `unindexed`
+against a fake storage. The second half, an index never rebuilt when its
+derivation changes, stays open for step 6.
+
+## 227. Sharḥ: a generic shingle keeps only its first 40 hits in book order (2026-12-05, measured)
+
+`findSharh` searches each matn shingle with `searchBlocksLoose(…,
+PER_SHINGLE_LIMIT)` (`retrieval/sharh.ts:65`, `:324`), which stops after 40
+hits in book order. A shingle common in the commentary (a formula of the
+isnād or of praise) fills its 40 from the book's first volumes, and two such
+shingles can carry a wrong passage over the two-hit threshold. On 30 Riyāḍ
+ḥadīth: Fatḥ al-Bārī returned 24 passages, 4 wrong; al-Minhāj 18, 5 wrong.
+Dropping a shingle that matches more than 40 blocks measured Fatḥ 4 → 2
+wrong (right 20 → 21) and al-Minhāj 5 → 2 (right 13), at the cost of three
+ḥadīth present in the commentary that then return nothing (one in Fatḥ, two
+in al-Minhāj); leaving the front matter out of the search as well changes
+none of these numbers.
+Plan: step 8.
+
+**Fixed** in reference-works step 8 (`claude/sharh-generic`): `findSharh`
+asks for 41 hits and drops a shingle that has them; it is not counted as
+tried and the retrieval log names it. Measured with the app's own code
+(`npm run measure:reference-works -- sharh`, 2026-12-07): exactly the
+numbers above, with and without the front matter.
+
+## 228. Sharḥ: every card is cut at 60 blocks, not at a unit of the commentary (2026-12-05, measured)
+
+`followingBlocks` (`retrieval/sharh.ts:388-410`) takes the blocks after the
+matched one up to `MAX_COMMENTARY_BLOCKS` (60, `:78`), stopping only at the
+next `hadith_matn`. Fatḥ al-Bārī's and al-Minhāj's commentary blocks are
+not typed `hadith_matn` (Fatḥ prints «N - حدثنا» as sharḥ; al-Minhāj opens
+its lemmas «[N] قوله»), so every one of the 42 cards ran to 60 blocks. Of the
+blocks shown, 301 of 1,440 in Fatḥ (21%) and 412 of 1,080 in al-Minhāj (38%)
+quote the matn (three of its words in a row). Plan: step 9.
+
+## 229. The biography sheet may keep its scroll when another candidate is chosen (2026-12-05, by reading; unconfirmed)
+
+Choosing a candidate (`ui/reader/BiographySheet.tsx:206`, `setChosen`)
+replaces the entry shown, but nothing scrolls the sheet's body back to the
+top, so a second entry may open where the first was left. This is the one
+cause found by reading for "a lookup opens in the middle of a biography" in
+Usd, where the entry reader anchored 200 of 200. Not seen; the plan's Q1
+asks the owner in which book it happened.
+
+## 230. Looking up a stored book again writes a new numbering over its contents ids (2026-12-06, by reading; found by the review of the reference-works plan's step 2)
+
+`createBookFromPreview` (`ingest/importer.ts`) gives every contents line of
+the preview the id `${bookId}:toc${order}` and writes them with
+`putTocNodes`, which adds or overwrites rows and deletes none
+(`platform/storage/idbLibrary.ts:259-266`). A book already stored keeps its
+blocks' `tocNodeId`s. When the stored contents were numbered another way,
+the new rows land on ids that name other headings: a book crawled while
+Shamela listed its whole tree inline was numbered depth-first by
+`parseToc`'s walk (the owner's Usd export, crawled 2026-09-09, is one;
+the plan's Design 5), and the preview now numbers the collapsed levels
+breadth-first. The path is Add book on a book already in the library, then
+Crawl from Shamela (or Resume), or a catalog batch that reaches it. A
+Shamela book only: a turath book is returned untouched
+(`createBookFromPreview`'s first guard). Before step 2 the same path
+overwrote only the landing page's 38 top-level ids (Usd), since no branch
+was found (193); step 2 makes it every id. Effect, by reading: the contents
+panel and the name index of such a book show the new contents, while its
+blocks still carry the old ids, so a heading's "current section", the
+card panel's Section scope and contents jumps by block can name the wrong
+heading, until step 3's mapped re-read (Design 5) rewrites them. Not seen on
+a device. A fix leaves an existing book's contents as they are in
+`createBookFromPreview` (step 3's "Re-read contents" is the road to new
+ones), or maps them by title path as Design 5 does; the owner's choice,
+asked in step 2's PR. Step 3's re-read (`ingest/rereadContents.ts`) does
+not guard against it either: a catalog batch or Add book that reaches the
+same book while its contents are being re-read writes through
+`createBookFromPreview` meanwhile, and the re-read's swap then replaces
+those rows (by reading; the re-read refuses only while the crawler runs
+that book).
+
+## 231. Nothing keeps the screen on while a preview reads a large book's contents (2026-12-06, by reading; found by the review of the reference-works plan's step 2)
+
+Add book's preview now reads every collapsed contents branch before it
+shows anything: about 6 minutes for al-Iṣāba (1,376 requests, measured on
+the PC). The screen wake lock is held only by the crawl
+(`platform/device/wakeLock.ts`, through the crawler), and `beginActivity`,
+which holds back the update prompt, by the catalog batch
+(`catalog/importBatch.ts`) and by the reader's batch translation, card
+vowels and Reading mode's quick translations; not by Add book or the
+crawl. On the tablet the screen may sleep during the read; whether Android
+then throttles or freezes the tab, and so stalls or fails the read, was not
+seen. The catalog batch holds `beginActivity` for its whole run but no wake
+lock before its crawl starts either. The owner's check M (an al-Iṣāba
+preview on the tablet, timed) is where it would show. A fix takes the wake
+lock for the contents read as the crawl does, and `beginActivity` as the
+catalog batch does. Step 3's Re-read contents from Shamela reads the same
+branches (al-Iṣāba's ≈1,376, about 6 minutes) and holds neither either.
+
+## 232. A contents read whose connection is gone looks frozen, not failed (2026-12-06, seen on the tablet in check M of the reference-works plan's step 2)
+
+In check M, an al-Iṣāba preview in DuckDuckGo stopped at "985 of 1268
+branches" and stayed there. The tablet reached the dev server through
+`adb reverse`, whose rule had been dropped (Android clears it when the USB
+link reconnects; not checked); the server and its proxy answered the PC at
+once. With no route, a request neither answered nor failed (inferred: a
+refused connection fails at once, and the read did not end with an error):
+`expandContents` waits out its
+30 s timeout, counts it as throttled (the `RateLimiter` halves its rate,
+down to one request every 4 s) and tries again, and a branch that times out
+three times is counted as unread while the read goes on. So a lost
+connection shows as a count that stands still for a minute and a half and
+then moves by ones and twos, with nothing saying why, and could end, long after, in a preview with hundreds of
+"branches could not be read". Once the rule was restored the read
+recovered and finished with all 13,854 lines. The same holds, by reading,
+for any connection that stops answering without failing (Wi-Fi still
+connected with no route, as on a train). A tablet that is plainly offline
+fails the read after three tries with "Failed to fetch". A fix
+shows that Shamela has not answered for a while (as the crawl shows its
+waits), or fails the read when every request in flight has timed out in a
+row.
+
+## 233. A contents re-read never moves a block to another section (2026-12-07, parked: the owner's Q13 in the reference-works plan, "no for now")
+
+"Re-read contents" (reference-works step 3, `ingest/rereadContents.ts`)
+writes only `tocNodes` rows, never blocks. Two things follow. **A re-read
+refuses** when a section some block points to (`Block.tocNodeId`) has no
+match in the new contents — a line Shamela or turath no longer lists, one
+moved to another page, or one of several same-title siblings on one page
+whose count changed (`ingest/contentsMapping.ts`) — and the book keeps its
+old contents. **A book that had no contents** (a fast import from a turath
+file whose headings were lost, 220) gets them, with its contents panel,
+jumps and name index, but its blocks keep `tocNodeId: null`: the card
+panel's Section scope, a shared chapter's subtree and translate-ahead's
+section bound find no section there. Likewise a block of a book whose
+contents were one level deep keeps the coarse section it was given, not the
+deeper one the re-read adds. Not seen on a device: the owner's books have
+not been repaired yet (step 3's check M). The way past both is to give
+every block its section again from the new contents (`TocIndex.resolve` on
+its page, as the import does), which rewrites every block of the book; the
+owner's answer was not for now, revisited if a refusal is ever seen on the
+owner's books.
+
+## 234. A fresh import numbers nested contents breadth-first, and two readers take that order as reading order (2026-12-07, by reading; found by the review of the reference-works plan's step 3)
+
+Since step 2, `expandContents` gives each branch's lines `order =
+toc.length` as it reads them, a level at a time, and `createBookFromPreview`
+stores that `order` (and the id made from it). So in a book whose contents
+nest, every line of one level sorts before every line of the next:
+al-Iṣāba's people, four to seven levels deep, are not in reading order by
+`order`. Two readers sort by `order` and take the result as reading order:
+`buildBiographyIndex`'s next-entry bound (`biography/buildIndex.ts`,
+`inOrder` and `endPageIndex: next.pageIndex`), so an entry may be bounded
+by a line from elsewhere in the book, even one on an earlier page; and the
+share sheet's "chapters after it" (`ui/reader/ShareChapter.tsx`, `ordered`).
+The contents drawer builds a tree and is not affected. Not seen on a
+device: the tablet's al-Iṣāba is a turath import (numbered in reading
+order), and its Siyar was crawled one level deep. A book's `order` is put
+in reading order by Re-read contents (step 3), which reassigns it; a fix
+for new imports gives `order` in reading order in `createBookFromPreview`
+while keeping the ids it makes today.
+

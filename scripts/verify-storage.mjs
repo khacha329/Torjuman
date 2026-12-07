@@ -372,7 +372,7 @@ const HARNESS_SCENARIOS = [
     phases: [{ run: 'seed-then-open', old, input: { stores: storesOf(old) } }],
   })),
   { id: 'family/before-init', phases: [{ run: 'before-init' }] },
-  ...['books', 'toc', 'pages', 'blocks', 'entities-dictionary', 'marks', 'cards', 'profiles', 'glossary',
+  ...['books', 'toc', 'toc-replace', 'pages', 'blocks', 'entities-dictionary', 'marks', 'cards', 'profiles', 'glossary',
     'retrieval-cache', 'qul', 'biography', 'crawl-position-settings', 'explanation-sharh', 'narrators',
     'share-records', 'word-glosses', 'library-arrangement', 'hadith-confirmations', 'quick-translations', 'raw-store-io'].map((family) => ({
     id: `family/${family}`,

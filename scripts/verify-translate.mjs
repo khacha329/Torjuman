@@ -324,9 +324,10 @@ const PICKED_SENTENCE = 'Picked by hand from the candidates the search found; th
 const CHOICE_ENGLISH = (n) => `Narrated (synthetic): Synthetic English ${n}, written for check P; not a ḥadīth.`;
 // Step 4: a matn written for this check that no entry above holds.
 const UNMATCHED_MATN = 'جملة تجريبية مخترعة لا توجد في المجموعة أبدا ولا يشبهها شيء من نصوصها المصنوعة';
+const SHARH_RESOURCE_ID = 'qul-p-bukhari';
 function sharhRows(english = {}) {
   const at = FIXED_NOW - 86_400_000;
-  const id = 'qul-p-bukhari';
+  const id = SHARH_RESOURCE_ID;
   return {
     qulResources: [{
       id, kind: 'hadith-json', name: 'Synthetic Bukhārī (check P)', fileName: 'bukhari.json', byteSize: 4096,
@@ -357,6 +358,12 @@ function bookRows({ profiles = [], settings = {}, sharh = false, english = {} } 
         volumeCount: 1, category: sharh ? SHARH_CATEGORY : '', structureProfile: 'generic', importedAt: at, importStatus: 'complete',
         totalPages: pages, fetchedPages: pages, volumeStarts: [1], hadithCollection: null, role: 'reading',
         nameIndexSize: 0,
+        // With the synthetic Bukhārī seeded, the stamp of the collections the
+        // book was detected against, as regenerateEntities writes it
+        // (`hadithIndexStamp`, step 3c): without it ensureEntities reads the
+        // seeded entities as stale and replaces them, as it would with
+        // nameIndexSize missing.
+        ...(sharh ? { hadithIndexStamp: `${SHARH_RESOURCE_ID}@${at}` } : {}),
       }],
       pages: Array.from({ length: pages }, (_, i) => ({
         id: `${BOOK}:p${i + 1}`, bookId: BOOK, pageIndex: i + 1, volume: 1, printPage: i + 1, rawHtml: '', fetchedAt: at,

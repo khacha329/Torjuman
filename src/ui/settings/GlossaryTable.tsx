@@ -168,7 +168,7 @@ export function GlossaryTable() {
         </p>
       )}
 
-      <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+      <p className="mb-3 rounded-md border border-notice-edge bg-notice px-3 py-2 text-xs text-notice-ink">
         Changing the glossary marks every existing translation card as stale, because the
         cache key includes a hash of these terms. Nothing is re-translated automatically —
         each card gets a retranslate button — so it costs nothing until you ask for it.
@@ -251,7 +251,7 @@ export function GlossaryTable() {
                       await storage.deleteGlossaryEntry(entry.id);
                       await refreshGlossary();
                     }}
-                    className="rounded px-2 py-1 text-xs text-red-700 hover:bg-red-50"
+                    className="rounded px-2 py-1 text-xs text-danger-text hover:bg-danger"
                   >
                     Remove
                   </button>

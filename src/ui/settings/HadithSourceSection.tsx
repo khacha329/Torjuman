@@ -81,8 +81,8 @@ export function HadithSourceSection() {
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                     source.providesEnglish
-                      ? 'bg-emerald-100 text-emerald-900'
-                      : 'bg-slate-200 text-slate-700'
+                      ? 'bg-ok-strong text-ok-ink'
+                      : 'bg-neutral-strong text-neutral-ink-strong'
                   }`}
                 >
                   {source.providesEnglish ? 'has English' : 'Arabic only'}
@@ -97,7 +97,7 @@ export function HadithSourceSection() {
         })}
       </div>
 
-      <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+      <div className="mt-4 rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
         <strong>dorar.net is not a translation source.</strong> Its endpoint returns Arabic
         only — the English toggle belongs to the website, not to the API. A ḥadīth with no
         verified English translation is shown in Arabic with an honest note, and is never

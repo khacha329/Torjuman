@@ -272,7 +272,7 @@ export function ShareChapter({
                     <select
                       value={endNodeId ?? ''}
                       onChange={(event) => setEndNodeId(event.target.value || null)}
-                      className="w-full rounded-md border border-rule bg-white px-2 py-1.5 text-sm"
+                      className="w-full rounded-md border border-rule bg-surface px-2 py-1.5 text-sm"
                     >
                       <option value="">Just this chapter</option>
                       {endChoices.map((node) => (
@@ -294,7 +294,7 @@ export function ShareChapter({
             <Disclosure />
 
             {state.status === 'error' && (
-              <p className="rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] text-red-700">
+              <p className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-[11px] text-danger-text">
                 {state.message}
               </p>
             )}
@@ -361,7 +361,7 @@ function Preview({
       </dl>
 
       {sealed.bytes.length > LARGE_BUNDLE && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+        <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
           That is larger than a chapter usually comes to. Worth checking the range is what
           you meant before publishing it.
         </p>

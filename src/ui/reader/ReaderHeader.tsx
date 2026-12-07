@@ -1,21 +1,25 @@
-import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { useApp } from '../../app/AppContext';
-import { parseArabicNumber, toArabicNumerals } from '../../lib/arabic';
+import { toArabicNumerals } from '../../lib/arabic';
 import type { PageMeta } from '../../platform/storage/StorageAdapter';
 import type { Block, Book } from '../../types';
 import type { useMarks } from './useMarks';
 import { Button, LinkButton } from '../kit';
 import type { BlockListHandle } from './BlockList';
-import type { useReaderNavigation } from './useReaderNavigation';
 import type { useHeaderHeight } from './useHeaderHeight';
 import type { ReadingMode } from './readingMode';
 
 // The reader's sticky header: the way back to the library, the book and
-// section titles, the ج/ص of the visible block, the jump to a printed page,
+// section titles, the ج/ص of the visible block (a button that opens Search),
 // the read-mark arrows, and the Contents, Search, Share and Show/Hide cards
-// buttons. `ReadMarkNav` and `JumpToPage` are its own parts. Moved verbatim
-// from ReaderScreen.tsx in restructure Phase 5 step 5h1
-// (docs/refactor/plans/phase5-big-ui-files.md).
+// buttons. `ReadMarkNav` is its own part. Moved verbatim from ReaderScreen.tsx
+// in restructure Phase 5 step 5h1 (docs/refactor/plans/phase5-big-ui-files.md).
+//
+// It also held a jump to a printed page, ج and ص boxes and a Go button, until
+// the UI feedback plan (docs/plans/ui-feedback.md, item 2) folded that into
+// Search: a page number typed there offers "Go to ج… ص…" (SearchPanel). The
+// boxes took about a third of the header's first line, and in portrait pushed
+// it onto a second.
 
 export function ReaderHeader({
   headerRef,
@@ -23,14 +27,14 @@ export function ReaderHeader({
   book,
   activeTocTitle,
   currentMeta,
-  pageMeta,
-  jumpToPage,
+  openSearch,
   marks,
   visibleBlock,
   middleBlock,
   whollyInView,
   listRef,
   setShowToc,
+  showSearch,
   setShowSearch,
   shareButtonRef,
   setShowShare,
@@ -45,14 +49,15 @@ export function ReaderHeader({
   book: Book;
   activeTocTitle: string | undefined;
   currentMeta: PageMeta | undefined;
-  pageMeta: Map<number, PageMeta>;
-  jumpToPage: ReturnType<typeof useReaderNavigation>['jumpToPage'];
+  /** Opens Search with its box focused, for a word or a page number. */
+  openSearch: () => void;
   marks: ReturnType<typeof useMarks>;
   visibleBlock: Block | null;
   middleBlock: Block | null;
   whollyInView: { first: number; last: number } | null;
   listRef: RefObject<BlockListHandle | null>;
   setShowToc: Dispatch<SetStateAction<boolean>>;
+  showSearch: boolean;
   setShowSearch: Dispatch<SetStateAction<boolean>>;
   shareButtonRef: RefObject<HTMLSpanElement | null>;
   setShowShare: Dispatch<SetStateAction<boolean>>;
@@ -65,7 +70,7 @@ export function ReaderHeader({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-rule bg-white/85 px-3 py-2 backdrop-blur"
+      className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center gap-2 border-b border-rule bg-surface/85 px-3 py-2 backdrop-blur"
     >
       {/* A shared link is a chapter, not a door into the app.
           Someone sent this to read; the library behind it is not theirs and
@@ -91,14 +96,22 @@ export function ReaderHeader({
         )}
       </div>
 
+      {/* Where the reader is, and the way to somewhere else: the jump to a
+          page is one tap from where its boxes were (the owner's answer to
+          Q10). Its name stays the ج/ص it shows, which is what a reader
+          looking at it would call it; the title says what it does. */}
       {currentMeta && (
-        <span className="arabic shrink-0 rounded bg-parchment px-2 py-1 text-xs text-muted" dir="rtl">
+        <button
+          type="button"
+          onClick={openSearch}
+          title="Find a word or a page"
+          className="arabic shrink-0 rounded bg-parchment px-2 py-1 text-xs text-muted hover:bg-rule"
+          dir="rtl"
+        >
           {currentMeta.volume !== null && `ج${toArabicNumerals(currentMeta.volume)} `}
           {currentMeta.printPage !== null && `ص${toArabicNumerals(currentMeta.printPage)}`}
-        </span>
+        </button>
       )}
-
-      <JumpToPage pageMeta={pageMeta} onJump={jumpToPage} />
 
       {marks.readPositions.length > 0 && (
         <ReadMarkNav
@@ -122,12 +135,22 @@ export function ReaderHeader({
           <Button onClick={() => setShowShare(true)}>Share</Button>
         </span>
       )}
+      {/* While Search has the panel's place (beside the text), the cards
+          are not on screen whatever the setting says, so the button offers
+          them: Show cards closes Search and opens the panel. */}
       {sideBySide && (
         <Button
-          onClick={() => void updateSettings({ panelCollapsed: !settings.panelCollapsed })}
+          onClick={() => {
+            if (showSearch) {
+              setShowSearch(false);
+              if (settings.panelCollapsed) void updateSettings({ panelCollapsed: false });
+              return;
+            }
+            void updateSettings({ panelCollapsed: !settings.panelCollapsed });
+          }}
           title="Ctrl/⌘ + \"
         >
-          {settings.panelCollapsed ? 'Show cards' : 'Hide cards'}
+          {settings.panelCollapsed || showSearch ? 'Show cards' : 'Hide cards'}
         </Button>
       )}
     </header>
@@ -163,7 +186,7 @@ function ReadingModeSwitch({
           title={hint}
           aria-pressed={mode === id}
           className={`px-2 py-1 ${index > 0 ? 'border-l border-rule' : ''} ${
-            mode === id ? 'bg-accent text-white' : 'bg-white text-muted hover:bg-parchment'
+            mode === id ? 'bg-accent text-on-solid' : 'bg-surface text-muted hover:bg-parchment'
           }`}
         >
           {label}
@@ -229,53 +252,6 @@ function ReadMarkNav({
       >
         ↓
       </button>
-    </div>
-  );
-}
-
-/** Jump by printed volume/page (ج / ص), the numbers he will have in the book. */
-function JumpToPage({
-  pageMeta,
-  onJump,
-}: {
-  pageMeta: Map<number, PageMeta>;
-  onJump: (pageIndex: number) => void;
-}) {
-  const [volume, setVolume] = useState('');
-  const [page, setPage] = useState('');
-
-  const go = () => {
-    const targetPage = parseArabicNumber(page);
-    if (targetPage === null) return;
-    const targetVolume = parseArabicNumber(volume);
-
-    for (const meta of pageMeta.values()) {
-      if (meta.printPage !== targetPage) continue;
-      if (targetVolume !== null && meta.volume !== targetVolume) continue;
-      onJump(meta.pageIndex);
-      return;
-    }
-  };
-
-  return (
-    <div className="flex shrink-0 items-center gap-1 text-xs">
-      <span className="arabic text-muted">ج</span>
-      <input
-        value={volume}
-        onChange={(event) => setVolume(event.target.value)}
-        onKeyDown={(event) => event.key === 'Enter' && go()}
-        className="w-10 rounded border border-rule px-1 py-1 text-center"
-        aria-label="Volume"
-      />
-      <span className="arabic text-muted">ص</span>
-      <input
-        value={page}
-        onChange={(event) => setPage(event.target.value)}
-        onKeyDown={(event) => event.key === 'Enter' && go()}
-        className="w-14 rounded border border-rule px-1 py-1 text-center"
-        aria-label="Printed page"
-      />
-      <Button onClick={go}>Go</Button>
     </div>
   );
 }

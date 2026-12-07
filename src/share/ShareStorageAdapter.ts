@@ -148,6 +148,14 @@ export class ShareStorageAdapter implements StorageAdapter {
   }
 
   putTocNodes = ignored;
+  replaceTocNodes = ignored;
+
+  async listBlockTocNodeIds(bookId: string): Promise<string[]> {
+    if (bookId !== this.book.id) return [];
+    const ids = new Set<string>();
+    for (const block of this.bundle.blocks) if (block.tocNodeId !== null) ids.add(block.tocNodeId);
+    return [...ids].sort();
+  }
 
   // ---------------------------------------------------------------- pages
 
