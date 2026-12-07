@@ -1866,4 +1866,18 @@ app". Item 1 of "Dark mode, at merge" set Light for the first release
    a share takes the default, which is now System.
 3. **Checks follow the constant.** Check U's `theme-default` and share
    comparisons, and check R's "no choice" check, read `DEFAULT_THEME` and
-   expect what it resolves to, so a later move needs no change to them.
+   expect what it resolves to, so a later move needs no change to their
+   code (U's `theme-default--display` lines and the dark PNGs would still be
+   re-recorded).
+4. **The tablet.** "Dark mode, at merge" tied this move to the owner's
+   tablet check in daylight and at night. The owner checked Dark on the
+   tablet in DuckDuckGo on 2026-12-04 ("Dark looks right", "Looks good on
+   the tablet"); a device that never chose, under System, has not been
+   looked at. This move is on the owner's word of 2026-12-07. Still the
+   owner's to see: which setting System follows in DuckDuckGo when its own
+   theme differs from Android's (the plan's R4), the light manifest splash
+   before a dark first frame on a dark tablet (Q9), and the status bar.
+5. **Choosing System while nothing is chosen stores nothing**, since the
+   select already shows System: such a device keeps following the default
+   if it ever moves again. To keep System for good, pick another option,
+   then System.

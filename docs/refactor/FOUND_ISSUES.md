@@ -7301,6 +7301,13 @@ by the review of dark mode's merge commits. A fix removes
 removed, so the file's mirror, or none, applies from the first frame; it
 changes the transfer and would be checked by D. Left for the owner.
 
+2026-12-07, the default moved to System: the bug stands, since it depends
+only on the default not being stored, not on which default it is. A
+restored device with no choice now resolves to System, so a System mirror
+no longer flashes; the one-load flash comes when the old mirror's theme
+differs from the device's own (Dark kept on a light device, Light kept on a
+dark one), and the switch is to the device's theme, not to light.
+
 ## 207. An uncertain mark found mid-text is searched for in the book's own collection only (2026-12-04, by reading)
 
 The inline pass (`quran/entityService.ts`, step 3c) searches every imported
