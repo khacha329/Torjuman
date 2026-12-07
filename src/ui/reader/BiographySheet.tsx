@@ -114,8 +114,9 @@ export function BiographySheet({
             Biography
           </span>
           {/* Names and entries draw an honorific sign (﵁ ﷺ …) as its words,
-              as the reader's blocks do (HonorificText.tsx): Android's fonts
-              lack most of these signs, and a turath-imported work writes
+              as the reader's blocks do (HonorificText.tsx): Amiri lacks 16
+              of the signs the five reference works use, what Android's
+              fonts draw has not been seen, and a turath-imported work writes
               them on most pages (FOUND_ISSUES 223). The sheet's text is not
               offset-mapped, so nothing here depends on the sign staying in
               the page; the shared renderer is chosen so the sheet looks like

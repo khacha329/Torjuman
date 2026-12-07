@@ -7001,7 +7001,8 @@ end. Left for the owner.
 A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
 character at `font-size: 0`, and its words are drawn by
 `.honorific::before { content: attr(data-words) }` (`index.css:114-126`;
-`withHonorifics`, `ui/reader/BlockText.tsx:96-108`), so that a paragraph's
+`withHonorifics`, `ui/reader/BlockText.tsx:96-108`, since reference-works
+step 5 in `ui/reader/HonorificText.tsx`), so that a paragraph's
 text content and offsets stay `Block.text` (check S). The words are
 therefore not text, and measured in Chromium (docs/plans/selection.md, M3,
 and check S on all three profiles):
@@ -7612,7 +7613,8 @@ sheets do). The `.honorific` CSS draws the words, so Amiri's missing glyphs
 no longer matter there. Check S gained three cases per profile (a name
 entity whose printed form ends in ﵁ opens the sheet; a seeded sharḥ card
 carries ﵁, ﷺ and ﵀): on the old code all nine failed (no drawn sign, the
-system font), on the new code 192/192 pass. Book titles in the sheet (the
+system font), on the new code 192/192 passed. A fourth, from the review,
+checks the sheet's "No entry for …" line: 195/195. Book titles in the sheet (the
 work a candidate is from, the works not searched) are not drawn through it.
 What the tablet's fonts show is only the tablet's to say (check M, Chrome
 and DuckDuckGo). The other surfaces 182 lists are unchanged.
@@ -7631,10 +7633,17 @@ honorifics out but not all, with the counts above, and so do two more
 comments that made the same claim: `blockSearchText`'s (`lib/arabic.ts`)
 and `withHonorifics`'s (`ui/reader/HonorificText.tsx`, corrected after its
 move). Comments only. Left as they are: the comment over
-`COMPANION_FORMULA` in `shamela/structure.ts` ("Shamela's text has none"),
-which is a domain directory this step does not touch, and 182's own wording
-above, which is the record of what was believed then; neither changes what
-the code does (both formulas already take the ligatures).
+`COMPANION_FORMULA` in `shamela/structure.ts`, which says Shamela's text
+has none of ﵁–﵅, ﷺ and ﵌ (not measured here: the counts above are of
+U+FDFE and U+FDFF only, so whether that comment is wrong is open); 182's
+own wording above, the record of what was believed then; and, from the
+step's review, two comments now incomplete: `ingest/turathBook.ts`'s
+"written out only where text is shown (BlockText.tsx)", which the sheet
+and the sharḥ card now also do, and `index.css`'s `.honorific` rule
+called a turath book's, which crawled Usd and Fatḥ use too. None of these
+changes what the code does. The rijāl profile chooser's names and
+`NarratorCard` still print raw; their sources are not known to hold
+ligatures (not checked).
 
 ## 225. The entry reader anchors only on a `chapter_title`, and caps an entry at 40 pages (2026-12-05, measured; the 40-page cap by reading)
 

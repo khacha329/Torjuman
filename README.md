@@ -1263,8 +1263,8 @@ dictionary and Qurʾān sheets are; the `arabic` class sets no family), and an
 honorific sign (﵁ ﷺ …) in them is drawn as its words through the reader's
 renderer (`withHonorifics`, `ui/reader/HonorificText.tsx`). Before, both
 printed the sign raw in the system font (FOUND_ISSUES 223), and the five
-reference works use 16 signs that Amiri lacks and Android's fonts mostly
-lack too. Neither surface is offset-mapped, so plain `expandHonorifics`
+reference works use 16 signs that Amiri lacks (what Android's own fonts
+draw for them has not been seen; check M on the tablet). Neither surface is offset-mapped, so plain `expandHonorifics`
 would have done; the shared renderer keeps them looking like the reader,
 and brings its one cost: the drawn words cannot be highlighted or
 hit-tested there either (FOUND_ISSUES 190), which loses nothing, since

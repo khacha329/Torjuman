@@ -37,7 +37,8 @@ export function SharhCardView({
    * The matn and the passages are drawn as the reader draws a block: in the
    * reader's own font (Amiri behind it; the `arabic` class sets no family),
    * and with each honorific sign (﵁ ﷺ …) as its words (HonorificText.tsx),
-   * since Android's fonts lack most of these signs and a commentary imported
+   * since Amiri lacks most of these signs (what Android's fonts draw has not
+   * been seen) and a commentary imported
    * from turath writes them on most pages (FOUND_ISSUES 223). Nothing on the
    * card is offset-mapped, so the sign staying in the page costs nothing.
    */

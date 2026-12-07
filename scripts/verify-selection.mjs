@@ -745,7 +745,8 @@ async function selectionReport(page, base, touch) {
  * FOUND_ISSUES 223): the biography sheet and the sharḥ card draw a sign as
  * its words, through the same renderer as the blocks (HonorificText.tsx), and
  * in the reader's font. Before step 5 both printed the sign raw in the
- * body's system font, which on the tablet lacks most of these signs. A name
+ * body's system font, whose drawing of these signs is not known (Amiri lacks
+ * most of them; the tablet's fonts are for check M). A name
  * entity whose printed form carries ﵁ opens the sheet (no biographical work
  * is imported, so the sheet shows the name it was asked for), and a sharḥ
  * card is seeded on paragraph 5 with ﵁, ﷺ and ﵀ in its matn and passages.
@@ -817,6 +818,11 @@ async function sheetHonorifics(page, base, touch) {
   check(
     '  the biography sheet\'s header draws the name\'s ﵁ as words, in the reader\'s font',
     await drawn(sheet, 'span[lang="ar"]'),
+    { signs: [RADI], words: ['رضي الله عنه'], text: name, readerFont: true },
+  );
+  check(
+    '  and so does its "No entry for …" line, which repeats the name',
+    await drawn(sheet, 'p span[lang="ar"]'),
     { signs: [RADI], words: ['رضي الله عنه'], text: name, readerFont: true },
   );
   await page.keyboard.press('Escape');
