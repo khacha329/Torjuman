@@ -1276,6 +1276,21 @@ their passage). Leaving the books' front matter out of the search as well
 was measured and changes none of these numbers, so it was not added (the
 owner's Q9). Of Fatḥ's 280 runs 40 are generic, of al-Minhāj's 26.
 
+**The biography sheet and the sharḥ card draw their Arabic as the reader
+does.** Since step 5 the sheet's header, its candidate names and the
+entry's blocks, and the sharḥ card's matn and passages, are set in the
+reader's own font (`'${settings.fontFamily}', 'Amiri', serif`, as the
+dictionary and Qurʾān sheets are; the `arabic` class sets no family), and an
+honorific sign (﵁ ﷺ …) in them is drawn as its words through the reader's
+renderer (`withHonorifics`, `ui/reader/HonorificText.tsx`). Before, both
+printed the sign raw in the system font (FOUND_ISSUES 223), and the five
+reference works use 16 signs that Amiri lacks (what Android's own fonts
+draw for them has not been seen; check M on the tablet). Neither surface is offset-mapped, so plain `expandHonorifics`
+would have done; the shared renderer keeps them looking like the reader,
+and brings its one cost: the drawn words cannot be highlighted or
+hit-tested there either (FOUND_ISSUES 190), which loses nothing, since
+neither has a selection-to-card path.
+
 ## Sources and Explain
 
 "Dig deeper" used to re-translate a passage with web search, overwriting work
@@ -2623,7 +2638,8 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   with a ḥadīth dataset; `Block.text` keeps them.** In
   the reader each sign stays in the page, drawn at no size, and its words are
   CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
-  `BlockText.tsx`), so the text content still equals `Block.text` character for
+  `HonorificText.tsx`, which the biography sheet and the sharḥ card draw
+  through too), so the text content still equals `Block.text` character for
   character and selection offsets are untouched; Android's fonts lack most of
   these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
   with them expanded (`blockSearchText`), contents titles are expanded at

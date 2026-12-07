@@ -7,6 +7,7 @@ import type { BiographyHit } from '../../biography/lookup';
 import { lookupNarrator, type NarratorCandidate } from '../../biography/narratorService';
 import { NarratorCard } from './NarratorCard';
 import { AnchoredPanel } from './AnchoredPanel';
+import { withHonorifics } from './HonorificText';
 import { Spinner } from '../kit';
 
 // The sheet that opens when a selected name is looked up.
@@ -43,8 +44,15 @@ export function BiographySheet({
   anchor: HTMLElement;
   onClose: () => void;
 }) {
-  const { storage } = useApp();
+  const { storage, settings } = useApp();
   const readOnly = useReadOnly();
+  /**
+   * The reader's own Arabic font, the one the blocks, the dictionary sheet and
+   * the Qurʾān sheet use (Amiri behind it). The `arabic` class sets no family,
+   * so without this an entry was drawn in the device's system font, unlike the
+   * page it was looked up from (FOUND_ISSUES 223).
+   */
+  const readerFont = { fontFamily: `'${settings.fontFamily}', 'Amiri', serif` };
   const [result, setResult] = useState<NameLookup | null>(null);
   const [chosen, setChosen] = useState<BiographyHit | null>(null);
   const [reading, setReading] = useState<EntryReading | null>(null);
@@ -105,8 +113,16 @@ export function BiographySheet({
           <span className="rounded-full bg-rule/60 px-2 py-0.5 text-[10px] font-medium">
             Biography
           </span>
-          <span dir="rtl" lang="ar" className="arabic text-[13px] font-medium">
-            {chosen ? chosen.entry.name : selection}
+          {/* Names and entries draw an honorific sign (﵁ ﷺ …) as its words,
+              as the reader's blocks do (HonorificText.tsx): Amiri lacks 16
+              of the signs the five reference works use, what Android's
+              fonts draw has not been seen, and a turath-imported work writes
+              them on most pages (FOUND_ISSUES 223). The sheet's text is not
+              offset-mapped, so nothing here depends on the sign staying in
+              the page; the shared renderer is chosen so the sheet looks like
+              the reader. */}
+          <span dir="rtl" lang="ar" className="arabic text-[13px] font-medium" style={readerFont}>
+            {withHonorifics(chosen ? chosen.entry.name : selection, {})}
           </span>
           {chosen && reading?.printPage != null && (
             <span className="text-[10px] text-muted">
@@ -151,8 +167,8 @@ export function BiographySheet({
         <div className="text-[12px] text-muted">
           <p>
             No entry for{' '}
-            <span dir="rtl" lang="ar" className="arabic text-[14px] text-ink">
-              {selection}
+            <span dir="rtl" lang="ar" className="arabic text-[14px] text-ink" style={readerFont}>
+              {withHonorifics(selection, {})}
             </span>{' '}
             in the biographical works on this device.
           </p>
@@ -238,8 +254,13 @@ export function BiographySheet({
                               : 'hover:bg-rule/30'
                           }`}
                         >
-                          <span dir="rtl" lang="ar" className="arabic flex-1 text-[14px]">
-                            {hit.entry.name}
+                          <span
+                            dir="rtl"
+                            lang="ar"
+                            className="arabic flex-1 text-[14px]"
+                            style={readerFont}
+                          >
+                            {withHonorifics(hit.entry.name, {})}
                           </span>
                           {/* The work's own entry number, not a page: the
                               contents give a sequential index, and printing
@@ -268,8 +289,8 @@ export function BiographySheet({
           {result.total > 1 && !chosen && (
             <p className="text-[12px] text-muted">
               {result.total} people match{' '}
-              <span dir="rtl" lang="ar" className="arabic text-[14px] text-ink">
-                {selection}
+              <span dir="rtl" lang="ar" className="arabic text-[14px] text-ink" style={readerFont}>
+                {withHonorifics(selection, {})}
               </span>
               . Choose one above — none is picked for you, because a name this
               short belongs to several.
@@ -306,10 +327,10 @@ export function BiographySheet({
               dir="rtl"
               lang="ar"
               className="arabic space-y-2 text-[16px] leading-loose"
-              style={{ ['--reader-line-height' as string]: '2.0' }}
+              style={{ ...readerFont, ['--reader-line-height' as string]: '2.0' }}
             >
               {reading.blocks.map((block) => (
-                <p key={block.id}>{block.text}</p>
+                <p key={block.id}>{withHonorifics(block.text, {})}</p>
               ))}
             </div>
           )}

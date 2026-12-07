@@ -7001,7 +7001,8 @@ end. Left for the owner.
 A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
 character at `font-size: 0`, and its words are drawn by
 `.honorific::before { content: attr(data-words) }` (`index.css:114-126`;
-`withHonorifics`, `ui/reader/BlockText.tsx:96-108`), so that a paragraph's
+`withHonorifics`, `ui/reader/BlockText.tsx:96-108`, since reference-works
+step 5 in `ui/reader/HonorificText.tsx`), so that a paragraph's
 text content and offsets stay `Block.text` (check S). The words are
 therefore not text, and measured in Chromium (docs/plans/selection.md, M3,
 and check S on all three profiles):
@@ -7029,6 +7030,15 @@ tablet. Left: by the owner's answer to the plan's Q20 the drawing stays as
 it is until W12 shows what Android does. Making the words real text would
 need a mapping between the page's offsets and `Block.text`, which the plan
 avoids.
+
+Two more surfaces since reference-works step 5 (on `claude/sheet-honorifics`,
+FOUND_ISSUES 223): the biography sheet (its header, candidate names, entry
+blocks and the name it was asked for) and the sharḥ card (its matn and
+passages) draw a sign's words through the same `withHonorifics`, so there
+too the words cannot be highlighted, hit-tested or double-tapped, and a
+copy would give the sign (inferred, as above). Neither has a
+selection-to-card path (no rail, no offsets read from them), so nothing is
+lost there today.
 
 ## 191. A selection end on an element, not a text node, is counted as the block's end (2026-12-03, measured)
 
@@ -7592,6 +7602,23 @@ FDFE, FDFF — that Amiri lacks and Scheherazade New has; what the tablet's
 system font draws for them was not seen. Cross-reference 182, which lists
 the other surfaces outside the reader's text. Plan: step 5.
 
+**Fixed on `claude/sheet-honorifics`** (reference-works step 5): the
+honorific renderer moved, verbatim, from `BlockText.tsx` to
+`ui/reader/HonorificText.tsx` (`withHonorifics`, its own commit), and the
+biography sheet (the header, the candidate names, the entry's blocks, and
+the two lines that repeat the name asked for) and the sharḥ card (its matn
+and passages) render through it, in the reader's font
+(`'${settings.fontFamily}', 'Amiri', serif`, as the dictionary and Qurʾān
+sheets do). The `.honorific` CSS draws the words, so Amiri's missing glyphs
+no longer matter there. Check S gained three cases per profile (a name
+entity whose printed form ends in ﵁ opens the sheet; a seeded sharḥ card
+carries ﵁, ﷺ and ﵀): on the old code all nine failed (no drawn sign, the
+system font), on the new code 192/192 passed. A fourth, from the review,
+checks the sheet's "No entry for …" line: 195/195. Book titles in the sheet (the
+work a candidate is from, the works not searched) are not drawn through it.
+What the tablet's fonts show is only the tablet's to say (check M, Chrome
+and DuckDuckGo). The other surfaces 182 lists are unchanged.
+
 ## 224. The comment on `HONORIFIC_LIGATURES` says Shamela's text has none (2026-12-05, measured)
 
 `lib/arabic.ts:575` says the signs come from turath and "Shamela's own text
@@ -7599,6 +7626,24 @@ has none". The owner's crawled Usd (1110) and Fatḥ al-Bārī (1673) carry them
 U+FDFF 493 and 488 times, U+FDFE 9 and 206. Comment only. 182 says the same
 of a Shamela book ("a Shamela book has none") and is wrong in the same way.
 Plan: step 5.
+
+**Fixed on `claude/sheet-honorifics`** (reference-works step 5): the
+comment on `HONORIFIC_LIGATURES` now says Shamela's text writes most
+honorifics out but not all, with the counts above, and so do two more
+comments that made the same claim: `blockSearchText`'s (`lib/arabic.ts`)
+and `withHonorifics`'s (`ui/reader/HonorificText.tsx`, corrected after its
+move). Comments only. Left as they are: the comment over
+`COMPANION_FORMULA` in `shamela/structure.ts`, which says Shamela's text
+has none of ﵁–﵅, ﷺ and ﵌ (not measured here: the counts above are of
+U+FDFE and U+FDFF only, so whether that comment is wrong is open); 182's
+own wording above, the record of what was believed then; and, from the
+step's review, two comments now incomplete: `ingest/turathBook.ts`'s
+"written out only where text is shown (BlockText.tsx)", which the sheet
+and the sharḥ card now also do, and `index.css`'s `.honorific` rule
+called a turath book's, which crawled Usd and Fatḥ use too. None of these
+changes what the code does. The rijāl profile chooser's names and
+`NarratorCard` still print raw; their sources are not known to hold
+ligatures (not checked).
 
 ## 225. The entry reader anchors only on a `chapter_title`, and caps an entry at 40 pages (2026-12-05, measured; the 40-page cap by reading)
 
