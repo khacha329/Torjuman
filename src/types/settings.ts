@@ -136,9 +136,9 @@ export interface AppSettings {
    * The palette: follow the device's light/dark setting, or always one of
    * them (docs/plans/dark-mode.md). Unset until the reader chooses, and
    * AppContext's defaults leave it out: an unset choice draws
-   * `DEFAULT_THEME` (app/theme.ts; Light for now, System after the owner's
-   * tablet check), so moving the default moves every device that never
-   * chose, which a stored default would not. Mirrored in localStorage by
+   * `DEFAULT_THEME` (app/theme.ts; System since 2026-12-07, Light in
+   * v0.6.36), so moving the default moved every device that never chose,
+   * which a stored default would not. Mirrored in localStorage by
    * app/theme.ts so `index.html` can apply it before the first paint; this
    * field stays the source of truth and travels in the work backup with the
    * rest of the settings. A shared chapter ignores it and takes the default.

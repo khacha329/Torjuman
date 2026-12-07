@@ -35,8 +35,8 @@
       below (THEME_KEY there: keep the two equal) and holds the same rules in
       effectiveChoice, resolveTheme and applyTheme. With no choice in the
       mirror (none made yet) the page takes `fallback`, DEFAULT_THEME there
-      (keep the two equal): Light for the first release, System after the
-      owner's tablet check (docs/refactor/DECISIONS.md). A value in the
+      (keep the two equal): System, so the page follows the device (Light in
+      v0.6.36; docs/refactor/DECISIONS.md). A value in the
       mirror other than the three is read as the default, as effectiveChoice
       reads it. A shared chapter takes the default whatever is chosen; the
       pattern below is the one parseHash in src/app/router.ts gives a share
@@ -47,7 +47,7 @@
     -->
     <script>
       (function () {
-        var fallback = 'light';
+        var fallback = 'system';
         var choice = fallback;
         try {
           choice = localStorage.getItem('shamela-reader.theme') || fallback;

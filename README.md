@@ -1865,18 +1865,19 @@ Settings → Display → **Theme**: System, Light or Dark, kept per device. The
 plan, with every measurement and the owner's answers, is
 [docs/plans/dark-mode.md](docs/plans/dark-mode.md).
 
-### The default: Light, then System
+### The default: System
 
-A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`),
-which is **Light for the first release**, so nothing looks different to
-anyone until they choose Dark. It moves to System after the owner's tablet
-check in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode").
-The default is not stored: `AppSettings.theme` stays unset until a choice is
-made, and the localStorage mirror is removed while it is unset, so changing
-the one constant (and the pre-paint script's copy, which check C holds equal)
-moves every device that never chose, from its first frame. A default
-written into the settings row would have stayed Light on every device that
-had saved any setting.
+A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`):
+**System**, so the page follows the device's light or dark setting. It was
+Light in v0.6.36, the first release with dark mode, so that nothing looked
+different to anyone until they chose Dark; the owner moved it to System on
+2026-12-07 (docs/refactor/DECISIONS.md). The default is not stored:
+`AppSettings.theme` stays unset until a choice is made, and the
+localStorage mirror is removed while it is unset, so changing the one
+constant (and the pre-paint script's copy, which check C holds equal) moved
+every device that never chose, from its first frame, while one that chose
+Light keeps Light. A default written into the settings row would have
+stayed Light on every device that had saved any setting.
 
 ### Tokens, not `dark:` classes
 
@@ -1928,12 +1929,11 @@ restore of a file that has a mirror copies it with the row.
 ### Shares and the status bar
 
 A shared chapter (`#/share/<id>/<key>`) is drawn in the default, whatever
-this device has chosen: it is someone else's text. The plan's D6 had it
-follow the visitor's system setting, read in the visitor's own light; it
-does once the default is System. For the first release the owner ruled it
-light like everything else, so a visitor with a dark phone sees nothing
-new. The pre-paint script tests the hash with the same pattern `parseHash`
-uses, and check C holds the two equal.
+this device has chosen: it is someone else's text. With the default at
+System it follows the visitor's system setting, read in the visitor's own
+light, as the plan's D6 has it (v0.6.36, with a Light default, drew every
+share light). The pre-paint script tests the hash with the same pattern
+`parseHash` uses, and check C holds the two equal.
 
 Android's status bar takes its colour from two `theme-color` metas with
 `prefers-color-scheme` media queries, which serve System with no script. An
@@ -1990,9 +1990,10 @@ U's `.html` is the same in both themes, because the theme lives in CSS and on
 its light twin (Settings' "Right now: dark." hint excepted), and that a
 chosen theme draws, pixel for pixel, what that theme's system setting draws.
 Its seeded pages choose System, so the dark profiles draw dark; with no
-choice, and in a share, every profile draws the light reader page and the
-light share page, also pixel for pixel. R checks that a dark device with no
-choice stays light, then switches the theme with System chosen.
+choice, and in a share, each profile draws what `DEFAULT_THEME` resolves to
+there (its own theme under System), also pixel for pixel. R checks that a
+dark device with no choice draws what the default says, then switches the
+theme with System chosen.
 The colours themselves are only in the PNGs, and PNG lines are written in
 the Linux container (DECISIONS item 98): on the PC a dark screenshot is
 compared with no record, only with another of the same run. U's synthetic

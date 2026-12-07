@@ -907,6 +907,19 @@ mode, at merge"). Asked whether shares stay light too, the owner chose
   device harness's notice selector (`src/app/devHooks.ts`, from selection
   P3) follows `bg-amber-50`'s rename to `bg-notice`, which check C caught.
 
+### The default to System (2026-12-07)
+
+The owner: "lets make system the default starting theme setting for the
+app", the move "At merge" deferred. `DEFAULT_THEME` and the pre-paint
+script's `fallback` are `'system'`; nothing else in the app changes, since
+the default was never stored. A share follows the visitor's system again
+(D6 as written). U's `chosenAgainstSystem` and R's "no choice" check now
+read `DEFAULT_THEME` and expect what it resolves to in each profile, so the
+next move, if any, changes no check. U's `theme-default--display` lines
+change (its hint is System's); its unseeded pages and shares draw dark again
+in the dark profiles, so those PNG lines move with the rest owed to the
+container.
+
 ## Checks
 
 | When | Here (this container or the PC) | Owner only |
