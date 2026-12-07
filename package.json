@@ -29,6 +29,7 @@
     "verify:contrast": "node scripts/verify-contrast.mjs",
     "verify:device": "node scripts/verify-device.mjs",
     "verify:library": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-library.mjs",
+    "verify:catalog-batch": "node scripts/verify-catalog-batch.mjs",
     "verify:storage": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-storage.mjs",
     "verify:translate": "vite build --logLevel warn && node scripts/check-dev-only.mjs && node scripts/verify-translate.mjs",
     "verify:requests": "vite build --ssr scripts/verify-requests.ts --outDir .verify/requests --logLevel warn && node .verify/requests/verify-requests.js",
