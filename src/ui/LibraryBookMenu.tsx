@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Book, LibraryFolder } from '../types';
+import { ownSource } from '../ingest/rereadContents';
+import { RereadContentsStatus } from './RereadContentsStatus';
+import type { RereadResult, RereadRunning } from './useRereadContents';
 
 // The menu a book card opens on a long press, or from its ⋯ button: pin, Move
-// earlier / Move later, and the folder it is filed in. Earlier and later, not
+// earlier / Move later, the folder it is filed in, and Re-read contents
+// (reference-works plan, step 3). Earlier and later, not
 // up and down: in the Library's grid the next book is as often to the right
 // as below. They are the way to reorder without a drag — from a keyboard or a
 // screen reader, or where a drag is awkward. A centred panel over a
@@ -24,6 +28,11 @@ export function LibraryBookMenu({
   onPin,
   onMove,
   onFile,
+  rereading,
+  rereadResult,
+  rereadBusy,
+  onReread,
+  onCancelReread,
   onClose,
 }: {
   book: Book;
@@ -36,18 +45,35 @@ export function LibraryBookMenu({
   onPin: (pinned: boolean) => void;
   onMove: (delta: -1 | 1) => void;
   onFile: (folderId: string | null) => void;
+  /** This book's contents being re-read, or null. */
+  rereading: RereadRunning | null;
+  rereadResult: RereadResult | null;
+  /** Any book's contents being re-read: one at a time. */
+  rereadBusy: boolean;
+  onReread: () => void;
+  onCancelReread: () => void;
   onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  // A re-read can take minutes (al-Iṣāba's ≈1,376 branches); a tap beside
+  // the panel or Escape must not walk away from it with nothing on screen
+  // saying it still runs. Cancel, beside its progress, stops it.
+  const close = rereading ? () => {} : onClose;
+  // Read through a ref, so the effect below runs once: re-run on each
+  // progress tick, it would take the focus back to the panel from Cancel.
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     panel.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
 
   // A folder that no longer exists reads as Unfiled, as the Library shows it.
   const filedIn = folderId !== null && folders.some((folder) => folder.id === folderId) ? folderId : null;
@@ -55,7 +81,7 @@ export function LibraryBookMenu({
   return (
     <div
       className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30 p-4"
-      onClick={onClose}
+      onClick={close}
     >
       <div
         ref={panel}
@@ -101,11 +127,24 @@ export function LibraryBookMenu({
           </p>
         )}
 
+        <p className="mt-4 mb-1 text-xs font-medium text-muted uppercase">Contents</p>
+        <div className="flex flex-col gap-1">
+          {!rereading && (
+            <MenuItem onClick={onReread} disabled={rereadBusy}>
+              Re-read contents from {ownSource(book) === 'turath' ? 'turath.io' : 'Shamela'}
+            </MenuItem>
+          )}
+          <div className="px-3">
+            <RereadContentsStatus running={rereading} result={rereadResult} onCancel={onCancelReread} />
+          </div>
+        </div>
+
         <div className="mt-4 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-rule bg-surface px-3 py-1.5 text-sm hover:bg-parchment"
+            disabled={rereading !== null}
+            className="rounded-md border border-rule bg-surface px-3 py-1.5 text-sm hover:bg-parchment disabled:cursor-not-allowed disabled:opacity-40"
           >
             Close
           </button>
