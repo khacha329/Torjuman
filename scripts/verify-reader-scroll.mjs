@@ -87,6 +87,14 @@ const MIN_READING_WIDTH = Number(
   )[1],
 );
 
+/**
+ * The theme of a device with no choice (System since 2026-12-07, Light in
+ * v0.6.36), read from the source as above: the theme scenario expects it.
+ */
+const DEFAULT_THEME = /export const DEFAULT_THEME: ThemeChoice = '([a-z]+)'/.exec(
+  readFileSync(new URL('../src/app/theme.ts', import.meta.url), 'utf8'),
+)[1];
+
 const BOOK = 'shamela-515151';
 const BLOCKS = 1500;
 const PER_PAGE = 5;
@@ -1885,17 +1893,19 @@ async function landscapeControls(browser, base, profile) {
   // the book is open mid-way: the top block and scrollY must be exactly as
   // they were, through Light → Dark → Light. A margin, padding or border
   // width that differed between the themes would move every block below it.
-  // The default is Light for the first release (DECISIONS, "Dark mode"), so
-  // first the device's switch must change nothing with no choice made; then
-  // System is chosen, in the settings row and the mirror as the app writes
-  // them, and the page loaded again.
+  // First, with no choice made, a dark device draws what DEFAULT_THEME says
+  // (dark under System, the default since 2026-12-07; light under v0.6.36's
+  // Light). Then System is chosen, in the settings row and the mirror as the
+  // app writes them, and the page loaded again, so the switch below runs
+  // under System whatever the default.
   await scenario(browser, base, profile, 'switching the theme moves nothing', async (page) => {
     const theme = () => page.evaluate(() => document.documentElement.getAttribute('data-theme'));
     await page.emulateMedia({ colorScheme: 'dark' });
     await settle(page, 600);
     const unchosen = await theme();
     await page.emulateMedia({ colorScheme: 'light' });
-    check('with no theme chosen, a dark device still draws light (the default)', unchosen === 'light', `data-theme ${unchosen}`);
+    const byDefault = DEFAULT_THEME === 'system' ? 'dark' : DEFAULT_THEME;
+    check(`with no theme chosen, a dark device draws ${byDefault} (the default, ${DEFAULT_THEME})`, unchosen === byDefault, `data-theme ${unchosen}`);
     const row = await storedSettings(page);
     await putRows(page, 'choosing Theme: System', { settings: [{ ...(row ?? {}), key: 'app', theme: 'system' }] });
     await page.evaluate(() => localStorage.setItem('shamela-reader.theme', 'system'));

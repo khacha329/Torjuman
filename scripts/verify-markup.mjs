@@ -235,10 +235,11 @@
 // profile chooses Theme: System (newPage), so the app draws dark wherever it
 // would draw light (the owner's Q7: every plain-build capture; the whole run
 // took 731 s on the Windows PC with them). System is chosen rather than left
-// as the default because the default is Light for the first release
-// (DEFAULT_THEME in app/theme.ts; DECISIONS, "Dark mode"): a page with no
-// settings row to hold a choice (onboarding, an unseeded screen) and every
-// share are drawn in that default, light in the dark profiles too. The theme
+// to the default (DEFAULT_THEME in app/theme.ts), which was Light in v0.6.36
+// and is System since 2026-12-07, so the record does not move with it: a
+// page with no settings row to hold a choice (onboarding, an unseeded
+// screen) and every share are drawn in that default, and the default's
+// captures below say what it draws. The theme
 // lives only in CSS and in `<html data-theme>`, which no capture holds
 // (body.innerHTML or an element's outerHTML), so a dark capture's .html must
 // be byte-identical to its light twin's: the run asserts it, file by file,
@@ -257,13 +258,12 @@
 // light and dark alike so the twin rule above still holds:
 // theme-dark-chosen and theme-light-chosen (reader-page with Dark or Light
 // picked in Settings), theme-<dark|light>-chosen--display, theme-default and
-// theme-default--display (no choice made: the default, Light), and
+// theme-default--display (no choice made: DEFAULT_THEME), and
 // share-error-dark-chosen (Dark picked, loaded at a share's address, which
-// takes the default: D6 as ruled for the first release). The run asserts,
-// byte for byte, that Dark chosen in a light profile draws the dark
-// profile's reader-page, Light chosen in a dark one the light profile's,
-// that no choice draws the light profile's reader-page in both, and that
-// every share-error draws the light profile's (chosenAgainstSystem). And
+// takes the default: D6). The run asserts, byte for byte, that Dark chosen
+// in a light profile draws the dark profile's reader-page, Light chosen in a
+// dark one the light profile's, and that no choice and every share-error
+// draw what DEFAULT_THEME draws in that profile (chosenAgainstSystem). And
 // every page newPage loads is checked for its first frame: <html
 // data-theme> is the resolved theme when <body> is inserted, before React
 // mounts, and never anything else after; the body ends on that theme's
@@ -1242,9 +1242,9 @@ async function plainCaptures(browser, base, profile, dir) {
     await capture(page, dir, name);
     await page.context().close();
   }
-  // A share takes the default whatever this device has chosen (D6 as ruled
-  // for the first release): Dark chosen, loaded at the share's address. It
-  // must still be light, in a dark profile too (chosenAgainstSystem).
+  // A share takes the default whatever this device has chosen (D6): Dark
+  // chosen, loaded at the share's address. It must draw what the default
+  // draws in this profile (chosenAgainstSystem).
   page = await fresh({ theme: 'dark', loadAt: '#/share/x/y' });
   await capture(page, dir, 'share-error-dark-chosen');
   await page.context().close();
@@ -1294,8 +1294,8 @@ async function plainCaptures(browser, base, profile, dir) {
 
   // Settings → Display with a theme chosen: its hint says "Always <theme> on
   // this device." whatever the system, and the page is drawn in that theme.
-  // And with none chosen: Light shown, "Always light on this device.", as a
-  // new device sees it.
+  // And with none chosen: the default shown (System, its hint saying which
+  // theme the device is in), as a new device sees it.
   for (const theme of ['dark', 'light', null]) {
     page = await fresh({ theme });
     await go(page, '#/settings/reading');
@@ -1558,7 +1558,7 @@ async function readerCaptures(fresh, profile, dir) {
   // The same page with a theme chosen in Settings (dark mode step 5): Dark
   // on a light system, Light on a dark one, each of which must draw exactly
   // the other system's reader-page (chosenAgainstSystem).
-  // With none chosen, the default: light on either system.
+  // With none chosen, the default (DEFAULT_THEME; System today).
   for (const theme of ['dark', 'light', null]) {
     page = await open({ reader: true, theme });
     await page.getByTitle('Passages marked to read').waitFor();
@@ -2100,26 +2100,30 @@ const asLightTwin = (html) =>
 /**
  * A chosen theme draws what that theme's system draws: Dark chosen in a
  * light profile is byte for byte the dark profile's reader-page, and Light
- * chosen in a dark one the light profile's. No choice draws the default,
- * Light: the light profile's reader-page in both. A share takes the default
- * whatever is chosen (D6 as ruled for the first release): every share-error,
- * Dark chosen or System, is the light profile's. PNGs, since the .html is the
- * same in both themes by construction. Written for a Light default: when it
- * moves to System, the theme-default and share lines move with it.
+ * chosen in a dark one the light profile's. No choice draws DEFAULT_THEME,
+ * and so does a share whatever is chosen (D6): theme-default is the
+ * reader-page, and every share-error the share-error, of the profile whose
+ * theme the default resolves to there (its own under System, the light one
+ * under Light). PNGs, since the .html is the same in both themes by
+ * construction. A pair that would compare a file with itself is skipped.
  */
 function chosenAgainstSystem() {
   const problems = [];
   for (const dark of DARK_PROFILES) {
     const light = dark.twin;
-    for (const [chosen, system] of [
+    // The profile whose system theme a choice draws in profile `own`.
+    const drawnIn = (own, choice) => (choice === 'light' ? light : choice === 'dark' ? dark.name : own);
+    const pairs = [
       [`${light}/theme-dark-chosen.png`, `${dark.name}/reader-page.png`],
       [`${dark.name}/theme-light-chosen.png`, `${light}/reader-page.png`],
-      [`${light}/theme-default.png`, `${light}/reader-page.png`],
-      [`${dark.name}/theme-default.png`, `${light}/reader-page.png`],
-      [`${light}/share-error-dark-chosen.png`, `${light}/share-error.png`],
-      [`${dark.name}/share-error-dark-chosen.png`, `${light}/share-error.png`],
-      [`${dark.name}/share-error.png`, `${light}/share-error.png`],
-    ]) {
+    ];
+    for (const own of [light, dark.name]) {
+      const by = drawnIn(own, DEFAULT_THEME);
+      pairs.push([`${own}/theme-default.png`, `${by}/reader-page.png`]);
+      pairs.push([`${own}/share-error-dark-chosen.png`, `${by}/share-error.png`]);
+      if (by !== own) pairs.push([`${own}/share-error.png`, `${by}/share-error.png`]);
+    }
+    for (const [chosen, system] of pairs) {
       if (sha256(join(OUT, chosen)) !== sha256(join(OUT, system))) problems.push(`  ${chosen} is not ${system}`);
     }
   }
