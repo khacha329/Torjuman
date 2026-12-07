@@ -7909,6 +7909,8 @@ again. A row whose earlier attempt went by turath keeps `source: 'turath'`,
 `step`, `stepPage`, `totalPages` and `pagesDone`, so while the new preview
 and turath's HEAD run (and no contents are being read) the row reads
 "downloading from turath.io" or a stale "turath.io · reading N / M pages",
-with the old percentage on its bar, until the road is patched once the
-reads are done. From step 1b, older than the merge. A fix resets those
-fields with the others.
+with the old percentage on its bar. Choosing the road afterwards patches
+only `bookId` and `source`, so the old stage (on the turath road) or the
+old pages over turath's old total (on the crawl road) stay until the new
+import's first progress. From step 1b, older than the merge. A fix resets
+those fields with the others.
