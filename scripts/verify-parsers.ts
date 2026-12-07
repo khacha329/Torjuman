@@ -1427,7 +1427,7 @@ if (!dictBook) {
     if (!html) continue;
     const parent = fullToc.find((node) => node.key === branch.parentKey);
     if (!parent) continue;
-    const children = parseTocBranch(html, 12145, parent.key, parent.depth, branchOrder);
+    const children = parseTocBranch(html, 12145, parent.key, parent.depth, branchOrder).toc;
     branchOrder += children.length;
     fullToc.push(...children);
   }
@@ -3641,6 +3641,36 @@ console.log('\n=== Biographical names (Amendment 16) ===');
   check('a genuine name index builds', accepted.entries.length, MIN_PERSON_COUNT + 50);
   check('  and the structural heading is left out', accepted.refusedBecause, undefined);
 
+  // ---- a refusal is shown, not dropped (reference-works step 4) -----------
+  // The reason is recomputed from the contents for a work with no entries
+  // (a refusal is remembered by absence), and nothing is read for one with
+  // entries. FOUND_ISSUES 226.
+  {
+    const { biographyIndexStatus, lookupName } = await import('../src/biography/service');
+    const work = (id: string, title: string) =>
+      ({ id, title, role: 'reference', category: 'التراجم والطبقات', volumeStarts: [] }) as never;
+    const refusedStatus = biographyIndexStatus(work('t', 'تقريب'), 0, taqribShape as never);
+    check('a work with no entries whose contents are refused: its reason, in the builder\'s words',
+      [refusedStatus.entries, refusedStatus.refusedBecause], [0, refusedTaqrib.refusedBecause]);
+    expect('  the reason names the count ("Only n of m …")', Boolean(refusedStatus.refusedBecause?.startsWith(`Only ${refusedTaqrib.personCount} of 249`)), `(${refusedStatus.refusedBecause?.slice(0, 40)}…)`);
+    check('a work with entries: its count, no reason, its contents not needed', biographyIndexStatus(work('u', 'أسد'), 7713, [] as never), { bookId: 'u', title: 'أسد', entries: 7713 });
+    check('a work with no entries whose contents would build: not built yet, no reason', biographyIndexStatus(work('s', 'سير'), 0, names as never), { bookId: 's', title: 'سير', entries: 0 });
+    // Taqrīb has no name index by design and is read as narrator profiles:
+    // no refusal, no "another edition" advice, whatever its contents.
+    check('Taqrīb: read as profiles, no refusal, its contents not needed', biographyIndexStatus(work('q', 'تقريب التهذيب'), 0, [] as never), { bookId: 'q', title: 'تقريب التهذيب', entries: 0, readAsProfiles: true });
+
+    // The sheet's line: the imported biographical works the lookup could not
+    // search, from what lookupName reads already.
+    const indexedEntry = { id: 'u|bio|1', bookId: 'u', name: 'عمر بن الخطاب', nameNormalized: 'عمر بن الخطاب', aliases: [{ value: 'عمر بن الخطاب', kind: 'full' }], pageIndex: 1, endPageIndex: 1, entryNumber: '1', blockIds: [], volume: 1, printPage: 1 };
+    const fakeStorage = {
+      listBiographyEntries: async () => [indexedEntry],
+      listBooks: async () => [work('u', 'أسد'), work('s', 'سير'), work('q', 'تقريب التهذيب'), { id: 'r', title: 'رياض', role: 'reading', category: 'شروح الحديث' }],
+    };
+    const looked = await lookupName(fakeStorage as never, 'عمر بن الخطاب');
+    check('lookupName names the biographical works with no index, and only those (not Taqrīb, searched as profiles)', looked.unindexed, [{ bookId: 's', title: 'سير' }]);
+    check('  and still finds the name in the indexed one', looked.total, 1);
+  }
+
   // ---- ranking and ambiguity -------------------------------------------
   const entries = [
     { name: 'عمر بن الخطاب بن نفيل القرشي', page: 10 },
@@ -4258,6 +4288,35 @@ console.log('\n=== A ḥadīth finds its commentary by its own words (Amendment 
   // Too short to key on at all — distinct from "searched and not found".
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   check('a matn shorter than one shingle is refused', await findSharh(storage as any, work as any, 'قال'), null);
+
+  // Generic shingles (reference-works step 8, FOUND_ISSUES 227). 41 blocks
+  // early in the book carry the matn's first two shingles: each matches more
+  // than the limit of 40, so neither is evidence.
+  const shinglesOf = matnShingles(matn);
+  // Ids of their own: findSharh scores by block id, and a decoy sharing the
+  // real block's id would be counted as it.
+  const decoys = Array.from({ length: 41 }, (_, index) => ({
+    ...mk(index + 1, 'body', `${shinglesOf[0]} ثم ${shinglesOf[1]} في موضع ${index}`),
+    id: `sharh:d${index}`,
+  }));
+  const over = (list: typeof blocks) => ({
+    ...storage,
+    searchBlocksLoose: async (_bookId: string, query: string, limit: number) =>
+      list
+        .filter((block) => letterFold(block.normalized).includes(query))
+        .slice(0, limit)
+        .map((block) => ({ block, matchStart: 0, matchLength: query.length })),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const withGeneric = await findSharh(over([...decoys, ...blocks]) as any, work as any, matn);
+  check('two generic shingles are dropped: the passage is still found, on the rest, and they are not counted as tried', [
+    withGeneric?.matnBlock.id, withGeneric?.matnBlock.type, withGeneric?.shinglesTried, withGeneric?.shingleHits,
+  ], ['sharh:b10', 'hadith_matn', shinglesOf.length - 2, shinglesOf.length - 2]);
+  // Before: the first decoy met both generic runs and came back as the
+  // passage, two hits being the threshold.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onlyGeneric = await findSharh(over(decoys) as any, work as any, matn);
+  check('  a block reached only by generic shingles is not returned', onlyGeneric, null);
 }
 
 console.log("\n=== A ḥadīth's commentary range and its cost (Amendment 17 Part 6) ===");
@@ -10426,6 +10485,375 @@ console.log('\n=== Fast import from turath: refused for a book already here, fal
     const second = await crawler.start(BOOK);
     check('  Resume continues from turath — never a Shamela crawl of the gaps', [second, http.asked.filter((u) => u.includes('shamela.ws')).length, storage.pages.size, storage.books.get(BOOK)!.importStatus], ['complete', 0, 3, 'complete']);
   }
+}
+
+// ------------------------------------------- contents to any depth (step 2)
+
+// shamela.ws lists only the top of a large book's contents on its landing page;
+// each collapsed line is fetched from /ajax/titlechilds, and its own lines can be
+// collapsed in turn. The expander was `<a class="exp_bu">` and became
+// `<button class="exp_bu">` (FOUND_ISSUES 193), and the import opened one level
+// only (221). The fixtures are the two biographies' landing pages and two of
+// al-Iṣāba's branches as fetched on 2026-12-05; the expansion itself runs on
+// made-up markup against a fake server, so its order, retries, failures and
+// cancel are checked without a network.
+console.log('\n=== Contents to any depth ===');
+{
+  const { parseTocBranch } = await import('../src/shamela/parseBook');
+  const { expandContents } = await import('../src/ingest/expandContents');
+
+  const usd = parseBookPage(read('book-1110-2026-12.html'), 1110);
+  check('Usd al-Ghāba: the landing page\'s <button> expanders are read as collapsed branches', [usd?.collapsedBranches.length, usd?.collapsedBranches.slice(0, 4).map((b) => b.titleId)], [38, ['1', '20', '37', '415']]);
+  check('  each hangs under the contents line it sits on', usd?.collapsedBranches.every((b) => usd.toc.some((node) => node.key === b.parentKey)), true);
+  const isaba = parseBookPage(read('book-9767-2026-12.html'), 9767);
+  check('al-Iṣāba: 8 collapsed branches, first 1, 1816, 3563', [isaba?.collapsedBranches.length, isaba?.collapsedBranches.slice(0, 3).map((b) => b.titleId)], [8, ['1', '1816', '3563']]);
+
+  const branches: Record<string, string> = JSON.parse(read('toc-9767-branches-2026-12.json'));
+  const nested = parseTocBranch(branches['1'], 9767, 't0', 0, 500);
+  check('a branch\'s own collapsed lines are returned, not dropped (11, first 2, 17, 44)', [nested.collapsedBranches.length, nested.collapsedBranches.slice(0, 3).map((b) => b.titleId)], [11, ['2', '17', '44']]);
+  check('  its lines are one level down, numbered from startOrder, keyed under the parent', [nested.toc[0].depth, nested.toc[0].order, nested.toc[0].key, nested.toc[0].parentKey], [1, 500, 't0_b500', 't0']);
+  check('  a nested branch hangs under its own line', nested.collapsedBranches[0].parentKey, nested.toc[0].key);
+  const leaf = parseTocBranch(branches['2'], 9767, 't0_b500', 1, 600);
+  check('a branch of plain lines has none collapsed', [leaf.toc.length > 0, leaf.collapsedBranches.length, leaf.toc[0].depth], [true, 0, 2]);
+
+  // The older markup, an <a> expander, is still read: a page cached by the
+  // site's CDN, or a book not yet moved to the new template, may serve it.
+  const landing = (expander: (id: number) => string) =>
+    `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+    `<li>${expander(10)}<a href="https://shamela.ws/book/77/1">باب أ</a></li>` +
+    `<li>-<a href="https://shamela.ws/book/77/5">باب ب</a></li>` +
+    `<li>${expander(20)}<a href="https://shamela.ws/book/77/9">باب ج</a></li>` +
+    `</ul></div></body></html>`;
+  const oldForm = parseBookPage(landing((id) => `<a href="#" data-id="${id}" class="exp_bu">[+]</a>`), 77);
+  const newForm = parseBookPage(landing((id) => `<button type="button" data-id="${id}" class="exp_bu"></button>`), 77);
+  check('the old <a class="exp_bu"> and the new <button> read the same', [oldForm?.collapsedBranches, oldForm?.toc.map((n) => n.title)], [[{ titleId: '10', parentKey: 't0' }, { titleId: '20', parentKey: 't2' }], ['باب أ', 'باب ب', 'باب ج']]);
+  check('  the same as the <button> form', oldForm?.collapsedBranches, newForm?.collapsedBranches);
+  check('  and the expander is never taken for a title', newForm?.toc.map((n) => [n.title, n.pageIndex]), [['باب أ', 1], ['باب ب', 5], ['باب ج', 9]]);
+
+  // A made-up tree: 10 → (11 → (12), plain), 20 → (21). Each branch's markup
+  // lists its lines and the expanders of those that open further.
+  const branch = (lines: [string, number, number?][]) =>
+    `<ul>${lines.map(([title, page, id]) => `<li>${id ? `<button type="button" data-id="${id}" class="exp_bu"></button>` : '-'}<a href="https://shamela.ws/book/77/${page}">${title}</a></li>`).join('')}</ul>`;
+  const tree: Record<string, string> = {
+    '10': branch([['أ١', 2, 11], ['أ٢', 3]]),
+    '11': branch([['أ١أ', 2, 12]]),
+    '12': branch([['أ١أ١', 2]]),
+    '20': branch([['ج١', 10, 21]]),
+    '21': branch([['ج١أ', 11]]),
+  };
+  const fast = { maxInFlight: 3, maxPerSecond: 1000, minPerSecond: 1, recoverAfter: 50, recoverStep: 0.5, maxHoldMs: 1000 };
+  let now = 0;
+  const sleeps: number[] = [];
+  const clock = { now: () => now, sleep: async (ms: number) => { sleeps.push(ms); now += ms; } };
+  type Answer = { status: number; body?: string; headers?: Record<string, string> };
+  const serve = (override: (id: string, attempt: number) => Answer | null = () => null) => {
+    const asked: string[] = [];
+    const get = async (url: string) => {
+      const id = /\/ajax\/titlechilds\/77\/(\d+)$/.exec(url)?.[1] ?? '?';
+      asked.push(id);
+      const answer = override(id, asked.filter((x) => x === id).length) ?? (tree[id] ? { status: 200, body: tree[id] } : { status: 404, body: '' });
+      return { status: answer.status, ok: answer.status >= 200 && answer.status < 300, body: answer.body ?? '', headers: answer.headers };
+    };
+    return { get, asked };
+  };
+
+  {
+    const server = serve();
+    const progress: string[] = [];
+    const expanded = await expandContents(server.get, 77, newForm!, { pace: fast, clock, onProgress: ({ done, found }) => progress.push(`${done}/${found}`) });
+    check('every level opened: 3 landing lines and 6 under them', [expanded.toc.length, expanded.failed], [9, 0]);
+    check('  appended a level at a time: both first-level branches, then the second level, then the third', expanded.toc.slice(3).map((n) => [n.title, n.depth, n.order]),
+      [['أ١', 1, 3], ['أ٢', 1, 4], ['ج١', 1, 5], ['أ١أ', 2, 6], ['ج١أ', 2, 7], ['أ١أ١', 3, 8]]);
+    check('  each line under its own parent', expanded.toc.slice(3).map((n) => expanded.toc.find((p) => p.key === n.parentKey)?.title),
+      ['باب أ', 'باب أ', 'باب ج', 'أ١', 'ج١', 'أ١أ']);
+    // A level's branches are asked for together, so within a level they may
+    // answer in any order; the levels themselves never interleave.
+    check('  one request per branch, a level at a time', [server.asked.slice(0, 2).sort(), server.asked.slice(2, 4).sort(), server.asked.slice(4)], [['10', '20'], ['11', '21'], ['12']]);
+    check('  progress counts branches answered of those found so far', progress, ['0/2', '1/2', '2/2', '2/4', '3/4', '4/4', '4/5', '5/5']);
+  }
+
+  {
+    // A book whose contents open one level only is numbered exactly as the
+    // old one-level expansion numbered it, so its stored ids (bookId:toc<order>)
+    // stay the same on a re-read.
+    const flat: Record<string, string> = { '10': branch([['أ١', 2], ['أ٢', 3]]), '20': branch([['ج١', 10]]) };
+    const old = [...newForm!.toc];
+    let order = old.length;
+    for (const b of newForm!.collapsedBranches) {
+      const parent = old.find((node) => node.key === b.parentKey)!;
+      const children = parseTocBranch(flat[b.titleId], 77, parent.key, parent.depth, order).toc;
+      order += children.length;
+      old.push(...children);
+    }
+    const server = serve((id) => ({ status: 200, body: flat[id] }));
+    const expanded = await expandContents(server.get, 77, newForm!, { pace: fast, clock });
+    check('a one-level book: the same lines, keys and order as the one-level expansion', expanded.toc.map((n) => [n.key, n.order, n.title]), old.map((n) => [n.key, n.order, n.title]));
+  }
+
+  {
+    // A 429 is retried (after its Retry-After), a 503 too; a branch that is
+    // gone (404) is counted, not retried, and the rest of the contents is kept.
+    sleeps.length = 0;
+    const server = serve((id, attempt) =>
+      id === '20' && attempt === 1 ? { status: 429, headers: { 'retry-after': '30' } }
+      : id === '11' && attempt < 3 ? { status: 503 }
+      : id === '21' ? { status: 404 }
+      : null);
+    const patient = { ...fast, maxHoldMs: 300_000 };
+    const expanded = await expandContents(server.get, 77, newForm!, { pace: patient, clock });
+    check('a 429 and a 503 retried to an answer; a 404 counted as failed, once', [expanded.failed, expanded.toc.length, server.asked.filter((x) => x === '21').length, server.asked.filter((x) => x === '11').length], [1, 8, 1, 3]);
+    // The backoffs between tries add up to 4 s here; only the limiter holding
+    // for the 30 s Retry-After brings the waits past 30 s.
+    const waited = sleeps.reduce((total, ms) => total + ms, 0);
+    expect('  the 429\'s Retry-After (30 s) was waited out', waited >= 30_000, `(waited ${waited} ms)`);
+    const always = serve((id) => (id === '10' ? { status: 500 } : null));
+    const gaveUp = await expandContents(always.get, 77, newForm!, { pace: fast, clock });
+    check('a branch failing every try: three tries, counted, its lines missing', [always.asked.filter((x) => x === '10').length, gaveUp.failed, gaveUp.toc.some((n) => n.title === 'أ١')], [3, 1, false]);
+  }
+
+  {
+    // Cancel: the read stops and rejects with an AbortError, and asks nothing more.
+    const controller = new AbortController();
+    const server = serve();
+    const get = async (url: string) => {
+      const answer = await server.get(url);
+      controller.abort();
+      return answer;
+    };
+    let error: unknown = null;
+    try {
+      await expandContents(get, 77, newForm!, { pace: fast, clock, signal: controller.signal });
+    } catch (caught) {
+      error = caught;
+    }
+    check('cancel rejects with an AbortError and stops at the level it was on', [(error as Error | null)?.name, server.asked.length <= 2], ['AbortError', true]);
+  }
+
+  {
+    // No answer at all, once: a Wi-Fi blip. Retried like a timeout, as the
+    // crawler retries a page, and the read goes on.
+    const server = serve();
+    let blips = 0;
+    const get = async (url: string) => {
+      if (url.endsWith('/20') && blips++ === 0) throw new TypeError('Failed to fetch');
+      return server.get(url);
+    };
+    const expanded = await expandContents(get, 77, newForm!, { pace: fast, clock });
+    check('a network failure once: retried, every line read', [expanded.toc.length, expanded.failed, blips], [9, 0, 2]);
+  }
+
+  {
+    // Offline or refused: no answer on any try. The read fails with that
+    // error, and the rest of the level stops asking. A wide level, one
+    // request at a time; every other branch answers 503 twice, so its last
+    // try is still waiting for a slot when the failing branch gives up (the
+    // limiter serves waiters in order, so each retry queues behind them).
+    const wide = parseBookPage(
+      `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+        Array.from({ length: 12 }, (_, i) => `<li><button type="button" data-id="${30 + i}" class="exp_bu"></button><a href="https://shamela.ws/book/77/${i + 1}">باب ${i}</a></li>`).join('') +
+        `</ul></div></body></html>`,
+      77,
+    )!;
+    const asked: string[] = [];
+    const get = async (url: string) => {
+      const id = /(\d+)$/.exec(url)![1];
+      asked.push(id);
+      if (id === '31') throw new TypeError('Failed to fetch');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (asked.filter((x) => x === id).length < 3) return { status: 503, ok: false, body: '' };
+      return { status: 200, ok: true, body: branch([['س', 1]]) };
+    };
+    let error: unknown = null;
+    try {
+      await expandContents(get, 77, wide, { pace: { ...fast, maxInFlight: 1 }, clock });
+    } catch (caught) {
+      error = caught;
+    }
+    const askedAtFailure = asked.length;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    check('a network failure on every try rejects with its own error, after three tries', [(error as Error | null)?.message, asked.filter((x) => x === '31').length], ['Failed to fetch', 3]);
+    // Read to the end, the level would ask 11 × 3 + 3 = 36 times.
+    check('  and nothing more is asked after it: the rest of the level stopped', [asked.length, askedAtFailure < 36], [askedAtFailure, true]);
+  }
+}
+
+console.log('\n=== Re-read contents: ids mapped (reference-works step 3) ===');
+{
+  const { mapContents, isContentsRefusal } = await import('../src/ingest/contentsMapping');
+  const { rereadContents } = await import('../src/ingest/rereadContents');
+  type Toc = import('../src/types').TocNode;
+  type Parsed = import('../src/shamela/parseBook').ParsedTocNode;
+  const BOOK = 'shamela-77';
+  // Stored rows: id number, title, page, parent's id number, order, depth.
+  const stored = (n: number, title: string, page: number, parent: number | null, order: number, depth: number): Toc => ({
+    id: `${BOOK}:toc${n}`, bookId: BOOK, parentId: parent === null ? null : `${BOOK}:toc${parent}`, title, pageIndex: page, order, depth,
+  });
+  // Parsed lines as expandContents returns them: breadth-first order.
+  const parsed = (key: string, parentKey: string | null, title: string, page: number, order: number, depth: number): Parsed => ({
+    key, parentKey, title, pageIndex: page, order, depth,
+  });
+  const short = (id: string) => id.slice(BOOK.length + 1);
+  const shape = (nodes: Toc[]) => nodes.map((node) => [short(node.id), node.title, node.order, node.parentId && short(node.parentId), node.depth]);
+  const ok = (result: ReturnType<typeof mapContents>) => {
+    if (isContentsRefusal(result)) throw new Error(`refused: ${result.stranded.map((node) => node.id).join(', ')}`);
+    return result;
+  };
+
+  // A book stored by the one-level expansion (Siyar's export): the top level
+  // at orders 0–2, one branch's children from 3. Shamela now lists a deeper
+  // line under b1 and a branch under C.
+  const oneLevel = [
+    stored(0, 'أ', 1, null, 0, 0), stored(1, 'ب', 5, null, 1, 0), stored(2, 'ج', 9, null, 2, 0),
+    stored(3, 'ب١', 5, 1, 3, 1), stored(4, 'ب٢', 6, 1, 4, 1),
+  ];
+  const oneLevelNew = [
+    parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 5, 1, 0), parsed('t2', null, 'ج', 9, 2, 0),
+    parsed('t1_b3', 't1', 'ب١', 5, 3, 1), parsed('t1_b4', 't1', 'ب٢', 6, 4, 1),
+    parsed('t2_b5', 't2', 'ج١', 10, 5, 1), parsed('t1_b3_b6', 't1_b3', 'ب١أ', 5, 6, 2),
+  ];
+  const one = ok(mapContents(BOOK, oneLevel, oneLevelNew, [`${BOOK}:toc0`, `${BOOK}:toc1`, `${BOOK}:toc3`]));
+  check('one-level book: every old entry keeps its id; new ones numbered above, in reading order; order is reading order', shape(one.nodes), [
+    ['toc0', 'أ', 0, null, 0], ['toc1', 'ب', 1, null, 0], ['toc3', 'ب١', 2, 'toc1', 1], ['toc5', 'ب١أ', 3, 'toc3', 2],
+    ['toc4', 'ب٢', 4, 'toc1', 1], ['toc2', 'ج', 5, null, 0], ['toc6', 'ج١', 6, 'toc2', 1],
+  ]);
+  check('  counted: 5 kept, 2 new, none dropped', [one.kept, one.added, one.dropped], [5, 2, 0]);
+
+  // A book crawled while Shamela listed the whole tree inline (Usd's
+  // export): numbered depth-first. A breadth-first re-read lists B second;
+  // carried over by order it would take a1's id.
+  const depthFirst = [
+    stored(0, 'أ', 1, null, 0, 0), stored(1, 'أ١', 2, 0, 1, 1), stored(2, 'أ٢', 3, 0, 2, 1),
+    stored(3, 'ب', 4, null, 3, 0), stored(4, 'ب١', 5, 3, 4, 1),
+  ];
+  const depthFirstNew = [
+    parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 4, 1, 0),
+    parsed('t0_b2', 't0', 'أ١', 2, 2, 1), parsed('t0_b3', 't0', 'أ٢', 3, 3, 1), parsed('t1_b4', 't1', 'ب١', 5, 4, 1),
+  ];
+  const deep = ok(mapContents(BOOK, depthFirst, depthFirstNew, depthFirst.map((node) => node.id)));
+  check('depth-first-numbered book: ids follow title path and page, not the new order', shape(deep.nodes), [
+    ['toc0', 'أ', 0, null, 0], ['toc1', 'أ١', 1, 'toc0', 1], ['toc2', 'أ٢', 2, 'toc0', 1], ['toc3', 'ب', 3, null, 0], ['toc4', 'ب١', 4, 'toc3', 1],
+  ]);
+  check('  nothing new, nothing dropped', [deep.kept, deep.added, deep.dropped], [5, 0, 0]);
+
+  // A section some block points to is gone from the new contents: refused.
+  const gone = mapContents(BOOK, depthFirst, depthFirstNew.filter((node) => node.title !== 'أ٢'), [`${BOOK}:toc2`]);
+  check('a referenced entry with no match refuses, naming it', isContentsRefusal(gone) ? gone.stranded.map((node) => short(node.id)) : 'written', ['toc2']);
+  const goneUnreferenced = ok(mapContents(BOOK, depthFirst, depthFirstNew.filter((node) => node.title !== 'أ٢'), [`${BOOK}:toc0`]));
+  check('  the same entry with no block on it is dropped', [goneUnreferenced.dropped, goneUnreferenced.nodes.some((node) => node.title === 'أ٢')], [1, false]);
+  const moved = mapContents(BOOK, depthFirst, depthFirstNew.map((node) => (node.title === 'أ٢' ? { ...node, pageIndex: 7 } : node)), [`${BOOK}:toc2`]);
+  check('  an entry now on another page is not the same entry', isContentsRefusal(moved) ? moved.stranded.map((node) => short(node.id)) : 'written', ['toc2']);
+
+  // Siblings with one title on one page: matched by position only when both
+  // sides have as many.
+  const twins = [stored(0, 'أ', 1, null, 0, 0), stored(1, 'فصل', 3, 0, 1, 1), stored(2, 'فصل', 3, 0, 2, 1)];
+  const twinsNew = (count: number) => [
+    parsed('t0', null, 'أ', 1, 0, 0),
+    ...Array.from({ length: count }, (_, index) => parsed(`t0_b${index + 1}`, 't0', 'فصل', 3, index + 1, 1)),
+  ];
+  const same = ok(mapContents(BOOK, twins, twinsNew(2), [`${BOOK}:toc2`]));
+  check('two old and two new same-title siblings on one page: matched in position', shape(same.nodes).map((row) => row[0]), ['toc0', 'toc1', 'toc2']);
+  const unequal = mapContents(BOOK, twins, twinsNew(3), [`${BOOK}:toc2`]);
+  check('  two old and three new: none matched, so a block on one refuses', isContentsRefusal(unequal) ? unequal.stranded.map((node) => short(node.id)) : 'written', ['toc2']);
+  const unequalFree = ok(mapContents(BOOK, twins, twinsNew(3), [`${BOOK}:toc0`]));
+  check('  with no block on them: both dropped, three new ids', [shape(unequalFree.nodes).map((row) => row[0]), unequalFree.dropped], [['toc0', 'toc3', 'toc4', 'toc5'], 2]);
+
+  // A title matched as search folds it: vowels, and an honorific sign
+  // against the words turath writes out.
+  const folded = ok(mapContents(BOOK, [stored(0, 'ذكر النبي ﷺ', 2, null, 0, 0)], [parsed('t0', null, 'ذِكْرُ النَّبِيِّ صلى الله عليه وسلم', 2, 0, 0)], [`${BOOK}:toc0`]));
+  check('a title matches with its vowels and honorific sign folded', short(folded.nodes[0].id), 'toc0');
+  // Shamela and turath punctuate one heading differently (Siyar's, measured
+  // on the owner's export against turath's file): punctuation is not compared.
+  const punctuated = ok(mapContents(BOOK, [stored(0, 'من مولده -صلى الله عليه وسلم- إلى هجرته الشريفة:', 167, null, 0, 0)], [parsed('t0', null, 'من مولده صلى الله عليه وسلم إلى هجرته الشريفة', 167, 0, 0)], [`${BOOK}:toc0`]));
+  check('  and with its dashes and colon left out', short(punctuated.nodes[0].id), 'toc0');
+  // Digits are compared, in either script: numbered entries with one name on one page stay apart.
+  const numbered = ok(mapContents(BOOK, [stored(0, '٥ - أحمد', 4, null, 0, 0), stored(1, '٦ - أحمد', 4, null, 1, 0)], [parsed('t0', null, '6 - أحمد', 4, 0, 0)], [`${BOOK}:toc1`]));
+  check('  a number is part of the title, whichever digits write it', [shape(numbered.nodes).map((row) => row[0]), numbered.dropped], [['toc1'], 1]);
+
+  // New ids start above every id the book has used, a block's dangling one included.
+  const above = ok(mapContents(BOOK, [stored(0, 'أ', 1, null, 0, 0)], [parsed('t0', null, 'أ', 1, 0, 0), parsed('t1', null, 'ب', 2, 1, 0)], [`${BOOK}:toc0`, `${BOOK}:toc40`]));
+  check('a new id is above an id only a block still names', shape(above.nodes).map((row) => row[0]), ['toc0', 'toc41']);
+  const empty = ok(mapContents(BOOK, [], oneLevelNew, []));
+  check('a book with no contents (a turath import whose headings were lost): numbered from 0 in reading order', shape(empty.nodes).map((row) => row[0]), ['toc0', 'toc1', 'toc2', 'toc3', 'toc4', 'toc5', 'toc6']);
+
+  // The re-read itself, against a fake Shamela and a fake store: what it
+  // asks, and whether it writes.
+  const landingPage = (lines: [string, number][], branch = false) =>
+    `<html><body><section class="page-header"><h1><a href="#">كتاب تجريبي</a></h1></section><div class="betaka-index"><ul>` +
+    lines.map(([title, page], index) => `<li>${branch && index === 0 ? '<button type="button" data-id="10" class="exp_bu"></button>' : '-'}<a href="https://shamela.ws/book/77/${page}">${title}</a></li>`).join('') +
+    `</ul></div></body></html>`;
+  // A turath file for book 77 in the rebuilt key layout (as the turath
+  // section above builds one): headings, or none, and n pages.
+  const turathFile = (headings: [string, number][] | null, pages: number) => JSON.stringify({
+    'ً': { 'ٌ': 77, 'ٍ': 'كتاب', 'ّ': 'الكتاب: كتاب' },
+    'ٙ': headings ? { 'ٚ': ['x'], 'ٛ': headings.map(([title, page]) => ({ title, level: 1, page })), '٠': [] } : { '٠': [] },
+    pages: Array.from({ length: pages }, (_, index) => ({ text: 'نص', vol: '1', page: index + 1 })),
+  });
+  const run = async (options: {
+    lines: [string, number][]; stored: Toc[]; referenced: string[]; crawling?: boolean;
+    source?: 'shamela' | 'turath'; turath?: string; bookSource?: 'shamela' | 'turath';
+    branchGone?: boolean; removed?: boolean; abortAfterFetch?: boolean;
+  }) => {
+    const asked: string[] = [];
+    const written: Toc[][] = [];
+    const abort = new AbortController();
+    const http = {
+      get: async (url: string) => {
+        asked.push(url);
+        if (options.abortAfterFetch) abort.abort();
+        if (url.includes('files.turath.io')) return { status: 200, ok: true, body: options.turath ?? '' };
+        if (url.includes('titlechilds')) return { status: 404, ok: false, body: '' };
+        return { status: 200, ok: true, body: landingPage(options.lines, options.branchGone) };
+      },
+    } as unknown as import('../src/platform/http/HttpClient').HttpClient;
+    const book = { id: BOOK, shamelaId: 77, totalPages: 20, source: options.bookSource ?? 'shamela' } as import('../src/types').Book;
+    const storage = {
+      getBook: async () => (options.removed ? undefined : book),
+      listTocNodes: async () => options.stored,
+      listBlockTocNodeIds: async () => options.referenced,
+      replaceTocNodes: async (_bookId: string, nodes: Toc[]) => {
+        written.push(nodes);
+      },
+    } as unknown as import('../src/platform/storage/StorageAdapter').StorageAdapter;
+    let outcome: Awaited<ReturnType<typeof rereadContents>> | { threw: string };
+    try {
+      outcome = await rereadContents(http, storage, book, options.source ?? 'shamela', {
+        isCrawling: () => options.crawling ?? false, signal: abort.signal,
+      });
+    } catch (error) {
+      outcome = { threw: (error as Error).name };
+    }
+    return { outcome, asked: asked.length, written };
+  };
+  const refusedWith = (result: Awaited<ReturnType<typeof run>>, start: string) =>
+    'kind' in result.outcome && result.outcome.kind === 'refused' && result.outcome.reason.startsWith(start);
+  const twoLines = [stored(0, 'باب أ', 1, null, 0, 0), stored(1, 'باب ب', 5, null, 1, 0)];
+  const added = await run({ lines: [['باب أ', 1], ['باب ب', 5], ['باب ج', 9]], stored: twoLines, referenced: [`${BOOK}:toc1`] });
+  check('re-read from Shamela: written once, ids kept, the new line numbered above', [added.outcome, added.written.length, added.written[0]?.map((node) => short(node.id))], [
+    { kind: 'replaced', source: 'shamela', before: 2, after: 3, kept: 2, added: 1, dropped: 0 }, 1, ['toc0', 'toc1', 'toc2'],
+  ]);
+  const lost = await run({ lines: [['باب أ', 1]], stored: twoLines, referenced: [`${BOOK}:toc1`] });
+  check('  a section a paragraph points to is missing: refused, nothing written', [lost.written.length, refusedWith(lost, '1 section your paragraphs point to is not in the new contents («باب ب»)')], [0, true]);
+  const none = await run({ lines: [], stored: twoLines, referenced: [] });
+  // parseBookPage takes a page with no contents list for one it cannot read.
+  check('  a Shamela page that lists no contents: refused as unreadable, nothing written', [none.written.length, refusedWith(none, 'Shamela’s page for this book could not be read')], [0, true]);
+  const busy = await run({ lines: [['باب أ', 1]], stored: twoLines, referenced: [], crawling: true });
+  check('  while the book is being crawled: refused before asking anything', [busy.asked, busy.written.length, refusedWith(busy, 'This book is being imported now')], [0, 0, true]);
+  const unread = await run({ lines: [['باب أ', 1], ['باب ب', 5]], stored: twoLines, referenced: [], branchGone: true });
+  check('  a branch that could not be read: refused, nothing written', [unread.written.length, refusedWith(unread, '1 branch of the contents could not be read')], [0, true]);
+  const removed = await run({ lines: [['باب أ', 1], ['باب ب', 5]], stored: twoLines, referenced: [], removed: true });
+  check('  the book removed while its contents were read: refused, nothing written', [removed.written.length, refusedWith(removed, 'This book was removed')], [0, true]);
+  const cancelled = await run({ lines: [['باب أ', 1], ['باب ب', 5]], stored: twoLines, referenced: [], abortAfterFetch: true });
+  check('  Cancel: an AbortError, nothing written', [cancelled.outcome, cancelled.written.length], [{ threw: 'AbortError' }, 0]);
+  const fromTurath = await run({ lines: [], stored: twoLines, referenced: [`${BOOK}:toc1`], source: 'turath', turath: turathFile([['باب أ', 1], ['باب ب', 5], ['باب د', 12]], 20) });
+  check('re-read from turath for a Shamela book of as many pages: written, ids kept', [fromTurath.outcome, fromTurath.written[0]?.map((node) => short(node.id))], [
+    { kind: 'replaced', source: 'turath', before: 2, after: 3, kept: 2, added: 1, dropped: 0 }, ['toc0', 'toc1', 'toc2'],
+  ]);
+  const otherPages = await run({ lines: [], stored: twoLines, referenced: [], source: 'turath', turath: turathFile([['باب أ', 1]], 19) });
+  check('  turath’s copy with another page count: refused, nothing written', [otherPages.written.length, refusedWith(otherPages, 'turath.io’s copy has 19 pages and this book 20')], [0, true]);
+  const ownTurath = await run({ lines: [], stored: twoLines, referenced: [], source: 'turath', bookSource: 'turath', turath: turathFile([['باب أ', 1], ['باب ب', 5]], 19) });
+  check('  a turath book is its own source: the page count is not compared', [ownTurath.written.length, 'kind' in ownTurath.outcome && ownTurath.outcome.kind], [1, 'replaced']);
+  const noHeadings = await run({ lines: [], stored: twoLines, referenced: [], source: 'turath', turath: turathFile(null, 20) });
+  check('  turath’s file with no headings: refused, nothing written', [noHeadings.written.length, refusedWith(noHeadings, 'turath.io’s file for this book has no list of headings')], [0, true]);
 }
 
 // ------------------------------------------------------------------ done

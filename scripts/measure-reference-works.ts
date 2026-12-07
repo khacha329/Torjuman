@@ -613,23 +613,10 @@ async function sharh() {
         t.shingles++;
         if (storage.countLoose(book.book.id, shingle) > 40) t.generic++;
       }
-      // Variant (SHARH_DROP_GENERIC=1): a shingle matching more than 40 blocks is
-      // not evidence and is left out, instead of keeping its first 40 in book
-      // order; the rest score as findSharh scores them.
-      let found = await findSharh(storage as never, book.book, matn);
-      if (process.env.SHARH_DROP_GENERIC) {
-        const score = new Map<string, { block: Block; hits: number }>();
-        for (const shingle of shingles) {
-          if (base.countLoose(book.book.id, shingle) > 40) continue;
-          for (const hit of await storage.searchBlocksLoose(book.book.id, shingle, 40)) {
-            const e = score.get(hit.block.id);
-            if (e) e.hits++;
-            else score.set(hit.block.id, { block: hit.block, hits: 1 });
-          }
-        }
-        const top = [...score.values()].sort((a, b) => b.hits - a.hits || a.block.order - b.block.order)[0];
-        found = top && top.hits >= 2 && found ? { ...found, matnBlock: top.block, shingleHits: top.hits } : top && top.hits >= 2 ? { book: book.book, matnBlock: top.block, commentary: [], shingleHits: top.hits, shinglesTried: shingles.length, truncated: false } : null;
-      }
+      // Generic shingles (over 40 blocks) are dropped by findSharh itself
+      // since reference-works step 8; the SHARH_DROP_GENERIC prototype that
+      // measured it here before is gone.
+      const found = await findSharh(storage as never, book.book, matn);
       let cell = `${present ? 'in' : 'absent'}(${Math.round(best.cov * 100)}%)`;
       if (found) {
         t.returned++;
@@ -734,5 +721,5 @@ if (mode === 'glyphs' || mode === 'all') await glyphs();
 if (mode === 'sharh' || mode === 'all') await sharh();
 
 // A variant run gets its own file, so it does not overwrite the plain one.
-const variant = (process.env.SHARH_DROP_GENERIC ? '-drop-generic' : '') + (process.env.SHARH_BODY_ONLY ? '-body-only' : '');
+const variant = process.env.SHARH_BODY_ONLY ? '-body-only' : '';
 writeFileSync(join(outDir, `${mode}${mode === 'sharh' ? variant : ''}.md`), out.join('\n'));

@@ -572,7 +572,10 @@ export function tidyWhitespace(input: string): string {
  * file-books-v3-9260.json): these are every honorific ligature its 3,784
  * pages use, eighteen of them, by Unicode name. Expanded, its pages match the
  * import of the same book from shamela.ws, which writes the words (check V,
- * "turath"). Shamela's own text has none; turath's has them on most pages.
+ * "turath"). Shamela's own text writes most honorifics out, but not all:
+ * the crawled Usd al-Ghāba (1110) and Fatḥ al-Bārī (1673) carry ﷿ 493 and
+ * 488 times and ﷾ 9 and 206 times (FOUND_ISSUES 224); turath's has the
+ * ligatures on most pages.
  * The ornate parentheses ﴾﴿ it puts round Qurʾān are not here: they are
  * brackets, and the letter folds drop them like any other.
  *
@@ -607,8 +610,9 @@ const HONORIFIC_CHARS = new RegExp(`[${HONORIFIC_LIGATURES.map(([ligature]) => l
 /**
  * A block's search index (Block.normalized): `normalize` over the text with
  * its honorific ligatures written out, so «رضي الله عنه» typed into search
- * finds a book imported from turath.io, which writes ﵁. Shamela's text has
- * no ligatures, so for a crawled book this is `normalize` exactly.
+ * finds a book imported from turath.io, which writes ﵁. Shamela's text writes
+ * most of them out, so for most crawled blocks this is `normalize` exactly;
+ * one holding ﷿ or ﷾ is expanded too (FOUND_ISSUES 224).
  */
 export function blockSearchText(text: string): string {
   return normalize(expandHonorifics(text));

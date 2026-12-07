@@ -2,8 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { navigate } from '../../app/router';
 import { buildRootIndex, MISBAH_SHAMELA_ID } from '../../dictionary/dictionaryService';
+import { listBiographyIndexStatuses, type BiographyIndexStatus } from '../../biography/service';
+import { ownSource } from '../../ingest/rereadContents';
 import type { Book } from '../../types';
 import { Button, Spinner, SettingsSection } from '../kit';
+import { RereadContentsStatus } from '../RereadContentsStatus';
+import { useRereadContents } from '../useRereadContents';
 
 // Consulted works live here rather than in the reading library. Two kinds, and
 // the difference matters at lookup time: a dictionary is keyed by root and
@@ -14,6 +18,9 @@ export function ReferenceWorks() {
   const { storage } = useApp();
   const [books, setBooks] = useState<Book[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  // A biographical work's name index: its count, or why it was refused
+  // (FOUND_ISSUES 226). Keyed by book id; only biographical works have one.
+  const [nameIndexes, setNameIndexes] = useState<Record<string, BiographyIndexStatus>>({});
   // Which row is working and what it is doing. Removing Fatḥ al-Bārī clears ten
   // stores and can take a few seconds even now that it batches — without a
   // label the button just sits there and the work reads as a dead press.
@@ -33,11 +40,24 @@ export function ReferenceWorks() {
       next[book.id] = (await storage.listDictionaryEntries(book.id)).length;
     }
     setCounts(next);
+
+    const statuses = await listBiographyIndexStatuses(storage);
+    setNameIndexes(Object.fromEntries(statuses.map((status) => [status.bookId, status])));
   }, [storage]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Re-read contents (reference-works plan, step 3): for a biography stored
+  // with too few contents lines, which is why its name index is refused or
+  // short; the counts and the name index line are read again once it writes.
+  const reread = useRereadContents(refresh);
+  // While contents are being re-read nothing else on the list runs: a book
+  // removed mid-read would have its new contents written after it (the
+  // re-read checks for that too), and an index rebuilt then would be built
+  // from the old contents.
+  const locked = busy !== null || reread.running !== null;
 
   const rebuild = async (book: Book) => {
     setBusy({ id: book.id, label: 'Indexing…' });
@@ -121,7 +141,7 @@ export function ReferenceWorks() {
                 (busy?.id === book.id && busy.label === 'Indexing…' ? (
                   <Spinner label="Indexing…" />
                 ) : (
-                  <Button disabled={busy !== null} onClick={() => void rebuild(book)}>
+                  <Button disabled={locked} onClick={() => void rebuild(book)}>
                     Rebuild index
                   </Button>
                 ))}
@@ -130,16 +150,102 @@ export function ReferenceWorks() {
               ) : (
                 <Button
                   variant="danger"
-                  disabled={busy !== null}
+                  disabled={locked}
                   onClick={() => void remove(book)}
                 >
                   Remove
                 </Button>
               )}
+              {nameIndexes[book.id] && <NameIndexLine status={nameIndexes[book.id]} />}
+              <ContentsLine
+                book={book}
+                reread={reread}
+                disabled={busy !== null}
+              />
             </div>
           ))}
         </div>
       )}
     </SettingsSection>
+  );
+}
+
+/**
+ * A biographical work's name index, under its row: the entry count, or that
+ * there is none and why, in the words the index builder refused it with. A
+ * refused work used to look exactly like one that simply had nobody by that
+ * name (FOUND_ISSUES 226).
+ */
+function NameIndexLine({ status }: { status: BiographyIndexStatus }) {
+  if (status.entries > 0) {
+    return (
+      <p className="w-full text-[11px] text-muted">
+        Name index: {status.entries.toLocaleString()} entries
+      </p>
+    );
+  }
+  if (status.readAsProfiles) {
+    return (
+      <p className="w-full text-[11px] text-muted">
+        No name index, by design: its contents are letter headings, so the Biography lookup
+        reads it from its text as narrator profiles instead.
+      </p>
+    );
+  }
+  if (status.refusedBecause) {
+    return (
+      // A notice, not an error: the work is still readable and searchable as
+      // an ordinary book; only the name lookup cannot use it.
+      <p className="w-full rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
+        No name index: {status.refusedBecause}
+      </p>
+    );
+  }
+  return (
+    <p className="w-full text-[11px] text-muted">
+      Name index: not built yet. It is built the next time a book is opened in the reader.
+    </p>
+  );
+}
+
+/**
+ * "Re-read contents" for one row: from the book's own source, and for a
+ * book crawled from Shamela a second button that takes turath.io's file
+ * instead — one download rather than a request for every collapsed branch
+ * (al-Iṣāba's ≈1,376), but the other source's headings (the owner's Q4).
+ * Only one runs at a time; the others are disabled meanwhile.
+ */
+function ContentsLine({
+  book,
+  reread,
+  disabled,
+}: {
+  book: Book;
+  reread: ReturnType<typeof useRereadContents>;
+  disabled: boolean;
+}) {
+  const own = ownSource(book);
+  const mine = reread.running?.bookId === book.id;
+  const blocked = disabled || reread.running !== null;
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2">
+      {!mine && (
+        <>
+          <Button disabled={blocked} onClick={() => void reread.start(book, own)}>
+            Re-read contents from {own === 'turath' ? 'turath.io' : 'Shamela'}
+          </Button>
+          {own === 'shamela' && (
+            <Button variant="ghost" disabled={blocked} onClick={() => void reread.start(book, 'turath')}>
+              From turath.io instead (faster)
+            </Button>
+          )}
+        </>
+      )}
+      <RereadContentsStatus
+        running={mine ? reread.running : null}
+        result={reread.result?.bookId === book.id ? reread.result : null}
+        onCancel={reread.cancel}
+      />
+    </div>
   );
 }

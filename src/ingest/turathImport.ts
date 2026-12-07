@@ -55,6 +55,8 @@ export async function downloadTurathBook(
   shamelaId: number,
   /** A pause: the download is given up at once rather than waited out. */
   pause?: AbortSignal,
+  /** What the file is for, so the log line below says what happened: an import goes on with no contents, a contents re-read writes nothing. */
+  purpose: 'import' | 'reread' = 'import',
 ): Promise<TurathDownload | { paused: true }> {
   let response;
   try {
@@ -88,9 +90,10 @@ export async function downloadTurathBook(
       outcome: 'lookup-failed',
       query: `turath.io book ${shamelaId}`,
       summary:
+        (purpose === 'reread' ? 'Contents not re-read: ' : 'Imported with no contents: ') +
         (file.headingsProblem === 'none'
-          ? 'Imported with no contents: turath.io’s file has its pages but no list of headings.'
-          : 'Imported with no contents: turath.io’s file has more than one list shaped like headings, and none was guessed.') +
+          ? 'turath.io’s file has its pages but no list of headings.'
+          : 'turath.io’s file has more than one list shaped like headings, and none was guessed.') +
         ' If the book has a contents list on shamela.ws, turath’s file layout has changed again.',
       detail: [
         ['pages', String(file.pages.length)],

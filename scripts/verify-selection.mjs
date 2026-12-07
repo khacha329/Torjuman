@@ -34,6 +34,10 @@
 // "Copy selection report" copies the anchor the action resolved, as its
 // length and two ends, with no key and never the whole selection.
 //
+// Then, in the second book again, the honorifics outside the blocks: the
+// biography sheet's header and a seeded sharḥ card draw a sign as its words,
+// in the reader's font (reference-works step 5).
+//
 // Runs every case on a desktop profile and on touch-tablet profiles in
 // landscape and portrait (hasTouch + isMobile).
 // Against a running build:  VERIFY_URL=http://localhost:4173/ node scripts/verify-selection.mjs
@@ -737,6 +741,95 @@ async function selectionReport(page, base, touch) {
 }
 
 /**
+ * Honorifics outside the blocks (docs/plans/reference-works.md, step 5;
+ * FOUND_ISSUES 223): the biography sheet and the sharḥ card draw a sign as
+ * its words, through the same renderer as the blocks (HonorificText.tsx), and
+ * in the reader's font. Before step 5 both printed the sign raw in the
+ * body's system font, whose drawing of these signs is not known (Amiri lacks
+ * most of them; the tablet's fonts are for check M). A name
+ * entity whose printed form carries ﵁ opens the sheet (no biographical work
+ * is imported, so the sheet shows the name it was asked for), and a sharḥ
+ * card is seeded on paragraph 5 with ﵁, ﷺ and ﵀ in its matn and passages.
+ * Synthetic text, from no book. What the tablet's own fonts draw is not
+ * seen here (check M).
+ */
+async function sheetHonorifics(page, base, touch) {
+  console.log('  -- honorifics in the biography sheet and the sharḥ card --');
+  const name = `أَنَسًا${RADI}`;
+  const matnText = `قال أبو هريرة${RADI}: سمعت النبي ${SALLA} يقول قولا للتحقق.`;
+  const passages = ['شرح تجريبي للتحقق من العرض، وليس من كتاب حقيقي.', `وذكر مالكا${RAHIMA} في المجلس.`];
+  await putRows(page, {
+    entities: [{
+      id: 'r-signed-name', bookId: RENDERED_BOOK, startBlockId: renderedId(7), startOffset: at(7, name),
+      endBlockId: renderedId(7), endOffset: after(7, name), type: 'person', reference: 'انسا', label: name,
+      matchQuality: 'exact', detectedAt: 1,
+    }],
+    sharhCards: [{
+      id: 'r-sharh', bookId: RENDERED_BOOK, kind: 'sharh', startBlockId: renderedId(5), startOffset: 0,
+      endBlockId: renderedId(5), endOffset: RENDERED_TEXTS[5].length, createdAt: 1, collapsed: false,
+      sourceBookId: 'shamela-636363', sourceBookTitle: 'شرح تجريبي', matnText, passages,
+      shingleHits: 2, shinglesTried: 3, truncated: false,
+    }],
+  });
+  await page.goto(`${base}#/read/${encodeURIComponent(RENDERED_BOOK)}`);
+  await page.reload();
+  const entity = page.locator(`[data-block-id="${renderedId(7)}"] [data-entity-id="r-signed-name"]`);
+  await entity.waitFor();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+
+  /** What a surface draws: its signs, their words, its text, and whether its font is the blocks'. */
+  const drawn = (root, selector) => root.evaluate((element, { selector, block }) => {
+    const target = selector ? element.querySelector(selector) : element;
+    const blockFont = getComputedStyle(document.querySelector(`[data-block-id="${block}"]`)).fontFamily;
+    return target && {
+      signs: Array.from(target.querySelectorAll('.honorific'), (honorific) => honorific.textContent),
+      words: Array.from(target.querySelectorAll('.honorific'), (honorific) => honorific.getAttribute('data-words')?.trim()),
+      text: target.textContent,
+      readerFont: getComputedStyle(target).fontFamily === blockFont,
+    };
+  }, { selector, block: renderedId(7) });
+
+  // ---- the sharḥ card --------------------------------------------------------
+  // In portrait the cards are a sheet, closed until its handle is tapped.
+  const handle = page.getByRole('button', { name: /^▲ Cards/ });
+  if (await handle.count()) await (touch ? handle.tap() : handle.click());
+  const card = page.locator('article', { hasText: 'Nothing on this card is translated' });
+  await card.waitFor({ timeout: 5000 });
+  check(
+    'step 5: the sharḥ card draws ﵁ and ﷺ in its matn as words, in the reader\'s font, its text still the matn',
+    await drawn(card, 'p[lang="ar"]'),
+    { signs: [RADI, SALLA], words: ['رضي الله عنه', 'صلى الله عليه وسلم'], text: matnText, readerFont: true },
+  );
+  check(
+    '  and ﵀ in its passages',
+    await drawn(card, 'div[lang="ar"]'),
+    { signs: [RAHIMA], words: ['رحمه الله'], text: passages.join(''), readerFont: true },
+  );
+  const hide = page.getByRole('button', { name: /Hide cards/ });
+  if (await hide.count()) await (touch ? hide.tap() : hide.click());
+
+  // ---- the biography sheet ---------------------------------------------------
+  await entity.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(300);
+  await (touch ? entity.tap() : entity.click());
+  const sheet = page.locator('[role="dialog"]', { hasText: 'Biography' });
+  await sheet.waitFor({ timeout: 5000 });
+  check(
+    '  the biography sheet\'s header draws the name\'s ﵁ as words, in the reader\'s font',
+    await drawn(sheet, 'span[lang="ar"]'),
+    { signs: [RADI], words: ['رضي الله عنه'], text: name, readerFont: true },
+  );
+  check(
+    '  and so does its "No entry for …" line, which repeats the name',
+    await drawn(sheet, 'p span[lang="ar"]'),
+    { signs: [RADI], words: ['رضي الله عنه'], text: name, readerFont: true },
+  );
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+}
+
+/**
  * P4c's tap rule (docs/plans/selection.md): a tap is decided by its gesture
  * from pointerdown, not by the selection when its click arrives. With text
  * selected, a tap on a marked entity only clears the selection; a press held
@@ -957,6 +1050,7 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   await tapRule(page, contextOptions.hasTouch === true);
   await renderedText(page, base, contextOptions.hasTouch === true);
   await selectionReport(page, base, contextOptions.hasTouch === true);
+  await sheetHonorifics(page, base, contextOptions.hasTouch === true);
 
   await context.close();
 }

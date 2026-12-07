@@ -257,6 +257,8 @@ wants a `--color-shadow` token anyway.)
 **Changed at merge (2026-12-04, the owner):** the default is Light for the
 first release, and it is not stored: `theme` is optional and unset until a
 choice is made, drawn as `DEFAULT_THEME`. See "At merge" under step 7.
+**Since 2026-12-07** the default is System: see "The default to System
+(2026-12-07)".
 
 - `types/settings.ts`: `export type ThemeChoice = 'system' | 'light' |
   'dark'` and `theme: ThemeChoice` in `AppSettings`, with a doc comment;
@@ -334,7 +336,8 @@ to the work backup, and Settings would need its own subscribe store. Q5.
 **Changed at merge (2026-12-04, the owner):** for the first release a share
 takes the default, Light, like a device with no choice; it follows the
 visitor's system again when the default moves to System. See "At merge"
-under step 7.
+under step 7. **Since 2026-12-07** it does again: the default is System
+("The default to System (2026-12-07)").
 
 `resolveTheme` ignores the choice when the route is `share` — in the
 pre-paint script (hash test) and in `ThemeSync` (`useRoute()`). The mirror is
@@ -859,12 +862,16 @@ listed; C's `ALLOWED` row removed and its FOUND_ISSUES entry closed.
 4. Cards, Sources, Explain, a verse sheet, a ḥadīth sheet, the rail, a
    popover, Settings.
 5. In daylight, the same pages in light: unchanged from today.
-6. A shared link with Dark chosen: light (the default, at merge).
+6. A shared link with Dark chosen: light (the default, at merge). Since
+   2026-12-07: it follows the device, light or dark.
 7. In DuckDuckGo with its own theme set the other way from Android: which
    does System follow? (R4.)
 8. With no theme chosen (a fresh install, or before choosing): light on a
    dark Android too, no flash, the status bar light. For items 1–3 choose
-   System or Dark first: the default is Light (at merge).
+   System or Dark first: the default is Light (at merge). Since 2026-12-07
+   (the default is System): it follows the device, light or dark, with no
+   flash, and the status bar takes the matching meta; on a dark tablet the
+   installed app's splash is still the manifest's light colour (Q9).
 
 ### At merge (2026-12-04)
 
@@ -906,6 +913,19 @@ mode, at merge"). Asked whether shares stay light too, the owner chose
   (main took 194 and 198; `claude/catalog-fast-import` 195–197), and the
   device harness's notice selector (`src/app/devHooks.ts`, from selection
   P3) follows `bg-amber-50`'s rename to `bg-notice`, which check C caught.
+
+### The default to System (2026-12-07)
+
+The owner: "lets make system the default starting theme setting for the
+app", the move "At merge" deferred. `DEFAULT_THEME` and the pre-paint
+script's `fallback` are `'system'`; nothing else in the app changes, since
+the default was never stored. A share follows the visitor's system again
+(D6 as written). U's `chosenAgainstSystem` and R's "no choice" check now
+read `DEFAULT_THEME` and expect what it resolves to in each profile, so the
+next move, if any, changes no check's code. U's `theme-default--display` lines
+change (its hint is System's); its unseeded pages and shares draw dark again
+in the dark profiles, so those PNG lines move with the rest owed to the
+container.
 
 ## Checks
 

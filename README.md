@@ -119,9 +119,29 @@ What the site actually gives you:
   **3,784 pages**, not the ~2,500 the spec estimated.
 - **Volume boundaries** come from the "ج" dropdown: 1, 587, 1201, 1871, 2559,
   3080 for book 9260.
-- **The TOC is complete inline** for book 9260 (357 entries). Other books may
+- **The TOC is complete inline** for book 9260 (357 entries). Other books
   leave branches collapsed behind `ajax/titlechilds/{book}/{title}`, which the
-  importer expands before showing the confirmation screen.
+  importer expands before showing the confirmation screen
+  (`ingest/expandContents.ts`). A branch's own lines can be collapsed in turn
+  (al-Iṣāba's people sit four to seven levels down), so every level is
+  opened: breadth-first, a level at a time, at the crawl's pace (the
+  `RateLimiter`, three in flight, four a second, slowing on a 429, a 5xx or
+  a timeout), each branch tried three times, a request with no answer at
+  all included (one that still has none fails the whole read and stops the
+  branches still waiting, so nothing keeps asking Shamela unseen). Nodes are
+  appended in the order
+  each level lists them, so a book is numbered the same however the answers
+  arrive, and a book whose contents open one level deep is numbered as the
+  old one-level expansion numbered it (its stored ids are
+  `${bookId}:toc${order}`); depth-first would renumber everything after its
+  first nested branch. The expander was `<a class="exp_bu">` and since
+  2026-12-03 is `<button class="exp_bu">`; both are read (FOUND_ISSUES 193,
+  221). A branch that still fails is counted and shown beside "Index
+  entries" on the preview ("n branches could not be read"); reading the
+  contents can be cancelled, which brings the form back. It is slow for the
+  biographies (the catalog's `CATALOG_ONLY` paragraph has the times), and it
+  runs before the preview offers the fast import, which does not use it:
+  turath's file carries its own contents.
 - **Stored HTML is the `div.nass` container only** (~1.7 KB) rather than the full
   page (~44 KB). The rest is navigation chrome identical on all 3,784 pages, and
   keeping it would put ~150 MB per book in IndexedDB. Re-parsing without
@@ -1195,6 +1215,82 @@ lookup this small. Structured via a strict tool, a few hundred output tokens,
 and cached by normalized word form, so a repeated word is free and works offline
 afterwards. Lookups never write to the glossary.
 
+## Biographies and commentaries
+
+Biography looks a selected name up in the imported biographical works
+(a reference work whose Shamela category is التراجم: Usd al-Ghāba,
+al-Iṣāba, Siyar …). The reference-works plan (`docs/plans/reference-works.md`)
+reworks this area step by step; this section grows with it.
+
+**The name index is built from the work's own contents.** Each contents
+line that reads as a person becomes an entry (`biography/buildIndex.ts`),
+and where a work numbers its entries only the numbered lines count, which
+drops the subsections («إسلامه», «مقتله» …) and the front matter. The index is
+built lazily, the first time a book opens in the reader after the work is
+imported (`ensureBiographyIndexes`), and is never migrated: it can always be
+rebuilt from the contents.
+
+**A work whose contents are not people is refused, and the reason is
+shown.** Under 100 person-like lines, or under half of them, the index is
+not built: a Siyar crawled while the importer opened only one level of
+its contents (FOUND_ISSUES 221) had 106 lines, 81 of them names. Taqrīb's
+249 lines are letter headings, so it is refused by design and read from its
+body as narrator profiles instead (`biography/narratorService.ts`). A refusal is remembered by absence (the work simply has no
+entries, and the build is retried on each reader open, so a better edition
+or a re-read of the contents takes effect by itself), and its reason used
+to be computed and dropped: a refused work looked exactly like one that did
+not have the person (FOUND_ISSUES 226). A work refused for thin contents is
+repaired with **Re-read contents** on its row (see "Re-reading a book's
+contents" under Importing a book), which rebuilds the index at once. Since step 4 the reason is
+recomputed from the contents when it is shown, and nothing new is stored:
+
+- **Settings → Library → Reference works** gives each biographical work a
+  line under its row: "Name index: 7,713 entries", "No name index:" and the
+  builder's reason (as a notice, since the work stays readable and
+  searchable as an ordinary book), "not built yet" for a work no reader
+  open has indexed, or, for Taqrīb, that it has no name index by design and
+  is read as narrator profiles. The contents are read only for a work with no entries.
+- **The biography sheet** adds one line when any imported biographical work
+  has no index (Taqrīb aside, which the sheet does search, as profiles):
+  "Not searched, because it has no name index:" and the works' titles, with a link to that Settings tab. It comes from the rows
+  the lookup reads already, so it costs no extra read. A visitor to a
+  shared chapter is not shown it, as they are not sent to Settings for
+  anything else.
+
+**A sharḥ is found by runs of the matn's words, and a run that is
+everywhere is not evidence.** The sharḥ card (`retrieval/sharh.ts`,
+`findSharh`) cuts the ḥadīth's matn into up to ten four-word runs
+("shingles"), searches the commentary for each on letters alone, and takes
+the block that two or more different runs reach. A run that matches more
+than 40 blocks of the commentary is a formula of the isnād or of praise, not
+this ḥadīth's words, and since reference-works step 8 it is dropped: it used to contribute
+its first 40 hits in book order, so two such runs met in an early block
+(Hady al-Sārī, Nawawī's introduction) and that block came back as the
+passage (FOUND_ISSUES 227). A dropped run is not counted in the card's "n of
+m passages matched", and the retrieval log lists it. Measured on the owner's
+exports with 30 Riyāḍ ḥadīth (`npm run measure:reference-works -- sharh`,
+2026-12-07): Fatḥ al-Bārī right 20 → 21, wrong 4 → 2; al-Minhāj right 13,
+wrong 5 → 2; three ḥadīth that are in a commentary are no longer found (one
+in Fatḥ, two in al-Minhāj; inferred, not measured: only generic runs reached
+their passage). Leaving the books' front matter out of the search as well
+was measured and changes none of these numbers, so it was not added (the
+owner's Q9). Of Fatḥ's 280 runs 40 are generic, of al-Minhāj's 26.
+
+**The biography sheet and the sharḥ card draw their Arabic as the reader
+does.** Since step 5 the sheet's header, its candidate names and the
+entry's blocks, and the sharḥ card's matn and passages, are set in the
+reader's own font (`'${settings.fontFamily}', 'Amiri', serif`, as the
+dictionary and Qurʾān sheets are; the `arabic` class sets no family), and an
+honorific sign (﵁ ﷺ …) in them is drawn as its words through the reader's
+renderer (`withHonorifics`, `ui/reader/HonorificText.tsx`). Before, both
+printed the sign raw in the system font (FOUND_ISSUES 223), and the five
+reference works use 16 signs that Amiri lacks (what Android's own fonts
+draw for them has not been seen; check M on the tablet). Neither surface is offset-mapped, so plain `expandHonorifics`
+would have done; the shared renderer keeps them looking like the reader,
+and brings its one cost: the drawn words cannot be highlighted or
+hit-tested there either (FOUND_ISSUES 190), which loses nothing, since
+neither has a selection-to-card path.
+
 ## Sources and Explain
 
 "Dig deeper" used to re-translate a passage with web search, overwriting work
@@ -1769,18 +1865,19 @@ Settings → Display → **Theme**: System, Light or Dark, kept per device. The
 plan, with every measurement and the owner's answers, is
 [docs/plans/dark-mode.md](docs/plans/dark-mode.md).
 
-### The default: Light, then System
+### The default: System
 
-A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`),
-which is **Light for the first release**, so nothing looks different to
-anyone until they choose Dark. It moves to System after the owner's tablet
-check in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode").
-The default is not stored: `AppSettings.theme` stays unset until a choice is
-made, and the localStorage mirror is removed while it is unset, so changing
-the one constant (and the pre-paint script's copy, which check C holds equal)
-moves every device that never chose, from its first frame. A default
-written into the settings row would have stayed Light on every device that
-had saved any setting.
+A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`):
+**System**, so the page follows the device's light or dark setting. It was
+Light in v0.6.36, the first release with dark mode, so that nothing looked
+different to anyone until they chose Dark; the owner moved it to System on
+2026-12-07 (docs/refactor/DECISIONS.md). The default is not stored:
+`AppSettings.theme` stays unset until a choice is made, and the
+localStorage mirror is removed while it is unset, so changing the one
+constant (and the pre-paint script's copy, which check C holds equal) moved
+every device that never chose, from its first frame, while one that chose
+Light keeps Light. A default written into the settings row would have
+stayed Light on every device that had saved any setting.
 
 ### Tokens, not `dark:` classes
 
@@ -1832,12 +1929,11 @@ restore of a file that has a mirror copies it with the row.
 ### Shares and the status bar
 
 A shared chapter (`#/share/<id>/<key>`) is drawn in the default, whatever
-this device has chosen: it is someone else's text. The plan's D6 had it
-follow the visitor's system setting, read in the visitor's own light; it
-does once the default is System. For the first release the owner ruled it
-light like everything else, so a visitor with a dark phone sees nothing
-new. The pre-paint script tests the hash with the same pattern `parseHash`
-uses, and check C holds the two equal.
+this device has chosen: it is someone else's text. With the default at
+System it follows the visitor's system setting, read in the visitor's own
+light, as the plan's D6 has it (v0.6.36, with a Light default, drew every
+share light). The pre-paint script tests the hash with the same pattern
+`parseHash` uses, and check C holds the two equal.
 
 Android's status bar takes its colour from two `theme-color` metas with
 `prefers-color-scheme` media queries, which serve System with no script. An
@@ -1894,9 +1990,10 @@ U's `.html` is the same in both themes, because the theme lives in CSS and on
 its light twin (Settings' "Right now: dark." hint excepted), and that a
 chosen theme draws, pixel for pixel, what that theme's system setting draws.
 Its seeded pages choose System, so the dark profiles draw dark; with no
-choice, and in a share, every profile draws the light reader page and the
-light share page, also pixel for pixel. R checks that a dark device with no
-choice stays light, then switches the theme with System chosen.
+choice, and in a share, each profile draws what `DEFAULT_THEME` resolves to
+there (its own theme under System), also pixel for pixel. R checks that a
+dark device with no choice draws what the default says, then switches the
+theme with System chosen.
 The colours themselves are only in the PNGs, and PNG lines are written in
 the Linux container (DECISIONS item 98): on the PC a dark screenshot is
 compared with no record, only with another of the same run. U's synthetic
@@ -2542,7 +2639,8 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   with a ḥadīth dataset; `Block.text` keeps them.** In
   the reader each sign stays in the page, drawn at no size, and its words are
   CSS generated content (`.honorific` in `index.css`, `withHonorifics` in
-  `BlockText.tsx`), so the text content still equals `Block.text` character for
+  `HonorificText.tsx`, which the biography sheet and the sharḥ card draw
+  through too), so the text content still equals `Block.text` character for
   character and selection offsets are untouched; Android's fonts lack most of
   these Unicode 14 signs anyway. The search index (`Block.normalized`) is built
   with them expanded (`blockSearchText`), contents titles are expanded at
@@ -2585,6 +2683,59 @@ PC, 9260 imports in 4.9 s and 11244 in 2.3 s.
   change — and so the whole-tablet transfer's same-schema guard does not stop
   an older app from taking a turath book, whose footnote blocks it cannot lay
   out.
+
+### Re-reading a book's contents
+
+A book stored with too few contents lines keeps them: a biography crawled
+while the importer opened only one level of Shamela's contents (Siyar: 106
+lines of 6,162, FOUND_ISSUES 221), or any book fast-imported from a turath
+file whose headings could not be found (none at all, 220). **Re-read
+contents** (reference-works plan, step 3) fetches the contents alone and
+writes them over the stored ones; pages, blocks and everything anchored to
+them are not touched. It is on the Library's book menu for any book, and on
+each row of Settings → Library → Reference works; from either, the index
+built from the contents is rebuilt straight after (a biographical work's
+name index, a dictionary's root index), and a book removed while its
+contents were being read gets nothing written. It reads from the book's own
+source (`Book.source`): Shamela's landing page and every collapsed branch,
+at the crawl's pace with progress and Cancel, or turath's file. A Shamela
+book on the Reference works row has a second button, **From turath.io
+instead (faster)**: one download rather than a request per branch
+(al-Iṣāba's 1,376), and turath's headings matched Shamela's line for line on
+Usd; refused if turath's copy has a different number of pages, since its
+headings would then point at the wrong ones.
+
+**A block keeps its section.** Each block names its section by contents id
+(`Block.tocNodeId`), and the card panel's Section scope, a shared chapter
+and translate-ahead go through it, so the re-read maps ids rather than
+numbering afresh (`ingest/contentsMapping.ts`). A new line matches an old
+one with the same titles from the root down, compared on their letters and
+digits alone (vowels, punctuation, and honorific signs against the words
+turath writes out, all folded away: Shamela's «-صلى الله عليه وسلم-» and
+colon are not in turath's heading), on the same page, and keeps its id;
+siblings with one title on one page match by position only when both sides
+have as many. Order cannot carry ids over: a
+book crawled while Shamela listed its whole tree inline was numbered
+depth-first (the owner's Usd export), a re-read breadth-first. A line with
+no match gets a new id above every id the book has used, its blocks'
+included, and `order` is given again to every line in reading order, so a
+line nested into the middle of the book sorts there. **If a section some
+block points to has no match, nothing is written** and the row says how
+many and names up to three: blocks are not written again to point
+elsewhere (the owner's Q13, FOUND_ISSUES 233). The contents are swapped in
+one transaction (`StorageAdapter.replaceTocNodes`; `putTocNodes` only adds
+and overwrites, so a dropped line would survive).
+
+On the PC, 2026-12-07, against Shamela through the dev proxy: a Siyar
+seeded with no contents re-read 0 → 6,162 lines and got a 5,889-entry name
+index; read again with two of its blocks pointed at a fourth-level and the
+last line, all 6,162 kept their ids and the rows came back identical; with
+a block pointed at a section Shamela does not list, it refused and wrote
+nothing. Mapped onto the owner's own exports (`local-data/`, crawled
+2026-09): Siyar's 106 lines, 46 of them named by its 79,465 blocks, kept
+all 106 and gained 6,056, from live Shamela and from turath's file alike;
+Usd al-Ghāba's 8,148 lines (3,290 named by blocks), numbered depth-first,
+kept all 8,148 and their order from both. Neither would have refused.
 
 ## The book catalog
 
@@ -2645,11 +2796,16 @@ book files on 2026-12-03. Ibn ʿUthaymīn has no sharḥ of al-Qawāʿid al-Arba
 Shamela, so al-Fawzān's is listed (the owner's choice).
 
 `CATALOG_ONLY=239,11257 npm run catalog` re-reads only the IDs named and keeps
-every other entry's facts as last recorded. It exists because on 2026-12-03
+every other entry's facts as last recorded. It was added when, on 2026-12-03,
 Shamela's book pages stopped listing collapsed contents inline (FOUND_ISSUES
-193), so the biographies' contents fingerprints fail and a full run writes
+193), so the biographies' contents fingerprints failed and a full run wrote
 nothing; the tester books were added that way, with every other non-biography
-ID re-read too.
+ID re-read too. Since the reference-works plan's step 2 the fingerprint opens
+every collapsed branch as the import does and prints the count; on
+2026-12-06 the four biographies matched exactly (Usd al-Ghāba 8,148 lines
+from 379 branch requests in about 90 s, Taqrīb 249 from 16, Siyar 6,162 from
+109 in about 25 s, al-Iṣāba 13,854 from 1,376 in about 6 minutes), so a full
+run passes again and takes about 8 minutes longer.
 
 The catalog is refreshed from `raw.githubusercontent.com` when online and falls
 back to the bundled copy otherwise, so the recommended set can be corrected by

@@ -1850,3 +1850,34 @@ The plan is `docs/plans/tester-bundle.md` (approved 2026-12-03).
    `ALLOWED_ORIGINS` (deployed 2026-12-04), which is harmless; the next
    `npm run proxy:stage` from main drops the two origins. Production was never
    changed.
+
+## The default theme moves to System, 2026-12-07 — the owner's word
+
+The owner: "lets make system the default starting theme setting for the
+app". Item 1 of "Dark mode, at merge" set Light for the first release
+(v0.6.36) and System later; this is that move.
+
+1. **`DEFAULT_THEME` is `'system'`** in `src/app/theme.ts`, and the
+   pre-paint script's `fallback` in `index.html` is `'system'` (check C
+   holds the two equal). A device that never chose a theme now follows its
+   own light or dark setting from the first frame. A device with Light or
+   Dark stored keeps it.
+2. **Shares follow the visitor's system again**, as the plan's D6 has it:
+   a share takes the default, which is now System.
+3. **Checks follow the constant.** Check U's `theme-default` and share
+   comparisons, and check R's "no choice" check, read `DEFAULT_THEME` and
+   expect what it resolves to, so a later move needs no change to their
+   code (U's `theme-default--display` lines and the dark PNGs would still be
+   re-recorded).
+4. **The tablet.** "Dark mode, at merge" tied this move to the owner's
+   tablet check in daylight and at night. The owner checked Dark on the
+   tablet in DuckDuckGo on 2026-12-04 ("Dark looks right", "Looks good on
+   the tablet"); a device that never chose, under System, has not been
+   looked at. This move is on the owner's word of 2026-12-07. Still the
+   owner's to see: which setting System follows in DuckDuckGo when its own
+   theme differs from Android's (the plan's R4), the light manifest splash
+   before a dark first frame on a dark tablet (Q9), and the status bar.
+5. **Choosing System while nothing is chosen stores nothing**, since the
+   select already shows System: such a device keeps following the default
+   if it ever moves again. To keep System for good, pick another option,
+   then System.
