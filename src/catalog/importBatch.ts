@@ -320,11 +320,13 @@ export class CatalogImportBatch {
         turathRefusal(await this.storage.getBook(bookId)) === null &&
         (await turathHasBook(this.http, entry.shamelaId)) === true;
 
-      // "Stop now" during the reads above (the preview, and turath's HEAD,
-      // which can take up to 15 s): `stopNow` pauses only a book whose import
-      // has started, so without this the book would go on to import in full
-      // (FOUND_ISSUES 196). Nothing has been written yet. "Finish this book,
-      // then stop" lets it go on, as it says.
+      // "Stop now" during the reads after the preview (the library lookup,
+      // and turath's HEAD, which can take up to 15 s): `stopNow` pauses only a
+      // book whose import has started, so without this the book would go on
+      // to import in full (FOUND_ISSUES 196). A Stop now during the preview
+      // itself aborts its reads (`previewCancel`) and ends in the catch as
+      // skipped. Nothing has been written yet. "Finish this book, then stop"
+      // lets it go on, as it says.
       if (this.haltNow) {
         this.patchRow(entry.shamelaId, { status: 'skipped', error: null });
         return;

@@ -2849,8 +2849,10 @@ imports it again. This applies to every group, not only the tester books
 through turath and the code did not (FOUND_ISSUES 195).
 
 Stop now pressed while a book is still in its preview reads stops it there.
-`stopNow` pauses only a book whose import has started, and turath's HEAD (up to
-15 s) made that window wider. "Finish this book, then stop" pressed there lets
+During Shamela's reads it aborts them (since the contents expander, which can
+read for minutes); after them, during turath's HEAD (up to 15 s), `importOne`
+looks at a flag only Stop now sets, since `stopNow` pauses only a book whose
+import has started. "Finish this book, then stop" pressed there lets
 the book finish, as it says. A book that Add book is already crawling is
 waited for, then continued from the source it came by, not refused.
 
