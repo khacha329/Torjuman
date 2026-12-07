@@ -4288,6 +4288,35 @@ console.log('\n=== A ḥadīth finds its commentary by its own words (Amendment 
   // Too short to key on at all — distinct from "searched and not found".
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   check('a matn shorter than one shingle is refused', await findSharh(storage as any, work as any, 'قال'), null);
+
+  // Generic shingles (reference-works step 8, FOUND_ISSUES 227). 41 blocks
+  // early in the book carry the matn's first two shingles: each matches more
+  // than the limit of 40, so neither is evidence.
+  const shinglesOf = matnShingles(matn);
+  // Ids of their own: findSharh scores by block id, and a decoy sharing the
+  // real block's id would be counted as it.
+  const decoys = Array.from({ length: 41 }, (_, index) => ({
+    ...mk(index + 1, 'body', `${shinglesOf[0]} ثم ${shinglesOf[1]} في موضع ${index}`),
+    id: `sharh:d${index}`,
+  }));
+  const over = (list: typeof blocks) => ({
+    ...storage,
+    searchBlocksLoose: async (_bookId: string, query: string, limit: number) =>
+      list
+        .filter((block) => letterFold(block.normalized).includes(query))
+        .slice(0, limit)
+        .map((block) => ({ block, matchStart: 0, matchLength: query.length })),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const withGeneric = await findSharh(over([...decoys, ...blocks]) as any, work as any, matn);
+  check('two generic shingles are dropped: the passage is still found, on the rest, and they are not counted as tried', [
+    withGeneric?.matnBlock.id, withGeneric?.matnBlock.type, withGeneric?.shinglesTried, withGeneric?.shingleHits,
+  ], ['sharh:b10', 'hadith_matn', shinglesOf.length - 2, shinglesOf.length - 2]);
+  // Before: the first decoy met both generic runs and came back as the
+  // passage, two hits being the threshold.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onlyGeneric = await findSharh(over(decoys) as any, work as any, matn);
+  check('  a block reached only by generic shingles is not returned', onlyGeneric, null);
 }
 
 console.log("\n=== A ḥadīth's commentary range and its cost (Amendment 17 Part 6) ===");
