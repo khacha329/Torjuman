@@ -895,7 +895,7 @@ This part builds on part 1's record fields (step 2) and Update core
 - The Settings field to copy is the Sunnah key's (`KeysSection.tsx:153-177`,
   `type=password`, `autoComplete=off`).
 
-**KV figures in the repo, and they disagree.**
+**KV figures in the repo (they disagreed until the owner's check; P3-D5 has the settled ones).**
 
 - proxy/README.md:177-178: the free tier "allows 1,000 writes and 1 GB a
   day".
@@ -1207,7 +1207,7 @@ in.
 | Free plan: 1,000 writes a day to different keys, 1 write a second to the same key, 100,000 reads a day | a publish or update is one write, and a withdraw one delete. Two updates of one share inside a second fail the second; the app reports the Worker's error. 100,000 reads a day is far above a study circle's visits |
 | storage: 1 GB per account and per namespace | shares are permanent, so they share that 1 GB with the transfer relay's hour-long pieces if both namespaces are on one account. At 1 MiB a share this is about a thousand shares. proxy/README.md:177-178 is corrected ("1 GB a day" was wrong) |
 | propagation: "up to 60 seconds or more" | the app's wording says "about a minute, sometimes more" |
-| Worker Free CPU: 10 ms a request | the PUT body is **streamed** into KV as the transfer route does (`worker.js:341-345`), never read with `arrayBuffer()`. So the id check against the file header reads only the first bytes of the stream (a `tee` or a small reader that re-emits them), and the step says how |
+| Worker Free CPU: 10 ms a request | the PUT body is **streamed** into KV as the transfer route does (`worker.js:341-345`), never read with `arrayBuffer()`. So the id check against the file header reads only the first bytes, in the counting transform that holds back the first chunk (P3-D1). Whether an errored stream leaves KV untouched is Cloudflare's behaviour: the in-memory KV cannot prove it, so step 11's staging probe sends an oversized chunked body and then a GET |
 | `crypto.subtle.timingSafeEqual` under `compatibility_date = "2025-09-01"` | still to check; the hash-then-XOR comparison (P3-D2) does not depend on it |
 
 **Propagation compared with raw's CDN.**
