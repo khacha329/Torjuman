@@ -293,6 +293,16 @@ boundary by a paragraph. A span the owner saw in the preview and published
 is the one thing an update should not move without being asked. Changing
 the range is done in the share sheet (D3).
 
+As built (step 3 and its review): a span (`endTocId` set) is the order span
+between the stored first and last blocks, as publish's `orderRange` cut it.
+A single chapter is cut again from its heading with `chapterRange`, as
+publish cut it, because its paragraphs need not be contiguous in order. For
+either kind, the update is accepted only when the first block id, the last
+block id and the paragraph count all equal what was published. Anything
+else is refused as "contents changed", with directions to re-pick the range
+under "Publish as". The update never publishes a different set of
+paragraphs silently.
+
 **Records made before this change have no `range`** (Q4). Their Update in
 Settings is disabled, with the text: "Open the book, choose the range in
 Share, and pick this link under 'Publish as'." The rejected alternative is to
@@ -747,7 +757,8 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 ## Risks
 
 - **R1. A wrong span is published under a live link.** Update rebuilds the
-  stored block-id span, not a recomputed one (Q3). The sheet shows
+  published span, checked by its first and last ids and its paragraph
+  count, and refuses any drift (D2, "As built") (Q3). The sheet shows
   Starts/Ends and the dropped-paragraphs count before download. Caught by
   verify:share steps 3, 4 and 8, and by M.
 - **R2. Āyah boundaries land a paragraph off** on a real tafsir: an
