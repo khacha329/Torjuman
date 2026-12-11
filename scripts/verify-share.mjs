@@ -1,0 +1,556 @@
+// Shared chapters, end to end, on the code as it is: the owner publishes a
+// chapter, a visitor opens the link, and `npm run share:add` files the
+// download.
+//
+//   npm run verify:share
+//   node scripts/verify-share.mjs --no-build     (reuses .verify/share-dist)
+//
+// Step 1 of docs/plans/share-updates.md: the check that later steps (Update,
+// "Publish as", āyah ranges) extend, written first so that what changes is
+// measured against what was. Nothing in the app is changed for it and there is
+// no test hook: the book is written straight into IndexedDB, as check L's are,
+// and everything else is done through the screens.
+//
+// The build. A share is fetched first from VITE_SHARE_BASE_URL (raw
+// githubusercontent on the default branch, set by vite.config.ts on a deploy)
+// and then from the app's own copy, `<base>/shares/<id>.bin`
+// (share/shareLink.ts, shareUrls). A local build has no base URL, so this
+// builds its own with a fake one set in process.env, into .verify/share-dist,
+// and serves that. Every request to the fake raw URL and to the same-origin
+// shares/ path is answered from two maps here (what "GitHub" holds and what
+// "the last deploy" shipped), so the repository's own public/shares/ files are
+// never read; any other external host is aborted, so nothing leaves the
+// machine.
+//
+// What it drives, at 960×600 and 600×960 with touch:
+//   - the owner: open the synthetic tafsīr (scripts/tafsirFixture.mjs), go to
+//     a sūrah from Contents, Share, Preview (its counts), Download. The file is
+//     taken from the download event and read here, outside the app: its
+//     header, and its body decrypted with the key from the `shareRecords` row
+//     (read with raw IndexedDB). The bundle must carry exactly the chapter's
+//     paragraphs, the cards, marks and entity with both ends in it, and no
+//     card telemetry. The link shown must be the one the record rebuilds, and
+//     Settings → Data → Published chapters must list the row. The seeded
+//     entity row must have survived the reader's open (the plan's R9);
+//   - the visitor, in a fresh context with an empty database: the link with
+//     the file on "GitHub" loads; with GitHub answering 404 and the deployed
+//     copy present it still loads (today's fallback, recorded as behaviour: it
+//     is also why a withdrawn share keeps working until the next release); with
+//     both 404 it says the chapter could not be found. Where it loads, the
+//     header names the book and the sūrah, every paragraph of the chapter and
+//     no other is rendered (counted by scrolling the page through), a card's
+//     English is on screen, and there is no Share button;
+//   - share:add, run with its working directory in a temporary folder: a
+//     downloaded file under a browser's name is filed under its id; the same
+//     file again is skipped as identical; a different file with the same id
+//     replaces it, with a log line (today's behaviour; step 5 adds --replace
+//     and changes this assertion); a misnamed file already inside
+//     public/shares/ is renamed in place.
+//
+// Screenshots go to .verify/share/<profile>/ (gitignored). The book is
+// synthetic, so they may be published with a PR.
+//
+// What it does not see: a real network. How long raw.githubusercontent's CDN
+// keeps an old file, and what DuckDuckGo calls the download, only the owner
+// can see (the plan's Checks, "Owner only").
+
+import { spawnSync } from 'node:child_process';
+import { webcrypto } from 'node:crypto';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { chromium } from 'playwright';
+import { build, preview } from 'vite';
+import {
+  BOOK,
+  BOOK_TITLE,
+  CARD_ENGLISH,
+  ENTITY_LEMMA,
+  SHARED_BLOCKS,
+  SHARED_CARDS,
+  SHARED_ENTITIES,
+  SHARED_MARKS,
+  SHARED_TITLE,
+  tafsirRows,
+} from './tafsirFixture.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = join(ROOT, '.verify/share-dist');
+const OUT = join(ROOT, '.verify/share');
+/** Never contacted: every request to it is answered by `serveShares`. */
+const RAW_BASE = 'https://raw.githubusercontent.com/example/share-check/main/public/shares';
+const started = Date.now();
+
+let failures = 0;
+let checks = 0;
+
+function check(label, actual, expected) {
+  checks++;
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!ok) failures++;
+  console.log(
+    ok
+      ? `  ok    ${label}`
+      : `  FAIL  ${label}\n        expected ${JSON.stringify(expected)}\n        actual   ${JSON.stringify(actual)}`,
+  );
+}
+
+// ---- the build -----------------------------------------------------------------
+
+if (!(process.argv.includes('--no-build') && existsSync(join(DIST, 'index.html')))) {
+  // In process.env rather than on a command line, so it is the same under
+  // Windows' shell; vite.config.ts reads it (resolveShareBaseUrl) and defines
+  // import.meta.env.VITE_SHARE_BASE_URL from it.
+  process.env.VITE_SHARE_BASE_URL = RAW_BASE;
+  const buildStarted = Date.now();
+  try {
+    // 'error': the chunk-size warnings are the same every time and would bury
+    // the result.
+    await build({ root: ROOT, build: { outDir: DIST, emptyOutDir: true }, logLevel: 'error' });
+  } catch (error) {
+    console.error(`\nFAIL — the build failed: ${error.message}`);
+    process.exit(2);
+  }
+  // As every client build is: no dev-only code in it.
+  const devOnly = spawnSync(process.execPath, [join(ROOT, 'scripts/check-dev-only.mjs'), DIST], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  process.stdout.write(devOnly.stdout ?? '');
+  if (devOnly.status !== 0) {
+    process.stderr.write(devOnly.stderr ?? '');
+    process.exit(2);
+  }
+  console.log(`built .verify/share-dist in ${((Date.now() - buildStarted) / 1000).toFixed(1)} s`);
+}
+
+{
+  // The fake base URL reached the bundle, or every visitor case below would be
+  // testing the same-origin copy alone.
+  const assets = join(DIST, 'assets');
+  const found = readdirSync(assets)
+    .filter((name) => name.endsWith('.js'))
+    .some((name) => readFileSync(join(assets, name), 'utf8').includes(RAW_BASE));
+  check('the build reads shares from the fake raw base URL first', found, true);
+}
+
+// ---- helpers ---------------------------------------------------------------------
+
+/** Raw IndexedDB in the page: put rows into a store, or read all of one. */
+async function idb(page, op, store, rows) {
+  return page.evaluate(
+    async ({ op, store, rows }) => {
+      const db = await new Promise((ok, fail) => {
+        const request = indexedDB.open('shamela-reader');
+        request.onsuccess = () => ok(request.result);
+        request.onerror = () => fail(request.error);
+      });
+      try {
+        const tx = db.transaction(store, op === 'all' ? 'readonly' : 'readwrite');
+        const os = tx.objectStore(store);
+        if (op === 'put') {
+          for (const row of rows) os.put(row);
+          await new Promise((ok, fail) => {
+            tx.oncomplete = () => ok(undefined);
+            tx.onerror = () => fail(tx.error);
+          });
+          return undefined;
+        }
+        return await new Promise((ok, fail) => {
+          const request = os.getAll();
+          request.onsuccess = () => ok(request.result);
+          request.onerror = () => fail(request.error);
+        });
+      } finally {
+        db.close();
+      }
+    },
+    { op, store, rows },
+  );
+}
+
+/**
+ * Answers the two places a share is fetched from, from `raw` and `deployed`
+ * (id → bytes; absent is a 404), and records each answer in `log`. The
+ * same-origin app files are served by the preview server; any other external
+ * host is aborted. Service workers are blocked in every context, so nothing
+ * reaches the network around this.
+ */
+async function serveShares(context, base, { raw, deployed, log }) {
+  const origin = new URL(base).origin;
+  // GitHub's raw host sends this; without it the page cannot read the answer.
+  const cors = { 'access-control-allow-origin': '*' };
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.href.startsWith(`${RAW_BASE}/`)) {
+      const id = url.pathname.split('/').pop().replace(/\.bin$/, '');
+      const bytes = raw.get(id);
+      log.push(['raw', bytes ? 200 : 404]);
+      return bytes
+        ? route.fulfill({ status: 200, body: bytes, contentType: 'application/octet-stream', headers: cors })
+        : route.fulfill({ status: 404, body: '404: Not Found', contentType: 'text/plain', headers: cors });
+    }
+    if (url.origin === origin) {
+      const share = /\/shares\/([A-Za-z0-9_-]+)\.bin$/.exec(url.pathname);
+      if (!share) return route.continue();
+      const bytes = deployed.get(share[1]);
+      log.push(['deployed', bytes ? 200 : 404]);
+      return bytes
+        ? route.fulfill({ status: 200, body: bytes, contentType: 'application/octet-stream' })
+        : route.fulfill({ status: 404, body: 'Not found', contentType: 'text/plain' });
+    }
+    return route.abort();
+  });
+}
+
+async function newContext(browser, profile) {
+  const context = await browser.newContext({
+    ...profile.options,
+    serviceWorkers: 'block',
+    locale: 'en-US',
+    acceptDownloads: true,
+  });
+  return context;
+}
+
+function watchErrors(page) {
+  page.on('pageerror', (error) => {
+    failures++;
+    console.log(`  FAIL  pageerror: ${error.message}`);
+  });
+}
+
+const press = (profile, locator) => (profile.options.hasTouch ? locator.tap() : locator.click());
+
+/**
+ * The file, read as someone holding the link reads it, but here in Node and
+ * not through the app's loader: the bytes the owner would commit, checked
+ * against src/share/crypto.ts's layout (HSH2, flags, id length, id, 12-byte
+ * IV, AES-GCM with the id as additional data, gzip when flag 1 is set). A
+ * change to that layout fails here first, which is the point.
+ */
+async function openFile(bytes, keyText) {
+  const file = Buffer.from(bytes);
+  const magic = file.subarray(0, 4).toString('ascii');
+  const flags = file[4];
+  const idLength = file[5];
+  const id = file.subarray(6, 6 + idLength);
+  const iv = file.subarray(6 + idLength, 18 + idLength);
+  const body = file.subarray(18 + idLength);
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from(keyText, 'base64url'), 'AES-GCM', false, ['decrypt']);
+  let plain = Buffer.from(await webcrypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: id }, key, body));
+  if (flags & 1) plain = gunzipSync(plain);
+  return { magic, gzip: (flags & 1) === 1, id: id.toString('ascii'), bundle: JSON.parse(plain.toString('utf8')) };
+}
+
+const sorted = (list) => [...list].sort();
+
+// ---- the owner's side --------------------------------------------------------------
+
+async function ownerSide(browser, base, profile, dir) {
+  console.log('  -- the owner publishes');
+  const context = await newContext(browser, profile);
+  await serveShares(context, base, { raw: new Map(), deployed: new Map(), log: [] });
+  const page = await context.newPage();
+  watchErrors(page);
+  const shot = (file) => page.screenshot({ path: join(dir, `${file}.png`) });
+
+  await page.goto(base);
+  await page.evaluate(() => {
+    localStorage.setItem('shamela-reader.onboarded', '1');
+    localStorage.setItem('shamela-reader.catalogOffered', '1');
+  });
+  // The app must have created the database before rows can be written to it.
+  await page.waitForFunction(async () =>
+    (await indexedDB.databases()).some((db) => db.name === 'shamela-reader' && db.version >= 14),
+  );
+  for (const [store, rows] of Object.entries(tafsirRows())) await idb(page, 'put', store, rows);
+  await page.goto(`${base}#/read/${BOOK}`);
+  await page.reload();
+  const header = page.locator('header').first();
+  await header.getByText(BOOK_TITLE).waitFor();
+  await page.locator('[data-block-id]').first().waitFor();
+
+  // To a sūrah from Contents, as the owner does.
+  await press(profile, page.getByRole('button', { name: 'Contents' }));
+  await press(profile, page.getByRole('dialog', { name: 'Table of contents' }).getByRole('button', { name: SHARED_TITLE }));
+  await header.getByText(SHARED_TITLE).waitFor({ timeout: 5000 }).catch(() => {});
+  check('the reader is on the shared sūrah after Contents', await header.getByText(SHARED_TITLE).count(), 1);
+
+  // R9: the open did not re-detect entities, so the lemma known only by its
+  // entity row is still there to be shared.
+  check('the seeded entity row survived the reader\'s open',
+    (await idb(page, 'all', 'entities')).filter((row) => row.bookId === BOOK).map((row) => [row.id, row.reference]),
+    [['entity-lemma', ENTITY_LEMMA]]);
+  await shot('01-chapter');
+
+  await press(profile, header.getByRole('button', { name: 'Share' }));
+  await page.getByText('Publish a chapter').waitFor();
+  // From: the chapter on screen, in its bordered box (ShareChapter).
+  check('Share: From is the sūrah on screen',
+    (await page.locator('p.arabic.rounded.border').textContent())?.trim(), SHARED_TITLE);
+  await shot('02-share');
+
+  await press(profile, page.getByRole('button', { name: 'Preview what will be published' }));
+  await page.getByRole('button', { name: 'Download the file' }).waitFor();
+  const counts = Object.fromEntries(
+    await page.locator('dl > div').evaluateAll((rows) =>
+      rows.map((row) => [row.querySelector('dt').textContent, row.querySelector('dd').textContent])),
+  );
+  delete counts['File size'];
+  check('Preview: the counts', counts, {
+    Paragraphs: String(SHARED_BLOCKS.length), Cards: String(SHARED_CARDS.length), Marks: String(SHARED_MARKS.length),
+    'Marked references': String(SHARED_ENTITIES.length), 'Narrator profiles': '0', 'Ḥadīth records': '0',
+  });
+  await shot('03-preview');
+
+  const downloading = page.waitForEvent('download');
+  await press(profile, page.getByRole('button', { name: 'Download the file' }));
+  const download = await downloading;
+  const fileName = download.suggestedFilename();
+  const filePath = join(dir, fileName);
+  await download.saveAs(filePath);
+  const bytes = readFileSync(filePath);
+  await page.getByText('The file must be named exactly').waitFor();
+  const link = (await page.locator('p.font-mono').textContent()).trim();
+  await shot('04-published');
+
+  const records = await idb(page, 'all', 'shareRecords');
+  check('one shareRecords row', records.length, 1);
+  const record = records[0];
+  const opened = await openFile(bytes, record.key);
+  const u = new URL(base);
+  check('the file: HSH2, gzipped', [opened.magic, opened.gzip], ['HSH2', true]);
+  check('the file is named <id from its header>.bin', fileName, `${opened.id}.bin`);
+  check('the record: its fields (today\'s shape)', sorted(Object.keys(record)),
+    ['blocks', 'bookId', 'bookTitle', 'bytes', 'cards', 'createdAt', 'id', 'key', 'marks', 'rangeLabel', 'title']);
+  check('the record: id, title, book, range label, size, counts',
+    [record.id, record.title, record.bookId, record.bookTitle, record.rangeLabel, record.bytes, record.blocks, record.cards, record.marks],
+    [opened.id, `${BOOK_TITLE} — ${SHARED_TITLE}`, BOOK, BOOK_TITLE, SHARED_TITLE, bytes.length,
+      SHARED_BLOCKS.length, SHARED_CARDS.length, SHARED_MARKS.length]);
+  check('the record: a 32-byte key in base64url', Buffer.from(record.key, 'base64url').length, 32);
+  check('the link shown is the record\'s', link, `${u.origin}${u.pathname}#/share/${record.id}/${record.key}`);
+
+  const { bundle } = opened;
+  check('the bundle: version, id, title, createdAt as recorded',
+    [bundle.version, bundle.id, bundle.title, bundle.createdAt], [1, record.id, record.title, record.createdAt]);
+  check('the bundle: exactly the chapter\'s paragraphs, in order', bundle.blocks.map((block) => block.id), SHARED_BLOCKS);
+  check('the bundle: the cards with both ends in the chapter', sorted(bundle.cards.map((card) => card.id)), sorted(SHARED_CARDS));
+  check('the bundle: the marks with both ends in the chapter', sorted(bundle.marks.map((mark) => mark.id)), sorted(SHARED_MARKS));
+  check('the bundle: the entity lemma', bundle.entities.map((entity) => [entity.id, entity.reference]), [['entity-lemma', ENTITY_LEMMA]]);
+  check('the bundle: no card carries cost, usage or a raw reply',
+    bundle.cards.filter((card) => 'costUsd' in card || 'usage' in card || 'rawResponse' in card).length, 0);
+  check('the bundle: the whole TOC, and only the page the chapter sits on',
+    [bundle.tocNodes.length, bundle.pageMeta.map((meta) => meta.pageIndex)],
+    [tafsirRows().tocNodes.length, [...new Set(tafsirRows().blocks.filter((b) => SHARED_BLOCKS.includes(b.id)).map((b) => Number(b.pageId.split(':p')[1])))]]);
+
+  // Settings → Data → Published chapters lists it.
+  await page.evaluate(() => {
+    window.location.hash = '#/settings/data';
+  });
+  const published = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Published chapters' }) }).last();
+  await published.getByText(SHARED_TITLE).waitFor();
+  const row = published.locator('div.rounded-md.border', { hasText: SHARED_TITLE });
+  check('Published chapters: one row, with its counts',
+    [await row.count(), (await row.textContent()).includes(`${SHARED_BLOCKS.length} paragraphs · ${SHARED_CARDS.length} cards · ${SHARED_MARKS.length} marks`)],
+    [1, true]);
+  check('Published chapters: Copy link and Withdraw',
+    [await row.getByRole('button', { name: 'Copy link' }).count(), await row.getByRole('button', { name: 'Withdraw' }).count()],
+    [1, 1]);
+  await published.scrollIntoViewIfNeeded();
+  await shot('05-published-chapters');
+
+  await context.close();
+  return { id: record.id, key: record.key, bytes, filePath };
+}
+
+// ---- the visitor's side ------------------------------------------------------------
+
+/** Every paragraph the reader renders, by scrolling the page from top to bottom. */
+async function renderedBlocks(page) {
+  const seen = new Set();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (let step = 0; step < 100; step++) {
+    await page.waitForTimeout(120);
+    for (const id of await page.locator('[data-block-id]').evaluateAll((rows) => rows.map((row) => row.dataset.blockId))) {
+      seen.add(id);
+    }
+    const atEnd = await page.evaluate(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2);
+    if (atEnd) break;
+    await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  return seen;
+}
+
+async function visitorSide(browser, base, profile, dir, share, scenario) {
+  console.log(`  -- the visitor: ${scenario.label}`);
+  const context = await newContext(browser, profile);
+  const log = [];
+  await serveShares(context, base, {
+    raw: new Map(scenario.raw ? [[share.id, share.bytes]] : []),
+    deployed: new Map(scenario.deployed ? [[share.id, share.bytes]] : []),
+    log,
+  });
+  const page = await context.newPage();
+  watchErrors(page);
+  await page.goto(`${base}#/share/${share.id}/${share.key}`);
+
+  if (scenario.loads) {
+    const header = page.locator('header').first();
+    await header.getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+    await page.locator('[data-block-id]').first().waitFor();
+    check(`${scenario.name}: fetched from`, log, scenario.log);
+    check(`${scenario.name}: the header names the book and the sūrah`,
+      [await header.getByText(BOOK_TITLE).count(), await header.getByText(SHARED_TITLE).count()], [1, 1]);
+    check(`${scenario.name}: no Share button in a shared view`, await header.getByRole('button', { name: 'Share' }).count(), 0);
+    const seen = await renderedBlocks(page);
+    check(`${scenario.name}: ${SHARED_BLOCKS.length} paragraphs, exactly the chapter's`, sorted(seen), sorted(SHARED_BLOCKS));
+    const handle = page.getByRole('button', { name: /^▲ Cards/ });
+    if (await handle.count()) {
+      check(`${scenario.name}: the cards handle counts the chapter's cards`,
+        (await handle.textContent()).trim(), `▲ Cards (${SHARED_CARDS.length})`);
+      await press(profile, handle);
+    }
+    const english = page.getByText(CARD_ENGLISH);
+    await english.waitFor({ timeout: 5000 }).catch(() => {});
+    check(`${scenario.name}: a card's English is on screen`, await english.isVisible(), true);
+  } else {
+    await page.getByText('This shared chapter could not be found.').waitFor({ timeout: 15_000 }).catch(() => {});
+    check(`${scenario.name}: fetched from`, log, scenario.log);
+    check(`${scenario.name}: "could not be found"`, await page.getByText('This shared chapter could not be found.').count(), 1);
+    const detail = await page.getByText(/^Tried 2 location\(s\)/).textContent().catch(() => '');
+    check(`${scenario.name}: the detail names both 404s`,
+      /^Tried 2 location\(s\) — 404 from raw\.githubusercontent\.com; 404 from [^;]+\.$/.test(detail ?? ''), true);
+  }
+  await page.screenshot({ path: join(dir, `${scenario.shot}.png`) });
+  await context.close();
+}
+
+const SCENARIOS = [
+  {
+    name: 'on GitHub', label: 'the file on GitHub', shot: '06-visitor', raw: true, deployed: false, loads: true,
+    log: [['raw', 200]],
+  },
+  {
+    name: 'GitHub 404, deployed copy', label: 'GitHub answers 404, the last deploy has the file', shot: '07-visitor-fallback',
+    raw: false, deployed: true, loads: true, log: [['raw', 404], ['deployed', 200]],
+  },
+  {
+    name: 'both 404', label: 'neither has the file', shot: '08-visitor-missing', raw: false, deployed: false, loads: false,
+    log: [['raw', 404], ['deployed', 404]],
+  },
+];
+
+// ---- share:add ---------------------------------------------------------------------
+
+function shareAddPart(first, second) {
+  console.log('\n=== share:add (Node, in a temporary folder) ===');
+  const temp = mkdtempSync(join(tmpdir(), 'verify-share-add-'));
+  try {
+    const downloads = join(temp, 'Downloads');
+    const shares = join(temp, 'public', 'shares');
+    mkdirSync(downloads, { recursive: true });
+    const run = (...args) => {
+      const result = spawnSync(process.execPath, [join(ROOT, 'scripts/share-add.mjs'), ...args], { cwd: temp, encoding: 'utf8' });
+      return { status: result.status, out: `${result.stdout}${result.stderr}` };
+    };
+    const filed = join(shares, `${first.id}.bin`);
+
+    // A browser's name for the download.
+    const renamed = join(downloads, 'chapter (1).bin');
+    copyFileSync(first.filePath, renamed);
+    let result = run(renamed);
+    check('a renamed download: filed under its id', [result.status, existsSync(filed) && readFileSync(filed).equals(first.bytes)], [0, true]);
+    check('a renamed download: its line', result.out.includes(`chapter (1).bin  ->  public/shares/${first.id}.bin`) && result.out.includes('1 bundle(s) filed'), true);
+    check('a renamed download outside public/shares/ is copied, not moved', existsSync(renamed), true);
+
+    // The same file again.
+    result = run(renamed);
+    check('the same file again: skipped as identical',
+      [result.status, result.out.includes(`already present, identical: ${first.id}.bin`), result.out.includes('0 bundle(s) filed')],
+      [0, true, true]);
+    check('the same file again: the filed copy is unchanged', readFileSync(filed).equals(first.bytes), true);
+
+    // A different file under the same id: today it replaces the filed one,
+    // with a line saying so (scripts/share-add.mjs:120-124, against its own
+    // header's "never overwrites without being told to"). Step 5 adds
+    // --replace and turns this into a refusal.
+    const different = Buffer.from(first.bytes);
+    different[different.length - 1] ^= 0xff;
+    const differentPath = join(downloads, 'chapter (2).bin');
+    writeFileSync(differentPath, different);
+    result = run(differentPath);
+    check('a different file with the same id: replaced, with a line',
+      [result.status, result.out.includes(`replacing ${first.id}.bin (${first.bytes.length} → ${different.length} bytes)`), readFileSync(filed).equals(different)],
+      [0, true, true]);
+
+    // A misnamed file already inside public/shares/, with the folder named:
+    // renamed in place, the README beside it left alone.
+    writeFileSync(join(shares, 'README.md'), '# not a bundle\n');
+    copyFileSync(second.filePath, join(shares, 'misnamed.bin'));
+    result = run(shares);
+    const left = sorted(readdirSync(shares));
+    check('a misnamed file inside public/shares/: renamed in place',
+      [result.status, result.out.includes(`misnamed.bin  ->  ${second.id}.bin  (renamed in place)`), left],
+      [0, true, sorted([`${first.id}.bin`, `${second.id}.bin`, 'README.md'])]);
+    check('the folder scan: the README is not reported', result.out.includes('README.md'), false);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+// ---- run ---------------------------------------------------------------------------
+
+const PROFILES = [
+  {
+    name: 'Touch tablet, landscape 960x600',
+    options: { viewport: { width: 960, height: 600 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  },
+  {
+    name: 'Touch tablet, portrait 600x960',
+    options: { viewport: { width: 600, height: 960 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  },
+];
+
+rmSync(OUT, { recursive: true, force: true });
+const server = await preview({ root: ROOT, build: { outDir: DIST }, preview: { port: 4179, strictPort: false }, logLevel: 'warn' });
+const base = server.resolvedUrls.local[0];
+const browser = await chromium.launch();
+const shares = [];
+try {
+  for (const profile of PROFILES) {
+    console.log(`\n=== ${profile.name} ===`);
+    const dir = join(OUT, profile.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase());
+    mkdirSync(dir, { recursive: true });
+    const share = await ownerSide(browser, base, profile, dir);
+    shares.push(share);
+    for (const scenario of SCENARIOS) await visitorSide(browser, base, profile, dir, share, scenario);
+  }
+} catch (error) {
+  console.error(`\nFAIL — the check could not run: ${error.stack ?? error.message}`);
+  await browser.close();
+  await server.close();
+  process.exit(2);
+}
+await browser.close();
+await server.close();
+
+check('two publishes, two ids', shares[0].id !== shares[1].id, true);
+shareAddPart(shares[0], shares[1]);
+
+console.log(`\nScreenshots in ${OUT}`);
+console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed, ${((Date.now() - started) / 1000).toFixed(0)} s\n`);
+process.exit(failures === 0 ? 0 : 1);
