@@ -1320,6 +1320,16 @@ These come after part 1's step 5 (they need the record fields and
 - V on the owner's PC confirms the two existing Worker sections.
 - Deploy to staging after the review: the owner sets the staging secret,
   then `npm run proxy:stage`.
+- A staging probe, added to `proxy/check.ps1` and run against staging, proves
+  what the in-memory KV cannot (P3-D5). With the right token, it sends a
+  PUT whose forced `Content-Length` is within the cap and whose body is not
+  (curl with the header set by hand). Cloudflare's own framing may refuse
+  or cut the body before the Worker sees it; the probe records which
+  happened. Either way, a GET of that id afterwards must be 404, or exactly
+  the bytes the header allowed, and never more than `SHARE_MAX_BYTES`. The
+  GET runs again after a minute, for propagation. If Cloudflare always
+  refuses or cuts the mismatch, the counting transform is a second guard
+  that the platform never exercises, and step 11's comment says so.
 
 **12. The token.**
 
