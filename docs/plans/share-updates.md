@@ -326,7 +326,8 @@ under the link.
 
 The Settings Update repeats the preview's rows (about 20 lines of JSX)
 instead of importing `ui/reader`'s `Preview`. `ui/settings → ui/reader` breaks
-no rule, but it would be the first edge between two screens, and `ui/kit`
+no rule (and `ui/share → ui/reader` already exists), but it would make
+Settings depend on the reader sheet's internals for a few rows, and `ui/kit`
 must not import `share`. The duplication is named in the step's commit.
 
 ### D4. "Updated as I progress": growth and the cap (Q2)
@@ -694,8 +695,11 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 - CLAUDE.md map: `quran/` gains "the muṣḥaf's divisions (rubʿ, ḥizb) and
   āyah units"; `share/` gains "updates".
 - FOUND_ISSUES, numbered at merge (235 onward): the fallback keeps a
-  withdrawn share alive until the next release; `PublishedShares.tsx:154` and
-  `public/shares/README.md:35-36` say otherwise; the `ShareChapter.tsx:194`
+  withdrawn share alive until the next release; `PublishedShares.tsx:154`
+  (corrected in step 3) and `public/shares/README.md:35-36` (corrected in
+  step 5) said otherwise; a single-chapter publish rebuilt as an order span
+  could widen where TOC pages are out of order (caught in step 3's review,
+  fixed before step 4, related to 234); the `ShareChapter.tsx:194`
   comment (unless Q14 fixes it here); `share-add.mjs:19` (fixed in step 5,
   recorded); `rangeLabel` is read at Download from the live start and
   end, so a scroll between Preview and Download records the label of a
@@ -1212,7 +1216,7 @@ in.
 | Free plan: 1,000 writes a day to different keys, 1 write a second to the same key, 100,000 reads a day | a publish or update is one write, and a withdraw one delete. Two updates of one share inside a second fail the second; the app reports the Worker's error. 100,000 reads a day is far above a study circle's visits |
 | storage: 1 GB per account and per namespace | shares are permanent, so they share that 1 GB with the transfer relay's hour-long pieces if both namespaces are on one account. At 1 MiB a share this is about a thousand shares. proxy/README.md:177-178 is corrected ("1 GB a day" was wrong) |
 | propagation: "up to 60 seconds or more" | the app's wording says "about a minute, sometimes more" |
-| Worker Free CPU: 10 ms a request | the PUT body is **streamed** into KV as the transfer route does (`worker.js:341-345`), never read with `arrayBuffer()`. So the id check against the file header reads only the first bytes, in the counting transform that holds back the first chunk (P3-D1). Whether an errored stream leaves KV untouched is Cloudflare's behaviour: the in-memory KV cannot prove it, so step 11's staging probe sends an oversized chunked body and then a GET |
+| Worker Free CPU: 10 ms a request | the PUT body is **streamed** into KV as the transfer route does (`worker.js:341-345`), never read with `arrayBuffer()`. So the id check against the file header reads only the first bytes, in the counting transform that holds back the first chunk (P3-D1). Whether an errored stream leaves KV untouched is Cloudflare's behaviour: the in-memory KV cannot prove it, so step 11's staging probe sends a body past its stated length and then a GET (step 11 says how) |
 | `crypto.subtle.timingSafeEqual` under `compatibility_date = "2025-09-01"` | still to check; the hash-then-XOR comparison (P3-D2) does not depend on it |
 
 **Propagation compared with raw's CDN.**
@@ -1328,7 +1332,9 @@ These come after part 1's step 5 (they need the record fields and
 - A staging probe, added to `proxy/check.ps1` and run against staging, proves
   what the in-memory KV cannot (P3-D5). With the right token, it sends a
   PUT whose forced `Content-Length` is within the cap and whose body is not
-  (curl with the header set by hand). Cloudflare's own framing may refuse
+  (curl with the header set by hand). The body starts with a valid `HSH2`
+  header carrying the path's id; without it the Worker answers 400 before
+  anything is streamed, and the probe proves nothing. Cloudflare's own framing may refuse
   or cut the body before the Worker sees it; the probe records which
   happened. Either way, a GET of that id afterwards must be 404, or exactly
   the bytes the header allowed, and never more than `SHARE_MAX_BYTES`. The
