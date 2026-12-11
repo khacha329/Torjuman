@@ -697,7 +697,12 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   withdrawn share alive until the next release; `PublishedShares.tsx:154` and
   `public/shares/README.md:35-36` say otherwise; the `ShareChapter.tsx:194`
   comment (unless Q14 fixes it here); `share-add.mjs:19` (fixed in step 5,
-  recorded). The two KV figures that disagreed are not listed: the owner's
+  recorded); `rangeLabel` is read at Download from the live start and
+  end, so a scroll between Preview and Download records the label of a
+  chapter other than the one sealed (found in step 2's review; fixed in
+  step 4 only on the owner's word); the stale "banner" comments at
+  `bundle.ts:88` and `:207` and `ShareScreen.tsx:20-21` (the banner was
+  removed). The two KV figures that disagreed are not listed: the owner's
   approval commit corrected proxy/README.md, and `worker.js:306` was right.
 - DECISIONS: the owner's answers to Q2, Q5, Q7, Q9 and Part 3's Q17, Q21,
   Q23 and Q31.
