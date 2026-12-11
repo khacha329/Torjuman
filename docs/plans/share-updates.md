@@ -300,8 +300,11 @@ publish cut it, because its paragraphs need not be contiguous in order. For
 either kind, the update is accepted only when the first block id, the last
 block id and the paragraph count all equal what was published. Anything
 else is refused as "contents changed", with directions to re-pick the range
-under "Publish as". The update never publishes a different set of
-paragraphs silently.
+under "Publish as". Ends plus count are not a proof that the set is the
+same: a swap of paragraphs at an equal count would pass. But the causes of
+drift (a page fetched again or re-parsed, a crawl filling a page, a
+sub-heading moved by a contents re-read, FOUND_ISSUES 230) all add, drop or
+move paragraphs, and so are caught.
 
 **Records made before this change have no `range`** (Q4). Their Update in
 Settings is disabled, with the text: "Open the book, choose the range in
@@ -758,7 +761,7 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 
 - **R1. A wrong span is published under a live link.** Update rebuilds the
   published span, checked by its first and last ids and its paragraph
-  count, and refuses any drift (D2, "As built") (Q3). The sheet shows
+  count, and refuses drift those checks can see (D2, "As built") (Q3). The sheet shows
   Starts/Ends and the dropped-paragraphs count before download. Caught by
   verify:share steps 3, 4 and 8, and by M.
 - **R2. Āyah boundaries land a paragraph off** on a real tafsir: an
