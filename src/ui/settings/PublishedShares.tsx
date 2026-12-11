@@ -34,19 +34,19 @@ import { saveFile } from '../../lib/saveFile';
 // ---------------------------------------------------------------------------
 // Updating
 //
-// "Update" rebuilds the span the record stored, by block id, with the work
-// added since, and seals it under the same id and key (share/updateShare.ts),
-// so the link people already hold shows the new version once the file is
-// pushed. It is offered only where that span can be rebuilt exactly: not for a
-// record from before ranges were stored, nor when the book or the span's ends
-// are gone; each says what to do instead. A single chapter whose heading no
-// longer covers exactly the published paragraphs is found only once the panel
-// rebuilds, since that needs the whole book, and is refused there with the
-// same kind of directions. The panel repeats the share sheet's
-// preview rows rather than importing them from ui/reader/ShareChapter.tsx:
-// Settings would then depend on the reader sheet's internals for four rows of
-// a table (docs/plans/share-updates.md, D3). As at a first publish, the
-// record is written once the download has been started.
+// "Update" cuts the span the record stored again, the way the publish cut it,
+// with the work added since, and seals it under the same id and key
+// (share/updateShare.ts), so the link people already hold shows the new
+// version once the file is pushed. It is offered only where that span can be
+// rebuilt exactly: not for a record from before ranges were stored, nor when
+// the book or the span's ends are gone; each says what to do instead. A span
+// whose cut no longer has the published first paragraph, last paragraph and
+// paragraph count is found only once the panel rebuilds, since that needs the
+// whole book, and is refused there with the same kind of directions. The
+// panel repeats the share sheet's preview rows rather than importing them from
+// ui/reader/ShareChapter.tsx: Settings would then depend on the reader sheet's
+// internals for four rows of a table (docs/plans/share-updates.md, D3). As at
+// a first publish, the record is written once the download has been started.
 // ---------------------------------------------------------------------------
 
 export function PublishedShares() {
@@ -312,6 +312,9 @@ function Update({
 
       {(state.status === 'ready' || state.status === 'downloaded') && (
         <>
+          {/* True as stated: rebuild accepts a cut only when its first and last
+              paragraph ids and its paragraph count equal the published file's
+              (share/updateShare.ts, rangeForRecord). */}
           <p className="text-muted">
             The same paragraphs as published, with the cards and marks they hold now.
           </p>

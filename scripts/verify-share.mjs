@@ -97,8 +97,12 @@ import {
   SHARED_ENTITIES,
   SHARED_MARKS,
   SHARED_NODE,
+  SHARED_SURAH,
   SHARED_TITLE,
+  SURAHS,
+  surahTitle,
   tafsirRows,
+  tocNodeId,
 } from './tafsirFixture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -527,6 +531,55 @@ async function ownerSide(browser, base, profile, dir) {
   check('the refusals wrote nothing', (await idb(page, 'all', 'shareRecords')).filter((row) => row.revision === 2).length, 1);
   await published.locator('div.rounded-md.border', { hasText: 'عنوان محذوف' }).scrollIntoViewIfNeeded();
   await shot('05d-update-contents-changed');
+
+  // The paragraph count is the third check: a chapter whose ends are both in
+  // place but whose published file held one paragraph more (a sub-heading
+  // moved out, say) is refused too. And a two-chapter span, the sūrah before
+  // the shared one through the shared one, cut as the order span between its
+  // ends as it was published, updates.
+  const earlier = SURAHS[SURAHS.findIndex((surah) => surah.number === SHARED_SURAH) - 1];
+  const bookBlocks = tafsirRows().blocks;
+  const spanStart = bookBlocks.find((block) => block.tocNodeId === tocNodeId(earlier.number));
+  const spanEnd = bookBlocks.find((block) => block.id === SHARED_BLOCKS[SHARED_BLOCKS.length - 1]);
+  const spanIds = bookBlocks.filter((block) => block.order >= spanStart.order && block.order <= spanEnd.order).map((block) => block.id);
+  const whole = { firstBlockId: SHARED_BLOCKS[0], lastBlockId: SHARED_BLOCKS[SHARED_BLOCKS.length - 1], by: { kind: 'toc', startTocId: SHARED_NODE, endTocId: null } };
+  // An ASCII id, as every real one is (generateShareId): openFile reads the
+  // file's header id as Latin-1, which the Arabic labels above are not.
+  const spanRecord = legacy('سورتان', BOOK, 7000, {
+    id: 'span-two-chapters',
+    range: { firstBlockId: spanStart.id, lastBlockId: spanEnd.id, by: { kind: 'toc', startTocId: tocNodeId(earlier.number), endTocId: SHARED_NODE } },
+    revision: 1, blocks: spanIds.length,
+  });
+  await idb(page, 'put', 'shareRecords', [
+    legacy('عدد مختلف', BOOK, 6000, { range: whole, revision: 1, blocks: SHARED_BLOCKS.length + 1 }),
+    spanRecord,
+  ]);
+  await page.reload();
+  await published.getByText('عدد مختلف').waitFor();
+  check('a chapter whose ends are in place but whose paragraph count differs: no download, with directions',
+    await changed('عدد مختلف'), [true, 0, true]);
+
+  const spanCard = published.locator('div.rounded-md.border', { hasText: 'سورتان' });
+  await press(profile, spanCard.getByRole('button', { name: 'Update' }));
+  // Found from the list, not the row: the update relabels the row from its
+  // headings, and the one open panel stays open through that.
+  const spanPanel = published.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+  await spanPanel.getByRole('button', { name: 'Download the update' }).waitFor();
+  check('a two-chapter span: the same paragraph count before and after',
+    (await spanPanel.locator('tbody tr').first().evaluate((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent))),
+    ['Paragraphs', String(spanIds.length), String(spanIds.length)]);
+  const spanDownloading = page.waitForEvent('download');
+  await press(profile, spanPanel.getByRole('button', { name: 'Download the update' }));
+  const spanFile = readFileSync(await (await spanDownloading).path());
+  await spanPanel.getByText('npm run share:add -- --replace').waitFor();
+  const spanOpened = await openFile(spanFile, record.key);
+  check('a two-chapter span: the update carries exactly the span published, as revision 2',
+    [spanOpened.id, spanOpened.bundle.blocks.map((block) => block.id), spanOpened.bundle.revision],
+    [spanRecord.id, spanIds, 2]);
+  const spanStored = (await idb(page, 'all', 'shareRecords')).find((row) => row.id === spanRecord.id);
+  check('a two-chapter span: the record is revision 2, keeps its range, and is labelled from both headings',
+    [spanStored.revision, spanStored.range, spanStored.blocks, spanStored.rangeLabel],
+    [2, spanRecord.range, spanIds.length, `${surahTitle(earlier)} — ${SHARED_TITLE}`]);
 
   await context.close();
   return { id: record.id, key: record.key, bytes, filePath, updateBytes, updatePath };

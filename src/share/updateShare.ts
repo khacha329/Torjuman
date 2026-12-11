@@ -14,11 +14,16 @@ import { fromBase64Url, sealBundle } from './crypto';
 // revision) and sealed with the record's own key. sealBundle draws a fresh IV
 // on every call, so a second body under one key is sound (crypto.ts).
 //
-// What is rebuilt is the span the record stored, by immutable block id
-// (docs/plans/share-updates.md, D2 and the owner's answer to Q3): the
-// paragraphs the owner previewed and published, never one recomputed from the
-// TOC or the āyāt, which a contents re-read or a re-detection can move
-// without anyone noticing. Changing the range is the share sheet's job.
+// What is rebuilt is the span the record stored (docs/plans/share-updates.md,
+// D2 and the owner's answer to Q3): exactly the paragraphs the owner previewed
+// and published, or nothing. The record keeps the span's first and last block
+// ids and how it was chosen, and the span is cut again the way the publish cut
+// it: a single chapter from its heading (chapterRange, the TOC subtree), a run
+// of chapters as the order span between the stored ends (orderRange). The cut
+// is accepted only if its first id, its last id and its paragraph count all
+// equal what was published; otherwise the update is refused with directions,
+// since a contents re-read or a repair can move paragraphs without anyone
+// noticing. Changing the range is the share sheet's job.
 //
 // Nothing here writes: the caller downloads the file and then stores the
 // record `rebuild` returns, as a first publish does.
@@ -52,9 +57,9 @@ export function blockerText(blocker: UpdateBlocker): string {
       );
     case 'contents-changed':
       return (
-        'The book’s contents have changed since this chapter was published, so its heading no longer ' +
-        'covers the same paragraphs. Open the book, choose the range in Share, and pick this link under ' +
-        '“Publish as”.'
+        'The book’s contents have changed since this was published, so the same range no longer ' +
+        'covers exactly the paragraphs published. Open the book, choose the range in Share, and pick ' +
+        'this link under “Publish as”.'
       );
     case 'check-failed':
       return `Could not check this share: ${blocker.message}`;
@@ -105,9 +110,9 @@ async function ends(
 /**
  * Why Update is not offered for a record, or null when it is. Cheap enough
  * to ask for every row of Published chapters: a book row and two blocks.
- * Whether a single chapter's heading still covers the stored span needs the
- * whole book, so that is found when the panel rebuilds ('contents-changed'),
- * not here.
+ * Whether the range, cut again, still gives the published paragraphs needs
+ * the whole book, so that is found when the panel rebuilds
+ * ('contents-changed'), not here.
  *
  * Never rejects: a row that cannot be checked says so, and the rest of the
  * list still renders. The message is a storage error's, with the record's
@@ -146,24 +151,36 @@ export async function rangeForRecord(storage: StorageAdapter, record: ShareRecor
   // two ends could take in paragraphs that were never published, so it is
   // rebuilt the way it was built, and refused if the subtree no longer starts
   // and ends where the published file did (Q3: exactly the span published).
+  let cut: ShareRange;
   if (stored.by.kind === 'toc' && stored.by.endTocId === null) {
     const { startTocId } = stored.by;
     if (!tocNodes.some((node) => node.id === startTocId)) {
       return { ok: false, blocker: { reason: 'contents-changed' } };
     }
-    const chapter = chapterRange(blocks, tocNodes, startTocId);
-    const firstId = chapter.blocks[0]?.id;
-    const lastId = chapter.blocks[chapter.blocks.length - 1]?.id;
+    cut = chapterRange(blocks, tocNodes, startTocId);
+    const firstId = cut.blocks[0]?.id;
+    const lastId = cut.blocks[cut.blocks.length - 1]?.id;
     if (firstId !== first.id || lastId !== last.id) {
       return { ok: false, blocker: { reason: 'contents-changed' } };
     }
-    return { ok: true, range: { ...chapter, label }, label };
+  } else {
+    // A run of chapters was published through orderRange, between the first
+    // chapter's first block and the last chapter's last, so the order span
+    // between the two stored ends is exactly what was published.
+    cut = orderRange(blocks, first.order, last.order);
   }
 
-  // A run of chapters was published through orderRange, between the first
-  // chapter's first block and the last chapter's last, so the order span
-  // between the two stored ends is exactly what was published.
-  return { ok: true, range: { ...orderRange(blocks, first.order, last.order), label }, label };
+  // Both ends in place is not enough: between them a sub-heading can have
+  // moved in or out of the chapter (its parentId changed) or paragraphs been
+  // added or dropped, when the contents were read again (FOUND_ISSUES 230 and
+  // 233 are how). The record's count is the published file's own (statsFor,
+  // rewritten after every update), and a book's paragraphs change only when
+  // the book is re-read or repaired, never through cards or marks, so a
+  // different count is real drift and nothing else.
+  if (cut.blocks.length !== record.blocks) {
+    return { ok: false, blocker: { reason: 'contents-changed' } };
+  }
+  return { ok: true, range: { ...cut, label }, label };
 }
 
 export interface Rebuilt {
