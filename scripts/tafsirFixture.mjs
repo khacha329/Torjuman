@@ -282,6 +282,16 @@ const MARKS = [
   mark('mark-elsewhere', 'read', 'block', lastOf(prevSurah), 0, lastOf(prevSurah), textOf(lastOf(prevSurah)).length),
 ];
 
+/**
+ * A card added after the first publish, for an update to carry: on the
+ * sūrah's introduction, near the top, so a visitor sees it without scrolling.
+ */
+export const ADDED_ENGLISH = 'The introduction, in a placeholder translation added after the first publish.';
+export function addedCard() {
+  const intro = SHARED_BLOCKS[1];
+  return card('card-added', intro, 0, intro, textOf(intro).length, ADDED_ENGLISH);
+}
+
 /** What a bundle of the shared sūrah must carry, by id. */
 export const SHARED_CARDS = ['card-lemma', 'card-commentary'];
 export const SHARED_MARKS = ['mark-read', 'mark-skip'];

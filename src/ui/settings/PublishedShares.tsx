@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import type { ShareRecord } from '../../types';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
-import { Button, SettingsSection } from '../kit';
+import { blockerText, rebuild, updateBlocker, type Rebuilt, type UpdateBlocker } from '../../share/updateShare';
+import { Button, SettingsSection, Spinner } from '../kit';
 import { formatBytes } from '../../lib/format';
+import { saveFile } from '../../lib/saveFile';
 
 // Chapters this device has published, and the honest limits of that list.
 //
@@ -28,6 +30,19 @@ import { formatBytes } from '../../lib/format';
 // file to delete and push. Saying "Delete" would claim an effect the app does
 // not have, and the failure would be silent: the author would believe a chapter
 // was withdrawn while its link kept working.
+//
+// ---------------------------------------------------------------------------
+// Updating
+//
+// "Update" rebuilds the span the record stored, by block id, with the work
+// added since, and seals it under the same id and key (share/updateShare.ts),
+// so the link people already hold shows the new version once the file is
+// pushed. It is offered only where that span can be rebuilt exactly: not for a
+// record from before ranges were stored, nor when the book or the span's ends
+// are gone; each says what to do instead. The panel repeats the share sheet's
+// preview rows rather than importing them from ui/reader, which would be the
+// first edge between two screens (docs/plans/share-updates.md, D3). As at a
+// first publish, the record is written once the download has been started.
 // ---------------------------------------------------------------------------
 
 export function PublishedShares() {
@@ -35,9 +50,15 @@ export function PublishedShares() {
   const [records, setRecords] = useState<ShareRecord[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<ShareRecord | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  /** Why each record cannot be updated, by id; null where it can. */
+  const [blockers, setBlockers] = useState<Map<string, UpdateBlocker | null>>(new Map());
 
   const refresh = useCallback(async () => {
-    setRecords(await storage.listShareRecords());
+    const list = await storage.listShareRecords();
+    const reasons = await Promise.all(list.map((record) => updateBlocker(storage, record)));
+    setBlockers(new Map(list.map((record, index) => [record.id, reasons[index]])));
+    setRecords(list);
   }, [storage]);
 
   useEffect(() => {
@@ -87,6 +108,10 @@ export function PublishedShares() {
                 <span className="shrink-0 text-[11px] text-muted">
                   {new Date(record.createdAt).toLocaleDateString()} ·{' '}
                   {formatBytes(record.bytes)}
+                  {/* Kept in its place, newest first publication first (Q15):
+                      an update says so here rather than moving the row. */}
+                  {record.updatedAt !== undefined &&
+                    ` · rev ${record.revision ?? 1} · updated ${new Date(record.updatedAt).toLocaleDateString()}`}
                 </span>
               </div>
 
@@ -99,14 +124,44 @@ export function PublishedShares() {
                   cards · {record.marks.toLocaleString()} marks
                 </span>
                 <span className="ms-auto flex shrink-0 gap-2">
+                  <Button
+                    onClick={() => {
+                      setWithdrawing(null);
+                      setUpdatingId(record.id);
+                    }}
+                    disabled={blockers.get(record.id) !== null}
+                  >
+                    Update
+                  </Button>
                   <Button onClick={() => copy(record)}>
                     {copiedId === record.id ? 'Copied' : 'Copy link'}
                   </Button>
-                  <Button variant="danger" onClick={() => setWithdrawing(record)}>
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      setUpdatingId(null);
+                      setWithdrawing(record);
+                    }}
+                  >
                     Withdraw
                   </Button>
                 </span>
               </div>
+
+              {(() => {
+                const blocker = blockers.get(record.id);
+                return blocker ? (
+                  <p className="mt-1 text-[11px] text-muted">{blockerText(blocker)}</p>
+                ) : null;
+              })()}
+
+              {updatingId === record.id && (
+                <Update
+                  record={record}
+                  onClose={() => setUpdatingId(null)}
+                  onStored={refresh}
+                />
+              )}
 
               {withdrawing?.id === record.id && (
                 <Withdraw
@@ -151,7 +206,8 @@ function Withdraw({
           <code className="rounded bg-notice-strong px-1">
             public/shares/{shareFileName(record.id)}
           </code>{' '}
-          and push. The link stops working then, not before.
+          and push. GitHub stops serving it then; but if the file was in the last release,
+          the copy shipped with it keeps answering the link until the next release.
         </li>
         <li>Forget the local record here, so it leaves this list.</li>
       </ol>
@@ -170,5 +226,170 @@ function Withdraw({
         </Button>
       </div>
     </div>
+  );
+}
+
+type UpdateState =
+  | { status: 'working' }
+  | { status: 'ready'; rebuilt: Rebuilt }
+  | { status: 'downloaded'; rebuilt: Rebuilt }
+  | { status: 'blocked'; blocker: UpdateBlocker }
+  | { status: 'error'; message: string };
+
+/**
+ * The Update panel: the rebuilt file's counts against the published ones, what
+ * a visitor will see, and the download. Built as soon as it opens, so the
+ * numbers are the file's own, as the share sheet's preview is.
+ */
+function Update({
+  record,
+  onClose,
+  onStored,
+}: {
+  record: ShareRecord;
+  onClose: () => void;
+  onStored: () => Promise<void>;
+}) {
+  const { storage } = useApp();
+  const [state, setState] = useState<UpdateState>({ status: 'working' });
+
+  useEffect(() => {
+    let cancelled = false;
+    rebuild(storage, record).then(
+      (result) => {
+        if (cancelled) return;
+        setState(result.ok ? { status: 'ready', rebuilt: result.rebuilt } : { status: 'blocked', blocker: result.blocker });
+      },
+      (cause: unknown) => {
+        if (!cancelled) setState({ status: 'error', message: cause instanceof Error ? cause.message : String(cause) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // Built once per opening, keyed by the record's id and not the record:
+    // storing the update changes the record, and rebuilding then would offer
+    // the same file a second time.
+  }, [storage, record.id]);
+
+  const download = async (rebuilt: Rebuilt) => {
+    // The same name as the first file: the link looks the chapter up by it.
+    void saveFile(
+      new Blob([rebuilt.bytes as BlobPart], { type: 'application/octet-stream' }),
+      shareFileName(record.id),
+    );
+    // Stored once the download has been started, as a first publish is.
+    await storage.putShareRecord(rebuilt.record);
+    setState({ status: 'downloaded', rebuilt });
+    await onStored();
+  };
+
+  return (
+    <div className="mt-2 space-y-2 rounded-md border border-rule bg-parchment px-3 py-2 text-[11px]">
+      <p className="font-medium">Update this chapter under the same link</p>
+
+      {state.status === 'working' && <Spinner label="Rebuilding and sealing…" />}
+
+      {state.status === 'blocked' && <p className="text-muted">{blockerText(state.blocker)}</p>}
+
+      {state.status === 'error' && (
+        <p className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-danger-text">
+          {state.message}
+        </p>
+      )}
+
+      {(state.status === 'ready' || state.status === 'downloaded') && (
+        <>
+          <p className="text-muted">
+            The same paragraphs as published, with the cards and marks they hold now.
+          </p>
+          <Comparison record={record} rebuilt={state.rebuilt} />
+        </>
+      )}
+
+      {state.status === 'ready' && (
+        <>
+          <p>
+            The link stays the same. Once the new file is pushed, visitors get it on their next
+            load, after GitHub&apos;s cache lets go of the old one, usually within a few minutes.
+            A page already open keeps the version it loaded until it is reloaded.
+          </p>
+          {/* Q7: the history is readable by anyone who holds the key. */}
+          <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-notice-ink">
+            Git keeps every version you push, all under this one key, so anyone with the link
+            can read the earlier ones too, notes you have since deleted included. If a version
+            must not reach them, publish it as a new link instead.
+          </p>
+        </>
+      )}
+
+      {state.status === 'downloaded' && (
+        <ol className="list-decimal space-y-1 pl-4">
+          <li>
+            Downloaded as{' '}
+            <code className="rounded bg-rule/40 px-1 break-all">{shareFileName(record.id)}</code>{' '}
+            ({formatBytes(state.rebuilt.bytes.length)}). If your browser saved it under a different
+            name, that is fine: the next step reads the name from the file.
+          </li>
+          <li>
+            On the computer, run{' '}
+            <code className="rounded bg-rule/40 px-1 break-all">npm run share:add -- --replace &lt;the file&gt;</code>
+            , which replaces the published copy in{' '}
+            <code className="rounded bg-rule/40 px-1">public/shares/</code>.
+          </li>
+          <li>
+            Commit and push to <code className="rounded bg-rule/40 px-1">main</code>. The link is
+            unchanged; nothing needs sending again.
+          </li>
+        </ol>
+      )}
+
+      <div className="flex gap-2">
+        {state.status === 'ready' ? (
+          <>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" onClick={() => void download(state.rebuilt)}>
+              Download the update
+            </Button>
+          </>
+        ) : (
+          <Button onClick={onClose}>{state.status === 'downloaded' ? 'Done' : 'Cancel'}</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Published against rebuilt: the share sheet's preview rows, before and after. */
+function Comparison({ record, rebuilt }: { record: ShareRecord; rebuilt: Rebuilt }) {
+  const rows: [string, string, string][] = [
+    ['Paragraphs', record.blocks.toLocaleString(), rebuilt.record.blocks.toLocaleString()],
+    ['Cards', record.cards.toLocaleString(), rebuilt.record.cards.toLocaleString()],
+    ['Marks', record.marks.toLocaleString(), rebuilt.record.marks.toLocaleString()],
+    ['File size', formatBytes(record.bytes), formatBytes(rebuilt.bytes.length)],
+  ];
+  return (
+    <table className="w-full text-[11px]">
+      <thead>
+        <tr className="text-muted">
+          <th className="py-0.5 text-left font-normal" />
+          <th className="py-0.5 text-right font-normal">
+            Published{record.revision !== undefined ? ` (rev ${record.revision})` : ''}
+          </th>
+          <th className="py-0.5 text-right font-normal">Update (rev {rebuilt.record.revision})</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, before, after]) => (
+          <tr key={label} className="border-t border-rule/60">
+            <th scope="row" className="py-0.5 text-left font-normal text-muted">
+              {label}
+            </th>
+            <td className="py-0.5 text-right tabular-nums">{before}</td>
+            <td className="py-0.5 text-right tabular-nums">{after}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

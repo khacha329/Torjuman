@@ -34,6 +34,15 @@
 //     card telemetry. The link shown must be the one the record rebuilds, and
 //     Settings → Data → Published chapters must list the row. The seeded
 //     entity row must have survived the reader's open (the plan's R9);
+//   - the owner updates it (step 3): one more card written into the span,
+//     Settings → Update shows the counts before and after and what the
+//     visitor will see, Download the update gives `<id>.bin` again with the
+//     same header id and other bytes, decrypted as revision 2 with updatedAt,
+//     the first createdAt and the new card; the record keeps its key,
+//     createdAt and range and gains revision 2, updatedAt and the new counts;
+//     the row says "rev 2 · updated …" and stays in its place. A record from
+//     before ranges were stored, one whose book is not in the library and one
+//     whose span's ends are gone each show Update disabled with their reason;
 //   - the visitor, in a fresh context with an empty database: the link with
 //     the file on "GitHub" loads; with GitHub answering 404 and the deployed
 //     copy present it still loads (today's fallback, recorded as behaviour: it
@@ -41,7 +50,9 @@
 //     both 404 it says the chapter could not be found. Where it loads, the
 //     header names the book and the sūrah, every paragraph of the chapter and
 //     no other is rendered (counted by scrolling the page through), a card's
-//     English is on screen, and there is no Share button;
+//     English is on screen, and there is no Share button. After the update, a
+//     visitor whose GitHub still serves the first version (its cache) sees
+//     that, and a reload once it serves the update shows the new card;
 //   - share:add, run with its working directory in a temporary folder: a
 //     downloaded file under a browser's name is filed under its id; the same
 //     file again is skipped as identical; a different file with the same id
@@ -75,6 +86,8 @@ import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 import {
+  ADDED_ENGLISH,
+  addedCard,
   BOOK,
   BOOK_TITLE,
   CARD_ENGLISH,
@@ -386,8 +399,99 @@ async function ownerSide(browser, base, profile, dir) {
   await published.scrollIntoViewIfNeeded();
   await shot('05-published-chapters');
 
+  // ---- step 3: Update from Settings -----------------------------------------
+  //
+  // One more card in the published span, written as the reader writes one;
+  // then Update: the same id and key, a new body (a fresh IV, and the card),
+  // revision 2, and the record upserted in place.
+  console.log('  -- the owner updates it from Settings');
+  await idb(page, 'put', 'cards', [addedCard()]);
+  await page.reload();
+  await published.getByText(SHARED_TITLE).waitFor();
+  check('Update: offered on a record with its range', await row.getByRole('button', { name: 'Update' }).isEnabled(), true);
+  await press(profile, row.getByRole('button', { name: 'Update' }));
+  const panel = row.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+  await panel.getByRole('button', { name: 'Download the update' }).waitFor();
+  const comparison = await panel.locator('tbody tr').evaluateAll((rows) =>
+    rows.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent)));
+  check('Update: published against rebuilt counts', comparison.slice(0, 3), [
+    ['Paragraphs', String(SHARED_BLOCKS.length), String(SHARED_BLOCKS.length)],
+    ['Cards', String(SHARED_CARDS.length), String(SHARED_CARDS.length + 1)],
+    ['Marks', String(SHARED_MARKS.length), String(SHARED_MARKS.length)],
+  ]);
+  check('Update: the revisions in the heading', await panel.locator('thead th').evaluateAll((cells) => cells.map((cell) => cell.textContent)),
+    ['', 'Published (rev 1)', 'Update (rev 2)']);
+  check('Update: says the link stays and history is readable by link holders',
+    [(await panel.textContent()).includes('The link stays the same'), (await panel.textContent()).includes('anyone with the link')],
+    [true, true]);
+  await panel.scrollIntoViewIfNeeded();
+  await shot('05a-update-panel');
+
+  const updating = page.waitForEvent('download');
+  await press(profile, panel.getByRole('button', { name: 'Download the update' }));
+  const update = await updating;
+  check('Update: downloaded under the same name', update.suggestedFilename(), `${record.id}.bin`);
+  // Beside the first file, not over it: share:add below uses both.
+  const updatePath = join(dir, `rev2-${record.id}.bin`);
+  await update.saveAs(updatePath);
+  const updateBytes = readFileSync(updatePath);
+  await panel.getByText('npm run share:add -- --replace').waitFor();
+
+  const updated = await openFile(updateBytes, record.key);
+  check('Update: the header id is the same, the bytes are not', [updated.id, updateBytes.equals(bytes)], [record.id, false]);
+  check('Update: the bundle is revision 2, updated now, created when first published',
+    [updated.bundle.id, updated.bundle.revision, typeof updated.bundle.updatedAt, updated.bundle.updatedAt > record.createdAt, updated.bundle.createdAt],
+    [record.id, 2, 'number', true, record.createdAt]);
+  check('Update: the same paragraphs, and the new card', [updated.bundle.blocks.map((block) => block.id), sorted(updated.bundle.cards.map((card) => card.id))],
+    [SHARED_BLOCKS, sorted([...SHARED_CARDS, 'card-added'])]);
+
+  const after = await idb(page, 'all', 'shareRecords');
+  const stored = after.find((row) => row.id === record.id);
+  check('Update: still one record', after.length, 1);
+  check('Update: the record keeps its key, createdAt, range, title and label',
+    [stored.key, stored.createdAt, stored.range, stored.title, stored.rangeLabel],
+    [record.key, record.createdAt, record.range, record.title, record.rangeLabel]);
+  check('Update: the record has revision 2, the bundle\'s updatedAt, one more card and the new size',
+    [stored.revision, stored.updatedAt, stored.blocks, stored.cards, stored.marks, stored.bytes],
+    [2, updated.bundle.updatedAt, record.blocks, record.cards + 1, record.marks, updateBytes.length]);
+  await press(profile, panel.getByRole('button', { name: 'Done' }));
+  check('Update: the row says rev 2 and when', (await row.textContent()).includes(`rev 2 · updated ${await page.evaluate((at) => new Date(at).toLocaleDateString(), stored.updatedAt)}`), true);
+  check('Update: the row counts the new card', (await row.textContent()).includes(`${SHARED_CARDS.length + 1} cards`), true);
+  await shot('05b-updated');
+
+  // Records that cannot be updated: one from before ranges were stored, one
+  // whose book is no longer in the library, one whose span's ends are gone.
+  // Older than the real one, so they list after it (newest first, Q15).
+  const legacy = (id, bookId, age, extra = {}) => ({
+    id, key: record.key, title: `${BOOK_TITLE} — ${id}`, bookId, bookTitle: BOOK_TITLE, rangeLabel: id,
+    createdAt: record.createdAt - age, bytes: 1000, blocks: 1, cards: 0, marks: 0, ...extra,
+  });
+  const range = { firstBlockId: SHARED_BLOCKS[0], lastBlockId: SHARED_BLOCKS[1], by: { kind: 'toc', startTocId: SHARED_NODE, endTocId: null } };
+  await idb(page, 'put', 'shareRecords', [
+    legacy('سجل قديم', BOOK, 1000),
+    legacy('كتاب محذوف', 'shamela-880199', 2000, { range, revision: 1 }),
+    legacy('فقرات مفقودة', BOOK, 3000, { range: { ...range, firstBlockId: `${BOOK}:b9999` }, revision: 1 }),
+  ]);
+  await page.reload();
+  await published.getByText('سجل قديم').waitFor();
+  const blocked = async (label, words) => {
+    const card = published.locator('div.rounded-md.border', { hasText: label });
+    return [await card.getByRole('button', { name: 'Update' }).isDisabled(), (await card.textContent()).includes(words)];
+  };
+  check('a record from before ranges: Update disabled, with directions',
+    await blocked('سجل قديم', 'published before updates existed'), [true, true]);
+  check('a record whose book is gone: Update disabled, with its reason',
+    await blocked('كتاب محذوف', 'no longer in this library'), [true, true]);
+  check('a record whose span\'s ends are gone: Update disabled, with its reason',
+    await blocked('فقرات مفقودة', 'no longer in the book'), [true, true]);
+  check('the updated record is still first, the others after it (newest first publication)',
+    await published.locator('span.arabic.text-right').evaluateAll((spans) => spans.map((span) => span.textContent)),
+    [SHARED_TITLE, 'سجل قديم', 'كتاب محذوف', 'فقرات مفقودة']);
+  await published.locator('div.rounded-md.border', { hasText: 'سجل قديم' }).scrollIntoViewIfNeeded();
+  await shot('05c-update-disabled');
+
   await context.close();
-  return { id: record.id, key: record.key, bytes, filePath };
+  return { id: record.id, key: record.key, bytes, filePath, updateBytes, updatePath };
 }
 
 // ---- the visitor's side ------------------------------------------------------------
@@ -447,6 +551,7 @@ async function visitorSide(browser, base, profile, dir, share, scenario) {
     const english = page.getByText(CARD_ENGLISH);
     await english.waitFor({ timeout: 5000 }).catch(() => {});
     check(`${scenario.name}: a card's English is on screen`, await english.isVisible(), true);
+    check(`${scenario.name}: the first version: no card added since`, await page.getByText(ADDED_ENGLISH).count(), 0);
   } else {
     await page.getByText('This shared chapter could not be found.').waitFor({ timeout: 15_000 }).catch(() => {});
     check(`${scenario.name}: fetched from`, log, scenario.log);
@@ -473,6 +578,39 @@ const SCENARIOS = [
     log: [['raw', 404], ['deployed', 404]],
   },
 ];
+
+/**
+ * After the update: a visitor whose GitHub (its cache) still serves the first
+ * version sees that; a reload once it serves the update shows the new card,
+ * under the same link.
+ */
+async function visitorAfterUpdate(browser, base, profile, dir, share) {
+  console.log('  -- the visitor after the update: GitHub\'s cache, then the update');
+  const context = await newContext(browser, profile);
+  const log = [];
+  const raw = new Map([[share.id, share.bytes]]);
+  await serveShares(context, base, { raw, deployed: new Map(), log });
+  const page = await context.newPage();
+  watchErrors(page);
+  const cards = async () => {
+    await page.locator('header').first().getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+    const handle = page.getByRole('button', { name: /^▲ Cards/ });
+    if (profile.cardsHandle && (await handle.count()) === 1) await press(profile, handle);
+    await page.getByText(CARD_ENGLISH).waitFor({ timeout: 5000 }).catch(() => {});
+    return [await page.getByText(CARD_ENGLISH).isVisible(), await page.getByText(ADDED_ENGLISH).count()];
+  };
+  await page.goto(`${base}#/share/${share.id}/${share.key}`);
+  check('update not yet past GitHub\'s cache: the first version', await cards(), [true, 0]);
+  raw.set(share.id, share.updateBytes);
+  await page.reload();
+  const [first, added] = await cards();
+  await page.getByText(ADDED_ENGLISH).waitFor({ timeout: 5000 }).catch(() => {});
+  check('a reload once GitHub serves the update: the new card, same link',
+    [first, await page.getByText(ADDED_ENGLISH).isVisible(), added], [true, true, 1]);
+  check('both loads from GitHub', log, [['raw', 200], ['raw', 200]]);
+  await page.screenshot({ path: join(dir, '09-visitor-updated.png') });
+  await context.close();
+}
 
 // ---- share:add ---------------------------------------------------------------------
 
@@ -504,14 +642,13 @@ function shareAddPart(first, second) {
       [0, true, true]);
     check('the same file again: the filed copy is unchanged', readFileSync(filed).equals(first.bytes), true);
 
-    // A different file under the same id: today it replaces the filed one,
-    // with a line saying so (scripts/share-add.mjs:120-124, against its own
-    // header's "never overwrites without being told to"). Step 5 adds
+    // A different file under the same id, the update: today it replaces the
+    // filed one, with a line saying so (scripts/share-add.mjs:120-124, against
+    // its own header's "never overwrites without being told to"). Step 5 adds
     // --replace and turns this into a refusal.
-    const different = Buffer.from(first.bytes);
-    different[different.length - 1] ^= 0xff;
+    const different = first.updateBytes;
     const differentPath = join(downloads, 'chapter (2).bin');
-    writeFileSync(differentPath, different);
+    copyFileSync(first.updatePath, differentPath);
     result = run(differentPath);
     check('a different file with the same id: replaced, with a line',
       [result.status, result.out.includes(`replacing ${first.id}.bin (${first.bytes.length} → ${different.length} bytes)`), readFileSync(filed).equals(different)],
@@ -560,6 +697,7 @@ try {
     const share = await ownerSide(browser, base, profile, dir);
     shares.push(share);
     for (const scenario of SCENARIOS) await visitorSide(browser, base, profile, dir, share, scenario);
+    await visitorAfterUpdate(browser, base, profile, dir, share);
   }
 } catch (error) {
   console.error(`\nFAIL — the check could not run: ${error.stack ?? error.message}`);

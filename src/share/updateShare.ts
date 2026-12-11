@@ -1,0 +1,156 @@
+import type { StorageAdapter } from '../platform/storage/StorageAdapter';
+import type { Block, ShareRecord, ShareRecordRange, TocNode } from '../types';
+import { statsFor, type ShareBundle } from './bundle';
+import { buildBundle, orderRange, type ShareRange } from './buildBundle';
+import { fromBase64Url, sealBundle } from './crypto';
+
+// Updating a share: a new body under the same link.
+//
+// ---------------------------------------------------------------------------
+// Same id, same key, same span
+//
+// The link carries the id and the key, so an update keeps both: the bundle is
+// rebuilt with the record as `previous` (same id and createdAt, the next
+// revision) and sealed with the record's own key. sealBundle draws a fresh IV
+// on every call, so a second body under one key is sound (crypto.ts).
+//
+// What is rebuilt is the span the record stored, by immutable block id
+// (docs/plans/share-updates.md, D2 and the owner's answer to Q3): the
+// paragraphs the owner previewed and published, never one recomputed from the
+// TOC or the āyāt, which a contents re-read or a re-detection can move
+// without anyone noticing. Changing the range is the share sheet's job.
+//
+// Nothing here writes: the caller downloads the file and then stores the
+// record `rebuild` returns, as a first publish does.
+// ---------------------------------------------------------------------------
+
+/** Why a record cannot be updated from Settings, with what to do instead. */
+export type UpdateBlocker =
+  | { reason: 'no-range' }
+  | { reason: 'book-gone' }
+  | { reason: 'blocks-gone' };
+
+/** The sentence Settings shows for each blocker. */
+export function blockerText(blocker: UpdateBlocker): string {
+  switch (blocker.reason) {
+    case 'no-range':
+      return (
+        'This chapter was published before updates existed, so its paragraphs were not recorded. ' +
+        'Open the book, choose the range in Share, and pick this link under “Publish as”.'
+      );
+    case 'book-gone':
+      return (
+        'The book this was published from is no longer in this library. Import it again to update ' +
+        'the chapter; the link keeps working meanwhile.'
+      );
+    case 'blocks-gone':
+      return (
+        'The first or last paragraph published is no longer in the book, so the span cannot be ' +
+        'rebuilt as it was. Open the book, choose the range in Share, and pick this link under “Publish as”.'
+      );
+  }
+}
+
+export type RangeForRecord =
+  | { ok: true; range: ShareRange; label: string }
+  | { ok: false; blocker: UpdateBlocker };
+
+/**
+ * The record's label, from its own range rather than from anything on screen:
+ * the start chapter's title, and the end's after a dash, as the share sheet
+ * labels a first publish. The record's stored label when a TOC id is no
+ * longer found (a contents re-read can renumber them: FOUND_ISSUES 230).
+ */
+function labelFor(by: ShareRecordRange['by'], tocNodes: TocNode[], fallback: string): string {
+  if (by.kind !== 'toc') return fallback;
+  const title = (id: string) => tocNodes.find((node) => node.id === id)?.title;
+  const start = title(by.startTocId);
+  if (start === undefined) return fallback;
+  if (by.endTocId === null) return start;
+  const end = title(by.endTocId);
+  return end === undefined ? fallback : `${start} — ${end}`;
+}
+
+/** The span's two ends, or why the record cannot be updated. Reads two blocks, not the book. */
+async function ends(
+  storage: StorageAdapter,
+  record: ShareRecord,
+): Promise<{ blocker: UpdateBlocker } | { range: ShareRecordRange; first: Block; last: Block }> {
+  if (!record.range) return { blocker: { reason: 'no-range' } };
+  const book = await storage.getBook(record.bookId);
+  if (!book) return { blocker: { reason: 'book-gone' } };
+  const [first, last] = await Promise.all([
+    storage.getBlock(record.range.firstBlockId),
+    storage.getBlock(record.range.lastBlockId),
+  ]);
+  if (!first || !last || first.bookId !== book.id || last.bookId !== book.id) {
+    return { blocker: { reason: 'blocks-gone' } };
+  }
+  return { range: record.range, first, last };
+}
+
+/**
+ * Why Update is not offered for a record, or null when it is. Cheap enough
+ * to ask for every row of Published chapters: a book row and two blocks.
+ */
+export async function updateBlocker(storage: StorageAdapter, record: ShareRecord): Promise<UpdateBlocker | null> {
+  const found = await ends(storage, record);
+  return 'blocker' in found ? found.blocker : null;
+}
+
+/** The stored span's blocks, in reading order, or why there are none. */
+export async function rangeForRecord(storage: StorageAdapter, record: ShareRecord): Promise<RangeForRecord> {
+  const found = await ends(storage, record);
+  if ('blocker' in found) return { ok: false, blocker: found.blocker };
+  const { range: stored, first, last } = found;
+
+  const [blocks, tocNodes] = await Promise.all([storage.listBlocks(record.bookId), storage.listTocNodes(record.bookId)]);
+  const label = labelFor(stored.by, tocNodes, record.rangeLabel);
+  return { ok: true, range: { ...orderRange(blocks, first.order, last.order), label }, label };
+}
+
+export interface Rebuilt {
+  bundle: ShareBundle;
+  /** The file to download as `<id>.bin`: the same name as before. */
+  bytes: Uint8Array;
+  /** The record to store once the download has been started. */
+  record: ShareRecord;
+}
+
+/**
+ * The record after an update: the same id, key, createdAt and range; the
+ * next revision and its time; the counts, size, title and label of the new
+ * file.
+ */
+export function recordAfter(record: ShareRecord, bundle: ShareBundle, bytes: Uint8Array, label: string): ShareRecord {
+  const stats = statsFor(bundle);
+  return {
+    ...record,
+    title: bundle.title,
+    bookTitle: bundle.sourceBook.title,
+    rangeLabel: label,
+    bytes: bytes.length,
+    blocks: stats.blocks,
+    cards: stats.cards,
+    marks: stats.marks,
+    updatedAt: bundle.updatedAt,
+    revision: bundle.revision,
+  };
+}
+
+/** Rebuild the record's span, sealed under its own id and key. */
+export async function rebuild(
+  storage: StorageAdapter,
+  record: ShareRecord,
+): Promise<{ ok: true; rebuilt: Rebuilt } | { ok: false; blocker: UpdateBlocker }> {
+  const found = await rangeForRecord(storage, record);
+  if (!found.ok) return found;
+
+  const bundle = await buildBundle(storage, {
+    bookId: record.bookId,
+    range: found.range,
+    previous: { id: record.id, createdAt: record.createdAt, revision: record.revision ?? 1 },
+  });
+  const bytes = await sealBundle(bundle, fromBase64Url(record.key));
+  return { ok: true, rebuilt: { bundle, bytes, record: recordAfter(record, bundle, bytes, found.label) } };
+}
