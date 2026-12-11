@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { hrefFor } from '../../app/router';
-import type { Block, TocNode } from '../../types';
+import type { Block, ShareRecordRange, TocNode } from '../../types';
 import { statsFor, type ShareBundle } from '../../share/bundle';
 import { buildBundle, chapterRange, orderRange, tocSubtree } from '../../share/buildBundle';
 import { generateShareKey, InsecureContextError, sealBundle, toBase64Url } from '../../share/crypto';
@@ -92,6 +92,12 @@ interface Sealed {
   bundle: ShareBundle;
   key: Uint8Array;
   bytes: Uint8Array;
+  /**
+   * The chapters chosen, as they were when the preview was built: the chapter
+   * on screen can change under the open sheet, and the record must name the
+   * range that was sealed.
+   */
+  by: ShareRecordRange['by'];
 }
 
 type State =
@@ -168,13 +174,14 @@ export function ShareChapter({
 
   const preview = async () => {
     const range = buildRange();
-    if (!range) return;
+    if (!range || !start) return;
+    const by: ShareRecordRange['by'] = { kind: 'toc', startTocId: start.id, endTocId: end?.id ?? null };
     setState({ status: 'working' });
     try {
       const bundle = await buildBundle(storage, { bookId, range });
       const key = generateShareKey();
       const bytes = await sealBundle(bundle, key);
-      setState({ status: 'preview', sealed: { bundle, key, bytes } });
+      setState({ status: 'preview', sealed: { bundle, key, bytes, by } });
     } catch (cause) {
       setState({
         status: 'error',
@@ -205,6 +212,14 @@ export function ShareChapter({
       blocks: stats.blocks,
       cards: stats.cards,
       marks: stats.marks,
+      // The span as sealed, by block id, so an update rebuilds exactly what
+      // was previewed and published (docs/plans/share-updates.md, D2).
+      range: {
+        firstBlockId: sealed.bundle.blocks[0].id,
+        lastBlockId: sealed.bundle.blocks[sealed.bundle.blocks.length - 1].id,
+        by: sealed.by,
+      },
+      revision: sealed.bundle.revision ?? 1,
     });
 
     setState({ status: 'published', sealed, link });

@@ -38,4 +38,46 @@ export interface ShareRecord {
   blocks: number;
   cards: number;
   marks: number;
+  // The three fields below are optional because a record written before
+  // updates existed lacks them, and it stays a valid record: everything that
+  // reads one treats them as possibly missing. They are values inside rows
+  // of the existing `shareRecords` store, not a store, index or key path, so
+  // there is no DB_VERSION bump (CLAUDE.md trap 6, last paragraph, and the
+  // owner's ruling it cites). The work backup and the whole-tablet transfer
+  // copy rows whole, so the fields travel with no code of their own.
+  /**
+   * The exact span published, for an update to rebuild
+   * (docs/plans/share-updates.md, D2 and Q3). Absent on a record from before
+   * updates existed.
+   */
+  range?: ShareRecordRange;
+  /** When the share was last updated; absent until its first update. */
+  updatedAt?: number;
+  /** 1 when published, one more on each update; absent on an older record, which reads as 1. */
+  revision?: number;
+}
+
+/**
+ * The span a share was published from.
+ *
+ * Kept by immutable block id (Block.id), never by TOC node or āyah: a contents
+ * re-read can renumber TOC ids (FOUND_ISSUES 230) and re-detection can move an
+ * āyah boundary by a paragraph, and the span the owner saw in the preview and
+ * published is the one thing an update must not move without being asked.
+ * `by` says how it was chosen, for the label and for picking it again.
+ */
+export interface ShareRecordRange {
+  firstBlockId: string;
+  lastBlockId: string;
+  by:
+    | { kind: 'toc'; startTocId: string; endTocId: string | null }
+    | {
+        kind: 'ayah';
+        unit: 'surah' | 'hizb' | 'rub';
+        first: number;
+        last: number;
+        /** "s:a" of the first and last lemma. */
+        from: string;
+        to: string;
+      };
 }

@@ -27,7 +27,9 @@
 //     a sūrah from Contents, Share, Preview (its counts), Download. The file is
 //     taken from the download event and read here, outside the app: its
 //     header, and its body decrypted with the key from the `shareRecords` row
-//     (read with raw IndexedDB). The bundle must carry exactly the chapter's
+//     (read with raw IndexedDB), which must hold the span published by block
+//     id, how it was chosen and revision 1 (step 2). The bundle must carry
+//     revision 1 and exactly the chapter's
 //     paragraphs, the cards, marks and entity with both ends in it, and no
 //     card telemetry. The link shown must be the one the record rebuilds, and
 //     Settings → Data → Published chapters must list the row. The seeded
@@ -81,6 +83,7 @@ import {
   SHARED_CARDS,
   SHARED_ENTITIES,
   SHARED_MARKS,
+  SHARED_NODE,
   SHARED_TITLE,
   tafsirRows,
 } from './tafsirFixture.mjs';
@@ -225,7 +228,9 @@ async function newContext(browser, profile) {
 }
 
 function watchErrors(page) {
+  // Counted as a check that failed, so the summary's two numbers agree.
   page.on('pageerror', (error) => {
+    checks++;
     failures++;
     console.log(`  FAIL  pageerror: ${error.message}`);
   });
@@ -333,8 +338,15 @@ async function ownerSide(browser, base, profile, dir) {
   const u = new URL(base);
   check('the file: HSH2, gzipped', [opened.magic, opened.gzip], ['HSH2', true]);
   check('the file is named <id from its header>.bin', fileName, `${opened.id}.bin`);
-  check('the record: its fields (today\'s shape)', sorted(Object.keys(record)),
-    ['blocks', 'bookId', 'bookTitle', 'bytes', 'cards', 'createdAt', 'id', 'key', 'marks', 'rangeLabel', 'title']);
+  check('the record: its fields (no updatedAt before an update)', sorted(Object.keys(record)),
+    ['blocks', 'bookId', 'bookTitle', 'bytes', 'cards', 'createdAt', 'id', 'key', 'marks', 'range', 'rangeLabel', 'revision', 'title']);
+  // The span by block id, first and last as sealed, and how it was chosen
+  // (docs/plans/share-updates.md, D2): one sūrah from Contents, no end.
+  check('the record: its range is the span published, chosen from the TOC', record.range, {
+    firstBlockId: SHARED_BLOCKS[0], lastBlockId: SHARED_BLOCKS[SHARED_BLOCKS.length - 1],
+    by: { kind: 'toc', startTocId: SHARED_NODE, endTocId: null },
+  });
+  check('the record: revision 1', record.revision, 1);
   check('the record: id, title, book, range label, size, counts',
     [record.id, record.title, record.bookId, record.bookTitle, record.rangeLabel, record.bytes, record.blocks, record.cards, record.marks],
     [opened.id, `${BOOK_TITLE} — ${SHARED_TITLE}`, BOOK, BOOK_TITLE, SHARED_TITLE, bytes.length,
@@ -345,6 +357,9 @@ async function ownerSide(browser, base, profile, dir) {
   const { bundle } = opened;
   check('the bundle: version, id, title, createdAt as recorded',
     [bundle.version, bundle.id, bundle.title, bundle.createdAt], [1, record.id, record.title, record.createdAt]);
+  check('the bundle: revision 1, and no updatedAt on a first publish', [bundle.revision, 'updatedAt' in bundle], [1, false]);
+  check('the record\'s range is the bundle\'s first and last paragraph',
+    [record.range?.firstBlockId, record.range?.lastBlockId], [bundle.blocks[0].id, bundle.blocks[bundle.blocks.length - 1].id]);
   check('the bundle: exactly the chapter\'s paragraphs, in order', bundle.blocks.map((block) => block.id), SHARED_BLOCKS);
   check('the bundle: the cards with both ends in the chapter', sorted(bundle.cards.map((card) => card.id)), sorted(SHARED_CARDS));
   check('the bundle: the marks with both ends in the chapter', sorted(bundle.marks.map((mark) => mark.id)), sorted(SHARED_MARKS));
@@ -418,8 +433,13 @@ async function visitorSide(browser, base, profile, dir, share, scenario) {
     check(`${scenario.name}: no Share button in a shared view`, await header.getByRole('button', { name: 'Share' }).count(), 0);
     const seen = await renderedBlocks(page);
     check(`${scenario.name}: ${SHARED_BLOCKS.length} paragraphs, exactly the chapter's`, sorted(seen), sorted(SHARED_BLOCKS));
+    // The card panel sits beside the text at 960×600 and is a bottom sheet
+    // behind a handle at 600×960 (useLayoutMode): each profile says which, so
+    // a missing handle fails rather than skipping the check.
     const handle = page.getByRole('button', { name: /^▲ Cards/ });
-    if (await handle.count()) {
+    check(`${scenario.name}: ${profile.cardsHandle ? 'a cards handle' : 'no cards handle (the panel is beside the text)'}`,
+      await handle.count(), profile.cardsHandle ? 1 : 0);
+    if (profile.cardsHandle && (await handle.count()) === 1) {
       check(`${scenario.name}: the cards handle counts the chapter's cards`,
         (await handle.textContent()).trim(), `▲ Cards (${SHARED_CARDS.length})`);
       await press(profile, handle);
@@ -517,10 +537,12 @@ function shareAddPart(first, second) {
 const PROFILES = [
   {
     name: 'Touch tablet, landscape 960x600',
+    cardsHandle: false,
     options: { viewport: { width: 960, height: 600 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   },
   {
     name: 'Touch tablet, portrait 600x960',
+    cardsHandle: true,
     options: { viewport: { width: 600, height: 960 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   },
 ];
