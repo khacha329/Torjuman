@@ -1,0 +1,1644 @@
+# Shared chapters: updated, by āyah range, and published from the tablet
+Status: approved by the owner, 2026-12-11 (answers at the end). Steps 1–5
+first. Step 6 waits until the owner confirms Tanzil's terms. Before step 11,
+the owner gets the exact commands for the KV namespaces and the token.
+Base commit: e40db45   Branch: claude/share-updates
+
+The owner's request of 2026-12-11. Line numbers are at e40db45. The storage
+facts were checked by `torjuman-storage` and the ones this plan leans on
+were read again for this plan. Part 3 (publishing from the tablet through the
+proxy) was added by the owner the same day; its Worker facts are also
+`torjuman-storage`'s, read again where this plan leans on them.
+
+## Goal
+
+In the owner's words: "shared chapters for a tafsir book, updated as I
+progress."
+
+1. **"Update this share"**: publish a share again keeping its id and its key,
+   so the link already handed out shows the new version. Covers what the
+   visitor sees after an update, caching of the raw.githubusercontent file,
+   and the `share:add` flow.
+2. **"Share a rubʿ / ḥizb / sūrah"** by āyah range, for tafsir books whose
+   contents do not mark them, with the boundaries taken from the muṣḥaf.
+3. Keep the chapter-sized unit and the licensing reasoning in
+   `src/share/bundle.ts`.
+4. Test with a synthetic tafsir book, not a real one.
+5. **Publish from the tablet** (Part 3, the owner's addition): a `/shares/`
+   route on the proxy Worker, so a share is published, updated and withdrawn
+   with no PC. See "Part 3" below; its own Goal, Design, Steps, Checks and
+   Risks are there, and its questions are Q17–Q31.
+
+**Done when (parts 1 and 2):**
+
+- Settings → Published chapters has Update on each row it can rebuild; the
+  share sheet can publish a picked range as an update of an existing link.
+  An update writes `<same id>.bin`, sealed with the same key, and the
+  record shows the revision and when it was updated.
+- The link opened after the new file is on `main` (and the raw CDN has let go
+  of the old one) shows the new cards and marks; nothing the visitor holds
+  changes otherwise.
+- `npm run share:add` says plainly when it replaces a published file and does
+  so only when told (Q8).
+- In a book whose verses are identified, the share sheet offers "By āyāt":
+  a sūrah, a ḥizb or a rubʿ, mapped onto the book's paragraphs, within the
+  cap the owner picks (Q2).
+- A new Playwright check, `npm run verify:share`, publishes, updates and opens
+  the link as a visitor on a synthetic tafsir book at both tablet sizes, and
+  checks `share:add`. T, B, L, D, U, C green; V on the owner's PC; M on the
+  tablet.
+
+## What the docs say today (the owner asked to check)
+
+The owner remembers README "Shared chapters" and CLAUDE.md saying that
+republishing mints a new id. Read at e40db45:
+
+- **README has no "Shared chapters" section.** Shares appear in passing: the
+  work backup paragraph (README.md:903-917, the share record and its key) and
+  "Shares and the status bar" (:1929-1945, theme only).
+- **CLAUDE.md says nothing about republishing**; it names `share/` in the map
+  only.
+- The one place that says it: **docs/STATUS.md:83**, the "Shared chapters"
+  row, "Next step: Republishing mints a new link". That describes today's
+  code: `buildBundle` always calls `generateShareId()`
+  (`share/buildBundle.ts:193`) and the sheet always calls
+  `generateShareKey()` (`ui/reader/ShareChapter.tsx:175`).
+- Two more texts touch it. `scripts/share-add.mjs:120-124` already expects
+  "a republished chapter keeping its link" and replaces the file with only
+  a log line, while its header says it "never overwrites without being told
+  to" (:19). `platform/storage/StorageAdapter.ts:68-74` says a backup without
+  share records would force shares to "be republished under new ids,
+  breaking links" — still true, and unchanged by this plan.
+- `public/shares/README.md:35-36` says that after withdrawing, "the link stops
+  working immediately". That is not quite true (Current state, Visitor), and
+  is a FOUND_ISSUES entry (step 10).
+
+Lines that change: STATUS.md:83; `scripts/share-add.mjs:19` and :113-124;
+`public/shares/README.md` (a new "Updating one" section and :35-36 corrected
+if Q5's answer allows it); a new README section "Shared chapters"; the
+CLAUDE.md commands table (a `verify:share` row) and map (`quran/`, `share/`);
+ARCHITECTURE.md flow 6's `share` box (:262). Part 3 adds its own (P3 step 15).
+
+## Not doing
+
+- No change to the file layout (`HSH2` header) or `SHARE_VERSION` (stays 1).
+  New bundle fields are optional, and `isShareBundle` ignores fields it does
+  not know (`share/bundle.ts:121-177`), so links already handed out keep
+  working and older installed builds still open updated files.
+- No IndexedDB schema change and no `DB_VERSION` bump (Design D6).
+- No change to chapter mode's range picker (From = the chapter on screen,
+  Through = up to 40 later nodes, `ShareChapter.tsx:137-167`), apart from
+  the "Publish as" choice added to its preview.
+- No juzʾ unit, unless Q13 asks for one.
+- Parts 1 and 2 keep publishing deliberate. The app still downloads a file
+  that the owner commits (`ShareChapter.tsx:30-38`). Part 3 adds a second,
+  equally deliberate path through the proxy. Neither path publishes without
+  a press.
+- No real tafsir book in a check, a fixture or a screenshot. No QUL data
+  shipped (`qul/` is gitignored, third-party).
+- No fix to the fallback or to the ShareChapter comment mismatch without the
+  owner's word (Q5, Q14). They are written up as FOUND_ISSUES.
+- No tafsir `StructureProfile` and no genre folder. "By āyāt" depends on
+  whether a book's verses are identified, not on its genre (Q10).
+
+## Current state
+
+**Id and key.** `generateShareId()` returns 16 random bytes as base64url
+(`share/shareLink.ts:29-33`). `buildBundle` calls it at
+`share/buildBundle.ts:193` and stamps `createdAt: Date.now()` at :202;
+`BuildOptions` (:129-134) has no id input. The key is
+`generateShareKey()`, 32 random bytes (`share/crypto.ts:126-129`), made in
+`ShareChapter.tsx:175`. `sealBundle` (`crypto.ts:182-212`) does JSON, then
+gzip, then AES-GCM with a fresh random 12-byte IV per call (:189) and the id
+as AAD (:194). The file is `HSH2`, flags, id length, the id in clear, IV,
+ciphertext. `openBundle` checks that the header id equals `bundle.id`
+(:296). So sealing a new body under the same key and id is sound: AES-GCM
+with random 96-bit IVs is safe for far more messages than a share will ever
+have versions.
+
+**Link.** `#/share/<id>/<key>`, all of it in the fragment
+(`shareLink.ts:3-20`, :53-86).
+
+**Publishing.** `ShareChapter.tsx:189-211` downloads `<id>.bin` through
+`saveFile`, then `putShareRecord`. The comment at :194-195 says the record
+is written "before the link is shown". It is written after the download and
+before the link is shown, so the comment holds for the link, though a reader
+takes it to mean before the file (FOUND_ISSUES, Q14). The Published panel
+says the link works "as soon as GitHub has the file" (:415-416).
+
+**Record.** `ShareRecord` (`types/share.ts:25-41`): id, key, title, bookId,
+bookTitle, rangeLabel, createdAt, bytes, blocks, cards, marks. **No range
+descriptor**, so nothing today can rebuild a share's range from its record.
+Store `shareRecords` since v11 (`idbSchema.ts:58-60`, :141, :307,
+`if-missing`). `putShareRecord` is a `put`, an upsert
+(`idbWork.ts:244-249`). `listShareRecords` sorts by `createdAt`, newest
+first (:251-254). The store is in `WORK_STORES` (`idbBackup.ts:33-34`), so it
+goes in the work backup and the whole-tablet transfer. `types/share.ts:19-22`
+calls the key "content, not a credential". `ShareStorageAdapter` ignores
+`putShareRecord` (`ShareStorageAdapter.ts:464`). The Library's delete
+confirmation reads the records (`ui/LibraryScreen.tsx:214-217`), and a record
+outlives its book (FOUND_ISSUES 19).
+
+**Settings.** `ui/settings/PublishedShares.tsx`: one row per record with
+Copy link and Withdraw (:101-108). There is no Update.
+
+**Where the files live, and how a visitor fetches them.** The files sit in
+`public/shares/<id>.bin`. `.gitignore` (:75-97) denies everything in that
+folder by default and lets `*.bin` back in. `shareUrls`
+(`shareLink.ts:112-118`) lists the URLs in this order:
+
+1. `VITE_SHARE_BASE_URL`, set at build time to
+   `https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/public/shares`
+   (`vite.config.ts:274-283`);
+2. the app's own copy, `BASE_URL/shares/<id>.bin` (:108-110). This is
+   whatever the last `v*` deploy shipped, because the build copies `public/`
+   into `dist/` and the deploy workflow does not leave it out.
+
+`fetchBundle` uses `cache: 'no-cache'` (`loadShare.ts:60`) and moves to the
+next URL on any non-OK status or network error (:58-69). The service worker
+has no runtime caching rule (`vite.config.ts:409` onward) and leaves `.bin`
+out of the precache (globPatterns :389). The bundle lives only in React
+state (`ui/share/ShareScreen.tsx:54-107`). No visitor state is keyed by
+share id: the reading position is ignored in a share
+(`ShareStorageAdapter.ts:547-559`). A share goes live when its commit
+reaches `main`; no tag is needed.
+
+Two consequences for this plan:
+
+- After an update, the visitor gets the new file once raw.githubusercontent
+  serves it. The deployed copy is used only when raw fails (blocked network,
+  rate limit, an error). Then it serves the version of the last release,
+  which can be older.
+- After a withdrawal, raw returns 404 and the loader falls through to the
+  deployed copy. **The link keeps working until the next release**, contrary
+  to `public/shares/README.md:35-36` and `PublishedShares.tsx:154` ("The link
+  stops working then, not before"). This was found by reading, not measured.
+  It is a FOUND_ISSUES entry and is not fixed here (Q5).
+
+**The raw CDN's cache time is not known.** raw.githubusercontent is behind a
+CDN. A `max-age` of a few minutes is commonly reported, but this plan has not
+measured it. The owner runs one command (Checks, "Owner only") before step 3
+fixes the wording the app shows.
+
+**Format version.** `SHARE_VERSION = 1` (`bundle.ts:42-49`). `loadShare`
+refuses any other version in either direction (`loadShare.ts:97-108`), so a
+bump would break every link handed out. Optional fields need no bump.
+
+**share:add.** `scripts/share-add.mjs` reads the id from the clear header
+(:44-56) and writes `public/shares/<id>.bin` (:113). An identical file is
+skipped (:116-119). A different file replaces the old one with a log line
+(:120-124), contradicting the header (:19). The header holds only the id in
+clear, so the script cannot say which file is newer without the key.
+
+**Ranges.** `ShareRange = { blocks, label }` (`buildBundle.ts:27-33`), from
+`chapterRange` (the TOC subtree, :64-74) or `orderRange` (:76-83). The
+bundle carries the whole TOC (:185-189). Cards, marks and entities whose
+start or end is outside the range are dropped (:12-18, :169-177).
+
+**Āyah identity of a block,** three sources, none tafsir-specific:
+
+- `InlineSpan` kinds `quran` and `quran_ref` with an optional
+  `reference: "s:a"` (`types/book.ts:150-162`). The Shamela parser gives a
+  verse the reference of the citation that follows it
+  (`shamela/parsePage.ts:229-262`); turath imports do the same
+  (`ingest/turathBook.ts:291-337`). A citation is a single āyah
+  (`shamela/quranRefs.ts:73-90`).
+- A block of type `quran` when the whole block is verse
+  (`shamela/structure.ts:72-73`). The type carries no reference; its spans
+  do.
+- Entities `type: 'quran'`, reference `"s:a"` or `"s:a-s:a"`
+  (`types/entities.ts:46-47`), detected over the whole book on first open
+  (`quran/entityService.ts:235-263`), at least 4 words
+  (`quranIndex.ts:71`).
+
+There is no tafsir structure profile (`'generic' | 'hadith-commentary'`,
+`types/reader.ts:4`). `Book.category` (`types/book.ts:16`) is the only genre
+signal.
+
+**The muṣḥaf.** `public/quran/uthmani.json` holds `{edition, source,
+counts[114], ayat[6236]}` (`quranIndex.ts:154-161`, loaded at :750-765), built
+by `scripts/build-quran-asset.mjs` from fawazahmed0/quran-api's Tanzil
+Uthmānī edition. `QuranIndex` has `flatIndexOf`, `refAt` and `flatRangeOf`
+(:272-307). **The bundled muṣḥaf index has no rubʿ, ḥizb or juzʾ
+boundaries.** Sūrah boundaries follow from `counts`. Rubʿ and ḥizb need a new
+table of the 240 rubʿ starts: every 4th is a ḥizb start and every 8th a juzʾ
+start. As a TS constant that is about 1-2 KB. Sūrah names are in
+`shamela/quranRefs.ts:10-60` (`surahName`). `quran` already imports
+`shamela`.
+
+**Tests.** Shares are tested only in `scripts/verify-parsers.ts:5302-5670`
+(check V, owner's PC): tocSubtree, chapterRange, buildBundle, seal and open,
+`readShareId`. Check D covers `shareRecords`
+(`verify-storage-harness.ts:215`, :256, :578-580, :978-982). Check U captures
+the share dialog with no chapter on screen and Published chapters with three
+seeded records (`verify-markup.mjs:156-158`, :188-192). It does not capture
+the shared view (:225). No Playwright check publishes or opens a share. The
+synthetic fixtures already carry a `quran_ref` span with `'20:114'`
+(`scripts/selectionFixture.mjs:145`). The Playwright checks write rows
+straight into IndexedDB with no test hook (`verify-library.mjs:9-10`).
+
+**Layers.** `node scripts/check-layers.mjs` at e40db45: 272 files, 149
+directory edges, no cycle, all 11 rules hold. `share` imports `lib`,
+`platform/storage` (types only), `retrieval` and `types`.
+
+## Design
+
+### D1. Update keeps the id and the key and seals a new body
+
+`BuildOptions` gains `previous?: { id: string; createdAt: number; revision:
+number }`. With it, `buildBundle` uses `previous.id`, keeps `createdAt`, and
+sets `updatedAt: Date.now()` and `revision: previous.revision + 1`. Without
+it, nothing changes, except that `revision: 1` is written. `ShareBundle` gains
+optional `updatedAt?: number` and `revision?: number`. A bundle without them
+is revision 1. The caller seals with the record's key
+(`fromBase64Url(record.key)`). `sealBundle` draws a fresh IV, as it does
+today.
+
+The core goes in a new `share/updateShare.ts`, used by both UIs:
+
+- `rangeForRecord(storage, record)` returns the stored span's blocks.
+- `rebuild(storage, record, range?)` builds with `previous` and seals with the
+  stored key.
+- `recordAfter(record, sealed, range)` returns the upserted record: same id,
+  key and createdAt; new `updatedAt`, `revision`, counts, bytes, and the
+  descriptor.
+
+The rejected alternative is a new key per update under the same id. The link
+carries the key, so a new key is a new link. That is "Publish as a new link",
+which stays available as its own choice.
+
+### D2. The range descriptor on `ShareRecord`
+
+From now on every publish stores:
+
+```ts
+range?: {
+  /** The exact span published, by immutable block id (Block.id). */
+  firstBlockId: string;
+  lastBlockId: string;
+  /** How it was chosen, for the label and for re-picking. */
+  by:
+    | { kind: 'toc'; startTocId: string; endTocId: string | null }
+    | { kind: 'ayah'; unit: 'surah' | 'hizb' | 'rub'; first: number; last: number;
+        from: string; to: string };   // "s:a" of the first and last lemma
+};
+updatedAt?: number;
+revision?: number;
+```
+
+**Update rebuilds the stored block span** (Q3). Block ids never change
+(`types/book.ts`, `Block.id` "IMMUTABLE"). TOC ids can be renumbered by a
+contents re-read (FOUND_ISSUES 230), and re-detection can move an āyah
+boundary by a paragraph. A span the owner saw in the preview and published
+is the one thing an update should not move without being asked. Changing
+the range is done in the share sheet (D3).
+
+**Records made before this change have no `range`** (Q4). Their Update in
+Settings is disabled, with the text: "Open the book, choose the range in
+Share, and pick this link under 'Publish as'." The rejected alternative is to
+match `rangeLabel` against the TOC titles automatically. Titles repeat in a
+tafsir ("قوله تعالى …"), and a wrong match silently publishes another passage
+under the link.
+
+### D3. Where Update lives (Q1)
+
+- **Settings → Published chapters:** an Update button per row. It opens an
+  inline panel, like Withdraw (`PublishedShares.tsx:111-121`). The panel shows
+  the rebuilt counts against the published ones (paragraphs, cards, marks,
+  size) and the warning in D5, then "Download the update". It is disabled
+  with its reason when the book is gone (the record outlives it) or the record
+  has no `range`.
+- **The share sheet:** the preview gains a "Publish as" select. The choices are
+  "A new link" and each record of this book: "Update «label» (rev n, date)".
+  Default: the record whose `range` matches the chosen range exactly; else,
+  for old records, one whose `rangeLabel` equals the chosen label (only a
+  preselection the owner sees); else "A new link". This covers widening,
+  narrowing, a re-picked range for an old record, and moving a TOC range to an
+  āyah range. When the new range leaves out paragraphs that the published
+  version had (known from `firstBlockId`/`lastBlockId`), the preview says how
+  many: "anyone with the link loses them".
+- After either, the Published panel says: "The link is unchanged. Put
+  `<id>.bin` in public/shares/ with `npm run share:add -- --replace …`, commit
+  and push to main. Visitors see the new version on their next load, after
+  GitHub's cache lets go of the old file (minutes)." The wording is settled
+  once the owner's curl result is in. "Save link as a file" is offered again,
+  since the link is the same. (Part 3 adds the proxy path, P3-D4.)
+
+The Settings Update repeats the preview's rows (about 20 lines of JSX)
+instead of importing `ui/reader`'s `Preview`. `ui/settings → ui/reader` breaks
+no rule, but it would be the first edge between two screens, and `ui/kit`
+must not import `share`. The duplication is named in the step's commit.
+
+### D4. "Updated as I progress": growth and the cap (Q2)
+
+In practice the owner shares one passage and keeps adding cards and marks to
+it. That is an update with the same span, and it does not grow the text. It
+may also mean widening the range as the reading goes on. Widening grows the
+book text published under one link, and that is what the unit in
+`bundle.ts:16-26` exists to bound. So:
+
+- Chapter mode keeps today's limits (40 nodes, the 700 KB warning
+  `ShareChapter.tsx:48`).
+- In āyah mode one link holds **at most one ḥizb's worth (two rubʿ)**: a
+  rubʿ, two consecutive rubʿ, one ḥizb, or a whole sūrah whose āyāt fall in
+  at most two consecutive rubʿ (recommended). A longer sūrah is offered by
+  ḥizb or rubʿ only. An update through the share sheet is held to the same cap.
+  A widening that passes it is refused with "publish the next part as a new
+  link".
+
+`bundle.ts`'s header comment stays word for word. Two paragraphs are added
+after it (owner to approve the wording in review):
+
+> *A tafsir's chapter.* A tafsir is divided by the muṣḥaf, not by its own
+> headings; Shamela's contents for one often give a sūrah or a run of āyāt
+> per node, or nothing usable. The muṣḥaf's own reading divisions — the rubʿ
+> and the ḥizb — are what a study circle covers in a sitting or a week, so
+> for a tafsir they are the bāb: the unit of teaching, not of the work.
+> A share by āyāt is capped at one ḥizb (two rubʿ) for the reason above —
+> it is the circle's portion, never the volume.
+>
+> *Updates.* An update replaces the file under the same id and key, so the
+> link shows the new version. What changes is the owner's work on the range —
+> cards, marks, notes — and, within the cap, the range itself. A share that
+> was ever committed keeps every earlier version in git history under the
+> same key: anyone holding the link can read every version that was ever
+> pushed, including notes later deleted. A version that must not be readable
+> by link holders is a new link, not an update.
+
+### D5. The visitor after an update (Q5, Q6, Q7)
+
+- **Fetch:** unchanged. `no-cache` makes the browser revalidate, and the raw
+  CDN may answer with the old file until its cache expires. An open tab keeps
+  the version it loaded until reloaded, and a reload starts at the top (no
+  position is kept for shares).
+- **The deployed copy** (Q5, recommended: keep, and document it). raw always
+  serves `main`, which is never older than a release, so comparing the two
+  copies would only fetch twice. The deployed copy is reached only when raw
+  fails, and is then honestly "the copy from the last release". The
+  alternatives: drop the fallback for shares with `revision > 1`, so a
+  failure is an error and not an old version; or note in the view when the
+  copy came from the fallback (`fetchBundle` would return which URL
+  answered).
+- **"Updated on …"** (Q6, recommended yes). In a shared view, when the bundle
+  has `updatedAt`, the contents drawer's header shows "Updated 11 Dec 2026"
+  (or "Published …" for revision 1). It is carried by a small context beside
+  `ReadOnlyContext` (`app/readOnly.ts`) that `ShareScreen` provides. No banner
+  comes back (`ShareScreen.tsx:129-143` explains why it was removed).
+- **History** (Q7): stated in the update panel and the README, as D4's
+  paragraph says. "Publish as a new link" stays the way to cut off old link
+  holders. Withdraw's text already says history keeps the ciphertext
+  (`PublishedShares.tsx:158-165`). The update panel adds that with an update,
+  the *link holders* can read the old versions too. Part 3 changes this for
+  shares that live only on the proxy (P3-D4).
+
+### D6. Storage: no schema change
+
+Optional value fields in rows of an existing store. No store, index or key
+path changes, so no `DB_VERSION` bump and no `STORES` edit (CLAUDE.md trap 6,
+last paragraph). This confirms `torjuman-storage`'s reading. Old rows lack the
+fields, and every reader treats them as optional. The work backup
+(`WORK_STORES`) and the whole-tablet transfer copy rows whole, so the new
+fields travel with no code change. `platform/storage/` is not touched:
+`listShareRecords` keeps sorting by `createdAt` (Q15), so check D's record
+does not move. A tablet on an older version that receives these records
+ignores the fields.
+
+Two tablets that each hold the record (after a transfer) can each update the
+same share. The last one pushed wins, and their revision numbers can collide.
+Accepted and stated in the README; the revision is a display, not a lock.
+
+### D7. share:add (Q8)
+
+Recommended: a file that differs from the one in `public/shares/` is **not**
+replaced without `--replace`. Without it the script prints the id, both sizes
+and both modification times, writes nothing, and exits 1. With it, it
+replaces and says so. It cannot say which file is newer: the revision is
+inside the ciphertext and the script has no key. The header comment (:19)
+and the comment at :120-122 are rewritten to match. A browser's renamed
+second download (`<id> (1).bin`) is already handled, since the id comes from
+the header.
+
+Rejected: putting the revision in the clear header. That changes the file
+layout (a new magic), and every older build, including installed PWAs a
+visitor never updates, would refuse updated files. It would also reveal how
+often a share changes to anyone browsing the repository.
+
+### D8. The rubʿ table (Q9)
+
+`scripts/build-quran-divisions.mjs` fetches the 240 rubʿ starts from the
+source the owner picks. It writes `src/quran/divisions.ts`, a generated
+file (header says so, with the source URL and date, one `[surah, ayah]` per
+line), and fails unless:
+
+- there are 240 entries, strictly increasing in muṣḥaf order, each a real
+  āyah by `counts`;
+- the first is 1:1;
+- it agrees entry for entry with a second source, which is fetched at build
+  time only and not shipped.
+
+Candidate sources, licences **not verified**:
+
+- the Tanzil project's Qurʾān metadata;
+- fawazahmed0/quran-api's info file (the current source of the muṣḥaf
+  asset);
+- the quran.com API v4 verse fields for ḥizb quarters.
+
+The owner picks the source after reading its licence. A row is added to
+`docs/RESOURCES.md` §3 (near :75), saying which muṣḥaf's divisions these are
+(the Madanī muṣḥaf's, as given by the source). This plan names no boundary
+value.
+
+`src/quran/divisions.ts` exports `rubStarts` (generated), and in a
+hand-written `src/quran/ayahUnits.ts`:
+
+- `unitOf(kind, flatIndex)` and `unitBounds(kind, n)` → `[firstFlat,
+  lastFlat]`, with sūrahs from `counts`;
+- `unitLabel(kind, n)` in Arabic, for example «الحزب ٣ — البقرة ٧٥–٩١»
+  (Q13), using `surahName` from `shamela/quranRefs.ts`.
+
+### D9. From āyāt to paragraphs (Q11, Q12)
+
+All of this lives in `src/quran/ayahUnits.ts` and is pure (blocks and
+entities in, orders out):
+
+1. **Each block's āyah, if any** (Q12): the first `quran` span with a
+   `reference` (verse text with the book's own citation); else the first
+   `quran_ref` span with one; else the first `quran` entity starting in the
+   block, exact before partial. A range reference counts by its first āyah.
+2. **Lemmas, not citations:** a tafsir quotes other verses inside its
+   commentary. The book's lemma sequence is the longest non-decreasing
+   subsequence of those āyāt in reading order. Out-of-order quotations drop
+   out, and the same āyah quoted again stays.
+3. **A unit's span:** from the first lemma whose āyah is at or after the
+   unit's first āyah, to the block before the first lemma at or after the
+   next unit's first āyah. Commentary belongs to the lemma before it. **But a
+   heading goes forward** (Q11). In the gap between two lemmas, the boundary
+   moves back to the first block that is a `chapter_title` or whose
+   `tocNodeId` differs from the earlier lemma's. A sūrah's heading and
+   introduction then open its unit and do not close the previous one.
+4. **Partial coverage:** a unit the book covers only in part is offered with
+   "the book reaches 2:141 of it". A unit with no lemma is not offered. Text
+   before the book's first lemma (its introduction) is in no unit.
+5. **No identity:** with fewer than two lemmas, "By āyāt" is disabled and
+   says why: "No verses with references were found in this book. Use
+   chapters, or run Re-detect in Settings."
+
+`src/share/buildBundle.ts` gains `ayahRange(blocks, entities, unit, first,
+last)` → `ShareRange` (with its label). It is a thin call into `quran/`,
+next to `chapterRange`/`orderRange`. This adds the directory edge
+**share → quran**. It breaks no rule in `docs/refactor/layers.json`: `share`
+and `quran` are both domain, and the rule only forbids domain → app/ui/
+components. It closes no cycle, since `quran` imports neither `share` nor
+anything that does. No other new edge: `ui/reader → quran`, `ui/reader →
+share`, `ui/settings → share` and `quran → shamela` exist already.
+
+### D10. The picker (Q10, Q13)
+
+In `ShareChapter`, above "From", a two-way switch: "By chapter" / "By
+āyāt". "By āyāt" is shown for any book where D9 finds lemmas (Q10). It
+offers:
+
+- a unit kind select (Sūrah / Ḥizb / Rubʿ);
+- a unit select listing only the units the book covers, defaulting to the
+  one containing the last lemma at or before the visible block
+  (`ReaderSheets` already has `visibleBlock`, :105);
+- "Through", for a following unit within the cap.
+
+The preview adds "Starts «first words…» / Ends «…last words»", so the owner
+can check the boundaries on the tablet before downloading. Entities reach
+the sheet from `ReaderScreen`'s loaded list as a new `ReaderSheets` prop. The
+reader loads them for the whole book at open (`ReaderScreen.tsx:361`), so the
+sheet does not read storage again. Native `<select>`s, as today, because
+they work with touch on both browsers.
+
+## Steps
+
+Each step is one commit and ends with its checks and `torjuman-reviewer`
+(X). The next step does not start before the review is in. Part 3's steps
+(11–16) are under Part 3.
+
+| Step | Files | What changes | Checks | Risk |
+| --- | --- | --- | --- | --- |
+| 1 | `scripts/tafsirFixture.mjs` (new), `scripts/verify-share.mjs` (new), `package.json`, CLAUDE.md commands row | check `verify:share` on **today's** code: publish, open as visitor, fallback, Published row, share:add as it is | the new check green; T B L C; X | low: no app code |
+| 2 | `share/bundle.ts`, `share/buildBundle.ts`, `types/share.ts`, `ui/reader/ShareChapter.tsx` | optional `updatedAt`/`revision`/`previous`; every publish stores `range` and `revision: 1`; bundle.ts "Updates" paragraph | T B L D; verify:share (+ record fields); V (owner); X | low |
+| 3 | `share/updateShare.ts` (new), `ui/settings/PublishedShares.tsx` | Update in Settings: rebuild the span, same id and key, record upserted | T B L D U (re-baseline Published chapters); verify:share (+ update, visitor sees v2, key unchanged); X | medium: a wrong range under a live link |
+| 4 | `ui/reader/ShareChapter.tsx` | "Publish as" in the preview, matching record preselected, the dropped-paragraphs warning | T B L U (re-baseline reader-share if it moves); verify:share; S R (the sheet sits over the reader); X | medium |
+| 5 | `scripts/share-add.mjs`, `public/shares/README.md` | `--replace`, header comment, "Updating one" | verify:share (Node part); X | low |
+| 6 | `scripts/build-quran-divisions.mjs` (new), `src/quran/divisions.ts` (generated), `docs/RESOURCES.md` | the 240 rubʿ starts from the owner's source | the script's own checks; verify:share core (invariants); T B L; X | low; **blocked on Q9** |
+| 7 | `src/quran/ayahUnits.ts` (new), `share/buildBundle.ts` (`ayahRange`) | units, lemma sequence, unit → span | verify:share core (the mapping on the fixture); T B; L (new edge share → quran, named); V (owner: `quran/` touched); X | medium: boundary rules |
+| 8 | `ui/reader/ShareChapter.tsx`, `ui/reader/ReaderSheets.tsx`, `ui/reader/ReaderScreen.tsx` (one prop), `share/bundle.ts` (tafsir paragraph) | the picker, the cap, Starts/Ends | verify:share (both tablet sizes); U; S R; T B L C; M; X | medium: tablet UI |
+| 9 | `app/readOnly.ts` (or `app/shareInfo.ts`), `ui/share/ShareScreen.tsx`, `ui/reader/TocDrawer.tsx` | "Updated on …" in a shared view (only if Q6 = yes) | verify:share; U (reader-toc unchanged); R; T B L C; X | low |
+| 10 | README (new "Shared chapters"), `docs/STATUS.md:83`, `docs/ARCHITECTURE.md` flow 6, `npm run docs:map`, CLAUDE.md map, FOUND_ISSUES, DECISIONS | docs move with the code | `docs:map -- --check`, `layers -- --check`, C; X | none |
+
+## Per step
+
+**1. The check, on today's code.**
+- `tafsirFixture.mjs` writes a synthetic book (`category: 'التفسير'`,
+  `structureProfile: 'generic'`, `shamelaId` in the fixtures' 88xxxx range).
+  - Its commentary is invented Arabic-like filler, as in
+    `selectionFixture.mjs`. Short verse fragments are allowed, as already
+    committed.
+  - The TOC has one node per sūrah and nothing per rubʿ.
+  - Lemmas are `quran` blocks and `quran` spans with references, plus
+    `quran_ref` citations. One lemma is identified only by an entity row
+    written into `entities`. Cross-references sit out of order inside the
+    commentary, and a sūrah heading with an introduction sits between two
+    sūrahs.
+  - In step 7 its references are chosen around two consecutive rubʿ starts,
+    read from `src/quran/divisions.ts` by its one-entry-per-line format, so no
+    value is copied by hand. In step 1 it needs only a TOC range.
+  - It sets `nameIndexSize: 0` and no ḥadīth stamp, so `ensureEntities` keeps
+    the seeded entities. If it re-detects anyway, the step says so and seeds
+    what detection keeps.
+- `verify-share.mjs` builds the app itself with
+  `VITE_SHARE_BASE_URL=https://raw.githubusercontent.com/example/share-check/main/public/shares`
+  (a fake, never contacted). It calls Vite's `build()` with the env set in
+  `process.env`, so it also runs under Windows' shell, into
+  `.verify/share-dist`, and serves it with `preview`.
+  - In each context, `context.route` answers `raw.githubusercontent.com/**`
+    from an in-memory map (id → bytes, or 404) and the same-origin
+    `/shares/*.bin` from a second map (the "deployed copy"). Every other
+    external host is aborted.
+  - The owner's side runs at 960×600 and 600×960 touch. It opens the book,
+    goes to a chapter, Share, Preview, Download. The `.bin` is captured from
+    Playwright's download event, and the `shareRecords` row is read with raw
+    IndexedDB.
+  - The visitor's side runs in a fresh context with an empty database. It
+    opens `#/share/<id>/<key>` and asserts the title, paragraph count and a
+    card's text. Raw 404 with the deployed copy present: it loads (today's
+    fallback, recorded as behaviour). Both 404: the "could not be found"
+    message.
+  - A Node part runs `share-add.mjs` with `cwd` set to a temporary folder:
+    a renamed file is filed under its id, an identical file is skipped, and a
+    different file is replaced with a log line (today's behaviour, step 5
+    changes the assertion).
+  - Screenshots go to `.verify/share/`. The book is synthetic, so they may go
+    in the PR. The check is assertions plus screenshots, like
+    `verify:library`, with no record file.
+- `package.json`: `"verify:share": "vite build --ssr scripts/verify-share-core.ts --outDir .verify/share-core --logLevel warn && node .verify/share-core/verify-share-core.js && node scripts/check-dev-only.mjs .verify/share-dist && node scripts/verify-share.mjs"`.
+  The exact order is settled in the step, since check-dev-only must run after
+  the build that `verify-share.mjs` does; the core file arrives in step 6
+  (or step 11, whichever comes first).
+  CLAUDE.md gets its commands row.
+- Gap: the visitor's view on a real network (CDN timing) cannot be shown
+  here. That is the owner's curl and M.
+
+**2. Fields and build with a given id.**
+- `ShareBundle.updatedAt?` and `.revision?`; `BuildOptions.previous?`;
+  `ShareRecord.range?`, `.updatedAt?` and `.revision?`, each with a comment
+  saying why it is optional.
+- `ShareChapter.publish` stores `range` (TOC kind and block span) and
+  `revision: 1`.
+- Callers: `ShareChapter` only; `verify-parsers.ts:5546` calls
+  `buildBundle` without `previous` and is unchanged.
+- Checks: D must stay identical (no storage code changes, and the fixture
+  rows lack the fields). verify:share asserts the stored `range` matches the
+  first and last block published. V on the owner's PC: the share section
+  passes as before.
+
+**3. Update in Settings.**
+- `share/updateShare.ts` (D1). `PublishedShares` gets the Update panel and its
+  disabled reasons (book gone; no `range`). The row line shows "rev n ·
+  updated <date>" when present. The record stays in its place: the sort is
+  unchanged (Q15).
+- verify:share:
+  - seed one more card in the shared range by writing a `cards` row;
+  - Settings → Update → download;
+  - assert the header id is equal, the bytes differ, the record keeps its key
+    and createdAt, and has revision 2, updatedAt and counts + 1;
+  - the visitor reloads with raw serving v2 and sees the new card; with raw
+    still serving v1 (CDN delay) the visitor sees v1;
+  - a record without `range` shows Update disabled with its text; a record
+    whose book is deleted shows it disabled too.
+- U re-baselined: the Published chapters capture gains the button. The
+  commit lists each changed capture and why.
+
+**4. "Publish as" in the share sheet.**
+- In the preview: the select, the preselection rules (D3) and the warning.
+  `publish` branches between a new id plus key and `rebuild`.
+- verify:share:
+  - the same range is preselected as an update;
+  - a wider range has its update accepted;
+  - a narrower one shows "N paragraphs" and is accepted after it;
+  - an old record (no `range`) is updated by re-picking and gains a `range`.
+- S and R run because the sheet is mounted from `ReaderSheets`. They are
+  expected unchanged.
+
+**5. share:add.**
+- `--replace` (D7), the rewritten header and comment, and the message
+  printed on refusal.
+- `public/shares/README.md`: an "Updating one" section, and the withdrawal
+  sentence corrected if Q5 allows a docs-only correction.
+- The verify:share Node part's assertions change accordingly.
+
+**6. The rubʿ table.** Blocked until the owner answers Q9.
+- The script, its generated output, and the RESOURCES row.
+- verify-share-core asserts the invariants again in the build:
+  - 240 entries;
+  - increasing;
+  - every one a valid āyah;
+  - ḥizb = every 4th entry, juzʾ = every 8th, so 30 juzʾ and 60 ḥizb;
+  - the last unit ends at 114:6.
+- B: the reader chunk grows by about 2 KB, said in the commit.
+
+**7. Āyah → paragraphs.**
+- `ayahUnits.ts` (D8, D9) and `ayahRange`.
+- verify-share-core runs the mapping on the fixture's rows:
+  - each unit's first and last block id;
+  - a cross-reference does not move a boundary;
+  - the heading goes forward;
+  - partial coverage gives its "reaches" āyah;
+  - a book with no identity gives none;
+  - a range-reference entity counts by its first āyah.
+- L must list exactly one new directory edge, `share → quran`.
+- V on the owner's PC, since `quran/` is touched (new files only; the
+  existing quran sections must pass unchanged).
+
+**8. The picker.**
+- The switch, selects, cap, Starts/Ends and disabled reason (D10), and the
+  `entities` prop through `ReaderSheets`.
+- `bundle.ts` gets the tafsir paragraph (D4).
+- verify:share at both sizes:
+  - pick Rubʿ k: the preview's Starts/Ends match the core's ids;
+  - publish; the visitor sees exactly those paragraphs;
+  - a unit past the cap is refused with its text;
+  - Ḥizb, and a short sūrah, are offered;
+  - a long sūrah is not;
+  - a synthetic generic book has "By āyāt" disabled with its reason.
+- U: reader-share is re-baselined if its default state shows the switch (the
+  markup seed's book has no chapter on screen; the step reports what moved).
+- C: any new colour uses existing tokens.
+
+**9. "Updated on …"** (only if Q6 is yes).
+- A context provided by `ShareScreen` from the bundle; `TocDrawer` reads it
+  in a shared view.
+- verify:share: the line on v2, "Published …" on v1.
+- U: `reader-toc` (not a shared view) is unchanged.
+
+**10. Docs.**
+- README gets a new "### Shared chapters" section: the unit and its
+  licensing, the link and the key, publishing, updates and what the visitor
+  sees, CDN delay, the deployed-copy fallback, history under one key, āyah
+  ranges and their boundary rules, the cap, two tablets updating one share.
+  It links `public/shares/README.md`.
+- STATUS.md:83: "Next step" rewritten. Update keeps the link; By āyāt; the
+  tablet check M pending.
+- ARCHITECTURE.md:262: "buildBundle, sealBundle → link; update reseals under
+  the same id and key (share/updateShare.ts); āyah ranges from
+  quran/ayahUnits.ts".
+- `npm run docs:map`, because the `share` row gains `quran`.
+- CLAUDE.md map: `quran/` gains "the muṣḥaf's divisions (rubʿ, ḥizb) and
+  āyah units"; `share/` gains "updates".
+- FOUND_ISSUES, numbered at merge (235 onward): the fallback keeps a
+  withdrawn share alive until the next release; `PublishedShares.tsx:154` and
+  `public/shares/README.md:35-36` say otherwise; the `ShareChapter.tsx:194`
+  comment (unless Q14 fixes it here); `share-add.mjs:19` (fixed in step 5,
+  recorded); the two KV figures that disagree (Part 3, fixed in step 11,
+  recorded).
+- DECISIONS: the owner's answers to Q2, Q5, Q7, Q9 and Part 3's Q17, Q21,
+  Q23 and Q31.
+
+## Checks
+
+- **Every step:** T, B, L (`-- --check`), C, and X. D on steps 2-4 (expected
+  identical). verify:share from step 1 on. S and R on steps 4, 8 and 9. U on
+  steps 3, 4, 8 and 9, re-baselined only where the step says why.
+- **Before pushing the PR:** T, B, S, R, D, U, C, Q (if Part 3 is in the
+  PR), verify:share, `npm run layers -- --check`,
+  `npm run docs:map -- --check`, and the reviewer on the last commit.
+- **The cloud container** cannot run V (`fixtures/` missing; expected).
+- **Owner only:**
+  - **Before step 3's wording:** run
+    `curl -sI https://raw.githubusercontent.com/<owner>/<repo>/main/public/shares/<an existing id>.bin`
+    and report `Cache-Control`, `Age`, `ETag` and `X-Cache`. Optionally, push
+    a changed file and time how long until the raw URL serves it. The app's
+    "minutes" wording follows the answer.
+  - **V** (`npm run verify`) after steps 2 and 7, and at the end. It covers
+    the share section of `verify-parsers.ts` (buildBundle, seal and open,
+    `readShareId`) and the existing `quran/` sections.
+  - **M on the tablet**, staged with `npm run stage`, in Chrome and
+    DuckDuckGo, at both orientations:
+    - on the owner's own tafsir: Share → By āyāt;
+    - the units offered and the Starts/Ends of one rubʿ make sense against
+      the printed muṣḥaf;
+    - publish, then add a card, then Settings → Update;
+    - the download lands as `<id>.bin` or `<id> (1).bin` (DuckDuckGo's
+      downloads, trap 8);
+    - `share:add -- --replace` on the PC, push to main;
+    - the old link, on another device, shows the new card after a reload.
+
+    Only the tablet can show whether the real book's verses are identified
+    well enough for the boundaries, and whether the downloads work in
+    DuckDuckGo.
+
+## Risks
+
+- **R1. A wrong span is published under a live link.** Update rebuilds the
+  stored block-id span, not a recomputed one (Q3). The sheet shows
+  Starts/Ends and the dropped-paragraphs count before download. Caught by
+  verify:share steps 3, 4 and 8, and by M.
+- **R2. Āyah boundaries land a paragraph off** on a real tafsir: an
+  unreferenced lemma, a lemma split across blocks, a rubʿ boundary inside a
+  multi-āyah lemma. The rules in D9 are deterministic, and Starts/Ends make
+  them visible. Caught by verify-share-core on the synthetic cases and by M
+  on the real book. Not provable here.
+- **R3. Division data from an unlicensed or wrong source.** The owner picks
+  and checks the licence (Q9). The script cross-checks a second source and
+  fails on any disagreement. Caught by step 6's script and invariants.
+- **R4. Old ciphertexts readable by link holders.** Not a bug, a property of
+  committed shares. Stated in the update panel, README and bundle.ts (Q7).
+  Caught by review of the wording.
+- **R5. The visitor sees the old version for a while** (CDN), or **a much
+  older one when raw is unreachable** (the fallback). Documented, and Q5
+  decides on the fallback. The owner's curl measures the first.
+  verify:share asserts both behaviours as designed.
+- **R6. `share:add --replace` overwrites a newer file with an older one.**
+  It cannot tell which is newer (D7), so it prints sizes and times. Caught
+  only by the owner reading the line; stated in the README.
+- **R7. An older installed build opens an updated or āyah-range bundle.**
+  It works: no version bump, extra fields ignored. Caught by verify:share
+  opening a v2 bundle (the loader is the same code), and by reading
+  `isShareBundle`.
+- **R8. U re-baseline hides an unintended change.** Each re-baselined
+  capture is listed with its reason in the commit and checked by the
+  reviewer from the screenshots.
+- **R9. Seeded entities replaced by detection in the check**, so the
+  fixture's entity lemma vanishes. Step 1 confirms which seeded rows survive,
+  and the check fails loudly if the entity lemma is missing.
+- **R10. Two tablets update one share.** The last write wins; revisions may
+  collide. Stated in the README. Not prevented.
+
+# Part 3. Publishing from the tablet, through the proxy
+
+The owner's addition, in his words: "publish a shared chapter straight from
+the tablet, without the PC." His proposal is a `/shares/` route on the
+Worker, with KV storage like the `/transfer/` relay. PUT carries an
+owner-only publish token. GET is public. The link keeps the key in the `#`
+fragment, so the Worker only ever holds ciphertext. Update is a PUT to the
+same id. Existing `public/shares` links must keep working.
+
+This part builds on part 1's record fields (step 2) and Update core
+(step 3).
+
+## P3 Goal
+
+- **Done when:**
+  - On a build that has a proxy (`VITE_PROXY_URL`) and a publish token saved
+    on the tablet, the share sheet's last step offers "Publish through the
+    proxy". It seals the bundle as today, PUTs the ciphertext to
+    `<proxy>/shares/<id>`, records the share as hosted on the proxy, and
+    shows the link. No file and no PC are involved.
+  - Update (Settings, or the sheet's "Publish as") PUTs to the same id.
+  - Withdraw sends a DELETE for a proxy-hosted share.
+  - A visitor opening any link finds the file wherever it lives: proxy, raw,
+    or deployed copy. Every link handed out before keeps working unchanged.
+  - The token lives only behind `services/secrets.ts`. It travels in the
+    whole-tablet transfer only when "Include my API keys" is ticked. It is
+    never in `AppSettings`, a backup, a log, a URL or an error message.
+  - Staging is tried on the tablet (`npm run proxy:stage`, `npm run stage`)
+    before the owner's `npm run proxy:deploy` and the tag.
+
+## P3 Not doing
+
+- **No commits through the GitHub API** (P3-D6).
+- **No change to the link's shape.** `#/share/<id>/<key>` stays (P3-D3).
+- **No migration of existing `public/shares/*.bin` into KV**, unless Q27
+  asks for one.
+- **No listing endpoint on the Worker.** Ids are never enumerable from it.
+- **No logging on the Worker**, as everywhere in `worker.js` (:20-23).
+- **No new dependency.** The Worker uses Web Crypto and KV; the app uses
+  `fetch`.
+- **No change to `/transfer/`** or to the forwarding routes.
+
+## P3 Current state
+
+**The Worker** (`proxy/worker.js`):
+
+- **Dispatch.** It works out the allowed origin first (:171-172). Then
+  `/transfer/` goes to `handleTransfer` before anything else (:184-186).
+  Then OPTIONS gets the generic preflight (:188-190), which allows GET, POST
+  and a fixed header list (:422-437). Any other method gets 405 (:192-194).
+  An unknown prefix gets a JSON 404 "No route" (:200-213). `ROUTES` is at
+  :65-90.
+- **An old Worker meeting the new app.** A Worker without the new route
+  answers `GET /shares/<id>` with that JSON 404. Its preflight does not
+  allow PUT or DELETE, so a browser never sends them.
+- **`handleTransfer`** (:309-369):
+  - its path regex is :301, and the client derives the id
+    (`relayTransfer.ts:106-113`);
+  - its own preflight allows GET, PUT, DELETE and OPTIONS with
+    `Content-Type` only, max-age 86400 (:371-382);
+  - a refused origin gets 403 (:313), and a missing `TRANSFERS` binding
+    gets 501 (:314-320);
+  - PUT needs `Content-Length` (411) of at most 9 MiB (413, :305,
+    :338-340), and the body is streamed into KV with
+    `expirationTtl: 3600` (:304, :341-345);
+  - GET streams the value back with `Cache-Control: no-store`, or 404s
+    (:349-366);
+  - DELETE lists the keys by prefix and deletes each one (:329-333);
+  - errors are JSON `{error}` through `fail` (:439-448).
+- **No authentication and no rate limit today.** `ALLOWED_ORIGINS`
+  (:403-412) is "not a defence against curl" (proxy/README.md:121-124). The
+  Worker reads no secret: its env holds `TRANSFERS` and `ALLOWED_ORIGINS`
+  only. It promises never to forward a Cookie or Authorization header
+  (:24-26), and never to log (:20-23; README :126-128).
+- **It stores almost nothing.** "The one place this Worker stores anything"
+  is `/transfer/`: ciphertext that expires within the hour (:282-295;
+  proxy/README.md:149-161). **Permanent shares end that property.** The
+  Worker's header comment, its relay comment and proxy/README "What it will
+  and will not do" (:103-128) must say so.
+
+**wrangler.toml.**
+
+- `compatibility_date` is pinned on purpose (:15-17), and
+  `keep_vars = true` (:22).
+- `TRANSFERS` is bound for production (:64-68).
+- `[env.staging]` is `hashiya-proxy-staging`, with its own
+  `ALLOWED_ORIGINS` and its own namespace (:79-98).
+- Environments do not inherit bindings or variables (:75-77). So a new
+  namespace, binding or secret goes in both, and a secret is set per
+  environment with `wrangler secret put`.
+
+**Trap 11's three places.**
+
+- The places are `PROXIED_ORIGINS` (`WebHttpClient.ts:16-42`), the dev proxy
+  (`vite.config.ts:485-560`) and `ROUTES`. They list *forwarded upstreams*.
+- `/transfer/` is in none of them. `relayTransfer.ts` sends a bare `fetch` to
+  `PROXY_URL` (`proxyUrl.ts:8`; `relayTransfer.ts:29-30`, :175-202), with an
+  injectable `base` and `fetch`. A dev build without `VITE_PROXY_URL` has no
+  relay.
+- `loadShare.ts:60` is also a bare `fetch`.
+
+**Checks of the Worker today.**
+
+- `verify-parsers.ts` (check V, owner's PC) runs the real `worker.js`
+  against a stubbed upstream and compares the route tables (:5133 onward).
+  It also runs the relay against the real Worker with KV faked (:6066
+  onward).
+- `proxy/check.ps1` probes a live Worker.
+- Check Q (`verify-requests.ts`) does not cover the relay.
+- Nothing that runs anywhere exercises the Worker.
+
+**The token's home.**
+
+- In `secrets.ts`, `PROVIDER_KEYS` (:25-28) and `SUNNAH_KEY` (:30) feed
+  `API_KEY_STORAGE_KEYS` (:33). That list is read by the whole-tablet
+  transfer and by the `storage` listener (:63).
+- `deviceTransfer.ts` copies **every** `shamela-reader.`-prefixed
+  localStorage entry (:159-165). It skips the names in
+  `API_KEY_STORAGE_KEYS` only when the box is unticked (:162). **So the token
+  must be added to that list, or it always travels.**
+- The Settings field to copy is the Sunnah key's (`KeysSection.tsx:153-177`,
+  `type=password`, `autoComplete=off`).
+
+**KV figures in the repo, and they disagree.**
+
+- proxy/README.md:177-178: the free tier "allows 1,000 writes and 1 GB a
+  day".
+- `worker.js:306-307`: 1 GB is "the free KV tier's whole storage allowance".
+- The repo does not give the largest value size, how long a write takes to
+  reach every location, the read and delete allowances, or whether storage
+  is per namespace or per account. The owner checked them in Cloudflare's
+  docs on 2026-12-11; the figures are in P3-D5. The README line is wrong:
+  1 GB is storage, not a daily allowance.
+
+**The link and old builds.**
+
+- `parseHash` (`router.ts:98-99`), `parseShareRoute` (`shareLink.ts:77`) and
+  the pre-paint script (`index.html:56`) all match
+  `^/share/<[A-Za-z0-9_-]+>/<[A-Za-z0-9_-]+>$`, and check C holds them equal.
+- In an old build, a link with an extra segment, a prefix or a query falls to
+  the Library with no message (`router.ts:101`).
+- A link of today's shape whose file lives only on the Worker shows "could
+  not be found" in an old build. Installed PWAs keep the old build until they
+  update (`registerType: 'prompt'`, trap 10).
+
+**Withdraw today.** It deletes only the local record
+(`PublishedShares.tsx:115-118`, `idbWork.ts:256-268`). It tells the owner to
+delete `public/shares/<id>.bin` and push (:147-155), and warns that git
+history keeps the ciphertext (:161-165). DECISIONS.md:916-918: the Worker's
+own answers are named as the Worker's.
+
+## P3 Design
+
+### P3-D1. The route, its own handler, outside the three lists
+
+`/shares/<id>` is a Worker-own route, like `/transfer/`. `handleShares`
+runs before the forwarding code, beside `handleTransfer`. The id must match
+`^/shares/([A-Za-z0-9_-]{22})$`: 16 bytes in base64url are 22 characters,
+which the four committed files' names confirm.
+
+**Trap 11.** The route is **not** added to `PROXIED_ORIGINS`, the dev proxy
+or `ROUTES`. Those three list upstream hosts that the Worker forwards to,
+and that the dev server forwards to in its place. `/shares/` forwards
+nothing, and the dev server has no KV. It follows the relay's pattern
+instead:
+
+- a bare `fetch` to `PROXY_URL`, with injectable `base` and `fetch`
+  (`share/proxyShares.ts`);
+- no proxy means no proxy publishing, and the download path remains.
+
+One sentence goes beside each of the three lists, and in CLAUDE.md trap 11
+and proxy/README "Keeping the two proxies in step": "Worker-own routes
+(`/transfer/`, `/shares/`) are not forwards and are listed in none of
+these." V's route-table comparison (`verify-parsers.ts:5133` onward) is
+unaffected, since `ROUTES` does not change. It is run to confirm.
+
+**GET.** Allowed only from `ALLOWED_ORIGINS` (Q18, recommended). The
+visitor's page is the app's own origin, so the visitor always passes. The
+response is the value streamed from KV, with:
+
+- `Content-Type: application/octet-stream`;
+- `Cache-Control: no-store`, so no browser or shared cache keeps a version;
+- CORS headers and `Vary: Origin`.
+
+A missing id gets a JSON 404.
+
+**PUT** (P3-D2 for the token):
+
+- `Content-Length` is required (411), and at most `SHARE_MAX_BYTES` (413).
+- The body is read whole with `arrayBuffer()`, which a body of at most 1 MiB
+  allows. The transfer streams instead, because its pieces are 8 MB. The
+  length is checked again after the read, in case the body is chunked.
+- The Worker checks the **clear header**: the `HSH2` magic, an id length that
+  fits, and **the header's id equal to the path's id** (400 otherwise). So
+  the Worker stores only well-formed share files under their own name. It
+  cannot check the ciphertext and does not try.
+- `SHARES.put(id, bytes)` with **no expiration**, then 204.
+
+**DELETE** (token): `SHARES.delete(id)`, then 204, also when the id is
+absent, so a repeated withdraw is harmless.
+
+**Preflight** for `/shares/`: GET, PUT, DELETE, OPTIONS; headers
+`Content-Type` and the token header.
+
+**Bindings.**
+
+- A new KV namespace `SHARES`, and `SHARES_STAGING` for staging, both bound
+  as `SHARES` (Q22).
+- They are separate from `TRANSFERS`. That keeps the relay's
+  "expires within the hour" true of `TRANSFERS`, keeps its prefix-delete
+  away from shares, and lets the owner see shares apart in the dashboard.
+- The namespace ids come from the owner's
+  `npx wrangler kv namespace create SHARES --config proxy/wrangler.toml` (and
+  the staging one). This plan names none.
+- With no binding, or no secret, the route answers 501 "Publishing is not set
+  up on this proxy", as `/transfer/` does.
+
+### P3-D2. The publish token
+
+**On the Worker.** A secret, `SHARE_PUBLISH_TOKEN`. It is set per
+environment:
+
+```
+npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml
+npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml --env staging
+```
+
+Recommended: two different tokens (Q20), so a staging token can never write
+to production.
+
+**The header.** Recommended: a custom `X-Publish-Token` header (Q19), not
+`Authorization`.
+
+- Check Q's rule is simple today: "no `Authorization`" on any request. A
+  custom header keeps it, and Q then asserts the token appears in that header
+  only, only towards `/shares/`.
+- The Worker's promise never to forward `Authorization` is untouched.
+  `/shares/` forwards nothing.
+- The header is listed only in `/shares/`'s preflight.
+
+**The comparison is constant-time.** The Worker computes SHA-256 of the
+presented value and of the secret, then compares the two 32-byte digests
+with an XOR-accumulate loop. Both inputs then have a fixed length, so
+neither the length nor the content leaks through timing. Cloudflare also
+documents a `timingSafeEqual` on its `crypto.subtle`. Whether it exists
+under the pinned `compatibility_date` is **to check in Cloudflare's docs**.
+The hash-then-XOR does not depend on it.
+
+A missing or wrong token gets 401 "Not allowed", with no hint which. **No
+KV operation happens before the check passes**, so an unauthenticated
+request cannot spend the write allowance.
+
+**Rate limit.** None beyond the token (Q25, recommended).
+
+- Guessing 256 bits is hopeless, and refused requests touch no KV.
+- GET floods spend KV reads, exactly as `/transfer/` GETs can today.
+- If the dashboard ever shows abuse, Cloudflare's per-Worker rate limiting
+  applies (proxy/README.md:121-124).
+
+**What a leaked token allows:**
+
+- writing any id: filling storage and spending writes;
+- overwriting or deleting a proxy-hosted share **whose id it knows**. Ids are
+  not listable from the Worker and appear only in links;
+- writing garbage at the id of a **git-hosted** share, whose file names are
+  public in the repository. With the Worker tried first (P3-D3), that would
+  break the link. P3-D3's fall-through on a failed open closes this (Q29).
+
+It **never** allows reading plaintext: the share keys are not on the Worker.
+
+**Rotation.** Run `wrangler secret put` again with a new value; the old one
+stops at once. Then paste the new one on each tablet.
+
+**On the tablet** (Q20, Q21):
+
+- `secrets.ts` gains `SHARE_PUBLISH_TOKEN_KEY =
+  'shamela-reader.share-publish-token'`, **added to
+  `API_KEY_STORAGE_KEYS`**, with `getPublishToken` and `setPublishToken`.
+- It is never in `AppSettings`, so never in a work backup.
+- The whole-tablet transfer carries it only when "Include my API keys" is
+  ticked, through the existing filter (`deviceTransfer.ts:162`).
+- It is never in a URL, a log, the retrieval log or an error message. The
+  client's error text comes from the Worker's fixed JSON `error` strings,
+  as in `relayTransfer.ts:204-213`, and the token is never interpolated.
+- Settings → API keys gains a "Publishing token" password field, shown only
+  when the build has a proxy, with a "Generate" button. It makes 32 random
+  bytes in base64url and shows the value once, with Copy, for the owner to
+  paste into `wrangler secret put` on the PC.
+
+**The token is a credential, unlike the share key.**
+
+- It writes to the owner's Cloudflare storage. It is treated as an API key
+  under CLAUDE.md's Never rule. Recommended: the Never bullet names it
+  (Q21, the owner's edit to CLAUDE.md).
+- The share **key** stays what `types/share.ts:19-22` calls it: content,
+  not a credential. It opens one chapter, travels in links by design, and is
+  kept in `ShareRecord`, the backup and the transfer.
+- The two are never stored together, and the token never enters a record.
+
+### P3-D3. Where the visitor's file comes from (Q17)
+
+Recommended: **the Worker first, for every id**, with no change to the link.
+`shareUrls` becomes:
+
+1. `${PROXY_URL}/shares/<id>` when the build has a proxy;
+2. raw.githubusercontent;
+3. the deployed copy.
+
+`fetchBundle` already moves on after any non-OK answer (`loadShare.ts:58-69`).
+
+- **Cost:** for a git-hosted share, one more request, a KV read that misses.
+- **Old Worker:** an app deployed before the Worker gets the route sees the
+  JSON 404 and moves on.
+
+**One behaviour change** (Q29, recommended): `loadShare` also moves to the
+next URL when a fetched file **fails to open** (wrong magic, failed
+decryption, id mismatch), and reports the last error only when every
+candidate fails. This protects git-hosted links from a Worker copy that is
+garbage, whether written with a leaked token or by a bug. It is otherwise
+invisible.
+
+**Rejected: a marker in the link.**
+
+- A marker outside the id's characters (an extra segment, a prefix, a query)
+  drops an old build silently onto the Library (`router.ts:101`). That is
+  worse than "could not be found".
+- A marker inside the id's characters (say an id beginning `p-`) parses in
+  old builds, but they still cannot fetch from the Worker.
+- So a marker only saves the one missed KV read, and adds a second link
+  grammar that the router, `parseShareRoute`, the pre-paint script and
+  check C would all have to learn.
+
+**Old builds and new shares.** An installed PWA still on an old build
+answers a proxy-hosted link with "could not be found" until it takes the
+update bar's reload. This is stated in the README. It is not fixable from
+here.
+
+### P3-D4. Publishing, updating and withdrawing from the app
+
+**Where a share lives.** `ShareRecord` gains `host?: 'repo' | 'proxy'`;
+absent means `'repo'`. This is an optional field: no schema change, the same
+reasoning as D6.
+
+**The share sheet.**
+
+- The preview's "Download the file" step becomes a choice, defaulting to
+  "Publish through the proxy" when the build has a proxy and a token is
+  saved (Q30). The other choice is "Download the file (commit from the PC)".
+- **The size cap applies before sealing ends in an upload**, at
+  `SHARE_MAX_BYTES`, the same constant the Worker uses (P3-D5). Over it,
+  the sheet says "Too large to publish through the proxy" and offers the
+  download, or the cap, as Q24 decides.
+- **Publish:** seal, PUT, and on 204 write the record with `host: 'proxy'`.
+  The link is shown only after the PUT succeeded, so the record and the
+  stored file agree.
+- The Published panel says "Live now. Visitors who already have it open see
+  the new version when they reload. Some places may see the old one for up
+  to about a minute." Cloudflare says a write reaches every location in
+  "up to 60 seconds or more" (P3-D5).
+- **Update** is the same PUT to the same id, through `rebuild` from part 1
+  (step 3), in Settings and in "Publish as".
+- **Updating a repo-hosted share from the tablet** PUTs it to the Worker.
+  The Worker is tried first, so the update wins. The record becomes
+  `host: 'proxy'`, and the panel says the git copy is now an older fallback
+  that the owner may delete from `public/shares/` (Q27).
+
+**Errors.**
+
+- No proxy in this build: no proxy option.
+- No token: the option is disabled, saying "Add a publishing token in
+  Settings → API keys".
+- Offline: disabled.
+- 401: "The proxy refused the publishing token."
+- 501: "This proxy has no share storage yet." For a Worker without the
+  route, the PUT preflight fails and `fetch` throws. That is mapped to
+  "This proxy cannot store shares yet. It needs redeploying." Each is
+  named as the Worker's, per DECISIONS 9.
+- 413: "Too large."
+- Retries follow the relay: 5xx and network errors up to three times, never
+  a 4xx.
+
+**Withdraw** (Q26). For a proxy-hosted share, Withdraw shows:
+
+- "Delete it from the proxy": a DELETE with the token. **The record is
+  forgotten only after a 204**, so a failure leaves the key in place for a
+  retry.
+- For a share that also has a git copy, today's instructions too.
+
+What the visitor sees after a delete:
+
+- the Worker's 404, then raw's and the deployed copy's 404s, then "could not
+  be found", unless a git or deployed copy exists;
+- for up to KV's propagation time ("up to 60 seconds or more", P3-D5),
+  some locations may still serve the value;
+- an open tab keeps what it loaded, and anyone who saved the file and the
+  link keeps both.
+
+Withdraw's text says this.
+
+**Old versions.** A PUT overwrites, and KV keeps no versions. So for a share
+that has only ever lived on the Worker, link holders can read only the
+current version, plus whatever they saved. **This changes Q7's answer for
+proxy-hosted shares.** The git-history exposure stays only for shares that
+were ever committed. The update panel and README say which case a share is
+in.
+
+### P3-D5. Limits, the cap, propagation
+
+**`SHARE_MAX_BYTES`.**
+
+- Recommended: 1 MiB (Q24). The four committed bundles are 235–375 KB, and
+  the sheet already warns at 700 KB (`ShareChapter.tsx:48`).
+- It lives in `share/bundle.ts`, beside the unit comment, with a sentence
+  tying it to the chapter-sized unit: "a link holds a bāb or the circle's
+  portion of a tafsir, never a volume — and the proxy refuses anything larger
+  than such a unit can come to".
+- The Worker cannot import TypeScript, so it carries its own copy. A
+  verify:share core check asserts that the two are equal, read the way
+  `verify-reader-scroll.mjs:77-79` reads a constant from source.
+
+**KV, from Cloudflare's docs (checked by the owner, 2026-12-11):**
+
+| Figure | What it means here |
+| --- | --- |
+| largest value: 25 MiB | far above `SHARE_MAX_BYTES` (1 MiB) |
+| Free plan: 1,000 writes a day to different keys, 1 write a second to the same key, 100,000 reads a day | a publish or update is one write, and a withdraw one delete. Two updates of one share inside a second fail the second; the app reports the Worker's error. 100,000 reads a day is far above a study circle's visits |
+| storage: 1 GB per account and per namespace | shares are permanent, so they share that 1 GB with the transfer relay's hour-long pieces if both namespaces are on one account. At 1 MiB a share this is about a thousand shares. proxy/README.md:177-178 is corrected ("1 GB a day" was wrong) |
+| propagation: "up to 60 seconds or more" | the app's wording says "about a minute, sometimes more" |
+| Worker Free CPU: 10 ms a request | the PUT body is **streamed** into KV as the transfer route does (`worker.js:341-345`), never read with `arrayBuffer()`. So the id check against the file header reads only the first bytes of the stream (a `tee` or a small reader that re-emits them), and the step says how |
+| `crypto.subtle.timingSafeEqual` under `compatibility_date = "2025-09-01"` | still to check; the hash-then-XOR comparison (P3-D2) does not depend on it |
+
+**Propagation compared with raw's CDN.**
+
+- KV: an update is visible where it was written at once, and elsewhere after
+  the propagation time ("up to 60 seconds or more").
+- raw: an update is visible once the CDN's cached copy expires (unmeasured;
+  the owner's curl in part 1).
+- Both are minutes at most. The proxy path removes the push, and the wait
+  for the commit to reach `main`.
+
+**Permanent ciphertext on Cloudflare** (Q23). Today the Worker holds nothing
+for more than an hour. With this route it holds shares until they are
+withdrawn: opaque bytes, with the id in clear (in the path, and in the file
+header as on GitHub). Neither GitHub nor Cloudflare ever sees a key.
+`worker.js`'s header comment, its relay comment ("the one place this Worker
+stores anything") and proxy/README are rewritten to say both things.
+
+### P3-D6. Why not the GitHub API
+
+The alternative is to commit `public/shares/<id>.bin` from the tablet
+through GitHub's contents API. That needs a fine-grained personal access
+token with contents:write on this **public** repository, stored on the
+tablet. Leaked, that token can rewrite the app's source, its workflows
+and its deploys, not just shares. Its blast radius is the whole project,
+where the proxy token's is a KV namespace of ciphertext.
+
+The GitHub path has further costs:
+
+- every update is a commit, so every version stays in history for good
+  (part 1, Q7);
+- visitors still wait for raw's CDN;
+- the API has its own rate limits;
+- the app would call `api.github.com` from the page with an
+  `Authorization` header that check Q forbids today.
+
+Recommended: not doing it (Q31).
+
+### P3-D7. The PC path stays
+
+`npm run share:add` and the download remain for:
+
+- builds without a proxy (local and LAN dev);
+- a tablet without a token;
+- the owner wanting a share in git on purpose.
+
+Part 1's `--replace` rule applies to those files. A share can be in both
+places. The Worker wins for visitors, and the record says `host: 'proxy'`.
+
+### P3-D8. Layers
+
+- `share/proxyShares.ts` imports `PROXY_URL` from
+  `platform/http/proxyUrl.ts`. This adds the directory edge
+  **share → platform/http**, a domain importing platform, which the rules
+  allow. `library → share` already exists through `relayTransfer.ts`'s use
+  of `share/crypto`; no cycle.
+- The token is read in the UI (`ui/reader`, `ui/settings` → `services`,
+  edges that exist) and passed in, as the relay takes its options. So
+  `share` does not import `services`.
+- `loadShare.ts`'s `shareUrls` gains the proxy URL through the same import.
+
+## P3 Steps
+
+These come after part 1's step 5 (they need the record fields and
+`updateShare`). They can run before or after part 2.
+
+| Step | Files | What changes | Checks | Risk |
+| --- | --- | --- | --- | --- |
+| 11 | `proxy/worker.js`, `proxy/wrangler.toml` (SHARES bindings, with the ids the owner gives), `proxy/README.md`, `scripts/verify-share-core.ts` (Worker section) | `handleShares`: GET, PUT, DELETE, token, cap, header check, preflight, 501 | verify:share core (the real worker.js, KV in memory); T (`worker.d.ts`); V (owner: the Worker sections unchanged); X; then the owner's (or a told session's) `proxy:stage` | medium: a new writable route on a public Worker |
+| 12 | `services/secrets.ts`, `ui/settings/KeysSection.tsx` | the token: storage key in `API_KEY_STORAGE_KEYS`, field, Generate | T B L; D (fake token in the transfer scenarios, re-baselined); U (the proxy build's API keys capture, re-baselined); C; X | high if missed: the token would travel in every transfer |
+| 13 | `share/proxyShares.ts` (new), `share/shareLink.ts`, `share/loadShare.ts`, `scripts/verify-requests.ts`, `docs/refactor/phase3/requests.json` | PUT and DELETE client; Worker first in `shareUrls`; fall through on a failed open | Q (re-baselined with the new shapes); verify:share; T B L (new edge share → platform/http); V (owner: the share section); X | medium |
+| 14 | `ui/reader/ShareChapter.tsx`, `ui/settings/PublishedShares.tsx`, `types/share.ts` (`host`) | publish, update and withdraw through the proxy; errors; panel texts | verify:share (proxy scenarios, both sizes); U; S R; T B L C; X | medium |
+| 15 | `proxy/check.ps1`, README, ARCHITECTURE (the Worker diagram and flow 6), CLAUDE.md (trap 11, Never, map), STATUS | docs and the live probe | `docs:map -- --check`; layers; C; X | none |
+| 16 | owner only | staging round on the tablet (M), then the release order | M; check.ps1 on staging, then production | the order |
+
+## P3 Per step
+
+**11. The route.**
+
+- `handleShares` and its preflight, `SHARE_MAX_BYTES`, the hash-then-XOR
+  compare, and 501s for a missing binding or secret.
+- The header comments are rewritten: the Worker now stores permanent
+  ciphertext and holds one secret.
+- `wrangler.toml` gets `[[kv_namespaces]] SHARES` and
+  `[[env.staging.kv_namespaces]] SHARES`. The ids come from the owner's
+  `wrangler kv namespace create`; the step waits for them.
+- proxy/README gets a section "Shared chapters (optional)": the namespaces,
+  `wrangler secret put` per environment, rotation, the token's reach, the KV
+  figures once checked, and the 1 GB line corrected.
+- `verify-share-core.ts` imports `proxy/worker.js`, with an in-memory KV (the
+  `makeKv` shape from `verify-parsers.ts:6086-6106`) and env
+  `{ SHARES, SHARE_PUBLISH_TOKEN: 'fake-publish-token', ALLOWED_ORIGINS }`.
+  It runs anywhere, with no fixtures. It asserts:
+  - a GET of a missing id is a JSON 404;
+  - a PUT with no token, or a wrong one, is 401 **with KV untouched**;
+  - Content-Length missing gives 411, and over the cap 413, both from the
+    header and from the body;
+  - a wrong magic, or a header id that differs from the path, gives 400;
+  - a good PUT is 204, and a GET returns the same bytes with `no-store`,
+    CORS and `Vary`;
+  - the preflight lists PUT, DELETE and `X-Publish-Token`;
+  - DELETE is 204 twice, then GET 404s;
+  - a refused origin is 403;
+  - no binding or no secret gives 501;
+  - the token appears in no response body or header;
+  - `/transfer/` and a forwarded route still answer as before;
+  - the Worker's cap equals `bundle.ts`'s.
+- V on the owner's PC confirms the two existing Worker sections.
+- Deploy to staging after the review: the owner sets the staging secret,
+  then `npm run proxy:stage`.
+
+**12. The token.**
+
+- The storage key goes in `API_KEY_STORAGE_KEYS`, with the getter, setter and
+  listener. `KeysSection` gets a field modelled on `SunnahKeyField`, shown
+  when `PROXY_URL` is set, with Generate and Copy.
+- D: the whole-tablet scenarios' fake keys gain a fake token. The token must
+  be absent from the file written without keys and present only in the one
+  written with them. `storage.json` is re-baselined with that diff named.
+- U: the proxy build's API keys capture changes (the empty field). It is
+  re-baselined and named.
+- Gap: whether the browser offers to save the field as a password is a
+  tablet question (M).
+
+**13. Client and visitor order.**
+
+- `proxyShares.ts`: `putShare(id, bytes, { token, base?, fetch? })` and
+  `deleteShare(id, …)`, retries as the relay, and errors from the Worker's
+  JSON.
+- `shareUrls` puts the Worker first. `loadShare` falls through on a failed
+  open (Q29).
+- Q: `verify-requests.ts` gains the PUT, the DELETE and the visitor's GET.
+  Each records method, URL, headers and body length. The fake token appears
+  only in `X-Publish-Token`, only towards `/shares/`; never in a URL, body or
+  other header; no `Authorization`. `requests.json` is re-baselined with the
+  new entries only.
+
+**14. The UI.**
+
+- The sheet's publish choice, the update PUT and Withdraw's DELETE, the
+  `host` field, and the texts.
+- `verify-share.mjs` builds with `VITE_PROXY_URL=https://proxy.example.test`
+  and answers that host **with the real `worker.js` in-process**: the
+  route handler calls `worker.fetch` with the in-memory KV and a fake token.
+  The scenarios:
+  - publish through the proxy at both sizes; the KV holds the sealed bytes
+    and the record has `host: 'proxy'`;
+  - a visitor in a fresh context sees it;
+  - update, and the visitor reloads to v2;
+  - withdraw: KV empty, record gone, visitor "could not be found";
+  - no token: the option is disabled with its text;
+  - a wrong token: 401 text, no record written;
+  - a git-hosted share still loads, with the Worker 404 first;
+  - garbage in KV at a git share's id: the visitor falls through to raw;
+  - an old Worker (the route answering as today's Worker does): publish says
+    it needs redeploying, and the visitor falls through;
+  - the token never in the DOM, the console or IndexedDB.
+- U: the reader-share capture changes only if the sheet's first state
+  changes. The Published chapters capture gets the host line. Both are named.
+
+**15. Docs and the live probe.**
+
+- `check.ps1` gains three probes:
+  - `GET /shares/<22 random chars>` with the origin gives 404 JSON;
+  - `PUT` with no token gives 401;
+  - `OPTIONS` lists PUT, DELETE and `X-Publish-Token`.
+
+  An optional `-PublishToken` parameter does a PUT, GET and DELETE round trip
+  on a throwaway id.
+- README "Shared chapters" gets "From the tablet".
+- ARCHITECTURE: the Worker subgraph gains `r8["/shares/ (KV, kept until
+  withdrawn)"]` and `shareLoad --> r8`; flow 6's share box names
+  `proxyShares`.
+- CLAUDE.md: trap 11's sentence, the Never bullet (Q21), and the map's
+  `share/` line.
+- STATUS: the row.
+- `npm run docs:map`, because `share` gains `platform/http`.
+
+**16. Staging, then release** (the owner):
+
+1. Create the two namespaces and send their ids (before step 11 merges).
+2. Set the staging secret, `npm run proxy:stage`,
+   `check.ps1 -WorkerUrl <staging> -Origin <staging site>`, `npm run stage`.
+3. M on the tablet: Chrome and DuckDuckGo, both orientations. Generate and
+   save a token, publish, open the link on another device, update, reload
+   there, withdraw.
+4. At release, in proxy/README's order: set the production secret, then
+   `npm run proxy:deploy`, then `check.ps1` against production with the
+   Pages origin, then the tag.
+
+The app tolerates a Worker without the route (P3-D3, P3-D4), so a build
+that reaches users first does no harm. It only cannot publish through the
+proxy yet.
+
+## P3 Checks
+
+- **Every step:** T, B, L, C and X. verify:share, whose core now includes
+  the Worker.
+- Q on steps 13-14; D on step 12; U on steps 12 and 14; S and R on step 14.
+- **The cloud container** runs all of these. **V** stays the owner's (the
+  existing Worker and relay sections).
+- **Owner only:**
+  - the KV and Workers figures in P3-D5's table, read in Cloudflare's docs;
+    the plan's texts and the README follow them;
+  - the namespaces and secrets;
+  - check.ps1 on staging and production;
+  - M as in step 16.
+  - Only the tablet shows that DuckDuckGo's `fetch` PUT works here. The relay
+    suggests it does. It also shows that the password field behaves on
+    Android.
+
+## P3 Risks
+
+- **P3-R1. The token travels in a transfer without the box ticked.** It is in
+  `API_KEY_STORAGE_KEYS` (step 12). Caught by D's transfer scenarios with a
+  fake token.
+- **P3-R2. The token leaks into a URL, log, error or the DOM.** A header
+  only, fixed error strings. Caught by Q's header assertions and
+  verify:share's DOM, console and IndexedDB scan.
+- **P3-R3. A leaked token.** It can fill storage, overwrite or delete known
+  ids, and break git links. It can never read plaintext. Mitigated by
+  per-environment tokens, rotation, no listing, and fall-through on a failed
+  open. Caught by verify:share's garbage-at-a-git-id scenario.
+- **P3-R4. A timing leak in the comparison.** Hash-then-XOR over fixed
+  32-byte digests. Caught by reading (the reviewer). Timing cannot be
+  measured here.
+- **P3-R5. Quota exhaustion.** Writes happen only after the token check;
+  shares are capped at 1 MiB; the figures are checked first. Caught by
+  verify:share core (no KV touch on 401) and the owner's dashboard.
+- **P3-R6. An oversized or malformed file stored.** The cap is checked twice,
+  and the header id against the path. Caught by verify:share core.
+- **P3-R7. A build calls a route production does not have yet.** Staging
+  first, `proxy:deploy` before the tag, and an app tolerant of an old Worker.
+  Caught by verify:share's old-Worker scenario and check.ps1.
+- **P3-R8. Old installed builds** cannot open a proxy-only share. Stated, not
+  fixable. Caught by nothing. The README says to reload for the update bar.
+- **P3-R9. The Worker stops being "stores nothing for long".** A changed
+  posture, stated in its comments and README (Q23). Caught by review.
+- **P3-R10. Stale reads after an update or delete** while KV propagates.
+  Stated with the checked figure. Caught by nothing here. M observes it.
+- **P3-R11. The two caps drift** (`bundle.ts` and `worker.js`). Caught by the
+  equality check in verify:share core.
+
+## Questions
+
+**Parts 1 and 2**
+
+**Q1. Where does Update live?** Recommended: both. Settings for "same range,
+more work"; the share sheet's "Publish as" for a re-picked, widened or
+narrowed range, and for old records.
+
+**Q2. The cap on one link in āyah mode, and on widening by update.**
+- (a) at most one ḥizb's worth: a rubʿ, two consecutive rubʿ, a ḥizb, or a
+  sūrah that fits in two consecutive rubʿ; a longer sūrah only by ḥizb or
+  rubʿ (recommended);
+- (b) one juzʾ;
+- (c) no cap, only the existing 700 KB warning.
+
+Chapter mode keeps its 40-node limit in all three.
+
+**Q3. What does an Update rebuild?** Recommended: the exact block span
+published (immutable block ids). The alternative is to recompute from the
+TOC node or āyah unit, which picks up new sub-headings or re-detection but
+can move the boundaries silently.
+
+**Q4. Records made before this change (no range stored).** Recommended:
+Update disabled in Settings with directions; re-pick the range in the share
+sheet and choose the record under "Publish as" (a `rangeLabel` match is only
+a preselection). The alternative is to match `rangeLabel` against TOC titles
+and rebuild automatically.
+
+**Q5. The deployed-copy fallback.** It serves the last release's copy when
+raw fails, and keeps a withdrawn share alive until the next release.
+- (a) keep it, document it, and correct the two texts that say withdrawal is
+  immediate (recommended);
+- (b) drop the fallback for shares with revision > 1;
+- (c) keep it and show "copy from the last release" when it answered.
+
+May the docs-only correction go in this change, or only the FOUND_ISSUES
+entry?
+
+**Q6. Show visitors when the share was updated?** Recommended: yes, one line
+in the contents drawer of a shared view ("Updated 11 Dec 2026"), no banner.
+Or nothing.
+
+**Q7. History.** Every earlier version, including notes later deleted,
+stays readable to link holders in git history. Recommended: accept it, say
+it in the update panel and README, and keep "Publish as a new link" for
+when that matters. Agreed?
+
+With Part 3, this holds only for shares that were ever committed. A share
+that lives only on the proxy is overwritten in place, and keeps no older
+version anywhere (P3-D4).
+
+**Q8. share:add replacing a file.** Recommended: refuse without `--replace`
+(exit 1, printing both sizes and times), and fix the header comment. Or keep
+replacing with a louder line. A revision in the clear header is not
+recommended (it changes the file layout).
+
+**Q9. Source of the rubʿ/ḥizb boundaries.** Tanzil's metadata,
+fawazahmed0/quran-api's info file, or the quran.com API v4. Licences are not
+verified by this plan. Recommended: whichever the owner accepts after reading
+its licence, with a second one used only as a build-time cross-check. The
+plan cannot proceed past step 5 without it.
+
+**Q10. Which books get "By āyāt"?** Recommended: any book where at least two
+lemmas are found, whatever its category. Or only books in Shamela's تفسير
+category.
+
+**Q11. Headings between two units.** Recommended: a sūrah heading or a new
+contents node, and the text after it up to the next lemma, opens the next
+unit. The alternative: everything after a lemma belongs to it, headings
+included.
+
+**Q12. Which reference identifies a paragraph's āyah?** Recommended: the
+book's own citation (a verse span's reference, then a citation span), then
+detection (exact before partial), keeping only the longest non-decreasing run
+so quotations elsewhere in the commentary are ignored. Agreed?
+
+**Q13. Units and labels.** Sūrah, ḥizb and rubʿ only (no juzʾ, given Q2)?
+And labels in Arabic such as «الحزب ٣ — البقرة ٧٥–٩١» and «الحزب ٣، الربع ٢
+— البقرة ٩٢–١٠٥» (recommended), or English ("Ḥizb 3, quarter 2 —
+al-Baqarah 92–105")?
+
+**Q14. The comment at `ShareChapter.tsx:194`** ("Recorded before the link is
+shown", written after the download). Recommended: correct its wording in
+step 4, which rewrites `publish` anyway, and record it in FOUND_ISSUES. Or
+leave it with only the FOUND_ISSUES entry.
+
+**Q15. Order of Published chapters.** Recommended: unchanged, newest first by
+first publication (no storage change), with "rev n · updated …" on the row.
+Or sort by last update, which changes `listShareRecords` and check D's
+record.
+
+**Q16. A check on a real tafsir.** Recommended: none in V; the synthetic book
+in verify:share plus M on the owner's own tafsir on the tablet, nothing
+committed. Or a V section over a tafsir in the owner's `fixtures/`, if there
+is one.
+
+**Part 3, publishing from the tablet**
+
+**Q17. Where does the visitor's file come from?** Recommended: try the
+Worker first for every id, then raw, then the deployed copy, with the link
+unchanged. Or a marker in the link (rejected in P3-D3: old builds drop it on
+the Library, or still cannot fetch).
+
+**Q18. GET behind `ALLOWED_ORIGINS`, or open to any origin?** Recommended:
+behind it. The visitor is always on the app's origin. Opening it gains
+nothing.
+
+**Q19. Which header carries the token?** Recommended: `X-Publish-Token`. It
+keeps check Q's "no `Authorization`" rule whole, and the Worker's promise
+about `Authorization` untouched. Or `Authorization: Bearer`, which needs Q's
+rule changed and the preflight listing it.
+
+**Q20. One token, or one per environment? Who makes it?** Recommended: one
+for staging and another for production, made by the app's Generate button
+and pasted into `wrangler secret put`. Or one shared token, or one the
+owner makes on the PC.
+
+**Q21. The token under the Never rule.** Recommended: treat it exactly as an
+API key, and extend CLAUDE.md's Never bullet to name "the share publishing
+token" (your edit). The share key stays "content, not a credential". Agreed?
+
+**Q22. Where in KV?** Recommended: a new namespace `SHARES` (and
+`SHARES_STAGING`). Or a `shares/` prefix inside `TRANSFERS`.
+
+**Q23. Permanent storage on Cloudflare.** Shares are kept until withdrawn,
+with no TTL. That ends the Worker's "nothing kept beyond an hour" posture
+(ciphertext only; the id in clear, as on GitHub). Accept?
+
+**Q24. The size cap.** Recommended: 1 MiB, enforced in the app and the
+Worker, tied to the chapter-sized unit in `bundle.ts`. Should the same cap
+also refuse the download path, or only warn there as today?
+
+**Q25. A rate limit on PUT beyond the token?** Recommended: none in code.
+Refused requests touch no KV. Use the dashboard's rate limiting if ever
+needed. Or a limit in the Worker.
+
+**Q26. What Withdraw does for a proxy share.** Recommended: one press
+DELETEs from KV, and the local record is forgotten only after the Worker
+confirms. The text says caches may serve it for up to the propagation time
+and that saved copies remain. Or two separate buttons.
+
+**Q27. Existing `public/shares` files.** Recommended: they stay in git. An
+update from the tablet moves a share to the Worker (which then wins). The
+panel suggests deleting the git file. Or migrate them all to KV in one go
+(not planned), or never let a git share be updated through the proxy.
+
+**Q28. The PC path.** Recommended: keep the download and `share:add` as the
+fallback (no proxy, no token, or by choice). Agreed?
+
+**Q29. Fall through when a fetched file fails to open.** Recommended: yes,
+the next URL is tried when a file fails to decrypt or does not match its
+id. It protects git links from bad Worker copies. Or keep today's "first OK
+answer wins".
+
+**Q30. The default in the share sheet** when the build has a proxy and a
+token is saved. Recommended: "Publish through the proxy". Or the download.
+
+**Q31. The GitHub contents API.** Recommended: not doing it (P3-D6: a
+repository-wide token on the tablet, a commit per update kept forever,
+raw's delay). Agreed?
+
+## Owner's answers
+
+Given in chat on 2026-12-11. "As recommended" means the recommendation
+written under the question above, unchanged.
+
+- **Q2:** (a). One ḥizb at most per link: a rubʿ, two consecutive rubʿ, a
+  ḥizb, or a sūrah that fits in two consecutive rubʿ. A longer sūrah is
+  shared by ḥizb or rubʿ. Widening a share by an update is held to the same
+  cap. Chapter mode keeps its 40-node limit.
+- **Q9:** Tanzil's Qurʾān metadata (the ḥizb quarters), cross-checked at
+  build time against the quran.com API v4. The owner reads the header of
+  `quran-data.js` for its terms before step 6. **Step 6 does not start until
+  the owner confirms.**
+- **Q21:** yes, the publishing token is an API key. CLAUDE.md's Never
+  bullet is extended to name "the share publishing token" (done with this
+  approval, at the owner's request).
+- **Q23:** accepted. Shares are kept on Cloudflare until they are withdrawn.
+- **Q24:** 1 MiB, enforced in the app and in the Worker. The download path
+  keeps only its warning.
+- **Q1, Q3–Q8, Q10–Q20, Q22, Q25–Q31:** as recommended. In particular:
+  - Q5 is (a), and the docs-only correction of the two texts that say
+    withdrawal is immediate goes in this change.
+  - Q6 is yes: step 9 is built.
+  - Q14: the comment is corrected in step 4.
+  - Q19: the header is `X-Publish-Token`.
+  - Q22: new namespaces `SHARES` (production) and `SHARES_STAGING`.
+- **KV figures** (Cloudflare's docs, checked by the owner on 2026-12-11):
+  - the largest value is 25 MiB;
+  - the Free plan allows 1,000 writes a day to different keys, 1 write a
+    second to the same key, and 100,000 reads a day;
+  - storage is 1 GB per account and per namespace, so proxy/README.md's
+    "1 GB a day" is corrected;
+  - propagation takes "up to 60 seconds or more";
+  - a Worker on the Free plan gets 10 ms of CPU a request, so the PUT body
+    is streamed into KV as the transfer route does.
+
+  P3-D5 carries them. Only `timingSafeEqual` is still to check, and nothing
+  depends on it.
+- **Order:** steps 1–5 now. Before step 11, the owner gets the exact
+  commands for this repository: creating the `SHARES` and `SHARES_STAGING`
+  namespaces, and setting the token on staging and on production.

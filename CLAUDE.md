@@ -54,7 +54,11 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 - **Let an API key leave `localStorage`.** Keys live only behind
   `services/secrets.ts`. Never in `AppSettings`, a backup, a log, the retrieval
   log, an error message or a URL. The one exception is the whole-tablet
-  transfer, and only when its "Include my API keys" box is ticked.
+  transfer, and only when its "Include my API keys" box is ticked. The
+  share publishing token is an API key under this rule: its storage key
+  belongs in `API_KEY_STORAGE_KEYS`, or the transfer carries it every time.
+  A shared chapter's decryption key is not; it is content, in the link
+  (`types/share.ts`).
 - **Add a dependency** without the owner's OK. Name it, its size, and why the
   platform cannot do it.
 - **Force-push, rebase a pushed branch, amend a pushed commit, or move a tag.**
