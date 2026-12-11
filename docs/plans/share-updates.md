@@ -226,7 +226,7 @@ start. As a TS constant that is about 1-2 KB. Sūrah names are in
 `shamela/quranRefs.ts:10-60` (`surahName`). `quran` already imports
 `shamela`.
 
-**Tests.** Shares are tested only in `scripts/verify-parsers.ts:5302-5670`
+**Tests.** Shares are tested only in `scripts/verify-parsers.ts:5313-~5857`
 (check V, owner's PC): tocSubtree, chapterRange, buildBundle, seal and open,
 `readShareId`. Check D covers `shareRecords`
 (`verify-storage-harness.ts:215`, :256, :578-580, :978-982). Check U captures
@@ -589,8 +589,8 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   saying why it is optional.
 - `ShareChapter.publish` stores `range` (TOC kind and block span) and
   `revision: 1`.
-- Callers: `ShareChapter` only; `verify-parsers.ts:5546` calls
-  `buildBundle` without `previous` and is unchanged.
+- Callers: `ShareChapter` only; `verify-parsers.ts:5546` and `:5727` call
+  `buildBundle` without `previous` and are unchanged.
 - Checks: D must stay identical (no storage code changes, and the fixture
   rows lack the fields). verify:share asserts the stored `range` matches the
   first and last block published. V on the owner's PC: the share section
@@ -628,7 +628,11 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 - `--replace` (D7), the rewritten header and comment, and the message
   printed on refusal.
 - `public/shares/README.md`: an "Updating one" section, and the withdrawal
-  sentence corrected if Q5 allows a docs-only correction.
+  sentence corrected (Q5 allows the docs-only correction). The same
+  correction is made to the UI copy at `ui/settings/PublishedShares.tsx:154`
+  ("The link stops working then, not before"). It must say the copy shipped
+  with the last release keeps answering until the next release. If step 3
+  has already rewritten that panel, the correction goes there instead.
 - The verify:share Node part's assertions change accordingly.
 
 **6. The rubʿ table.** Blocked until the owner answers Q9.
@@ -693,8 +697,8 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   withdrawn share alive until the next release; `PublishedShares.tsx:154` and
   `public/shares/README.md:35-36` say otherwise; the `ShareChapter.tsx:194`
   comment (unless Q14 fixes it here); `share-add.mjs:19` (fixed in step 5,
-  recorded); the two KV figures that disagree (Part 3, fixed in step 11,
-  recorded).
+  recorded). The two KV figures that disagreed are not listed: the owner's
+  approval commit corrected proxy/README.md, and `worker.js:306` was right.
 - DECISIONS: the owner's answers to Q2, Q5, Q7, Q9 and Part 3's Q17, Q21,
   Q23 and Q31.
 
@@ -899,8 +903,9 @@ This part builds on part 1's record fields (step 2) and Update core
 - The repo does not give the largest value size, how long a write takes to
   reach every location, the read and delete allowances, or whether storage
   is per namespace or per account. The owner checked them in Cloudflare's
-  docs on 2026-12-11; the figures are in P3-D5. The README line is wrong:
-  1 GB is storage, not a daily allowance.
+  docs on 2026-12-11; the figures are in P3-D5. The README line was wrong
+  (1 GB is storage, not a daily allowance) and was corrected with the
+  approval.
 
 **The link and old builds.**
 
@@ -957,10 +962,16 @@ A missing id gets a JSON 404.
 **PUT** (P3-D2 for the token):
 
 - `Content-Length` is required (411), and at most `SHARE_MAX_BYTES` (413).
-- The body is read whole with `arrayBuffer()`, which a body of at most 1 MiB
-  allows. The transfer streams instead, because its pieces are 8 MB. The
-  length is checked again after the read, in case the body is chunked.
-- The Worker checks the **clear header**: the `HSH2` magic, an id length that
+- The body is **streamed** into KV, as the transfer route does
+  (`worker.js:341-345`), and never read whole with `arrayBuffer()`: a Free
+  Worker has 10 ms of CPU a request (the owner's figure). It passes through
+  a `TransformStream` that counts bytes as they pass. Past
+  `SHARE_MAX_BYTES` it errors the stream, so the `put` rejects and nothing
+  is stored, and the Worker answers 413. So a body longer than its
+  `Content-Length` is refused too.
+- The same transform holds back the first chunk until it has the clear
+  header (magic, flags, id length, id: at most a few dozen bytes), then
+  checks it before anything reaches KV: the `HSH2` magic, an id length that
   fits, and **the header's id equal to the path's id** (400 otherwise). So
   the Worker stores only well-formed share files under their own name. It
   cannot check the ciphertext and does not try.
@@ -1124,8 +1135,8 @@ reasoning as D6.
   The link is shown only after the PUT succeeded, so the record and the
   stored file agree.
 - The Published panel says "Live now. Visitors who already have it open see
-  the new version when they reload. Some places may see the old one for up
-  to about a minute." Cloudflare says a write reaches every location in
+  the new version when they reload. Some places may see the old one for about
+  a minute, sometimes more." Cloudflare says a write reaches every location in
   "up to 60 seconds or more" (P3-D5).
 - **Update** is the same PUT to the same id, through `rebuild` from part 1
   (step 3), in Settings and in "Publish as".
@@ -1284,16 +1295,18 @@ These come after part 1's step 5 (they need the record fields and
   `[[env.staging.kv_namespaces]] SHARES`. The ids come from the owner's
   `wrangler kv namespace create`; the step waits for them.
 - proxy/README gets a section "Shared chapters (optional)": the namespaces,
-  `wrangler secret put` per environment, rotation, the token's reach, the KV
-  figures once checked, and the 1 GB line corrected.
+  `wrangler secret put` per environment, rotation, the token's reach, and
+  the KV figures that matter to shares (P3-D5). The 1 GB line was already
+  corrected with the approval.
 - `verify-share-core.ts` imports `proxy/worker.js`, with an in-memory KV (the
   `makeKv` shape from `verify-parsers.ts:6086-6106`) and env
   `{ SHARES, SHARE_PUBLISH_TOKEN: 'fake-publish-token', ALLOWED_ORIGINS }`.
   It runs anywhere, with no fixtures. It asserts:
   - a GET of a missing id is a JSON 404;
   - a PUT with no token, or a wrong one, is 401 **with KV untouched**;
-  - Content-Length missing gives 411, and over the cap 413, both from the
-    header and from the body;
+  - Content-Length missing gives 411, and over the cap 413: from the
+    header, and from the counting stream when the body runs past what the
+    header said, with KV untouched in both cases;
   - a wrong magic, or a header id that differs from the path, gives 400;
   - a good PUT is 204, and a GET returns the same bytes with `no-store`,
     CORS and `Vary`;
@@ -1399,8 +1412,9 @@ proxy yet.
 - **The cloud container** runs all of these. **V** stays the owner's (the
   existing Worker and relay sections).
 - **Owner only:**
-  - the KV and Workers figures in P3-D5's table, read in Cloudflare's docs;
-    the plan's texts and the README follow them;
+  - `crypto.subtle.timingSafeEqual` under the pinned `compatibility_date`
+    (optional: the comparison does not depend on it). The other figures in
+    P3-D5 were checked by the owner on 2026-12-11;
   - the namespaces and secrets;
   - check.ps1 on staging and production;
   - M as in step 16.
