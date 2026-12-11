@@ -436,6 +436,15 @@ async function ownerSide(browser, base, profile, dir) {
   await update.saveAs(updatePath);
   const updateBytes = readFileSync(updatePath);
   await panel.getByText('npm run share:add -- --replace').waitFor();
+  // Storing the record refreshes the list, which hands the still-open panel
+  // the updated record. The table must keep comparing what is online (rev 1)
+  // with the file just downloaded (rev 2), not rev 2 with itself.
+  await row.getByText('· rev 2 · updated', { exact: false }).waitFor();
+  check('Update: after the download, the table still compares rev 1 with rev 2',
+    [await panel.locator('thead th').evaluateAll((cells) => cells.map((cell) => cell.textContent)),
+      (await panel.locator('tbody tr').evaluateAll((rows) =>
+        rows.map((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent)))).slice(0, 3)],
+    [['', 'Published (rev 1)', 'Update (rev 2)'], comparison.slice(0, 3)]);
 
   const updated = await openFile(updateBytes, record.key);
   check('Update: the header id is the same, the bytes are not', [updated.id, updateBytes.equals(bytes)], [record.id, false]);
@@ -460,7 +469,10 @@ async function ownerSide(browser, base, profile, dir) {
   await shot('05b-updated');
 
   // Records that cannot be updated: one from before ranges were stored, one
-  // whose book is no longer in the library, one whose span's ends are gone.
+  // whose book is no longer in the library, one whose span's ends are gone;
+  // and two whose ends are there but whose chapter no longer matches them,
+  // found only once the panel rebuilds: a heading whose subtree now starts at
+  // another paragraph than the one published, and a heading that is gone.
   // Older than the real one, so they list after it (newest first, Q15).
   const legacy = (id, bookId, age, extra = {}) => ({
     id, key: record.key, title: `${BOOK_TITLE} — ${id}`, bookId, bookTitle: BOOK_TITLE, rangeLabel: id,
@@ -471,6 +483,14 @@ async function ownerSide(browser, base, profile, dir) {
     legacy('سجل قديم', BOOK, 1000),
     legacy('كتاب محذوف', 'shamela-880199', 2000, { range, revision: 1 }),
     legacy('فقرات مفقودة', BOOK, 3000, { range: { ...range, firstBlockId: `${BOOK}:b9999` }, revision: 1 }),
+    legacy('فصل تغير', BOOK, 4000, {
+      range: { ...range, firstBlockId: SHARED_BLOCKS[1], lastBlockId: SHARED_BLOCKS[SHARED_BLOCKS.length - 1] },
+      revision: 1,
+    }),
+    legacy('عنوان محذوف', BOOK, 5000, {
+      range: { firstBlockId: SHARED_BLOCKS[1], lastBlockId: SHARED_BLOCKS[2], by: { kind: 'toc', startTocId: `${BOOK}:toc:gone`, endTocId: null } },
+      revision: 1,
+    }),
   ]);
   await page.reload();
   await published.getByText('سجل قديم').waitFor();
@@ -486,9 +506,27 @@ async function ownerSide(browser, base, profile, dir) {
     await blocked('فقرات مفقودة', 'no longer in the book'), [true, true]);
   check('the updated record is still first, the others after it (newest first publication)',
     await published.locator('span.arabic.text-right').evaluateAll((spans) => spans.map((span) => span.textContent)),
-    [SHARED_TITLE, 'سجل قديم', 'كتاب محذوف', 'فقرات مفقودة']);
+    [SHARED_TITLE, 'سجل قديم', 'كتاب محذوف', 'فقرات مفقودة', 'فصل تغير', 'عنوان محذوف']);
   await published.locator('div.rounded-md.border', { hasText: 'سجل قديم' }).scrollIntoViewIfNeeded();
   await shot('05c-update-disabled');
+
+  // A single chapter is rebuilt through its subtree, as it was published, and
+  // refused when that subtree no longer begins and ends at the stored ends.
+  const changed = async (label) => {
+    const card = published.locator('div.rounded-md.border', { hasText: label });
+    const offered = await card.getByRole('button', { name: 'Update' }).isEnabled();
+    await press(profile, card.getByRole('button', { name: 'Update' }));
+    const opened = card.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+    await opened.getByText('contents have changed since', { exact: false }).waitFor();
+    return [offered, await opened.getByRole('button', { name: 'Download the update' }).count(), (await opened.textContent()).includes('Publish as')];
+  };
+  check('a chapter whose subtree no longer starts at the stored first paragraph: no download, with directions',
+    await changed('فصل تغير'), [true, 0, true]);
+  check('a chapter whose heading is gone: no download, with directions',
+    await changed('عنوان محذوف'), [true, 0, true]);
+  check('the refusals wrote nothing', (await idb(page, 'all', 'shareRecords')).filter((row) => row.revision === 2).length, 1);
+  await published.locator('div.rounded-md.border', { hasText: 'عنوان محذوف' }).scrollIntoViewIfNeeded();
+  await shot('05d-update-contents-changed');
 
   await context.close();
   return { id: record.id, key: record.key, bytes, filePath, updateBytes, updatePath };

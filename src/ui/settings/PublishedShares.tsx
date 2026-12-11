@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import type { ShareRecord } from '../../types';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
-import { blockerText, rebuild, updateBlocker, type Rebuilt, type UpdateBlocker } from '../../share/updateShare';
+import { blockerText, messageWithoutKey, rebuild, updateBlocker, type Rebuilt, type UpdateBlocker } from '../../share/updateShare';
 import { Button, SettingsSection, Spinner } from '../kit';
 import { formatBytes } from '../../lib/format';
 import { saveFile } from '../../lib/saveFile';
@@ -39,10 +39,14 @@ import { saveFile } from '../../lib/saveFile';
 // so the link people already hold shows the new version once the file is
 // pushed. It is offered only where that span can be rebuilt exactly: not for a
 // record from before ranges were stored, nor when the book or the span's ends
-// are gone; each says what to do instead. The panel repeats the share sheet's
-// preview rows rather than importing them from ui/reader, which would be the
-// first edge between two screens (docs/plans/share-updates.md, D3). As at a
-// first publish, the record is written once the download has been started.
+// are gone; each says what to do instead. A single chapter whose heading no
+// longer covers exactly the published paragraphs is found only once the panel
+// rebuilds, since that needs the whole book, and is refused there with the
+// same kind of directions. The panel repeats the share sheet's
+// preview rows rather than importing them from ui/reader/ShareChapter.tsx:
+// Settings would then depend on the reader sheet's internals for four rows of
+// a table (docs/plans/share-updates.md, D3). As at a first publish, the
+// record is written once the download has been started.
 // ---------------------------------------------------------------------------
 
 export function PublishedShares() {
@@ -56,6 +60,8 @@ export function PublishedShares() {
 
   const refresh = useCallback(async () => {
     const list = await storage.listShareRecords();
+    // updateBlocker never rejects (a row it cannot check says so), so one bad
+    // row leaves Update disabled on that row and the list still renders.
     const reasons = await Promise.all(list.map((record) => updateBlocker(storage, record)));
     setBlockers(new Map(list.map((record, index) => [record.id, reasons[index]])));
     setRecords(list);
@@ -95,87 +101,85 @@ export function PublishedShares() {
         </div>
       ) : (
         <div className="space-y-2">
-          {records.map((record) => (
-            <div key={record.id} className="rounded-md border border-rule px-3 py-2">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                <span
-                  className="arabic min-w-0 flex-1 truncate text-right text-[13px]"
-                  dir="rtl"
-                  lang="ar"
-                >
-                  {record.rangeLabel || record.title}
-                </span>
-                <span className="shrink-0 text-[11px] text-muted">
-                  {new Date(record.createdAt).toLocaleDateString()} ·{' '}
-                  {formatBytes(record.bytes)}
-                  {/* Kept in its place, newest first publication first (Q15):
-                      an update says so here rather than moving the row. */}
-                  {record.updatedAt !== undefined &&
-                    ` · rev ${record.revision ?? 1} · updated ${new Date(record.updatedAt).toLocaleDateString()}`}
-                </span>
-              </div>
+          {records.map((record) => {
+            const blocker = blockers.get(record.id);
+            return (
+              <div key={record.id} className="rounded-md border border-rule px-3 py-2">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <span
+                    className="arabic min-w-0 flex-1 truncate text-right text-[13px]"
+                    dir="rtl"
+                    lang="ar"
+                  >
+                    {record.rangeLabel || record.title}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted">
+                    {new Date(record.createdAt).toLocaleDateString()} ·{' '}
+                    {formatBytes(record.bytes)}
+                    {/* Kept in its place, newest first publication first (Q15):
+                        an update says so here rather than moving the row. */}
+                    {record.updatedAt !== undefined &&
+                      ` · rev ${record.revision ?? 1} · updated ${new Date(record.updatedAt).toLocaleDateString()}`}
+                  </span>
+                </div>
 
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="arabic min-w-0 truncate text-[11px] text-muted" dir="rtl" lang="ar">
-                  {record.bookTitle}
-                </span>
-                <span className="shrink-0 text-[11px] text-muted">
-                  {record.blocks.toLocaleString()} paragraphs · {record.cards.toLocaleString()}{' '}
-                  cards · {record.marks.toLocaleString()} marks
-                </span>
-                <span className="ms-auto flex shrink-0 gap-2">
-                  <Button
-                    onClick={() => {
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="arabic min-w-0 truncate text-[11px] text-muted" dir="rtl" lang="ar">
+                    {record.bookTitle}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted">
+                    {record.blocks.toLocaleString()} paragraphs · {record.cards.toLocaleString()}{' '}
+                    cards · {record.marks.toLocaleString()} marks
+                  </span>
+                  <span className="ms-auto flex shrink-0 gap-2">
+                    <Button
+                      onClick={() => {
+                        setWithdrawing(null);
+                        setUpdatingId(record.id);
+                      }}
+                      disabled={blocker !== null}
+                    >
+                      Update
+                    </Button>
+                    <Button onClick={() => copy(record)}>
+                      {copiedId === record.id ? 'Copied' : 'Copy link'}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      onClick={() => {
+                        setUpdatingId(null);
+                        setWithdrawing(record);
+                      }}
+                    >
+                      Withdraw
+                    </Button>
+                  </span>
+                </div>
+
+                {blocker && <p className="mt-1 text-[11px] text-muted">{blockerText(blocker)}</p>}
+
+                {updatingId === record.id && (
+                  <Update
+                    record={record}
+                    onClose={() => setUpdatingId(null)}
+                    onStored={refresh}
+                  />
+                )}
+
+                {withdrawing?.id === record.id && (
+                  <Withdraw
+                    record={record}
+                    onCancel={() => setWithdrawing(null)}
+                    onForget={async () => {
+                      await storage.deleteShareRecord(record.id);
                       setWithdrawing(null);
-                      setUpdatingId(record.id);
+                      await refresh();
                     }}
-                    disabled={blockers.get(record.id) !== null}
-                  >
-                    Update
-                  </Button>
-                  <Button onClick={() => copy(record)}>
-                    {copiedId === record.id ? 'Copied' : 'Copy link'}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    onClick={() => {
-                      setUpdatingId(null);
-                      setWithdrawing(record);
-                    }}
-                  >
-                    Withdraw
-                  </Button>
-                </span>
+                  />
+                )}
               </div>
-
-              {(() => {
-                const blocker = blockers.get(record.id);
-                return blocker ? (
-                  <p className="mt-1 text-[11px] text-muted">{blockerText(blocker)}</p>
-                ) : null;
-              })()}
-
-              {updatingId === record.id && (
-                <Update
-                  record={record}
-                  onClose={() => setUpdatingId(null)}
-                  onStored={refresh}
-                />
-              )}
-
-              {withdrawing?.id === record.id && (
-                <Withdraw
-                  record={record}
-                  onCancel={() => setWithdrawing(null)}
-                  onForget={async () => {
-                    await storage.deleteShareRecord(record.id);
-                    setWithdrawing(null);
-                    await refresh();
-                  }}
-                />
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -206,8 +210,11 @@ function Withdraw({
           <code className="rounded bg-notice-strong px-1">
             public/shares/{shareFileName(record.id)}
           </code>{' '}
-          and push. GitHub stops serving it then; but if the file was in the last release,
-          the copy shipped with it keeps answering the link until the next release.
+          {/* "Within minutes" waits on the same curl measurement as the
+              Update panel's "usually within a few minutes" (D5). */}
+          and push. raw.githubusercontent stops serving it within minutes; but if the file was
+          in the last release, the copy shipped with it on GitHub Pages keeps answering the
+          link until the next release.
         </li>
         <li>Forget the local record here, so it leaves this list.</li>
       </ol>
@@ -252,31 +259,36 @@ function Update({
 }) {
   const { storage } = useApp();
   const [state, setState] = useState<UpdateState>({ status: 'working' });
+  // The record as it was when the panel opened. Storing the update refreshes
+  // the list, which hands this panel the updated record while it is still
+  // open; the comparison's "Published" column and the rebuild's input must
+  // stay the version that is online now, not the one just downloaded.
+  const [opened] = useState(record);
 
   useEffect(() => {
     let cancelled = false;
-    rebuild(storage, record).then(
+    rebuild(storage, opened).then(
       (result) => {
         if (cancelled) return;
         setState(result.ok ? { status: 'ready', rebuilt: result.rebuilt } : { status: 'blocked', blocker: result.blocker });
       },
       (cause: unknown) => {
-        if (!cancelled) setState({ status: 'error', message: cause instanceof Error ? cause.message : String(cause) });
+        if (!cancelled) setState({ status: 'error', message: messageWithoutKey(cause, opened) });
       },
     );
     return () => {
       cancelled = true;
     };
-    // Built once per opening, keyed by the record's id and not the record:
-    // storing the update changes the record, and rebuilding then would offer
-    // the same file a second time.
-  }, [storage, record.id]);
+    // Built once per opening, from the record as it was then: storing the
+    // update changes the record, and rebuilding then would offer the same
+    // file a second time.
+  }, [storage, opened]);
 
   const download = async (rebuilt: Rebuilt) => {
     // The same name as the first file: the link looks the chapter up by it.
     void saveFile(
       new Blob([rebuilt.bytes as BlobPart], { type: 'application/octet-stream' }),
-      shareFileName(record.id),
+      shareFileName(opened.id),
     );
     // Stored once the download has been started, as a first publish is.
     await storage.putShareRecord(rebuilt.record);
@@ -303,12 +315,16 @@ function Update({
           <p className="text-muted">
             The same paragraphs as published, with the cards and marks they hold now.
           </p>
-          <Comparison record={record} rebuilt={state.rebuilt} />
+          <Comparison record={opened} rebuilt={state.rebuilt} />
         </>
       )}
 
       {state.status === 'ready' && (
         <>
+          {/* "Usually within a few minutes" is not measured yet: the owner
+              times raw.githubusercontent's cache with curl after a push
+              (docs/plans/share-updates.md, D5 and "Checks → Owner only").
+              Change this sentence to the measured figure once that is done. */}
           <p>
             The link stays the same. Once the new file is pushed, visitors get it on their next
             load, after GitHub&apos;s cache lets go of the old one, usually within a few minutes.
@@ -327,7 +343,7 @@ function Update({
         <ol className="list-decimal space-y-1 pl-4">
           <li>
             Downloaded as{' '}
-            <code className="rounded bg-rule/40 px-1 break-all">{shareFileName(record.id)}</code>{' '}
+            <code className="rounded bg-rule/40 px-1 break-all">{shareFileName(opened.id)}</code>{' '}
             ({formatBytes(state.rebuilt.bytes.length)}). If your browser saved it under a different
             name, that is fine: the next step reads the name from the file.
           </li>

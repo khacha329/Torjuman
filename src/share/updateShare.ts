@@ -1,7 +1,7 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, ShareRecord, ShareRecordRange, TocNode } from '../types';
 import { statsFor, type ShareBundle } from './bundle';
-import { buildBundle, orderRange, type ShareRange } from './buildBundle';
+import { buildBundle, chapterRange, orderRange, type ShareRange } from './buildBundle';
 import { fromBase64Url, sealBundle } from './crypto';
 
 // Updating a share: a new body under the same link.
@@ -28,7 +28,9 @@ import { fromBase64Url, sealBundle } from './crypto';
 export type UpdateBlocker =
   | { reason: 'no-range' }
   | { reason: 'book-gone' }
-  | { reason: 'blocks-gone' };
+  | { reason: 'blocks-gone' }
+  | { reason: 'contents-changed' }
+  | { reason: 'check-failed'; message: string };
 
 /** The sentence Settings shows for each blocker. */
 export function blockerText(blocker: UpdateBlocker): string {
@@ -48,6 +50,14 @@ export function blockerText(blocker: UpdateBlocker): string {
         'The first or last paragraph published is no longer in the book, so the span cannot be ' +
         'rebuilt as it was. Open the book, choose the range in Share, and pick this link under “Publish as”.'
       );
+    case 'contents-changed':
+      return (
+        'The book’s contents have changed since this chapter was published, so its heading no longer ' +
+        'covers the same paragraphs. Open the book, choose the range in Share, and pick this link under ' +
+        '“Publish as”.'
+      );
+    case 'check-failed':
+      return `Could not check this share: ${blocker.message}`;
   }
 }
 
@@ -71,7 +81,10 @@ function labelFor(by: ShareRecordRange['by'], tocNodes: TocNode[], fallback: str
   return end === undefined ? fallback : `${start} — ${end}`;
 }
 
-/** The span's two ends, or why the record cannot be updated. Reads two blocks, not the book. */
+/**
+ * The span's two ends, or why the record cannot be updated. Reads the book's
+ * row and the two end blocks; not the book's blocks, nor its contents.
+ */
 async function ends(
   storage: StorageAdapter,
   record: ShareRecord,
@@ -92,10 +105,30 @@ async function ends(
 /**
  * Why Update is not offered for a record, or null when it is. Cheap enough
  * to ask for every row of Published chapters: a book row and two blocks.
+ * Whether a single chapter's heading still covers the stored span needs the
+ * whole book, so that is found when the panel rebuilds ('contents-changed'),
+ * not here.
+ *
+ * Never rejects: a row that cannot be checked says so, and the rest of the
+ * list still renders. The message is a storage error's, with the record's
+ * key cut out should it ever appear in one (it is the share's only secret).
  */
 export async function updateBlocker(storage: StorageAdapter, record: ShareRecord): Promise<UpdateBlocker | null> {
-  const found = await ends(storage, record);
-  return 'blocker' in found ? found.blocker : null;
+  try {
+    const found = await ends(storage, record);
+    return 'blocker' in found ? found.blocker : null;
+  } catch (cause) {
+    return { reason: 'check-failed', message: messageWithoutKey(cause, record) };
+  }
+}
+
+/**
+ * An error's message for the screen, with the record's key cut out. No path
+ * here is known to put the key in a message; this is so that none ever can.
+ */
+export function messageWithoutKey(cause: unknown, record: ShareRecord): string {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  return record.key ? message.split(record.key).join('…') : message;
 }
 
 /** The stored span's blocks, in reading order, or why there are none. */
@@ -106,6 +139,30 @@ export async function rangeForRecord(storage: StorageAdapter, record: ShareRecor
 
   const [blocks, tocNodes] = await Promise.all([storage.listBlocks(record.bookId), storage.listTocNodes(record.bookId)]);
   const label = labelFor(stored.by, tocNodes, record.rangeLabel);
+
+  // A single chapter was published through chapterRange, its TOC subtree,
+  // which is not always a run of block order: a subtree's pages can sit out of
+  // order (FOUND_ISSUES 234 is a relative). Rebuilding it by order between its
+  // two ends could take in paragraphs that were never published, so it is
+  // rebuilt the way it was built, and refused if the subtree no longer starts
+  // and ends where the published file did (Q3: exactly the span published).
+  if (stored.by.kind === 'toc' && stored.by.endTocId === null) {
+    const { startTocId } = stored.by;
+    if (!tocNodes.some((node) => node.id === startTocId)) {
+      return { ok: false, blocker: { reason: 'contents-changed' } };
+    }
+    const chapter = chapterRange(blocks, tocNodes, startTocId);
+    const firstId = chapter.blocks[0]?.id;
+    const lastId = chapter.blocks[chapter.blocks.length - 1]?.id;
+    if (firstId !== first.id || lastId !== last.id) {
+      return { ok: false, blocker: { reason: 'contents-changed' } };
+    }
+    return { ok: true, range: { ...chapter, label }, label };
+  }
+
+  // A run of chapters was published through orderRange, between the first
+  // chapter's first block and the last chapter's last, so the order span
+  // between the two stored ends is exactly what was published.
   return { ok: true, range: { ...orderRange(blocks, first.order, last.order), label }, label };
 }
 
