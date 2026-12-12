@@ -66,9 +66,11 @@
 //   - share:add, run with its working directory in a temporary folder: a
 //     downloaded file under a browser's name is filed under its id; the same
 //     file again is skipped as identical; a different file with the same id
-//     replaces it, with a log line (today's behaviour; step 5 adds --replace
-//     and changes this assertion); a misnamed file already inside
-//     public/shares/ is renamed in place.
+//     is refused without --replace (exit 1, nothing written, both sizes and
+//     times and the command to run again) and replaced with it, the flag
+//     before or after the path; an unknown option prints the usage; a
+//     misnamed file already inside public/shares/ is renamed in place, and
+//     over a different same-id file only with --replace.
 //
 // Screenshots go to .verify/share/<profile>/ (gitignored). The book is
 // synthetic, so they may be published with a PR.
@@ -907,17 +909,38 @@ function shareAddPart(first, second) {
       [0, true, true]);
     check('the same file again: the filed copy is unchanged', readFileSync(filed).equals(first.bytes), true);
 
-    // A different file under the same id, the update: today it replaces the
-    // filed one, with a line saying so (scripts/share-add.mjs:120-124, against
-    // its own header's "never overwrites without being told to"). Step 5 adds
-    // --replace and turns this into a refusal.
+    // A different file under the same id, the update (step 5, D7): refused
+    // without --replace, with both sizes and the command to run again, and
+    // nothing written; replaced with it, the flag after the path or before.
     const different = first.updateBytes;
     const differentPath = join(downloads, 'chapter (2).bin');
     copyFileSync(first.updatePath, differentPath);
     result = run(differentPath);
-    check('a different file with the same id: replaced, with a line',
+    check('a different file with the same id, without --replace: refused, exit 1, the filed copy untouched',
+      [result.status, readFileSync(filed).equals(first.bytes), result.out.includes('0 bundle(s) filed, 1 refused')],
+      [1, true, true]);
+    check('the refusal names the id, both sizes and times, and the command with --replace',
+      [result.out.includes(`refused: chapter (2).bin has the id ${first.id}`),
+        result.out.includes(`public/shares/${first.id}.bin: ${first.bytes.length.toLocaleString('en-US')} bytes, modified `),
+        result.out.includes(`chapter (2).bin: ${different.length.toLocaleString('en-US')} bytes, modified `),
+        result.out.includes(`npm run share:add -- --replace "${differentPath}"`)],
+      [true, true, true, true]);
+    result = run(differentPath, '--replace');
+    check('with --replace after the path: replaced, with a line',
       [result.status, result.out.includes(`replacing ${first.id}.bin (${first.bytes.length} → ${different.length} bytes)`), readFileSync(filed).equals(different)],
       [0, true, true]);
+    const wider = join(downloads, `${first.id}.bin`);
+    writeFileSync(wider, first.widerBytes);
+    result = run('--replace', wider);
+    check('with --replace before the path: replaced again (the "Publish as" file)',
+      [result.status, result.out.includes(`replacing ${first.id}.bin (${different.length} → ${first.widerBytes.length} bytes)`), readFileSync(filed).equals(first.widerBytes)],
+      [0, true, true]);
+    result = run(wider);
+    check('the same file again after a replace: skipped as identical, without the flag',
+      [result.status, result.out.includes(`already present, identical: ${first.id}.bin`)], [0, true]);
+    result = run('--force', wider);
+    check('an unknown option: the usage, exit 1, nothing filed',
+      [result.status, result.out.includes('Unknown option: --force'), result.out.includes('[--replace]')], [1, true, true]);
 
     // A misnamed file already inside public/shares/, with the folder named:
     // renamed in place, the README beside it left alone.
@@ -929,6 +952,19 @@ function shareAddPart(first, second) {
       [result.status, result.out.includes(`misnamed.bin  ->  ${second.id}.bin  (renamed in place)`), left],
       [0, true, sorted([`${first.id}.bin`, `${second.id}.bin`, 'README.md'])]);
     check('the folder scan: the README is not reported', result.out.includes('README.md'), false);
+
+    // In a folder, the same rule per file: a misnamed copy inside
+    // public/shares/ whose id's file differs stays misnamed without the flag,
+    // and is renamed over it with the flag.
+    copyFileSync(first.filePath, join(shares, 'stale.bin'));
+    result = run(shares);
+    check('a folder scan meeting a different same-id file: refused, exit 1, both files left as they were',
+      [result.status, result.out.includes(`refused: stale.bin has the id ${first.id}`), existsSync(join(shares, 'stale.bin')), readFileSync(filed).equals(first.widerBytes)],
+      [1, true, true, true]);
+    result = run(shares, '--replace');
+    check('the same scan with --replace: renamed in place over it',
+      [result.status, result.out.includes(`stale.bin  ->  ${first.id}.bin  (renamed in place)`), existsSync(join(shares, 'stale.bin')), readFileSync(filed).equals(first.bytes)],
+      [0, true, false, true]);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
