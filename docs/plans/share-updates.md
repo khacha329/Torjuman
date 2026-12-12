@@ -665,7 +665,7 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   has already rewritten that panel, the correction goes there instead.
 - The verify:share Node part's assertions change accordingly.
 
-**6. The rubʿ table.** Blocked until the owner answers Q9.
+**6. The rubʿ table.** Unblocked: the owner confirmed Tanzil's terms on 2026-12-12.
 - The script, its generated output, and the RESOURCES row.
 - verify-share-core asserts the invariants again in the build:
   - 240 entries;
@@ -1712,6 +1712,11 @@ written under the question above, unchanged.
 
   P3-D5 carries them. Only `timingSafeEqual` is still to check, and nothing
   depends on it.
+- **Tanzil's terms** (2026-12-12, the owner's word: "i agree with tanzil
+  terms lets proceed"). The owner has read the header of Tanzil's
+  `quran-data.js` and accepts its terms, so step 6 may start. Its
+  attribution goes in the generated file's header and in the RESOURCES
+  row.
 - **The `rangeLabel` fix** (2026-12-12, the owner's word: "i agree"). A new
   publish used to read its label from the live start and end at Download,
   so a scroll between Preview and Download recorded another chapter's name.
