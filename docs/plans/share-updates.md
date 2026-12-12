@@ -1332,7 +1332,15 @@ These come after part 1's step 5 (they need the record fields and
   ciphertext and holds one secret.
 - `wrangler.toml` gets `[[kv_namespaces]] SHARES` and
   `[[env.staging.kv_namespaces]] SHARES`. The ids come from the owner's
-  `wrangler kv namespace create`; the step waits for them.
+  `wrangler kv namespace create` (given 2026-12-12):
+  - production, namespace `SHARES`: `784708168f2f4c4280dd0f8b7ea1c122`;
+  - staging, namespace `SHARES_STAGING`: `bf67d573b5614fff9aa5d6147bb78ae0`.
+
+  Both are bound under the name `SHARES`, the one name `worker.js` reads,
+  like `TRANSFERS` today. The staging one goes under
+  `[[env.staging.kv_namespaces]]`, not under the `binding = "SHARES_STAGING"`
+  wrangler prints. The ids are not secrets (`proxy/wrangler.toml`'s
+  comment).
 - proxy/README gets a section "Shared chapters (optional)": the namespaces,
   `wrangler secret put` per environment, rotation, the token's reach, and
   the KV figures that matter to shares (P3-D5). The 1 GB line was already
@@ -1704,6 +1712,8 @@ written under the question above, unchanged.
 
   P3-D5 carries them. Only `timingSafeEqual` is still to check, and nothing
   depends on it.
+- **KV namespaces** (2026-12-12): created by the owner. The ids are under
+  step 11.
 - **Order:** steps 1–5 now. Before step 11, the owner gets the exact
   commands for this repository: creating the `SHARES` and `SHARES_STAGING`
   namespaces, and setting the token on staging and on production.
