@@ -26,6 +26,10 @@ export declare const OTHER_AYAH: string;
 export declare const UNMARKED_HEADING: number;
 export declare const UNLISTED_SURAH: number;
 export declare const REQUOTED: string;
+export declare const tocNodeId: (key: number | string) => string;
+export declare const SUBENTRY_SURAH: number;
+export declare const introNodeId: (surahNumber: number) => string;
+export declare const subentryNodeId: (surahNumber: number) => string;
 export declare const RUB_STARTS_IN_BOOK: { rub: number; surah: number; ayah: number }[];
 export declare const LEMMAS: { ayah: string; blockId: string }[];
 /** Keyed by sūrah number, 0 for the preface, 'closing' for the closing chapter. */

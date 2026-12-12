@@ -64,7 +64,11 @@ import {
   SHARED_NODE,
   SHARED_SURAH,
   SURAHS,
+  SUBENTRY_SURAH,
+  subentryNodeId,
+  introNodeId,
   tafsirRows,
+  tocNodeId,
   UNLISTED_SURAH,
   UNMARKED_HEADING,
 } from './tafsirFixture.mjs';
@@ -215,7 +219,7 @@ check(
 );
 
 // Blocks are passed reversed: the mapping must put them in reading order itself.
-const identity = identifyAyat([...bookBlocks].reverse(), bookEntities);
+const identity = identifyAyat([...bookBlocks].reverse(), bookEntities, bookToc);
 check('the book is identified', identity.identified, true);
 const book = identity as IdentifiedBook;
 const first = SURAHS[0].number;
@@ -266,21 +270,18 @@ const spanOf = (kind: AyahUnitKind, n: number, through = n) => {
 };
 
 // Rule 3: each unit's first and last block. A sūrah's heading and
-// introduction open it (Q11); the book's first sūrah opens at its first
-// lemma, since the text before that is in no unit (rule 4); the last ends
-// before the closing chapter's heading.
+// introduction open it (Q11), the book's first sūrah's too, walking back from
+// its first lemma past an entry inside its own (rule 4, the owner's ruling of
+// 2026-12-12); a «مسألة» entry inside a sūrah's node does not end it; the last
+// ends before the closing chapter's heading.
 const surahSpans = SURAHS.map((surah) => {
   const span = spanOf('surah', surah.number);
   return span && [surah.number, span.first, span.last];
 });
 check(
-  'each sūrah: from its heading (the first: its first lemma) to its last paragraph',
+  'each sūrah: from its heading to its last paragraph',
   surahSpans,
-  SURAHS.map((surah) => [
-    surah.number,
-    surah.number === first ? lemmaBlock(`${first}:1`) : blocksOf(surah.number)[0],
-    blocksOf(surah.number)[blocksOf(surah.number).length - 1],
-  ]),
+  SURAHS.map((surah) => [surah.number, blocksOf(surah.number)[0], blocksOf(surah.number)[blocksOf(surah.number).length - 1]]),
 );
 check(
   `each half of the heading rule alone: sūrah ${UNMARKED_HEADING} by its contents node, ${UNLISTED_SURAH} by its chapter_title`,
@@ -293,7 +294,7 @@ check(
 );
 check(
   'the shared sūrah by āyāt is the shared chapter',
-  ayahRange(bookBlocks, bookEntities, 'surah', SHARED_SURAH, SHARED_SURAH)?.blocks.map((block) => block.id),
+  ayahRange(bookBlocks, bookEntities, bookToc, 'surah', SHARED_SURAH, SHARED_SURAH)?.blocks.map((block) => block.id),
   chapterRange(bookBlocks, bookToc, SHARED_NODE).blocks.map((block) => block.id),
 );
 check('…which is the chapter the Playwright part publishes', chapterRange(bookBlocks, bookToc, SHARED_NODE).blocks.map((block) => block.id), SHARED_BLOCKS);
@@ -308,8 +309,8 @@ const lastOfMidRange = (() => {
   return ids[ids.indexOf(lemmaBlock(`${inside.surah}:${inside.ayah + 1}`)) - 1];
 })();
 check('the arbāʿ offered: the one the book begins in, and the two whose starts are in it', coveredUnits(book, 'rub').map((span) => span.first), [atSurah.rub - 1, atSurah.rub, inside.rub]);
-check(`rubʿ ${atSurah.rub - 1}: from the book's first lemma, which it begins inside`, spanOf('rub', atSurah.rub - 1), {
-  first: lemmaBlock(`${first}:1`), last: blocksOf(first)[blocksOf(first).length - 1],
+check(`rubʿ ${atSurah.rub - 1}: from the first sūrah's heading; the book begins inside it`, spanOf('rub', atSurah.rub - 1), {
+  first: blocksOf(first)[0], last: blocksOf(first)[blocksOf(first).length - 1],
   from: `${first}:1`, to: `${first}:${SURAHS[0].ayat}`, startsAt: `${first}:1`, reaches: null,
 });
 check(`rubʿ ${atSurah.rub}: from sūrah ${atSurah.surah}'s heading to the range's commentary`, spanOf('rub', atSurah.rub), {
@@ -323,7 +324,7 @@ check(`rubʿ ${inside.rub}: from the lemma after the range, to the last sūrah's
 });
 const hizb = unitOf('hizb', flatOf(`${first}:1`));
 check(`ḥizb ${hizb}: the whole book's lemmas, begun and ended inside`, spanOf('hizb', hizb), {
-  first: lemmaBlock(`${first}:1`), last: blocksOf(last)[blocksOf(last).length - 1],
+  first: blocksOf(first)[0], last: blocksOf(last)[blocksOf(last).length - 1],
   from: `${first}:1`, to: `${last}:${SURAHS[SURAHS.length - 1].ayat}`,
   startsAt: `${first}:1`, reaches: `${last}:${SURAHS[SURAHS.length - 1].ayat}`,
 });
@@ -333,7 +334,7 @@ check(`two consecutive arbāʿ, ${atSurah.rub} and ${inside.rub}: the first's st
   [blocksOf(atSurah.surah)[0], blocksOf(last)[blocksOf(last).length - 1], `${last}:${SURAHS[SURAHS.length - 1].ayat}`]);
 
 // Rule 4: a unit with no lemma is not offered; the text before the first
-// lemma and the closing chapter are in no unit.
+// sūrah's heading (the preface) and the closing chapter are in no unit.
 check('no span for a unit the book has no lemma in (rubʿ 1, sūrah 50 the quotation, ḥizb 59)',
   [spanOf('rub', 1), spanOf('surah', 50), spanOf('hizb', 59)], [null, null, null]);
 check('no span for a range whose first or last unit has no lemma', [
@@ -342,7 +343,7 @@ check('no span for a range whose first or last unit has no lemma', [
 // A book that skips a sūrah: the skipped one is not offered, and the one
 // before it ends where the one after it opens, at its heading.
 const skipped = SURAHS[4].number;
-const skipping = identifyAyat(bookBlocks.filter((block) => !blocksOf(skipped).includes(block.id)), bookEntities) as IdentifiedBook;
+const skipping = identifyAyat(bookBlocks.filter((block) => !blocksOf(skipped).includes(block.id)), bookEntities, bookToc) as IdentifiedBook;
 check(`a book without sūrah ${skipped}: not offered, and sūrah ${skipped - 1} ends before sūrah ${skipped + 1}'s heading`, [
   unitSpan(skipping, 'surah', skipped, skipped),
   unitSpan(skipping, 'surah', skipped - 1, skipped - 1)?.lastBlockId,
@@ -353,21 +354,68 @@ check('the units offered are the ones with a lemma', [
   coveredUnits(book, 'hizb').map((span) => span.first),
 ], [SURAHS.map((surah) => surah.number), [hizb]]);
 const inSomeUnit = new Set(coveredUnits(book, 'surah').flatMap((span) => book.blocks.slice(span.firstIndex, span.lastIndex + 1).map((block) => block.id)));
-check('the preface, the first sūrah\'s heading and introduction, and the closing chapter are in no unit',
+check('only the preface and the closing chapter are in no unit',
   bookBlocks.filter((block) => !inSomeUnit.has(block.id)).map((block) => block.id),
-  [...blocksOf(0), ...blocksOf(first).slice(0, blocksOf(first).indexOf(lemmaBlock(`${first}:1`))), ...blocksOf('closing')]);
+  [...blocksOf(0), ...blocksOf('closing')]);
+
+// The heading rule's same-level test (the owner's ruling of 2026-12-12). In
+// the fixture a «مسألة» entry under SUBENTRY_SURAH's node closes the
+// commentary of its last lemma and does not end the sūrah (checked above);
+// the same blocks under a node that is not inside the lemma's, top-level or
+// a sibling, do. The contents are changed here, the blocks never.
+const subentry = subentryNodeId(SUBENTRY_SURAH);
+const subentryFirst = blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 2];
+const surahEndWith = (nodes: TocNode[]) =>
+  unitSpan(identifyAyat(bookBlocks, bookEntities, nodes) as IdentifiedBook, 'surah', SUBENTRY_SURAH, SUBENTRY_SURAH)?.lastBlockId;
+const beforeSubentry = blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 3];
+const grouping = `${tocNodeId(SUBENTRY_SURAH)}:group`;
+check(`the «مسألة» entry: inside sūrah ${SUBENTRY_SURAH}'s node it stays; top-level, or a sibling of the sūrah's node, it ends the sūrah`, [
+  surahEndWith(bookToc),
+  surahEndWith(bookToc.map((node) => (node.id === subentry ? { ...node, parentId: null } : node))),
+  surahEndWith([
+    ...bookToc.map((node) => (node.id === subentry || node.id === tocNodeId(SUBENTRY_SURAH) ? { ...node, parentId: grouping } : node)),
+    { ...bookToc[0], id: grouping, parentId: null, title: 'جزء تجريبي' },
+  ]),
+], [blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 1], beforeSubentry, beforeSubentry]);
+check('…the two blocks the case turns on are the entry\'s',
+  [subentryFirst, blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 1]].map((id) => bookBlocks.find((block) => block.id === id)?.tocNodeId),
+  [subentry, subentry]);
+
+// The walk back to the first sūrah's heading, each way it can end, on
+// variants of the book's opening: the heading not marked as a chapter_title
+// (the preface's node ends the walk, so the unit opens at the block after
+// it, the heading); the preface filed under the sūrah's node (the
+// chapter_title ends it); neither (no heading: the unit opens at its lemma).
+const firstHeading = blocksOf(first)[0];
+const prefaceIds = new Set(blocksOf(0));
+const openingWith = (change: (block: Block) => Block) =>
+  unitSpan(identifyAyat(bookBlocks.map(change), bookEntities, bookToc) as IdentifiedBook, 'surah', first, first)?.firstBlockId;
+const unmarked = (block: Block): Block => (block.id === firstHeading || prefaceIds.has(block.id) ? { ...block, type: 'body' } : block);
+const underSurah = (block: Block): Block => (prefaceIds.has(block.id) ? { ...block, tocNodeId: tocNodeId(first) } : block);
+check('the first unit opens at its heading, by its contents node or its chapter_title; with neither, at its lemma', [
+  openingWith((block) => block),
+  openingWith(unmarked),
+  openingWith(underSurah),
+  openingWith((block) => unmarked(underSurah(block))),
+], [firstHeading, firstHeading, firstHeading, lemmaBlock(`${first}:1`)]);
+check('…and its introduction, under an entry inside the sūrah\'s, is passed over, not stopped at',
+  bookBlocks.find((block) => block.id === blocksOf(first)[1])?.tocNodeId, introNodeId(first));
 
 // The labels a share gets: the āyāt the book holds of the units.
 check('ayahRange labels', [
-  ayahRange(bookBlocks, bookEntities, 'rub', inside.rub, inside.rub)?.label,
-  ayahRange(bookBlocks, bookEntities, 'surah', SHARED_SURAH, SHARED_SURAH)?.label,
-  ayahRange(bookBlocks, bookEntities, 'rub', atSurah.rub - 1, atSurah.rub - 1)?.label,
+  ayahRange(bookBlocks, bookEntities, bookToc, 'rub', inside.rub, inside.rub)?.label,
+  ayahRange(bookBlocks, bookEntities, bookToc, 'surah', SHARED_SURAH, SHARED_SURAH)?.label,
+  ayahRange(bookBlocks, bookEntities, bookToc, 'rub', atSurah.rub - 1, atSurah.rub - 1)?.label,
 ], [
   'الحزب ٦٠، الربع ٤ — العاديات ٩ – الفيل ٥',
   'سورة الهمزة',
   'الحزب ٦٠، الربع ٢ — الضحى ١–١١',
 ]);
-check('ayahRange: null for a unit with no lemma', ayahRange(bookBlocks, bookEntities, 'rub', 1, 1), null);
+check('ayahRange reads the contents: the first sūrah and SUBENTRY_SURAH whole, their inner entries included', [
+  ayahRange(bookBlocks, bookEntities, bookToc, 'surah', first, first)?.blocks.map((block) => block.id),
+  ayahRange(bookBlocks, bookEntities, bookToc, 'surah', SUBENTRY_SURAH, SUBENTRY_SURAH)?.blocks.map((block) => block.id),
+], [blocksOf(first), blocksOf(SUBENTRY_SURAH)]);
+check('ayahRange: null for a unit with no lemma', ayahRange(bookBlocks, bookEntities, bookToc, 'rub', 1, 1), null);
 
 // The picker's default (D10): the unit of the last lemma at or before the block on screen.
 const orderOf = (id: string) => bookBlocks.find((block) => block.id === id)?.order ?? -1;
@@ -379,7 +427,7 @@ check('unitAtBlock: the quotation ahead of time is in the rubʿ of the lemma bef
 
 // Rule 5: fewer than two lemmas.
 const reason = (blocks: Block[], entities: Entity[]) => {
-  const result = identifyAyat(blocks, entities);
+  const result = identifyAyat(blocks, entities, bookToc);
   return result.identified ? `identified, ${result.lemmas.length} lemmas` : result.reason;
 };
 const bare = bookBlocks.map((block) => ({ ...block, spans: [] }));
@@ -391,7 +439,7 @@ check('no identity: a book with no references, or only one lemma, says why', [
 ], [NO_AYAH_IDENTITY, NO_AYAH_IDENTITY, NO_AYAH_IDENTITY, 'identified, 2 lemmas']);
 check('the reason is the plan\'s text', NO_AYAH_IDENTITY,
   'No verses with references were found in this book. Use chapters, or run Re-detect in Settings.');
-check('ayahRange: null for a book with no identity', ayahRange(bare, [], 'surah', SHARED_SURAH, SHARED_SURAH), null);
+check('ayahRange: null for a book with no identity', ayahRange(bare, [], bookToc, 'surah', SHARED_SURAH, SHARED_SURAH), null);
 
 console.log(
   `\n${failures === 0 ? 'PASS' : 'FAIL'} — core: ${checks - failures}/${checks} checks passed, ${((Date.now() - started) / 1000).toFixed(1)} s\n`,

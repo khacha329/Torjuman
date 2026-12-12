@@ -1,4 +1,4 @@
-import type { Block, Entity } from '../types';
+import type { Block, Entity, TocNode } from '../types';
 import type { AyahRef } from './quranIndex';
 import { rubStarts } from './divisions';
 import { AYAH_COUNTS } from '../retrieval/quran';
@@ -25,8 +25,10 @@ import { surahName } from '../shamela/quranRefs';
 // one table drift. quran/ already imports retrieval/, so this adds no
 // directory edge.
 //
-// Only sūrah, ḥizb and rubʿ: one ḥizb is the most a link carries (the owner's
-// answer to Q2), so a juzʾ, two aḥzāb, is never a unit to pick (Q13).
+// Only sūrah, ḥizb and rubʿ: one ḥizb, four rubʿ, is the most a link carries
+// (the owner's answer to Q2, as the owner restated it on 2026-12-12), so a
+// juzʾ, two aḥzāb, is never a unit to pick (Q13). The cap itself is the
+// picker's (step 8); nothing here enforces it.
 
 export type AyahUnitKind = 'surah' | 'hizb' | 'rub';
 
@@ -203,6 +205,8 @@ export interface IdentifiedBook {
   blocks: readonly Block[];
   /** The lemma sequence: non-decreasing in `first`, in reading order. */
   lemmas: readonly Lemma[];
+  /** Each contents node's parent, for the heading rule's same-level test (`opensNext`). */
+  parentOf: ReadonlyMap<string, string | null>;
 }
 
 export type AyahIdentity = { identified: false; reason: string } | IdentifiedBook;
@@ -303,7 +307,8 @@ function ayahOfBlock(block: Block, detected: readonly Entity[] | undefined): { f
  * one longer, so the quotation is kept and the unit starts there, inside the
  * previous unit's commentary. Telling that apart from a lemma quoted again in
  * its own commentary, which must stay, needs more than the sequence; the plan
- * leaves it to the owner.
+ * leaves it to the owner, and the owner's ruling (2026-12-12) is to leave it:
+ * shown in the preview, not guessed.
  */
 function longestNonDecreasing(values: readonly number[]): number[] {
   const tops: number[] = [];
@@ -328,9 +333,15 @@ function longestNonDecreasing(values: readonly number[]): number[] {
  * A book's lemma sequence, or why it has none (D9 rules 1, 2 and 5). The
  * blocks may come in any order; they are put in reading order here. Entities
  * other than verses are ignored, so the reader's whole loaded list can be
- * passed.
+ * passed. The contents nodes are the book's whole list, as the share sheet
+ * already holds it (ShareChapter's `tocNodes`): only their parents are read,
+ * for the heading rule (`opensNext`).
  */
-export function identifyAyat(blocks: readonly Block[], entities: readonly Entity[]): AyahIdentity {
+export function identifyAyat(
+  blocks: readonly Block[],
+  entities: readonly Entity[],
+  tocNodes: readonly TocNode[],
+): AyahIdentity {
   const ordered = [...blocks].sort((a, b) => a.order - b.order);
   const detectedIn = new Map<string, Entity[]>();
   for (const entity of entities) {
@@ -347,7 +358,8 @@ export function identifyAyat(blocks: readonly Block[], entities: readonly Entity
   });
   const lemmas = longestNonDecreasing(candidates.map((lemma) => lemma.first)).map((index) => candidates[index]);
   if (lemmas.length < 2) return { identified: false, reason: NO_AYAH_IDENTITY };
-  return { identified: true, blocks: ordered, lemmas };
+  const parentOf = new Map(tocNodes.map((node) => [node.id, node.parentId] as const));
+  return { identified: true, blocks: ordered, lemmas, parentOf };
 }
 
 /** Index of the first lemma whose āyah is at or after `flat` (lemmas.length when none is). */
@@ -362,21 +374,65 @@ function firstLemmaFrom(lemmas: readonly Lemma[], flat: number): number {
   return low;
 }
 
+/** Whether contents node `id` is `ancestor` or lies anywhere under it. */
+function isWithin(parentOf: ReadonlyMap<string, string | null>, id: string | null, ancestor: string | null): boolean {
+  if (id === null || ancestor === null) return id === ancestor;
+  // Bounded by the number of nodes, so a parent cycle in a bad import ends.
+  for (let node: string | null | undefined = id, steps = 0; node && steps <= parentOf.size; steps++) {
+    if (node === ancestor) return true;
+    node = parentOf.get(node);
+  }
+  return false;
+}
+
 /**
- * Where the text after one lemma stops belonging to it (D9 rule 3, the
- * owner's answer to Q11): commentary belongs to the lemma before it, but a
- * heading goes forward. The first block after `lemma` that is a
- * `chapter_title`, or whose contents node differs from the lemma's, opens
- * what follows, so a sūrah's heading and introduction open its unit and do not
- * close the previous one. `end` is the index the search stops at: the next
- * lemma's block, or the book's end.
+ * Whether a block opens what follows a lemma rather than continuing it (D9
+ * rule 3, the owner's answers to Q11 and, on 2026-12-12, to the sub-heading
+ * question): a heading goes forward. A `chapter_title` always does. A block
+ * filed under another contents node does only when that node is not inside
+ * the lemma's own: a sūrah's node, or a sibling of the lemma's, opens the
+ * next unit, but a «مسألة» or «فصل» entry the contents put under the lemma's
+ * node is still its commentary. A sub-heading the parser marked as a
+ * `chapter_title` still moves the boundary, by the same ruling.
  */
-function boundaryAfter(blocks: readonly Block[], lemma: Lemma, end: number): number {
-  const node = blocks[lemma.blockIndex].tocNodeId;
+function opensNext(book: IdentifiedBook, block: Block, lemmaNode: string | null): boolean {
+  return block.type === 'chapter_title' || !isWithin(book.parentOf, block.tocNodeId, lemmaNode);
+}
+
+/**
+ * Where the text after one lemma stops belonging to it: the first block
+ * after `lemma` that `opensNext`, so a sūrah's heading and introduction open
+ * its unit and do not close the previous one. `end` is the index the search
+ * stops at: the next lemma's block, or the book's end.
+ */
+function boundaryAfter(book: IdentifiedBook, lemma: Lemma, end: number): number {
+  const node = book.blocks[lemma.blockIndex].tocNodeId;
   for (let i = lemma.blockIndex + 1; i < end; i++) {
-    if (blocks[i].type === 'chapter_title' || blocks[i].tocNodeId !== node) return i;
+    if (opensNext(book, book.blocks[i], node)) return i;
   }
   return end;
+}
+
+/**
+ * Where the book's first unit starts (D9 rule 4, the owner's ruling of
+ * 2026-12-12): at the nearest heading before the book's first lemma, so the
+ * first sūrah's heading and introduction open it as every later sūrah's do.
+ * Walking back from the lemma, a `chapter_title` is that heading; a block
+ * under a node outside the lemma's own (the preface's, say) is the text
+ * before it, so the unit starts at the block after. A block under a node
+ * inside the lemma's (a sūrah's «فضلها» entry) is passed over, as
+ * `opensNext` passes it going forward. It never reaches into the text before
+ * that heading. With no heading at all before it, the unit starts at the
+ * lemma, as rule 4 first said.
+ */
+function headingBefore(book: IdentifiedBook, lemma: Lemma): number {
+  const node = book.blocks[lemma.blockIndex].tocNodeId;
+  for (let i = lemma.blockIndex - 1; i >= 0; i--) {
+    const block = book.blocks[i];
+    if (block.type === 'chapter_title') return i;
+    if (!isWithin(book.parentOf, block.tocNodeId, node)) return i + 1;
+  }
+  return lemma.blockIndex;
 }
 
 /**
@@ -387,7 +443,9 @@ function boundaryAfter(blocks: readonly Block[], lemma: Lemma, end: number): num
  * The span runs from the first lemma at or after the first unit's first āyah
  * to the block before the first lemma at or after the next unit's, each end
  * moved back to a heading between the two lemmas, as `boundaryAfter` says.
- * The text before the book's first lemma (its introduction) is in no unit.
+ * The book's first unit starts at the heading before its first lemma
+ * (`headingBefore`); the text before that heading (the book's preface) is in
+ * no unit.
  * After the book's last lemma the plan names no next lemma; a heading there
  * still goes forward, into no unit, so a closing chapter or an index is not
  * carried with the last āyāt (the "As built" note of step 7). Throws, as
@@ -411,11 +469,11 @@ export function unitSpan(
   const end = next - 1;
 
   const firstIndex =
-    start === 0 ? lemmas[0].blockIndex : boundaryAfter(blocks, lemmas[start - 1], lemmas[start].blockIndex);
+    start === 0 ? headingBefore(identity, lemmas[0]) : boundaryAfter(identity, lemmas[start - 1], lemmas[start].blockIndex);
   const lastIndex =
     (next < lemmas.length
-      ? boundaryAfter(blocks, lemmas[end], lemmas[next].blockIndex)
-      : boundaryAfter(blocks, lemmas[end], blocks.length)) - 1;
+      ? boundaryAfter(identity, lemmas[end], lemmas[next].blockIndex)
+      : boundaryAfter(identity, lemmas[end], blocks.length)) - 1;
 
   let reach = lemmas[start].last;
   for (let i = start; i <= end; i++) reach = Math.max(reach, lemmas[i].last);

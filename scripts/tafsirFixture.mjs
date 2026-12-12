@@ -6,7 +6,8 @@
 // tafsīr is, which none of the other fixtures are:
 //
 //   - the table of contents has one node per sūrah (and the author's preface),
-//     but for one sūrah (below), and nothing per rubʿ or ḥizb: the divisions a reader wants to share by
+//     but for one sūrah, with two entries inside a sūrah's (both below), and
+//     nothing per rubʿ or ḥizb: the divisions a reader wants to share by
 //     are not in the book's own structure;
 //   - each sūrah opens with its heading and an introduction, so between the
 //     last lemma of one sūrah and the first of the next there are two
@@ -39,6 +40,9 @@
 //     half of the heading rule is tested alone;
 //   - a lemma's own āyah quoted again in its commentary (REQUOTED), which
 //     stays in the sequence;
+//   - two contents entries inside a sūrah's own (SUBENTRY_SURAH, introNodeId):
+//     the first sūrah's introduction, and a «مسألة» closing the commentary
+//     of a sūrah's last lemma, neither of which moves a boundary;
 //   - and a closing chapter after the last sūrah, which belongs to no unit.
 //
 // The sūrahs run from the one before the first of those starts to al-Fīl, so
@@ -186,6 +190,21 @@ export const UNMARKED_HEADING = 101;
 export const REQUOTED = '97:3';
 export const UNLISTED_SURAH = 102;
 
+/**
+ * Two contents entries filed under a sūrah's node, for the heading rule's
+ * same-level test (the owner's ruling of 2026-12-12). The first sūrah's
+ * introduction sits under one («فضل السورة»), before its first lemma: walking
+ * back to the sūrah's heading passes over it. And the commentary of
+ * SUBENTRY_SURAH's last lemma, just before the next sūrah, goes on under a
+ * second («مسألة»): it is still that lemma's commentary, so the boundary stays
+ * at the next sūrah's heading. Their first blocks are `body`, a heading the
+ * parser did not mark; a `chapter_title` would move the boundary by the same
+ * ruling.
+ */
+export const SUBENTRY_SURAH = 99;
+export const introNodeId = (surahNumber) => tocNodeId(`${surahNumber}:intro`);
+export const subentryNodeId = (surahNumber) => tocNodeId(`${surahNumber}:masala`);
+
 /** How each āyah's lemma is marked: the shared sūrah's cases, the range around MID, else a plain block. */
 function formOf(surah, ayah) {
   if (surah.number === SHARED_SURAH) return SHARED_FORMS[ayah];
@@ -255,9 +274,17 @@ function build() {
     previousNode = nodeId;
     const add = (type, text, spans) => push(pageId, nodeId, surah.number, type, text, spans);
 
-    // The heading and the introduction, before the first lemma.
+    // The heading and the introduction, before the first lemma. The first
+    // sūrah's introduction is under an entry of its own, inside the sūrah's.
     add(surah.number === UNMARKED_HEADING ? 'body' : 'chapter_title', surahTitle(surah));
-    add('body', `مقدمة تجريبية لسورة ${surah.name}: فيها عدد آياتها ومكان نزولها وفضلها، كتبت للتحقق وليست من كتاب حقيقي.`);
+    const intro = `مقدمة تجريبية لسورة ${surah.name}: فيها عدد آياتها ومكان نزولها وفضلها، كتبت للتحقق وليست من كتاب حقيقي.`;
+    if (index === 0) {
+      const childId = introNodeId(surah.number);
+      tocNodes.push({ id: childId, bookId: BOOK, parentId: nodeId, title: 'فضل السورة', pageIndex, order: tocNodes.length, depth: 1 });
+      push(pageId, childId, surah.number, 'body', intro);
+    } else {
+      add('body', intro);
+    }
 
     const shared = surah.number === SHARED_SURAH;
     for (let ayah = 1; ayah <= surah.ayat; ayah++) {
@@ -378,6 +405,13 @@ function build() {
       } else {
         add('body', commentary(surah, ayah, 2));
       }
+    }
+
+    if (surah.number === SUBENTRY_SURAH) {
+      const childId = subentryNodeId(surah.number);
+      tocNodes.push({ id: childId, bookId: BOOK, parentId: nodeId, title: 'مسألة', pageIndex, order: tocNodes.length, depth: 1 });
+      push(pageId, childId, surah.number, 'body', `مسألة تجريبية في آخر سورة ${surah.name}، كتبت للتحقق وليست من كتاب حقيقي.`);
+      push(pageId, childId, surah.number, 'body', 'تتمة المسألة التجريبية: كلام موضوع يكمل شرح الآية الأخيرة قبل السورة التالية.');
     }
   });
 

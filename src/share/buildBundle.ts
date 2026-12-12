@@ -89,9 +89,10 @@ export function orderRange(blocks: Block[], startOrder: number, endOrder: number
 
 /**
  * Units `first` to `last` of a kind (sūrah, ḥizb or rubʿ), placed in the book
- * by the āyāt it cites (docs/plans/share-updates.md, D9). Null when the book
- * has no lemma sequence or no lemma in the first or last unit: the picker
- * offers neither, and says why (quran/ayahUnits.ts, NO_AYAH_IDENTITY).
+ * by the āyāt it cites (docs/plans/share-updates.md, D9). `tocNodes` is the
+ * book's whole contents, for the heading rule's same-level test. Null when
+ * the book has no lemma sequence or no lemma in the first or last unit: the
+ * picker offers neither, and says why (quran/ayahUnits.ts, NO_AYAH_IDENTITY).
  *
  * The rules live in quran/, beside the divisions they read; this only cuts
  * the span out of the book, as chapterRange and orderRange do for theirs.
@@ -99,11 +100,12 @@ export function orderRange(blocks: Block[], startOrder: number, endOrder: number
 export function ayahRange(
   blocks: Block[],
   entities: Entity[],
+  tocNodes: TocNode[],
   unit: AyahUnitKind,
   first: number,
   last: number,
 ): ShareRange | null {
-  const identity = identifyAyat(blocks, entities);
+  const identity = identifyAyat(blocks, entities, tocNodes);
   if (!identity.identified) return null;
   const span = unitSpan(identity, unit, first, last);
   if (!span) return null;
