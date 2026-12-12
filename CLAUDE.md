@@ -18,7 +18,7 @@ The owner is on a small plan.
 - A plan is at most ~150 lines, with at most 8 questions, each with a
   recommended answer. Ask before writing any plan of more than ~5 steps.
 - Run only the checks a change can affect, with output through `tail`
-  (`npm run verify:reader 2>&1 | tail -n 30`).
+  (`set -o pipefail; npm run verify:reader 2>&1 | tail -n 30`).
 - Don't read README whole: `grep -n '^##' README.md`, then read that section.
 - Reviewer once per PR. `torjuman-verifier` only when output would be long.
 
@@ -131,7 +131,8 @@ The owner is on a small plan.
 nor the UI (`components` included); `app` not the UI; top-level `ui` not a
 screen folder except `ui/kit` (which imports only `app`'s router, `lib`,
 `types`); the translation core not its providers; nothing but the root
-imports `main.tsx` or `App.tsx`.
+imports `main.tsx` or `App.tsx`. Import `ui/kit` as the directory (`../kit`),
+not its files. Where things are: README §How it fits together.
 
 ## Traps
 
@@ -141,17 +142,12 @@ Each went wrong once. "§" is a README heading.
    top-level `src/` directory goes on the deploy workflow's source-tree list.
 2. API keys: see Never. `services/secrets.ts` is the only reader and writer.
 3. Public repo: see Never. PR screenshots use the scripts' synthetic books.
-4. Claude API: no forced `tool_choice` (`auto` + instruction + `strict: true`,
-   `additionalProperties: false` everywhere, text fallback); one client,
-   `anthropicClient`; model facts in `models.ts`. §Structured output,
-   `torjuman-llm`.
-5. Changing any input of `cacheKeyFor` (`translation/prompt.ts`), or the join,
-   silently invalidates every cached card.
-6. IndexedDB: a schema change bumps `DB_VERSION` and needs more than a `STORES`
-   entry; changing an existing store needs migration code. An optional value
-   field in existing rows is not a schema change. Skill `new-store`.
-7. The reader scrolls the page, not a box. `TYPE_CHROME`
-   (`ui/reader/blockLayout.ts`) must match each block type's CSS margins.
+4. Claude API: no forced `tool_choice`; model facts in `models.ts`; one client,
+   `anthropicClient`. `torjuman-llm`, §Structured output.
+5. Any change to `cacheKeyFor`'s inputs or join silently drops every cached card.
+6. IndexedDB: a schema change bumps `DB_VERSION` (an optional value field in
+   existing rows is not one). Skill `new-store`.
+7. The page scrolls, not a box; `TYPE_CHROME` must match block CSS margins.
    Run `verify:selection` and `verify:reader`. §The page scrolls.
 8. DuckDuckGo's WebView: `blob:` downloads are 0 B, big `data:` links crash,
    Web Share refuses gzip (`lib/saveFile.ts`). §Moving a whole tablet.
