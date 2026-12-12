@@ -597,6 +597,28 @@ reader loads them for the whole book at open (`ReaderScreen.tsx:361`), so the
 sheet does not read storage again. Native `<select>`s, as today, because
 they work with touch on both browsers.
 
+**Narrowing: "By paragraphs"** (the owner's answer of 2026-12-12, "Switch to
+paragraphs"). Under Starts/Ends, an "Adjust by paragraph" control carries
+the by-āyāt pick's first and last block into a third mode, "By paragraphs",
+with two native selects:
+
+- Starts: the paragraphs from a fixed number before the carried start to
+  the carried end, each listed by its first words, the carried one
+  preselected;
+- Ends: likewise around the carried end, never before the chosen start.
+
+The window is fixed (a constant beside `END_CHOICE_LIMIT`, chosen so the
+select stays usable on the tablet), so widening is bounded and the cap needs
+no second rule: a paragraph range is at most the carried unit's span plus the
+two windows. The range is recorded as a new `by` variant,
+`{ kind: 'blocks'; fromLabel: string }`, `fromLabel` the carried unit's
+label, which becomes the share's label. An optional variant inside an
+optional field of `shareRecords` rows: not a schema change (trap 6). Update
+rebuilds it from the stored first and last block ids, as every kind (D2);
+re-picking a `blocks` record in the sheet is not offered (it is refreshed by
+Update, or re-picked by āyāt and adjusted again). The mode is reached only
+from a by-āyāt pick, so it never offers a span in a book without lemmas.
+
 ## Steps
 
 Each step is one commit and ends with its checks and `torjuman-reviewer`
@@ -877,6 +899,90 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 - U: reader-share is re-baselined if its default state shows the switch (the
   markup seed's book has no chapter on screen; the step reports what moved).
 - C: any new colour uses existing tokens.
+
+  As built:
+  - The pickers are in a new file, `ui/reader/ShareByAyat.tsx`
+    (`useAyahPick`, `ModeSwitch`, `AyahPicker`, `ParagraphPicker`,
+    `Boundaries`); `ShareChapter` holds their state, so a pick survives
+    Preview and "Change the range", and identifies the book once per open
+    sheet (`useMemo` on its blocks, entities and contents; the entities
+    finishing their load is the only other recompute). `ReaderSheets`
+    passes `entities` (the one new `ReaderScreen` prop) and the visible
+    block's order.
+  - `share/buildBundle.ts` gains `rangeOfSpan` (the slice `ayahRange` made,
+    on an identity built once), and the cap: `AYAH_SHARE_CAP_RUB = 4`,
+    `PAST_THE_CAP` (D4's sentence: "One link holds at most one ḥizb (four
+    rubʿ). Publish the next part as a new link."), `rubCount` and
+    `withinCap`. The cap is counted in the muṣḥaf, from the rubʿ holding the
+    units' first āyah to the rubʿ holding their last, not in the book: a
+    book that begins or ends inside a unit still shares it under that
+    unit's name. So a sūrah is within the cap when its āyāt fall within up
+    to four consecutive rubʿ (the ruling's words), not when it is shorter
+    than four.
+  - The unit select lists the covered units of the kind; a sūrah past the
+    cap is not listed, and a line says how many were left out and to use
+    ḥizb or rubʿ. "Through" lists the following covered units within the
+    cap and then the first past it, which shows D4's sentence and disables
+    Preview, so the owner sees where the cap falls. With nothing following
+    within the cap (always, for a ḥizb) "Through" is not shown, rather than
+    a select whose only choice is refused.
+  - The default unit is D10's: the unit of the last lemma at or before the
+    block on screen (`unitAtBlock`). On the heading that opens a unit (a
+    sūrah's heading at a rubʿ's first āyah) that lemma is still the one
+    before, so the sheet opens at the unit before. That is the plan's rule;
+    "the unit whose span holds the block on screen" would open at the
+    heading's own unit. A question for the owner, not changed here.
+  - The sheet opens on "By chapter", as before; "By āyāt" is a tap away.
+    Starts/Ends show under the selects (so a boundary can be checked before
+    sealing) and again in the preview, for every way of choosing.
+  - "Adjust by paragraph" (D10 "Narrowing"): the window constant is
+    `ADJUST_WINDOW = 20` in `ShareByAyat.tsx`. The plan says "beside
+    `END_CHOICE_LIMIT`"; no constant has that name: the chapter picker's is
+    `RANGE_CHOICES` in `ShareChapter.tsx`, which the comment names. Starts
+    offers from 20 before the carried start to the carried end; Ends from
+    the later of the chosen start and 20 before the carried end, to 20
+    after it; a start past the end moves the end with it. Options are the
+    paragraph's first eight words, so two paragraphs opening alike look
+    alike in the list (the Starts/Ends lines below still show the choice).
+  - `types/share.ts` gains `{ kind: 'blocks'; fromLabel }`. `updateShare.ts`
+    changes only in comments: `rangeForRecord` already rebuilt every kind
+    but a single chapter as the order span between the stored ends, with
+    the count check, which is what a pick by āyāt or by paragraphs is (both
+    are cut from the identified book's blocks in reading order); `labelFor`
+    keeps the stored label for both. The sheet never re-picks from a record:
+    "Publish as" only targets one. `preselect` matches a record only on the
+    same ends and the same `by`, so a paragraph pick preselects a paragraph
+    record with the same ends and label, and nothing else. `share:add` and
+    Published chapters do not read `by`.
+  - The fixture is a second module, `scripts/ayahBooksFixture.mjs`, with two
+    books: a tafsir of al-Sajda (within two rubʿ, offered) and al-Aḥzāb
+    (five rubʿ, not), whose rubʿ 167–170 cross ḥizb 43's start and whose
+    171 is past the cap, all read from `divisions.ts` and the shape checked;
+    and a generic book with no verse marked. A second book rather than
+    al-Aḥzāb in the first, for the reason step 7 gave: step 7's 59 core
+    checks run unchanged.
+  - verify-share-core: 71 checks (12 new: the cap on the table, the long
+    book's offered units, the run, the past run, the ḥizb, `rangeOfSpan`
+    against `ayahRange`, the generic book's reason). verify:share: 241
+    checks (50 new, 25 per size): the rubʿ on screen as the default, its
+    Starts/Ends the core's ids, the file and the record by āyāt, the
+    visitor seeing exactly those paragraphs, a rubʿ adjusted one paragraph
+    in at each end published and recorded as `blocks` with the unit's
+    label, Settings' Update keeping exactly those paragraphs, the four-rubʿ
+    run offered and the fifth refused, the ḥizb with no "Through",
+    al-Sajda offered and al-Aḥzāb not, and the generic book's disabled
+    switch with its reason. Screenshots 20–28 in `.verify/share/`.
+  - B: the main chunk grows by 12,632 bytes (1,181,841 → 1,194,473; gzip
+    374.90 → 379.17 kB).
+  - U: of the 394 DOM captures only `reader-share.html` moved, in all four
+    profiles (one hash before and after, as before): the default sheet now
+    opens with the "By chapter" / "By āyāt" switch, and the markup seed's
+    book has no lemmas, so "By āyāt" is disabled with D9 rule 5's reason
+    under it; nothing below it changed. Those four lines are re-baselined.
+    PNG lines are not touched: on this PC 128 screenshots differ and 269 are
+    not in the manifest, across screens this change cannot reach (catalog,
+    Library, onboarding), the known machine difference step 3 recorded;
+    they wait for the container.
 
 **9. "Updated on …"** (only if Q6 is yes).
 - A context provided by `ShareScreen` from the bundle; `TocDrawer` reads it
@@ -2907,3 +3013,20 @@ written under the question above, unchanged.
 
     The session's note (2026-12-12), not the owner's words: the code
     comment and step 7's As built say "shown in the preview, not guessed".
+- **Step 8's narrowing control** (2026-12-12, asked in chat after step 7).
+  Asked: "In step 8, how should you narrow a by-āyāt share whose start or
+  end lands wrong?" Chosen: "Switch to paragraphs". The option as offered:
+  from the by-āyāt preview, one tap carries the current start and end into a
+  paragraph range, which is what the share is recorded as, so Update keeps
+  the exact paragraphs; the label keeps the unit's name. (Rejected: "Trim
+  buttons", one paragraph earlier/later inside the by-āyāt view, with the
+  trims stored on the share.)
+
+  The session's notes (2026-12-12), not the owner's words:
+  - The offer called the paragraph picker "existing". It is not: the sheet
+    picks by chapter (From / Through). Step 8 builds it (D10, "By
+    paragraphs").
+  - The offer said trims would have to be stored for Update to keep them.
+    D2 already rebuilds every kind from the stored first and last block ids,
+    so either option keeps the exact paragraphs on Update; what the choice
+    settles is the control and the record's `by`.

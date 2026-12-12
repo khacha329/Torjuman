@@ -3,7 +3,15 @@ import type { Block, Entity, HadithRecord, SourcesCard, StoredNarratorProfile, T
 import { SHARE_VERSION, type ShareBundle } from './bundle';
 import { generateShareId } from './shareLink';
 import { settleInterrupted } from '../retrieval/library/sourceQuotes';
-import { identifyAyat, unitSpan, type AyahUnitKind } from '../quran/ayahUnits';
+import {
+  identifyAyat,
+  unitBounds,
+  unitOf,
+  unitSpan,
+  type AyahUnitKind,
+  type AyahUnitSpan,
+  type IdentifiedBook,
+} from '../quran/ayahUnits';
 
 // Assembling a shared chapter out of the reader's own library.
 //
@@ -109,7 +117,52 @@ export function ayahRange(
   if (!identity.identified) return null;
   const span = unitSpan(identity, unit, first, last);
   if (!span) return null;
+  return rangeOfSpan(identity, span);
+}
+
+/**
+ * The paragraphs of a span unitSpan placed, with its label. The share sheet
+ * identifies the book once when it opens and calls this for every pick,
+ * rather than ayahRange, which identifies it again on each call: on a
+ * six-volume tafsīr that is every block and entity read once per select
+ * change.
+ */
+export function rangeOfSpan(identity: IdentifiedBook, span: AyahUnitSpan): ShareRange {
   return { blocks: identity.blocks.slice(span.firstIndex, span.lastIndex + 1), label: span.label };
+}
+
+/**
+ * The most rubʿ one share by āyāt holds: one ḥizb (docs/plans/share-updates.md,
+ * D4, the owner's ruling of 2026-12-12). A whole ḥizb, a run of up to four
+ * consecutive rubʿ, or whole sūrahs whose āyāt fall within up to four
+ * consecutive rubʿ; a longer sūrah is shared by ḥizb or rubʿ.
+ */
+export const AYAH_SHARE_CAP_RUB = 4;
+
+/** What the share sheet says when a pick passes the cap (D4). */
+export const PAST_THE_CAP =
+  'One link holds at most one ḥizb (four rubʿ). Publish the next part as a new link.';
+
+/**
+ * How many rubʿ units `first` to `last` of a kind touch in the muṣḥaf, from
+ * the rubʿ holding their first āyah to the rubʿ holding their last.
+ *
+ * Counted in the muṣḥaf, not in the book: the cap is on what one link is
+ * named for (a ḥizb, a sūrah), and a book that begins or ends inside a unit
+ * still shares it under that unit's name. So a sūrah that starts in the
+ * middle of a rubʿ and ends in the middle of the fourth after it touches five,
+ * and is over the cap, although it is shorter than four rubʿ: "falls within up
+ * to four consecutive rubʿ" is the ruling's test.
+ */
+export function rubCount(kind: AyahUnitKind, first: number, last: number): number {
+  const low = unitBounds(kind, first)[0];
+  const high = unitBounds(kind, last)[1];
+  return unitOf('rub', high) - unitOf('rub', low) + 1;
+}
+
+/** Whether units `first` to `last` of a kind may be one share (D4). */
+export function withinCap(kind: AyahUnitKind, first: number, last: number): boolean {
+  return last >= first && rubCount(kind, first, last) <= AYAH_SHARE_CAP_RUB;
 }
 
 function pageIndexOf(block: Block): number {

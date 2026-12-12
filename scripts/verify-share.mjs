@@ -72,6 +72,18 @@
 //     misnamed file already inside public/shares/ is renamed in place, and
 //     over a different same-id file only with --replace.
 //
+//   - by āyāt (step 8, D10): on the tafsīr, "By āyāt" opens at the rubʿ on
+//     screen, its Starts/Ends are the core check's ids for that rubʿ, and the
+//     file published holds exactly its paragraphs, recorded by āyāt (D2), and
+//     a visitor sees exactly those; a rubʿ adjusted by paragraph (one later
+//     start, one earlier end) is published as those paragraphs, recorded as
+//     `blocks` with the unit's label, and Settings' Update keeps exactly them.
+//     On a second tafsīr (scripts/ayahBooksFixture.mjs) four rubʿ across a
+//     ḥizb's start are offered and a fifth refused with D4's sentence, the
+//     ḥizb is offered with no "Through", al-Sajda is offered as a sūrah and
+//     al-Aḥzāb, past the cap, is not; on a generic book "By āyāt" is disabled
+//     with its reason.
+//
 // Screenshots go to .verify/share/<profile>/ (gitignored). The book is
 // synthetic, so they may be published with a PR.
 //
@@ -100,10 +112,14 @@ import { build, preview } from 'vite';
 import {
   ADDED_ENGLISH,
   addedCard,
+  BLOCKS_BY_SURAH,
   BOOK,
   BOOK_TITLE,
   CARD_ENGLISH,
   ENTITY_LEMMA,
+  LEMMAS,
+  RANGE_ENTITY,
+  RUB_STARTS_IN_BOOK,
   SEEDED_ENTITIES,
   SHARED_BLOCKS,
   SHARED_CARDS,
@@ -117,6 +133,22 @@ import {
   tafsirRows,
   tocNodeId,
 } from './tafsirFixture.mjs';
+import {
+  GENERIC_BOOK,
+  GENERIC_BOOK_TITLE,
+  genericRows,
+  HIZB_IN_RUN,
+  LONG_BLOCKS_BY_SURAH,
+  LONG_BOOK,
+  LONG_BOOK_TITLE,
+  LONG_LEMMAS,
+  LONG_SURAH,
+  longRows,
+  PAST_RUN,
+  PAST_RUN_START,
+  RUN,
+  SHORT_SURAH,
+} from './ayahBooksFixture.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, '.verify/share-dist');
@@ -972,6 +1004,249 @@ function shareAddPart(first, second) {
   }
 }
 
+// ---- by āyāt (step 8) --------------------------------------------------------------
+
+/** Block ids from `first` to `last`, in the book's reading order. */
+function idsBetween(rows, first, last) {
+  const ordered = [...rows.blocks].sort((a, b) => a.order - b.order).map((block) => block.id);
+  return ordered.slice(ordered.indexOf(first), ordered.indexOf(last) + 1);
+}
+
+/** The lemma block of an āyah of the tafsīr, as verify-share-core's lemmaBlock. */
+const lemmaBlock = (ayah) => LEMMAS.find((lemma) => lemma.ayah === ayah)?.blockId ?? `no lemma ${ayah}`;
+
+/** Open a book in the reader, Share, and wait for the sheet. */
+async function openShare(page, base, profile, bookId, title) {
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#/read/${bookId}`);
+  await page.reload();
+  const header = page.locator('header').first();
+  await header.getByText(title).waitFor();
+  await page.locator('[data-block-id]').first().waitFor();
+  return header;
+}
+
+/** What the sheet's Starts and Ends lines name, by block id. */
+async function boundaries(page) {
+  return [
+    await page.locator('[data-share-starts]').first().getAttribute('data-share-starts'),
+    await page.locator('[data-share-ends]').first().getAttribute('data-share-ends'),
+  ];
+}
+
+/** Preview, download a new link, and return the file opened with its record. */
+async function publishNew(page, profile, dir, name) {
+  await press(profile, page.getByRole('button', { name: 'Preview what will be published' }));
+  await page.getByRole('button', { name: 'Download the file' }).waitFor();
+  const boundary = await boundaries(page);
+  const downloading = page.waitForEvent('download');
+  await press(profile, page.getByRole('button', { name: 'Download the file' }));
+  const download = await downloading;
+  const path = join(dir, `${name}-${download.suggestedFilename()}`);
+  await download.saveAs(path);
+  const bytes = readFileSync(path);
+  await page.getByText('The file must be named exactly').waitFor();
+  const link = (await page.locator('p.font-mono').textContent()).trim();
+  const [, id] = /#\/share\/([^/]+)\//.exec(link);
+  const record = (await idb(page, 'all', 'shareRecords')).find((row) => row.id === id);
+  const opened = await openFile(bytes, record.key);
+  return { bytes, link, record, bundle: opened.bundle, boundary };
+}
+
+async function ayahSide(browser, base, profile, dir) {
+  console.log('  -- by āyāt');
+  const context = await newContext(browser, profile);
+  await serveShares(context, base, { raw: new Map(), deployed: new Map(), log: [] });
+  const page = await context.newPage();
+  watchErrors(page);
+  const shot = (file) => page.screenshot({ path: join(dir, `${file}.png`) });
+
+  await page.goto(base);
+  await page.evaluate(() => {
+    localStorage.setItem('shamela-reader.onboarded', '1');
+    localStorage.setItem('shamela-reader.catalogOffered', '1');
+  });
+  await page.waitForFunction(async () =>
+    (await indexedDB.databases()).some((db) => db.name === 'shamela-reader' && db.version >= 14),
+  );
+  const tafsir = tafsirRows();
+  for (const rows of [tafsir, longRows(), genericRows()]) {
+    for (const [store, list] of Object.entries(rows)) await idb(page, 'put', store, list);
+  }
+
+  // ---- the tafsīr: a rubʿ, as the core check places it ----------------------
+  const [atSurah, inside] = RUB_STARTS_IN_BOOK;
+  const blocksOf = (n) => BLOCKS_BY_SURAH.get(n) ?? [];
+  const lastSurah = SURAHS[SURAHS.length - 1].number;
+  // verify-share-core's "rubʿ <atSurah.rub>" and "rubʿ <inside.rub>" spans.
+  const lastOfMidRange = (() => {
+    const ids = blocksOf(inside.surah);
+    return ids[ids.indexOf(lemmaBlock(`${inside.surah}:${inside.ayah + 1}`)) - 1];
+  })();
+  const rubAt = [blocksOf(atSurah.surah)[0], lastOfMidRange];
+  const rubInside = [lemmaBlock(`${inside.surah}:${inside.ayah + 1}`), blocksOf(lastSurah).at(-1)];
+
+  let header = await openShare(page, base, profile, BOOK, BOOK_TITLE);
+  // The sūrah after the rubʿ's first, so its heading is on screen with a
+  // lemma of the rubʿ before it: the default is the unit of the last lemma at
+  // or before the block on screen (D10), and on the rubʿ's own first heading
+  // that lemma is still the rubʿ before's.
+  const onScreen = SURAHS[SURAHS.findIndex((surah) => surah.number === atSurah.surah) + 1];
+  if (onScreen.number >= inside.surah) throw new Error('verify-share: the sūrah after the rubʿ start is not inside the rubʿ');
+  const atTitle = surahTitle(onScreen);
+  await press(profile, page.getByRole('button', { name: 'Contents' }));
+  await press(profile, page.getByRole('dialog', { name: 'Table of contents' }).getByRole('button', { name: atTitle }));
+  await header.getByText(atTitle).waitFor({ timeout: 5000 }).catch(() => {});
+  await press(profile, header.getByRole('button', { name: 'Share' }));
+  await page.getByText('Publish a chapter').waitFor();
+  check('By āyāt: offered on the tafsīr, "By chapter" pressed first',
+    [await page.getByRole('button', { name: 'By āyāt' }).isEnabled(),
+      await page.getByRole('button', { name: 'By chapter' }).getAttribute('aria-pressed')],
+    [true, 'true']);
+  await press(profile, page.getByRole('button', { name: 'By āyāt' }));
+  await page.locator('#share-unit').waitFor();
+  check(`By āyāt: Rubʿ, opening at rubʿ ${atSurah.rub}, the one on screen (sūrah ${onScreen.number})`,
+    [await page.locator('#share-unit-kind').inputValue(), await page.locator('#share-unit').inputValue()],
+    ['rub', String(atSurah.rub)]);
+  check(`By āyāt: rubʿ ${atSurah.rub}'s Starts and Ends are the core check's paragraphs`, await boundaries(page), rubAt);
+  await shot('20-by-ayat');
+
+  const rub = await publishNew(page, profile, dir, `rub${atSurah.rub}`);
+  const rubIds = idsBetween(tafsir, ...rubAt);
+  check('By āyāt: the preview showed the same Starts and Ends', rub.boundary, rubAt);
+  check(`By āyāt: the file holds exactly rubʿ ${atSurah.rub}'s paragraphs`, rub.bundle.blocks.map((block) => block.id), rubIds);
+  check('By āyāt: the record says how it was chosen (D2)', rub.record.range, {
+    firstBlockId: rubAt[0], lastBlockId: rubAt[1],
+    by: { kind: 'ayah', unit: 'rub', first: atSurah.rub, last: atSurah.rub, from: `${atSurah.surah}:1`, to: RANGE_ENTITY.split('-')[1] },
+  });
+  await shot('21-by-ayat-published');
+
+  // The visitor sees exactly those paragraphs.
+  {
+    const visitor = await newContext(browser, profile);
+    await serveShares(visitor, base, { raw: new Map([[rub.record.id, rub.bytes]]), deployed: new Map(), log: [] });
+    const view = await visitor.newPage();
+    watchErrors(view);
+    await view.goto(`${base}#/share/${rub.record.id}/${rub.record.key}`);
+    await view.locator('header').first().getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+    await view.locator('[data-block-id]').first().waitFor();
+    check(`By āyāt: the visitor sees exactly rubʿ ${atSurah.rub}'s ${rubIds.length} paragraphs`, sorted(await renderedBlocks(view)), sorted(rubIds));
+    await view.screenshot({ path: join(dir, '22-by-ayat-visitor.png') });
+    await visitor.close();
+  }
+
+  // ---- Adjust by paragraph: one later start, one earlier end ----------------
+  await page.keyboard.press('Escape');
+  header = await openShare(page, base, profile, BOOK, BOOK_TITLE);
+  await press(profile, header.getByRole('button', { name: 'Share' }));
+  await press(profile, page.getByRole('button', { name: 'By āyāt' }));
+  await page.locator('#share-unit').selectOption(String(inside.rub));
+  check(`rubʿ ${inside.rub}'s Starts and Ends are the core check's paragraphs`, await boundaries(page), rubInside);
+  const insideLabel = (await page.locator('#share-unit option:checked').textContent()).trim();
+  await press(profile, page.getByRole('button', { name: 'Adjust by paragraph' }));
+  await page.locator('#share-starts').waitFor();
+  check('Adjust by paragraph: the carried start and end are preselected', await boundaries(page), rubInside);
+  const insideIds = idsBetween(tafsir, ...rubInside);
+  const narrowed = [insideIds[1], insideIds[insideIds.length - 2]];
+  const step = async (selector, by) => {
+    const index = await page.locator(selector).evaluate((select) => select.selectedIndex);
+    await page.locator(selector).selectOption({ index: index + by });
+  };
+  await step('#share-starts', 1);
+  await step('#share-ends', -1);
+  check('Adjust by paragraph: Starts and Ends move one paragraph in', await boundaries(page), narrowed);
+  check('Adjust by paragraph: no Ends before the chosen Starts',
+    await page.locator('#share-ends option').evaluateAll((options, starts) =>
+      options.some((option) => Number(option.value) < starts), Number(await page.locator('#share-starts').inputValue())),
+    false);
+  await shot('23-by-paragraphs');
+  const adjusted = await publishNew(page, profile, dir, 'adjusted');
+  const narrowedIds = idsBetween(tafsir, ...narrowed);
+  check('Adjust by paragraph: the file holds exactly the paragraphs chosen', adjusted.bundle.blocks.map((block) => block.id), narrowedIds);
+  check('Adjust by paragraph: recorded as paragraphs, under the unit\'s label',
+    [adjusted.record.range, adjusted.record.rangeLabel],
+    [{ firstBlockId: narrowed[0], lastBlockId: narrowed[1], by: { kind: 'blocks', fromLabel: insideLabel } }, insideLabel]);
+
+  // Settings' Update keeps exactly those paragraphs.
+  await page.evaluate(() => {
+    window.location.hash = '#/settings/data';
+  });
+  const published = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Published chapters' }) }).last();
+  const row = published.locator('div.rounded-md.border', { hasText: insideLabel }).first();
+  await row.waitFor();
+  check('Update: offered on the paragraph record', await row.getByRole('button', { name: 'Update' }).isEnabled(), true);
+  await press(profile, row.getByRole('button', { name: 'Update' }));
+  const panel = row.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+  await panel.getByRole('button', { name: 'Download the update' }).waitFor();
+  const updating = page.waitForEvent('download');
+  await press(profile, panel.getByRole('button', { name: 'Download the update' }));
+  const update = await updating;
+  const updatePath = join(dir, `adjusted-rev2-${update.suggestedFilename()}`);
+  await update.saveAs(updatePath);
+  await panel.getByText('npm run share:add -- --replace').waitFor();
+  const updated = await openFile(readFileSync(updatePath), adjusted.record.key);
+  const stored = (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === adjusted.record.id);
+  check('Update of the paragraph record: the same id, revision 2, exactly the paragraphs chosen',
+    [updated.id, updated.bundle.revision, updated.bundle.blocks.map((block) => block.id)], [adjusted.record.id, 2, narrowedIds]);
+  check('Update of the paragraph record: its range and label kept', [stored.range, stored.rangeLabel, stored.revision],
+    [adjusted.record.range, insideLabel, 2]);
+  await shot('24-by-paragraphs-updated');
+
+  // ---- the long tafsīr: the cap ----------------------------------------------
+  header = await openShare(page, base, profile, LONG_BOOK, LONG_BOOK_TITLE);
+  await press(profile, header.getByRole('button', { name: 'Share' }));
+  await press(profile, page.getByRole('button', { name: 'By āyāt' }));
+  await page.locator('#share-unit').selectOption(String(RUN.first));
+  const through = page.locator('#share-through');
+  check(`Through rubʿ ${RUN.first}: the next three within the cap, then rubʿ ${PAST_RUN.last} past it`,
+    await through.locator('option').evaluateAll((options) => options.map((option) => option.value)),
+    ['', ...[RUN.first + 1, RUN.first + 2, RUN.last, PAST_RUN.last].map(String)]);
+  await through.selectOption(String(RUN.last));
+  const lemmaAfterRun = LONG_LEMMAS.get(PAST_RUN_START);
+  const longIds = LONG_BLOCKS_BY_SURAH.get(LONG_SURAH);
+  check(`rubʿ ${RUN.first}–${RUN.last}, across ḥizb ${HIZB_IN_RUN}'s start: offered, from al-Aḥzāb's heading`,
+    [await page.getByRole('alert').count(), await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled(),
+      (await boundaries(page))[0]],
+    [0, true, longIds[0]]);
+  check(`…to the paragraph before rubʿ ${PAST_RUN.last}'s first lemma (${PAST_RUN_START})`,
+    (await boundaries(page))[1], longIds[longIds.indexOf(lemmaAfterRun) - 1]);
+  await shot('25-four-rubs');
+  await through.selectOption(String(PAST_RUN.last));
+  check(`rubʿ ${PAST_RUN.first}–${PAST_RUN.last}: refused with D4's sentence, Preview disabled`,
+    [(await page.getByRole('alert').textContent())?.trim(),
+      await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled()],
+    ['One link holds at most one ḥizb (four rubʿ). Publish the next part as a new link.', false]);
+  await shot('26-past-the-cap');
+
+  await page.locator('#share-unit-kind').selectOption('hizb');
+  check(`Ḥizb: ${HIZB_IN_RUN} offered, with no "Through" (one ḥizb is the cap)`,
+    [await page.locator('#share-unit option').evaluateAll((options) => options.map((option) => option.value)).then((values) => values.includes(String(HIZB_IN_RUN))),
+      await page.locator('#share-through').count()],
+    [true, 0]);
+  await page.locator('#share-unit').selectOption(String(HIZB_IN_RUN));
+  check(`Ḥizb ${HIZB_IN_RUN}: Preview enabled`, await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled(), true);
+
+  await page.locator('#share-unit-kind').selectOption('surah');
+  check(`Sūrah: al-Sajda (${SHORT_SURAH}) offered, al-Aḥzāb (${LONG_SURAH}) not, and the sheet says why`,
+    [await page.locator('#share-unit option').evaluateAll((options) => options.map((option) => option.value)),
+      await page.getByText('One sūrah is longer than one ḥizb').count()],
+    [[String(SHORT_SURAH)], 1]);
+  check('Sūrah: al-Sajda can be previewed', await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled(), true);
+  await shot('27-surahs');
+
+  // ---- a generic book: no āyāt ------------------------------------------------
+  header = await openShare(page, base, profile, GENERIC_BOOK, GENERIC_BOOK_TITLE);
+  await press(profile, header.getByRole('button', { name: 'Share' }));
+  await page.getByText('Publish a chapter').waitFor();
+  check('a generic book: "By āyāt" disabled, with the reason',
+    [await page.getByRole('button', { name: 'By āyāt' }).isEnabled(),
+      await page.getByText('No verses with references were found in this book. Use chapters, or run Re-detect in Settings.').count()],
+    [false, 1]);
+  await shot('28-generic-no-ayat');
+  await context.close();
+}
+
 // ---- run ---------------------------------------------------------------------------
 
 const PROFILES = [
@@ -1002,6 +1277,7 @@ try {
     for (const scenario of SCENARIOS) await visitorSide(browser, base, profile, dir, share, scenario);
     await visitorAfterUpdate(browser, base, profile, dir, share);
     await visitorWider(browser, base, profile, dir, share);
+    await ayahSide(browser, base, profile, dir);
   }
 } catch (error) {
   console.error(`\nFAIL — the check could not run: ${error.stack ?? error.message}`);

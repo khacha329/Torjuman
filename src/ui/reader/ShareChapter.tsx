@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { hrefFor } from '../../app/router';
 import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
-import type { Block, ShareRecord, TocNode } from '../../types';
+import type { Block, Entity, ShareRecord, TocNode } from '../../types';
 import { statsFor } from '../../share/bundle';
 import { chapterRange, orderRange, tocSubtree } from '../../share/buildBundle';
 import { InsecureContextError } from '../../share/crypto';
@@ -17,7 +17,9 @@ import {
 } from '../../share/updateShare';
 import { saveFile } from '../../lib/saveFile';
 import { formatBytes } from '../../lib/format';
+import { identifyAyat } from '../../quran/ayahUnits';
 import { AnchoredPanel } from './AnchoredPanel';
+import { AyahPicker, Boundaries, ModeSwitch, ParagraphPicker, useAyahPick } from './ShareByAyat';
 import { Button, Spinner } from '../kit';
 
 // Export a chapter — or a run of them — as a link.
@@ -62,6 +64,16 @@ import { Button, Spinner } from '../kit';
 // Chapter mode's limits are the same for an update as for a new link: the
 // pick is made in the same picker, the chapter on screen and at most
 // RANGE_CHOICES chapters after it (41 in all).
+// ---------------------------------------------------------------------------
+// By āyāt (docs/plans/share-updates.md, D10)
+//
+// Above the chapter picker, "By chapter" / "By āyāt": a tafsīr shared by the
+// muṣḥaf's units, rubʿ, ḥizb or sūrah, within one ḥizb (D4), and from there
+// narrowed by paragraph. The pickers are in ShareByAyat.tsx; their state is
+// held here, so a pick survives Preview and "Change the range". The book is
+// identified once per open sheet (identifyAyat over every block and entity),
+// not on each select change. A book with no lemma sequence has "By āyāt"
+// disabled with the reason (D9 rule 5).
 // ---------------------------------------------------------------------------
 
 /** How many following chapters to offer as the end of a range. */
@@ -173,16 +185,22 @@ async function sealFor(
 export function ShareChapter({
   bookId,
   blocks,
+  entities,
   tocNodes,
   tocNodeId,
+  visibleOrder,
   anchor,
   onClose,
 }: {
   bookId: string;
   blocks: Block[];
+  /** The book's entities as the reader loaded them, for the lemmas a span alone does not mark. */
+  entities: Entity[];
   tocNodes: TocNode[];
   /** The chapter currently on screen, or null when nothing is resolved yet. */
   tocNodeId: string | null;
+  /** The order of the block on screen, for the unit "By āyāt" starts at; null when none is. */
+  visibleOrder: number | null;
   anchor: HTMLElement;
   onClose: () => void;
 }) {
@@ -196,6 +214,10 @@ export function ShareChapter({
   const sealRun = useRef(0);
 
   const ordered = useMemo(() => [...tocNodes].sort((a, b) => a.order - b.order), [tocNodes]);
+  // Once per open sheet: the props change only when the reader's book does
+  // (or its entities finish loading), not when a select does.
+  const identity = useMemo(() => identifyAyat(blocks, entities, tocNodes), [blocks, entities, tocNodes]);
+  const byAyat = useAyahPick(identity.identified ? identity : null, visibleOrder);
   const start = tocNodeId ? ordered.find((node) => node.id === tocNodeId) : undefined;
 
   /**
@@ -239,14 +261,20 @@ export function ShareChapter({
     return { ...range, label: `${start.title} — ${end.title}` };
   };
 
-  const preview = async () => {
+  const chapterPick = (): PickedRange | null => {
     const range = buildRange();
-    if (!range || !start) return;
-    const pick: PickedRange = {
+    if (!range || !start) return null;
+    return {
       range,
       label: range.label ?? start.title,
       by: { kind: 'toc', startTocId: start.id, endTocId: end?.id ?? null },
     };
+  };
+  const canPreview = byAyat.mode === 'toc' ? Boolean(start) : byAyat.pick() !== null;
+
+  const preview = async () => {
+    const pick = byAyat.mode === 'toc' ? chapterPick() : byAyat.pick();
+    if (!pick) return;
     const run = ++sealRun.current;
     setState({ status: 'working' });
     let target: ShareRecord | null = null;
@@ -349,7 +377,13 @@ export function ShareChapter({
           />
         ) : (
           <>
-            {start ? (
+            <ModeSwitch pick={byAyat} noAyat={identity.identified ? null : identity.reason} />
+
+            {byAyat.mode === 'ayah' && identity.identified ? (
+              <AyahPicker pick={byAyat} identity={identity} />
+            ) : byAyat.mode === 'blocks' && identity.identified ? (
+              <ParagraphPicker pick={byAyat} identity={identity} />
+            ) : start ? (
               <>
                 <div>
                   <p className="mb-1 font-medium">From</p>
@@ -401,7 +435,7 @@ export function ShareChapter({
             {state.status === 'working' ? (
               <Spinner label="Building and sealing…" />
             ) : (
-              <Button variant="primary" onClick={() => void preview()} disabled={!start}>
+              <Button variant="primary" onClick={() => void preview()} disabled={!canPreview}>
                 Preview what will be published
               </Button>
             )}
@@ -435,8 +469,9 @@ function Preview({
   onBack: () => void;
   onPublish: () => void;
 }) {
-  const { sealed, records, dropped, resealing } = previewed;
+  const { sealed, records, dropped, resealing, pick } = previewed;
   const { target } = sealed;
+  const picked = pick.range.blocks;
   const stats = statsFor(sealed.bundle);
   const rows: [string, string][] = [
     ['Paragraphs', stats.blocks.toLocaleString()],
@@ -462,6 +497,11 @@ function Preview({
           </div>
         ))}
       </dl>
+
+      {/* D10: the first and last words, so the boundaries can be checked on
+          the tablet before the file is downloaded, whichever way the range
+          was chosen. */}
+      <Boundaries first={picked[0]} last={picked[picked.length - 1]} />
 
       {sealed.bytes.length > LARGE_BUNDLE && (
         <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">

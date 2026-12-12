@@ -79,5 +79,14 @@ export interface ShareRecordRange {
         /** "s:a" of the first and last lemma. */
         from: string;
         to: string;
-      };
+      }
+    // A by-āyāt pick narrowed or widened by paragraph in the share sheet
+    // (docs/plans/share-updates.md, D10 "Narrowing", the owner's answer of
+    // 2026-12-12). Only the label of the unit it was carried from is kept:
+    // the paragraphs are the two block ids above, as for every kind, and the
+    // unit no longer describes them. Another variant inside the same optional
+    // field of `shareRecords` rows, so not a schema change (CLAUDE.md trap 6,
+    // last paragraph); a reader that does not know it sees a `by` it does not
+    // switch on, and Update reads only the two ids and the count.
+    | { kind: 'blocks'; fromLabel: string };
 }

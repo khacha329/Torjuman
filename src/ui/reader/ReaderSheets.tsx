@@ -71,6 +71,7 @@ export function ReaderSheets({
   showShare,
   shareButtonRef,
   bookId,
+  entities,
   tocNodes,
   activeTocNodeId,
   setShowShare,
@@ -118,6 +119,8 @@ export function ReaderSheets({
   showShare: boolean;
   shareButtonRef: RefObject<HTMLSpanElement | null>;
   bookId: string;
+  /** The book's entities as the reader loaded them, for Share's pick by āyāt. */
+  entities: Entity[];
   tocNodes: TocNode[];
   activeTocNodeId: string | null;
   setShowShare: Dispatch<SetStateAction<boolean>>;
@@ -306,9 +309,14 @@ export function ReaderSheets({
         <ShareChapter
           bookId={bookId}
           blocks={blocks}
+          // Loaded for the whole book at open, so Share reads no storage for
+          // its āyāt (docs/plans/share-updates.md, D10).
+          entities={entities}
           tocNodes={tocNodes}
           // The chapter on screen, which is what "share this chapter" means.
           tocNodeId={activeTocNodeId}
+          // …and the block on screen, which is where a pick by āyāt starts.
+          visibleOrder={visibleBlock?.order ?? null}
           anchor={shareButtonRef.current}
           onClose={() => setShowShare(false)}
         />

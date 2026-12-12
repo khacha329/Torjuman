@@ -38,6 +38,16 @@ import type { PageMeta } from '../platform/storage/StorageAdapter';
 // verse translation and tafsīr therefore work in a shared view at no cost in
 // bundle size, which is why they are absent from this type.
 // ---------------------------------------------------------------------------
+// A tafsir's chapter
+//
+// A tafsir is divided by the muṣḥaf, not by its own headings; Shamela's
+// contents for one often give a sūrah or a run of āyāt per node, or nothing
+// usable. The muṣḥaf's own reading divisions — the rubʿ and the ḥizb — are
+// what a study circle covers in a sitting or a week, so for a tafsir they are
+// the bāb: the unit of teaching, not of the work. A share by āyāt is capped at
+// one ḥizb (four rubʿ) for the reason above — it is the circle's portion,
+// never the volume.
+// ---------------------------------------------------------------------------
 // Updates
 //
 // An update replaces the file under the same id and key, so the link shows the

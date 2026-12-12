@@ -45,8 +45,28 @@ import {
   type IdentifiedBook,
 } from '../src/quran/ayahUnits';
 import { AYAH_COUNTS } from '../src/retrieval/quran';
-import { ayahRange, chapterRange } from '../src/share/buildBundle';
+import {
+  AYAH_SHARE_CAP_RUB,
+  ayahRange,
+  chapterRange,
+  PAST_THE_CAP,
+  rangeOfSpan,
+  rubCount,
+  withinCap,
+} from '../src/share/buildBundle';
 import type { Block, Entity, TocNode } from '../src/types';
+import {
+  genericRows,
+  HIZB_IN_RUN,
+  LONG_BLOCKS_BY_SURAH,
+  LONG_LEMMAS,
+  LONG_SURAH,
+  LONG_SURAHS,
+  longRows,
+  PAST_RUN,
+  RUN,
+  SHORT_SURAH,
+} from './ayahBooksFixture.mjs';
 import {
   BLOCKS_BY_SURAH,
   CROSS_REFERENCES,
@@ -508,6 +528,62 @@ check('no identity: a book with no references, or only one lemma, says why', [
 check('the reason is the plan\'s text', NO_AYAH_IDENTITY,
   'No verses with references were found in this book. Use chapters, or run Re-detect in Settings.');
 check('ayahRange: null for a book with no identity', ayahRange(bare, [], bookToc, 'surah', SHARED_SURAH, SHARED_SURAH), null);
+
+// ---- step 8: the cap and the second books (scripts/ayahBooksFixture.mjs) -------
+//
+// The cap is one ḥizb, four rubʿ, counted in the muṣḥaf (D4, the owner's
+// ruling of 2026-12-12; share/buildBundle.ts, withinCap). The share sheet
+// offers what these say, so they are checked here on the table, and on the
+// long book the sheet's lists are built from.
+check('the cap is four rubʿ, and its refusal is D4\'s', [AYAH_SHARE_CAP_RUB, PAST_THE_CAP],
+  [4, 'One link holds at most one ḥizb (four rubʿ). Publish the next part as a new link.']);
+check('the cap: four rubʿ yes, five no; one ḥizb yes, two no; a backwards run no', [
+  withinCap('rub', 1, 4), withinCap('rub', 1, 5), withinCap('rub', 237, 240), withinCap('rub', 238, 240),
+  withinCap('hizb', 60, 60), withinCap('hizb', 59, 60), withinCap('rub', 5, 4),
+], [true, false, true, true, true, false, false]);
+check('rubCount: a rubʿ, a ḥizb, al-Fātiḥa, al-Baqarah, al-Aḥzāb, al-Sajda, the last sūrahs', [
+  rubCount('rub', 7, 7), rubCount('hizb', 2, 2), rubCount('surah', 1, 1), rubCount('surah', 2, 2),
+  rubCount('surah', LONG_SURAH, LONG_SURAH), rubCount('surah', SHORT_SURAH, SHORT_SURAH), rubCount('surah', 103, 114),
+], [1, 4, 1, 20, 5, 2, 1]);
+check('whole sūrahs within the cap: al-Sajda alone and the main book\'s sūrahs yes, al-Aḥzāb and al-Baqarah no', [
+  withinCap('surah', SHORT_SURAH, SHORT_SURAH), withinCap('surah', SHORT_SURAH, LONG_SURAH),
+  withinCap('surah', LONG_SURAH, LONG_SURAH), withinCap('surah', 2, 2), withinCap('surah', 93, 105),
+], [true, false, false, false, true]);
+
+const long = longRows();
+const longBlocks = long.blocks as unknown as Block[];
+const longToc = long.tocNodes as unknown as TocNode[];
+check("the long book's sūrahs have the muṣḥaf's āyah counts",
+  LONG_SURAHS.map((surah) => [surah.number, surah.ayat]),
+  LONG_SURAHS.map((surah) => [surah.number, counts[surah.number - 1]]));
+const longIdentity = identifyAyat(longBlocks, [], longToc);
+check('the long book is identified, one lemma per āyah', longIdentity.identified && longIdentity.lemmas.length,
+  LONG_SURAHS.reduce((sum, surah) => sum + surah.ayat, 0));
+const longBook = longIdentity as IdentifiedBook;
+const longOf = (n: number) => LONG_BLOCKS_BY_SURAH.get(n) ?? [];
+check('the long book covers both sūrahs; the sheet offers al-Sajda alone (al-Aḥzāb is past the cap)', [
+  coveredUnits(longBook, 'surah').map((span) => span.first),
+  coveredUnits(longBook, 'surah').filter((span) => withinCap('surah', span.first, span.first)).map((span) => span.first),
+], [[SHORT_SURAH, LONG_SURAH], [SHORT_SURAH]]);
+const run = unitSpan(longBook, 'rub', RUN.first, RUN.last);
+const lemmaAfterRun = LONG_LEMMAS.get(ayahKey(unitBounds('rub', RUN.last + 1)[0])) ?? 'none';
+check(`rubʿ ${RUN.first}–${RUN.last}, across ḥizb ${HIZB_IN_RUN}'s start: within the cap, from al-Aḥzāb's heading to the paragraph before rubʿ ${RUN.last + 1}'s first lemma`, [
+  withinCap('rub', RUN.first, RUN.last), unitOf('hizb', unitBounds('rub', RUN.first)[0]) !== unitOf('hizb', unitBounds('rub', RUN.last)[0]),
+  run?.firstBlockId, run?.lastBlockId,
+], [true, true, longOf(LONG_SURAH)[0], longOf(LONG_SURAH)[longOf(LONG_SURAH).indexOf(lemmaAfterRun) - 1]]);
+check(`rubʿ ${PAST_RUN.first}–${PAST_RUN.last} is past the cap`, withinCap('rub', PAST_RUN.first, PAST_RUN.last), false);
+check(`ḥizb ${HIZB_IN_RUN}: offered, reaching al-Aḥzāb's end`, [
+  coveredUnits(longBook, 'hizb').some((span) => span.first === HIZB_IN_RUN),
+  unitSpan(longBook, 'hizb', HIZB_IN_RUN, HIZB_IN_RUN)?.reaches,
+  unitSpan(longBook, 'hizb', HIZB_IN_RUN, HIZB_IN_RUN)?.lastBlockId,
+], [true, `${LONG_SURAH}:73`, longOf(LONG_SURAH).at(-1)]);
+check('rangeOfSpan is ayahRange on an identity built once', run && rangeOfSpan(longBook, run).blocks.map((block) => block.id),
+  ayahRange(longBlocks, [], longToc, 'rub', RUN.first, RUN.last)?.blocks.map((block) => block.id));
+
+const generic = genericRows();
+const genericIdentity = identifyAyat(generic.blocks as unknown as Block[], [], generic.tocNodes as unknown as TocNode[]);
+check('the generic book has no āyāt to go by, and says why',
+  genericIdentity.identified ? 'identified' : genericIdentity.reason, NO_AYAH_IDENTITY);
 
 console.log(
   `\n${failures === 0 ? 'PASS' : 'FAIL'} — core: ${checks - failures}/${checks} checks passed, ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
