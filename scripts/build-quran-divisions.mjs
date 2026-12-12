@@ -30,8 +30,8 @@
 // `rub_el_hizb_number` (an actual response was read for this, not guessed:
 // GET /api/v4/verses/by_chapter/{chapter} returns id, verse_key, hizb_number,
 // rub_el_hizb_number, juz_number among its default fields). One request per
-// sūrah, 114 in all, following `pagination.next_page` should the API ever
-// page a long sūrah, with a pause between them. Each rubʿ's first āyah is the
+// sūrah and page, following `pagination.next_page` should the API page a long
+// sūrah (the count is printed, not assumed), with a pause between them. Each rubʿ's first āyah is the
 // first verse carrying its number, and the 240 must agree entry for entry
 // with Tanzil's, or this prints every difference and fails. quran.com is
 // fetched at build time only; nothing of it is shipped.
@@ -70,8 +70,10 @@ const PAUSE_MS = 250;
 
 /**
  * The header of quran-data.js as the owner read and accepted it on
- * 2026-12-12, line for line after trimming. A change here is a change of
- * terms, and needs the owner, not an edit to this list.
+ * 2026-12-12: its first three non-empty lines, trimmed, which carry the
+ * title, the copyright and the licence. Only these are compared; a line added
+ * below them would not be caught. A change here is a change of terms, and
+ * needs the owner, not an edit to this list.
  */
 const ACCEPTED_HEADER = [
   '// Quran Metadata (ver 1.0)',
@@ -103,6 +105,8 @@ const RULINGS = new Map([
     {
       tanzil: '15:50',
       quranCom: '15:49',
+      // `chosen` need not be either source's value; whatever it is, the
+      // invariants run again on the table after rulings, before it is written.
       chosen: [15, 49],
       decided: '2026-12-12',
       reason:
@@ -258,6 +262,7 @@ console.log(`Tanzil: 240 rubʿ starts, increasing, every one an āyah; 30 juzʾ,
 // ---- the cross-check: quran.com -------------------------------------------------
 
 const crossStarts = [];
+let requests = 0;
 let previousRub = 0;
 let verses = 0;
 for (let surah = 1; surah <= 114; surah++) {
@@ -266,6 +271,7 @@ for (let surah = 1; surah <= 114; surah++) {
     if (surah > 1 || page > 1) await sleep(PAUSE_MS);
     const url = `${QURAN_COM}/${surah}?per_page=300&page=${page}`;
     const payload = await (await get(url)).json();
+    requests++;
     if (!Array.isArray(payload.verses)) fail(`${url}: no "verses" array`);
     for (const verse of payload.verses) {
       ayah++;
@@ -321,7 +327,7 @@ if (differences.length > 0) {
 }
 checkTable(finalStarts, 'the table after rulings');
 const agreeing = 240 - applied.length;
-console.log(`quran.com API v4: ${verses} āyāt in 114 requests; ${agreeing} of 240 rubʿ starts agree with Tanzil`);
+console.log(`quran.com API v4: ${verses} āyāt in ${requests} requests; ${agreeing} of 240 rubʿ starts agree with Tanzil`);
 for (const line of applied) console.log(`  ${line}`);
 
 // ---- the generated file ---------------------------------------------------------

@@ -746,7 +746,12 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   chapter other than the one sealed (found in step 2's review; fixed in
   step 4, on the owner's word of 2026-12-12); the stale "banner" comments at
   `bundle.ts:88` and `:207` and `ShareScreen.tsx:20-21` (the banner was
-  removed). The two KV figures that disagreed are not listed: the owner's
+  removed); the app gives Tanzil no in-app credit, for
+  `public/quran/uthmani.json` or, from step 7, the rubʿ table, since
+  minification drops the attribution comment from the shipped JS, so the
+  credit lives only in the repository (found in step 6's review; an owner
+  decision whether CC BY 3.0 wants one in the app). The two KV figures that
+  disagreed are not listed: the owner's
   approval commit corrected proxy/README.md, and `worker.js:306` was right.
 - DECISIONS: the owner's answers to Q2, Q5, Q7, Q9 and Part 3's Q17, Q21,
   Q23 and Q31.
