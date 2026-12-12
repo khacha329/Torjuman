@@ -733,7 +733,7 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   recorded); `rangeLabel` is read at Download from the live start and
   end, so a scroll between Preview and Download records the label of a
   chapter other than the one sealed (found in step 2's review; fixed in
-  step 4 only on the owner's word); the stale "banner" comments at
+  step 4, on the owner's word of 2026-12-12); the stale "banner" comments at
   `bundle.ts:88` and `:207` and `ShareScreen.tsx:20-21` (the banner was
   removed). The two KV figures that disagreed are not listed: the owner's
   approval commit corrected proxy/README.md, and `worker.js:306` was right.
@@ -1712,6 +1712,11 @@ written under the question above, unchanged.
 
   P3-D5 carries them. Only `timingSafeEqual` is still to check, and nothing
   depends on it.
+- **The `rangeLabel` fix** (2026-12-12, the owner's word: "i agree"). A new
+  publish used to read its label from the live start and end at Download,
+  so a scroll between Preview and Download recorded another chapter's name.
+  The fix, built in step 4 (`316f8b3`), captures the label with the pick at
+  Preview, and is kept. Step 10's FOUND_ISSUES entry records it as fixed.
 - **KV namespaces** (2026-12-12): created by the owner. The ids are under
   step 11.
 - **Order:** steps 1–5 now. Before step 11, the owner gets the exact
