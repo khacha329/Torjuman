@@ -2,8 +2,8 @@
 Status: parts 1–3 approved by the owner, 2026-12-11 (answers at the end);
 steps 1–6 built. Before step 11, the owner gets the exact commands for the KV
 namespaces and the token. Part 4 (readers translating with the owner's Gemini
-key) is drafted, 2026-12-12, and awaits the owner's approval: none of its
-steps starts before the owner's answers to Q32–Q45 are recorded below.
+key) is approved, 2026-12-12 (answers at the end), and is built after step
+10 and before part 3 (Q44).
 Base commit: e40db45   Branch: claude/share-updates
 
 The owner's request of 2026-12-11. Line numbers are at e40db45. The storage
@@ -2628,5 +2628,18 @@ written under the question above, unchanged.
 - **Order:** steps 1–5 now. Before step 11, the owner gets the exact
   commands for this repository: creating the `SHARES` and `SHARES_STAGING`
   namespaces, and setting the token on staging and on production.
-- **Part 4 (Q32–Q45):** not answered yet. The owner's decision of
-  2026-12-12 to skip the Worker is recorded in P4-D1.
+- **Part 4 (Q32–Q45):** all as recommended (2026-12-12, the owner's word:
+  "Yes, as recommended"), on top of the owner's decision in P4-D1 to skip
+  the Worker. In particular:
+  - Q32: a dedicated "Gemini key for shared chapters", in
+    `API_KEY_STORAGE_KEYS`, not the owner's own Gemini key;
+  - Q34: the owner's profile and glossary are frozen into the bundle. The
+    glossary may go to the students: it is sealed with the chapter, as the
+    book text is, and every student can read it;
+  - Q35: the fixed quick and vowelling models in `models.ts`, Gemini's own
+    fallback chain, never Claude;
+  - Q41: accepted, and said in the Never text;
+  - Q42: the owner sets Google's limits from Google's docs and reports them;
+  - Q44: part 4 is built after step 10 and before part 3;
+  - Q45: the Never text in P4-D1, with the bracketed sentence (Q32 chose
+    the dedicated key), added to CLAUDE.md with this approval.

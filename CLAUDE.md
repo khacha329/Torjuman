@@ -59,7 +59,20 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
   share publishing token is an API key under this rule: its storage key
   belongs in `API_KEY_STORAGE_KEYS`, or the transfer carries it every time.
   A shared chapter's decryption key is not; it is content, in the link
-  (`types/share.ts`).
+  (`types/share.ts`). The second exception is the owner's decision of
+  2026-12-12 (`docs/plans/share-updates.md`, Part 4): a shared chapter
+  sealed with "Let readers translate with my Gemini key" ticked carries
+  that Gemini key inside its encrypted bundle, and nowhere else. The key is
+  the one saved as "Gemini key for shared chapters", which is in
+  `API_KEY_STORAGE_KEYS`, not the owner's own Gemini key. Never in clear:
+  not in the repository, the link or any URL, `shareRecords` (which holds
+  only `readerKey: true`), a log, an error message or `share:add`'s output.
+  The visitor's app keeps it in memory for the share view only and never
+  writes it to their `secrets.ts`, localStorage or IndexedDB. Anyone with
+  the link can read it, and git history keeps every sealed copy, so
+  withdrawing a share does not take it back: only rotating the key at
+  Google does. A share record and its published file together open the
+  key, so the work backup and the whole-tablet transfer reach it too.
 - **Add a dependency** without the owner's OK. Name it, its size, and why the
   platform cannot do it.
 - **Force-push, rebase a pushed branch, amend a pushed commit, or move a tag.**
