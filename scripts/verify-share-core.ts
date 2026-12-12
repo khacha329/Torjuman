@@ -430,6 +430,39 @@ check('the first unit opens at the sūrah\'s heading, past its titled entries; t
     { ...bookToc[0], id: root, parentId: null, title: 'الكتاب' },
   ]),
 ], [firstHeading, firstHeading, firstHeading]);
+// A title page before the first contents entry is on no node, or on one the
+// contents do not list (TocIndex.resolve gives null there). The owning node is
+// tested against the first listed block, so with one root the preface still
+// stays out; with the usual top-level entries nothing changes; and with no
+// listed block before the lemma at all, the unit starts at the lemma.
+const oneRoot = [
+  ...bookToc.map((node) => (node.parentId === null ? { ...node, parentId: root } : node)),
+  { ...bookToc[0], id: root, parentId: null, title: 'الكتاب' },
+];
+const prefaceIds = blocksOf(0);
+const prefaceOnNoNode = (block: Block): Block => (block.id === prefaceIds[0] ? { ...block, tocNodeId: null } : block);
+const titlePage: Block = {
+  ...bookBlocks.find((block) => block.id === prefaceIds[0])!,
+  id: `${BOOK}:title-page`, order: -1, type: 'chapter_title', text: 'صفحة العنوان', spans: [],
+  tocNodeId: `${BOOK}:toc:not-listed`,
+};
+const openingIn = (blocks: Block[], nodes: TocNode[]) =>
+  unitSpan(identifyAyat(blocks, bookEntities, nodes) as IdentifiedBook, 'surah', first, first)?.firstBlockId;
+const beforeFirstLemma = new Set(bookBlocks.filter((block) => block.order < (bookBlocks.find((b) => b.id === lemmaBlock(`${first}:1`))?.order ?? 0)).map((block) => block.id));
+check('one root, the book opening on no node or an unlisted one: the sūrah\'s heading, the preface out', [
+  openingIn(bookBlocks.map(prefaceOnNoNode), oneRoot),
+  openingIn([titlePage, ...bookBlocks], oneRoot),
+  openingIn([{ ...titlePage, tocNodeId: null }, ...bookBlocks.map(prefaceOnNoNode)], oneRoot),
+], [firstHeading, firstHeading, firstHeading]);
+check('top-level entries, the book opening on no node or an unlisted one: unchanged', [
+  openingIn(bookBlocks.map(prefaceOnNoNode), bookToc),
+  openingIn([titlePage, ...bookBlocks], bookToc),
+  openingIn([{ ...titlePage, tocNodeId: null }, ...bookBlocks.map(prefaceOnNoNode)], bookToc),
+], [firstHeading, firstHeading, firstHeading]);
+check('no listed block before the first lemma: the unit starts at the lemma', [
+  openingIn(bookBlocks.map((block) => (beforeFirstLemma.has(block.id) ? { ...block, tocNodeId: null } : block)), oneRoot),
+  openingIn([titlePage, ...bookBlocks.map((block) => (beforeFirstLemma.has(block.id) ? { ...block, tocNodeId: `${BOOK}:toc:not-listed` } : block))], bookToc),
+], [lemmaBlock(`${first}:1`), lemmaBlock(`${first}:1`)]);
 check('with no contents to go on, the nearest chapter_title, else the lemma', [
   openingWith([]),
   openingWith(bookToc, nullNodes),

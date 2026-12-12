@@ -539,17 +539,31 @@ entities and the book's contents nodes in, orders out):
    The session's reading (2026-12-12), not the owner's words: the first
    unit starts at the first block of the run, back from the first lemma,
    under its *owning node*: the highest ancestor of the lemma's node that
-   does not contain the book's first block (or the lemma's node itself, if
-   even it does). `chapter_title`s inside that node do not stop the walk, so
-   a sūrah's heading and introduction open the first unit even when its
+   does not contain the book's *opening*, the first block before the lemma
+   whose node the contents list (or the lemma's node itself, if even it
+   does). The opening is not simply the book's first block: a title page
+   before the first contents entry is on no node, or on one the contents do
+   not list (`TocIndex.resolve` in `ingest/importer.ts` gives null there),
+   and with that block as the test the climb reached the root, so a book
+   whose contents have one root, or a volume entry holding the preface and
+   the sūrahs, had its preface in the first unit (`67e00c9`). No block
+   before the opening is inside a listed node, so the walk never reaches
+   it. `chapter_title`s inside the owning node do not stop the walk, so a
+   sūrah's heading and introduction open the first unit even when its
    lemmas sit under a titled sub-entry beside a titled «فضل السورة»; no
-   block outside it is taken. With no contents to go on (the lemma on no
-   node, or no contents nodes passed), the walk stops at the nearest
+   block outside it is taken. With no listed block before the first lemma,
+   the owning node is the lemma's own and the unit starts at the lemma (the
+   no-contents walk below would take in a title page's title, and a
+   preface with no title of its own). With no contents to go on (the lemma
+   on no node, or no contents nodes passed), the walk stops at the nearest
    `chapter_title`, or after the nearest block under a node not inside the
-   lemma's, else the unit starts at the first lemma. One case is still
-   short: a book with no preface that opens with the sūrah's own heading,
+   lemma's, else the unit starts at the first lemma. Two cases are still
+   short. A book with no preface that opens with the sūrah's own heading,
    whose first lemma is under a sub-entry of that sūrah, gets only the
-   sub-entry.
+   sub-entry. And the preface is known only as the entry holding the
+   opening: a book whose first listed entry is a title page at the top
+   level, with its preface inside a volume entry beside the sūrahs, gets
+   the volume as the owning node and the preface in its first unit.
 5. **No identity:** with fewer than two lemmas, "By āyāt" is disabled and
    says why: "No verses with references were found in this book. Use
    chapters, or run Re-detect in Settings."
@@ -776,14 +790,20 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   - Rule 4, as built (the session's reading; D9 rule 4): the first unit
     starts at the first block of the run under the first lemma's owning
     node, the highest ancestor of its node that does not contain the
-    book's first block. `chapter_title`s inside it do not stop the walk.
+    book's opening, the first block before the lemma on a listed node.
+    `chapter_title`s inside it do not stop the walk.
     That fixes two cases `a391bde` got wrong: a titled sub-entry above the
     first lemma (the unit opened there, leaving the sūrah's heading out),
     and the first lemma under a child of the sūrah's node beside «فضل
     السورة» (the walk stopped at the sibling). The plain top-level ancestor
     was not taken, since with one root it would take the preface in.
-    Without contents, the walk is `a391bde`'s, unchanged. Its one short
-    case is in D9 rule 4.
+    `67e00c9` tested the book's first block instead of the opening, and a
+    title page on no node or an unlisted one (the usual import) made the
+    climb reach the root: with one root, or a volume entry holding the
+    preface and the sūrahs, the preface was in the first unit. With no
+    listed block before the first lemma, the unit starts at the lemma.
+    Without contents, the walk is `a391bde`'s, unchanged. Its two short
+    cases are in D9 rule 4.
   - After the book's last lemma there is no next lemma for rule 3. A heading
     there still goes forward, into no unit, so a closing chapter or an index
     is not carried with the last āyāt.
@@ -818,10 +838,14 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     (which holds its lemmas), and in sūrah 99 a «مسألة» closing its last
     lemma's commentary. The shared sūrah's rows are unchanged;
     verify-share's seeded-entity assertion now compares every seeded row.
-    verify-share-core has 56 checks, some on variants of the rows (a title
-    retyped, a node moved or emptied, contents with one root, none at all);
-    33 mutations of `ayahUnits.ts` and one of `ayahRange` each fail at
-    least one.
+    verify-share-core has 59 checks, some on variants of the rows (a title
+    retyped, a node moved or emptied, contents with one root, a title page
+    on no node or an unlisted one, none at all); 38 mutations of
+    `ayahUnits.ts` and one of `ayahRange` each fail at least one, and two
+    more survive as equivalent: with no listed block before the first
+    lemma, no block before it is inside any listed node, so the owning node
+    chosen there, and how far the search for the opening runs, change
+    nothing.
   - No long sūrah (one past the four-rubʿ cap) is added: the shortest is
     al-Aḥzāb (73 āyāt, five rubʿ), and placing it in this book would make
     it begin at 33:1 with a gap to 93, moving most of the checks above and
@@ -2839,13 +2863,20 @@ written under the question above, unchanged.
 
     The session's reading (2026-12-12), not the owner's words: the walk
     goes back through every block under the first lemma's owning node (the
-    highest ancestor of its node that does not contain the book's first
-    block), `chapter_title`s inside it included, and stops at its first
-    block, so that the first sūrah keeps its heading and introduction as a
-    later sūrah does. No block outside that node, the preface's, is taken.
-    With no contents to go on (no node, or no contents nodes passed): the
-    nearest `chapter_title`, or the block after the nearest block under a
-    node not inside the lemma's, else the first lemma. D9 rule 4 says so.
+    highest ancestor of its node that does not contain the book's opening,
+    the first block before the lemma whose node the contents list),
+    `chapter_title`s inside it included, and stops at its first block, so
+    that the first sūrah keeps its heading and introduction as a later
+    sūrah does. No block outside that node is taken, and none at or before
+    the opening, so a title page on no node or an unlisted one does not
+    let the walk reach the preface (`67e00c9` tested the book's first block
+    and did, with one root). The preface is known only as the entry holding
+    the opening, so a preface inside a volume entry, after a title page
+    listed at the top level, is still taken: D9 rule 4. With no listed
+    block before the first lemma: the lemma. With no contents to go on (no
+    node, or no contents nodes passed): the nearest `chapter_title`, or the
+    block after the nearest block under a node not inside the lemma's, else
+    the first lemma. D9 rule 4 says so.
   - *Sub-headings inside a lemma's commentary.* Asked: "A sub-heading inside
     a verse's commentary (e.g. «فصل», «مسألة» as its own contents entry)
     moves the unit boundary, so the rest of that commentary goes to the next

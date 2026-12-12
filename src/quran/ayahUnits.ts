@@ -429,26 +429,52 @@ function boundaryAfter(book: IdentifiedBook, lemma: Lemma, end: number): number 
 
 /**
  * The contents node the book's first unit opens with: the highest ancestor of
- * the first lemma's node that does not contain the book's first block (or
- * the lemma's node itself, if even it contains it).
+ * the first lemma's node that does not contain the book's opening, the first
+ * block before the lemma whose node the contents list (or the lemma's node
+ * itself, if even it contains that block).
  *
  * That is the entry the first lemma belongs to below the level the book's
- * opening (its preface, its title) sits at. In the usual contents, the
- * preface is a top-level entry beside the sūrahs, and this is the sūrah's
- * entry, however deep under it the lemma is filed (under «تفسير الآيات»
- * beside «فضل السورة», say). In a book whose contents have one root, the
- * preface beside the sūrahs under it, it is still the sūrah's entry, where
- * the plain top-level ancestor would be the root and take the preface in.
- * Its limit: a book with no preface, opening with the sūrah's own heading,
+ * opening (its preface) sits at. In the usual contents, the preface is a
+ * top-level entry beside the sūrahs, and this is the sūrah's entry, however
+ * deep under it the lemma is filed (under «تفسير الآيات» beside «فضل السورة»,
+ * say). In a book whose contents have one root, or a volume entry holding the
+ * preface and the sūrahs, it is still the sūrah's entry, where the plain
+ * top-level ancestor would be the root and take the preface in.
+ *
+ * The opening is the first listed block, not simply the book's first block:
+ * a title page before the first contents entry is on no node, or on one the
+ * contents do not list (TocIndex.resolve in ingest/importer.ts gives null
+ * there), and such a block is inside no node, so testing it stopped nothing,
+ * the climb went to the root, and with one root the walk took the preface in.
+ * No block before the opening is on a listed node, so none is inside the
+ * owning node either, and the walk in `headingBefore` stops before it.
+ *
+ * With no listed block before the lemma, the owning node is the lemma's own:
+ * then nothing before the lemma is inside any node, the walk takes none of it
+ * and the unit starts at the lemma. That is the safer of the two readings the
+ * review offered; the other, the walk with no contents (back to the nearest
+ * `chapter_title`), would take in a title page's title and all of a preface
+ * that has no title of its own.
+ *
+ * Its limits. A book with no preface, opening with the sūrah's own heading,
  * whose first lemma is under a sub-entry of that sūrah, gets the sub-entry,
- * and the sūrah's heading stays out, as before the ruling.
+ * and the sūrah's heading stays out, as before the ruling. And the preface is
+ * known only as the entry holding the opening: a book whose first listed
+ * entry is a title page at the top level, with the preface inside a volume
+ * entry beside the sūrahs, has the volume as the owning node and the preface
+ * in its first unit.
  */
-function owningNode(book: IdentifiedBook, lemmaNode: string): string {
-  const firstNode = book.blocks[0].tocNodeId;
+function owningNode(book: IdentifiedBook, lemmaNode: string, lemmaIndex: number): string {
+  let opening: string | null = null;
+  for (let i = 0; i < lemmaIndex && opening === null; i++) {
+    const node = book.blocks[i].tocNodeId;
+    if (node !== null && book.parentOf.has(node)) opening = node;
+  }
+  if (opening === null) return lemmaNode;
   let owner = lemmaNode;
   for (let steps = 0; steps <= book.parentOf.size; steps++) {
     const parent = book.parentOf.get(owner) ?? null;
-    if (parent === null || isWithin(book.parentOf, firstNode, parent)) break;
+    if (parent === null || isWithin(book.parentOf, opening, parent)) break;
     owner = parent;
   }
   return owner;
@@ -466,7 +492,10 @@ function owningNode(book: IdentifiedBook, lemmaNode: string): string {
  * included. A sūrah whose entry holds its heading, its introduction and its
  * lemmas then keeps all of them in the first unit, as a later sūrah does
  * when its heading is the first block of the gap that `opensNext`; and no
- * block outside that entry, the preface's or the book's title, is taken.
+ * block outside that entry, the preface's or the book's title, is taken. The
+ * owning node never holds the book's opening, so the walk stops after it and
+ * after a title page before it on no node or an unlisted one (`owningNode`
+ * says where the preface can still come in).
  *
  * With no contents to go on (the lemma on no node, or a node the contents
  * list does not have, as when none were passed), the walk is the one this
@@ -483,7 +512,7 @@ function headingBefore(book: IdentifiedBook, lemma: Lemma): number {
     }
     return lemma.blockIndex;
   }
-  const owner = owningNode(book, node);
+  const owner = owningNode(book, node, lemma.blockIndex);
   let start = lemma.blockIndex;
   while (start > 0 && isWithin(book.parentOf, book.blocks[start - 1].tocNodeId, owner)) start--;
   return start;
