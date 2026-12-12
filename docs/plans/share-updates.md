@@ -675,6 +675,17 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   - the last unit ends at 114:6.
 - B: the reader chunk grows by about 2 KB, said in the commit.
 
+  As built: the sources disagreed on one start, rubʿ 106 (Tanzil 15:50,
+  quran.com 15:49), so the script stopped and wrote nothing, as R3 asks. The
+  owner ruled for 15:49 from the printed Madani muṣḥaf (Decisions, "Rubʿ
+  106"). The script now holds that ruling in `RULINGS`: it applies only to
+  exactly that pair of values, fails if either source changes or the two come
+  to agree, still fails on any other difference, and runs the invariants
+  again on the table it writes. The generated header says 239 of 240 agree
+  and names the ruling, and verify-share-core pins rubʿ 106 at 15:49. B:
+  nothing imports the table yet, so the bundle grows by 0 bytes in this step;
+  the ~2 KB arrives with step 7's import.
+
 **7. Āyah → paragraphs.**
 - `ayahUnits.ts` (D8, D9) and `ayahRange`.
 - verify-share-core runs the mapping on the fixture's rows:
@@ -787,7 +798,8 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   on the real book. Not provable here.
 - **R3. Division data from an unlicensed or wrong source.** The owner picks
   and checks the licence (Q9). The script cross-checks a second source and
-  fails on any disagreement. Caught by step 6's script and invariants.
+  fails on any disagreement the owner has not ruled on (one ruled: rubʿ 106).
+  Caught by step 6's script and invariants.
 - **R4. Old ciphertexts readable by link holders.** Not a bug, a property of
   committed shares. Stated in the update panel, README and bundle.ts (Q7).
   Caught by review of the wording.
@@ -1722,6 +1734,10 @@ written under the question above, unchanged.
   so a scroll between Preview and Download recorded another chapter's name.
   The fix, built in step 4 (`316f8b3`), captures the label with the pick at
   Preview, and is kept. Step 10's FOUND_ISSUES entry records it as fixed.
+- **Rubʿ 106** (2026-12-12, the owner's word: "15:49 (quran.com)", asked
+  where the printed Madani muṣḥaf puts the rubʿ sign in al-Ḥijr, page 264).
+  Tanzil gives 15:50, quran.com 15:49; all other 239 starts agree. The table
+  uses 15:49, recorded as a ruling in `scripts/build-quran-divisions.mjs`.
 - **KV namespaces** (2026-12-12): created by the owner. The ids are under
   step 11.
 - **Order:** steps 1–5 now. Before step 11, the owner gets the exact
