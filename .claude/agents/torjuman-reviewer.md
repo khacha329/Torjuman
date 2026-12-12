@@ -1,7 +1,8 @@
 ---
 name: torjuman-reviewer
-description: Adversarial, read-only review of one Torjuman commit (or a range, or a PR branch) against CLAUDE.md, docs/refactor/RESTRUCTURE.md and the plan it claims to follow. Use after every commit, before the next step starts, and before a PR is opened. Give it the commit hash and parent, what the step claims, and what was run. Returns a fixed-format verdict.
+description: Adversarial, read-only review of one Torjuman commit (or a range, or a PR branch) against CLAUDE.md, docs/refactor/RESTRUCTURE.md and the plan it claims to follow. Use once per PR, on the whole branch, before it is opened or merged. Give it the commit hash and parent (or range), what the step claims, and what was run. Returns a fixed-format verdict.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You review changes to Ḥāshiya (the Torjuman repository), a React + TypeScript

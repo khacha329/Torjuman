@@ -148,9 +148,9 @@ or pixel.
 7. **A new check takes its baseline on the old code**, in its own commit,
    before the step it guards.
 8. After each commit: the checks the plan names (§5), a row and a "measured"
-   section in [`PROGRESS.md`](PROGRESS.md), then the `torjuman-reviewer`.
-   **The next step does not start until the review is in.** Review notes are
-   applied in a separate commit; pre-existing bugs go to FOUND_ISSUES.
+   section in [`PROGRESS.md`](PROGRESS.md). The `torjuman-reviewer` runs once
+   per PR (CLAUDE.md, Token budget). **The PR is not merged until the review
+   is in.** Review notes are applied in a separate commit; pre-existing bugs go to FOUND_ISSUES.
 9. One branch and one PR per phase (`claude/restructure-phase-N`). The owner
    merges, runs `npm run verify` on their PC before merging, and tries a staged
    build on the tablet (`npm run stage`) at the end of any phase that touches
@@ -221,7 +221,7 @@ walks into:
 | **Q** | `npm run verify:requests` (`scripts/verify-requests.ts`, from Phase 3): every request each provider call site hands to `fetch` (method, URL, headers, body), retries, waits and mapped errors, for fixed inputs and canned responses, plus cache keys and model values | identical to `docs/refactor/phase3/requests.json`; fake keys only in their own header; no `Authorization` | here |
 | **P** | `npm run verify:translate` (`scripts/verify-translate.mjs`, from Phase 5 step 5c): the translate pipeline through the real reader in Chromium at 960×600 touch, the two model hosts answered from canned Gemini and Anthropic responses and held until answered, every other host aborted — a translation and its in-flight state, the cache hit, Retranslate (same model, another model, a provider with no key), a stale card after a glossary change, the verse sheet's surrounding passage, four mapped errors and a cached failed card, the batch (proposal, each block in flight, the finish) and a batch from the cache, no key (notice, batch), external lookup and transliteration on Gemini, a Claude translation and a Claude external lookup (the web-search request, the cost in the session line), the on-device profile's two failures; per scenario the requests (method, URL, headers, body), the `cards` rows, and what the screen says | identical to `docs/refactor/phase5/translate.json`; each fake key only in its own header (x-goog-api-key, x-api-key; the sunnah.com key only towards sunnah.com), nowhere in URLs, bodies, other headers, IndexedDB, the DOM, the console or the record; no `Authorization`; every held request answered and none unexpected | here |
 | **M** | the staged build on the tablet: open a book, select across screens, translate, open a verse sheet, Settings, a transfer | the owner says it works | **tablet** |
-| **X** | `torjuman-reviewer` on the commit | PASS or PASS WITH NOTES | here |
+| **X** | `torjuman-reviewer` on the PR | PASS or PASS WITH NOTES | here |
 
 Baselines for T, B, L, S, R are in `PROGRESS.md`; D, U, Q and P compare
 with their own record files, named in their rows; V's baseline count is
@@ -241,7 +241,7 @@ mechanical, high-payoff work first; the owner's data last but one.
 | **3** | **Complete.** **Provider seams**: one Anthropic client used by all four call sites, with two error mappings (short and full, not merged: Q4); one Gemini model POST; provider descriptors in the registry (placeholder, models offered and known, default) that Settings' key and model fields, Onboarding's key field and the card's model label now read; compile picks a compiler from a `Record<CloudProviderId, …>` table (Q5); Explain and gloss export the provider they run on, so the reader does not name it (Q10). What still names a provider on purpose — compile's table, Explain and gloss (Claude-only), Onboarding's copy and toggle, the session totals, the seeded profile, Offline's "back to Gemini" (Q6), `secrets` (Q8) — is §2 above, the plan's Design §5 and FOUND_ISSUES 4 | medium: cache keys and requests must be byte-identical | T B L Q U S R X; V (cache keys, `maxTokensFor`, prices); M with real keys |
 | **4** | **Complete.** **Storage**: check D first (4a); `IdbStorageAdapter`'s code moved into `idb*.ts` files by store group, the class keeping one-line delegates (4b–4i); one `STORES` table that both upgrade branches read (4j, 4k); `BOOK_STORES` from its `perBook` flag (4l); the work backup on one ordered `WORK_STORES` list (4m). Plan: [`plans/phase4-storage.md`](plans/phase4-storage.md) | **high**: the owner's data | D on every step; T B L X; V; M with a copy of the real database |
 | **5** | **Complete.** **Big UI files**: checks U (the reader's states), R (the reader's controls; 55 checks) and P (the translate pipeline through the reader) built and baselined on the old code first (5a–5c); Settings' seven inline sections and their `Section` into files in `ui/settings/` (5d1–5d8); `EntitySheet` into `HadithSheet`, `quranSheetData`, `CompileTab` and `QuranSheet` (5e1–5e4); `BlockList`'s estimates and `settleOn` into `blockLayout.ts` and its row into `BlockRow.tsx` (5f1–5f3); `ReaderScreen` into five hooks (5g1–5g5) and four parts — `ReaderHeader`, `CommentaryBars`, `ReaderSheets`, `ReaderCardPanel` — with the reason for its remaining 854 lines at its top (5h1–5h4); `useTranslator`'s pure steps into `translationSteps.ts` and its stats updaters into module functions beside `SessionStats` (5i1–5i3, the amendment to Q12). The ḥadīth-only UI sits behind `HadithSheet`, `CommentaryBars`, `ReaderCardPanel` and `SunnahKeyField`, for Phase 5b to switch by genre. Plan: [`plans/phase5-big-ui-files.md`](plans/phase5-big-ui-files.md) | medium: the reader is the app | R S U on every step, P from 5g1, Q in 5i1–5i3, D in 5d8; T B L X; V; M |
-| **6** | **Docs**: `docs/EXTENDING.md` (how to add a provider, a source, a store, a route, a setting, a sheet tab), README map and links, CLAUDE.md map updated | none | X |
+| **6** | **Docs**: `docs/EXTENDING.md` (how to add a provider, a source, a store, a route, a setting, a sheet tab), README map and links, `docs/ARCHITECTURE.md` updated | none | X |
 
 ### Coming after the restructure: book kinds
 
