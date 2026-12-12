@@ -2818,14 +2818,15 @@ written under the question above, unchanged.
   - Q44: part 4 is built after step 10 and before part 3;
   - Q45: the Never text in P4-D1, with the bracketed sentence (Q32 chose
     the dedicated key), added to CLAUDE.md with this approval.
-- **Step 7's review questions** (2026-12-12, relayed to this session by
-  the coordinating session). Rulings 2 and 3 quote the question and the
-  option the owner chose word for word; for rulings 1 and 4 the exact texts
-  were not relayed, so they stand as the coordinating session gave them.
-  - *The size cap* (as relayed). Q2's answer said one ḥizb at most but
-    wrote it as two consecutive rubʿ. Answer: one ḥizb = 4 rubʿ. The largest
-    share by āyāt is up to four consecutive rubʿ, either a whole ḥizb or any
-    run of up to four quarters, plus a sūrah that fits within that.
+- **Step 7's review questions** (2026-12-12, asked in chat after step 7's
+  review). Each quotes the question and the option the owner chose word for
+  word.
+  - *The size cap.* Asked: "Step 8 caps a share at "one ḥizb", but the plan
+    also says "two rubʿ" — and a ḥizb is four rubʿ. What is the largest
+    share by āyāt?" Chosen: "One ḥizb = 4 rubʿ (Recommended) — Up to four
+    consecutive rubʿ in one link (a whole ḥizb, or any run of up to 4
+    quarters), and a sūrah that fits in that. The plan's "two rubʿ" text is
+    corrected."
 
     The session's note (2026-12-12), not the owner's words: D4, the Q2
     answer and step 8 are corrected; the cap is step 8's to build.
@@ -2864,10 +2865,12 @@ written under the question above, unchanged.
     (`a391bde` had every `chapter_title` move the boundary, from the
     coordinating session's brief; the owner never said that.)
   - *A quotation of the next unit's first āyah in the preceding lemma's
-    commentary* (as relayed). Such a quotation is kept as the unit's first
-    lemma and starts the unit inside the previous unit's commentary. Answer:
-    no rule; the owner relies on step 8's Starts/Ends preview and adjusts by
-    hand.
+    commentary.* Asked: "If the commentary just before a unit quotes that
+    unit's first verse with a reference, the unit starts at the quotation,
+    inside the previous commentary. How to handle it?" Chosen: "Show it, I
+    adjust (Recommended) — No guessing rule: step 8's Starts/Ends preview
+    shows the first and last paragraph, and you widen or narrow before
+    downloading."
 
     The session's note (2026-12-12), not the owner's words: the code
     comment and step 7's As built say "shown in the preview, not guessed".
