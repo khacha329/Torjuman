@@ -9,10 +9,11 @@ import { surahName } from '../shamela/quranRefs';
 // docs/plans/share-updates.md, D8 and D9: a shared chapter of a tafsīr is
 // chosen by āyāt ("By āyāt") as well as by its table of contents, because the
 // divisions a reader studies by, the rubʿ and the ḥizb, are not in a tafsīr's
-// own structure. Its contents have one node per sūrah at best, and a rubʿ
-// starts in the middle of one as often as not. So the unit is found from the
-// verses the book itself cites, and everything here is pure: blocks and
-// entities in, block spans out, nothing read from storage or the network.
+// own structure. Its contents often have one node per sūrah, or per run of
+// āyāt, and a rubʿ starts in the middle of one as often as not. So the unit is
+// found from the verses the book itself cites, and everything here is pure:
+// blocks and entities in, block spans out, nothing read from storage or the
+// network.
 //
 // Positions are flat indices in muṣḥaf order from 0 (1:1 is 0, 114:6 is
 // 6,235), as quran/quranIndex.ts counts them. The āyah counts are
@@ -112,8 +113,8 @@ export function unitBounds(kind: AyahUnitKind, n: number): readonly [first: numb
 
 // ---- labels -----------------------------------------------------------------
 //
-// In Arabic, as the owner chose (Q13): «الحزب ٣ — البقرة ٧٥–٩١» for a ḥizb and
-// «الحزب ٣، الربع ٢ — البقرة ٩٢–١٠٥» for a rubʿ, which is how a reader names a
+// In Arabic, as the owner chose (Q13): «الحزب ٢ — البقرة ٧٥–١٤١» for a ḥizb and
+// «الحزب ٢، الربع ٢ — البقرة ٩٢–١٠٥» for a rubʿ, which is how a reader names a
 // quarter (by its ḥizb), not by its number among 240. A sūrah is named alone,
 // «سورة البقرة», since its name already says which āyāt it holds; its āyāt are
 // added only when the book covers it in part.
@@ -295,10 +296,14 @@ function ayahOfBlock(block: Block, detected: readonly Entity[] | undefined): { f
  * Patience sorting: each value goes on the first pile whose top is greater
  * (an upper bound, so an equal value extends a run rather than replacing it),
  * remembering the top of the pile before it. Where two runs are equally long
- * the one kept ends with the latest and smallest values: the run through a
- * lemma rather than through a quotation of the next unit's first āyah made in
- * the commentary just before that lemma, which would otherwise pull the unit's
- * start back into the previous unit's commentary.
+ * the one kept ends with the latest and smallest values. That drops a
+ * quotation of the next unit's first āyah made two or more lemmas before it,
+ * since the run through the lemmas is as long. It does not drop the same
+ * quotation made in the commentary of the lemma just before it: that run is
+ * one longer, so the quotation is kept and the unit starts there, inside the
+ * previous unit's commentary. Telling that apart from a lemma quoted again in
+ * its own commentary, which must stay, needs more than the sequence; the plan
+ * leaves it to the owner.
  */
 function longestNonDecreasing(values: readonly number[]): number[] {
   const tops: number[] = [];

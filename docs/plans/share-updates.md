@@ -732,9 +732,13 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     the record's `to` use its last, so a lemma 2:140–141 at a unit's end
     does not read as partial coverage.
   - Where two lemma sequences are equally long, the one through the later
-    and smaller āyāt is kept, so a quotation of the next unit's first lemma
-    made in the commentary just before that lemma does not pull the unit's
-    start back.
+    and smaller āyāt is kept. That covers a quotation of the next unit's
+    first āyah made two or more lemmas before it: the run through the
+    lemmas is as long, and wins. It does not cover the same quotation made
+    in the commentary of the lemma just before it: that run is longer, the
+    quotation is kept as the unit's first lemma, and the unit starts inside
+    the previous unit's commentary (a weakness for the owner, before step
+    8).
   - Labels (Q13): a sūrah alone is «سورة الهمزة», in part «سورة البقرة
     ١–١٤١»; two rubʿ of one ḥizb «الحزب ٣، الربع ١–٢ — …», across two
     aḥzāb «الحزب ٣، الربع ٤ – الحزب ٤، الربع ١ — …»; two sūrahs «سورة

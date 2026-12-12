@@ -31,7 +31,7 @@ export interface ShareRange {
   blocks: Block[];
   /**
    * The chapter heading this range corresponds to, when it is a chapter; the
-   * units' Arabic label («الحزب ٣، الربع ٢ — البقرة ٩٢–١٠٥») when it is chosen
+   * units' Arabic label («الحزب ٢، الربع ٢ — البقرة ٩٢–١٠٥») when it is chosen
    * by āyāt.
    */
   label: string | null;
