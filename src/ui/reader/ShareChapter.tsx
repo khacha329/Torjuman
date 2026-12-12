@@ -1,12 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { hrefFor } from '../../app/router';
+import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
 import type { Block, ShareRecord, TocNode } from '../../types';
 import { statsFor } from '../../share/bundle';
 import { chapterRange, orderRange, tocSubtree } from '../../share/buildBundle';
 import { InsecureContextError } from '../../share/crypto';
 import { shareFileName, shareLinkFor } from '../../share/shareLink';
-import { droppedBy, preselect, sealPick, type PickedRange, type SealedShare } from '../../share/updateShare';
+import {
+  droppedBy,
+  messageWithoutKey,
+  preselect,
+  sealPick,
+  type PickedRange,
+  type SealedShare,
+} from '../../share/updateShare';
 import { saveFile } from '../../lib/saveFile';
 import { formatBytes } from '../../lib/format';
 import { AnchoredPanel } from './AnchoredPanel';
@@ -52,7 +60,8 @@ import { Button, Spinner } from '../kit';
 // record takes the new range and counts from the new file. When the new range
 // leaves out paragraphs the published file had, the preview says how many.
 // Chapter mode's limits are the same for an update as for a new link: the
-// pick is made in the same picker, at most RANGE_CHOICES chapters.
+// pick is made in the same picker, the chapter on screen and at most
+// RANGE_CHOICES chapters after it (41 in all).
 // ---------------------------------------------------------------------------
 
 /** How many following chapters to offer as the end of a range. */
@@ -137,12 +146,21 @@ type State =
   | { status: 'published'; sealed: Sealed; link: string }
   | { status: 'error'; message: string };
 
-const messageOf = (cause: unknown) =>
-  cause instanceof InsecureContextError || cause instanceof Error ? cause.message : String(cause);
+/**
+ * An error for the sheet. On an update the file is sealed with a stored
+ * record's key, so the message goes through messageWithoutKey, as Settings'
+ * does: no path is known to put the key in one, and none ever can.
+ */
+const messageOf = (cause: unknown, target: ShareRecord | null) =>
+  target
+    ? messageWithoutKey(cause, target)
+    : cause instanceof InsecureContextError || cause instanceof Error
+      ? cause.message
+      : String(cause);
 
 /** The file for a pick and a "Publish as" choice, and what that choice drops. */
 async function sealFor(
-  storage: Parameters<typeof sealPick>[0],
+  storage: StorageAdapter,
   bookId: string,
   pick: PickedRange,
   target: ShareRecord | null,
@@ -172,6 +190,10 @@ export function ShareChapter({
   const [state, setState] = useState<State>({ status: 'choosing' });
   const [endNodeId, setEndNodeId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Which seal is current. A preview or a "Publish as" reseal that finishes
+  // after the owner has gone back, or started another, is dropped rather than
+  // bringing an old preview back over the new state.
+  const sealRun = useRef(0);
 
   const ordered = useMemo(() => [...tocNodes].sort((a, b) => a.order - b.order), [tocNodes]);
   const start = tocNodeId ? ordered.find((node) => node.id === tocNodeId) : undefined;
@@ -225,26 +247,33 @@ export function ShareChapter({
       label: range.label ?? start.title,
       by: { kind: 'toc', startTocId: start.id, endTocId: end?.id ?? null },
     };
+    const run = ++sealRun.current;
     setState({ status: 'working' });
+    let target: ShareRecord | null = null;
     try {
       const records = (await storage.listShareRecords()).filter((record) => record.bookId === bookId);
-      const target = preselect(records, bookId, pick);
+      target = preselect(records, bookId, pick);
       const { sealed, dropped } = await sealFor(storage, bookId, pick, target);
+      if (run !== sealRun.current) return;
       setState({ status: 'preview', pick, records, sealed, dropped, resealing: false });
     } catch (cause) {
-      setState({ status: 'error', message: messageOf(cause) });
+      if (run !== sealRun.current) return;
+      setState({ status: 'error', message: messageOf(cause, target) });
     }
   };
 
   /** Another "Publish as" choice: the file is sealed again for it. */
   const retarget = async (previewed: Previewed, targetId: string | null) => {
     const target = previewed.records.find((record) => record.id === targetId) ?? null;
+    const run = ++sealRun.current;
     setState({ status: 'preview', ...previewed, resealing: true });
     try {
       const { sealed, dropped } = await sealFor(storage, bookId, previewed.pick, target);
+      if (run !== sealRun.current) return;
       setState({ status: 'preview', ...previewed, sealed, dropped, resealing: false });
     } catch (cause) {
-      setState({ status: 'error', message: messageOf(cause) });
+      if (run !== sealRun.current) return;
+      setState({ status: 'error', message: messageOf(cause, target) });
     }
   };
 
@@ -258,7 +287,20 @@ export function ShareChapter({
     // in the world with no record", but the file is already in Downloads by
     // then, and a failed write here leaves it without one: Q14.) An update
     // replaces the record under the same id, with the new range and counts.
-    await storage.putShareRecord(sealed.record);
+    try {
+      await storage.putShareRecord(sealed.record);
+    } catch (cause) {
+      // The file exists and its record does not: on a new link nothing here
+      // keeps its key, and on an update the record still describes the
+      // version before. Either way that file must not be published.
+      setState({
+        status: 'error',
+        message:
+          'The file was downloaded, but the share could not be recorded on this device, so do ' +
+          `not publish that file: delete it and try again. (${messageOf(cause, sealed.target ?? sealed.record)})`,
+      });
+      return;
+    }
 
     setState({ status: 'published', sealed, link });
   };
@@ -299,7 +341,10 @@ export function ShareChapter({
           <Preview
             previewed={state}
             onTarget={(targetId) => void retarget(state, targetId)}
-            onBack={() => setState({ status: 'choosing' })}
+            onBack={() => {
+              sealRun.current++;
+              setState({ status: 'choosing' });
+            }}
             onPublish={() => void publish(state.sealed)}
           />
         ) : (
@@ -481,7 +526,9 @@ function Preview({
       )}
 
       <div className="flex gap-2">
-        <Button onClick={onBack}>Change the range</Button>
+        <Button onClick={onBack} disabled={resealing}>
+          Change the range
+        </Button>
         <Button variant="primary" onClick={onPublish} disabled={resealing}>
           {target ? 'Download the update' : 'Download the file'}
         </Button>
@@ -508,13 +555,18 @@ function Published({
           is stated as a requirement rather than left as an incidental detail
           in step one. Getting it wrong produces a dead link whose error points
           at the link rather than at the file. */}
+      {/* The same true thing Settings' Update says: share:add reads the id
+          from the file's header and files it under this name, so a renamed
+          download is fine through it; moved by hand, it must be renamed. */}
       <p className="rounded-md border border-rule bg-parchment px-2.5 py-2 text-[11px]">
         The file must be named exactly{' '}
         <code className="rounded bg-rule/40 px-1 break-all">
           {shareFileName(sealed.bundle.id)}
-        </code>
-        . If your browser saved it under a different name, rename it — the link looks the
-        chapter up by that name.
+        </code>{' '}
+        in <code className="rounded bg-rule/40 px-1">public/shares/</code>: the link looks the
+        chapter up by that name. If your browser saved it under another name,{' '}
+        <code className="rounded bg-rule/40 px-1">npm run share:add</code> files it under the
+        right one, since it reads the id from the file; moved by hand, it must be renamed.
       </p>
 
       {sealed.target ? (

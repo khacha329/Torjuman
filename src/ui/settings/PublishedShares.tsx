@@ -348,7 +348,7 @@ function Update({
             Downloaded as{' '}
             <code className="rounded bg-rule/40 px-1 break-all">{shareFileName(opened.id)}</code>{' '}
             ({formatBytes(state.rebuilt.bytes.length)}). If your browser saved it under a different
-            name, that is fine: the next step reads the name from the file.
+            name, that is fine: share:add reads the id from the file and files it under this name.
           </li>
           <li>
             On the computer, run{' '}

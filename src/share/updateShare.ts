@@ -276,7 +276,18 @@ export async function sealPick(
  * D3): one of this book's records whose stored range is the pick exactly;
  * else, for a record from before ranges were stored, one whose label is the
  * pick's (only a preselection the owner sees and can change, Q4); else none,
- * a new link. Records come newest first, so the newest match wins.
+ * a new link.
+ *
+ * "Exactly" includes how the range was chosen (`by`), not only its two ends:
+ * the same paragraphs reached through other chapters are another pick, and
+ * an update keeps the `by` it is published with. After a contents re-read
+ * renumbers TOC ids (FOUND_ISSUES 230), an identical span no longer matches
+ * its record's stored `by`, so this falls back to "A new link" and the owner
+ * picks the record by hand, which is the safe direction to be wrong in.
+ *
+ * Records come as listShareRecords gives them, newest first publication
+ * first (createdAt; an update does not move a record, Q15), so of two
+ * matches the one first published more recently wins.
  */
 export function preselect(records: ShareRecord[], bookId: string, pick: PickedRange): ShareRecord | null {
   const first = pick.range.blocks[0]?.id;
