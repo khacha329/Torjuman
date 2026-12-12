@@ -2215,10 +2215,19 @@ What depends on what:
     `shamela-reader.reading-mode.*` entry was written. Every IndexedDB store
     is dumped: no row contains the key, and `quickTranslations` is empty.
     The console, the DOM, the page URL and its history are free of it, and
-    so is `services/retrievalLog` (read after the visit by a hash
-    navigation to Settings → Retrieval in the same page, which keeps the
-    module's state; it is in memory, and `hadithExcerpt.ts:273` writes raw
-    error messages to it).
+    so is `services/retrievalLog` (it is in memory, and
+    `hadithExcerpt.ts:273` writes raw error messages to it). It is read
+    after the visit by a hash navigation to `#/settings/about` (Settings →
+    Retrieval) in the same page, which keeps the module's state, opening
+    each record's request and response; a value past the log's 1,200
+    character cut would not show. That route needs
+    `shamela-reader.onboarded` and `shamela-reader.catalogOffered` set to
+    '1' before the share link is first loaded, as the owner side does
+    (`verify-share.mjs:305-306`): the setup gates in `App.tsx:66-87` read
+    them once, and without them the navigation shows the catalog, not
+    Settings. Planting them, with the visitor's own keys, is the one
+    departure from "a fresh context", and the localStorage check after the
+    visit expects those two flags.
   - The share's key appears in no request to any host but Gemini's, the
     aborted requests included, as the visitor's own keys appear in none.
   - A share without the box: Study, no switch, and a tap on a paragraph
