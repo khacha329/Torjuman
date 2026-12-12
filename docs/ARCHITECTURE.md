@@ -259,7 +259,7 @@ flowchart LR
   device["Whole-tablet transfer: exportDevice, restoreDevice<br/>(same schema version on both)<br/>library/deviceTransfer.ts, idbTransfer.ts"]
   relay["Send through the proxy: sendViaRelay, receiveViaRelay<br/>library/relayTransfer.ts → /transfer/"]
   file["File: lib/saveFile.ts, share target<br/>library/incomingTransfer.ts"]
-  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>opened read-only by loadShare, ShareStorageAdapter"]
+  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>opened read-only by loadShare, ShareStorageAdapter"]
   idb --- adapter
   adapter --> backup
   adapter --> bookx

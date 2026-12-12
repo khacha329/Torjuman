@@ -43,6 +43,9 @@ Either downloads `<id>.bin` again, under the same name. Then:
 Visitors get the new version on their next load, once GitHub's cache lets go
 of the old file: usually within a few minutes, a guess until it is measured.
 A page already open keeps the version it loaded until it is reloaded.
+If raw.githubusercontent cannot be reached, a visitor gets the copy shipped
+with the last release instead, which after an update is an older version.
+It stays that way until the next release.
 
 Git keeps every version pushed, all under the one key, so anyone holding the
 link can read every earlier version too, notes later deleted included. A
