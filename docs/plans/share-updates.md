@@ -1900,7 +1900,7 @@ It is read in three places:
      `glossary` from `useApp()` (:98) are renamed, and the reader's are
      used when present. The cache key function is the same (P4-D7);
    - `crossProvider` is false (:305);
-   - the `keyFor` handed to `translateOnCloud` (step 17) returns the
+   - the `providerKeyFor` handed to `translateOnCloud` (step 17) returns the
      reader's key for Gemini and '' for anything else. So the Claude step
      (`fallback.ts:83`) and the excerpt's Claude path
      (`hadithExcerpt.ts:115`) cannot reach the visitor's own Anthropic key,
@@ -2062,7 +2062,7 @@ What depends on what:
 
 | Step | Files | What changes | Checks | Risk |
 | --- | --- | --- | --- | --- |
-| 17 | `ui/reader/cloudTranslation.ts`, `ui/reader/useTranslator.ts`, `ui/reader/useQuickTranslations.ts` | `translateOnCloud` takes `keyFor` instead of reading `secrets` at :126 and :196; both callers pass `secrets.getProviderKey` | T B L; P (identical); Q (identical); S R; V (owner); X | low: structure only, on the owner's translate path |
+| 17 | `ui/reader/cloudTranslation.ts`, `ui/reader/useTranslator.ts`, `ui/reader/useQuickTranslations.ts` | `translateOnCloud` takes `providerKeyFor` instead of reading `secrets` at :126 and :196; both callers pass `secrets.getProviderKey` | T B L; P (identical); Q (identical); S R; V (owner); X | low: structure only, on the owner's translate path |
 | 18 | `types/share.ts`, `share/bundle.ts`, `share/buildBundle.ts`, `share/updateShare.ts` | `ShareReader`, `reader?`, `readerOf`, `BuildOptions.reader`; `sealPick` and `rebuild` take it; `recordFor` sets `readerKey`; `messageWithoutKey` widened | verify:share core (`readerOf`, the seal and open round trip, a record without the key); verify:share (unchanged); T B L D; V (owner); X | low |
 | 19 | `services/secrets.ts`, `ui/settings/KeysSection.tsx` (only if Q32 = a dedicated key) | the entry, in `API_KEY_STORAGE_KEYS`; a password field | T B L C; D (a fake reader key in the transfer scenarios, re-baselined); U (the API keys capture, re-baselined); X | high if missed: the key would travel in every transfer |
 | 20 | `ui/reader/ShareChapter.tsx`, `ui/settings/PublishedShares.tsx` | the box, its text, the reseal, the disabled reason; Update's box; the row's line; Withdraw's sentence | verify:share (the owner's scenarios and the scan) at both sizes; U (named if a capture moves); S R; T B L C; X | medium: what goes into a public file |
@@ -2075,10 +2075,14 @@ What depends on what:
 
 **17. The seam, structure only.**
 
-- `CloudTranslationInput` gains `keyFor: (id: CloudProviderId) => string`.
-  At :126, `id === useProviderId ? apiKey : keyFor(id)`. At :196,
-  `{ anthropic: keyFor('anthropic'), gemini: keyFor('gemini') }`. :150 (the
-  sunnah.com key) is unchanged, so the `secrets` import stays.
+- `CloudTranslationInput` gains
+  `providerKeyFor: (id: CloudProviderId) => string`. At :126,
+  `id === useProviderId ? apiKey : providerKeyFor(id)`. At :196,
+  `{ anthropic: providerKeyFor('anthropic'), gemini: providerKeyFor('gemini') }`.
+  :150 (the sunnah.com key) is unchanged, so the `secrets` import stays.
+  Not `keyFor`: `useQuickTranslations` already has a local `keyFor`, the
+  cache-key callback, and `translateWithFallback` takes a `keyFor` of its
+  own; one name with two meanings in one hook is a trap.
 - Callers: `useTranslator.ts:604` and `useQuickTranslations.ts:294` pass
   `secrets.getProviderKey`. `grep -rn "translateOnCloud("` finds no others
   at b2b0e39.
@@ -2091,7 +2095,10 @@ What depends on what:
 
 - The fields as in P4-D2, each with a comment saying why it is optional and
   why the type is in `types/`.
-- `readerOf` beside `isShareBundle`.
+- `readerOf` beside `isShareBundle`, with a comment saying the frozen
+  profile's `providerId` and `model` are ignored, not validated: the quick
+  and vowelling paths use the fixed models (P4-D6), and nothing may start
+  trusting them.
 - Comment rewritten: `types/share.ts:19-23` says a provider API key "never
   enters any record, and leaves the device only in a whole-tablet
   transfer"; it gains the reader-key share as the second way out, as the
@@ -2187,9 +2194,6 @@ What depends on what:
   their own"), `loadShare.ts:7` ("no account, no key") and
   `app/readOnly.ts:25` ("they have no key"). Found in the review of the
   part 4 approval.
-- Step 17's new parameter is named `providerKeyFor`, not `keyFor`:
-  `useQuickTranslations` already has a local `keyFor`, the cache-key
-  callback, and one name with two meanings in one hook is a trap.
 - verify:share, the visitor, in a fresh context at both sizes, with the fake
   raw URL serving the reader-key file. The Gemini host is answered from
   canned replies in `verify-translate.mjs`'s shapes, each held until the
@@ -2211,8 +2215,10 @@ What depends on what:
     `shamela-reader.reading-mode.*` entry was written. Every IndexedDB store
     is dumped: no row contains the key, and `quickTranslations` is empty.
     The console, the DOM, the page URL and its history are free of it, and
-    so is `services/retrievalLog` (read from the page after the visit; it is
-    in memory, and `hadithExcerpt.ts:273` writes raw error messages to it).
+    so is `services/retrievalLog` (read after the visit by a hash
+    navigation to Settings → Retrieval in the same page, which keeps the
+    module's state; it is in memory, and `hadithExcerpt.ts:273` writes raw
+    error messages to it).
   - The share's key appears in no request to any host but Gemini's, the
     aborted requests included, as the visitor's own keys appear in none.
   - A share without the box: Study, no switch, and a tap on a paragraph
@@ -2302,7 +2308,7 @@ What depends on what:
 - **P4-R2. The key written to the visitor's device.** Memory only, the mode
   not written, quick rows dropped by the adapter. Caught by verify:share's
   dump of localStorage and IndexedDB after the visit.
-- **P4-R3. The visitor's own keys spent, or Claude reached.** `keyFor` gives
+- **P4-R3. The visitor's own keys spent, or Claude reached.** `providerKeyFor` gives
   '' for anything but Gemini, and the Claude step is off. Caught by
   verify:share's planted visitor keys and the all-busy chain.
 - **P4-R4. The owner's own path changes** (cache keys, cards, Reading mode).
