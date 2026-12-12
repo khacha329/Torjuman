@@ -165,6 +165,37 @@ export function withinCap(kind: AyahUnitKind, first: number, last: number): bool
   return last >= first && rubCount(kind, first, last) <= AYAH_SHARE_CAP_RUB;
 }
 
+/** What the share sheet says when a paragraph choice holds no lemma, so no āyah to count the cap by. */
+export const NO_LEMMA_IN_PARAGRAPHS =
+  'No āyah the book explains is in these paragraphs, so they cannot be shared from an āyāt pick. Choose other paragraphs, or share by chapter.';
+
+/**
+ * The rubʿ the lemmas inside paragraphs `startIndex` to `endIndex` (inclusive,
+ * in the identified book's blocks) reach, as [first rubʿ, last rubʿ], or null
+ * when no lemma is inside them.
+ *
+ * The cap on a paragraph choice (docs/plans/share-updates.md, D10 "Narrowing"
+ * and D4). The owner ruled "up to four consecutive rubʿ in one link", and a
+ * paragraph choice can widen an āyāt pick that is already at the cap, so it
+ * is held to the same rule: the rubʿ of its first lemma's āyah to the rubʿ of
+ * its last lemma's last āyah, counted with `withinCap('rub', …)` as an āyāt
+ * pick is. Commentary before the first lemma or after the last carries no
+ * āyah of its own and moves neither end, as it moves no unit boundary (D9).
+ */
+export function rubsOfParagraphs(
+  identity: IdentifiedBook,
+  startIndex: number,
+  endIndex: number,
+): [first: number, last: number] | null {
+  const inside = identity.lemmas.filter((lemma) => lemma.blockIndex >= startIndex && lemma.blockIndex <= endIndex);
+  if (inside.length === 0) return null;
+  // The sequence is non-decreasing in `first`, so the first lemma has the
+  // lowest āyah; the highest last āyah is searched, since a range lemma's
+  // last can pass the next lemma's first.
+  const last = Math.max(...inside.map((lemma) => lemma.last));
+  return [unitOf('rub', inside[0].first), unitOf('rub', last)];
+}
+
 function pageIndexOf(block: Block): number {
   return Number(block.pageId.split(':p')[1] ?? 0);
 }

@@ -1006,6 +1006,15 @@ function shareAddPart(first, second) {
 
 // ---- by āyāt (step 8) --------------------------------------------------------------
 
+/**
+ * The paragraph mode's window, read from the source so it is not copied by
+ * hand: each select may list at most 2 × ADJUST_WINDOW + 1 paragraphs.
+ */
+const ADJUST_WINDOW = Number(
+  /export const ADJUST_WINDOW = (\d+);/.exec(readFileSync(join(ROOT, 'src/ui/reader/ShareByAyat.tsx'), 'utf8'))[1],
+);
+const PAST_THE_CAP_TEXT = 'One link holds at most one ḥizb (four rubʿ). Publish the next part as a new link.';
+
 /** Block ids from `first` to `last`, in the book's reading order. */
 function idsBetween(rows, first, last) {
   const ordered = [...rows.blocks].sort((a, b) => a.order - b.order).map((block) => block.id);
@@ -1033,6 +1042,36 @@ async function boundaries(page) {
     await page.locator('[data-share-starts]').first().getAttribute('data-share-starts'),
     await page.locator('[data-share-ends]').first().getAttribute('data-share-ends'),
   ];
+}
+
+/** Move a select's choice `by` options (a negative number moves up), or to its last with 'last'. */
+async function stepSelect(page, selector, by) {
+  const [index, count] = await page.locator(selector).evaluate((select) => [select.selectedIndex, select.options.length]);
+  await page.locator(selector).selectOption({ index: by === 'last' ? count - 1 : index + by });
+}
+
+/** Update a Published chapters row from Settings and return the file opened, and the stored record after. */
+async function updateRow(page, profile, dir, label, record, name) {
+  await page.evaluate(() => {
+    window.location.hash = '#/settings/data';
+  });
+  const published = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Published chapters' }) }).last();
+  const row = published.locator('div.rounded-md.border', { hasText: label }).first();
+  await row.waitFor();
+  const enabled = await row.getByRole('button', { name: 'Update' }).isEnabled();
+  await press(profile, row.getByRole('button', { name: 'Update' }));
+  const panel = row.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+  await panel.getByRole('button', { name: 'Download the update' }).waitFor();
+  const updating = page.waitForEvent('download');
+  await press(profile, panel.getByRole('button', { name: 'Download the update' }));
+  const update = await updating;
+  const path = join(dir, `${name}-rev2-${update.suggestedFilename()}`);
+  await update.saveAs(path);
+  await panel.getByText('npm run share:add -- --replace').waitFor();
+  const opened = await openFile(readFileSync(path), record.key);
+  const stored = (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === record.id);
+  await press(profile, panel.getByRole('button', { name: 'Done' }));
+  return { enabled, opened, stored };
 }
 
 /** Preview, download a new link, and return the file opened with its record. */
@@ -1149,10 +1188,7 @@ async function ayahSide(browser, base, profile, dir) {
   check('Adjust by paragraph: the carried start and end are preselected', await boundaries(page), rubInside);
   const insideIds = idsBetween(tafsir, ...rubInside);
   const narrowed = [insideIds[1], insideIds[insideIds.length - 2]];
-  const step = async (selector, by) => {
-    const index = await page.locator(selector).evaluate((select) => select.selectedIndex);
-    await page.locator(selector).selectOption({ index: index + by });
-  };
+  const step = (selector, by) => stepSelect(page, selector, by);
   await step('#share-starts', 1);
   await step('#share-ends', -1);
   check('Adjust by paragraph: Starts and Ends move one paragraph in', await boundaries(page), narrowed);
@@ -1169,28 +1205,19 @@ async function ayahSide(browser, base, profile, dir) {
     [{ firstBlockId: narrowed[0], lastBlockId: narrowed[1], by: { kind: 'blocks', fromLabel: insideLabel } }, insideLabel]);
 
   // Settings' Update keeps exactly those paragraphs.
-  await page.evaluate(() => {
-    window.location.hash = '#/settings/data';
-  });
-  const published = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Published chapters' }) }).last();
-  const row = published.locator('div.rounded-md.border', { hasText: insideLabel }).first();
-  await row.waitFor();
-  check('Update: offered on the paragraph record', await row.getByRole('button', { name: 'Update' }).isEnabled(), true);
-  await press(profile, row.getByRole('button', { name: 'Update' }));
-  const panel = row.locator('div', { hasText: 'Update this chapter under the same link' }).last();
-  await panel.getByRole('button', { name: 'Download the update' }).waitFor();
-  const updating = page.waitForEvent('download');
-  await press(profile, panel.getByRole('button', { name: 'Download the update' }));
-  const update = await updating;
-  const updatePath = join(dir, `adjusted-rev2-${update.suggestedFilename()}`);
-  await update.saveAs(updatePath);
-  await panel.getByText('npm run share:add -- --replace').waitFor();
-  const updated = await openFile(readFileSync(updatePath), adjusted.record.key);
-  const stored = (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === adjusted.record.id);
+  const adjustedUpdate = await updateRow(page, profile, dir, insideLabel, adjusted.record, 'adjusted');
+  check('Update: offered on the paragraph record', adjustedUpdate.enabled, true);
   check('Update of the paragraph record: the same id, revision 2, exactly the paragraphs chosen',
-    [updated.id, updated.bundle.revision, updated.bundle.blocks.map((block) => block.id)], [adjusted.record.id, 2, narrowedIds]);
-  check('Update of the paragraph record: its range and label kept', [stored.range, stored.rangeLabel, stored.revision],
+    [adjustedUpdate.opened.id, adjustedUpdate.opened.bundle.revision, adjustedUpdate.opened.bundle.blocks.map((block) => block.id)],
+    [adjusted.record.id, 2, narrowedIds]);
+  check('Update of the paragraph record: its range and label kept',
+    [adjustedUpdate.stored.range, adjustedUpdate.stored.rangeLabel, adjustedUpdate.stored.revision],
     [adjusted.record.range, insideLabel, 2]);
+  // …and of the record by āyāt: exactly the rubʿ's paragraphs again.
+  const rubUpdate = await updateRow(page, profile, dir, rub.record.rangeLabel, rub.record, `rub${atSurah.rub}`);
+  check(`Update of the āyāt record: offered, revision 2, exactly rubʿ ${atSurah.rub}'s paragraphs, its range kept`,
+    [rubUpdate.enabled, rubUpdate.opened.bundle.revision, rubUpdate.opened.bundle.blocks.map((block) => block.id), rubUpdate.stored.range],
+    [true, 2, rubIds, rub.record.range]);
   await shot('24-by-paragraphs-updated');
 
   // ---- the long tafsīr: the cap ----------------------------------------------
@@ -1219,6 +1246,26 @@ async function ayahSide(browser, base, profile, dir) {
     ['One link holds at most one ḥizb (four rubʿ). Publish the next part as a new link.', false]);
   await shot('26-past-the-cap');
 
+  // Paragraph mode from the four-rubʿ run: each select a window, and a
+  // widening into the fifth rubʿ refused as the āyāt pick is (D4).
+  await through.selectOption(String(RUN.last));
+  await press(profile, page.getByRole('button', { name: 'Adjust by paragraph' }));
+  await page.locator('#share-starts').waitFor();
+  check(`By paragraphs: each select lists at most 2 × ${ADJUST_WINDOW} + 1 paragraphs`,
+    [await page.locator('#share-starts option').count() <= 2 * ADJUST_WINDOW + 1,
+      await page.locator('#share-ends option').count() <= 2 * ADJUST_WINDOW + 1],
+    [true, true]);
+  check('By paragraphs: the four-rubʿ run as carried is within the cap',
+    [await page.getByRole('alert').count(), await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled()],
+    [0, true]);
+  await stepSelect(page, '#share-ends', 'last');
+  check(`By paragraphs: widened into rubʿ ${PAST_RUN.last}'s first lemma, refused with D4's sentence, Preview disabled`,
+    [(await page.getByRole('alert').textContent())?.trim(),
+      await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled()],
+    [PAST_THE_CAP_TEXT, false]);
+  await shot('26a-by-paragraphs-past-the-cap');
+  await press(profile, page.getByRole('button', { name: 'Back to the āyāt' }));
+
   await page.locator('#share-unit-kind').selectOption('hizb');
   check(`Ḥizb: ${HIZB_IN_RUN} offered, with no "Through" (one ḥizb is the cap)`,
     [await page.locator('#share-unit option').evaluateAll((options) => options.map((option) => option.value)).then((values) => values.includes(String(HIZB_IN_RUN))),
@@ -1234,6 +1281,22 @@ async function ayahSide(browser, base, profile, dir) {
     [[String(SHORT_SURAH)], 1]);
   check('Sūrah: al-Sajda can be previewed', await page.getByRole('button', { name: 'Preview what will be published' }).isEnabled(), true);
   await shot('27-surahs');
+
+  // Paragraph mode from one rubʿ, widened one paragraph into the next rubʿ's
+  // first lemma: two rubʿ, within the cap, published as chosen.
+  await page.locator('#share-unit-kind').selectOption('rub');
+  await page.locator('#share-unit').selectOption(String(RUN.first));
+  const oneRub = await boundaries(page);
+  await press(profile, page.getByRole('button', { name: 'Adjust by paragraph' }));
+  await page.locator('#share-ends').waitFor();
+  await stepSelect(page, '#share-ends', 1);
+  const longRows_ = longRows();
+  const widenedIds = idsBetween(longRows_, oneRub[0], idsBetween(longRows_, oneRub[1], longIds.at(-1))[1]);
+  check(`By paragraphs: rubʿ ${RUN.first} widened by one paragraph is within the cap`,
+    [await page.getByRole('alert').count(), await boundaries(page)], [0, [widenedIds[0], widenedIds.at(-1)]]);
+  const widened = await publishNew(page, profile, dir, 'widened');
+  check('By paragraphs: the widened choice is published as chosen, recorded as paragraphs',
+    [widened.bundle.blocks.map((block) => block.id), widened.record.range.by.kind], [widenedIds, 'blocks']);
 
   // ---- a generic book: no āyāt ------------------------------------------------
   header = await openShare(page, base, profile, GENERIC_BOOK, GENERIC_BOOK_TITLE);

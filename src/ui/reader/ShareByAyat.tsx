@@ -8,7 +8,13 @@ import {
   type AyahUnitSpan,
   type IdentifiedBook,
 } from '../../quran/ayahUnits';
-import { PAST_THE_CAP, rangeOfSpan, withinCap } from '../../share/buildBundle';
+import {
+  NO_LEMMA_IN_PARAGRAPHS,
+  PAST_THE_CAP,
+  rangeOfSpan,
+  rubsOfParagraphs,
+  withinCap,
+} from '../../share/buildBundle';
 import type { PickedRange } from '../../share/updateShare';
 import { Button } from '../kit';
 
@@ -34,22 +40,35 @@ import { Button } from '../kit';
 //
 // Where a unit's boundary lands one paragraph off (a quotation ahead of time,
 // the owner's ruling: shown, not guessed), "Adjust by paragraph" carries the
-// pick's first and last paragraph into two selects. The share is then
-// recorded by those paragraphs, `by: { kind: 'blocks', fromLabel }`, under
-// the unit's label, and Settings' Update keeps exactly them (D2). Each select
-// is bounded by ADJUST_WINDOW around the carried end it moves, so the cap
-// needs no second rule here.
+// pick's first and last paragraph into two selects (the owner's answer of
+// 2026-12-12, "Switch to paragraphs"). The share is then recorded by those
+// paragraphs, `by: { kind: 'blocks', fromLabel }`, under the unit's label,
+// and Settings' Update keeps exactly them (D2). Each select is a window of
+// ADJUST_WINDOW around its own carried end.
+//
+// The windows do not bound the cap: a pick already at four rubʿ, widened by
+// a paragraph into the next rubʿ's first lemma, would be five, and the owner
+// ruled "up to four consecutive rubʿ in one link" (D4). So a paragraph choice
+// is held to the cap too, counted over the lemmas inside it
+// (share/buildBundle.ts, rubsOfParagraphs), and refused with D4's sentence
+// past it, as the āyāt pickers refuse; a choice with no lemma inside it has
+// no āyah to count by and is refused with its own sentence. (Step 8 first
+// said the windows made a second rule needless; its review found the
+// widening, cf35298.)
 // ---------------------------------------------------------------------------
 
 /**
- * How many paragraphs before the carried start, and around the carried end,
- * the paragraph mode's selects offer. A sūrah's heading and introduction, or
- * a lemma's commentary, is a handful of paragraphs in the books measured, so
- * twenty reaches over the previous lemma's commentary and back; and the
- * select stays one a finger can scroll on the tablet, where the start's list
- * also holds the whole span (up to a ḥizb's paragraphs) after it. It sits
- * beside the chapter mode's RANGE_CHOICES (ShareChapter.tsx) in purpose: a
- * native select long enough to be useful and short enough to use.
+ * How many paragraphs each of the paragraph mode's selects offers on either
+ * side of its carried end: Starts around the āyāt pick's first paragraph,
+ * Ends around its last (never before the chosen start), so each lists at
+ * most 2 × ADJUST_WINDOW + 1. A sūrah's heading and introduction, or a
+ * lemma's commentary, is a handful of paragraphs in the books measured, so
+ * twenty reaches over the neighbouring lemma's commentary; and the select
+ * stays one a finger can scroll on the tablet. (Step 8 first listed Starts
+ * from twenty before the start to the carried end, which for a ḥizb is
+ * hundreds of options.) It sits beside the chapter mode's RANGE_CHOICES
+ * (ShareChapter.tsx) in purpose: a native select long enough to be useful
+ * and short enough to use.
  */
 export const ADJUST_WINDOW = 20;
 
@@ -136,8 +155,18 @@ export function useAyahPick(identity: IdentifiedBook | null, visibleOrder: numbe
     };
   };
 
+  // The cap on the paragraph choice (D4): the rubʿ its lemmas reach.
+  const paragraphRubs = identity && adjusted ? rubsOfParagraphs(identity, adjusted.start, adjusted.end) : null;
+  const paragraphRefusal =
+    !adjusted ? null
+    : paragraphRubs === null ? NO_LEMMA_IN_PARAGRAPHS
+    : withinCap('rub', paragraphRubs[0], paragraphRubs[1]) ? null
+    : PAST_THE_CAP;
+
   const blocksPick = (): PickedRange | null => {
-    if (!identity || !adjusted) return null;
+    // Refused choices make no pick, so neither Preview nor, after it,
+    // "Publish as" (which reseals the previewed pick) can seal one.
+    if (!identity || !adjusted || paragraphRefusal !== null) return null;
     const blocks = identity.blocks.slice(adjusted.start, adjusted.end + 1);
     return {
       range: { blocks, label: adjusted.fromLabel },
@@ -181,6 +210,8 @@ export function useAyahPick(identity: IdentifiedBook | null, visibleOrder: numbe
       setMode('blocks');
     },
     setAdjusted,
+    /** Why the paragraph choice cannot be shared (past the cap, or no lemma in it), or null. */
+    paragraphRefusal,
     /** The pick the sheet previews in the current mode, or null when there is none to make. */
     pick: () => (mode === 'ayah' ? ayahPick() : mode === 'blocks' ? blocksPick() : null),
   };
@@ -355,7 +386,7 @@ export function ParagraphPicker({ pick, identity }: { pick: AyahPick; identity: 
   const { carriedFirst, carriedLast, start, end } = adjusted;
   const count = identity.blocks.length;
   const indices = (low: number, high: number) => Array.from({ length: high - low + 1 }, (_, i) => low + i);
-  const startChoices = indices(Math.max(0, carriedFirst - ADJUST_WINDOW), carriedLast);
+  const startChoices = indices(Math.max(0, carriedFirst - ADJUST_WINDOW), Math.min(count - 1, carriedFirst + ADJUST_WINDOW));
   const endChoices = indices(Math.max(start, carriedLast - ADJUST_WINDOW), Math.min(count - 1, carriedLast + ADJUST_WINDOW));
   const option = (index: number) => (
     <option key={index} value={index}>
@@ -403,6 +434,11 @@ export function ParagraphPicker({ pick, identity }: { pick: AyahPick; identity: 
           {endChoices.map(option)}
         </select>
       </div>
+      {pick.paragraphRefusal && (
+        <p role="alert" className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
+          {pick.paragraphRefusal}
+        </p>
+      )}
       <Boundaries first={identity.blocks[start]} last={identity.blocks[end]} />
       <Button onClick={() => pick.setMode('ayah')}>Back to the āyāt</Button>
     </>

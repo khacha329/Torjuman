@@ -49,9 +49,11 @@ import {
   AYAH_SHARE_CAP_RUB,
   ayahRange,
   chapterRange,
+  NO_LEMMA_IN_PARAGRAPHS,
   PAST_THE_CAP,
   rangeOfSpan,
   rubCount,
+  rubsOfParagraphs,
   withinCap,
 } from '../src/share/buildBundle';
 import type { Block, Entity, TocNode } from '../src/types';
@@ -577,6 +579,18 @@ check(`ḥizb ${HIZB_IN_RUN}: offered, reaching al-Aḥzāb's end`, [
   unitSpan(longBook, 'hizb', HIZB_IN_RUN, HIZB_IN_RUN)?.reaches,
   unitSpan(longBook, 'hizb', HIZB_IN_RUN, HIZB_IN_RUN)?.lastBlockId,
 ], [true, `${LONG_SURAH}:73`, longOf(LONG_SURAH).at(-1)]);
+// The cap on a paragraph choice (D10 "Narrowing", held to D4 after step 8's
+// review): the rubʿ its lemmas reach. The four-rubʿ run widened by one
+// paragraph takes in the fifth rubʿ's first lemma; commentary alone has none.
+check('rubsOfParagraphs: the run, the run one paragraph wider, a heading and introduction alone', run && [
+  rubsOfParagraphs(longBook, run.firstIndex, run.lastIndex),
+  rubsOfParagraphs(longBook, run.firstIndex, run.lastIndex + 1),
+  rubsOfParagraphs(longBook, run.firstIndex, run.firstIndex + 1),
+], [[RUN.first, RUN.last], [RUN.first, PAST_RUN.last], null]);
+check('…so the wider choice is past the cap, and the no-lemma sentence is set', run && [
+  withinCap('rub', ...(rubsOfParagraphs(longBook, run.firstIndex, run.lastIndex + 1) ?? [0, 0])),
+  NO_LEMMA_IN_PARAGRAPHS.length > 0,
+], [false, true]);
 check('rangeOfSpan is ayahRange on an identity built once', run && rangeOfSpan(longBook, run).blocks.map((block) => block.id),
   ayahRange(longBlocks, [], longToc, 'rub', RUN.first, RUN.last)?.blocks.map((block) => block.id));
 

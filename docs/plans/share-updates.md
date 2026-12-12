@@ -597,27 +597,42 @@ reader loads them for the whole book at open (`ReaderScreen.tsx:361`), so the
 sheet does not read storage again. Native `<select>`s, as today, because
 they work with touch on both browsers.
 
-**Narrowing: "By paragraphs"** (the owner's answer of 2026-12-12, "Switch to
-paragraphs"). Under Starts/Ends, an "Adjust by paragraph" control carries
-the by-āyāt pick's first and last block into a third mode, "By paragraphs",
-with two native selects:
+**Narrowing: "By paragraphs"**. The owner ruled two things here: the
+control, "Switch to paragraphs" (2026-12-12, Owner's answers, "Step 8's
+narrowing control"), and the cap it is held to, one ḥizb, "up to four
+consecutive rubʿ in one link" (2026-12-12, "Step 7's review questions",
+and D4). Everything else in this paragraph is this session's design, not
+the owner's words.
 
-- Starts: the paragraphs from a fixed number before the carried start to
-  the carried end, each listed by its first words, the carried one
-  preselected;
-- Ends: likewise around the carried end, never before the chosen start.
+The session's design (2026-12-12, corrected after step 8's review):
 
-The window is fixed (a constant beside `END_CHOICE_LIMIT`, chosen so the
-select stays usable on the tablet), so widening is bounded and the cap needs
-no second rule: a paragraph range is at most the carried unit's span plus the
-two windows. The range is recorded as a new `by` variant,
-`{ kind: 'blocks'; fromLabel: string }`, `fromLabel` the carried unit's
-label, which becomes the share's label. An optional variant inside an
-optional field of `shareRecords` rows: not a schema change (trap 6). Update
-rebuilds it from the stored first and last block ids, as every kind (D2);
-re-picking a `blocks` record in the sheet is not offered (it is refreshed by
-Update, or re-picked by āyāt and adjusted again). The mode is reached only
-from a by-āyāt pick, so it never offers a span in a book without lemmas.
+- Under Starts/Ends, "Adjust by paragraph" carries the by-āyāt pick's first
+  and last block into a third mode, "By paragraphs", with two native
+  selects, each listing paragraphs by their first words.
+- Each select is a window around its own carried end: Starts lists the
+  paragraphs within `ADJUST_WINDOW` of the carried start, Ends those within
+  it of the carried end and never before the chosen start, so each lists at
+  most 2 × `ADJUST_WINDOW` + 1 (a constant beside the chapter picker's
+  `RANGE_CHOICES`, chosen so the select stays usable on the tablet).
+- The windows do not bound the cap, and an earlier version of this
+  paragraph was wrong to say "the cap needs no second rule": a pick already
+  at four rubʿ, widened by one paragraph into the next rubʿ's first lemma,
+  is five, which the cap ruling forbids and D4 refuses ("A widening that
+  passes it is refused"). So a paragraph choice is held to the same cap:
+  the rubʿ of the first lemma inside it to the rubʿ of the last lemma's
+  last āyah, counted as an āyāt pick is (`rubsOfParagraphs`, `withinCap`).
+  Past four it shows D4's sentence and Preview is disabled, so no file is
+  sealed and "Publish as" (which reseals the previewed pick) cannot reach
+  one either. A choice with no lemma inside it has no āyah to count and is
+  refused with its own sentence.
+- The range is recorded as a new `by` variant, `{ kind: 'blocks';
+  fromLabel: string }`, `fromLabel` the carried unit's label, which becomes
+  the share's label. An optional variant inside an optional field of
+  `shareRecords` rows: not a schema change (trap 6). Update rebuilds it
+  from the stored first and last block ids, as every kind (D2); re-picking
+  a `blocks` record in the sheet is not offered (it is refreshed by Update,
+  or re-picked by āyāt and adjusted again). The mode is reached only from a
+  by-āyāt pick, so it never offers a span in a book without lemmas.
 
 ## Steps
 
@@ -936,14 +951,22 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     Starts/Ends show under the selects (so a boundary can be checked before
     sealing) and again in the preview, for every way of choosing.
   - "Adjust by paragraph" (D10 "Narrowing"): the window constant is
-    `ADJUST_WINDOW = 20` in `ShareByAyat.tsx`. The plan says "beside
+    `ADJUST_WINDOW = 20` in `ShareByAyat.tsx`. The plan said "beside
     `END_CHOICE_LIMIT`"; no constant has that name: the chapter picker's is
-    `RANGE_CHOICES` in `ShareChapter.tsx`, which the comment names. Starts
-    offers from 20 before the carried start to the carried end; Ends from
-    the later of the chosen start and 20 before the carried end, to 20
-    after it; a start past the end moves the end with it. Options are the
-    paragraph's first eight words, so two paragraphs opening alike look
-    alike in the list (the Starts/Ends lines below still show the choice).
+    `RANGE_CHOICES` in `ShareChapter.tsx`, which the comment names. Options
+    are the paragraph's first eight words, so two paragraphs opening alike
+    look alike in the list (the Starts/Ends lines below still show the
+    choice); a start past the end moves the end with it.
+  - Corrected after the review of `cf35298`, which failed it: that commit
+    listed Starts from 20 before the carried start to the carried end
+    (hundreds of options for a ḥizb) and held a paragraph choice to no cap,
+    on this session's word that the windows made one needless, so a pick at
+    four rubʿ could be widened into a fifth. Now each select is a window of
+    20 either side of its own carried end (at most 41 options), and the
+    choice is counted over its lemmas (`rubsOfParagraphs` in
+    `share/buildBundle.ts`) and refused past the cap with D4's sentence, or
+    with `NO_LEMMA_IN_PARAGRAPHS` when it holds no lemma; a refused choice
+    makes no pick, so Preview is disabled and "Publish as" never sees one.
   - `types/share.ts` gains `{ kind: 'blocks'; fromLabel }`. `updateShare.ts`
     changes only in comments: `rangeForRecord` already rebuilt every kind
     but a single chapter as the order span between the stored ends, with
@@ -961,19 +984,27 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     and a generic book with no verse marked. A second book rather than
     al-Aḥzāb in the first, for the reason step 7 gave: step 7's 59 core
     checks run unchanged.
-  - verify-share-core: 71 checks (12 new: the cap on the table, the long
+  - verify-share-core: 73 checks (14 new: the cap on the table, the long
     book's offered units, the run, the past run, the ḥizb, `rangeOfSpan`
-    against `ayahRange`, the generic book's reason). verify:share: 241
-    checks (50 new, 25 per size): the rubʿ on screen as the default, its
+    against `ayahRange`, the generic book's reason, and `rubsOfParagraphs`
+    on the run, the run one paragraph wider, and a heading alone).
+    verify:share: 253 checks (62 new, 31 per size): the rubʿ on screen as the default, its
     Starts/Ends the core's ids, the file and the record by āyāt, the
     visitor seeing exactly those paragraphs, a rubʿ adjusted one paragraph
     in at each end published and recorded as `blocks` with the unit's
     label, Settings' Update keeping exactly those paragraphs, the four-rubʿ
     run offered and the fifth refused, the ḥizb with no "Through",
-    al-Sajda offered and al-Aḥzāb not, and the generic book's disabled
-    switch with its reason. Screenshots 20–28 in `.verify/share/`.
-  - B: the main chunk grows by 12,632 bytes (1,181,841 → 1,194,473; gzip
-    374.90 → 379.17 kB).
+    al-Sajda offered and al-Aḥzāb not, the generic book's disabled
+    switch with its reason; and after the review, each paragraph select at
+    most 41 options, the four-rubʿ run widened into the fifth refused with
+    D4's sentence and Preview disabled, one rubʿ widened by a paragraph
+    published as chosen, and Settings' Update of the āyāt record keeping
+    exactly its paragraphs and range. Not checked: "Publish as" from an
+    āyāt pick onto an older record (step 4's checks cover the path for
+    chapter picks; the pick's kind does not enter it). Screenshots 20–28
+    and 26a in `.verify/share/`.
+  - B: the main chunk grows by 13,273 bytes (1,181,841 → 1,195,114; 641 of them the review's guard; gzip
+    374.90 → 379.34 kB).
   - U: of the 394 DOM captures only `reader-share.html` moved, in all four
     profiles (one hash before and after, as before): the default sheet now
     opens with the "By chapter" / "By āyāt" switch, and the markup seed's
