@@ -1,11 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { hrefFor } from '../../app/router';
-import type { Block, TocNode } from '../../types';
-import { statsFor, type ShareBundle } from '../../share/bundle';
-import { buildBundle, chapterRange, orderRange, tocSubtree } from '../../share/buildBundle';
-import { generateShareKey, InsecureContextError, sealBundle, toBase64Url } from '../../share/crypto';
+import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
+import type { Block, ShareRecord, TocNode } from '../../types';
+import { statsFor } from '../../share/bundle';
+import { chapterRange, orderRange, tocSubtree } from '../../share/buildBundle';
+import { InsecureContextError } from '../../share/crypto';
 import { shareFileName, shareLinkFor } from '../../share/shareLink';
+import {
+  droppedBy,
+  messageWithoutKey,
+  preselect,
+  sealPick,
+  type PickedRange,
+  type SealedShare,
+} from '../../share/updateShare';
 import { saveFile } from '../../lib/saveFile';
 import { formatBytes } from '../../lib/format';
 import { AnchoredPanel } from './AnchoredPanel';
@@ -17,7 +26,8 @@ import { Button, Spinner } from '../kit';
 // Three steps, because the middle one is the point
 //
 //   choose   the range, defaulting to the chapter on screen
-//   preview  the actual counts and the actual file size
+//   preview  the actual counts and the actual file size, and "Publish as":
+//            a new link, or an update of one this book already has
 //   publish  download the file, record the share, show the link
 //
 // The preview is not an estimate. It builds the bundle and seals it, and the
@@ -35,6 +45,23 @@ import { Button, Spinner } from '../kit';
 // person decides to make a chapter fetchable, and Amendment 18 is explicit that
 // this should be deliberate. The link is shown immediately and is dead until
 // the file is pushed, which the panel states in as many words.
+//
+// ---------------------------------------------------------------------------
+// Publish as (docs/plans/share-updates.md, D3 and Q1, Q4)
+//
+// Settings' Update rebuilds the span a record stored. Everything else that
+// changes a link's text is here: a widened or narrowed range, a re-picked one,
+// and a record from before ranges were stored, which only re-picking can give
+// a range. The preview lists this book's records under "Publish as" and
+// preselects one whose stored range is the pick exactly, else one from before
+// ranges whose label is the pick's; the owner can change it either way. On an
+// update the file is sealed under that record's id and key (share/updateShare.ts,
+// sealPick), so the bytes measured are still the bytes downloaded, and the
+// record takes the new range and counts from the new file. When the new range
+// leaves out paragraphs the published file had, the preview says how many.
+// Chapter mode's limits are the same for an update as for a new link: the
+// pick is made in the same picker, the chapter on screen and at most
+// RANGE_CHOICES chapters after it (41 in all).
 // ---------------------------------------------------------------------------
 
 /** How many following chapters to offer as the end of a range. */
@@ -88,18 +115,60 @@ function downloadLink(id: string, link: string, title: string): void {
   void saveFile(new Blob([text], { type: 'text/plain' }), `${id}.link.txt`);
 }
 
-interface Sealed {
-  bundle: ShareBundle;
-  key: Uint8Array;
-  bytes: Uint8Array;
+interface Sealed extends SealedShare {
+  /** The record this file updates, or null for a new link. */
+  target: ShareRecord | null;
+}
+
+/** The preview: the pick, the records it may update, and the file as sealed now. */
+interface Previewed {
+  /**
+   * The range chosen, with its label and how it was chosen, as they were when
+   * the preview was built: the chapter on screen can change under the open
+   * sheet, and the record must name the range that was sealed. The label used
+   * to be read from the live chapter at Download, so scrolling between Preview
+   * and Download recorded another chapter's title (step 2's review).
+   */
+  pick: PickedRange;
+  /** This book's share records, newest first: the "Publish as" choices. */
+  records: ShareRecord[];
+  sealed: Sealed;
+  /** Paragraphs of the target's published file this pick leaves out; null when unknown. */
+  dropped: number | null;
+  /** True while the file is sealed again for another "Publish as" choice. */
+  resealing: boolean;
 }
 
 type State =
   | { status: 'choosing' }
   | { status: 'working' }
-  | { status: 'preview'; sealed: Sealed }
+  | ({ status: 'preview' } & Previewed)
   | { status: 'published'; sealed: Sealed; link: string }
   | { status: 'error'; message: string };
+
+/**
+ * An error for the sheet. On an update the file is sealed with a stored
+ * record's key, so the message goes through messageWithoutKey, as Settings'
+ * does: no path is known to put the key in one, and none ever can.
+ */
+const messageOf = (cause: unknown, target: ShareRecord | null) =>
+  target
+    ? messageWithoutKey(cause, target)
+    : cause instanceof InsecureContextError || cause instanceof Error
+      ? cause.message
+      : String(cause);
+
+/** The file for a pick and a "Publish as" choice, and what that choice drops. */
+async function sealFor(
+  storage: StorageAdapter,
+  bookId: string,
+  pick: PickedRange,
+  target: ShareRecord | null,
+): Promise<{ sealed: Sealed; dropped: number | null }> {
+  const sealed = { ...(await sealPick(storage, bookId, pick, target)), target };
+  const dropped = target ? await droppedBy(storage, target, pick) : 0;
+  return { sealed, dropped };
+}
 
 export function ShareChapter({
   bookId,
@@ -121,6 +190,10 @@ export function ShareChapter({
   const [state, setState] = useState<State>({ status: 'choosing' });
   const [endNodeId, setEndNodeId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Which seal is current. A preview or a "Publish as" reseal that finishes
+  // after the owner has gone back, or started another, is dropped rather than
+  // bringing an old preview back over the new state.
+  const sealRun = useRef(0);
 
   const ordered = useMemo(() => [...tocNodes].sort((a, b) => a.order - b.order), [tocNodes]);
   const start = tocNodeId ? ordered.find((node) => node.id === tocNodeId) : undefined;
@@ -168,21 +241,39 @@ export function ShareChapter({
 
   const preview = async () => {
     const range = buildRange();
-    if (!range) return;
+    if (!range || !start) return;
+    const pick: PickedRange = {
+      range,
+      label: range.label ?? start.title,
+      by: { kind: 'toc', startTocId: start.id, endTocId: end?.id ?? null },
+    };
+    const run = ++sealRun.current;
     setState({ status: 'working' });
+    let target: ShareRecord | null = null;
     try {
-      const bundle = await buildBundle(storage, { bookId, range });
-      const key = generateShareKey();
-      const bytes = await sealBundle(bundle, key);
-      setState({ status: 'preview', sealed: { bundle, key, bytes } });
+      const records = (await storage.listShareRecords()).filter((record) => record.bookId === bookId);
+      target = preselect(records, bookId, pick);
+      const { sealed, dropped } = await sealFor(storage, bookId, pick, target);
+      if (run !== sealRun.current) return;
+      setState({ status: 'preview', pick, records, sealed, dropped, resealing: false });
     } catch (cause) {
-      setState({
-        status: 'error',
-        message:
-          cause instanceof InsecureContextError || cause instanceof Error
-            ? cause.message
-            : String(cause),
-      });
+      if (run !== sealRun.current) return;
+      setState({ status: 'error', message: messageOf(cause, target) });
+    }
+  };
+
+  /** Another "Publish as" choice: the file is sealed again for it. */
+  const retarget = async (previewed: Previewed, targetId: string | null) => {
+    const target = previewed.records.find((record) => record.id === targetId) ?? null;
+    const run = ++sealRun.current;
+    setState({ status: 'preview', ...previewed, resealing: true });
+    try {
+      const { sealed, dropped } = await sealFor(storage, bookId, previewed.pick, target);
+      if (run !== sealRun.current) return;
+      setState({ status: 'preview', ...previewed, sealed, dropped, resealing: false });
+    } catch (cause) {
+      if (run !== sealRun.current) return;
+      setState({ status: 'error', message: messageOf(cause, target) });
     }
   };
 
@@ -190,22 +281,26 @@ export function ShareChapter({
     const link = shareLinkFor({ id: sealed.bundle.id, key: sealed.key });
     download(sealed.bytes, shareFileName(sealed.bundle.id));
 
-    const stats = statsFor(sealed.bundle);
-    // Recorded before the link is shown, so a share can never exist in the
-    // world with no local record of its key.
-    await storage.putShareRecord({
-      id: sealed.bundle.id,
-      key: toBase64Url(sealed.key),
-      title: sealed.bundle.title,
-      bookId,
-      bookTitle: sealed.bundle.sourceBook.title,
-      rangeLabel: end ? `${start?.title ?? ''} — ${end.title}` : (start?.title ?? ''),
-      createdAt: sealed.bundle.createdAt,
-      bytes: sealed.bytes.length,
-      blocks: stats.blocks,
-      cards: stats.cards,
-      marks: stats.marks,
-    });
+    // Recorded once the download has been started and before the link is
+    // shown, so the link is never on screen without a local record of its
+    // key. (This said "before the link is shown, so a share can never exist
+    // in the world with no record", but the file is already in Downloads by
+    // then, and a failed write here leaves it without one: Q14.) An update
+    // replaces the record under the same id, with the new range and counts.
+    try {
+      await storage.putShareRecord(sealed.record);
+    } catch (cause) {
+      // The file exists and its record does not: on a new link nothing here
+      // keeps its key, and on an update the record still describes the
+      // version before. Either way that file must not be published.
+      setState({
+        status: 'error',
+        message:
+          'The file was downloaded, but the share could not be recorded on this device, so do ' +
+          `not publish that file: delete it and try again. (${messageOf(cause, sealed.target ?? sealed.record)})`,
+      });
+      return;
+    }
 
     setState({ status: 'published', sealed, link });
   };
@@ -244,8 +339,12 @@ export function ShareChapter({
           />
         ) : state.status === 'preview' ? (
           <Preview
-            sealed={state.sealed}
-            onBack={() => setState({ status: 'choosing' })}
+            previewed={state}
+            onTarget={(targetId) => void retarget(state, targetId)}
+            onBack={() => {
+              sealRun.current++;
+              setState({ status: 'choosing' });
+            }}
             onPublish={() => void publish(state.sealed)}
           />
         ) : (
@@ -326,14 +425,18 @@ function Disclosure() {
 }
 
 function Preview({
-  sealed,
+  previewed,
+  onTarget,
   onBack,
   onPublish,
 }: {
-  sealed: Sealed;
+  previewed: Previewed;
+  onTarget: (targetId: string | null) => void;
   onBack: () => void;
   onPublish: () => void;
 }) {
+  const { sealed, records, dropped, resealing } = previewed;
+  const { target } = sealed;
   const stats = statsFor(sealed.bundle);
   const rows: [string, string][] = [
     ['Paragraphs', stats.blocks.toLocaleString()],
@@ -367,12 +470,70 @@ function Preview({
         </p>
       )}
 
+      {/* Shown only when there is something to choose: with no record of
+          this book, "A new link" is the only answer. */}
+      {records.length > 0 && (
+        <div>
+          <label className="mb-1 block font-medium" htmlFor="share-publish-as">
+            Publish as
+          </label>
+          <select
+            id="share-publish-as"
+            value={target?.id ?? ''}
+            disabled={resealing}
+            onChange={(event) => onTarget(event.target.value || null)}
+            className="w-full rounded-md border border-rule bg-surface px-2 py-1.5 text-sm"
+          >
+            <option value="">A new link</option>
+            {records.map((record) => (
+              <option key={record.id} value={record.id}>
+                Update «{record.rangeLabel || record.title}» (rev {record.revision ?? 1},{' '}
+                {new Date(record.updatedAt ?? record.createdAt).toLocaleDateString()})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {target && (
+        <>
+          <p className="text-[11px] text-muted">
+            The link stays the same: this file replaces the published one as revision{' '}
+            {sealed.bundle.revision}, and the record takes this range.
+          </p>
+          {dropped === null ? (
+            <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
+              The paragraphs this link published cannot be counted now (they were not recorded, or
+              the book has changed since), so check this range covers what you mean to keep.
+            </p>
+          ) : (
+            dropped > 0 && (
+              <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
+                {dropped.toLocaleString()} {dropped === 1 ? 'paragraph' : 'paragraphs'} of the
+                published version {dropped === 1 ? 'is' : 'are'} not in this range: anyone with the
+                link loses {dropped === 1 ? 'it' : 'them'}.
+              </p>
+            )
+          )}
+          {/* Q7, as in Settings' Update: the history is readable by anyone who
+              holds the key. */}
+          <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
+            Git keeps every version you push, all under this one key, so anyone with the link can
+            read the earlier ones too, notes you have since deleted included. If a version must not
+            reach them, publish it as a new link instead.
+          </p>
+        </>
+      )}
+
       <div className="flex gap-2">
-        <Button onClick={onBack}>Change the range</Button>
-        <Button variant="primary" onClick={onPublish}>
-          Download the file
+        <Button onClick={onBack} disabled={resealing}>
+          Change the range
+        </Button>
+        <Button variant="primary" onClick={onPublish} disabled={resealing}>
+          {target ? 'Download the update' : 'Download the file'}
         </Button>
       </div>
+      {resealing && <Spinner label="Sealing…" />}
     </>
   );
 }
@@ -394,28 +555,58 @@ function Published({
           is stated as a requirement rather than left as an incidental detail
           in step one. Getting it wrong produces a dead link whose error points
           at the link rather than at the file. */}
+      {/* The same true thing Settings' Update says: share:add reads the id
+          from the file's header and files it under this name, so a renamed
+          download is fine through it; moved by hand, it must be renamed. */}
       <p className="rounded-md border border-rule bg-parchment px-2.5 py-2 text-[11px]">
         The file must be named exactly{' '}
         <code className="rounded bg-rule/40 px-1 break-all">
           {shareFileName(sealed.bundle.id)}
-        </code>
-        . If your browser saved it under a different name, rename it — the link looks the
-        chapter up by that name.
+        </code>{' '}
+        in <code className="rounded bg-rule/40 px-1">public/shares/</code>: the link looks the
+        chapter up by that name. If your browser saved it under another name,{' '}
+        <code className="rounded bg-rule/40 px-1">npm run share:add</code> files it under the
+        right one, since it reads the id from the file; moved by hand, it must be renamed.
       </p>
 
-      <ol className="list-decimal space-y-1 pl-4 text-muted">
-        <li>
-          Downloaded ({formatBytes(sealed.bytes.length)}). Check the name matches above.
-        </li>
-        <li>
-          Move it into <code className="rounded bg-rule/40 px-1">public/shares/</code> in the
-          repository.
-        </li>
-        <li>
-          Commit and push to <code className="rounded bg-rule/40 px-1">main</code>. No release is
-          needed — the link works as soon as GitHub has the file.
-        </li>
-      </ol>
+      {sealed.target ? (
+        <>
+          {/* D3's wording. "Minutes" waits on the owner's curl measurement of
+              raw.githubusercontent's cache (D5, "Checks → Owner only"), as
+              Settings' Update does. */}
+          <ol className="list-decimal space-y-1 pl-4 text-muted">
+            <li>
+              Downloaded ({formatBytes(sealed.bytes.length)}). The link is unchanged.
+            </li>
+            <li>
+              Put it in <code className="rounded bg-rule/40 px-1">public/shares/</code> with{' '}
+              <code className="rounded bg-rule/40 px-1 break-all">
+                npm run share:add -- --replace &lt;the file&gt;
+              </code>
+              , replacing the published copy.
+            </li>
+            <li>
+              Commit and push to <code className="rounded bg-rule/40 px-1">main</code>. Visitors
+              see the new version on their next load, after GitHub&apos;s cache lets go of the old
+              file (minutes).
+            </li>
+          </ol>
+        </>
+      ) : (
+        <ol className="list-decimal space-y-1 pl-4 text-muted">
+          <li>
+            Downloaded ({formatBytes(sealed.bytes.length)}). Check the name matches above.
+          </li>
+          <li>
+            Move it into <code className="rounded bg-rule/40 px-1">public/shares/</code> in the
+            repository.
+          </li>
+          <li>
+            Commit and push to <code className="rounded bg-rule/40 px-1">main</code>. No release is
+            needed — the link works as soon as GitHub has the file.
+          </li>
+        </ol>
+      )}
 
       <div>
         <p className="mb-1 font-medium">The link</p>

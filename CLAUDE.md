@@ -34,6 +34,7 @@ its progress log. `docs/STATUS.md` says where every feature stands, and
 | `npm run verify:storage` | Playwright: the IndexedDB schema after a fresh install and every upgrade, and the rows after every storage method, backup and transfer path, against `docs/refactor/phase4/storage.json` (~20 s) | anywhere |
 | `npm run verify:translate` | Playwright: the translate pipeline through the real reader (selection → Translate, cache hit, retranslate, stale card, errors, batch, no key, Claude with cost and web search, on device) with canned Gemini and Anthropic responses and fake keys, against `docs/refactor/phase5/translate.json` (~70 s) | anywhere |
 | `npm run verify:library` | Playwright: the Library's pins, drag to reorder (a held touch on the tablet sizes, the mouse on a desktop) within and across sections and folders, the menu's Move earlier / Move later (and a long press opening it), folders, and a book deleted and imported again keeping its place, on both tablet sizes and a desktop; screenshots into `.verify/library/` (~80 s) | anywhere |
+| `npm run verify:share` | first the core check, `scripts/verify-share-core.ts` (Vite SSR build into `.verify/share-core`, no browser, no fixtures): the committed rubʿ table `src/quran/divisions.ts` (240 increasing starts, each a real āyah, 60 ḥizb, 30 juzʾ, the last ending at 114:6, rubʿ 106 at 15:49 by the owner's ruling); then Playwright: shared chapters on a synthetic tafsīr (`scripts/tafsirFixture.mjs`), on its own build with a fake raw-GitHub base URL in `.verify/share-dist`: the owner's Share → Preview → Download at both tablet sizes (the file decrypted and checked against the chapter, the `shareRecords` row, the link, Published chapters), the visitor's link with the file on GitHub, with only the deployed copy, and with neither; Settings' Update (and its refusals) and the visitor after it, the share sheet's "Publish as" (same, wider, narrower, an old record) and the visitor of the wider file; and `share:add` in a temporary folder, with `--replace` and its refusal; screenshots into `.verify/share/` (~55–90 s; the core part well under 1 s after its build) | anywhere |
 | `npm run stage` | a build on Cloudflare staging, against the staging proxy, to try on the tablet before tagging (`-- --production-proxy` for production's) | owner's PC |
 | `npm run proxy:stage` | deploy `proxy/worker.js` to the staging proxy, `hashiya-proxy-staging` | owner's PC (or a session the owner tells to) |
 | `npm run proxy:deploy` | deploy it to production, `hashiya-proxy`; asks first. At release: this, check, then tag | the owner only |
@@ -54,7 +55,24 @@ change touches anything it covers (`shamela/`, `ingest/`, `lib/`,
 - **Let an API key leave `localStorage`.** Keys live only behind
   `services/secrets.ts`. Never in `AppSettings`, a backup, a log, the retrieval
   log, an error message or a URL. The one exception is the whole-tablet
-  transfer, and only when its "Include my API keys" box is ticked.
+  transfer, and only when its "Include my API keys" box is ticked. The
+  share publishing token is an API key under this rule: its storage key
+  belongs in `API_KEY_STORAGE_KEYS`, or the transfer carries it every time.
+  A shared chapter's decryption key is not; it is content, in the link
+  (`types/share.ts`). The second exception is the owner's decision of
+  2026-12-12 (`docs/plans/share-updates.md`, Part 4): a shared chapter
+  sealed with "Let readers translate with my Gemini key" ticked carries
+  that Gemini key inside its encrypted bundle, and nowhere else. The key is
+  the one saved as "Gemini key for shared chapters", which is in
+  `API_KEY_STORAGE_KEYS`, not the owner's own Gemini key. Never in clear:
+  not in the repository, the link or any URL, `shareRecords` (which holds
+  only `readerKey: true`), a log, an error message or `share:add`'s output.
+  The visitor's app keeps it in memory for the share view only and never
+  writes it to their `secrets.ts`, localStorage or IndexedDB. Anyone with
+  the link can read it, and git history keeps every sealed copy, so
+  withdrawing a share does not take it back: only rotating the key at
+  Google does. A share record and its published file together open the
+  key, so the work backup and the whole-tablet transfer reach it too.
 - **Add a dependency** without the owner's OK. Name it, its size, and why the
   platform cannot do it.
 - **Force-push, rebase a pushed branch, amend a pushed commit, or move a tag.**

@@ -2,6 +2,10 @@
 //
 //   npm run share:add -- ~/Downloads/whatever-the-browser-called-it.bin
 //   npm run share:add -- ~/Downloads            # every bundle in a folder
+//   npm run share:add -- --replace ~/Downloads/<id>.bin   # an update
+//
+// `--replace` is a flag, before or after the paths, and applies to every
+// bundle the command files: a named file, or each bundle found in a folder.
 //
 // ---------------------------------------------------------------------------
 // Why this exists
@@ -16,7 +20,26 @@
 // src/share/crypto.ts), precisely so this is recoverable with no key and no
 // access to the device that made it. This script reads it and does the rename.
 //
-// No dependencies, no network, and it never overwrites without being told to.
+// No dependencies, no network, and it never overwrites a different file
+// without being told to.
+//
+// ---------------------------------------------------------------------------
+// Updates (docs/plans/share-updates.md, D7 and Q8)
+//
+// An update keeps the id, so its file has the same name as the published one.
+// A file identical to the one in public/shares/ is skipped. A different one
+// replaces it only with --replace; without it, nothing is written, both files'
+// sizes and modification times are printed with the command to run again,
+// and the exit code is 1. The script cannot say which file is newer: the
+// revision is inside the encrypted body, and this script has no key (putting
+// it in the clear header would change the layout every installed build
+// reads). So the times are printed for the owner to judge, and the flag is
+// the owner saying "this one".
+//
+// In a folder the same holds per file. That includes a misnamed copy already
+// inside public/shares/, which is renamed in place: if a different file
+// already has its id's name, it is left where it is, misnamed, until the
+// owner runs the command again with --replace or deletes it.
 // ---------------------------------------------------------------------------
 
 import {
@@ -71,17 +94,36 @@ function candidates(target) {
     .filter((file) => statSync(file).isFile());
 }
 
-const targets = process.argv.slice(2);
-if (targets.length === 0) {
-  console.error('Usage: npm run share:add -- <file-or-folder> [...]');
+const args = process.argv.slice(2);
+// A flag, wherever it stands. It used to be read as a path ("not found"),
+// which the app's own instructions would have hit.
+const replace = args.includes('--replace');
+// A bare `--` is npm's separator, if it reaches here at all.
+const unknown = args.filter((arg) => arg.startsWith('--') && arg !== '--replace' && arg !== '--');
+const targets = args.filter((arg) => !arg.startsWith('--'));
+if (targets.length === 0 || unknown.length > 0) {
+  if (unknown.length > 0) console.error(`Unknown option: ${unknown.join(' ')}`);
+  console.error('Usage: npm run share:add -- [--replace] <file-or-folder> [...]');
   console.error('Reads each share bundle\'s id from its header and files it under public/shares/.');
+  console.error('--replace: replace a published file with the same id that differs (an update).');
   process.exit(1);
+}
+
+/** "1,234 bytes, modified 2026-12-12 09:41:07" */
+function describe(path, length) {
+  const modified = statSync(path).mtime;
+  const pad = (n) => String(n).padStart(2, '0');
+  const local =
+    `${modified.getFullYear()}-${pad(modified.getMonth() + 1)}-${pad(modified.getDate())} ` +
+    `${pad(modified.getHours())}:${pad(modified.getMinutes())}:${pad(modified.getSeconds())}`;
+  return `${length.toLocaleString('en-US')} bytes, modified ${local}`;
 }
 
 if (!existsSync(SHARES_DIR)) mkdirSync(SHARES_DIR, { recursive: true });
 
 let added = 0;
 let skipped = 0;
+let refused = 0;
 
 for (const target of targets) {
   for (const file of candidates(target)) {
@@ -117,9 +159,21 @@ for (const target of targets) {
         console.log(`  already present, identical: ${found.id}.bin`);
         continue;
       }
-      // A republished chapter keeping its link. Replacing is the intent, and
-      // saying so matters — this is the one case where the command changes a
-      // chapter people already hold a link to.
+      // An update, or a stale download of the same share: this script cannot
+      // tell which (see Updates above), and this is the one case where the
+      // command changes a chapter people already hold a link to. So it is
+      // done only when asked, and said either way.
+      if (!replace) {
+        console.error(
+          `  refused: ${basename(file)} has the id ${found.id}, and public/shares/${found.id}.bin differs.\n` +
+            `    public/shares/${found.id}.bin: ${describe(destination, existing.length)}\n` +
+            `    ${basename(file)}: ${describe(file, buffer.length)}\n` +
+            `    Which is newer cannot be read without the key. If ${basename(file)} is the update to publish:\n` +
+            `      npm run share:add -- --replace "${file}"`,
+        );
+        refused += 1;
+        continue;
+      }
       console.log(`  replacing ${found.id}.bin (${existing.length} → ${buffer.length} bytes)`);
     }
 
@@ -141,6 +195,8 @@ for (const target of targets) {
 }
 
 console.log(
-  `\n${added} bundle(s) filed${skipped > 0 ? `, ${skipped} skipped` : ''}.` +
+  `\n${added} bundle(s) filed${skipped > 0 ? `, ${skipped} skipped` : ''}` +
+    `${refused > 0 ? `, ${refused} refused (different from the published file; see above)` : ''}.` +
     (added > 0 ? '\nCommit and push to main — no release needed.' : ''),
 );
+if (refused > 0) process.exitCode = 1;

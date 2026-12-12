@@ -131,6 +131,13 @@ export interface BuildOptions {
   range: ShareRange;
   /** Overrides the title derived from the book and the chapter heading. */
   title?: string;
+  /**
+   * The share this bundle updates, from its record. With it the bundle keeps
+   * that id and its createdAt, so it is sealed under the same link, and its
+   * revision follows the record's; without it this is a new share, revision 1.
+   * The caller seals it with the record's key (docs/plans/share-updates.md, D1).
+   */
+  previous?: { id: string; createdAt: number; revision: number };
 }
 
 /**
@@ -188,9 +195,11 @@ export async function buildBundle(
   // fragment.
   const tocNodes = allToc;
 
+  const { previous } = options;
+
   return {
     version: SHARE_VERSION,
-    id: generateShareId(),
+    id: previous?.id ?? generateShareId(),
     title: options.title ?? [book.title, range.label].filter(Boolean).join(' — '),
     sourceBook: {
       bookId: book.id,
@@ -199,7 +208,9 @@ export async function buildBundle(
       author: book.author,
       publisher: book.publisher,
     },
-    createdAt: Date.now(),
+    createdAt: previous?.createdAt ?? Date.now(),
+    ...(previous ? { updatedAt: Date.now() } : {}),
+    revision: previous ? previous.revision + 1 : 1,
     blocks: range.blocks,
     pageMeta,
     tocNodes,

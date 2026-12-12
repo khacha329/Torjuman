@@ -175,7 +175,9 @@ again with `npm run proxy:stage` and `npm run proxy:deploy`.
 
 Without the binding, `/transfer/` answers "not set up on this proxy" and
 nothing else is affected. A transfer uses one KV write per 8 MB piece; the free tier allows
-1,000 writes and 1 GB a day, so a 100 MB library is 13 writes.
+1,000 writes a day to different keys (1 a second to the same key) and 1 GB of storage per
+account and per namespace, so a 100 MB library is 13 writes. (Cloudflare's docs, checked
+2026-12-11; this line said "1 GB a day" until then, which was wrong: 1 GB is storage.)
 
 ---
 

@@ -38,6 +38,16 @@ import type { PageMeta } from '../platform/storage/StorageAdapter';
 // verse translation and tafsīr therefore work in a shared view at no cost in
 // bundle size, which is why they are absent from this type.
 // ---------------------------------------------------------------------------
+// Updates
+//
+// An update replaces the file under the same id and key, so the link shows the
+// new version. What changes is the owner's work on the range — cards, marks,
+// notes — and, within the limits a share is held to, the range itself. A share
+// that was ever committed keeps every earlier version in git history under the
+// same key: anyone holding the link can read every version that was ever
+// pushed, including notes later deleted. A version that must not be readable
+// by link holders is a new link, not an update.
+// ---------------------------------------------------------------------------
 
 /**
  * Bumped when a field changes meaning or disappears.
@@ -78,7 +88,25 @@ export interface ShareBundle {
   /** "Riyāḍ aṣ-Ṣāliḥīn — Bāb al-Ikhlāṣ". Shown in the banner. */
   title: string;
   sourceBook: ShareSource;
+  /** When the link was first published. An update keeps it. */
   createdAt: number;
+  /**
+   * When this version was sealed, on an update; absent on a first publish.
+   *
+   * Optional, and with no SHARE_VERSION bump, because files published before
+   * updates existed lack it and their links must keep opening. The version
+   * is bumped only when a field changes meaning or disappears, and
+   * `isShareBundle` checks the required fields and ignores any others, so an
+   * older build opens an updated file too and simply does not show this.
+   */
+  updatedAt?: number;
+  /**
+   * 1 on a first publish, one more on each update. Absent on a file from
+   * before updates existed, which reads as 1. Optional for the reasons above.
+   * A display, not a lock: two tablets holding the same record can each
+   * update the share, and their numbers can collide.
+   */
+  revision?: number;
 
   blocks: Block[];
   /**
