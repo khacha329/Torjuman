@@ -263,6 +263,22 @@ The core goes in a new `share/updateShare.ts`, used by both UIs:
   key and createdAt; new `updatedAt`, `revision`, counts, bytes, and the
   descriptor.
 
+As built (steps 3 and 4): `rangeForRecord` is as above, with the checks in
+D2's "As built" paragraph. `recordAfter` and `Rebuilt` are gone. Instead:
+
+- `sealPick(storage, bookId, pick, target)` seals a picked range. With no
+  target, it gets a new id and a fresh key. With one, it takes that record's
+  id and key, with `previous` (createdAt, revision + 1).
+- `recordFor(bundle, bytes, keyText, label, by)` is the one record builder
+  for a first publish, "Publish as" and Settings' Update. It takes the
+  range, `blocks`, counts, size, revision and `updatedAt` from the new file,
+  so the next Update's count check holds.
+- `preselect(records, bookId, pick)` follows D3.
+- `droppedBy(storage, record, pick)` counts the published paragraphs a pick
+  leaves out.
+- `rebuild(storage, record)` is `rangeForRecord`, then `sealPick` with the
+  record as target.
+
 The rejected alternative is a new key per update under the same id. The link
 carries the key, so a new key is a new link. That is "Publish as a new link",
 which stays available as its own choice.
