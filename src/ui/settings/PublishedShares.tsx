@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import type { ShareRecord } from '../../types';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
-import { blockerText, messageWithoutKey, rebuild, updateBlocker, type Rebuilt, type UpdateBlocker } from '../../share/updateShare';
+import { blockerText, messageWithoutKey, rebuild, updateBlocker, type SealedShare, type UpdateBlocker } from '../../share/updateShare';
 import { Button, SettingsSection, Spinner } from '../kit';
 import { formatBytes } from '../../lib/format';
 import { saveFile } from '../../lib/saveFile';
@@ -238,8 +238,8 @@ function Withdraw({
 
 type UpdateState =
   | { status: 'working' }
-  | { status: 'ready'; rebuilt: Rebuilt }
-  | { status: 'downloaded'; rebuilt: Rebuilt }
+  | { status: 'ready'; rebuilt: SealedShare }
+  | { status: 'downloaded'; rebuilt: SealedShare }
   | { status: 'blocked'; blocker: UpdateBlocker }
   | { status: 'error'; message: string };
 
@@ -284,7 +284,7 @@ function Update({
     // file a second time.
   }, [storage, opened]);
 
-  const download = async (rebuilt: Rebuilt) => {
+  const download = async (rebuilt: SealedShare) => {
     // The same name as the first file: the link looks the chapter up by it.
     void saveFile(
       new Blob([rebuilt.bytes as BlobPart], { type: 'application/octet-stream' }),
@@ -312,8 +312,8 @@ function Update({
 
       {(state.status === 'ready' || state.status === 'downloaded') && (
         <>
-          {/* True as stated: rebuild accepts a cut only when its first and last
-              paragraph ids and its paragraph count equal the published file's
+          {/* As far as it can be checked: rebuild accepts a cut only when both
+              ends and the paragraph count equal the published file's
               (share/updateShare.ts, rangeForRecord). */}
           <p className="text-muted">
             The same paragraphs as published, with the cards and marks they hold now.
@@ -380,7 +380,7 @@ function Update({
 }
 
 /** Published against rebuilt: the share sheet's preview rows, before and after. */
-function Comparison({ record, rebuilt }: { record: ShareRecord; rebuilt: Rebuilt }) {
+function Comparison({ record, rebuilt }: { record: ShareRecord; rebuilt: SealedShare }) {
   const rows: [string, string, string][] = [
     ['Paragraphs', record.blocks.toLocaleString(), rebuilt.record.blocks.toLocaleString()],
     ['Cards', record.cards.toLocaleString(), rebuilt.record.cards.toLocaleString()],

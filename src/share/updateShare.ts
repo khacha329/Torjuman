@@ -2,9 +2,10 @@ import type { StorageAdapter } from '../platform/storage/StorageAdapter';
 import type { Block, ShareRecord, ShareRecordRange, TocNode } from '../types';
 import { statsFor, type ShareBundle } from './bundle';
 import { buildBundle, chapterRange, orderRange, type ShareRange } from './buildBundle';
-import { fromBase64Url, sealBundle } from './crypto';
+import { fromBase64Url, generateShareKey, sealBundle, toBase64Url } from './crypto';
 
-// Updating a share: a new body under the same link.
+// Sealing a share, new or updated: a new body under a new link, or under the
+// same one.
 //
 // ---------------------------------------------------------------------------
 // Same id, same key, same span
@@ -14,19 +15,22 @@ import { fromBase64Url, sealBundle } from './crypto';
 // revision) and sealed with the record's own key. sealBundle draws a fresh IV
 // on every call, so a second body under one key is sound (crypto.ts).
 //
-// What is rebuilt is the span the record stored (docs/plans/share-updates.md,
-// D2 and the owner's answer to Q3): exactly the paragraphs the owner previewed
-// and published, or nothing. The record keeps the span's first and last block
+// What Settings rebuilds is the span the record stored
+// (docs/plans/share-updates.md, D2 and the owner's answer to Q3): the
+// paragraphs the owner previewed and published, as far as both ends and the
+// paragraph count can check, or nothing. The record keeps the span's first and last block
 // ids and how it was chosen, and the span is cut again the way the publish cut
 // it: a single chapter from its heading (chapterRange, the TOC subtree), a run
 // of chapters as the order span between the stored ends (orderRange). The cut
 // is accepted only if its first id, its last id and its paragraph count all
 // equal what was published; otherwise the update is refused with directions,
 // since a contents re-read or a repair can move paragraphs without anyone
-// noticing. Changing the range is the share sheet's job.
+// noticing. Changing the range is the share sheet's job: its "Publish as"
+// seals a newly picked range under an existing record's id and key
+// (`sealPick`), and the record takes the new range and counts.
 //
 // Nothing here writes: the caller downloads the file and then stores the
-// record `rebuild` returns, as a first publish does.
+// record `sealPick` or `rebuild` returns, as a first publish does.
 // ---------------------------------------------------------------------------
 
 /** Why a record cannot be updated from Settings, with what to do instead. */
@@ -170,61 +174,152 @@ export async function rangeForRecord(storage: StorageAdapter, record: ShareRecor
     cut = orderRange(blocks, first.order, last.order);
   }
 
-  // Both ends in place is not enough: between them a sub-heading can have
-  // moved in or out of the chapter (its parentId changed) or paragraphs been
-  // added or dropped, when the contents were read again (FOUND_ISSUES 230 and
-  // 233 are how). The record's count is the published file's own (statsFor,
-  // rewritten after every update), and a book's paragraphs change only when
-  // the book is re-read or repaired, never through cards or marks, so a
-  // different count is real drift and nothing else.
+  // Both ends in place is not enough. Paragraphs are added or dropped between
+  // them when a page is fetched again or re-parsed, or a crawl fills a page
+  // that was empty; and a contents re-read can move a sub-heading in or out of
+  // the chapter (its parentId, FOUND_ISSUES 230), though it writes no blocks
+  // (233). The record's count is the published file's own (statsFor, rewritten
+  // after every update), and cards and marks never change a book's
+  // paragraphs, so a different count is drift in the book and nothing else.
   if (cut.blocks.length !== record.blocks) {
     return { ok: false, blocker: { reason: 'contents-changed' } };
   }
   return { ok: true, range: { ...cut, label }, label };
 }
 
-export interface Rebuilt {
+/** A sealed file, and the record to store once its download has started. */
+export interface SealedShare {
   bundle: ShareBundle;
-  /** The file to download as `<id>.bin`: the same name as before. */
+  /** The key the file is sealed with: the record's own on an update. */
+  key: Uint8Array;
+  /** The file to download as `<id>.bin`: on an update, the same name as before. */
   bytes: Uint8Array;
-  /** The record to store once the download has been started. */
   record: ShareRecord;
 }
 
+/** A range picked in the share sheet, as it was when the preview was built. */
+export interface PickedRange {
+  range: ShareRange;
+  /** The row's label: the chapter's title, or the first and last joined by a dash. */
+  label: string;
+  by: ShareRecordRange['by'];
+}
+
 /**
- * The record after an update: the same id, key, createdAt and range; the
- * next revision and its time; the counts, size, title and label of the new
- * file.
+ * The record a sealed file is stored under: everything from the file itself
+ * (id, createdAt, revision, updatedAt, title, counts, size, its first and
+ * last paragraph), the key it was sealed with, and how its range was chosen.
+ * One function for a first publish and for both kinds of update, so a
+ * "Publish as" record cannot keep the old span or count that the next
+ * Settings Update would check against (the count check in rangeForRecord).
  */
-export function recordAfter(record: ShareRecord, bundle: ShareBundle, bytes: Uint8Array, label: string): ShareRecord {
+export function recordFor(
+  bundle: ShareBundle,
+  bytes: Uint8Array,
+  keyText: string,
+  label: string,
+  by: ShareRecordRange['by'],
+): ShareRecord {
   const stats = statsFor(bundle);
   return {
-    ...record,
+    id: bundle.id,
+    key: keyText,
     title: bundle.title,
+    bookId: bundle.sourceBook.bookId,
     bookTitle: bundle.sourceBook.title,
     rangeLabel: label,
+    createdAt: bundle.createdAt,
     bytes: bytes.length,
     blocks: stats.blocks,
     cards: stats.cards,
     marks: stats.marks,
-    updatedAt: bundle.updatedAt,
-    revision: bundle.revision,
+    // The span as sealed, by block id, so an update rebuilds exactly what
+    // was previewed and published (docs/plans/share-updates.md, D2).
+    range: {
+      firstBlockId: bundle.blocks[0].id,
+      lastBlockId: bundle.blocks[bundle.blocks.length - 1].id,
+      by,
+    },
+    revision: bundle.revision ?? 1,
+    // Absent on a first publish, as before updates existed.
+    ...(bundle.updatedAt !== undefined ? { updatedAt: bundle.updatedAt } : {}),
   };
+}
+
+/**
+ * Build and seal a picked range: under a new id and a fresh key, or, given a
+ * record, under that record's id and key as its next revision. The same file
+ * the preview measures is the one downloaded, so this runs again whenever the
+ * choice under "Publish as" changes.
+ */
+export async function sealPick(
+  storage: StorageAdapter,
+  bookId: string,
+  pick: PickedRange,
+  target: ShareRecord | null,
+): Promise<SealedShare> {
+  const bundle = await buildBundle(storage, {
+    bookId,
+    range: pick.range,
+    ...(target
+      ? { previous: { id: target.id, createdAt: target.createdAt, revision: target.revision ?? 1 } }
+      : {}),
+  });
+  const key = target ? fromBase64Url(target.key) : generateShareKey();
+  const bytes = await sealBundle(bundle, key);
+  const keyText = target ? target.key : toBase64Url(key);
+  return { bundle, key, bytes, record: recordFor(bundle, bytes, keyText, pick.label, pick.by) };
+}
+
+/**
+ * The record "Publish as" offers first for a pick (docs/plans/share-updates.md,
+ * D3): one of this book's records whose stored range is the pick exactly;
+ * else, for a record from before ranges were stored, one whose label is the
+ * pick's (only a preselection the owner sees and can change, Q4); else none,
+ * a new link. Records come newest first, so the newest match wins.
+ */
+export function preselect(records: ShareRecord[], bookId: string, pick: PickedRange): ShareRecord | null {
+  const first = pick.range.blocks[0]?.id;
+  const last = pick.range.blocks[pick.range.blocks.length - 1]?.id;
+  const sameBy = (by: ShareRecordRange['by']) => JSON.stringify(by) === JSON.stringify(pick.by);
+  const ofBook = records.filter((record) => record.bookId === bookId);
+  return (
+    ofBook.find(
+      (record) =>
+        record.range !== undefined &&
+        record.range.firstBlockId === first &&
+        record.range.lastBlockId === last &&
+        sameBy(record.range.by),
+    ) ??
+    ofBook.find((record) => record.range === undefined && record.rangeLabel === pick.label) ??
+    null
+  );
+}
+
+/**
+ * How many paragraphs the record's published file has that the pick leaves
+ * out: what anyone holding the link loses with this update. Null when that
+ * cannot be counted: a record from before ranges were stored, or one whose
+ * span can no longer be cut as it was published (the same checks as
+ * Settings' Update).
+ */
+export async function droppedBy(storage: StorageAdapter, record: ShareRecord, pick: PickedRange): Promise<number | null> {
+  const found = await rangeForRecord(storage, record);
+  if (!found.ok) return null;
+  const kept = new Set(pick.range.blocks.map((block) => block.id));
+  return found.range.blocks.filter((block) => !kept.has(block.id)).length;
 }
 
 /** Rebuild the record's span, sealed under its own id and key. */
 export async function rebuild(
   storage: StorageAdapter,
   record: ShareRecord,
-): Promise<{ ok: true; rebuilt: Rebuilt } | { ok: false; blocker: UpdateBlocker }> {
+): Promise<{ ok: true; rebuilt: SealedShare } | { ok: false; blocker: UpdateBlocker }> {
   const found = await rangeForRecord(storage, record);
   if (!found.ok) return found;
-
-  const bundle = await buildBundle(storage, {
-    bookId: record.bookId,
-    range: found.range,
-    previous: { id: record.id, createdAt: record.createdAt, revision: record.revision ?? 1 },
-  });
-  const bytes = await sealBundle(bundle, fromBase64Url(record.key));
-  return { ok: true, rebuilt: { bundle, bytes, record: recordAfter(record, bundle, bytes, found.label) } };
+  // rangeForRecord found it, so the record has a range; checked again only
+  // for the type.
+  if (!record.range) return { ok: false, blocker: { reason: 'no-range' } };
+  const rebuilt = await sealPick(storage, record.bookId, { range: found.range, label: found.label, by: record.range.by }, record);
+  return { ok: true, rebuilt };
 }

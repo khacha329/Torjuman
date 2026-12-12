@@ -43,6 +43,16 @@
 //     the row says "rev 2 · updated …" and stays in its place. A record from
 //     before ranges were stored, one whose book is not in the library and one
 //     whose span's ends are gone each show Update disabled with their reason;
+//   - the owner re-publishes from the share sheet (step 4, "Publish as"): the
+//     same range is preselected as an update of its record; a wider range,
+//     picked as an update, keeps the file name and link, carries both sūrahs
+//     as the next revision, and the record takes the new range and count (so
+//     Settings' Update on it still passes its count check), with the label of
+//     the range previewed even after the reader scrolled under the sheet; a
+//     narrower one says how many paragraphs the link loses and is accepted
+//     after it; a record from before ranges is preselected by its label and
+//     gains a range by re-picking. A visitor then sees the wider file whole
+//     under the first link;
 //   - the visitor, in a fresh context with an empty database: the link with
 //     the file on "GitHub" loads; with GitHub answering 404 and the deployed
 //     copy present it still loads (today's fallback, recorded as behaviour: it
@@ -581,8 +591,154 @@ async function ownerSide(browser, base, profile, dir) {
     [spanStored.revision, spanStored.range, spanStored.blocks, spanStored.rangeLabel],
     [2, spanRecord.range, spanIds.length, `${surahTitle(earlier)} — ${SHARED_TITLE}`]);
 
+  // ---- step 4: "Publish as" in the share sheet --------------------------------
+  //
+  // The same range is offered as an update of its record; a wider one is
+  // published under the same link and the record takes the new range and
+  // count, so Settings' Update still passes its count check; a narrower one
+  // says how many paragraphs the link loses; a record from before ranges is
+  // preselected by its label and gains a range by re-picking.
+  console.log('  -- the owner re-publishes from the share sheet ("Publish as")');
+  const later = SURAHS[SURAHS.findIndex((surah) => surah.number === SHARED_SURAH) + 1];
+  const laterIds = bookBlocks.filter((block) => block.tocNodeId === tocNodeId(later.number)).map((block) => block.id);
+  const earlierIds = bookBlocks.filter((block) => block.tocNodeId === tocNodeId(earlier.number)).map((block) => block.id);
+  const widerLabel = `${SHARED_TITLE} — ${surahTitle(later)}`;
+  // From before ranges were stored, labelled with the earlier sūrah's title.
+  const oldRecord = legacy(surahTitle(earlier), BOOK, 8000, { id: 'old-record-no-range', blocks: earlierIds.length });
+  await idb(page, 'put', 'shareRecords', [oldRecord]);
+  const ofBook = (await idb(page, 'all', 'shareRecords')).filter((row) => row.bookId === BOOK).length;
+
+  const sheetFor = async (chapter, through) => {
+    await page.goto(`${base}#/read/${BOOK}`);
+    await page.reload();
+    await header.getByText(BOOK_TITLE).waitFor();
+    await page.locator('[data-block-id]').first().waitFor();
+    await press(profile, page.getByRole('button', { name: 'Contents' }));
+    await press(profile, page.getByRole('dialog', { name: 'Table of contents' }).getByRole('button', { name: chapter }));
+    await header.getByText(chapter).waitFor({ timeout: 5000 });
+    await press(profile, header.getByRole('button', { name: 'Share' }));
+    await page.getByText('Publish a chapter').waitFor();
+    if (through) {
+      await page.locator('select', { has: page.locator('option', { hasText: 'Just this chapter' }) }).selectOption({ label: through });
+    }
+    await press(profile, page.getByRole('button', { name: 'Preview what will be published' }));
+    await page.getByRole('button', { name: /^Download the (file|update)$/ }).waitFor();
+  };
+  const publishAs = page.getByLabel('Publish as');
+  // Waits for the file sealed for that record: its revision line appears only
+  // once the reseal is done. The button alone is not enough when another
+  // record was preselected, since its label is already "Download the update".
+  const asUpdateOf = async (id, revision) => {
+    await publishAs.selectOption(id);
+    await page.getByText(`replaces the published one as revision ${revision}`).waitFor();
+  };
+  const downloadUpdate = async (name) => {
+    const downloading = page.waitForEvent('download');
+    await press(profile, page.getByRole('button', { name: 'Download the update' }));
+    const file = await downloading;
+    const path = join(dir, name);
+    await file.saveAs(path);
+    await page.getByText('The link is unchanged.').waitFor();
+    return { suggested: file.suggestedFilename(), bytes: readFileSync(path), link: (await page.locator('p.font-mono').textContent()).trim() };
+  };
+  const recordById = async (id) => (await idb(page, 'all', 'shareRecords')).find((row) => row.id === id);
+  const droppedWarning = page.getByText(/of the published version (is|are) not in this range/);
+
+  // The same range: its record, preselected.
+  await sheetFor(SHARED_TITLE);
+  check('Publish as: the same range is preselected as an update of its record',
+    [await publishAs.inputValue(), await page.getByRole('button', { name: 'Download the update' }).count(), await droppedWarning.count()],
+    [record.id, 1, 0]);
+  check('Publish as: "A new link" and each of this book\'s records, not another book\'s',
+    await publishAs.locator('option').evaluateAll((options) => options.map((option) => option.value)).then((values) => [values.length, values[0], values.includes('كتاب محذوف')]),
+    [ofBook + 1, '', false]);
+  await shot('10-publish-as-same');
+
+  // Wider: through the next sūrah. Nothing has that range, so a new link is
+  // the default; the owner picks the record.
+  await press(profile, page.getByRole('button', { name: 'Change the range' }));
+  await page.locator('select', { has: page.locator('option', { hasText: 'Just this chapter' }) }).selectOption({ label: surahTitle(later) });
+  await press(profile, page.getByRole('button', { name: 'Preview what will be published' }));
+  await page.getByRole('button', { name: /^Download the (file|update)$/ }).waitFor();
+  check('Publish as: a range no record has defaults to a new link', await publishAs.inputValue(), '');
+  await asUpdateOf(record.id, 3);
+  check('Publish as, wider: nothing dropped, no warning', await droppedWarning.count(), 0);
+  await shot('11-publish-as-wider');
+  // The label is the previewed range's, not the chapter on screen at
+  // Download: scroll the reader under the open sheet to the last sūrah first.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await header.getByText(surahTitle(SURAHS[SURAHS.length - 1])).waitFor({ timeout: 5000 }).catch(() => {});
+  const onScreen = await header.getByText(surahTitle(SURAHS[SURAHS.length - 1])).count();
+  const wider = await downloadUpdate(`rev3-${record.id}.bin`);
+  const widerOpened = await openFile(wider.bytes, record.key);
+  const widerIds = [...SHARED_BLOCKS, ...laterIds];
+  check('Publish as, wider: the same file name and link', [wider.suggested, wider.link], [`${record.id}.bin`, link]);
+  check('Publish as, wider: the same id, the wider paragraphs, revision 3',
+    [widerOpened.id, widerOpened.bundle.blocks.map((block) => block.id), widerOpened.bundle.revision, widerOpened.bundle.createdAt],
+    [record.id, widerIds, 3, record.createdAt]);
+  const widerRecord = await recordById(record.id);
+  check('Publish as, wider: the record takes the new range and count, keeps its key and createdAt',
+    [widerRecord.range, widerRecord.blocks, widerRecord.revision, widerRecord.key, widerRecord.createdAt, widerRecord.updatedAt],
+    [{ firstBlockId: SHARED_BLOCKS[0], lastBlockId: laterIds[laterIds.length - 1], by: { kind: 'toc', startTocId: SHARED_NODE, endTocId: tocNodeId(later.number) } },
+      widerIds.length, 3, record.key, record.createdAt, widerOpened.bundle.updatedAt]);
+  check('the label is the previewed range\'s, though the reader moved to another sūrah under the sheet',
+    [onScreen, widerRecord.rangeLabel], [1, widerLabel]);
+  await shot('12-publish-as-updated');
+
+  // Settings' Update on the record "Publish as" wrote: offered, and its count
+  // check passes (the record's count is the new file's).
+  await page.evaluate(() => {
+    window.location.hash = '#/settings/data';
+  });
+  const widerRow = published.locator('div.rounded-md.border', { hasText: widerLabel });
+  await widerRow.waitFor();
+  check('after "Publish as", Settings offers Update on the record', await widerRow.getByRole('button', { name: 'Update' }).isEnabled(), true);
+  await press(profile, widerRow.getByRole('button', { name: 'Update' }));
+  const widerPanel = widerRow.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+  await widerPanel.getByRole('button', { name: 'Download the update' }).waitFor({ timeout: 10_000 }).catch(() => {});
+  check('after "Publish as", Settings\' rebuild passes its checks: the same paragraph count, rev 3 → 4',
+    [await widerPanel.getByRole('button', { name: 'Download the update' }).count(),
+      await widerPanel.locator('tbody tr').first().evaluate((tr) => [...tr.querySelectorAll('th, td')].map((cell) => cell.textContent)).catch(() => null),
+      await widerPanel.locator('thead th').evaluateAll((cells) => cells.map((cell) => cell.textContent))],
+    [1, ['Paragraphs', String(widerIds.length), String(widerIds.length)], ['', 'Published (rev 3)', 'Update (rev 4)']]);
+  await press(profile, widerPanel.getByRole('button', { name: 'Cancel' }));
+
+  // Narrower: back to the one sūrah, as an update of the wider record. The
+  // next sūrah's paragraphs are what the link loses, and the preview says so.
+  await sheetFor(SHARED_TITLE);
+  await asUpdateOf(record.id, 4);
+  check(`Publish as, narrower: "${laterIds.length} paragraphs of the published version are not in this range"`,
+    await page.getByText(`${laterIds.length} paragraphs of the published version are not in this range`).count(), 1);
+  await shot('13-publish-as-narrower');
+  const narrower = await downloadUpdate(`rev4-${record.id}.bin`);
+  const narrowerOpened = await openFile(narrower.bytes, record.key);
+  const narrowerRecord = await recordById(record.id);
+  check('Publish as, narrower: accepted after the warning: the one sūrah, revision 4, the record\'s range and count',
+    [narrowerOpened.id, narrowerOpened.bundle.blocks.map((block) => block.id), narrowerOpened.bundle.revision,
+      narrowerRecord.range, narrowerRecord.blocks, narrowerRecord.revision, narrowerRecord.rangeLabel],
+    [record.id, SHARED_BLOCKS, 4, record.range, SHARED_BLOCKS.length, 4, SHARED_TITLE]);
+
+  // A record from before ranges: preselected by its label, which is only a
+  // guess the owner sees (Q4); what it published cannot be counted, and the
+  // preview says that instead of a number.
+  await sheetFor(surahTitle(earlier));
+  check('Publish as: a record from before ranges is preselected by its label',
+    [await publishAs.inputValue(), await page.getByText('The paragraphs this link published cannot be counted now').count()],
+    [oldRecord.id, 1]);
+  await shot('14-publish-as-old-record');
+  const repicked = await downloadUpdate(`rev2-${oldRecord.id}.bin`);
+  const repickedOpened = await openFile(repicked.bytes, oldRecord.key);
+  const repickedRecord = await recordById(oldRecord.id);
+  check('Publish as, old record: the same id, the re-picked sūrah, revision 2',
+    [repicked.suggested, repickedOpened.id, repickedOpened.bundle.blocks.map((block) => block.id), repickedOpened.bundle.revision],
+    [`${oldRecord.id}.bin`, oldRecord.id, earlierIds, 2]);
+  check('Publish as, old record: it gains a range and the right count, and keeps its key and createdAt',
+    [repickedRecord.range, repickedRecord.blocks, repickedRecord.revision, repickedRecord.key, repickedRecord.createdAt],
+    [{ firstBlockId: earlierIds[0], lastBlockId: earlierIds[earlierIds.length - 1], by: { kind: 'toc', startTocId: tocNodeId(earlier.number), endTocId: null } },
+      earlierIds.length, 2, oldRecord.key, oldRecord.createdAt]);
+
   await context.close();
-  return { id: record.id, key: record.key, bytes, filePath, updateBytes, updatePath };
+  return { id: record.id, key: record.key, bytes, filePath, updateBytes, updatePath, widerBytes: wider.bytes, widerIds };
 }
 
 // ---- the visitor's side ------------------------------------------------------------
@@ -703,6 +859,24 @@ async function visitorAfterUpdate(browser, base, profile, dir, share) {
   await context.close();
 }
 
+/** The wider file "Publish as" sealed under the first link: a visitor sees it, whole. */
+async function visitorWider(browser, base, profile, dir, share) {
+  console.log('  -- the visitor after "Publish as" widened the range');
+  const context = await newContext(browser, profile);
+  const log = [];
+  await serveShares(context, base, { raw: new Map([[share.id, share.widerBytes]]), deployed: new Map(), log });
+  const page = await context.newPage();
+  watchErrors(page);
+  await page.goto(`${base}#/share/${share.id}/${share.key}`);
+  await page.locator('header').first().getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+  await page.locator('[data-block-id]').first().waitFor();
+  check('the wider file under the same link: every paragraph of both sūrahs and no other',
+    sorted(await renderedBlocks(page)), sorted(share.widerIds));
+  check('the wider file: fetched from GitHub', log, [['raw', 200]]);
+  await page.screenshot({ path: join(dir, '15-visitor-wider.png') });
+  await context.close();
+}
+
 // ---- share:add ---------------------------------------------------------------------
 
 function shareAddPart(first, second) {
@@ -789,6 +963,7 @@ try {
     shares.push(share);
     for (const scenario of SCENARIOS) await visitorSide(browser, base, profile, dir, share, scenario);
     await visitorAfterUpdate(browser, base, profile, dir, share);
+    await visitorWider(browser, base, profile, dir, share);
   }
 } catch (error) {
   console.error(`\nFAIL — the check could not run: ${error.stack ?? error.message}`);
