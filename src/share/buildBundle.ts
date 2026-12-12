@@ -1,8 +1,9 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, HadithRecord, SourcesCard, StoredNarratorProfile, TocNode } from '../types';
+import type { Block, Entity, HadithRecord, SourcesCard, StoredNarratorProfile, TocNode } from '../types';
 import { SHARE_VERSION, type ShareBundle } from './bundle';
 import { generateShareId } from './shareLink';
 import { settleInterrupted } from '../retrieval/library/sourceQuotes';
+import { identifyAyat, unitSpan, type AyahUnitKind } from '../quran/ayahUnits';
 
 // Assembling a shared chapter out of the reader's own library.
 //
@@ -28,7 +29,11 @@ import { settleInterrupted } from '../retrieval/library/sourceQuotes';
 export interface ShareRange {
   /** The blocks to carry, in reading order. */
   blocks: Block[];
-  /** The chapter heading this range corresponds to, when it is a chapter. */
+  /**
+   * The chapter heading this range corresponds to, when it is a chapter; the
+   * units' Arabic label («الحزب ٣، الربع ٢ — البقرة ٩٢–١٠٥») when it is chosen
+   * by āyāt.
+   */
   label: string | null;
 }
 
@@ -80,6 +85,29 @@ export function orderRange(blocks: Block[], startOrder: number, endOrder: number
     blocks: blocks.filter((block) => block.order >= low && block.order <= high),
     label: null,
   };
+}
+
+/**
+ * Units `first` to `last` of a kind (sūrah, ḥizb or rubʿ), placed in the book
+ * by the āyāt it cites (docs/plans/share-updates.md, D9). Null when the book
+ * has no lemma sequence or no lemma in the first or last unit: the picker
+ * offers neither, and says why (quran/ayahUnits.ts, NO_AYAH_IDENTITY).
+ *
+ * The rules live in quran/, beside the divisions they read; this only cuts
+ * the span out of the book, as chapterRange and orderRange do for theirs.
+ */
+export function ayahRange(
+  blocks: Block[],
+  entities: Entity[],
+  unit: AyahUnitKind,
+  first: number,
+  last: number,
+): ShareRange | null {
+  const identity = identifyAyat(blocks, entities);
+  if (!identity.identified) return null;
+  const span = unitSpan(identity, unit, first, last);
+  if (!span) return null;
+  return { blocks: identity.blocks.slice(span.firstIndex, span.lastIndex + 1), label: span.label };
 }
 
 function pageIndexOf(block: Block): number {

@@ -706,6 +706,52 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 - V on the owner's PC, since `quran/` is touched (new files only; the
   existing quran sections must pass unchanged).
 
+  As built: rules 1–5 as D9 writes them, with these choices where D8 and D9
+  are silent.
+  - The counts are `AYAH_COUNTS` in `retrieval/quran.ts`, the muṣḥaf's own
+    `counts` already held equal to `uthmani.json` by check V. The asset is
+    fetched at runtime and the units are needed synchronously, and a second
+    copy would drift. `quran → retrieval` exists already, so no edge is
+    added; verify-share-core now holds the two equal too.
+  - Beside D8's three functions, `quran/ayahUnits.ts` exports `unitCount`,
+    `flatIndexOf`, `ayahAt`, `ayahKey`, `parseAyahReference`, and for the
+    mapping `identifyAyat` (rules 1, 2, 5), `unitSpan` (rules 3, 4),
+    `coveredUnits` (what the picker offers) and `unitAtBlock` (D10's
+    default: the unit of the last lemma at or before a block, or the first
+    lemma's unit before it). `NO_AYAH_IDENTITY` holds rule 5's text.
+  - `ayahRange` returns `ShareRange | null`: null when the book has no
+    identity, or no lemma in the first or last unit asked for.
+  - After the book's last lemma there is no next lemma for rule 3. A heading
+    there still goes forward, into no unit, so a closing chapter or an index
+    is not carried with the last āyāt.
+  - Rule 4 for a book that begins inside a unit (a later volume): the span
+    gets `startsAt`, the first āyah the book has of it, as `reaches` gives the
+    last. A unit's label in a share shows the āyāt the book holds: «الحزب
+    ٦٠، الربع ٤ — العاديات ٩ – الفيل ٥» for a rubʿ the book stops inside.
+  - A range lemma is placed by its first āyah (rule 1), but `reaches` and
+    the record's `to` use its last, so a lemma 2:140–141 at a unit's end
+    does not read as partial coverage.
+  - Where two lemma sequences are equally long, the one through the later
+    and smaller āyāt is kept, so a quotation of the next unit's first lemma
+    made in the commentary just before that lemma does not pull the unit's
+    start back.
+  - Labels (Q13): a sūrah alone is «سورة الهمزة», in part «سورة البقرة
+    ١–١٤١»; two rubʿ of one ḥizb «الحزب ٣، الربع ١–٢ — …», across two
+    aḥzāb «الحزب ٣، الربع ٤ – الحزب ٤، الربع ١ — …»; two sūrahs «سورة
+    العصر – سورة الهمزة». (Q13's example numbers are illustrative: by the
+    table, 2:75–91 is ḥizb 2's first rubʿ.)
+  - The fixture now runs from al-Ḍuḥā (93) to al-Fīl (105) and a closing
+    chapter, so the book holds rubʿ 239's start at 94:1 and rubʿ 240's at
+    100:9, both read from `divisions.ts` by its line format
+    (`RUB_STARTS_IN_BOOK`). It gains a range entity before 100:9, a
+    quotation ahead of time, a re-quoted lemma, a heading that is not a
+    `chapter_title`, a sūrah with no contents node of its own, and two
+    precedence cases. The shared sūrah's rows are unchanged; verify-share's
+    seeded-entity assertion now compares every seeded row.
+  - B: the main chunk grows by 2,043 bytes (gzip about 1.1 kB), though
+    nothing calls `ayahRange` until step 8: Rollup keeps the module's
+    top-level tables, which it cannot prove pure.
+
 **8. The picker.**
 - The switch, selects, cap, Starts/Ends and disabled reason (D10), and the
   `entities` prop through `ReaderSheets`.

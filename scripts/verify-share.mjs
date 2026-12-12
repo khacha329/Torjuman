@@ -104,6 +104,7 @@ import {
   BOOK_TITLE,
   CARD_ENGLISH,
   ENTITY_LEMMA,
+  SEEDED_ENTITIES,
   SHARED_BLOCKS,
   SHARED_CARDS,
   SHARED_ENTITIES,
@@ -322,11 +323,12 @@ async function ownerSide(browser, base, profile, dir) {
   await header.getByText(SHARED_TITLE).waitFor({ timeout: 5000 }).catch(() => {});
   check('the reader is on the shared sūrah after Contents', await header.getByText(SHARED_TITLE).count(), 1);
 
-  // R9: the open did not re-detect entities, so the lemma known only by its
-  // entity row is still there to be shared.
-  check('the seeded entity row survived the reader\'s open',
-    (await idb(page, 'all', 'entities')).filter((row) => row.bookId === BOOK).map((row) => [row.id, row.reference]),
-    [['entity-lemma', ENTITY_LEMMA]]);
+  // R9: the open did not re-detect entities, so the lemmas known only by their
+  // entity rows (the shared sūrah's, and step 7's range) are still there to
+  // be shared.
+  check('the seeded entity rows survived the reader\'s open',
+    sorted((await idb(page, 'all', 'entities')).filter((row) => row.bookId === BOOK).map((row) => `${row.id} ${row.reference}`)),
+    sorted(SEEDED_ENTITIES.map(([id, reference]) => `${id} ${reference}`)));
   await shot('01-chapter');
 
   await press(profile, header.getByRole('button', { name: 'Share' }));

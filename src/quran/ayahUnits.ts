@@ -1,0 +1,465 @@
+import type { Block, Entity } from '../types';
+import type { AyahRef } from './quranIndex';
+import { rubStarts } from './divisions';
+import { AYAH_COUNTS } from '../retrieval/quran';
+import { surahName } from '../shamela/quranRefs';
+
+// The muṣḥaf's units (sūrah, ḥizb, rubʿ) and where each falls in a book.
+//
+// docs/plans/share-updates.md, D8 and D9: a shared chapter of a tafsīr is
+// chosen by āyāt ("By āyāt") as well as by its table of contents, because the
+// divisions a reader studies by, the rubʿ and the ḥizb, are not in a tafsīr's
+// own structure. Its contents have one node per sūrah at best, and a rubʿ
+// starts in the middle of one as often as not. So the unit is found from the
+// verses the book itself cites, and everything here is pure: blocks and
+// entities in, block spans out, nothing read from storage or the network.
+//
+// Positions are flat indices in muṣḥaf order from 0 (1:1 is 0, 114:6 is
+// 6,235), as quran/quranIndex.ts counts them. The āyah counts are
+// retrieval/quran.ts's AYAH_COUNTS, the bundled muṣḥaf's own `counts` held
+// equal to public/quran/uthmani.json by check V and by verify-share-core. They
+// are read from there rather than from the muṣḥaf asset because that asset is
+// fetched at runtime (loadQuranIndex) and the share sheet needs the units
+// synchronously, and rather than copied a second time because two copies of
+// one table drift. quran/ already imports retrieval/, so this adds no
+// directory edge.
+//
+// Only sūrah, ḥizb and rubʿ: one ḥizb is the most a link carries (the owner's
+// answer to Q2), so a juzʾ, two aḥzāb, is never a unit to pick (Q13).
+
+export type AyahUnitKind = 'surah' | 'hizb' | 'rub';
+
+/** Flat index of the first āyah of each sūrah. */
+const SURAH_FIRST: readonly number[] = AYAH_COUNTS.reduce<number[]>((firsts, _count, index) => {
+  firsts.push(index === 0 ? 0 : firsts[index - 1] + AYAH_COUNTS[index - 1]);
+  return firsts;
+}, []);
+
+/** The number of āyāt in the muṣḥaf. */
+const AYAH_TOTAL = AYAH_COUNTS.reduce((sum, count) => sum + count, 0);
+
+/** surah:ayah -> flat index, or -1 when the muṣḥaf has no such āyah. */
+export function flatIndexOf(surah: number, ayah: number): number {
+  if (!Number.isInteger(surah) || surah < 1 || surah > AYAH_COUNTS.length) return -1;
+  if (!Number.isInteger(ayah) || ayah < 1 || ayah > AYAH_COUNTS[surah - 1]) return -1;
+  return SURAH_FIRST[surah - 1] + ayah - 1;
+}
+
+/** Flat index -> surah:ayah. Throws on a position outside the muṣḥaf. */
+export function ayahAt(flat: number): AyahRef {
+  const surah = lastAtOrBefore(SURAH_FIRST, checkedFlat(flat));
+  return { surah: surah + 1, ayah: flat - SURAH_FIRST[surah] + 1 };
+}
+
+/** "s:a", the form a reference and a share record's `from`/`to` take. */
+export function ayahKey(flat: number): string {
+  const { surah, ayah } = ayahAt(flat);
+  return `${surah}:${ayah}`;
+}
+
+/**
+ * The flat index each rubʿ starts at. A ḥizb is every 4th rubʿ, starting with
+ * the first (the generated table's comment), so both are read off one table.
+ */
+const RUB_FIRST: readonly number[] = rubStarts.map(([surah, ayah]) => flatIndexOf(surah, ayah));
+const HIZB_FIRST: readonly number[] = RUB_FIRST.filter((_, index) => index % 4 === 0);
+
+function firstsOf(kind: AyahUnitKind): readonly number[] {
+  if (kind === 'surah') return SURAH_FIRST;
+  return kind === 'hizb' ? HIZB_FIRST : RUB_FIRST;
+}
+
+function checkedFlat(flat: number): number {
+  if (!Number.isInteger(flat) || flat < 0 || flat >= AYAH_TOTAL) {
+    throw new RangeError(`${flat} is not a position in the muṣḥaf`);
+  }
+  return flat;
+}
+
+/** Index of the last entry of an increasing list that is at or before `value`. */
+function lastAtOrBefore(list: readonly number[], value: number): number {
+  let low = 0;
+  let high = list.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (list[mid] <= value) low = mid;
+    else high = mid - 1;
+  }
+  return low;
+}
+
+/** How many units of a kind the muṣḥaf has: 114 sūrahs, 60 aḥzāb, 240 arbāʿ. */
+export function unitCount(kind: AyahUnitKind): number {
+  return firstsOf(kind).length;
+}
+
+/** The unit, numbered from 1, that holds the āyah at a flat index. */
+export function unitOf(kind: AyahUnitKind, flat: number): number {
+  return lastAtOrBefore(firstsOf(kind), checkedFlat(flat)) + 1;
+}
+
+/**
+ * A unit's first and last āyah, as flat indices. A unit runs to the āyah
+ * before the next unit's first, and the last one to the end of the muṣḥaf.
+ */
+export function unitBounds(kind: AyahUnitKind, n: number): readonly [first: number, last: number] {
+  const firsts = firstsOf(kind);
+  if (!Number.isInteger(n) || n < 1 || n > firsts.length) {
+    throw new RangeError(`there is no ${kind} ${n}`);
+  }
+  return [firsts[n - 1], n < firsts.length ? firsts[n] - 1 : AYAH_TOTAL - 1];
+}
+
+// ---- labels -----------------------------------------------------------------
+//
+// In Arabic, as the owner chose (Q13): «الحزب ٣ — البقرة ٧٥–٩١» for a ḥizb and
+// «الحزب ٣، الربع ٢ — البقرة ٩٢–١٠٥» for a rubʿ, which is how a reader names a
+// quarter (by its ḥizb), not by its number among 240. A sūrah is named alone,
+// «سورة البقرة», since its name already says which āyāt it holds; its āyāt are
+// added only when the book covers it in part.
+
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const arabicNumber = (n: number): string => String(n).replace(/\d/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+
+/** «البقرة ٧٥–٩١», «البقرة ٧٥», or «البقرة ٢٨٢ – آل عمران ١٤» across a sūrah's end. */
+function ayahSpanText(first: number, last: number): string {
+  const from = ayahAt(first);
+  const to = ayahAt(last);
+  const name = (surah: number) => surahName(surah) ?? arabicNumber(surah);
+  if (from.surah !== to.surah) {
+    return `${name(from.surah)} ${arabicNumber(from.ayah)} – ${name(to.surah)} ${arabicNumber(to.ayah)}`;
+  }
+  if (from.ayah === to.ayah) return `${name(from.surah)} ${arabicNumber(from.ayah)}`;
+  return `${name(from.surah)} ${arabicNumber(from.ayah)}–${arabicNumber(to.ayah)}`;
+}
+
+/** The units' own names, without their āyāt: «الحزب ٣، الربع ١–٢», «سورة العصر – سورة الهمزة». */
+function unitsName(kind: AyahUnitKind, first: number, last: number): string {
+  if (kind === 'surah') {
+    const one = (n: number) => `سورة ${surahName(n) ?? arabicNumber(n)}`;
+    return first === last ? one(first) : `${one(first)} – ${one(last)}`;
+  }
+  if (kind === 'hizb') {
+    return first === last ? `الحزب ${arabicNumber(first)}` : `الحزب ${arabicNumber(first)}–${arabicNumber(last)}`;
+  }
+  const hizb = (n: number) => Math.ceil(n / 4);
+  const quarter = (n: number) => ((n - 1) % 4) + 1;
+  const one = (n: number) => `الحزب ${arabicNumber(hizb(n))}، الربع ${arabicNumber(quarter(n))}`;
+  if (first === last) return one(first);
+  if (hizb(first) === hizb(last)) return `${one(first)}–${arabicNumber(quarter(last))}`;
+  return `${one(first)} – ${one(last)}`;
+}
+
+/**
+ * The label of units `first` to `last` of a kind, showing the āyāt from
+ * `from` to `to` (flat indices): the units' own bounds, or less where a book
+ * covers them in part.
+ */
+function labelOf(kind: AyahUnitKind, first: number, last: number, from: number, to: number): string {
+  const name = unitsName(kind, first, last);
+  if (kind === 'surah') {
+    if (from === unitBounds(kind, first)[0] && to === unitBounds(kind, last)[1]) return name;
+    // One sūrah in part: «سورة البقرة ١–١٤١», its name said once.
+    if (first === last) {
+      const [a, b] = [ayahAt(from).ayah, ayahAt(to).ayah];
+      return `${name} ${a === b ? arabicNumber(a) : `${arabicNumber(a)}–${arabicNumber(b)}`}`;
+    }
+  }
+  return `${name} — ${ayahSpanText(from, to)}`;
+}
+
+/** A unit's label in Arabic (Q13), with the whole unit's āyāt. */
+export function unitLabel(kind: AyahUnitKind, n: number): string {
+  const [first, last] = unitBounds(kind, n);
+  return labelOf(kind, n, n, first, last);
+}
+
+// ---- from āyāt to paragraphs (D9) ------------------------------------------
+
+/**
+ * Shown, and "By āyāt" disabled, when a book has fewer than two lemmas (D9
+ * rule 5): with none there is nothing to place a unit by, and with one there
+ * is no order to tell the book's lemmas from its quotations.
+ */
+export const NO_AYAH_IDENTITY =
+  'No verses with references were found in this book. Use chapters, or run Re-detect in Settings.';
+
+/** A paragraph taken as a lemma: an āyah the book's commentary explains. */
+export interface Lemma {
+  blockId: string;
+  /** Position of the block in the book's reading order (AyahIdentity.blocks). */
+  blockIndex: number;
+  /** The āyah it is placed by, as a flat index: a range's first (rule 1). */
+  first: number;
+  /** A range's last āyah; equal to `first` for one āyah. */
+  last: number;
+}
+
+/** A book with a lemma sequence: what every unit is placed by. */
+export interface IdentifiedBook {
+  identified: true;
+  /** The book's blocks in reading order, the order every index here counts in. */
+  blocks: readonly Block[];
+  /** The lemma sequence: non-decreasing in `first`, in reading order. */
+  lemmas: readonly Lemma[];
+}
+
+export type AyahIdentity = { identified: false; reason: string } | IdentifiedBook;
+
+/** Where units `first` to `last` of a kind fall in a book. */
+export interface AyahUnitSpan {
+  kind: AyahUnitKind;
+  first: number;
+  last: number;
+  /** In Arabic, with the āyāt the book holds of them. */
+  label: string;
+  /** Inclusive, in AyahIdentity.blocks. */
+  firstIndex: number;
+  lastIndex: number;
+  firstBlockId: string;
+  lastBlockId: string;
+  /** "s:a" of the first lemma's āyah and of the last lemma's last āyah: a share record's `from` and `to` (D2). */
+  from: string;
+  to: string;
+  /**
+   * Set when the book begins inside these units (a later volume of a
+   * tafsīr, say): the first āyah it has of them. The text before it is not in
+   * the book, so the units are covered only in part (D9 rule 4).
+   */
+  startsAt: string | null;
+  /**
+   * Set when the book ends inside these units: the last āyah it reaches, for
+   * "the book reaches 2:141 of it" (D9 rule 4).
+   */
+  reaches: string | null;
+}
+
+/**
+ * "2:255", "2:255-2:257" as detection writes a range, or "72:21-23" with the
+ * sūrah left out of the end, as flat indices. Null for anything else, an āyah
+ * the muṣḥaf does not have, or a range that runs backwards: a reference that
+ * cannot be placed is no reference here.
+ */
+export function parseAyahReference(reference: string): { first: number; last: number } | null {
+  const match = /^(\d+):(\d+)(?:\s*[-–]\s*(?:(\d+):)?(\d+))?$/.exec(reference.trim());
+  if (!match) return null;
+  const first = flatIndexOf(Number(match[1]), Number(match[2]));
+  if (first === -1) return null;
+  if (match[4] === undefined) return { first, last: first };
+  const last = flatIndexOf(Number(match[3] ?? match[1]), Number(match[4]));
+  return last === -1 || last < first ? null : { first, last };
+}
+
+/**
+ * The āyah a block stands for, if any (D9 rule 1, the owner's answer to Q12):
+ * the book's own citation before detection. First the first verse span that
+ * carries a reference (the Shamela parser copies a citation's reference onto
+ * the verse before it); else the first citation span with one, for a verse
+ * the parser left bare; else the first detected verse that starts in the
+ * block, an exact match before a partial one. The book's own citation goes
+ * first because detection can match a quotation to the wrong one of two
+ * similar āyāt, and the author cannot.
+ */
+function ayahOfBlock(block: Block, detected: readonly Entity[] | undefined): { first: number; last: number } | null {
+  const spans = [...block.spans].sort((a, b) => a.start - b.start);
+  for (const kind of ['quran', 'quran_ref'] as const) {
+    for (const span of spans) {
+      if (span.kind !== kind || !span.reference) continue;
+      const placed = parseAyahReference(span.reference);
+      if (placed) return placed;
+    }
+  }
+  if (!detected) return null;
+  for (const quality of ['exact', 'partial'] as const) {
+    const found = detected
+      .filter((entity) => entity.matchQuality === quality)
+      .sort((a, b) => a.startOffset - b.startOffset)
+      .map((entity) => parseAyahReference(entity.reference))
+      .find((placed) => placed !== null);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The longest non-decreasing subsequence of `values`, as indices into it
+ * (D9 rule 2).
+ *
+ * A tafsīr explains its lemmas in muṣḥaf order and quotes other āyāt inside
+ * the commentary, from other sūrahs or from earlier in the same one. The
+ * quotations are the ones that break the order, so the longest run that
+ * keeps it is the lemmas. Non-decreasing, not increasing: a lemma quoted
+ * again in its own commentary stays, and harms nothing, since it is still
+ * inside its unit.
+ *
+ * Patience sorting: each value goes on the first pile whose top is greater
+ * (an upper bound, so an equal value extends a run rather than replacing it),
+ * remembering the top of the pile before it. Where two runs are equally long
+ * the one kept ends with the latest and smallest values: the run through a
+ * lemma rather than through a quotation of the next unit's first āyah made in
+ * the commentary just before that lemma, which would otherwise pull the unit's
+ * start back into the previous unit's commentary.
+ */
+function longestNonDecreasing(values: readonly number[]): number[] {
+  const tops: number[] = [];
+  const previous: number[] = new Array<number>(values.length);
+  for (let i = 0; i < values.length; i++) {
+    let low = 0;
+    let high = tops.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (values[tops[mid]] <= values[i]) low = mid + 1;
+      else high = mid;
+    }
+    previous[i] = low > 0 ? tops[low - 1] : -1;
+    tops[low] = i;
+  }
+  const run: number[] = [];
+  for (let i = tops.length > 0 ? tops[tops.length - 1] : -1; i !== -1; i = previous[i]) run.push(i);
+  return run.reverse();
+}
+
+/**
+ * A book's lemma sequence, or why it has none (D9 rules 1, 2 and 5). The
+ * blocks may come in any order; they are put in reading order here. Entities
+ * other than verses are ignored, so the reader's whole loaded list can be
+ * passed.
+ */
+export function identifyAyat(blocks: readonly Block[], entities: readonly Entity[]): AyahIdentity {
+  const ordered = [...blocks].sort((a, b) => a.order - b.order);
+  const detectedIn = new Map<string, Entity[]>();
+  for (const entity of entities) {
+    if (entity.type !== 'quran') continue;
+    const list = detectedIn.get(entity.startBlockId);
+    if (list) list.push(entity);
+    else detectedIn.set(entity.startBlockId, [entity]);
+  }
+
+  const candidates: Lemma[] = [];
+  ordered.forEach((block, blockIndex) => {
+    const placed = ayahOfBlock(block, detectedIn.get(block.id));
+    if (placed) candidates.push({ blockId: block.id, blockIndex, ...placed });
+  });
+  const lemmas = longestNonDecreasing(candidates.map((lemma) => lemma.first)).map((index) => candidates[index]);
+  if (lemmas.length < 2) return { identified: false, reason: NO_AYAH_IDENTITY };
+  return { identified: true, blocks: ordered, lemmas };
+}
+
+/** Index of the first lemma whose āyah is at or after `flat` (lemmas.length when none is). */
+function firstLemmaFrom(lemmas: readonly Lemma[], flat: number): number {
+  let low = 0;
+  let high = lemmas.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (lemmas[mid].first < flat) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/**
+ * Where the text after one lemma stops belonging to it (D9 rule 3, the
+ * owner's answer to Q11): commentary belongs to the lemma before it, but a
+ * heading goes forward. The first block after `lemma` that is a
+ * `chapter_title`, or whose contents node differs from the lemma's, opens
+ * what follows, so a sūrah's heading and introduction open its unit and do not
+ * close the previous one. `end` is the index the search stops at: the next
+ * lemma's block, or the book's end.
+ */
+function boundaryAfter(blocks: readonly Block[], lemma: Lemma, end: number): number {
+  const node = blocks[lemma.blockIndex].tocNodeId;
+  for (let i = lemma.blockIndex + 1; i < end; i++) {
+    if (blocks[i].type === 'chapter_title' || blocks[i].tocNodeId !== node) return i;
+  }
+  return end;
+}
+
+/**
+ * Where units `first` to `last` of a kind fall in an identified book (D9
+ * rules 3 and 4), or null when the book has no lemma in the first or the last
+ * of them: a unit with no lemma is not offered.
+ *
+ * The span runs from the first lemma at or after the first unit's first āyah
+ * to the block before the first lemma at or after the next unit's, each end
+ * moved back to a heading between the two lemmas, as `boundaryAfter` says.
+ * The text before the book's first lemma (its introduction) is in no unit.
+ * After the book's last lemma the plan names no next lemma; a heading there
+ * still goes forward, into no unit, so a closing chapter or an index is not
+ * carried with the last āyāt (the "As built" note of step 7). Throws, as
+ * unitBounds does, on a unit number the muṣḥaf does not have.
+ */
+export function unitSpan(
+  identity: IdentifiedBook,
+  kind: AyahUnitKind,
+  first: number,
+  last: number,
+): AyahUnitSpan | null {
+  if (last < first) return null;
+  const { blocks, lemmas } = identity;
+  const [low] = unitBounds(kind, first);
+  const [lastLow, high] = unitBounds(kind, last);
+
+  const start = firstLemmaFrom(lemmas, low);
+  const next = firstLemmaFrom(lemmas, high + 1);
+  if (start === lemmas.length || lemmas[start].first > unitBounds(kind, first)[1]) return null;
+  if (next === 0 || lemmas[next - 1].first < lastLow) return null;
+  const end = next - 1;
+
+  const firstIndex =
+    start === 0 ? lemmas[0].blockIndex : boundaryAfter(blocks, lemmas[start - 1], lemmas[start].blockIndex);
+  const lastIndex =
+    (next < lemmas.length
+      ? boundaryAfter(blocks, lemmas[end], lemmas[next].blockIndex)
+      : boundaryAfter(blocks, lemmas[end], blocks.length)) - 1;
+
+  let reach = lemmas[start].last;
+  for (let i = start; i <= end; i++) reach = Math.max(reach, lemmas[i].last);
+  const startsInside = start === 0 && lemmas[0].first > low;
+  const endsInside = next === lemmas.length && reach < high;
+  const from = startsInside ? lemmas[0].first : low;
+  const to = endsInside ? reach : high;
+
+  return {
+    kind,
+    first,
+    last,
+    label: labelOf(kind, first, last, from, to),
+    firstIndex,
+    lastIndex,
+    firstBlockId: blocks[firstIndex].id,
+    lastBlockId: blocks[lastIndex].id,
+    from: ayahKey(lemmas[start].first),
+    to: ayahKey(reach),
+    startsAt: startsInside ? ayahKey(lemmas[0].first) : null,
+    reaches: endsInside ? ayahKey(reach) : null,
+  };
+}
+
+/** Every unit of a kind the book has a lemma in, in order: what the picker offers. */
+export function coveredUnits(
+  identity: IdentifiedBook,
+  kind: AyahUnitKind,
+): AyahUnitSpan[] {
+  const units = [...new Set(identity.lemmas.map((lemma) => unitOf(kind, lemma.first)))];
+  return units.flatMap((n) => unitSpan(identity, kind, n, n) ?? []);
+}
+
+/**
+ * The unit of a kind holding the last lemma at or before a block (by its
+ * `order`): the picker's default, so the unit on screen is the one offered
+ * first (D10). A block before the book's first lemma gets the first lemma's
+ * unit.
+ */
+export function unitAtBlock(
+  identity: IdentifiedBook,
+  kind: AyahUnitKind,
+  order: number,
+): number {
+  const { blocks, lemmas } = identity;
+  let found = lemmas[0];
+  for (const lemma of lemmas) {
+    if (blocks[lemma.blockIndex].order > order) break;
+    found = lemma;
+  }
+  return unitOf(kind, found.first);
+}
