@@ -34,7 +34,7 @@ progress."
 6. **Readers translate** (Part 4, the owner's addition of 2026-12-12): a share
    can carry the owner's Gemini key, so whoever opens it reads it in Reading
    mode, with tap-to-translate and machine vowelling. See "Part 4" below; its
-   questions are Q32–Q45. Drafted, not approved.
+   questions are Q32–Q45. Approved 2026-12-12 (answers at the end).
 
 **Done when (parts 1 and 2):**
 
@@ -838,7 +838,7 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 # Part 3. Publishing from the tablet, through the proxy
 
 The owner's addition, in their words: "publish a shared chapter straight from
-the tablet, without the PC." His proposal is a `/shares/` route on the
+the tablet, without the PC." Their proposal is a `/shares/` route on the
 Worker, with KV storage like the `/transfer/` relay. PUT carries an
 owner-only publish token. GET is public. The link keeps the key in the `#`
 fragment, so the Worker only ever holds ciphertext. Update is a PUT to the
@@ -1961,7 +1961,11 @@ themselves gets their own active profile and glossary.
   changes its default (a model retired), visitors follow it with the next
   deploy, as the owner does. A model id frozen in a file the owner may not
   update for months would go stale, and a retired one would fail every tap:
-  `successorModel` migrates profiles, not bundles.
+  `successorModel` migrates profiles, not bundles. The frozen profile
+  (Q34) does carry `providerId` and `model`, because `TranslationProfile`
+  has them; the quick and vowelling paths do not read them, and `readerOf`
+  ignores them rather than validating them. Step 18 says so in a comment
+  beside `readerOf`, so no later change starts trusting them.
 - **Requests per visitor.** One per tap. One vowelling per opened
   paragraph. Translate ahead as Q37 says. A verified excerpt where a
   paragraph quotes a ḥadīth whose English the visitor's device holds (Q38);
@@ -2088,6 +2092,10 @@ What depends on what:
 - The fields as in P4-D2, each with a comment saying why it is optional and
   why the type is in `types/`.
 - `readerOf` beside `isShareBundle`.
+- Comment rewritten: `types/share.ts:19-23` says a provider API key "never
+  enters any record, and leaves the device only in a whole-tablet
+  transfer"; it gains the reader-key share as the second way out, as the
+  Never rule now says. Found in the review of the part 4 approval.
 - `buildBundle` copies `options.reader` into the bundle, with the profile's
   `allowExternalLookup` set to false.
 - `sealPick(…, reader: ShareReader | null = null)` and
@@ -2172,8 +2180,16 @@ What depends on what:
 - The visitor's wording: a small pure function beside the hook maps a
   failure by its kind (Q43). Every message has the key taken out.
 - Comments rewritten: `readingMode.ts:31-32`,
-  `ShareStorageAdapter.ts:525-533`, and `ShareScreen.tsx:16` ("No account,
-  no key", which becomes "no key of their own").
+  `ShareStorageAdapter.ts:525-533`, `ShareStorageAdapter.ts:270-278` ("A
+  visitor cannot translate anything, so nothing should ever consult it":
+  `useQuickTranslations` calls `getCardByCacheKey` in a reader-key share),
+  `ShareScreen.tsx:16` ("No account, no key", which becomes "no key of
+  their own"), `loadShare.ts:7` ("no account, no key") and
+  `app/readOnly.ts:25` ("they have no key"). Found in the review of the
+  part 4 approval.
+- Step 17's new parameter is named `providerKeyFor`, not `keyFor`:
+  `useQuickTranslations` already has a local `keyFor`, the cache-key
+  callback, and one name with two meanings in one hook is a trap.
 - verify:share, the visitor, in a fresh context at both sizes, with the fake
   raw URL serving the reader-key file. The Gemini host is answered from
   canned replies in `verify-translate.mjs`'s shapes, each held until the
@@ -2194,7 +2210,11 @@ What depends on what:
   - After the visit: no localStorage value contains the share's key, and no
     `shamela-reader.reading-mode.*` entry was written. Every IndexedDB store
     is dumped: no row contains the key, and `quickTranslations` is empty.
-    The console, the DOM, the page URL and its history are free of it.
+    The console, the DOM, the page URL and its history are free of it, and
+    so is `services/retrievalLog` (read from the page after the visit; it is
+    in memory, and `hadithExcerpt.ts:273` writes raw error messages to it).
+  - The share's key appears in no request to any host but Gemini's, the
+    aborted requests included, as the visitor's own keys appear in none.
   - A share without the box: Study, no switch, and a tap on a paragraph
     sends nothing.
 - P identical: outside a share nothing has changed.
@@ -2228,6 +2248,9 @@ What depends on what:
 - `docs/STATUS.md`: the row.
 - `docs/ARCHITECTURE.md` flow 2 ("Reading mode: tap a paragraph", :92) gains
   the share's path: the key from `app/shareReader.ts`, nothing stored.
+  `:32` ("Model APIs are called directly with the user's key") gains "or,
+  in a reader-key share, the key sealed in it", and flow 6's share node
+  (:262) names the reader field.
 - DECISIONS: the owner's decision of 2026-12-12, in their words, and the
   answers to Q32–Q45.
 - CLAUDE.md: the map's `share/` line gains "a share may carry the owner's
@@ -2639,7 +2662,9 @@ written under the question above, unchanged.
   - Q35: the fixed quick and vowelling models in `models.ts`, Gemini's own
     fallback chain, never Claude;
   - Q41: accepted, and said in the Never text;
-  - Q42: the owner sets Google's limits from Google's docs and reports them;
+  - Q42: the owner sets Google's limits from Google's docs and reports them:
+    the API restriction, a referrer restriction to the production Pages
+    origin only (not staging), and a quota;
   - Q44: part 4 is built after step 10 and before part 3;
   - Q45: the Never text in P4-D1, with the bracketed sentence (Q32 chose
     the dedicated key), added to CLAUDE.md with this approval.
