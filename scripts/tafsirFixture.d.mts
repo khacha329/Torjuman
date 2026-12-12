@@ -29,6 +29,7 @@ export declare const REQUOTED: string;
 export declare const tocNodeId: (key: number | string) => string;
 export declare const SUBENTRY_SURAH: number;
 export declare const introNodeId: (surahNumber: number) => string;
+export declare const ayatNodeId: (surahNumber: number) => string;
 export declare const subentryNodeId: (surahNumber: number) => string;
 export declare const RUB_STARTS_IN_BOOK: { rub: number; surah: number; ayah: number }[];
 export declare const LEMMAS: { ayah: string; blockId: string }[];

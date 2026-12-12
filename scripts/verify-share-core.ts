@@ -67,6 +67,8 @@ import {
   SUBENTRY_SURAH,
   subentryNodeId,
   introNodeId,
+  ayatNodeId,
+  BOOK,
   tafsirRows,
   tocNodeId,
   UNLISTED_SURAH,
@@ -271,9 +273,10 @@ const spanOf = (kind: AyahUnitKind, n: number, through = n) => {
 
 // Rule 3: each unit's first and last block. A sūrah's heading and
 // introduction open it (Q11), the book's first sūrah's too, walking back from
-// its first lemma past an entry inside its own (rule 4, the owner's ruling of
-// 2026-12-12); a «مسألة» entry inside a sūrah's node does not end it; the last
-// ends before the closing chapter's heading.
+// its first lemma past the titled entries inside its own (rule 4, the owner's
+// ruling of 2026-12-12, as the session reads it); a titled «مسألة» entry
+// inside a sūrah's node does not end it; the last ends before the closing
+// chapter's heading.
 const surahSpans = SURAHS.map((surah) => {
   const span = spanOf('surah', surah.number);
   return span && [surah.number, span.first, span.last];
@@ -358,48 +361,80 @@ check('only the preface and the closing chapter are in no unit',
   bookBlocks.filter((block) => !inSomeUnit.has(block.id)).map((block) => block.id),
   [...blocksOf(0), ...blocksOf('closing')]);
 
-// The heading rule's same-level test (the owner's ruling of 2026-12-12). In
-// the fixture a «مسألة» entry under SUBENTRY_SURAH's node closes the
-// commentary of its last lemma and does not end the sūrah (checked above);
-// the same blocks under a node that is not inside the lemma's, top-level or
-// a sibling, do. The contents are changed here, the blocks never.
+// The heading rule's same-level test (the owner's ruling of 2026-12-12, and
+// the session's reading of it for titles: the plan's Owner's answers). In
+// the fixture a «مسألة» entry under SUBENTRY_SURAH's node, opening with its
+// chapter_title, closes the commentary of the sūrah's last lemma and does not
+// end the sūrah (checked above). The same blocks under a node not inside the
+// lemma's, top-level or a sibling, do; so does its title on the lemma's own
+// node or on none. Contents or blocks are changed here, one case at a time.
 const subentry = subentryNodeId(SUBENTRY_SURAH);
-const subentryFirst = blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 2];
-const surahEndWith = (nodes: TocNode[]) =>
-  unitSpan(identifyAyat(bookBlocks, bookEntities, nodes) as IdentifiedBook, 'surah', SUBENTRY_SURAH, SUBENTRY_SURAH)?.lastBlockId;
-const beforeSubentry = blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 3];
+const surahIds = blocksOf(SUBENTRY_SURAH);
+const [subentryTitle, ...subentryBody] = surahIds.slice(-3);
+const beforeSubentry = surahIds[surahIds.length - 4];
+const surahEnd = surahIds[surahIds.length - 1];
+const surahEndWith = (nodes: TocNode[], change: (block: Block) => Block = (block) => block) =>
+  unitSpan(identifyAyat(bookBlocks.map(change), bookEntities, nodes) as IdentifiedBook, 'surah', SUBENTRY_SURAH, SUBENTRY_SURAH)?.lastBlockId;
 const grouping = `${tocNodeId(SUBENTRY_SURAH)}:group`;
-check(`the «مسألة» entry: inside sūrah ${SUBENTRY_SURAH}'s node it stays; top-level, or a sibling of the sūrah's node, it ends the sūrah`, [
+check('…the «مسألة» case is a chapter_title and two paragraphs under the entry, after the last lemma\'s commentary',
+  surahIds.slice(-4).map((id) => {
+    const block = bookBlocks.find((entry) => entry.id === id);
+    return block && [block.type, block.tocNodeId];
+  }),
+  [['body', tocNodeId(SUBENTRY_SURAH)], ['chapter_title', subentry], ['body', subentry], ['body', subentry]]);
+const untitled = (block: Block): Block => (block.id === subentryTitle ? { ...block, type: 'body' } : block);
+const topLevel = bookToc.map((node) => (node.id === subentry ? { ...node, parentId: null } : node));
+const siblings = [
+  ...bookToc.map((node) => (node.id === subentry || node.id === tocNodeId(SUBENTRY_SURAH) ? { ...node, parentId: grouping } : node)),
+  { ...bookToc[0], id: grouping, parentId: null, title: 'جزء تجريبي' },
+];
+check(`the «مسألة» entry inside sūrah ${SUBENTRY_SURAH}'s node, titled or not, stays; top-level, or a sibling of the sūrah's node, titled or not, it ends the sūrah`, [
   surahEndWith(bookToc),
-  surahEndWith(bookToc.map((node) => (node.id === subentry ? { ...node, parentId: null } : node))),
-  surahEndWith([
-    ...bookToc.map((node) => (node.id === subentry || node.id === tocNodeId(SUBENTRY_SURAH) ? { ...node, parentId: grouping } : node)),
-    { ...bookToc[0], id: grouping, parentId: null, title: 'جزء تجريبي' },
-  ]),
-], [blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 1], beforeSubentry, beforeSubentry]);
-check('…the two blocks the case turns on are the entry\'s',
-  [subentryFirst, blocksOf(SUBENTRY_SURAH)[blocksOf(SUBENTRY_SURAH).length - 1]].map((id) => bookBlocks.find((block) => block.id === id)?.tocNodeId),
-  [subentry, subentry]);
+  surahEndWith(bookToc, untitled),
+  surahEndWith(topLevel),
+  surahEndWith(siblings),
+  surahEndWith(topLevel, untitled),
+  surahEndWith(siblings, untitled),
+], [surahEnd, surahEnd, beforeSubentry, beforeSubentry, beforeSubentry, beforeSubentry]);
+check('a chapter_title on the lemma\'s own node, or on no node, still ends the sūrah at the title', [
+  surahEndWith(bookToc, (block) => (block.id === subentryTitle ? { ...block, tocNodeId: tocNodeId(SUBENTRY_SURAH) } : block)),
+  surahEndWith(bookToc, (block) => (block.id === subentryTitle ? { ...block, tocNodeId: null } : block)),
+  // An untitled paragraph on the lemma's own node is commentary, as before.
+  surahEndWith(bookToc, (block) => (block.id === subentryTitle || subentryBody.includes(block.id) ? { ...block, type: 'body', tocNodeId: tocNodeId(SUBENTRY_SURAH) } : block)),
+], [beforeSubentry, beforeSubentry, surahEnd]);
 
-// The walk back to the first sūrah's heading, each way it can end, on
-// variants of the book's opening: the heading not marked as a chapter_title
-// (the preface's node ends the walk, so the unit opens at the block after
-// it, the heading); the preface filed under the sūrah's node (the
-// chapter_title ends it); neither (no heading: the unit opens at its lemma).
+// The first unit (rule 4, the owner's ruling of 2026-12-12). The first lemma
+// is under «تفسير الآيات», a child of the first sūrah's node and a sibling of
+// «فضل السورة», each opening with its title: the unit opens at the sūrah's
+// heading past both, and the preface stays out. Then variants: the heading
+// not a chapter_title, and contents with one root (the preface beside the
+// sūrahs under it), the same; with no contents to go on, the walk this step
+// first had: the nearest chapter_title, or the lemma when there is none.
 const firstHeading = blocksOf(first)[0];
-const prefaceIds = new Set(blocksOf(0));
-const openingWith = (change: (block: Block) => Block) =>
-  unitSpan(identifyAyat(bookBlocks.map(change), bookEntities, bookToc) as IdentifiedBook, 'surah', first, first)?.firstBlockId;
-const unmarked = (block: Block): Block => (block.id === firstHeading || prefaceIds.has(block.id) ? { ...block, type: 'body' } : block);
-const underSurah = (block: Block): Block => (prefaceIds.has(block.id) ? { ...block, tocNodeId: tocNodeId(first) } : block);
-check('the first unit opens at its heading, by its contents node or its chapter_title; with neither, at its lemma', [
-  openingWith((block) => block),
-  openingWith(unmarked),
-  openingWith(underSurah),
-  openingWith((block) => unmarked(underSurah(block))),
-], [firstHeading, firstHeading, firstHeading, lemmaBlock(`${first}:1`)]);
-check('…and its introduction, under an entry inside the sūrah\'s, is passed over, not stopped at',
-  bookBlocks.find((block) => block.id === blocksOf(first)[1])?.tocNodeId, introNodeId(first));
+const firstIds = blocksOf(first);
+const openingWith = (nodes: TocNode[], change: (block: Block) => Block = (block) => block) =>
+  unitSpan(identifyAyat(bookBlocks.map(change), bookEntities, nodes) as IdentifiedBook, 'surah', first, first)?.firstBlockId;
+check('…the first lemma is under a child of the sūrah\'s node, a sibling of the introduction\'s, both titled', [
+  bookBlocks.find((block) => block.id === lemmaBlock(`${first}:1`))?.tocNodeId,
+  bookToc.find((node) => node.id === ayatNodeId(first))?.parentId,
+  bookToc.find((node) => node.id === introNodeId(first))?.parentId,
+  firstIds.slice(0, 4).map((id) => bookBlocks.find((block) => block.id === id)?.type),
+], [ayatNodeId(first), tocNodeId(first), tocNodeId(first), ['chapter_title', 'chapter_title', 'body', 'chapter_title']]);
+const root = `${BOOK}:toc:root`;
+const nullNodes = (block: Block): Block => ({ ...block, tocNodeId: null });
+check('the first unit opens at the sūrah\'s heading, past its titled entries; the preface stays out', [
+  openingWith(bookToc),
+  openingWith(bookToc, (block) => (block.id === firstHeading ? { ...block, type: 'body' } : block)),
+  openingWith([
+    ...bookToc.map((node) => (node.parentId === null ? { ...node, parentId: root } : node)),
+    { ...bookToc[0], id: root, parentId: null, title: 'الكتاب' },
+  ]),
+], [firstHeading, firstHeading, firstHeading]);
+check('with no contents to go on, the nearest chapter_title, else the lemma', [
+  openingWith([]),
+  openingWith(bookToc, nullNodes),
+  openingWith(bookToc, (block) => nullNodes(firstIds.includes(block.id) || blocksOf(0).includes(block.id) ? { ...block, type: block.type === 'chapter_title' ? 'body' : block.type } : block)),
+], [firstIds[3], firstIds[3], lemmaBlock(`${first}:1`)]);
 
 // The labels a share gets: the āyāt the book holds of the units.
 check('ayahRange labels', [

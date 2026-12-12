@@ -387,16 +387,30 @@ function isWithin(parentOf: ReadonlyMap<string, string | null>, id: string | nul
 
 /**
  * Whether a block opens what follows a lemma rather than continuing it (D9
- * rule 3, the owner's answers to Q11 and, on 2026-12-12, to the sub-heading
- * question): a heading goes forward. A `chapter_title` always does. A block
- * filed under another contents node does only when that node is not inside
- * the lemma's own: a sūrah's node, or a sibling of the lemma's, opens the
- * next unit, but a «مسألة» or «فصل» entry the contents put under the lemma's
- * node is still its commentary. A sub-heading the parser marked as a
- * `chapter_title` still moves the boundary, by the same ruling.
+ * rule 3): a heading goes forward (Q11), but only a heading at the lemma's
+ * own level or above (the owner's ruling of 2026-12-12: "A new contents
+ * entry moves the boundary only if it is not inside the previous verse's own
+ * entry"). So a sūrah's node, or a sibling of the lemma's, opens the next
+ * unit, and a «مسألة» or «فصل» entry the contents file under the lemma's node
+ * is still its commentary.
+ *
+ * How a `chapter_title` is treated is this session's reading of the ruling,
+ * not the owner's words (docs/plans/share-updates.md, Owner's answers). A
+ * real import opens a sub-entry with a `chapter_title` block
+ * (ingest/turathBook.ts, shamela/parsePage.ts), so a title strictly inside
+ * the lemma's node does not move the boundary either: a titled sub-entry is
+ * still a sub-entry. A title on the lemma's own node, outside it or on no
+ * node still does, so a sūrah heading still opens its unit in a book whose
+ * contents give the sūrahs no entries of their own, which the ruling does
+ * not address.
  */
 function opensNext(book: IdentifiedBook, block: Block, lemmaNode: string | null): boolean {
-  return block.type === 'chapter_title' || !isWithin(book.parentOf, block.tocNodeId, lemmaNode);
+  if (block.type === 'chapter_title') {
+    const inside = block.tocNodeId !== null && block.tocNodeId !== lemmaNode
+      && isWithin(book.parentOf, block.tocNodeId, lemmaNode);
+    return !inside;
+  }
+  return !isWithin(book.parentOf, block.tocNodeId, lemmaNode);
 }
 
 /**
@@ -414,25 +428,65 @@ function boundaryAfter(book: IdentifiedBook, lemma: Lemma, end: number): number 
 }
 
 /**
+ * The contents node the book's first unit opens with: the highest ancestor of
+ * the first lemma's node that does not contain the book's first block (or
+ * the lemma's node itself, if even it contains it).
+ *
+ * That is the entry the first lemma belongs to below the level the book's
+ * opening (its preface, its title) sits at. In the usual contents, the
+ * preface is a top-level entry beside the sūrahs, and this is the sūrah's
+ * entry, however deep under it the lemma is filed (under «تفسير الآيات»
+ * beside «فضل السورة», say). In a book whose contents have one root, the
+ * preface beside the sūrahs under it, it is still the sūrah's entry, where
+ * the plain top-level ancestor would be the root and take the preface in.
+ * Its limit: a book with no preface, opening with the sūrah's own heading,
+ * whose first lemma is under a sub-entry of that sūrah, gets the sub-entry,
+ * and the sūrah's heading stays out, as before the ruling.
+ */
+function owningNode(book: IdentifiedBook, lemmaNode: string): string {
+  const firstNode = book.blocks[0].tocNodeId;
+  let owner = lemmaNode;
+  for (let steps = 0; steps <= book.parentOf.size; steps++) {
+    const parent = book.parentOf.get(owner) ?? null;
+    if (parent === null || isWithin(book.parentOf, firstNode, parent)) break;
+    owner = parent;
+  }
+  return owner;
+}
+
+/**
  * Where the book's first unit starts (D9 rule 4, the owner's ruling of
- * 2026-12-12): at the nearest heading before the book's first lemma, so the
- * first sūrah's heading and introduction open it as every later sūrah's do.
- * Walking back from the lemma, a `chapter_title` is that heading; a block
- * under a node outside the lemma's own (the preface's, say) is the text
- * before it, so the unit starts at the block after. A block under a node
- * inside the lemma's (a sūrah's «فضلها» entry) is passed over, as
- * `opensNext` passes it going forward. It never reaches into the text before
- * that heading. With no heading at all before it, the unit starts at the
- * lemma, as rule 4 first said.
+ * 2026-12-12: "The first unit starts at the nearest heading before the book's
+ * first verse (a chapter title or new contents entry), never reaching back
+ * into the book's preface").
+ *
+ * This session's reading, not the owner's words: the unit starts at the
+ * first block of the run, back from the lemma, filed under its owning node
+ * (`owningNode`) or anything inside it, `chapter_title`s inside it
+ * included. A sūrah whose entry holds its heading, its introduction and its
+ * lemmas then keeps all of them in the first unit, as a later sūrah does
+ * when its heading is the first block of the gap that `opensNext`; and no
+ * block outside that entry, the preface's or the book's title, is taken.
+ *
+ * With no contents to go on (the lemma on no node, or a node the contents
+ * list does not have, as when none were passed), the walk is the one this
+ * step first had: back to the nearest `chapter_title`, or to the block after
+ * the nearest block under a node not inside the lemma's, else the lemma.
  */
 function headingBefore(book: IdentifiedBook, lemma: Lemma): number {
   const node = book.blocks[lemma.blockIndex].tocNodeId;
-  for (let i = lemma.blockIndex - 1; i >= 0; i--) {
-    const block = book.blocks[i];
-    if (block.type === 'chapter_title') return i;
-    if (!isWithin(book.parentOf, block.tocNodeId, node)) return i + 1;
+  if (node === null || !book.parentOf.has(node)) {
+    for (let i = lemma.blockIndex - 1; i >= 0; i--) {
+      const block = book.blocks[i];
+      if (block.type === 'chapter_title') return i;
+      if (!isWithin(book.parentOf, block.tocNodeId, node)) return i + 1;
+    }
+    return lemma.blockIndex;
   }
-  return lemma.blockIndex;
+  const owner = owningNode(book, node);
+  let start = lemma.blockIndex;
+  while (start > 0 && isWithin(book.parentOf, book.blocks[start - 1].tocNodeId, owner)) start--;
+  return start;
 }
 
 /**

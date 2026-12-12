@@ -492,8 +492,9 @@ hand-written `src/quran/ayahUnits.ts`:
 
 - `unitOf(kind, flatIndex)` and `unitBounds(kind, n)` → `[firstFlat,
   lastFlat]`, with sūrahs from `counts`;
-- `unitLabel(kind, n)` in Arabic, for example «الحزب ٣ — البقرة ٧٥–٩١»
-  (Q13), using `surahName` from `shamela/quranRefs.ts`.
+- `unitLabel(kind, n)` in Arabic, for example «الحزب ٢، الربع ١ — البقرة
+  ٧٥–٩١» or «الحزب ٢ — البقرة ٧٥–١٤١» (Q13), using `surahName` from
+  `shamela/quranRefs.ts`.
 
 ### D9. From āyāt to paragraphs (Q11, Q12)
 
@@ -512,21 +513,43 @@ entities and the book's contents nodes in, orders out):
    unit's first āyah, to the block before the first lemma at or after the
    next unit's first āyah. Commentary belongs to the lemma before it. **But a
    heading goes forward** (Q11). In the gap between two lemmas, the boundary
-   moves back to the first block that is a `chapter_title`, or whose
-   `tocNodeId` is a contents node not inside the earlier lemma's own (not
-   that node or a descendant of it; the owner's ruling of 2026-12-12). A
-   sūrah's heading and introduction then open its unit and do not close the
-   previous one, while a «مسألة» entry the contents file under the lemma's
-   node stays the lemma's commentary. A `chapter_title` always counts, a
-   sub-heading's included.
+   moves back to the first block that opens a new heading. The owner's
+   ruling of 2026-12-12: "A new contents entry moves the boundary only if it
+   is not inside the previous verse's own entry." A sūrah's heading and
+   introduction then open its unit and do not close the previous one, while
+   a «مسألة» entry the contents file under the lemma's node stays the
+   lemma's commentary.
+
+   The session's reading (2026-12-12), not the owner's words: a block opens
+   a new heading when it is under a node that is neither the earlier
+   lemma's nor inside it; or when it is a `chapter_title`, unless its own
+   node is strictly inside the lemma's (a titled sub-entry is still a
+   sub-entry: real imports open one with a `chapter_title`,
+   `ingest/turathBook.ts:276-277`, `shamela/parsePage.ts:129-134`). A
+   `chapter_title` on the lemma's own node, outside it or on no node still
+   opens one, so a sūrah heading still works in a book whose contents give
+   the sūrahs no entries of their own, which the ruling does not address.
 4. **Partial coverage:** a unit the book covers only in part is offered with
    "the book reaches 2:141 of it". A unit with no lemma is not offered. The
-   book's first unit starts at the nearest heading before its first lemma
-   (the owner's ruling of 2026-12-12): walking back, a `chapter_title`, or
-   the first block of the run under the lemma's node, where the block before
-   is under a node not inside the lemma's, by rule 3's same-level test. Text
-   before that heading (the book's preface) is in no unit. With no such
-   heading the unit starts at the first lemma.
+   owner's ruling of 2026-12-12: "The first unit starts at the nearest
+   heading before the book's first verse (a chapter title or new contents
+   entry), never reaching back into the book's preface." Text before that
+   heading (the preface) is in no unit.
+
+   The session's reading (2026-12-12), not the owner's words: the first
+   unit starts at the first block of the run, back from the first lemma,
+   under its *owning node*: the highest ancestor of the lemma's node that
+   does not contain the book's first block (or the lemma's node itself, if
+   even it does). `chapter_title`s inside that node do not stop the walk, so
+   a sūrah's heading and introduction open the first unit even when its
+   lemmas sit under a titled sub-entry beside a titled «فضل السورة»; no
+   block outside it is taken. With no contents to go on (the lemma on no
+   node, or no contents nodes passed), the walk stops at the nearest
+   `chapter_title`, or after the nearest block under a node not inside the
+   lemma's, else the unit starts at the first lemma. One case is still
+   short: a book with no preface that opens with the sūrah's own heading,
+   whose first lemma is under a sub-entry of that sūrah, gets only the
+   sub-entry.
 5. **No identity:** with fewer than two lemmas, "By āyāt" is disabled and
    says why: "No verses with references were found in this book. Use
    chapters, or run Re-detect in Settings."
@@ -741,20 +764,26 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     signatures. `ayahRange(blocks, entities, tocNodes, unit, first, last)`
     passes them through. Step 8 passes `ShareChapter`'s `tocNodes`, the whole
     book's, already a prop.
-  - Rule 3's same-level test: a block opens what follows a lemma when it is
-    a `chapter_title`, or when its node is neither the lemma's node nor
-    under it (a null node is inside only a null node). A sub-heading the
-    parser marked as a `chapter_title` therefore still moves a boundary, as
-    the ruling says.
-  - Rule 4's walk back reads "a block whose `tocNodeId` differs" as the end
-    of the walk, not the heading: the block before the run under the first
-    lemma's node is the preface's last paragraph, so the unit starts at the
-    block after it. Blocks under a node inside the lemma's (the first
-    sūrah's «فضل السورة» entry) are passed over. The walk takes the nearest
-    heading, as the ruling says, so in a book whose first lemma sits under
-    a child entry with its own `chapter_title`, the unit opens there and the
-    sūrah's heading above it stays out, where the forward rule between two
-    lemmas would take the first heading of the gap.
+  - Rule 3, as built (the session's reading of the ruling; D9 rule 3): a
+    block opens what follows a lemma when it is under a node neither the
+    lemma's nor inside it (a null node is inside only a null node), or when
+    it is a `chapter_title` whose node is not strictly inside the lemma's. So
+    a titled «مسألة» sub-entry stays in the lemma's commentary, and a title
+    on the lemma's own node, outside it or on no node still moves the
+    boundary. `a391bde` had every `chapter_title` move it, which made the
+    ruling do nothing in most real books, whose sub-entries open with one;
+    that came from the coordinating session's brief, not from the owner.
+  - Rule 4, as built (the session's reading; D9 rule 4): the first unit
+    starts at the first block of the run under the first lemma's owning
+    node, the highest ancestor of its node that does not contain the
+    book's first block. `chapter_title`s inside it do not stop the walk.
+    That fixes two cases `a391bde` got wrong: a titled sub-entry above the
+    first lemma (the unit opened there, leaving the sūrah's heading out),
+    and the first lemma under a child of the sūrah's node beside «فضل
+    السورة» (the walk stopped at the sibling). The plain top-level ancestor
+    was not taken, since with one root it would take the preface in.
+    Without contents, the walk is `a391bde`'s, unchanged. Its one short
+    case is in D9 rule 4.
   - After the book's last lemma there is no next lemma for rule 3. A heading
     there still goes forward, into no unit, so a closing chapter or an index
     is not carried with the last āyāt.
@@ -784,12 +813,15 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     (`RUB_STARTS_IN_BOOK`). It gains a range entity before 100:9, a
     quotation ahead of time, a re-quoted lemma, a heading that is not a
     `chapter_title`, a sūrah with no contents node of its own, and two
-    precedence cases; and, for the rulings, the first sūrah's introduction
-    under a child entry of its node, and a «مسألة» child entry closing the
-    commentary of sūrah 99's last lemma. The shared sūrah's rows are
-    unchanged; verify-share's seeded-entity assertion now compares every
-    seeded row. verify-share-core has 54 checks; 27 mutations of
-    `ayahUnits.ts` and one of `ayahRange` each fail at least one.
+    precedence cases; and, for the rulings, titled child entries: in the
+    first sūrah, «فضل السورة» (its introduction) beside «تفسير الآيات»
+    (which holds its lemmas), and in sūrah 99 a «مسألة» closing its last
+    lemma's commentary. The shared sūrah's rows are unchanged;
+    verify-share's seeded-entity assertion now compares every seeded row.
+    verify-share-core has 56 checks, some on variants of the rows (a title
+    retyped, a node moved or emptied, contents with one root, none at all);
+    33 mutations of `ayahUnits.ts` and one of `ayahRange` each fail at
+    least one.
   - No long sūrah (one past the four-rubʿ cap) is added: the shortest is
     al-Aḥzāb (73 āyāt, five rubʿ), and placing it in this book would make
     it begin at 33:1 with a gap to 93, moving most of the checks above and
@@ -2787,33 +2819,55 @@ written under the question above, unchanged.
   - Q45: the Never text in P4-D1, with the bracketed sentence (Q32 chose
     the dedicated key), added to CLAUDE.md with this approval.
 - **Step 7's review questions** (2026-12-12, relayed to this session by
-  the coordinating session; the questions below are as they were raised in
-  step 7's report and review):
-  - *The size cap.* Asked: Q2's answer says one ḥizb at most, but writes it
-    as "two consecutive rubʿ"; a ḥizb is four. Which is the cap? Answer: one
-    ḥizb, four rubʿ. The largest share by āyāt is up to four consecutive
-    rubʿ, a whole ḥizb or any run of up to four quarters, plus a sūrah that
-    fits within that. D4, the Q2 answer and step 8 are corrected. The cap is
-    step 8's to build.
-  - *The first sūrah's heading.* Asked: rules 3 and 4 leave the book's first
-    sūrah's heading and introduction in no unit, while every later sūrah's
-    heading opens its unit; should the first unit reach back to its heading?
-    Answer: yes. The first unit starts at the nearest heading before the
-    book's first lemma (a `chapter_title`, or a block under another
-    contents node than the first lemma's, by the same-level test below).
-    It never reaches back into the book's preface, the text before that
-    heading. With no such heading it starts at the first lemma. D9 rule 4
-    is changed to say so.
-  - *Sub-headings inside a lemma's commentary.* Asked: rule 3's "a new
-    contents node" also fires on a «فصل» or «مسألة» entry inside a lemma's
-    commentary, giving the rest of that commentary to the next unit; should
-    it? Answer: same level only. A new contents entry moves a boundary only
-    if it is not inside (a descendant of) the previous lemma's own contents
-    node. A `chapter_title` block still always counts. The same test applies
-    to the walk back to the first sūrah's heading. D9 rule 3 is changed to
-    say so; the mapping takes the book's contents nodes.
+  the coordinating session). Rulings 2 and 3 quote the question and the
+  option the owner chose word for word; for rulings 1 and 4 the exact texts
+  were not relayed, so they stand as the coordinating session gave them.
+  - *The size cap* (as relayed). Q2's answer said one ḥizb at most but
+    wrote it as two consecutive rubʿ. Answer: one ḥizb = 4 rubʿ. The largest
+    share by āyāt is up to four consecutive rubʿ, either a whole ḥizb or any
+    run of up to four quarters, plus a sūrah that fits within that.
+
+    The session's note (2026-12-12), not the owner's words: D4, the Q2
+    answer and step 8 are corrected; the cap is step 8's to build.
+  - *The first sūrah's heading.* Asked: "The first sūrah in a book loses its
+    heading and introduction (they go to no unit), while every later sūrah
+    keeps its heading. Fix it?" Chosen: "Walk back to its heading
+    (Recommended) — The first unit starts at the nearest heading before the
+    book's first verse (a chapter title or new contents entry), never
+    reaching back into the book's preface."
+
+    The session's reading (2026-12-12), not the owner's words: the walk
+    goes back through every block under the first lemma's owning node (the
+    highest ancestor of its node that does not contain the book's first
+    block), `chapter_title`s inside it included, and stops at its first
+    block, so that the first sūrah keeps its heading and introduction as a
+    later sūrah does. No block outside that node, the preface's, is taken.
+    With no contents to go on (no node, or no contents nodes passed): the
+    nearest `chapter_title`, or the block after the nearest block under a
+    node not inside the lemma's, else the first lemma. D9 rule 4 says so.
+  - *Sub-headings inside a lemma's commentary.* Asked: "A sub-heading inside
+    a verse's commentary (e.g. «فصل», «مسألة» as its own contents entry)
+    moves the unit boundary, so the rest of that commentary goes to the next
+    unit. Change the rule?" Chosen: "Only same-level headings (Recommended)
+    — A new contents entry moves the boundary only if it is not inside the
+    previous verse's own entry. Needs the book's contents passed to the
+    mapping; step 8 wires it in."
+
+    The session's reading (2026-12-12), not the owner's words: a
+    `chapter_title` whose own node is strictly inside the previous lemma's
+    node does not move the boundary, since a titled sub-entry is still a
+    sub-entry; a `chapter_title` on the lemma's own node, outside it or on
+    no node still does, so a sūrah heading keeps working in books whose
+    contents give the sūrahs no entries, which the ruling does not address.
+    A null node is inside only a null node. The mapping takes the book's
+    contents nodes (`identifyAyat`, `ayahRange`). D9 rule 3 says so.
+    (`a391bde` had every `chapter_title` move the boundary, from the
+    coordinating session's brief; the owner never said that.)
   - *A quotation of the next unit's first āyah in the preceding lemma's
-    commentary.* Asked: such a quotation is kept as the unit's first lemma
-    and starts the unit inside the previous unit's commentary; should a rule
-    catch it? Answer: no rule. The owner relies on step 8's Starts/Ends
-    preview and adjusts by hand: shown in the preview, not guessed.
+    commentary* (as relayed). Such a quotation is kept as the unit's first
+    lemma and starts the unit inside the previous unit's commentary. Answer:
+    no rule; the owner relies on step 8's Starts/Ends preview and adjusts by
+    hand.
+
+    The session's note (2026-12-12), not the owner's words: the code
+    comment and step 7's As built say "shown in the preview, not guessed".
