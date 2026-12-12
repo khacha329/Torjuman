@@ -493,9 +493,11 @@ function owningNode(book: IdentifiedBook, lemmaNode: string, lemmaIndex: number)
  * lemmas then keeps all of them in the first unit, as a later sūrah does
  * when its heading is the first block of the gap that `opensNext`; and no
  * block outside that entry, the preface's or the book's title, is taken. The
- * owning node never holds the book's opening, so the walk stops after it and
- * after a title page before it on no node or an unlisted one (`owningNode`
- * says where the preface can still come in).
+ * owning node holds the book's opening only when it is the lemma's own node
+ * (a book with no preface that opens with the sūrah heading on that node),
+ * and then the opening belongs in the unit. Otherwise the walk stops after
+ * the opening, and after a title page before it on no node or an unlisted
+ * one (`owningNode` says where the preface can still come in).
  *
  * With no contents to go on (the lemma on no node, or a node the contents
  * list does not have, as when none were passed), the walk is the one this

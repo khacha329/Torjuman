@@ -2868,8 +2868,10 @@ written under the question above, unchanged.
     `chapter_title`s inside it included, and stops at its first block, so
     that the first sūrah keeps its heading and introduction as a later
     sūrah does. No block outside that node is taken, and none at or before
-    the opening, so a title page on no node or an unlisted one does not
-    let the walk reach the preface (`67e00c9` tested the book's first block
+    the opening unless the lemma's own node holds it (a book with no
+    preface that opens with the sūrah heading on that node, where the
+    opening belongs in the unit), so a title page on no node or an unlisted
+    one does not let the walk reach the preface (`67e00c9` tested the book's first block
     and did, with one root). The preface is known only as the entry holding
     the opening, so a preface inside a volume entry, after a title page
     listed at the top level, is still taken: D9 rule 4. With no listed
