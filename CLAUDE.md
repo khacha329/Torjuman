@@ -20,7 +20,8 @@ The owner is on a small plan.
 - Run only the checks a change can affect, with output through `tail`
   (`set -o pipefail; npm run verify:reader 2>&1 | tail -n 30`).
 - Don't read README whole: `grep -n '^##' README.md`, then read that section.
-- Reviewer once per PR. `torjuman-verifier` only when output would be long.
+- Reviewer once per PR, except the sensitive areas below.
+  `torjuman-verifier` only when output would be long.
 
 ## Commands
 
@@ -47,10 +48,13 @@ The owner is on a small plan.
 
 ## Skills
 
-- Releasing (proxy diff, checks, tag): `release`.
-- Testing on the tablet (adb, ports, DuckDuckGo): `tablet-testing`.
-- Any IndexedDB schema change: `new-store`.
-- A feature request, planned cheaply: `brief`.
+Loading these is mandatory, not optional:
+
+- **Before adding or changing an IndexedDB store, load `new-store`.**
+- **Before giving tag commands, load `release`.**
+- **Before any adb step, load `tablet-testing`.**
+
+For a feature request planned cheaply, use `brief`.
 
 ## Never
 
@@ -116,12 +120,19 @@ The owner is on a small plan.
 - **The project docs move with the code:** a feature added, changed, finished
   or parked moves its row in `docs/STATUS.md`; a changed flow updates its
   diagram in `docs/ARCHITECTURE.md`; changed imports need `npm run docs:map`.
-- Before the PR: the checks the change can affect, then `torjuman-reviewer`
-  once, on the branch. Don't merge until its review is in.
+- **Review.** A commit touching any of these gets `torjuman-reviewer` on
+  **Opus** (`model: opus`), per commit, before the next step:
+  `platform/storage/` (schema, migrations, backups, transfer);
+  `services/secrets.ts` or anything key-related; proxy routes
+  (`proxy/worker.js`, `WebHttpClient.ts`, the proxy in `vite.config.ts`);
+  `segmentSelection` or the scripture invariant (Qurʾān and ḥadīth are never
+  machine-translated). Everything else: once per PR, on the branch, on Sonnet.
+- Before the PR: the checks the change can affect. Don't merge until every
+  review due is in.
 - Say what was verified by running, what by reading, and what was not checked
   (above all: what only the tablet can show).
 - Specialists (`.claude/agents/`): `torjuman-llm`, `-reader`, `-storage`,
-  `-planner`; `-reviewer` and `-verifier` run on Sonnet.
+  `-planner`; `-reviewer` and `-verifier` default to Sonnet.
 
 ## Layer rules
 
@@ -142,18 +153,22 @@ Each went wrong once. "§" is a README heading.
    top-level `src/` directory goes on the deploy workflow's source-tree list.
 2. API keys: see Never. `services/secrets.ts` is the only reader and writer.
 3. Public repo: see Never. PR screenshots use the scripts' synthetic books.
-4. Claude API: no forced `tool_choice`; model facts in `models.ts`; one client,
-   `anthropicClient`. `torjuman-llm`, §Structured output.
+4. Claude API: no forced `tool_choice`; use `auto` + an instruction +
+   `strict: true` tools (`additionalProperties: false` on every object) + a text
+   fallback; model facts in `models.ts`; one client, `anthropicClient`.
+   §Structured output.
 5. Any change to `cacheKeyFor`'s inputs or join silently drops every cached card.
 6. IndexedDB: a schema change bumps `DB_VERSION` (an optional value field in
    existing rows is not one). Skill `new-store`.
 7. The page scrolls, not a box; `TYPE_CHROME` must match block CSS margins.
-   Run `verify:selection` and `verify:reader`. §The page scrolls.
+   Selection ends are pinned and its text comes from stored blocks, not the
+   DOM. Run `verify:selection` and `verify:reader`. §The page scrolls.
 8. DuckDuckGo's WebView: `blob:` downloads are 0 B, big `data:` links crash,
-   Web Share refuses gzip (`lib/saveFile.ts`). §Moving a whole tablet.
+   Web Share refuses gzip: save files through `lib/saveFile.ts`. §Moving a
+   whole tablet.
 9. Plain-HTTP LAN dev has no `crypto.subtle`/`randomUUID`: use `lib/hash.ts`,
    `lib/id.ts`.
-10. PWA: `registerType: 'prompt'`; `public/share-target.js` comes in by workbox
+10. PWA: keep `registerType: 'prompt'`; `public/share-target.js` comes in by workbox
     `importScripts`; the base path is from `GITHUB_REPOSITORY`.
 11. Proxy routes live in three places that must agree: `WebHttpClient.ts`
     (`PROXIED_ORIGINS`), `vite.config.ts`, `proxy/worker.js` (`ROUTES`).
