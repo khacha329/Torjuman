@@ -43,7 +43,7 @@ are kept out of backups".
 
 ## Rules
 
-- A schema change follows CLAUDE.md trap 6 and RESTRUCTURE §2 "Adding a
+- A schema change follows the `new-store` skill (CLAUDE.md trap 6) and RESTRUCTURE §2 "Adding a
   store", which list every place a new store touches — the `Schema` type, its
   `STORES` entry (`onUpgrade: 'if-missing'`), its group-file functions and
   class delegate, `ShareStorageAdapter`, `perBook` with the `SameUnion`

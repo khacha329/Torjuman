@@ -148,9 +148,9 @@ or pixel.
 7. **A new check takes its baseline on the old code**, in its own commit,
    before the step it guards.
 8. After each commit: the checks the plan names (§5), a row and a "measured"
-   section in [`PROGRESS.md`](PROGRESS.md), then the `torjuman-reviewer`.
-   **The next step does not start until the review is in.** Review notes are
-   applied in a separate commit; pre-existing bugs go to FOUND_ISSUES.
+   section in [`PROGRESS.md`](PROGRESS.md). The `torjuman-reviewer` runs once
+   per PR (CLAUDE.md, Token budget). **The PR is not merged until the review
+   is in.** Review notes are applied in a separate commit; pre-existing bugs go to FOUND_ISSUES.
 9. One branch and one PR per phase (`claude/restructure-phase-N`). The owner
    merges, runs `npm run verify` on their PC before merging, and tries a staged
    build on the tablet (`npm run stage`) at the end of any phase that touches

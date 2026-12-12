@@ -47,8 +47,8 @@ README sections "Selection actions", "The page scrolls, not a box inside it",
 ## Rules
 
 - Every reader change runs `npm run verify:selection` (30 checks) and
-  `npm run verify:reader` (55 checks + a performance report) — use the
-  `torjuman-verifier` agent. A change to anything they do not cover gets a
+  `npm run verify:reader` (55 checks + a performance report), output through
+  `tail`; `torjuman-verifier` only if it would be long. A change to anything they do not cover gets a
   new check in the same change, written to fail on the old code first.
 - Report performance against the last numbers in `docs/refactor/PROGRESS.md`
   (scrolling speed (px scrolled / seconds), long tasks, DOM nodes).

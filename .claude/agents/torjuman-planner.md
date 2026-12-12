@@ -12,7 +12,7 @@ scripts or other docs, and never commit. In Bash, read-only commands only
 
 ## Before writing
 
-1. Read `CLAUDE.md` — rules, traps, the agent roster — and the README
+1. Read `CLAUDE.md` — rules, traps, the token budget — and the README
    sections for every area the change touches. The README is the design
    record; a plan that contradicts a recorded decision must say so and why.
 2. Find the real extension points by reading code, not by guessing. Known
@@ -52,6 +52,7 @@ Base commit: <hash>   Branch: claude/<topic>
 ```
 
 Rules for plans:
+- At most ~150 lines and 8 questions (CLAUDE.md, Token budget).
 - A restructure step changes structure only; one extraction or move per
   commit; behaviour fixes go in FOUND_ISSUES, not the plan's steps.
 - Every step names its checks. A step that cannot be checked here says what
