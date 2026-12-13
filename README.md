@@ -1063,7 +1063,8 @@ table `src/quran/divisions.ts` is generated from Tanzil's metadata and
 cross-checked against quran.com (rubʿ 106 starts at 15:49 by the owner's
 ruling). `src/quran/ayahUnits.ts` places each unit in the book:
 
-- A paragraph's āyah is the first referenced quotation in it. The *lemmas*
+- A paragraph's āyah is the book's own citation first (its first referenced
+  quotation), else the verse detection found, exact before partial. The *lemmas*
   are the longest non-decreasing run of those āyāt in reading order, so a
   verse the commentary quotes from elsewhere drops out.
 - Commentary belongs to the lemma before it, but a heading goes forward. A
