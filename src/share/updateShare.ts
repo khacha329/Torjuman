@@ -79,6 +79,11 @@ export type RangeForRecord =
  * the start chapter's title, and the end's after a dash, as the share sheet
  * labels a first publish. The record's stored label when a TOC id is no
  * longer found (a contents re-read can renumber them: FOUND_ISSUES 230).
+ *
+ * A pick by āyāt (`ayah`) or by paragraphs (`blocks`) keeps the label it was
+ * published with. Its paragraphs are the stored span, not what the units would
+ * give now (re-detection can move a boundary by a paragraph, D2), so naming
+ * them again from the units could describe paragraphs the file does not hold.
  */
 function labelFor(by: ShareRecordRange['by'], tocNodes: TocNode[], fallback: string): string {
   if (by.kind !== 'toc') return fallback;
@@ -170,7 +175,10 @@ export async function rangeForRecord(storage: StorageAdapter, record: ShareRecor
   } else {
     // A run of chapters was published through orderRange, between the first
     // chapter's first block and the last chapter's last, so the order span
-    // between the two stored ends is exactly what was published.
+    // between the two stored ends is exactly what was published. So was a
+    // pick by āyāt or by paragraphs: the share sheet cuts both from the
+    // identified book's blocks in reading order (buildBundle.ts, rangeOfSpan,
+    // and the sheet's paragraph mode), a run of order with nothing left out.
     cut = orderRange(blocks, first.order, last.order);
   }
 
