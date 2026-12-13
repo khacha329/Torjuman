@@ -67,6 +67,23 @@ enabled = false
 binding = "TRANSFERS"
 id = "ff58e9da0e27463eb273aad76635514a"
 
+# Storage for shared chapters published from the tablet (/shares/ in
+# worker.js): sealed chapter files, kept until the owner withdraws them. Its
+# own namespace rather than a prefix in TRANSFERS, so the relay's "expires
+# within the hour" stays true of that one, its prefix-delete never reaches a
+# share, and the dashboard shows shares apart. Created by the owner on
+# 2026-12-12 with
+#
+#   npx wrangler kv namespace create SHARES --config proxy/wrangler.toml
+#
+# Writing needs the SHARE_PUBLISH_TOKEN secret too, set per environment with
+# `wrangler secret put` (proxy/README.md, "Shared chapters"). A secret is not
+# in this file and must never be. Without the binding or the secret,
+# /shares/ answers "not set up" and the rest of the Worker is unaffected.
+[[kv_namespaces]]
+binding = "SHARES"
+id = "784708168f2f4c4280dd0f8b7ea1c122"
+
 # ---------------------------------------------------------------------------
 # Staging: the same worker.js under its own name, for trying a Worker change
 # before production. `npm run stage` builds the staging site against it, so a
@@ -96,3 +113,15 @@ enabled = false
 [[env.staging.kv_namespaces]]
 binding = "TRANSFERS"
 id = "80df435ad5444b01b57efd5978d917c3"
+
+# Its own share storage, so a staging publish never reaches production's
+# visitors. Created with
+#
+#   npx wrangler kv namespace create SHARES_STAGING --config proxy/wrangler.toml
+#
+# and bound under the name worker.js reads (SHARES, not the SHARES_STAGING
+# that wrangler prints). Its token is set with `--env staging`, and should
+# differ from production's, so a staging token can never write there.
+[[env.staging.kv_namespaces]]
+binding = "SHARES"
+id = "bf67d573b5614fff9aa5d6147bb78ae0"

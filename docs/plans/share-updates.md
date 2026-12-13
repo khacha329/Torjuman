@@ -1404,6 +1404,64 @@ These come after part 1's step 5 (they need the record fields and
   refuses or cuts the mismatch, the counting transform is a second guard
   that the platform never exercises, and step 11's comment says so.
 
+As built (step 11, on `claude/share-publish` from main at 666f705):
+
+- `handleShares` in `proxy/worker.js`, dispatched on `/shares/` right after
+  `/transfer/` and before the forwarding code; `ROUTES` is unchanged, with
+  the Worker-own sentence beside it and in proxy/README "Keeping the two
+  proxies in step". The sentence beside `PROXIED_ORIGINS` and the dev proxy,
+  and CLAUDE.md trap 11, are left to step 15 (those files are not step 11's).
+- Order of the checks: OPTIONS (the route's own preflight, or 403); a refused
+  origin 403; no `SHARES` binding or no (or an empty) `SHARE_PUBLISH_TOKEN`
+  501 for every method, GET included, as P3-D1 reads; a path that is not
+  `/shares/<22 base64url>` 404; GET (stream from KV, `no-store`, CORS,
+  `Vary`; JSON 404 when absent); any method but PUT and DELETE 405; then the
+  token (401 "Not allowed.", the same for missing and wrong) before any KV
+  call or any read of the body; DELETE 204 always; PUT needs a decimal
+  `Content-Length` above 0 (411) and at most `SHARE_MAX_BYTES` (413).
+- The counting transform errors on more bytes than `Content-Length` said
+  (413; since the length was checked against the cap, this also holds the
+  cap) and on fewer (400), which is stricter than P3-D1's "past
+  `SHARE_MAX_BYTES`": a body may not run past its own stated length either.
+  It holds back the first bytes until the 28-byte header (magic, flags, id
+  length, 22-byte id) has arrived and answers 400 for a wrong magic (HSH1
+  included), an id length other than the path id's, a different id, or a
+  file that ends inside its header. A storage error that is not one of these
+  refusals is a fixed 500 text. If a put ever succeeded although the
+  transform refused, the id is deleted and the refusal answered (which
+  would also drop the previous version of an update; reachable only if
+  Cloudflare's KV swallowed the stream's error).
+- On Cloudflare the checked stream also goes through
+  `FixedLengthStream(declared)`, so KV receives a stream of known length, as
+  the relay's `request.body` is; whether KV accepts one of unknown length is
+  unchecked (R2 does not). Node has no `FixedLengthStream`, so the core check
+  runs without it, and only staging exercises it: the staging round must
+  include one good PUT and a GET of it.
+- `tokenMatches`: SHA-256 of both, XOR-accumulate over the 32 bytes, no early
+  exit; a missing header is hashed as the empty string. `timingSafeEqual` is
+  not used and still unchecked.
+- `SHARE_MAX_BYTES` (1 MiB) was added to `src/share/bundle.ts` in this step,
+  with P3-D5's sentence, because the core check compares the two caps; it
+  has no reader in the app until steps 13–14.
+- `wrangler.toml`: `[[kv_namespaces]] SHARES` = 784708168f2f4c4280dd0f8b7ea1c122
+  and `[[env.staging.kv_namespaces]] SHARES` = bf67d573b5614fff9aa5d6147bb78ae0,
+  both bound as `SHARES`.
+- `verify-share-core.ts` gains the Worker section: 76 checks on the real
+  `worker.js` with an in-memory KV that counts its calls, every path in the
+  list above, plus a refused update leaving the stored version, the
+  forwarding preflight not inviting `X-Publish-Token`, a forwarded route
+  never passing the header upstream, bodies sent in small chunks (so the
+  header is held back across chunks), and a scan of every answer for the
+  token. The core is now 87 checks. Whether a put whose stream errors
+  leaves Cloudflare's KV untouched is stated as expected, not proved, in the
+  comments: only the staging probe can show it.
+- There are five committed bundles since 666f705 (45–375 KB), not the four
+  (235–375 KB) that P3-D1 and P3-D5 cite; the new comments say five, and the
+  22-character id holds for all five.
+- Not built here: the staging probe in `proxy/check.ps1`. The steps table
+  puts `check.ps1` in step 15, and the per-step text above puts this probe
+  in step 11; left for the owner to say which.
+
 **12. The token.**
 
 - The storage key goes in `API_KEY_STORAGE_KEYS`, with the getter, setter and
