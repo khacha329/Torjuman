@@ -161,7 +161,8 @@ src/
                        limiter, and the fast import from turath.io (turathBook,
                        turathImport)
   dictionary/          roots and the root index
-  quran/               verse/ḥadīth detection, bundled muṣḥaf index
+  quran/               verse/ḥadīth detection, bundled muṣḥaf index, the
+                       muṣḥaf's divisions (rubʿ, ḥizb) and āyah units
   biography/           narrator names, rijāl profiles (itqan, taqrīb)
   retrieval/           quran.com, sunnah.com, dorar.net, sharḥ, enrichment
   qul/                 Qurʾān Universal Library resources (seed, read, compile)
@@ -174,7 +175,7 @@ src/
     offline/           on-device model (transformers.js)
   library/             per-book transfer, whole-tablet transfer, relay, share target,
                        the Library's arrangement rules (arrangement)
-  share/               encrypted shared chapters
+  share/               encrypted shared chapters and their updates
   catalog/             recommended books + batch import
   ui/                  screens; reader/ and settings/ hold most of the UI;
                        LibraryScreen with its card, menu, folder heading and

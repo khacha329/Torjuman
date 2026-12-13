@@ -1,9 +1,11 @@
 # Shared chapters: updated, by āyah range, and published from the tablet
 Status: parts 1–3 approved by the owner, 2026-12-11 (answers at the end);
-steps 1–6 built. Before step 11, the owner gets the exact commands for the KV
-namespaces and the token. Part 4 (readers translating with the owner's Gemini
-key) is approved, 2026-12-12 (answers at the end), and is built after step
-10 and before part 3 (Q44).
+parts 1–2 built (steps 1–8 and 10; step 9 skipped by the owner, 2026-12-13).
+Before step 11, the owner gets the exact commands for the KV namespaces and
+the token. Part 4 (readers translating with the owner's Gemini key) is
+approved, 2026-12-12 (answers at the end). Order since 2026-12-13: part 3
+next, on a new branch from main; part 4 held until the owner says so. This
+replaces Q44's answer (Owner's answers, "Order after step 8").
 Base commit: e40db45   Branch: claude/share-updates
 
 The owner's request of 2026-12-11. Line numbers are at e40db45. The storage
@@ -660,7 +662,7 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 | 6 | `scripts/build-quran-divisions.mjs` (new), `src/quran/divisions.ts` (generated), `docs/RESOURCES.md` | the 240 rubʿ starts from the owner's source | the script's own checks; verify:share core (invariants); T B L; X | low; **blocked on Q9** |
 | 7 | `src/quran/ayahUnits.ts` (new), `share/buildBundle.ts` (`ayahRange`) | units, lemma sequence, unit → span | verify:share core (the mapping on the fixture); T B; L (new edge share → quran, named); V (owner: `quran/` touched); X | medium: boundary rules |
 | 8 | `ui/reader/ShareChapter.tsx`, `ui/reader/ReaderSheets.tsx`, `ui/reader/ReaderScreen.tsx` (one prop), `share/bundle.ts` (tafsir paragraph) | the picker, the cap, Starts/Ends | verify:share (both tablet sizes); U; S R; T B L C; M; X | medium: tablet UI |
-| 9 | `app/readOnly.ts` (or `app/shareInfo.ts`), `ui/share/ShareScreen.tsx`, `ui/reader/TocDrawer.tsx` | "Updated on …" in a shared view (only if Q6 = yes) | verify:share; U (reader-toc unchanged); R; T B L C; X | low |
+| 9 | `app/readOnly.ts` (or `app/shareInfo.ts`), `ui/share/ShareScreen.tsx`, `ui/reader/TocDrawer.tsx` | "Updated on …" in a shared view (only if Q6 = yes). **Skipped by the owner, 2026-12-13** | verify:share; U (reader-toc unchanged); R; T B L C; X | low |
 | 10 | README (new "Shared chapters"), `docs/STATUS.md:83`, `docs/ARCHITECTURE.md` flow 6, `npm run docs:map`, CLAUDE.md map, FOUND_ISSUES, DECISIONS | docs move with the code | `docs:map -- --check`, `layers -- --check`, C; X | none |
 
 ## Per step
@@ -1029,7 +1031,9 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     Library, onboarding), the known machine difference step 3 recorded;
     they wait for the container.
 
-**9. "Updated on …"** (only if Q6 is yes).
+**9. "Updated on …"** (only if Q6 is yes). **Skipped by the owner,
+2026-12-13** ("Skip step 9.", Owner's answers, "Order after step 8"). Not
+built: a shared view shows no update date.
 - A context provided by `ShareScreen` from the bundle; `TocDrawer` reads it
   in a shared view.
 - verify:share: the line on v2, "Published …" on v1.
@@ -1070,6 +1074,17 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   approval commit corrected proxy/README.md, and `worker.js:306` was right.
 - DECISIONS: the owner's answers to Q2, Q5, Q7, Q9 and Part 3's Q17, Q21,
   Q23 and Q31.
+
+As built (2026-12-13): README "Shared chapters" under "Moving between
+devices"; the STATUS row; ARCHITECTURE flow 6 needed nothing (updated in
+`738dedb` and step 8), nor `docs:map` (the `share → quran` edge was drawn in
+step 7); CLAUDE.md's map lines for `quran/` and `share/`; FOUND_ISSUES
+235–241 (main had nothing past 234); DECISIONS "Shared chapters: updates and
+āyah ranges", with the new order. One correction on writing them: the app
+does name Tanzil for the muṣḥaf text, by its edition in Settings
+(`EntitySection.tsx:37`), with no licence line; the rubʿ table has no credit
+in the app (241). The two `bundle.ts` banner comments are now at :98 and
+:217 (240).
 
 ## Checks
 
@@ -3098,3 +3113,13 @@ written under the question above, unchanged.
     `unitHoldingBlock`, falling back to the lemma rule (`unitAtBlock`) for a
     block no unit's span holds (the preface, a closing chapter); D10 and
     step 8's As built say so.
+- **Order after step 8** (2026-12-13, the owner's words in chat): "Skip
+  step 9." and "start part 3 (steps 11–14) on a new branch from main. Hold
+  part 4 until I say so." Step 10 (docs) is done on this branch in one
+  commit.
+
+  The session's note (2026-12-13), not the owner's words: this replaces
+  Q44's answer ("part 4 is built after step 10 and before part 3"), so step
+  14 builds its publish choice without part 4's box beside it, and step 23
+  extends the README section when part 4 comes. Q6's "yes" stands as
+  answered, but step 9 is not built.
