@@ -198,11 +198,10 @@ account and per namespace, so a 100 MB library is 13 writes. (Cloudflare's docs,
 
 `/shares/<id>` holds shared chapters published from the tablet, so a share
 needs no PC and no commit. The app PUTs the sealed file, the same bytes that
-`public/shares/<id>.bin` would hold. From step 13 of
-`docs/plans/share-updates.md` on, a visitor's app GETs it from here before
-trying the repository and the deployed copy, so every link keeps its shape
-and old links keep working. (At step 11 the route exists and the app does
-not call it yet.)
+`public/shares/<id>.bin` would hold. A visitor's app GETs it from here
+before trying the repository and the deployed copy, so every link keeps its
+shape and old links keep working. (The share sheet's publish button comes
+with step 14 of `docs/plans/share-updates.md`.)
 
 | Method | Needs | Answers |
 | --- | --- | --- |
@@ -250,8 +249,8 @@ per environment, mean a staging token can never write to production.
 **What a leaked token allows.** Writing any id, which fills storage and
 spends writes; overwriting or deleting a proxy-hosted share whose id it
 knows; writing garbage at the id of a share committed to the repository,
-whose file names are public (from step 13 the visitor's app falls through
-to the repository's copy when the Worker's will not open). It never allows reading a
+whose file names are public (the visitor's app falls through to the
+repository's copy when the Worker's will not open). It never allows reading a
 chapter: the keys are not here. The token is an API key under the project's
 rules: never in a URL, a log, a backup or an error message.
 

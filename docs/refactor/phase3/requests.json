@@ -13338,6 +13338,767 @@
       }
     },
     {
+      "id": "share.proxy.put.204",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": "(undefined)"
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.update-204",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 336,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": "(undefined)"
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.401",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "refused-token",
+          "message": "The proxy refused the publishing token."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.413",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "too-large",
+          "message": "Too large to publish through the proxy."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.501",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "not-set-up",
+          "message": "This proxy has no share storage yet."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.400",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "refused",
+          "message": "The proxy said: That file's id does not match the path it was sent to."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.not-json-4xx",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "refused",
+          "message": "The proxy answered 405."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.503-then-204",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        },
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        1000
+      ],
+      "outcome": {
+        "result": "(undefined)"
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.500-three-times",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        },
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        },
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        1000,
+        2000
+      ],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "server",
+          "message": "The proxy said: The proxy could not store the share. Try again."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.old-worker",
+      "requests": [
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        },
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        },
+        {
+          "method": "PUT",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "content-type": "application/octet-stream",
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "bodyBytes": 332,
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        1000,
+        2000
+      ],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "unreachable",
+          "message": "Could not reach the proxy. If this keeps happening while you are online, the proxy cannot store shares yet and needs redeploying."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.over-the-cap",
+      "requests": [],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "too-large",
+          "message": "Too large to publish through the proxy."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.no-token",
+      "requests": [],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "no-token",
+          "message": "Add a publishing token in Settings → API keys."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.put.no-proxy",
+      "requests": [],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "no-proxy",
+          "message": "This build has no proxy, so it cannot publish through one."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.delete.204",
+      "requests": [
+        {
+          "method": "DELETE",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": "(undefined)"
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.delete.401",
+      "requests": [
+        {
+          "method": "DELETE",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "otherInit": []
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ProxyShareError",
+          "name": "ProxyShareError",
+          "kind": "refused-token",
+          "message": "The proxy refused the publishing token."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.proxy.delete.dropped-then-204",
+      "requests": [
+        {
+          "method": "DELETE",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "otherInit": []
+        },
+        {
+          "method": "DELETE",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {
+            "x-publish-token": "publish-q-check-not-a-real-token"
+          },
+          "body": null,
+          "otherInit": []
+        }
+      ],
+      "waits": [
+        1000
+      ],
+      "outcome": {
+        "result": "(undefined)"
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.proxy-first",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.proxy-404-then-deployed-copy",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.old-worker-404-then-deployed-copy",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.garbage-at-the-proxy-falls-through",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.not-a-share-at-the-proxy-falls-through",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.proxy-unreachable-then-deployed-copy",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.nothing-opens",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ShareLoadError",
+          "name": "ShareLoadError",
+          "message": "This link could not be opened — it may be incomplete or out of date."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.nowhere",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://proxy.example.test/shares/q-check-share-id-0001A",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "error": {
+          "class": "ShareLoadError",
+          "name": "ShareLoadError",
+          "message": "This shared chapter could not be found."
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
+      "id": "share.visitor.no-proxy-in-the-build",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/shares/q-check-share-id-0001A.bin",
+          "headers": {},
+          "body": null,
+          "otherInit": [
+            "cache"
+          ]
+        }
+      ],
+      "waits": [],
+      "outcome": {
+        "result": {
+          "id": "q-check-share-id-0001A",
+          "title": "Bāb al-Ikhlāṣ"
+        }
+      },
+      "progress": {
+        "count": 0,
+        "last": null
+      }
+    },
+    {
       "id": "values.glossaryHashOf",
       "values": {
         "twoEntries": "4cdcdc5d58dae38b",

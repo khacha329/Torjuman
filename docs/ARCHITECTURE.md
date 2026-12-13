@@ -280,7 +280,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 149 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 150 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -397,6 +397,7 @@ flowchart TB
   retrieval --> platform_http
   retrieval -.-> platform_storage
   retrieval --> services
+  share --> platform_http
   share -.-> platform_storage
   share --> retrieval
   translation -.-> platform_storage
@@ -479,7 +480,7 @@ flowchart TB
 | `retrieval` | 2 | lib, platform/http, platform/storage _t_, services, types _t_ |
 | `services` | 1 | lib, types _t_ |
 | `shamela` | 2 | lib, types _t_ |
-| `share` | 2 | lib, platform/storage _t_, retrieval, types _t_ |
+| `share` | 2 | lib, platform/http, platform/storage _t_, retrieval, types _t_ |
 | `translation` | 2 | lib, platform/storage _t_, quran _t_, retrieval, services, types _t_ |
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |

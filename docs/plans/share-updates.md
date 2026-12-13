@@ -1485,8 +1485,11 @@ As built (step 12):
   set (a new edge ui/settings → platform/http; layers and docs:map hold).
   Generate makes 32 bytes from `crypto.getRandomValues` in base64url (no
   `crypto.subtle`, so it works on plain-HTTP LAN dev, trap 9), fills the
-  field and shows the value in clear once, with Copy and the two
-  `wrangler secret put` commands. **It does not save**: Save does. So a
+  field and shows the value in clear once, with Copy and the one
+  `wrangler secret put` command for production, saying to add
+  `--env staging` (with a different token) for staging. (This note said
+  "the two commands" until step 13; the UI has always shown one.)
+  **It does not save**: Save does. So a
   Generate pressed by mistake never replaces a token the Worker already
   has; the shown value disappears on Save or on typing. No confirm dialog,
   which DuckDuckGo's WebView may suppress. A clipboard refusal says to
@@ -1521,6 +1524,46 @@ As built (step 12):
   only in `X-Publish-Token`, only towards `/shares/`; never in a URL, body or
   other header; no `Authorization`. `requests.json` is re-baselined with the
   new entries only.
+
+As built (step 13):
+
+- `share/proxyShares.ts`: `putShare(id, bytes, { token, base?, fetch? })`
+  and `deleteShare(id, { token, base?, fetch? })`, `proxyShareUrl`,
+  `PROXY_SHARES_AVAILABLE`, and `ProxyShareError` with a `kind` the sheet
+  can act on (`no-proxy`, `no-token`, `too-large`, `refused-token`,
+  `not-set-up`, `unreachable`, `refused`, `server`). Before any request it
+  refuses a missing proxy, an empty token, and bytes over
+  `SHARE_MAX_BYTES`. The token is passed in by the caller and goes only in
+  `X-Publish-Token`; every message is a fixed string or "The proxy said:"
+  with the Worker's JSON `error`.
+- Retries as the relay (three attempts, waits of 1 s and 2 s) on a 5xx and on
+  a thrown fetch, never on a 4xx, **and never on a 501**: a Worker without
+  share storage stays so until the owner sets it up. A thrown fetch after
+  the retries is one message for both causes, since the browser cannot tell
+  a dropped connection from an old Worker's refused preflight: "Could not
+  reach the proxy. If this keeps happening while you are online, the proxy
+  cannot store shares yet and needs redeploying." P3-D4 gave the redeploy
+  sentence alone.
+- `shareUrls(id, proxyBase = PROXY_URL)` puts `<proxy>/shares/<id>` first.
+  `loadShare(ref, { proxyBase?, fetch? })` tries each URL and moves on after
+  a non-OK answer, a thrown fetch, or a file that will not open. The first
+  file that opens wins, and only then is its version checked, so a newer
+  format at the proxy is reported, not skipped for an older git copy. With
+  nothing opening, the last open failure is the message if any file
+  arrived; otherwise "could not be found" with every place tried, as
+  before. An insecure context stops at once. The visitor's texts are
+  otherwise unchanged (verify:share's 191 checks pass as before).
+- The edge share → platform/http (P3-D8); `docs:map` rewritten.
+- Q: 25 scenarios, `requests.json` grew by 761 lines, none changed. A
+  binary body is recorded as `bodyBytes`. The fake token joins Q's fake keys,
+  so the old containment checks cover it on every request to the model
+  hosts and the library sources, and in every result, mapped error,
+  progress string and warning. New: requests to the proxy's `/shares/` and
+  the app's own `/shares/` carry it in exactly `x-publish-token` on a PUT or
+  DELETE and nowhere on a GET; console.log, info and debug and the
+  retrieval log are searched for it in every scenario. The sealed files'
+  lengths (332 and 336 bytes) depend on gzip's output, which could differ
+  on another Node's zlib; unchecked on the owner's PC.
 
 **14. The UI.**
 

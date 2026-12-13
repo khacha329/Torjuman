@@ -1,5 +1,5 @@
 import { SHARE_VERSION, type ShareBundle } from './bundle';
-import { openBundle } from './crypto';
+import { InsecureContextError, openBundle } from './crypto';
 import { shareUrls, type ShareRef } from './shareLink';
 
 // Fetching and opening a shared chapter.
@@ -24,7 +24,7 @@ export class ShareLoadError extends Error {
 /**
  * A host to name in a failure message, from a URL that may be relative.
  *
- * `shareUrls` returns one absolute URL and one relative one, and `fetch`
+ * `shareUrls` returns absolute URLs and one relative one, and `fetch`
  * accepts both — but `new URL(relative)` with no base throws. That threw while
  * *building the error message* for a share that was not found, inside the try;
  * the catch then called it again and the exception escaped, so every missing
@@ -42,32 +42,62 @@ export function hostOf(url: string): string {
   }
 }
 
+/** The parts of the environment loading needs, so it can be tested without a network. */
+export interface LoadShareOptions {
+  /** The proxy to try first; the build's own (PROXY_URL) when absent. */
+  proxyBase?: string;
+  fetch?: typeof fetch;
+}
+
 /**
- * Fetch the bundle's bytes, trying each candidate URL in turn.
+ * Fetch and open the bundle, trying each candidate URL in turn.
  *
- * Two places hold a copy — the repository branch, which is current the moment a
- * share is committed, and the deployed build, which is only as new as the last
- * release. The branch is tried first for that reason. A 404 there is completely
- * normal for a share published before the URL scheme existed, so it falls
- * through rather than failing.
+ * Up to three places hold a copy: the proxy, where the tablet publishes; the
+ * repository branch, which is current the moment a share is committed; and
+ * the deployed build, which is only as new as the last release. They are
+ * tried in that order (shareUrls). A 404 is completely normal at the proxy for
+ * a share that lives in git, and at the branch for a share published before
+ * the URL scheme existed, so it falls through rather than failing.
+ *
+ * So does a file that arrives and will not open (P3-D3, the owner's answer to
+ * Q29): a wrong magic, a failed decryption, an id that does not match. A copy
+ * at the proxy that is garbage, whether written with a leaked publishing token
+ * or by a bug, must not break a link whose file is safe in the repository.
+ * The first file that opens wins, and its version is checked by the caller:
+ * a newer format is not a reason to fall back to an older copy. Only when no
+ * candidate opens is an error reported: the last open failure if a file
+ * arrived at all, since that is the one worth reading, otherwise "could not
+ * be found" with every place tried.
  */
-async function fetchBundle(id: string): Promise<Uint8Array> {
-  const urls = shareUrls(id);
+async function fetchAndOpen(ref: ShareRef, options: LoadShareOptions): Promise<ShareBundle> {
+  const urls = shareUrls(ref.id, options.proxyBase);
+  const doFetch = options.fetch ?? fetch;
   const failures: string[] = [];
+  let openFailure: Error | null = null;
 
   for (const url of urls) {
+    let bytes: Uint8Array;
     try {
-      const response = await fetch(url, { cache: 'no-cache' });
+      const response = await doFetch(url, { cache: 'no-cache' });
       if (!response.ok) {
         failures.push(`${response.status} from ${hostOf(url)}`);
         continue;
       }
-      return new Uint8Array(await response.arrayBuffer());
+      bytes = new Uint8Array(await response.arrayBuffer());
     } catch (cause) {
       failures.push(`${hostOf(url)}: ${(cause as Error).message}`);
+      continue;
+    }
+    try {
+      return await openBundle(bytes, ref.key);
+    } catch (cause) {
+      // No other copy can open without WebCrypto either: say so at once.
+      if (cause instanceof InsecureContextError) throw new ShareLoadError(cause.message);
+      openFailure = cause as Error;
     }
   }
 
+  if (openFailure) throw new ShareLoadError(openFailure.message);
   throw new ShareLoadError(
     'This shared chapter could not be found.',
     failures.length > 0
@@ -84,15 +114,8 @@ async function fetchBundle(id: string): Promise<Uint8Array> {
  * only half understands would show them a chapter with pieces silently missing
  * — which, for material somebody is teaching from, is worse than an error.
  */
-export async function loadShare(ref: ShareRef): Promise<ShareBundle> {
-  const bytes = await fetchBundle(ref.id);
-
-  let bundle: ShareBundle;
-  try {
-    bundle = await openBundle(bytes, ref.key);
-  } catch (cause) {
-    throw new ShareLoadError((cause as Error).message);
-  }
+export async function loadShare(ref: ShareRef, options: LoadShareOptions = {}): Promise<ShareBundle> {
+  const bundle = await fetchAndOpen(ref, options);
 
   if (bundle.version > SHARE_VERSION) {
     throw new ShareLoadError(

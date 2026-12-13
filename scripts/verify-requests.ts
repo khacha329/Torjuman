@@ -111,6 +111,16 @@
 // scripture cut, which needs the bundled muṣḥaf (a stub here; check V runs
 // it). The Worker in front of Shamela (check V exercises it). AppContext's
 // legacy-profile inference, which is inside a React callback until step 3m.
+//
+// Since the shared-chapters plan's step 13 (docs/plans/share-updates.md,
+// part 3) it also records the requests to the proxy Worker's /shares/ route
+// (share/proxyShares.ts: publish, update, withdraw) and the visitor's GETs
+// (share/loadShare.ts), with a fake publishing token read through
+// services/secrets.ts. A binary body is recorded as its length (`bodyBytes`).
+// Asserted on every scenario: the token is in the X-Publish-Token header of a
+// PUT or DELETE to the proxy's /shares/ and nowhere else (no URL, body,
+// other header, request to any other host, result, mapped error, progress,
+// warning or log line), and the retrieval log never holds it.
 
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -185,7 +195,15 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const ANTHROPIC_KEY = 'sk-ant-q-check-not-a-real-key';
 const GEMINI_KEY = 'AIza-q-check-not-a-real-key';
-const FAKE_KEYS = [ANTHROPIC_KEY, GEMINI_KEY];
+/** The proxy publishing token (step 13), saved and read through services/secrets.ts. */
+const PUBLISH_TOKEN = 'publish-q-check-not-a-real-token';
+const FAKE_KEYS = [ANTHROPIC_KEY, GEMINI_KEY, PUBLISH_TOKEN];
+
+/** A proxy for the share scenarios: the Q build has none of its own (no VITE_PROXY_URL). */
+const PROXY_BASE = 'https://proxy.example.test';
+const PROXY_SHARES = `${PROXY_BASE}/shares/`;
+/** The deployed copy of a share, relative to the app (shareLink.ts, localUrl). */
+const LOCAL_SHARES = '/shares/';
 
 const ANTHROPIC_ORIGIN = 'https://api.anthropic.com/';
 const GEMINI_ORIGIN = 'https://generativelanguage.googleapis.com/';
@@ -215,6 +233,8 @@ type Canned =
        * mapping as whatever the SDK or the site makes of a body read error.
        */
       dropAfterBytes?: number;
+      /** A binary body (a share file), served as it is, in place of `body`. */
+      bytes?: Uint8Array;
     }
   | { throws: string };
 
@@ -231,6 +251,8 @@ interface RecordedRequest {
   url: string;
   headers: Record<string, string>;
   body: string | null;
+  /** Set only for a binary body: its length. */
+  bodyBytes?: number;
   otherInit: string[];
 }
 
@@ -240,6 +262,8 @@ interface Active {
   requests: RecordedRequest[];
   waits: number[];
   warnings: string[];
+  /** console.log, info and debug during the scenario: asserted key-free, not recorded. */
+  logs: string[];
   unexpected: number;
   /** Requests the stub answered with a response (not a thrown fetch), by provider. */
   answered: Record<'anthropic' | 'gemini', number>;
@@ -265,6 +289,7 @@ globalThis.setTimeout = ((handler: (...a: unknown[]) => void, ms?: number, ...re
 
 function makeResponse(canned: Extract<Canned, { status: number }>): Response {
   const init = { status: canned.status, headers: canned.headers ?? {} };
+  if (canned.bytes) return new Response(canned.bytes as Uint8Array<ArrayBuffer>, init);
   if (canned.body == null) return new Response(null, init);
   if (canned.dropAfterBytes !== undefined) {
     // Pull-based, so the pieces before the drop are really read: an error
@@ -308,13 +333,19 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     headers[name] = MASKED_HEADERS.has(name) ? MASK : value;
   }
   let body: string | null = null;
+  let bodyBytes: number | undefined;
   if (typeof init?.body === 'string') body = init.body;
-  else if (init?.body != null) harnessFail(scenario.id, `a request body that is not a string (${typeof init.body})`);
+  else if (init?.body instanceof Uint8Array) {
+    // A share file: recorded as its length, and searched for a key as text.
+    bodyBytes = init.body.byteLength;
+    if (containsFakeKey(new TextDecoder('latin1').decode(init.body))) harnessFail(scenario.id, `a key in a binary body to ${url}`);
+  } else if (init?.body != null) harnessFail(scenario.id, `a request body that is not a string (${typeof init.body})`);
   const recorded: RecordedRequest = {
     method: init?.method ?? 'GET',
     url,
     headers,
     body,
+    ...(bodyBytes === undefined ? {} : { bodyBytes }),
     otherInit: Object.keys(init ?? {})
       .filter((name) => name !== 'method' && name !== 'headers' && name !== 'body')
       .sort(),
@@ -323,7 +354,14 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   // Explain's library sources with requests, turath.io and Shamela's MCP
   // server (retrieval/library/turath.ts, shamelaMcp.ts); in the app they go
   // through the Worker.
-  if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN) && !LIBRARY_ORIGINS.some((origin) => url.startsWith(origin))) {
+  // And the share scenarios' proxy /shares/ and the app's own copy of a share.
+  if (
+    !url.startsWith(ANTHROPIC_ORIGIN) &&
+    !url.startsWith(GEMINI_ORIGIN) &&
+    !LIBRARY_ORIGINS.some((origin) => url.startsWith(origin)) &&
+    !url.startsWith(PROXY_SHARES) &&
+    !url.startsWith(LOCAL_SHARES)
+  ) {
     harnessFail(scenario.id, `a request to an unexpected host: ${url}`);
   }
   const queued = scenario.queue.shift();
@@ -349,6 +387,15 @@ console.error = (...parts: unknown[]) => {
   if (active) active.warnings.push(parts.map(String).join(' '));
   else realError(...parts);
 };
+// Log lines too, for the key containment below: a key printed by a call site
+// would reach the console and, on the tablet, anything reading it.
+for (const level of ['log', 'info', 'debug'] as const) {
+  const real = console[level];
+  console[level] = (...parts: unknown[]) => {
+    if (active) active.logs.push(parts.map(String).join(' '));
+    else real(...parts);
+  };
+}
 
 // ------------------------------------------------------------ the modules
 
@@ -362,6 +409,10 @@ const models = await import('../src/translation/models');
 const { createDefaultProfile, STUDY_CIRCLE_PROMPT } = await import('../src/translation/profiles');
 const { costOf } = await import('../src/translation/models');
 const { secrets, API_KEY_STORAGE_KEYS } = await import('../src/services/secrets');
+const { retrievalRecords } = await import('../src/services/retrievalLog');
+const { putShare, deleteShare } = await import('../src/share/proxyShares');
+const { loadShare } = await import('../src/share/loadShare');
+const { sealBundle } = await import('../src/share/crypto');
 // Static imports only (the transformers.js import inside it is dynamic and
 // never runs here): its model list supplies the offline ids the
 // offlineModels, providerIdForModel and explainModelFor sections pass in.
@@ -458,6 +509,7 @@ async function scenario(
     requests: [],
     waits: [],
     warnings: [],
+    logs: [],
     unexpected: 0,
     answered: { anthropic: 0, gemini: 0 },
   };
@@ -515,6 +567,21 @@ async function scenario(
   // Key containment: the CLAUDE.md "Never" for keys, checked on every path.
   scenarioState.requests.forEach((request, index) => {
     const where = `request ${index + 1}`;
+    // A share request: to the proxy's /shares/, or the app's own copy. The
+    // publishing token is in X-Publish-Token on a PUT or DELETE to the proxy,
+    // and nowhere else; no other key ever, and no Authorization header.
+    if (request.url.startsWith(PROXY_SHARES) || request.url.startsWith(LOCAL_SHARES)) {
+      if (containsFakeKey(request.url)) harnessFail(id, `${where}: a key in the URL`);
+      if (request.body !== null && containsFakeKey(request.body)) harnessFail(id, `${where}: a key in the body`);
+      if ('authorization' in request.headers) harnessFail(id, `${where}: an Authorization header`);
+      const carriers = Object.entries(request.headers).filter(([, value]) => containsFakeKey(value));
+      const writes = request.url.startsWith(PROXY_SHARES) && (request.method === 'PUT' || request.method === 'DELETE');
+      const expected = writes ? [['x-publish-token', PUBLISH_TOKEN]] : [];
+      if (JSON.stringify(carriers) !== JSON.stringify(expected)) {
+        harnessFail(id, `${where}: the publishing token is not in exactly X-Publish-Token of a write (${carriers.map(([n]) => n).join(', ') || 'none'})`);
+      }
+      return;
+    }
     // A library source's request carries no key at all, in any place, and no
     // Authorization, Origin or Cookie header.
     if (LIBRARY_ORIGINS.some((origin) => request.url.startsWith(origin))) {
@@ -535,6 +602,8 @@ async function scenario(
   if (containsFakeKey(JSON.stringify(outcome))) harnessFail(id, 'a key in the result or error');
   if (progress.some(containsFakeKey)) harnessFail(id, 'a key in a progress string');
   if (scenarioState.warnings.some(containsFakeKey)) harnessFail(id, 'a key in a console warning');
+  if (scenarioState.logs.some(containsFakeKey)) harnessFail(id, 'a key in a log line');
+  if (containsFakeKey(JSON.stringify(retrievalRecords()))) harnessFail(id, 'a key in the retrieval log');
   if (extra && containsFakeKey(JSON.stringify(extra()))) harnessFail(id, 'a key in what was stored');
 }
 
@@ -2509,6 +2578,157 @@ await scenario(
     return { outcomes: [...outcomes], usage };
   },
 );
+
+// ------------------------------------------ shared chapters through the proxy
+//
+// The shared-chapters plan's step 13 (docs/plans/share-updates.md, part 3):
+// the owner's PUT and DELETE to the Worker's /shares/ (share/proxyShares.ts),
+// and the visitor's GETs, the proxy first (share/loadShare.ts). The token is
+// saved and read through services/secrets.ts, as the share sheet will in step
+// 14; the Worker's answers are canned with the statuses and JSON it gives
+// (proxy/worker.js, handleShares; verify:share's core runs the real one).
+
+/** A share id as the app makes them: 22 characters of base64url. */
+const SHARE_ID = 'q-check-share-id-0001A';
+const SHARE_KEY = new Uint8Array(32).map((_, i) => i + 1);
+const OTHER_KEY = new Uint8Array(32).map((_, i) => 200 - i);
+
+/** The smallest bundle isShareBundle accepts, with one block. */
+function qShareBundle(id: string, title: string): import('../src/share/bundle').ShareBundle {
+  return {
+    version: 1,
+    id,
+    title,
+    sourceBook: { bookId: 'shamela-990001', title: 'كتاب', author: null, publisher: '' } as never,
+    createdAt: FIXED_NOW,
+    blocks: [{ id: 'b1', text: 'نص' } as never],
+    pageMeta: [],
+    tocNodes: [],
+    cards: [],
+    explanations: [],
+    sharh: [],
+    marks: [],
+    entities: [],
+    resolved: { narrators: [], hadiths: [] } as never,
+  };
+}
+
+// Sealed once, outside any scenario (sealing sends nothing). Under the wrong
+// key, it is a well-formed file that does not open: the "garbage at the
+// proxy" of Q29, as a leaked token could write it.
+const sealedShare = await sealBundle(qShareBundle(SHARE_ID, 'Bāb al-Ikhlāṣ'), SHARE_KEY);
+const sealedUpdate = await sealBundle(qShareBundle(SHARE_ID, 'Bāb al-Ikhlāṣ, v2'), SHARE_KEY);
+const sealedOtherKey = await sealBundle(qShareBundle(SHARE_ID, 'not this one'), OTHER_KEY);
+const notAShare = new TextEncoder().encode('<!doctype html><title>404</title>');
+
+/** The Worker's JSON error, as `fail` sends it. */
+function workerFail(status: number, error: string): Canned {
+  return { status, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error }, null, 2) };
+}
+const WORKER_DONE: Canned = { status: 204 };
+
+/** The token as the sheet will read it: through secrets.ts, from the fake localStorage. */
+function savedToken(): string {
+  secrets.setPublishToken(PUBLISH_TOKEN);
+  return secrets.getPublishToken();
+}
+const proxyOptions = () => ({ token: savedToken(), base: PROXY_BASE });
+
+await scenario('share.proxy.put.204', [WORKER_DONE], async () => putShare(SHARE_ID, sealedShare, proxyOptions()));
+await scenario('share.proxy.put.update-204', [WORKER_DONE], async () => putShare(SHARE_ID, sealedUpdate, proxyOptions()));
+// The saved token, refused: what a token the Worker no longer has (rotated)
+// gets. The token is still only in its header.
+await scenario('share.proxy.put.401', [workerFail(401, 'Not allowed.')], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.413', [workerFail(413, 'That share is too large to publish through the proxy.')], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario(
+  'share.proxy.put.501',
+  [workerFail(501, 'Publishing is not set up on this proxy: it needs a KV namespace bound as SHARES and the SHARE_PUBLISH_TOKEN secret. See proxy/README.md.')],
+  async () => putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.400', [workerFail(400, "That file's id does not match the path it was sent to.")], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.not-json-4xx', [{ status: 405, body: 'Method Not Allowed' }], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.503-then-204', [workerFail(503, 'busy'), WORKER_DONE], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario(
+  'share.proxy.put.500-three-times',
+  [workerFail(500, 'The proxy could not store the share. Try again.'), workerFail(500, 'The proxy could not store the share. Try again.'), workerFail(500, 'The proxy could not store the share. Try again.')],
+  async () => putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+// An old Worker: its preflight allows neither PUT nor DELETE, so the browser
+// refuses before sending and fetch throws, as it does offline.
+await scenario(
+  'share.proxy.put.old-worker',
+  [{ throws: 'Failed to fetch' }, { throws: 'Failed to fetch' }, { throws: 'Failed to fetch' }],
+  async () => putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.over-the-cap', [], async () =>
+  putShare(SHARE_ID, new Uint8Array(1024 * 1024 + 1), proxyOptions()),
+);
+await scenario('share.proxy.put.no-token', [], async () => {
+  secrets.setPublishToken('');
+  return putShare(SHARE_ID, sealedShare, { token: secrets.getPublishToken(), base: PROXY_BASE });
+});
+await scenario('share.proxy.put.no-proxy', [], async () => putShare(SHARE_ID, sealedShare, { token: savedToken(), base: '' }));
+await scenario('share.proxy.delete.204', [WORKER_DONE], async () => deleteShare(SHARE_ID, proxyOptions()));
+await scenario('share.proxy.delete.401', [workerFail(401, 'Not allowed.')], async () =>
+  deleteShare(SHARE_ID, proxyOptions()),
+);
+await scenario('share.proxy.delete.dropped-then-204', [{ throws: 'Failed to fetch' }, WORKER_DONE], async () =>
+  deleteShare(SHARE_ID, proxyOptions()),
+);
+
+// The visitor. Only the title is recorded: the bundle is the one sealed above.
+const visit = async (proxyBase: string, key = SHARE_KEY) => {
+  const bundle = await loadShare({ id: SHARE_ID, key }, { proxyBase });
+  return { id: bundle.id, title: bundle.title };
+};
+await scenario('share.visitor.proxy-first', [{ status: 200, bytes: sealedShare }], async () => visit(PROXY_BASE));
+await scenario(
+  'share.visitor.proxy-404-then-deployed-copy',
+  [workerFail(404, 'No share with that id on this proxy.'), { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.old-worker-404-then-deployed-copy',
+  [workerFail(404, 'No route for /shares/q-check-share-id-0001A. This proxy serves only: /shamela-mcp, /turath-api, /quran-api, /shamela, /dorar.'), { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.garbage-at-the-proxy-falls-through',
+  [{ status: 200, bytes: sealedOtherKey }, { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.not-a-share-at-the-proxy-falls-through',
+  [{ status: 200, bytes: notAShare }, { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.proxy-unreachable-then-deployed-copy',
+  [{ throws: 'Failed to fetch' }, { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.nothing-opens',
+  [{ status: 200, bytes: notAShare }, { status: 200, bytes: sealedOtherKey }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.nowhere',
+  [workerFail(404, 'No share with that id on this proxy.'), { status: 404, body: 'Not Found' }],
+  async () => visit(PROXY_BASE),
+);
+await scenario('share.visitor.no-proxy-in-the-build', [{ status: 200, bytes: sealedShare }], async () => visit(''));
+storageMap.clear();
 
 // --------------------------------------------------------- pure values
 
