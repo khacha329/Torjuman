@@ -1127,10 +1127,25 @@ async function ayahSide(browser, base, profile, dir) {
   const rubInside = [lemmaBlock(`${inside.surah}:${inside.ayah + 1}`), blocksOf(lastSurah).at(-1)];
 
   let header = await openShare(page, base, profile, BOOK, BOOK_TITLE);
-  // The sūrah after the rubʿ's first, so its heading is on screen with a
-  // lemma of the rubʿ before it: the default is the unit of the last lemma at
-  // or before the block on screen (D10), and on the rubʿ's own first heading
-  // that lemma is still the rubʿ before's.
+  // The rubʿ's own opening heading on screen (the heading of the sūrah whose
+  // first āyah starts the rubʿ): the sheet opens on that rubʿ, the unit whose span holds
+  // the paragraph on screen (D10, the owner's answer of 2026-12-13), not the
+  // rubʿ of the last lemma before the heading.
+  {
+    const openingTitle = surahTitle(SURAHS.find((surah) => surah.number === atSurah.surah));
+    await press(profile, page.getByRole('button', { name: 'Contents' }));
+    await press(profile, page.getByRole('dialog', { name: 'Table of contents' }).getByRole('button', { name: openingTitle }));
+    await header.getByText(openingTitle).waitFor({ timeout: 5000 }).catch(() => {});
+    await press(profile, header.getByRole('button', { name: 'Share' }));
+    await page.getByText('Publish a chapter').waitFor();
+    await press(profile, page.getByRole('button', { name: 'By āyāt' }));
+    await page.locator('#share-unit').waitFor();
+    check(`By āyāt: with sūrah ${atSurah.surah}'s heading on screen, the sheet opens on rubʿ ${atSurah.rub}, the one it opens`,
+      await page.locator('#share-unit').inputValue(), String(atSurah.rub));
+    await shot('19-by-ayat-opening-heading');
+    header = await openShare(page, base, profile, BOOK, BOOK_TITLE);
+  }
+  // And with the sūrah after it on screen, inside the same rubʿ.
   const onScreen = SURAHS[SURAHS.findIndex((surah) => surah.number === atSurah.surah) + 1];
   if (onScreen.number >= inside.surah) throw new Error('verify-share: the sūrah after the rubʿ start is not inside the rubʿ');
   const atTitle = surahTitle(onScreen);

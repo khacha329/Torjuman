@@ -37,6 +37,7 @@ import {
   NO_AYAH_IDENTITY,
   unitAtBlock,
   unitBounds,
+  unitHoldingBlock,
   unitCount,
   unitLabel,
   unitOf,
@@ -514,6 +515,20 @@ check('unitAtBlock: the quotation ahead of time is in the rubʿ of the lemma bef
   unitAtBlock(book, 'rub', orderOf(lemmaBlock(`${inside.surah}:${inside.ayah + 1}`))),
   unitAtBlock(book, 'rub', orderOf(blocksOf(0)[0])),
 ], [atSurah.rub, inside.rub, atSurah.rub - 1]);
+
+// The sheet's default since the owner's answer of 2026-12-13 (D10): the unit
+// whose span holds the block on screen, so a unit's opening heading picks its
+// own unit, where unitAtBlock (above, unchanged) gives the unit before; a
+// block no span holds falls back to unitAtBlock.
+check('unitHoldingBlock: a rubʿ\'s opening heading picks its own rubʿ; inside a span as unitAtBlock; outside every span, unitAtBlock', [
+  unitHoldingBlock(book, 'rub', orderOf(blocksOf(atSurah.surah)[0])),
+  unitAtBlock(book, 'rub', orderOf(blocksOf(atSurah.surah)[0])),
+  unitHoldingBlock(book, 'surah', orderOf(blocksOf(atSurah.surah)[0])),
+  unitHoldingBlock(book, 'rub', orderOf(EARLY_QUOTATION_BLOCK)),
+  unitHoldingBlock(book, 'rub', orderOf(blocksOf(0)[0])),
+  unitHoldingBlock(book, 'rub', orderOf(blocksOf('closing')[0])),
+  unitHoldingBlock(book, 'rub', -5),
+], [atSurah.rub, atSurah.rub - 1, atSurah.surah, atSurah.rub, atSurah.rub - 1, inside.rub, atSurah.rub - 1]);
 
 // Rule 5: fewer than two lemmas.
 const reason = (blocks: Block[], entities: Entity[]) => {

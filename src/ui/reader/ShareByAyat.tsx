@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Block } from '../../types';
 import {
   coveredUnits,
-  unitAtBlock,
+  unitHoldingBlock,
   unitSpan,
   type AyahUnitKind,
   type AyahUnitSpan,
@@ -28,7 +28,8 @@ import { Button } from '../kit';
 // units are placed by the āyāt the book explains (quran/ayahUnits.ts, D9):
 // the sheet identifies the book once when it opens, and every select change
 // only places units in that. The unit select lists the units the book has a
-// lemma in, of one kind, and starts at the one the reader is in. "Through"
+// lemma in, of one kind, and starts at the one whose span holds the paragraph
+// on screen (the owner's answer of 2026-12-13). "Through"
 // lists the following units up to the cap (one ḥizb, D4) and the first unit
 // past it, which is refused with its sentence, so the owner sees where the
 // cap falls rather than a list that silently stops. A sūrah longer than the
@@ -121,11 +122,13 @@ export function useAyahPick(identity: IdentifiedBook | null, visibleOrder: numbe
   const first = useMemo(() => {
     if (!identity || offered.length === 0) return null;
     if (chosen !== null && offered.some((span) => span.first === chosen)) return chosen;
-    const here = visibleOrder === null ? offered[0].first : unitAtBlock(identity, kind, visibleOrder);
+    // The unit whose span holds the block on screen (the owner's answer of
+    // 2026-12-13), else the lemma rule (quran/ayahUnits.ts, unitHoldingBlock).
+    const here = visibleOrder === null ? offered[0].first : unitHoldingBlock(identity, kind, visibleOrder, covered);
     // The unit on screen when it is offered; else the next one offered, so a
     // long sūrah on screen defaults to the sūrah after it; else the last.
     return (offered.find((span) => span.first >= here) ?? offered[offered.length - 1]).first;
-  }, [identity, offered, chosen, visibleOrder, kind]);
+  }, [identity, offered, covered, chosen, visibleOrder, kind]);
 
   /** The following units for "Through": those within the cap, then the first past it. */
   const throughChoices = useMemo(() => {

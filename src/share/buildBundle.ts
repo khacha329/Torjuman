@@ -181,6 +181,12 @@ export const NO_LEMMA_IN_PARAGRAPHS =
  * its last lemma's last āyah, counted with `withinCap('rub', …)` as an āyāt
  * pick is. Commentary before the first lemma or after the last carries no
  * āyah of its own and moves neither end, as it moves no unit boundary (D9).
+ * So at the cap a choice may still take in up to ADJUST_WINDOW paragraphs
+ * of a neighbouring rubʿ's commentary or heading at each end
+ * (ui/reader/ShareByAyat.tsx), as long as none of that rubʿ's āyāt comes
+ * in: the owner's answer of 2026-12-13, "Only āyāt count toward the cap.
+ * You can take in the commentary next to a unit, e.g. a quotation of the
+ * next sūrah's first verse, without being refused."
  */
 export function rubsOfParagraphs(
   identity: IdentifiedBook,

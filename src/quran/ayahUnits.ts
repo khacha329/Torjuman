@@ -594,9 +594,9 @@ export function coveredUnits(
 
 /**
  * The unit of a kind holding the last lemma at or before a block (by its
- * `order`): the picker's default, so the unit on screen is the one offered
- * first (D10). A block before the book's first lemma gets the first lemma's
- * unit.
+ * `order`). A block before the book's first lemma gets the first lemma's
+ * unit. Step 8's default for the picker, and still its fallback
+ * (`unitHoldingBlock`) for a block no unit's span holds.
  */
 export function unitAtBlock(
   identity: IdentifiedBook,
@@ -610,4 +610,28 @@ export function unitAtBlock(
     found = lemma;
   }
   return unitOf(kind, found.first);
+}
+
+/**
+ * The unit of a kind whose span (D9: `unitSpan`, as `coveredUnits` gives
+ * them) holds a block, by its `order`: the share sheet's default unit (D10).
+ * The owner's answer of 2026-12-13: "Open on the unit whose span holds the
+ * paragraph on screen, so the heading you're looking at picks its own sūrah
+ * or rubʿ." `unitAtBlock` alone opened on the unit before when a unit's
+ * opening heading was on screen, since the last lemma before a heading is
+ * the previous unit's.
+ *
+ * A block no span holds (the preface, a closing chapter, or one that is not
+ * in the book's blocks) falls back to `unitAtBlock`. `covered` is
+ * `coveredUnits(identity, kind)`, passed by a caller that has it already.
+ */
+export function unitHoldingBlock(
+  identity: IdentifiedBook,
+  kind: AyahUnitKind,
+  order: number,
+  covered: readonly AyahUnitSpan[] = coveredUnits(identity, kind),
+): number {
+  const index = identity.blocks.findIndex((block) => block.order === order);
+  const holding = index === -1 ? undefined : covered.find((span) => span.firstIndex <= index && index <= span.lastIndex);
+  return holding ? holding.first : unitAtBlock(identity, kind, order);
 }

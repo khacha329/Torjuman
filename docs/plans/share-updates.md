@@ -586,8 +586,12 @@ offers:
 
 - a unit kind select (Sūrah / Ḥizb / Rubʿ);
 - a unit select listing only the units the book covers, defaulting to the
-  one containing the last lemma at or before the visible block
-  (`ReaderSheets` already has `visibleBlock`, :105);
+  unit whose span (D9, `unitSpan`) holds the block on screen, and to the
+  unit of the last lemma at or before it when no span holds it (the
+  preface, a closing chapter). The owner's answer of 2026-12-13 ("The unit
+  on screen", Owner's answers); until then this said the lemma rule alone,
+  which opened on the unit before when a unit's opening heading was on
+  screen. (`ReaderSheets` already has `visibleBlock`, :105.)
 - "Through", for a following unit within the cap.
 
 The preview adds "Starts «first words…» / Ends «…last words»", so the owner
@@ -625,6 +629,12 @@ The session's design (2026-12-12, corrected after step 8's review):
   sealed and "Publish as" (which reseals the previewed pick) cannot reach
   one either. A choice with no lemma inside it has no āyah to count and is
   refused with its own sentence.
+- Only āyāt count toward the cap, so at the cap up to `ADJUST_WINDOW`
+  paragraphs of a neighbouring rubʿ's commentary or heading may come in at
+  each end, as long as none of that rubʿ's āyāt does. The owner's answer of
+  2026-12-13: "Only āyāt count toward the cap. You can take in the
+  commentary next to a unit, e.g. a quotation of the next sūrah's first
+  verse, without being refused." (Owner's answers.)
 - The range is recorded as a new `by` variant, `{ kind: 'blocks';
   fromLabel: string }`, `fromLabel` the carried unit's label, which becomes
   the share's label. An optional variant inside an optional field of
@@ -941,12 +951,15 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     Preview, so the owner sees where the cap falls. With nothing following
     within the cap (always, for a ḥizb) "Through" is not shown, rather than
     a select whose only choice is refused.
-  - The default unit is D10's: the unit of the last lemma at or before the
-    block on screen (`unitAtBlock`). On the heading that opens a unit (a
-    sūrah's heading at a rubʿ's first āyah) that lemma is still the one
-    before, so the sheet opens at the unit before. That is the plan's rule;
-    "the unit whose span holds the block on screen" would open at the
-    heading's own unit. A question for the owner, not changed here.
+  - The default unit: step 8 first used D10's lemma rule alone
+    (`unitAtBlock`), which on a unit's opening heading opened on the unit
+    before. The owner answered on 2026-12-13, "The unit on screen": the
+    sheet now opens on the unit whose span holds the block on screen
+    (`unitHoldingBlock` in `quran/ayahUnits.ts`, over the spans
+    `coveredUnits` already gives), falling back to `unitAtBlock` for a block
+    no span holds. `unitAtBlock` and its checks are unchanged; a core check
+    sets the two side by side on the opening heading, and verify:share opens
+    the reader on sūrah 94's heading and finds rubʿ 239 chosen.
   - The sheet opens on "By chapter", as before; "By āyāt" is a tap away.
     Starts/Ends show under the selects (so a boundary can be checked before
     sealing) and again in the preview, for every way of choosing.
@@ -984,11 +997,12 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     and a generic book with no verse marked. A second book rather than
     al-Aḥzāb in the first, for the reason step 7 gave: step 7's 59 core
     checks run unchanged.
-  - verify-share-core: 73 checks (14 new: the cap on the table, the long
+  - verify-share-core: 74 checks (15 new: the cap on the table, the long
     book's offered units, the run, the past run, the ḥizb, `rangeOfSpan`
-    against `ayahRange`, the generic book's reason, and `rubsOfParagraphs`
-    on the run, the run one paragraph wider, and a heading alone).
-    verify:share: 253 checks (62 new, 31 per size): the rubʿ on screen as the default, its
+    against `ayahRange`, the generic book's reason, `rubsOfParagraphs`
+    on the run, the run one paragraph wider, and a heading alone, and
+    `unitHoldingBlock`). verify:share: 255 checks (64 new, 32 per size):
+    the opening heading's own rubʿ as the default, and a later sūrah's inside it, its
     Starts/Ends the core's ids, the file and the record by āyāt, the
     visitor seeing exactly those paragraphs, a rubʿ adjusted one paragraph
     in at each end published and recorded as `blocks` with the unit's
@@ -1001,10 +1015,10 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
     published as chosen, and Settings' Update of the āyāt record keeping
     exactly its paragraphs and range. Not checked: "Publish as" from an
     āyāt pick onto an older record (step 4's checks cover the path for
-    chapter picks; the pick's kind does not enter it). Screenshots 20–28
+    chapter picks; the pick's kind does not enter it). Screenshots 19–28
     and 26a in `.verify/share/`.
-  - B: the main chunk grows by 13,273 bytes (1,181,841 → 1,195,114; 641 of them the review's guard; gzip
-    374.90 → 379.34 kB).
+  - B: the main chunk grows by 13,435 bytes (1,181,841 → 1,195,276; 641 of them the review's guard,
+    162 the default unit; gzip 374.90 → 379.40 kB).
   - U: of the 394 DOM captures only `reader-share.html` moved, in all four
     profiles (one hash before and after, as before): the default sheet now
     opens with the "By chapter" / "By āyāt" switch, and the markup seed's
@@ -3061,3 +3075,26 @@ written under the question above, unchanged.
     D2 already rebuilds every kind from the stored first and last block ids,
     so either option keeps the exact paragraphs on Update; what the choice
     settles is the control and the record's `by`.
+- **Step 8's review questions** (2026-12-13, asked in chat after step 8's
+  review).
+  - *Slack at the cap.* Asked: "A share already at four rubʿ can still take
+    up to 20 paragraphs of a neighbouring rubʿ's commentary or heading at
+    each end, as long as no āyah of that rubʿ comes in. Is that slack
+    acceptable?" Chosen: "Allow it (Recommended) — Only āyāt count toward
+    the cap. You can take in the commentary next to a unit, e.g. a quotation
+    of the next sūrah's first verse, without being refused."
+
+    The session's note (2026-12-13), not the owner's words: D10's
+    Narrowing paragraph and `rubsOfParagraphs`'s comment state it; the
+    guard is unchanged.
+  - *The default unit.* Asked: "When you open the share sheet with a
+    sūrah's (or rubʿ's) opening heading on screen, it currently offers the
+    unit before it. Which unit should it open on?" Chosen: "The unit on
+    screen (Recommended) — Open on the unit whose span holds the paragraph
+    on screen, so the heading you're looking at picks its own sūrah or
+    rubʿ."
+
+    The session's note (2026-12-13), not the owner's words: built as
+    `unitHoldingBlock`, falling back to the lemma rule (`unitAtBlock`) for a
+    block no unit's span holds (the preface, a closing chapter); D10 and
+    step 8's As built say so.
