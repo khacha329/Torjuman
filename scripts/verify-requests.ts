@@ -2659,6 +2659,12 @@ values('values.secrets', () => {
   steps.afterClearing = { storage: snapshot(), reads: reads(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
   secrets.setSunnahKey('q-secrets-sunnah');
   steps.sunnah = { storage: snapshot(), get: secrets.getSunnahKey(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
+  // The proxy publishing token (shared-chapters plan, step 12): trimmed and
+  // cleared like the others, and never counted as a provider key.
+  secrets.setPublishToken('  q-secrets-publish-token  ');
+  steps.publishToken = { storage: snapshot(), get: secrets.getPublishToken(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
+  secrets.setPublishToken('');
+  steps.publishTokenCleared = { storage: snapshot(), get: secrets.getPublishToken() };
   storageMap.clear();
   return steps;
 });

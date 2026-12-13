@@ -4396,6 +4396,7 @@
           ["shamela-reader.anthropic-api-key","sk-ant-d-check-not-a-real-key"],
           ["shamela-reader.gemini-api-key","AIza-d-check-not-a-real-key"],
           ["shamela-reader.onboarded","1"],
+          ["shamela-reader.share-publish-token","publish-d-check-not-a-real-token"],
           ["shamela-reader.sunnah-api-key","sunnah-d-check-not-a-real-key"]
         ]
       },
@@ -5420,6 +5421,7 @@
           ["shamela-reader.anthropic-api-key","sk-ant-d-check-not-a-real-key"],
           ["shamela-reader.gemini-api-key","AIza-d-check-not-a-real-key"],
           ["shamela-reader.onboarded","1"],
+          ["shamela-reader.share-publish-token","publish-d-check-not-a-real-token"],
           ["shamela-reader.sunnah-api-key","sunnah-d-check-not-a-real-key"]
         ]
       },
@@ -5994,8 +5996,8 @@
           },
           "with-keys": {
             "type": "application/gzip",
-            "bytes": 12042,
-            "sha256": "245e8565d1ae4dab98284f6b16af55c20e9d6271a8936614ce5c5f0849f1a978",
+            "bytes": 12114,
+            "sha256": "cfe01b5c1133ac00c84dcf46bedb6aefe153390738f6be4f59f5c26ec3aeec24",
             "lines": [
               "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":14,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
@@ -6026,7 +6028,7 @@
               "{\"kind\":\"rows\",\"store\":\"sharhCards\",\"rows\":[{\"id\":\"sharh-a1\",\"bookId\":\"shamela-990001\",\"kind\":\"sharh\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"createdAt\":1772000000000,\"collapsed\":false,\"sharhBookId\":\"shamela-990003\",\"text\":\"شرح تجريبي\"}]}",
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
-              "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\",\"shamela-reader.gemini-api-key\":\"AIza-d-check-not-a-real-key\",\"shamela-reader.anthropic-api-key\":\"sk-ant-d-check-not-a-real-key\",\"shamela-reader.sunnah-api-key\":\"sunnah-d-check-not-a-real-key\"}}",
+              "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\",\"shamela-reader.share-publish-token\":\"publish-d-check-not-a-real-token\",\"shamela-reader.gemini-api-key\":\"AIza-d-check-not-a-real-key\",\"shamela-reader.anthropic-api-key\":\"sk-ant-d-check-not-a-real-key\",\"shamela-reader.sunnah-api-key\":\"sunnah-d-check-not-a-real-key\"}}",
               "{\"kind\":\"end\",\"rows\":45}",
               ""
             ]
@@ -6144,6 +6146,7 @@
           ["shamela-reader.anthropic-api-key","sk-ant-d-check-not-a-real-key"],
           ["shamela-reader.gemini-api-key","AIza-d-check-not-a-real-key"],
           ["shamela-reader.onboarded","1"],
+          ["shamela-reader.share-publish-token","publish-d-check-not-a-real-token"],
           ["shamela-reader.sunnah-api-key","sunnah-d-check-not-a-real-key"]
         ]
       },
@@ -6357,7 +6360,7 @@
                 },
                 "totalRows": 45,
                 "includesApiKeys": true,
-                "uncompressedBytes": 12042
+                "uncompressedBytes": 12114
               }
             }
           ],
@@ -6484,6 +6487,7 @@
           ["shamela-reader.catalogOffered","1"],
           ["shamela-reader.gemini-api-key","AIza-d-check-not-a-real-key"],
           ["shamela-reader.onboarded","1"],
+          ["shamela-reader.share-publish-token","publish-d-check-not-a-real-token"],
           ["shamela-reader.sunnah-api-key","sunnah-d-check-not-a-real-key"]
         ]
       },

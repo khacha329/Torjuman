@@ -334,7 +334,7 @@ const sameBytes = (a: Uint8Array, b: Uint8Array | undefined) =>
   check('a good PUT in 7-byte chunks is 204', (await call(env, 'PUT', path, { body: chunked, token: TOKEN, chunk: 7 })).status, 204);
   check('  and is stored byte for byte', sameBytes(chunked, kv.store.get(id)), true);
   const chunkedOther = await call(env, 'PUT', path, { body: shareFile(newShareId(), 5000), token: TOKEN, chunk: 5 });
-  check("  a header id that differs only in a later chunk is still 400", chunkedOther.status, 400);
+  check('  a wrong header id sent in 5-byte chunks is still 400', chunkedOther.status, 400);
   check('  leaving the stored version as it was', sameBytes(chunked, kv.store.get(id)), true);
   const chunkedPast = await call(env, 'PUT', path, { body: chunked, token: TOKEN, chunk: 4096, length: '20000' });
   check('  and a chunked body past its Content-Length is 413', chunkedPast.status, 413);

@@ -228,11 +228,11 @@ npx wrangler kv namespace create SHARES_STAGING --config proxy/wrangler.toml
 ```
 
 Then the token, once per environment, pasting a different value into each.
-A token is 32 random bytes in base64url. Settings → API keys → Publishing
-token → Generate will make one in the app (step 12 of the plan; until it is
-built, `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
-on the PC does the same). Wrangler asks for the value; it is never typed on
-the command line, so it stays out of the shell's history:
+A token is 32 random bytes in base64url. On a build with a proxy, Settings →
+API keys → Publishing token → Generate makes one and shows it once, with
+Copy; press Save there after setting it on the Worker. Wrangler asks for the
+value; it is never typed on the command line, so it stays out of the shell's
+history:
 
 ```bash
 npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml --env staging
@@ -327,6 +327,6 @@ The path prefixes are declared in three places and must agree:
 | `src/platform/http/WebHttpClient.ts` → `PROXIED_ORIGINS` | the client, both |
 
 Adding an upstream means adding it to all three. Worker-own routes
-(`/transfer/`, `/shares/`) are not forwards and are listed in none of these. The client table is the one
-that decides whether a host is proxy-only (`needsProxy`), which is what turns
-importing on and off in the UI.
+(`/transfer/`, `/shares/`) are not forwards and are listed in none of these.
+The client table is the one that decides whether a host is proxy-only
+(`needsProxy`), which is what turns importing on and off in the UI.

@@ -1475,6 +1475,40 @@ As built (step 11, on `claude/share-publish` from main at 666f705):
 - Gap: whether the browser offers to save the field as a password is a
   tablet question (M).
 
+As built (step 12):
+
+- `secrets.ts`: `SHARE_PUBLISH_TOKEN_KEY = 'shamela-reader.share-publish-token'`,
+  listed in `API_KEY_STORAGE_KEYS` (so the `storage` listener and the
+  transfer's filter both see it), with `getPublishToken` and
+  `setPublishToken` (trimmed, cleared on empty, like the other keys).
+- `KeysSection.tsx`: `PublishTokenField`, rendered only when `PROXY_URL` is
+  set (a new edge ui/settings → platform/http; layers and docs:map hold).
+  Generate makes 32 bytes from `crypto.getRandomValues` in base64url (no
+  `crypto.subtle`, so it works on plain-HTTP LAN dev, trap 9), fills the
+  field and shows the value in clear once, with Copy and the two
+  `wrangler secret put` commands. **It does not save**: Save does. So a
+  Generate pressed by mistake never replaces a token the Worker already
+  has; the shown value disappears on Save or on typing. No confirm dialog,
+  which DuckDuckGo's WebView may suppress. A clipboard refusal says to
+  select the value by hand.
+- D: `FAKE_KEYS` gains `publish-d-check-not-a-real-token`, so the existing
+  assertions hold it too: absent from the work backup, every per-book file
+  and the whole-tablet file without keys; present in the one with keys.
+  `storage.json` moved by 8 lines added and 4 changed, all from that entry: the
+  localStorage records of work-backup/export, book-transfer/export,
+  device-transfer/export and device-transfer/restore-with-keys gain it
+  (restore-without-keys does not), and the with-keys file gains its line
+  (12,042 → 12,114 bytes uncompressed, its SHA-256 with it). The
+  without-keys file is byte for byte unchanged.
+- Q: `values.secrets` records `API_KEY_STORAGE_KEYS` with the new name and
+  two steps for the token (saved trimmed, not a provider key; cleared).
+  `requests.json` moved in those lines only.
+- U: the two `settings-proxy-tab-translation.html` lines (both sizes) were
+  re-baselined: the proxy build's API keys gain the empty Publishing token
+  field. No other HTML file moved; the plain build's captures have no
+  field. U's PNG lines do not match in this container whatever the change
+  (the known Q13 gap), and none were rewritten.
+
 **13. Client and visitor order.**
 
 - `proxyShares.ts`: `putShare(id, bytes, { token, base?, fetch? })` and
@@ -1528,6 +1562,10 @@ As built (step 11, on `claude/share-publish` from main at 666f705):
   `share/` line.
 - STATUS: the row.
 - `npm run docs:map`, because `share` gains `platform/http`.
+- proxy/README, from step 11's review: the sentence on `wrangler tail` and
+  `[observability]` should say that turning logging on while debugging may
+  record request headers, `X-Publish-Token` among them, so it must be off
+  again before the token is used, or the token rotated after.
 
 **16. Staging, then release** (the owner):
 
