@@ -100,7 +100,11 @@
 //     plainly when switched to the download (the proxy's copy wins), and
 //     publishes revision 2, which the visitor sees on reload; Withdraw deletes
 //     it from the proxy (KV empty, record gone, the visitor "could not be
-//     found"). Garbage in KV at a git share's id: the visitor falls through
+//     found"). A record write that fails (IndexedDB's put broken in the
+//     page), on a first publish and on an update: tried twice, then a plain
+//     error that the file is live, with the link, and nothing deleted from
+//     the proxy (the owner's answer of 2026-12-14, question 6). Garbage in
+//     KV at a git share's id: the visitor falls through
 //     to GitHub. An old Worker (proxy/worker.js as at 666f705, before the
 //     route existed, read from git): publishing says the proxy needs
 //     redeploying, and the visitor falls through to GitHub. The token is
@@ -1511,17 +1515,20 @@ async function wholeDatabase(page) {
 
 /** Neither token in the page's DOM (attributes and input values included), its console, or IndexedDB. */
 async function tokenNowhere(page, consoleLines, where) {
-  // Settings keeps every tab mounted, so while any of it is open the API keys
-  // tab's token field holds the saved token as its value, and React mirrors
-  // that into the attribute (FOUND_ISSUES 242, left for the owner). That one
-  // field, found by its "Publishing token" heading, is allowed to hold it,
+  // Settings keeps every tab mounted, so while any of it is open the
+  // Publishing chapters section's token field holds the saved token as its
+  // value, and React mirrors that into the attribute (FOUND_ISSUES 242, left
+  // for the owner). That one field, found by its section's heading, may hold it,
   // once, and only on a #/settings page. The token anywhere else, a second
   // time, or in any other field (another password field included) fails.
   const dom = await page.evaluate((tokens) => {
+    // The one password field in the "Publishing chapters" section, folded
+    // or not (folded is hidden, not unmounted).
     const tokenField = (root) => {
       if (!location.hash.startsWith('#/settings')) return null;
-      const heading = [...root.querySelectorAll('span')].find((span) => span.textContent === 'Publishing token');
-      return heading?.parentElement?.parentElement?.querySelector('input') ?? null;
+      const heading = [...root.querySelectorAll('h2')].find((h2) => h2.textContent === 'Publishing chapters');
+      const fields = heading?.closest('section')?.querySelectorAll('input[type="password"]') ?? [];
+      return fields.length === 1 ? fields[0] : null;
     };
     const clone = document.documentElement.cloneNode(true);
     const html = clone.outerHTML;
@@ -1566,6 +1573,29 @@ async function proxyOwnerPage(browser, base, profile, proxy, log) {
   return { context, page, consoleLines };
 }
 
+/**
+ * Make every write to the shareRecords store fail in this page, as a full or
+ * broken IndexedDB would, counting the attempts; `restore` undoes it. Lasts
+ * until the page reloads.
+ */
+const breakRecordWrites = (page) =>
+  page.evaluate(() => {
+    window.__recordWrites = 0;
+    window.__realPut = window.__realPut ?? IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function put(...args) {
+      if (this.name === 'shareRecords') {
+        window.__recordWrites++;
+        throw new DOMException('Simulated by verify:share', 'QuotaExceededError');
+      }
+      return window.__realPut.apply(this, args);
+    };
+  });
+const restoreRecordWrites = (page) =>
+  page.evaluate(() => {
+    if (window.__realPut) IDBObjectStore.prototype.put = window.__realPut;
+    return window.__recordWrites;
+  });
+
 const setToken = (page, token) =>
   page.evaluate(({ key, token }) => localStorage.setItem(key, token), { key: TOKEN_STORAGE_KEY, token });
 
@@ -1585,7 +1615,7 @@ async function proxySide(browser, base, profile, dir, gitShare) {
       await page.getByRole('button', { name: 'Download the file' }).count()],
     [true, true, 1]);
   check('no token: it says where to add one',
-    await page.getByText('Add a publishing token in Settings → API keys.').count(), 1);
+    await page.getByText('Add a publishing token in Settings → Publishing chapters.').count(), 1);
   await shot(page, '30-proxy-no-token');
 
   // A wrong token: the 401 sentence, no record, nothing in KV.
@@ -1601,8 +1631,30 @@ async function proxySide(browser, base, profile, dir, gitShare) {
   await tokenNowhere(page, consoleLines, 'after the 401');
   await shot(page, '31-proxy-wrong-token');
 
-  // The right token: published, live, in KV, recorded as on the proxy.
+  // The right token, but the record cannot be written (question 6): tried
+  // twice, then the link is shown, since the file is live and the link holds
+  // the only copy of its key. Nothing is deleted from the proxy.
   await setToken(page, TOKEN);
+  await openSheetPreview(page, base, profile);
+  await breakRecordWrites(page);
+  await press(profile, page.getByRole('button', { name: 'Publish', exact: true }));
+  const unrecorded = page.getByText(/this device has no record of it/);
+  await unrecorded.waitFor({ timeout: 15_000 }).catch(() => {});
+  const shownLink = (await page.getByLabel('The link').textContent().catch(() => ''))?.trim() ?? '';
+  const [orphanId] = [...proxy.kv.store.keys()];
+  const orphanKey = /#\/share\/[^/]+\/(.+)$/.exec(shownLink)?.[1] ?? '';
+  const orphan = orphanId ? await openFile(proxy.kv.store.get(orphanId), orphanKey).catch(() => null) : null;
+  check('a record that cannot be written, first publish: written twice, then the plain error with the link',
+    [await restoreRecordWrites(page), await unrecorded.count(), shownLink.includes(`#/share/${orphanId}/`)], [2, 1, true]);
+  check('  the file stays on the proxy and the link shown opens it; no record',
+    [proxy.kv.store.size, orphan?.bundle.blocks.map((block) => block.id), (await idb(page, 'all', 'shareRecords')).length],
+    [1, SHARED_BLOCKS, 0]);
+  await tokenNowhere(page, consoleLines, 'after an unrecorded publish');
+  await shot(page, '31a-proxy-unrecorded');
+  // What the owner would do by hand (proxy/README.md, "Deleting one by hand").
+  proxy.kv.store.clear();
+
+  // The right token: published, live, in KV, recorded as on the proxy.
   await openSheetPreview(page, base, profile);
   await press(profile, page.getByRole('button', { name: 'Publish', exact: true }));
   await page.getByText('Published on the proxy.').waitFor({ timeout: 15_000 });
@@ -1667,6 +1719,22 @@ async function proxySide(browser, base, profile, dir, gitShare) {
   await panel.scrollIntoViewIfNeeded();
   await shot(page, '35-proxy-update-download-warning');
   await press(profile, radio(panel, /Publish through the proxy/));
+  // First with the record unwritable (question 6): the update is live, the
+  // record is still revision 1, and the panel shows the link; then again,
+  // with writes restored, which records it.
+  await breakRecordWrites(page);
+  await press(profile, panel.getByRole('button', { name: 'Publish the update' }));
+  const updateUnrecorded = panel.getByText(/could not save its record/);
+  await updateUnrecorded.waitFor({ timeout: 15_000 }).catch(() => {});
+  const updateLink = (await panel.getByLabel('The link').textContent().catch(() => ''))?.trim() ?? '';
+  const liveUnrecorded = await openFile(proxy.kv.store.get(record.id), record.key);
+  check('a record that cannot be written, update: written twice, then the plain error with the unchanged link',
+    [await restoreRecordWrites(page), await updateUnrecorded.count(), updateLink === link], [2, 1, true]);
+  check('  the update is live on the proxy; the record still says revision 1',
+    [liveUnrecorded.bundle.revision, (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === record.id)?.revision],
+    [2, 1]);
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, '35a-proxy-update-unrecorded');
   await press(profile, panel.getByRole('button', { name: 'Publish the update' }));
   await panel.getByText('Updated on the proxy.').waitFor({ timeout: 15_000 });
   const updatedRecord = (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === record.id);

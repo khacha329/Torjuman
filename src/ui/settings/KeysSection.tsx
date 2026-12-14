@@ -7,8 +7,11 @@ import type { CloudProviderId } from '../../types';
 import { Button, inputClass } from '../kit';
 import { Section } from './Section';
 
-// Settings → API keys: one field per cloud provider, the sunnah.com key, and
-// on a build with a proxy the publishing token. `TestState`,
+// Settings → API keys: one field per cloud provider and the sunnah.com key.
+// On a build with a proxy the publishing token has a section of its own,
+// "Publishing chapters", folded by default (`PublishingSection`), so a
+// student setting up their keys does not meet a field only the owner uses
+// (the owner's answer of 2026-12-14, question 4). `TestState`,
 // `ProviderKeyField` and `SunnahKeyField` are this section's own parts,
 // moved verbatim from SettingsScreen.tsx in restructure Phase 5 step 5d4
 // (docs/refactor/plans/phase5-big-ui-files.md); `PublishTokenField` was added
@@ -25,9 +28,6 @@ export function KeysSection() {
           <ProviderKeyField key={provider.id} providerId={provider.id} />
         ))}
         <SunnahKeyField />
-        {/* Only a build with a proxy can publish through one; elsewhere the
-            field would hold a token nothing reads. */}
-        {PROXY_URL && <PublishTokenField />}
 
         <div className="rounded-md border border-notice-edge bg-notice p-3 text-xs text-notice-ink">
           <strong>Where these are kept.</strong> Keys are stored in this browser's
@@ -37,6 +37,23 @@ export function KeysSection() {
           When it is packaged for Android these move into encrypted preferences.
         </div>
       </div>
+    </Section>
+  );
+}
+
+/**
+ * Settings → Publishing chapters: the publishing token, alone. Only a build
+ * with a proxy can publish through one; elsewhere the section would hold a
+ * token nothing reads, so it is not there. SettingsScreen wraps it folded.
+ */
+export function PublishingSection() {
+  if (!PROXY_URL) return null;
+  return (
+    <Section
+      title="Publishing chapters"
+      description="Only for publishing shared chapters from this tablet through the proxy. Reading a shared chapter needs nothing here."
+    >
+      <PublishTokenField />
     </Section>
   );
 }

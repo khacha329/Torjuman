@@ -561,6 +561,12 @@ async function handleShares(request, env, allow, echo) {
   if (typeof FixedLengthStream === 'function') {
     checked = checked.pipeThrough(new FixedLengthStream(declared));
   }
+  // The first KV write of a PUT, and it comes after both checks the owner
+  // asked for (2026-12-14, question 3): the token (above, before anything
+  // touches KV) and the size, as far as it can be known before the body is
+  // read (the Content-Length against the cap). The body itself is checked as
+  // it streams, so a body longer than it said is refused part-way, and the
+  // delete below removes anything a storage kept regardless.
   try {
     await env.SHARES.put(id, checked);
   } catch {
@@ -570,7 +576,8 @@ async function handleShares(request, env, allow, echo) {
     return fail(500, 'The proxy could not store the share. Try again.', allow);
   }
   // A transform that refused should already have made the put reject; this
-  // guards a storage that swallowed the error.
+  // guards a storage that swallowed the error. Kept by the owner's answer of
+  // 2026-12-14 (question 3: "yes, delete").
   if (refusal) {
     await env.SHARES.delete(id);
     return fail(refusal.status, refusal.message, allow);

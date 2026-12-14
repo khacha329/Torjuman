@@ -13,6 +13,7 @@ import {
   proxyPublishBlocker,
   publishThroughProxy,
   recordAfterDownload,
+  ShareNotRecordedError,
 } from '../../share/proxyShares';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
 import { blockerText, messageWithoutKey, rebuild, updateBlocker, type SealedShare, type UpdateBlocker } from '../../share/updateShare';
@@ -345,7 +346,7 @@ function WithdrawFromProxy({
 
 type UpdateState =
   | { status: 'working' }
-  | { status: 'ready'; rebuilt: SealedShare; uploading: boolean; failure: string | null }
+  | { status: 'ready'; rebuilt: SealedShare; uploading: boolean; failure: string | null; unrecorded?: boolean }
   | { status: 'downloaded'; rebuilt: SealedShare }
   | { status: 'live'; rebuilt: SealedShare }
   | { status: 'blocked'; blocker: UpdateBlocker }
@@ -416,11 +417,13 @@ function Update({
       setState({ status: 'live', rebuilt });
       await onStored();
     } catch (cause) {
+      // Both fixed sentences; anything else through messageWithoutKey. When
+      // the update is live but unrecorded, the panel shows the link too.
       const failure =
-        cause instanceof ProxyShareError
+        cause instanceof ProxyShareError || cause instanceof ShareNotRecordedError
           ? cause.message
-          : `The update is live on the proxy, but this device's record of it could not be saved, so it still describes the version before. (${messageWithoutKey(cause, opened)})`;
-      setState({ status: 'ready', rebuilt, uploading: false, failure });
+          : `Nothing was published. (${messageWithoutKey(cause, opened)})`;
+      setState({ status: 'ready', rebuilt, uploading: false, failure, unrecorded: cause instanceof ShareNotRecordedError });
     }
   };
 
@@ -542,7 +545,16 @@ function Update({
       )}
 
       {ready?.failure && (
-        <p className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-danger-text">{ready.failure}</p>
+        <div className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-danger-text">
+          <p>{ready.failure}</p>
+          {/* Unchanged by an update, and the one thing the owner needs if
+              the record never catches up (question 6, 2026-12-14). */}
+          {ready.unrecorded && (
+            <p className="mt-1 break-all font-mono select-all" aria-label="The link">
+              {shareLinkFromKeyText(opened.id, opened.key)}
+            </p>
+          )}
+        </div>
       )}
 
       {state.status === 'live' && (

@@ -1783,7 +1783,9 @@ As built (step 11, on `claude/share-publish` from main at 666f705):
   22-character id holds for all five.
 - Not built here: the staging probe in `proxy/check.ps1`. The steps table
   puts `check.ps1` in step 15, and the per-step text above puts this probe
-  in step 11; left for the owner to say which.
+  in step 11; left for the owner to say which. Built on 2026-12-14 as
+  `check.ps1 -Shares`, by the owner's answer to question 2 (Owner's
+  answers, "Part 3's six open questions").
 
 **12. The token.**
 
@@ -1920,7 +1922,9 @@ b2d1b58):
 - `share/proxyShares.ts` gains the rules both screens share:
   `publishThroughProxy` (the PUT, then the record with `host: 'proxy'`, only
   after the 204; a first publish whose record then fails to write is deleted
-  from the proxy again, best effort, since nothing else holds its key),
+  from the proxy again, best effort, since nothing else holds its key;
+  replaced on 2026-12-14 by question 6's answer: one retry, then the link,
+  and no delete),
   `recordAfterDownload` (an update downloaded for git keeps the target's
   host), `proxyPublishBlocker` (no token, offline, over the cap: the
   sentence beside the disabled choice) and the texts `PROXY_LIVE_TEXT` and
@@ -3322,3 +3326,42 @@ written under the question above, unchanged.
   14 builds its publish choice without part 4's box beside it, and step 23
   extends the README section when part 4 comes. Q6's "yes" stands as
   answered, but step 9 is not built.
+- **Part 3's six open questions** (2026-12-14, the owner's words in chat):
+  "Answers: 1 yes, staging only. 2 step 11. 3 yes, delete; check size and
+  token before writing. 4 hide it under a closed "Publishing chapters"
+  section. 5 accept and document; rotation is the fix. 6 retry once, then a
+  plain error that shows the link. Merge #88 now. Then continue part 3; keep
+  step 15's docs short."
+
+  The questions, as the session put them: 1, may a session stage the
+  Worker; 2, does the staging probe go in step 11 or step 15; 3, should the
+  Worker delete a refused upload that Cloudflare stored anyway; 4, should
+  the Publishing token field be hidden from students; 5, the leaked-token
+  rollback (a leaked token can put an older sealed copy back); 6, a record
+  write that fails after a good PUT.
+
+  The session's notes (2026-12-14), not the owner's words:
+  - 1: a session may run `npm run proxy:stage` only; `proxy:deploy` stays
+    the owner's.
+  - 2: the probe is `proxy/check.ps1 -Shares`, staging by default, the
+    token from `HASHIYA_PUBLISH_TOKEN` or a prompt without echo, handed to
+    curl in a header file deleted at the end. Run against the real
+    `worker.js` behind a local Node server (not committed); not yet run
+    against staging.
+  - 3: already so in step 11: the token is checked before any KV call, and
+    the Content-Length against the cap before the one `put`; the body is
+    checked as it streams, and the delete after a refused put stays. A
+    comment at the `put` now says so. No path wrote earlier.
+  - 4: Settings → Publishing chapters, its own section after API keys,
+    folded by default with the Settings sections' own fold (Collapsible),
+    and absent on a build without a proxy. The "no token" sentence now
+    names it.
+  - 5: step 15 (P3-R3 and proxy/README "What a leaked token allows").
+  - 6: `publishThroughProxy` writes the record, and once more on failure;
+    then `ShareNotRecordedError`, whose fixed sentence says the chapter is
+    live and this device has no record of it (or, on an update, that the
+    record still describes the version before), shown with the link in the
+    sheet and in Settings. A first publish is **no longer deleted** from
+    the proxy after a failed record write, as step 14 did: a link shown
+    for a file just deleted would be dead. The file stays, reachable by
+    the link alone; proxy/README says how to delete one by hand.

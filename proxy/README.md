@@ -228,8 +228,8 @@ npx wrangler kv namespace create SHARES_STAGING --config proxy/wrangler.toml
 
 Then the token, once per environment, pasting a different value into each.
 A token is 32 random bytes in base64url. On a build with a proxy, Settings →
-API keys → Publishing token → Generate makes one and shows it once, with
-Copy; press Save there after setting it on the Worker. Wrangler asks for the
+Publishing chapters (folded by default) → Generate makes one and shows it
+once, with Copy; press Save there after setting it on the Worker. Wrangler asks for the
 value; it is never typed on the command line, so it stays out of the shell's
 history:
 
@@ -241,6 +241,16 @@ npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml
 A secret takes effect at once, with no deploy. Without the binding or the
 secret, `/shares/` answers 501 "Publishing is not set up on this proxy" and
 nothing else is affected.
+
+**Deleting one by hand.** A share whose link is known but whose record is
+not on any tablet (a record write that failed twice, or a lost tablet) is
+withdrawn from the PC with its id, the 22 characters after `#/share/`:
+
+```bash
+npx wrangler kv key delete <id> --binding SHARES --remote --config proxy/wrangler.toml
+```
+
+(`--env staging` for staging.)
 
 **Rotating it.** Run `wrangler secret put` again with a new value: the old one
 stops working at once. Then paste the new one on each tablet. Two tokens, one

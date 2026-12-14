@@ -29,14 +29,41 @@
 .EXAMPLE
   .\check.ps1 -WorkerUrl https://hashiya-proxy-staging.khacha329.workers.dev -Origin https://hashiya-staging.khacha329.workers.dev
   (staging allows the staging site's origin only)
+
+.EXAMPLE
+  $env:HASHIYA_PUBLISH_TOKEN = '<the staging token>'; .\check.ps1 -Shares
+  The shared-chapters probe (docs/plans/share-updates.md, step 11; the
+  owner's answer of 2026-12-14, question 2), against STAGING unless
+  -WorkerUrl and -Origin say otherwise. It writes to the Worker's KV: a
+  good PUT, GET and DELETE of a throwaway id, a wrong token, and a body
+  longer than its Content-Length followed by GETs, now and after a minute
+  (what the in-memory KV of verify:share cannot show, P3-D5). The token is
+  read from HASHIYA_PUBLISH_TOKEN, or asked for without echo; never from an
+  argument or a file, and never printed. curl is given it in a header file
+  that is deleted at the end, so it is not on any command line either.
 #>
 param(
-  [Parameter(Mandatory = $true)]
-  [string] $WorkerUrl,
+  [string] $WorkerUrl = '',
 
   # Must match ALLOWED_ORIGINS in wrangler.toml. Scheme + host, no path.
-  [string] $Origin = 'https://khacha329.github.io'
+  [string] $Origin = '',
+
+  # The shared-chapters probe instead of the forwarding routes.
+  [switch] $Shares
 )
+
+$StagingWorker = 'https://hashiya-proxy-staging.khacha329.workers.dev'
+$StagingOrigin = 'https://hashiya-staging.khacha329.workers.dev'
+if ($Shares) {
+  if (-not $WorkerUrl) { $WorkerUrl = $StagingWorker }
+  if (-not $Origin) { $Origin = $StagingOrigin }
+} else {
+  if (-not $WorkerUrl) {
+    Write-Host "`n-WorkerUrl is required (or -Shares, which defaults to staging).`n" -ForegroundColor Red
+    exit 2
+  }
+  if (-not $Origin) { $Origin = 'https://khacha329.github.io' }
+}
 
 $W = $WorkerUrl.TrimEnd('/')
 $pass = 0
@@ -69,6 +96,126 @@ function Fetch($path, $withOrigin = $Origin) {
 }
 
 Write-Host "`nChecking $W`n"
+
+if ($Shares) {
+  # ---- shared chapters (/shares/) -------------------------------------------
+  $token = $env:HASHIYA_PUBLISH_TOKEN
+  if (-not $token) {
+    $secure = Read-Host 'Publishing token for this Worker (not shown)' -AsSecureString
+    $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+  }
+  if (-not $token) {
+    Write-Host "`nNo token: set HASHIYA_PUBLISH_TOKEN or type it at the prompt.`n" -ForegroundColor Red
+    exit 2
+  }
+  $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+  # The comma keeps PowerShell from unrolling the array into object[].
+  function RandomBytes($count) { $b = New-Object byte[] $count; $random.GetBytes($b); return , $b }
+  # A share id as the app makes one: 22 base64url characters.
+  function NewId { return ([Convert]::ToBase64String((RandomBytes 16))).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
+  # A file the Worker accepts: HSH2, flags 0, the id's length, the id, a
+  # 12-byte IV, then bytes the Worker cannot check without the key.
+  function ShareFile($id, $bodyBytes) {
+    $idBytes = [Text.Encoding]::ASCII.GetBytes($id)
+    $out = New-Object Collections.Generic.List[byte]
+    $out.AddRange([Text.Encoding]::ASCII.GetBytes('HSH2'))
+    $out.Add(0); $out.Add([byte]$idBytes.Length)
+    $out.AddRange([byte[]]$idBytes); $out.AddRange([byte[]](RandomBytes 12)); $out.AddRange([byte[]](RandomBytes $bodyBytes))
+    return , $out.ToArray()
+  }
+  # The token reaches curl only in this file (curl -H @file), deleted at the end.
+  $GoodHeader = [IO.Path]::GetTempFileName()
+  $WrongHeader = [IO.Path]::GetTempFileName()
+  $UploadFile = [IO.Path]::GetTempFileName()
+  [IO.File]::WriteAllText($GoodHeader, "X-Publish-Token: $token`r`n")
+  [IO.File]::WriteAllText($WrongHeader, "X-Publish-Token: wrong-$(NewId)`r`n")
+  $token = $null
+
+  # Status and body length; the body itself is never printed (it is a share,
+  # or the Worker's JSON, which holds no token either way).
+  function Share($method, $id, $headerFile, $bytes, $forcedLength) {
+    $arguments = @('--silent', '--show-error', '--max-time', '60', '--output', $BodyFile, '--write-out', '%{http_code}',
+      '--request', $method, '--header', "Origin: $Origin")
+    if ($headerFile) { $arguments += @('--header', "@$headerFile") }
+    if ($bytes) {
+      [IO.File]::WriteAllBytes($UploadFile, $bytes)
+      $arguments += @('--header', 'Content-Type: application/octet-stream', '--data-binary', "@$UploadFile")
+      if ($forcedLength) { $arguments += @('--header', "Content-Length: $forcedLength") }
+    }
+    $status = & $Curl @arguments "$W/shares/$id" 2>&1
+    $length = 0
+    if (Test-Path $BodyFile) { $length = (Get-Item $BodyFile).Length }
+    if ($LASTEXITCODE -ne 0) { return @{ status = 0; length = $length; note = "$status" } }
+    return @{ status = [int]"$status"; length = $length; bytes = [IO.File]::ReadAllBytes($BodyFile); note = '' }
+  }
+
+  # Any script error stops the probe and fails it, rather than letting a
+  # half-run probe end in PASS.
+  $ErrorActionPreference = 'Stop'
+  try {
+    Write-Host '=== shared chapters: the route ==='
+    $r = Share 'GET' (NewId) $null $null $null
+    Report 'GET of an unknown id is 404' ($r.status -eq 404) "(got $($r.status))"
+    $optionsArgs = @('--silent', '--show-error', '--max-time', '30', '--request', 'OPTIONS', '--include', '--output', $BodyFile,
+      '--header', "Origin: $Origin", '--header', 'Access-Control-Request-Method: PUT',
+      '--header', 'Access-Control-Request-Headers: content-type,x-publish-token')
+    & $Curl @optionsArgs "$W/shares/$(NewId)" 2>&1 | Out-Null
+    $preflight = [IO.File]::ReadAllText($BodyFile)
+    Report 'OPTIONS allows PUT, DELETE and X-Publish-Token' (($preflight -match '(?i)allow-methods:[^\r\n]*PUT') -and ($preflight -match '(?i)allow-methods:[^\r\n]*DELETE') -and ($preflight -match '(?i)allow-headers:[^\r\n]*x-publish-token')) ''
+
+    Write-Host "`n=== shared chapters: the token ==="
+    $id = NewId
+    $r = Share 'PUT' $id $null (ShareFile $id 64) $null
+    Report 'PUT with no token is 401' ($r.status -eq 401) "(got $($r.status))"
+    $r = Share 'PUT' $id $WrongHeader (ShareFile $id 64) $null
+    Report 'PUT with a wrong token is 401' ($r.status -eq 401) "(got $($r.status))"
+    $r = Share 'GET' $id $null $null $null
+    Report '  and nothing was stored' ($r.status -eq 404) "(got $($r.status))"
+
+    Write-Host "`n=== shared chapters: a round trip ==="
+    $id = NewId
+    $file = ShareFile $id 2000
+    $r = Share 'PUT' $id $GoodHeader $file $null
+    Report 'PUT with the token is 204' ($r.status -eq 204) "(got $($r.status))"
+    $r = Share 'GET' $id $null $null $null
+    $same = ($r.status -eq 200) -and ($r.length -eq $file.Length) -and ([Convert]::ToBase64String($r.bytes) -eq [Convert]::ToBase64String($file))
+    Report 'GET returns exactly the bytes put' $same "(got $($r.status), $($r.length) bytes of $($file.Length))"
+    $r = Share 'DELETE' $id $GoodHeader $null $null
+    Report 'DELETE with the token is 204' ($r.status -eq 204) "(got $($r.status))"
+    $r = Share 'GET' $id $null $null $null
+    Report '  and GET is 404 after it (here; elsewhere within about a minute)' ($r.status -eq 404) "(got $($r.status))"
+
+    Write-Host "`n=== shared chapters: a body longer than its Content-Length (P3-D5) ==="
+    # What the in-memory KV cannot show: whether Cloudflare refuses or cuts
+    # the body, and whether an errored stream leaves KV untouched. Either
+    # outcome passes if a GET then finds nothing, or no more than the stated
+    # length; recorded either way.
+    $id = NewId
+    $stated = 1000
+    $r = Share 'PUT' $id $GoodHeader (ShareFile $id 8000) $stated
+    $putNote = $r.note
+    Write-Host "  note  the PUT stating $stated bytes and sending 8,040 answered $($r.status) $putNote"
+    $r = Share 'GET' $id $null $null $null
+    Report 'GET after it: 404, or no more than the stated length' (($r.status -eq 404) -or (($r.status -eq 200) -and ($r.length -le $stated))) "(got $($r.status), $($r.length) bytes)"
+    Write-Host '  waiting 65 s for KV to propagate...'
+    Start-Sleep -Seconds 65
+    $r = Share 'GET' $id $null $null $null
+    Report 'GET a minute later: still 404, or no more than the stated length' (($r.status -eq 404) -or (($r.status -eq 200) -and ($r.length -le $stated))) "(got $($r.status), $($r.length) bytes)"
+    $r = Share 'DELETE' $id $GoodHeader $null $null
+    Report 'cleaned up (DELETE 204)' ($r.status -eq 204) "(got $($r.status))"
+  } catch {
+    Report 'the probe ran to the end' $false "($($_.Exception.Message))"
+  } finally {
+    Remove-Item $GoodHeader, $WrongHeader, $UploadFile, $BodyFile -ErrorAction SilentlyContinue
+  }
+
+  if ($fail -eq 0) {
+    Write-Host "`nPASS - $pass/$pass share checks passed.`n" -ForegroundColor Green
+    exit 0
+  }
+  Write-Host "`nFAIL - $fail of $($pass + $fail) share checks failed.`n" -ForegroundColor Red
+  exit 1
+}
 
 Write-Host '=== shamela.ws ==='
 # 9260 is a real book (Sharḥ Riyāḍ aṣ-Ṣāliḥīn) and is in the catalog. Note that

@@ -13956,7 +13956,7 @@
           "class": "ProxyShareError",
           "name": "ProxyShareError",
           "kind": "no-token",
-          "message": "Add a publishing token in Settings → API keys."
+          "message": "Add a publishing token in Settings → Publishing chapters."
         }
       },
       "progress": {

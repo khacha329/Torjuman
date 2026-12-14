@@ -17,6 +17,7 @@ import {
   proxyPublishBlocker,
   publishThroughProxy,
   recordAfterDownload,
+  ShareNotRecordedError,
 } from '../../share/proxyShares';
 import { shareFileName, shareLinkFor } from '../../share/shareLink';
 import {
@@ -185,6 +186,8 @@ interface Previewed {
   uploading: boolean;
   /** Why the last publish through the proxy failed; the preview stays to retry or download. */
   failure: string | null;
+  /** The link, shown with the failure when the file is live but unrecorded (ShareNotRecordedError). */
+  failureLink: string | null;
 }
 
 type State =
@@ -319,7 +322,7 @@ export function ShareChapter({
       target = preselect(records, bookId, pick);
       const { sealed, dropped } = await sealFor(storage, bookId, pick, target);
       if (run !== sealRun.current) return;
-      setState({ status: 'preview', pick, records, sealed, dropped, resealing: false, uploading: false, failure: null });
+      setState({ status: 'preview', pick, records, sealed, dropped, resealing: false, uploading: false, failure: null, failureLink: null });
     } catch (cause) {
       if (run !== sealRun.current) return;
       setState({ status: 'error', message: messageOf(cause, target) });
@@ -330,11 +333,11 @@ export function ShareChapter({
   const retarget = async (previewed: Previewed, targetId: string | null) => {
     const target = previewed.records.find((record) => record.id === targetId) ?? null;
     const run = ++sealRun.current;
-    setState({ status: 'preview', ...previewed, resealing: true, failure: null });
+    setState({ status: 'preview', ...previewed, resealing: true, failure: null, failureLink: null });
     try {
       const { sealed, dropped } = await sealFor(storage, bookId, previewed.pick, target);
       if (run !== sealRun.current) return;
-      setState({ status: 'preview', ...previewed, sealed, dropped, resealing: false, failure: null });
+      setState({ status: 'preview', ...previewed, sealed, dropped, resealing: false, failure: null, failureLink: null });
     } catch (cause) {
       if (run !== sealRun.current) return;
       setState({ status: 'error', message: messageOf(cause, target) });
@@ -375,7 +378,7 @@ export function ShareChapter({
   const publishThroughTheProxy = async (previewed: Previewed) => {
     const { sealed } = previewed;
     const run = ++sealRun.current;
-    setState({ status: 'preview', ...previewed, uploading: true, failure: null });
+    setState({ status: 'preview', ...previewed, uploading: true, failure: null, failureLink: null });
     try {
       const stored = await publishThroughProxy(storage, sealed, sealed.target !== null, {
         token: secrets.getPublishToken(),
@@ -389,16 +392,18 @@ export function ShareChapter({
       });
     } catch (cause) {
       if (run !== sealRun.current) return;
-      // A ProxyShareError's message is a fixed sentence or the Worker's own
-      // fixed JSON; anything else (the record's write) goes through
-      // messageOf, which keeps a stored key out of it.
+      // A ProxyShareError's and a ShareNotRecordedError's messages are fixed
+      // sentences (or the Worker's own fixed JSON); anything else goes
+      // through messageOf, which keeps a stored key out of it. The link is
+      // shown only when the file is live and unrecorded: then it may be the
+      // only copy of the key.
+      const unrecorded = cause instanceof ShareNotRecordedError;
       const failure =
-        cause instanceof ProxyShareError
+        cause instanceof ProxyShareError || unrecorded
           ? cause.message
-          : sealed.target
-            ? `The update is live on the proxy, but this device's record of it could not be saved, so it still describes the version before. (${messageOf(cause, sealed.target)})`
-            : `Nothing was published: the share could not be recorded on this device. (${messageOf(cause, sealed.record)})`;
-      setState({ status: 'preview', ...previewed, uploading: false, failure });
+          : `Nothing was published. (${messageOf(cause, sealed.target ?? sealed.record)})`;
+      const failureLink = unrecorded ? shareLinkFor({ id: sealed.bundle.id, key: sealed.key }) : null;
+      setState({ status: 'preview', ...previewed, uploading: false, failure, failureLink });
     }
   };
 
@@ -542,7 +547,7 @@ function Preview({
   onPublish: () => void;
   onPublishThroughProxy: () => void;
 }) {
-  const { sealed, records, dropped, resealing, uploading, failure, pick } = previewed;
+  const { sealed, records, dropped, resealing, uploading, failure, failureLink, pick } = previewed;
   const { target } = sealed;
   // Read while rendering, so a token saved in another tab enables the choice.
   useKeyChanges();
@@ -699,9 +704,14 @@ function Preview({
       )}
 
       {failure && (
-        <p className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-[11px] text-danger-text">
-          {failure}
-        </p>
+        <div className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-[11px] text-danger-text">
+          <p>{failure}</p>
+          {failureLink && (
+            <p className="mt-1 break-all font-mono select-all" aria-label="The link">
+              {failureLink}
+            </p>
+          )}
+        </div>
       )}
 
       <div className="flex gap-2">

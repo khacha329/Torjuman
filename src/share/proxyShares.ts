@@ -112,7 +112,7 @@ async function send(
   // Checked here so that no request ever carries an empty token header: the
   // Worker would answer 401, but the sheet can say what to do instead.
   if (options.token.trim() === '') {
-    throw new ProxyShareError('no-token', 'Add a publishing token in Settings → API keys.');
+    throw new ProxyShareError('no-token', 'Add a publishing token in Settings → Publishing chapters.');
   }
   const doFetch = options.fetch ?? fetch;
   const headers: Record<string, string> = { [PUBLISH_TOKEN_HEADER]: options.token };
@@ -199,15 +199,37 @@ export function recordAfterDownload(record: ShareRecord, target: ShareRecord | n
 }
 
 /**
+ * The file is on the proxy, but this device could not record it, after one
+ * retry (the owner's answer of 2026-12-14, question 6). The caller shows the
+ * message and the link: on a first publish the link is then the only place
+ * the key exists, and on an update the record still describes the version
+ * before. Its message holds no key and no token.
+ */
+export class ShareNotRecordedError extends Error {
+  readonly isUpdate: boolean;
+
+  constructor(isUpdate: boolean) {
+    super(
+      isUpdate
+        ? 'The update is published on the proxy, and visitors get it, but this device could not save its record, so Published chapters still describes the version before. The link is unchanged; it is below.'
+        : 'The chapter is published on the proxy, and the link below works, but this device has no record of it: it is not in Published chapters, and cannot be updated or withdrawn from here. Keep the link. It holds the only copy of the key.',
+    );
+    this.name = 'ShareNotRecordedError';
+    this.isUpdate = isUpdate;
+  }
+}
+
+/**
  * Put a sealed file on the proxy, then store its record as hosted there.
  *
  * The record is written only after the Worker's 204, so a record never names
- * a proxy copy that is not stored. If writing it then fails, a new link is
- * deleted from the proxy again (best effort), because nothing else on this
- * device would hold its key; an update keeps the proxy's new copy, and its
- * record still describes the version before, as a failed write after a
- * download does. Either way the caller reports the failure and does not show
- * the link as published.
+ * a proxy copy that is not stored. A failed write is tried once more; if that
+ * fails too, ShareNotRecordedError says so and the caller shows the link (the
+ * owner's answer of 2026-12-14, question 6). A first publish is not deleted
+ * from the proxy again, as step 14 did: the owner asked for the link to be
+ * shown, and a link shown for a file just deleted would be a dead one. The
+ * cost is a file on the proxy that only the link reaches, which the owner
+ * can withdraw by hand (proxy/README.md) if the link is lost.
  */
 export async function publishThroughProxy(
   storage: StorageAdapter,
@@ -219,9 +241,12 @@ export async function publishThroughProxy(
   const stored: ShareRecord = { ...sealed.record, host: 'proxy' };
   try {
     await storage.putShareRecord(stored);
-  } catch (cause) {
-    if (!isUpdate) await deleteShare(sealed.record.id, options).catch(() => undefined);
-    throw cause;
+  } catch {
+    try {
+      await storage.putShareRecord(stored);
+    } catch {
+      throw new ShareNotRecordedError(isUpdate);
+    }
   }
   return stored;
 }
@@ -234,7 +259,7 @@ export async function publishThroughProxy(
  * it: callers test PROXY_SHARES_AVAILABLE first).
  */
 export function proxyPublishBlocker(state: { tokenSaved: boolean; online: boolean; bytes: number }): string | null {
-  if (!state.tokenSaved) return 'Add a publishing token in Settings → API keys.';
+  if (!state.tokenSaved) return 'Add a publishing token in Settings → Publishing chapters.';
   if (!state.online) return 'Offline: publishing through the proxy needs a connection.';
   if (state.bytes > SHARE_MAX_BYTES) return 'Too large to publish through the proxy (over 1 MiB). Download it instead, or choose a narrower range.';
   return null;
