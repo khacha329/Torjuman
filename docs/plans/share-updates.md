@@ -1997,6 +1997,15 @@ b2d1b58):
   record request headers, `X-Publish-Token` among them, so it must be off
   again before the token is used, or the token rotated after.
 
+As built (step 15, short by the owner's word of 2026-12-14): the probes
+are `check.ps1 -Shares` (built with the answers, before this step); README
+"Shared chapters" gains "From the tablet, through the proxy"; ARCHITECTURE's
+Worker diagram gains `/shares/` and flow 6 names `proxyShares`; trap 11 says
+the Worker's own routes are in none of the three lists; P3-R3 and
+proxy/README record the rollback risk as accepted, rotation the fix; the
+proxy/README logging sentence names `X-Publish-Token`. The CLAUDE.md Never
+bullet already named the token (Q21); the map's `share/` line is unchanged.
+
 **16. Staging, then release** (the owner):
 
 1. Create the two namespaces and send their ids (before step 11 merges).
@@ -2042,7 +2051,10 @@ proxy yet.
 - **P3-R3. A leaked token.** It can fill storage, overwrite or delete known
   ids, and break git links. It can never read plaintext. Mitigated by
   per-environment tokens, rotation, no listing, and fall-through on a failed
-  open. Caught by verify:share's garbage-at-a-git-id scenario.
+  open. Caught by verify:share's garbage-at-a-git-id scenario. It can also
+  put back an older sealed copy it has seen (a rollback), which the app
+  cannot tell from an update: **accepted** by the owner on 2026-12-14
+  ("5 accept and document; rotation is the fix", Owner's answers).
 - **P3-R4. A timing leak in the comparison.** Hash-then-XOR over fixed
   32-byte digests. Caught by reading (the reviewer). Timing cannot be
   measured here.

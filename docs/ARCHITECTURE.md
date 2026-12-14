@@ -50,6 +50,7 @@ flowchart LR
     r5["/quran-api"]
     r6["/transfer/ (KV, one hour)"]
     r7["/sunnah (off by default)"]
+    r8["/shares/ (KV, kept until withdrawn)"]
   end
   http --> r1 --> s1["shamela.ws"]
   http --> r2 --> s2["mcp.shamela.ws"]
@@ -60,6 +61,7 @@ flowchart LR
   llm --> s7["Anthropic API (key)"]
   llm --> s8["Gemini API (key)"]
   relay --> r6
+  shareLoad --> r8
   shareLoad --> s9["published share files"]
 ```
 
@@ -259,7 +261,7 @@ flowchart LR
   device["Whole-tablet transfer: exportDevice, restoreDevice<br/>(same schema version on both)<br/>library/deviceTransfer.ts, idbTransfer.ts"]
   relay["Send through the proxy: sendViaRelay, receiveViaRelay<br/>library/relayTransfer.ts → /transfer/"]
   file["File: lib/saveFile.ts, share target<br/>library/incomingTransfer.ts"]
-  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>opened read-only by loadShare, ShareStorageAdapter"]
+  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>published from the tablet by share/proxyShares.ts → /shares/;<br/>opened read-only by loadShare (the proxy first, then git),<br/>ShareStorageAdapter"]
   idb --- adapter
   adapter --> backup
   adapter --> bookx

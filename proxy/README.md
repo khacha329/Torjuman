@@ -126,7 +126,9 @@ wrong, Cloudflare's dashboard has per-Worker rate limiting.
 
 **It never logs.** No URL, no header, no query. `[observability] enabled =
 false` in `wrangler.toml` for the same reason. Turn it on deliberately while
-debugging and off again after.
+debugging and off again after. While it or `wrangler tail` is on, request
+headers may be recorded, `X-Publish-Token` among them: do not publish from
+the tablet meanwhile, or rotate the token after.
 
 **What it keeps.** Only ciphertext. The relay's pieces expire within the
 hour. Shared chapters are kept until they are withdrawn: the Worker used to
@@ -261,8 +263,12 @@ spends writes; overwriting or deleting a proxy-hosted share whose id it
 knows; writing garbage at the id of a share committed to the repository,
 whose file names are public (the visitor's app falls through to the
 repository's copy when the Worker's will not open). It never allows reading a
-chapter: the keys are not here. The token is an API key under the project's
-rules: never in a URL, a log, a backup or an error message.
+chapter: the keys are not here. It also allows putting back an older sealed
+copy of a chapter, seen earlier in git or on the proxy, under its id: a
+rollback the visitor's app cannot tell from an update. The owner accepted
+that risk on 2026-12-14; rotating the token is the fix. The token is an API
+key under the project's rules: never in a URL, a log, a backup or an error
+message.
 
 **The figures that matter** (Cloudflare's docs, checked by the owner on
 2026-12-11). A value may be 25 MiB, far above the 1 MiB cap. The free plan
