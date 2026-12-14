@@ -79,10 +79,16 @@ id = "ff58e9da0e27463eb273aad76635514a"
 [env.staging]
 name = "hashiya-proxy-staging"
 
-# Only the staging site (both spellings of the subdomain, as above). Not the
+# The staging site (both spellings of the subdomain, as above), and the dev
+# server on port 5183 under both loopback names, for a tablet run over
+# `adb reverse`. The dev server sends the app's other requests through Vite's
+# own proxy, but the transfer relay goes to VITE_PROXY_URL directly, and
+# DuckDuckGo can send a starter pack or a tablet file only through the relay
+# (trap 8). localhost and 127.0.0.1 are two origins with two IndexedDBs, which
+# is what lets one tablet play both the sender and a fresh install. Not the
 # Pages origin: the released app must never lean on the staging proxy.
 [env.staging.vars]
-ALLOWED_ORIGINS = "https://hashiya-staging.khacha.workers.dev,https://hashiya-staging.khacha329.workers.dev"
+ALLOWED_ORIGINS = "https://hashiya-staging.khacha.workers.dev,https://hashiya-staging.khacha329.workers.dev,http://localhost:5183,http://127.0.0.1:5183"
 
 [env.staging.observability]
 enabled = false

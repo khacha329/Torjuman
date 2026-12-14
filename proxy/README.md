@@ -47,7 +47,9 @@ to make one.
 
 Production's lists `https://khacha329.github.io`, the staging site under both
 spellings of the workers.dev subdomain, and two localhost ports; staging's
-lists the staging site only. It is not a secret, so it lives in `[vars]`, and
+lists the staging site and the dev server on port 5183 as both `localhost`
+and `127.0.0.1`, for a relay run on the tablet over `adb reverse` (the
+comment above it says why). It is not a secret, so it lives in `[vars]`, and
 `keep_vars = true` means a deploy never deletes a variable set by hand in the
 dashboard. An origin is scheme + host with **no path** — the site lives at
 `https://khacha329.github.io/Torjuman/`, but its origin is just the host
