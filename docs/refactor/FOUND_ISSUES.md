@@ -7843,3 +7843,77 @@ in reading order by Re-read contents (step 3), which reassigns it; a fix
 for new imports gives `order` in reading order in `createBookFromPreview`
 while keeping the ids it makes today.
 
+
+## 235. The deployed copy keeps a withdrawn share alive until the next release (2026-12-11, by reading; the shared-chapters plan, "Current state")
+
+`share/loadShare.ts` fetches a share from raw.githubusercontent.com on
+`main` and, when that fails, from the copy deployed with the last release,
+`shares/<id>.bin` on GitHub Pages. Deleting the file and pushing stops raw
+within minutes, but a file that was in the last release keeps answering the
+link from Pages until a release is deployed without it, and after an update
+that copy is the older version. Two texts said otherwise:
+`ui/settings/PublishedShares.tsx` (then :154) and `public/shares/README.md`
+(then :35-36, "the link stops working immediately"). The owner kept the
+fallback (Q5 (a)). **Texts corrected** in step 3 (Settings' Withdraw) and
+step 5 (the shares README), and README "Shared chapters" says it.
+
+## 236. A single-chapter share rebuilt as an order span could widen (2026-12-11, by reading; found by the review of the shared-chapters plan's step 3)
+
+Step 3's first Update rebuilt every share as the span in `Block.order`
+between its stored first and last block. A single chapter was published by
+`chapterRange`, which cuts the heading's subtree, and its paragraphs need
+not be contiguous in order where the contents' pages are out of order
+(related to 234). The order span between its ends could then take in
+paragraphs of another chapter and still match both ends. **Fixed before
+step 4** (`5a4cadf`, the paragraph count in `64506cc`): a single chapter is
+cut again with `chapterRange`, and refused as "contents changed" when its
+subtree no longer starts and ends at the stored blocks or the paragraph
+count differs.
+
+## 237. A comment says the share record is written before the link is shown, read as before the file (2026-12-11, by reading; the shared-chapters plan's Q14)
+
+`ui/reader/ShareChapter.tsx` (then :194-195) said "Recorded before the link
+is shown". The record was written after the download had started and before
+the link was shown, so the comment held for the link, but a reader took it
+to mean before the file. **Corrected in step 4** (Q14), where the comment
+now says when it is written and why.
+
+## 238. `share:add` replaced a different file while its header said it never overwrites (2026-12-11, by reading; the shared-chapters plan, "What the docs say today")
+
+`scripts/share-add.mjs` (then :120-124) replaced a file already in
+`public/shares/` with only a log line, expecting "a republished chapter
+keeping its link", while its header (then :19) said it "never overwrites
+without being told to". **Fixed in step 5** (`224f50f`): a different file is
+refused, with both sizes and modification times, unless `--replace` is
+given; an identical file is skipped.
+
+## 239. A new share's label was read at Download, so a scroll after Preview recorded another chapter's name (2026-12-11, by reading; found by the review of the shared-chapters plan's step 2)
+
+The share sheet read `rangeLabel` from the live start and end when Download
+was pressed, while the file sealed the range picked at Preview. A scroll in
+between moved the live start, and the record (and Settings' Published
+chapters) named a chapter other than the one published. **Fixed in step 4**
+(`316f8b3`, on the owner's word of 2026-12-12): the label is captured with
+the pick at Preview.
+
+## 240. Comments still speak of a share banner that was removed (2026-12-11, by reading; the shared-chapters plan)
+
+`share/bundle.ts` says the title is "Shown in the banner" (:98) and that
+`ShareStats` are "for the export preview and the share banner" (:217), and
+`ui/share/ShareScreen.tsx:20-21` says "Everything below the banner is the
+ordinary reader". The banner is gone: `ShareScreen.tsx:129-143` says why.
+Comments only; nothing reads them. **Open.**
+
+## 241. The app gives Tanzil no credit for the rubʿ table, and only a name for the muṣḥaf text (2026-12-12, by reading; found by the review of the shared-chapters plan's step 6)
+
+The rubʿ table `src/quran/divisions.ts` (used from step 7) is generated from
+Tanzil's Qurʾān metadata, under CC BY 3.0, whose terms the owner accepted
+on 2026-12-12. Its attribution is in the generated file's header comment
+and in `docs/RESOURCES.md`, but minification drops the comment from the
+shipped JavaScript, so nothing in the app a reader sees credits it: the
+credit lives only in the repository. The muṣḥaf text,
+`public/quran/uthmani.json`, is named in Settings by its `edition` field
+("Tanzil Uthmānī (Ḥafṣ)", `ui/settings/EntitySection.tsx:37`), with no
+copyright or licence line. Corrected on writing this entry: the plan's step
+10 said the app gives the text no credit at all. **Open: an owner
+decision** whether CC BY 3.0 wants a credit in the app (in Settings, say).

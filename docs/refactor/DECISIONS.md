@@ -1881,3 +1881,36 @@ app". Item 1 of "Dark mode, at merge" set Light for the first release
    select already shows System: such a device keeps following the default
    if it ever moves again. To keep System for good, pick another option,
    then System.
+
+## Shared chapters: updates and āyah ranges, 2026-12-11 to 2026-12-13 — the owner's word
+
+The plan is `docs/plans/share-updates.md` (parts 1–3 approved 2026-12-11,
+part 4 on 2026-12-12). Its "Owner's answers" quote each answer in full; these
+are the ones that settle how shares behave. FOUND_ISSUES 235–241 are the
+plan's.
+
+1. **Q2. One ḥizb at most per link by āyāt**: four consecutive rubʿ, or a
+   sūrah that fits within them (corrected by the owner on 2026-12-12 from
+   "two rubʿ"). A longer sūrah is shared by ḥizb or rubʿ. Widening by an
+   update is held to the same cap. Only āyāt count toward it (2026-12-13,
+   "Allow it"). Chapter mode keeps its 40-entry limit.
+2. **Q5 (a). The deployed-copy fallback stays**, documented, and the two
+   texts that said a withdrawal is immediate are corrected (235).
+3. **Q7. History is accepted.** Link holders can read every committed
+   version, deleted notes included. The update panel and README say so, and
+   "Publish as a new link" is the way to cut them off.
+4. **Q9. The rubʿ table comes from Tanzil's metadata**, cross-checked
+   against quran.com when built. The owner read and accepted Tanzil's terms
+   (2026-12-12) and ruled rubʿ 106 at 15:49. Whether the app must credit
+   Tanzil is still open (241).
+5. **Part 3, Q17. A visitor's file is tried on the Worker first**, then raw,
+   then the deployed copy, with the link unchanged.
+6. **Part 3, Q21. The share publishing token is an API key.** CLAUDE.md's
+   Never rule names it.
+7. **Part 3, Q23. Shares on Cloudflare are kept until withdrawn**, with no
+   TTL.
+8. **Part 3, Q31. No GitHub contents API** (the plan's P3-D6).
+9. **Order (2026-12-13).** Step 9 ("Updated on …" in a shared view) is
+   skipped. Part 3 (steps 11–14) is next, on a new branch from main, and
+   part 4 is held until the owner says so. This replaces Q44's answer, which
+   put part 4 before part 3.

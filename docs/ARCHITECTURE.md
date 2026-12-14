@@ -259,7 +259,7 @@ flowchart LR
   device["Whole-tablet transfer: exportDevice, restoreDevice<br/>(same schema version on both)<br/>library/deviceTransfer.ts, idbTransfer.ts"]
   relay["Send through the proxy: sendViaRelay, receiveViaRelay<br/>library/relayTransfer.ts → /transfer/"]
   file["File: lib/saveFile.ts, share target<br/>library/incomingTransfer.ts"]
-  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>opened read-only by loadShare, ShareStorageAdapter"]
+  share["Shared chapter: buildBundle, sealBundle → link<br/>share/, ui/reader/ShareChapter.tsx;<br/>the range by chapter, or by āyāt (rubʿ, ḥizb, sūrah,<br/>within one ḥizb: quran/ayahUnits.ts, ui/reader/ShareByAyat.tsx)<br/>and narrowed by paragraph;<br/>an update reseals under the same id and key:<br/>share/updateShare.ts (Settings → Update, Publish as);<br/>opened read-only by loadShare, ShareStorageAdapter"]
   idb --- adapter
   adapter --> backup
   adapter --> bookx
@@ -280,7 +280,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 149 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 150 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -398,6 +398,7 @@ flowchart TB
   retrieval -.-> platform_storage
   retrieval --> services
   share -.-> platform_storage
+  share --> quran
   share --> retrieval
   translation -.-> platform_storage
   translation -.-> quran
@@ -479,7 +480,7 @@ flowchart TB
 | `retrieval` | 2 | lib, platform/http, platform/storage _t_, services, types _t_ |
 | `services` | 1 | lib, types _t_ |
 | `shamela` | 2 | lib, types _t_ |
-| `share` | 2 | lib, platform/storage _t_, retrieval, types _t_ |
+| `share` | 2 | lib, platform/storage _t_, quran, retrieval, types _t_ |
 | `translation` | 2 | lib, platform/storage _t_, quran _t_, retrieval, services, types _t_ |
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |

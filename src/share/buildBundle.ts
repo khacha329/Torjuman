@@ -1,8 +1,17 @@
 import type { StorageAdapter } from '../platform/storage/StorageAdapter';
-import type { Block, HadithRecord, SourcesCard, StoredNarratorProfile, TocNode } from '../types';
+import type { Block, Entity, HadithRecord, SourcesCard, StoredNarratorProfile, TocNode } from '../types';
 import { SHARE_VERSION, type ShareBundle } from './bundle';
 import { generateShareId } from './shareLink';
 import { settleInterrupted } from '../retrieval/library/sourceQuotes';
+import {
+  identifyAyat,
+  unitBounds,
+  unitOf,
+  unitSpan,
+  type AyahUnitKind,
+  type AyahUnitSpan,
+  type IdentifiedBook,
+} from '../quran/ayahUnits';
 
 // Assembling a shared chapter out of the reader's own library.
 //
@@ -28,7 +37,11 @@ import { settleInterrupted } from '../retrieval/library/sourceQuotes';
 export interface ShareRange {
   /** The blocks to carry, in reading order. */
   blocks: Block[];
-  /** The chapter heading this range corresponds to, when it is a chapter. */
+  /**
+   * The chapter heading this range corresponds to, when it is a chapter; the
+   * units' Arabic label («الحزب ٢، الربع ٢ — البقرة ٩٢–١٠٥») when it is chosen
+   * by āyāt.
+   */
   label: string | null;
 }
 
@@ -80,6 +93,113 @@ export function orderRange(blocks: Block[], startOrder: number, endOrder: number
     blocks: blocks.filter((block) => block.order >= low && block.order <= high),
     label: null,
   };
+}
+
+/**
+ * Units `first` to `last` of a kind (sūrah, ḥizb or rubʿ), placed in the book
+ * by the āyāt it cites (docs/plans/share-updates.md, D9). `tocNodes` is the
+ * book's whole contents, for the heading rule's same-level test. Null when
+ * the book has no lemma sequence or no lemma in the first or last unit: the
+ * picker offers neither, and says why (quran/ayahUnits.ts, NO_AYAH_IDENTITY).
+ *
+ * The rules live in quran/, beside the divisions they read; this only cuts
+ * the span out of the book, as chapterRange and orderRange do for theirs.
+ */
+export function ayahRange(
+  blocks: Block[],
+  entities: Entity[],
+  tocNodes: TocNode[],
+  unit: AyahUnitKind,
+  first: number,
+  last: number,
+): ShareRange | null {
+  const identity = identifyAyat(blocks, entities, tocNodes);
+  if (!identity.identified) return null;
+  const span = unitSpan(identity, unit, first, last);
+  if (!span) return null;
+  return rangeOfSpan(identity, span);
+}
+
+/**
+ * The paragraphs of a span unitSpan placed, with its label. The share sheet
+ * identifies the book once when it opens and calls this for every pick,
+ * rather than ayahRange, which identifies it again on each call: on a
+ * six-volume tafsīr that is every block and entity read once per select
+ * change.
+ */
+export function rangeOfSpan(identity: IdentifiedBook, span: AyahUnitSpan): ShareRange {
+  return { blocks: identity.blocks.slice(span.firstIndex, span.lastIndex + 1), label: span.label };
+}
+
+/**
+ * The most rubʿ one share by āyāt holds: one ḥizb (docs/plans/share-updates.md,
+ * D4, the owner's ruling of 2026-12-12). A whole ḥizb, a run of up to four
+ * consecutive rubʿ, or whole sūrahs whose āyāt fall within up to four
+ * consecutive rubʿ; a longer sūrah is shared by ḥizb or rubʿ.
+ */
+export const AYAH_SHARE_CAP_RUB = 4;
+
+/** What the share sheet says when a pick passes the cap (D4). */
+export const PAST_THE_CAP =
+  'One link holds at most one ḥizb (four rubʿ). Publish the next part as a new link.';
+
+/**
+ * How many rubʿ units `first` to `last` of a kind touch in the muṣḥaf, from
+ * the rubʿ holding their first āyah to the rubʿ holding their last.
+ *
+ * Counted in the muṣḥaf, not in the book: the cap is on what one link is
+ * named for (a ḥizb, a sūrah), and a book that begins or ends inside a unit
+ * still shares it under that unit's name. So a sūrah that starts in the
+ * middle of a rubʿ and ends in the middle of the fourth after it touches five,
+ * and is over the cap, although it is shorter than four rubʿ: "falls within up
+ * to four consecutive rubʿ" is the ruling's test.
+ */
+export function rubCount(kind: AyahUnitKind, first: number, last: number): number {
+  const low = unitBounds(kind, first)[0];
+  const high = unitBounds(kind, last)[1];
+  return unitOf('rub', high) - unitOf('rub', low) + 1;
+}
+
+/** Whether units `first` to `last` of a kind may be one share (D4). */
+export function withinCap(kind: AyahUnitKind, first: number, last: number): boolean {
+  return last >= first && rubCount(kind, first, last) <= AYAH_SHARE_CAP_RUB;
+}
+
+/** What the share sheet says when a paragraph choice holds no lemma, so no āyah to count the cap by. */
+export const NO_LEMMA_IN_PARAGRAPHS =
+  'No āyah the book explains is in these paragraphs, so they cannot be shared from an āyāt pick. Choose other paragraphs, or share by chapter.';
+
+/**
+ * The rubʿ the lemmas inside paragraphs `startIndex` to `endIndex` (inclusive,
+ * in the identified book's blocks) reach, as [first rubʿ, last rubʿ], or null
+ * when no lemma is inside them.
+ *
+ * The cap on a paragraph choice (docs/plans/share-updates.md, D10 "Narrowing"
+ * and D4). The owner ruled "up to four consecutive rubʿ in one link", and a
+ * paragraph choice can widen an āyāt pick that is already at the cap, so it
+ * is held to the same rule: the rubʿ of its first lemma's āyah to the rubʿ of
+ * its last lemma's last āyah, counted with `withinCap('rub', …)` as an āyāt
+ * pick is. Commentary before the first lemma or after the last carries no
+ * āyah of its own and moves neither end, as it moves no unit boundary (D9).
+ * So at the cap a choice may still take in up to ADJUST_WINDOW paragraphs
+ * of a neighbouring rubʿ's commentary or heading at each end
+ * (ui/reader/ShareByAyat.tsx), as long as none of that rubʿ's āyāt comes
+ * in: the owner's answer of 2026-12-13, "Only āyāt count toward the cap.
+ * You can take in the commentary next to a unit, e.g. a quotation of the
+ * next sūrah's first verse, without being refused."
+ */
+export function rubsOfParagraphs(
+  identity: IdentifiedBook,
+  startIndex: number,
+  endIndex: number,
+): [first: number, last: number] | null {
+  const inside = identity.lemmas.filter((lemma) => lemma.blockIndex >= startIndex && lemma.blockIndex <= endIndex);
+  if (inside.length === 0) return null;
+  // The sequence is non-decreasing in `first`, so the first lemma has the
+  // lowest āyah; the highest last āyah is searched, since a range lemma's
+  // last can pass the next lemma's first.
+  const last = Math.max(...inside.map((lemma) => lemma.last));
+  return [unitOf('rub', inside[0].first), unitOf('rub', last)];
 }
 
 function pageIndexOf(block: Block): number {

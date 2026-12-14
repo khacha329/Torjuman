@@ -1018,6 +1018,85 @@ import, with Library → Remove of that book, or when it is imported again
 copy first, work and all, and a replacement cut short left no copy
 (FOUND_ISSUES 24).
 
+### Shared chapters
+
+A chapter goes to a study circle as a link, with the owner's cards, marks
+and notes on it: **Share this chapter** in the reader. The unit is the bāb,
+never the book; the header of `src/share/bundle.ts` says why. The bundle is
+gzipped and sealed with AES-GCM, and the key travels in the link's fragment
+(`#/share/<id>/<key>`), which a browser never sends, so the repository and
+GitHub hold only ciphertext. The file is committed to `public/shares/`
+(`npm run share:add`) and fetched from `main` on raw.githubusercontent.com,
+so publishing is a commit, not a release. When raw cannot be reached, the
+copy deployed with the last release answers instead.
+[`public/shares/README.md`](public/shares/README.md) has the steps.
+
+- **An update keeps the link.** It reseals a new body under the same id and
+  the same key (`share/updateShare.ts`). A new key would be a new link, since
+  the link carries it. **Settings → Published chapters → Update** rebuilds
+  the published paragraphs from the first and last block ids on the record.
+  Block ids never change, while contents ids can (FOUND_ISSUES 230). The
+  update is refused as "contents changed" unless both ends and the paragraph
+  count match what was published: it never publishes a passage the owner did
+  not preview. To widen, narrow or re-pick, use **Publish as** in the share
+  sheet. A record from before updates has no range. It gets one only by
+  being re-picked there, not by matching its label against contents titles,
+  because titles repeat in a tafsīr («قوله تعالى …»).
+- **What the visitor sees.** The new version arrives on the next load,
+  once GitHub's cache lets go of the old file (minutes). A page already
+  open keeps what it loaded. The deployed fallback serves an older version
+  after an update. After a withdrawal it keeps answering the link. Both
+  last until the next release (FOUND_ISSUES 235).
+- **History is readable.** Git keeps every pushed version under the one
+  key, so anyone with the link can read every earlier version, including
+  notes deleted since. Anything they must not read goes under a new link.
+- **Two tablets.** After a transfer, both tablets hold the record and either
+  can update. The last push wins. The revision number is for display, not a
+  lock.
+
+**By āyāt.** A tafsīr is divided by the muṣḥaf, not by its own headings,
+and Shamela's contents for one are often a sūrah per entry or nothing
+usable. A study circle covers a rubʿ or a ḥizb at a sitting, so for a
+tafsīr that is the bāb. The share sheet offers "By chapter" or "By āyāt":
+a sūrah, ḥizb or rubʿ, with "Through" for the units after it. The rubʿ
+table `src/quran/divisions.ts` is generated from Tanzil's metadata and
+cross-checked against quran.com (rubʿ 106 starts at 15:49 by the owner's
+ruling). `src/quran/ayahUnits.ts` places each unit in the book:
+
+- A paragraph's āyah is the book's own citation first (its first referenced
+  quotation), else the verse detection found, exact before partial. The *lemmas*
+  are the longest non-decreasing run of those āyāt in reading order, so a
+  verse the commentary quotes from elsewhere drops out.
+- Commentary belongs to the lemma before it, but a heading goes forward. A
+  new contents entry that is not inside the previous lemma's own entry
+  opens the next unit, so a sūrah's heading and introduction start its
+  unit. A «مسألة» sub-entry stays with its lemma.
+- The first unit walks back to its sūrah's heading, never into the book's
+  preface.
+- The sheet opens on the unit whose span holds the paragraph on screen.
+- A quotation of the next unit's first āyah at the end of the previous
+  commentary is not guessed at. The preview shows **Starts** and **Ends**
+  by their first words, and the owner adjusts.
+
+**The cap.** One link holds at most one ḥizb: four consecutive rubʿ, or a
+sūrah that fits within them. A longer sūrah is offered only by ḥizb or
+rubʿ. A pick or a widening past the cap is refused with "Publish the next
+part as a new link". The cap keeps a share to the circle's portion, never
+the volume, which is what the bāb rule exists for. Only āyāt count toward
+it, so commentary beside a unit can come in at the cap. Chapter mode keeps
+its 40-entry limit.
+
+**Narrowing by paragraph.** **Adjust by paragraph**, under Starts/Ends,
+carries the pick's two ends into "By paragraphs": two selects, each listing
+the 20 paragraphs on either side of its end (a select of hundreds is
+unusable on the tablet). The same cap applies, and a choice that holds no
+āyah is refused. The share is recorded as a paragraph range under the unit's
+label, and Update rebuilds it from its stored ends as for any other kind. The
+owner chose this over trim buttons in the by-āyāt view.
+
+The rubʿ table's CC BY 3.0 credit to Tanzil is in the generated file's
+header and `docs/RESOURCES.md`, but nowhere in the app (FOUND_ISSUES 241).
+
 ## Structured output
 
 The model is no longer *asked* for JSON — the shape is enforced. Anthropic gets

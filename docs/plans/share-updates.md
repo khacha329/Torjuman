@@ -1,9 +1,11 @@
 # Shared chapters: updated, by āyah range, and published from the tablet
 Status: parts 1–3 approved by the owner, 2026-12-11 (answers at the end);
-steps 1–6 built. Before step 11, the owner gets the exact commands for the KV
-namespaces and the token. Part 4 (readers translating with the owner's Gemini
-key) is approved, 2026-12-12 (answers at the end), and is built after step
-10 and before part 3 (Q44).
+parts 1–2 built (steps 1–8 and 10; step 9 skipped by the owner, 2026-12-13).
+Before step 11, the owner gets the exact commands for the KV namespaces and
+the token. Part 4 (readers translating with the owner's Gemini key) is
+approved, 2026-12-12 (answers at the end). Order since 2026-12-13: part 3
+next, on a new branch from main; part 4 held until the owner says so. This
+replaces Q44's answer (Owner's answers, "Order after step 8").
 Base commit: e40db45   Branch: claude/share-updates
 
 The owner's request of 2026-12-11. Line numbers are at e40db45. The storage
@@ -376,10 +378,12 @@ book text published under one link, and that is what the unit in
 
 - Chapter mode keeps today's limits (40 nodes, the 700 KB warning
   `ShareChapter.tsx:48`).
-- In āyah mode one link holds **at most one ḥizb's worth (two rubʿ)**: a
-  rubʿ, two consecutive rubʿ, one ḥizb, or a whole sūrah whose āyāt fall in
-  at most two consecutive rubʿ (recommended). A longer sūrah is offered by
-  ḥizb or rubʿ only. An update through the share sheet is held to the same cap.
+- In āyah mode one link holds **at most one ḥizb, four rubʿ**: a whole
+  ḥizb, any run of up to four consecutive rubʿ, or a whole sūrah whose āyāt
+  fall within up to four consecutive rubʿ (the owner's ruling of
+  2026-12-12; this line said "two rubʿ" until then). A longer sūrah is
+  offered by ḥizb or rubʿ only. An update through the share sheet is held to
+  the same cap.
   A widening that passes it is refused with "publish the next part as a new
   link".
 
@@ -391,7 +395,7 @@ after it (owner to approve the wording in review):
 > per node, or nothing usable. The muṣḥaf's own reading divisions — the rubʿ
 > and the ḥizb — are what a study circle covers in a sitting or a week, so
 > for a tafsir they are the bāb: the unit of teaching, not of the work.
-> A share by āyāt is capped at one ḥizb (two rubʿ) for the reason above —
+> A share by āyāt is capped at one ḥizb (four rubʿ) for the reason above —
 > it is the circle's portion, never the volume.
 >
 > *Updates.* An update replaces the file under the same id and key, so the
@@ -490,13 +494,14 @@ hand-written `src/quran/ayahUnits.ts`:
 
 - `unitOf(kind, flatIndex)` and `unitBounds(kind, n)` → `[firstFlat,
   lastFlat]`, with sūrahs from `counts`;
-- `unitLabel(kind, n)` in Arabic, for example «الحزب ٣ — البقرة ٧٥–٩١»
-  (Q13), using `surahName` from `shamela/quranRefs.ts`.
+- `unitLabel(kind, n)` in Arabic, for example «الحزب ٢، الربع ١ — البقرة
+  ٧٥–٩١» or «الحزب ٢ — البقرة ٧٥–١٤١» (Q13), using `surahName` from
+  `shamela/quranRefs.ts`.
 
 ### D9. From āyāt to paragraphs (Q11, Q12)
 
-All of this lives in `src/quran/ayahUnits.ts` and is pure (blocks and
-entities in, orders out):
+All of this lives in `src/quran/ayahUnits.ts` and is pure (blocks,
+entities and the book's contents nodes in, orders out):
 
 1. **Each block's āyah, if any** (Q12): the first `quran` span with a
    `reference` (verse text with the book's own citation); else the first
@@ -510,18 +515,64 @@ entities in, orders out):
    unit's first āyah, to the block before the first lemma at or after the
    next unit's first āyah. Commentary belongs to the lemma before it. **But a
    heading goes forward** (Q11). In the gap between two lemmas, the boundary
-   moves back to the first block that is a `chapter_title` or whose
-   `tocNodeId` differs from the earlier lemma's. A sūrah's heading and
-   introduction then open its unit and do not close the previous one.
+   moves back to the first block that opens a new heading. The owner's
+   ruling of 2026-12-12: "A new contents entry moves the boundary only if it
+   is not inside the previous verse's own entry." A sūrah's heading and
+   introduction then open its unit and do not close the previous one, while
+   a «مسألة» entry the contents file under the lemma's node stays the
+   lemma's commentary.
+
+   The session's reading (2026-12-12), not the owner's words: a block opens
+   a new heading when it is under a node that is neither the earlier
+   lemma's nor inside it; or when it is a `chapter_title`, unless its own
+   node is strictly inside the lemma's (a titled sub-entry is still a
+   sub-entry: real imports open one with a `chapter_title`,
+   `ingest/turathBook.ts:276-277`, `shamela/parsePage.ts:129-134`). A
+   `chapter_title` on the lemma's own node, outside it or on no node still
+   opens one, so a sūrah heading still works in a book whose contents give
+   the sūrahs no entries of their own, which the ruling does not address.
 4. **Partial coverage:** a unit the book covers only in part is offered with
-   "the book reaches 2:141 of it". A unit with no lemma is not offered. Text
-   before the book's first lemma (its introduction) is in no unit.
+   "the book reaches 2:141 of it". A unit with no lemma is not offered. The
+   owner's ruling of 2026-12-12: "The first unit starts at the nearest
+   heading before the book's first verse (a chapter title or new contents
+   entry), never reaching back into the book's preface." Text before that
+   heading (the preface) is in no unit.
+
+   The session's reading (2026-12-12), not the owner's words: the first
+   unit starts at the first block of the run, back from the first lemma,
+   under its *owning node*: the highest ancestor of the lemma's node that
+   does not contain the book's *opening*, the first block before the lemma
+   whose node the contents list (or the lemma's node itself, if even it
+   does). The opening is not simply the book's first block: a title page
+   before the first contents entry is on no node, or on one the contents do
+   not list (`TocIndex.resolve` in `ingest/importer.ts` gives null there),
+   and with that block as the test the climb reached the root, so a book
+   whose contents have one root, or a volume entry holding the preface and
+   the sūrahs, had its preface in the first unit (`67e00c9`). No block
+   before the opening is inside a listed node, so the walk never reaches
+   it. `chapter_title`s inside the owning node do not stop the walk, so a
+   sūrah's heading and introduction open the first unit even when its
+   lemmas sit under a titled sub-entry beside a titled «فضل السورة»; no
+   block outside it is taken. With no listed block before the first lemma,
+   the owning node is the lemma's own and the unit starts at the lemma (the
+   no-contents walk below would take in a title page's title, and a
+   preface with no title of its own). With no contents to go on (the lemma
+   on no node, or no contents nodes passed), the walk stops at the nearest
+   `chapter_title`, or after the nearest block under a node not inside the
+   lemma's, else the unit starts at the first lemma. Two cases are still
+   short. A book with no preface that opens with the sūrah's own heading,
+   whose first lemma is under a sub-entry of that sūrah, gets only the
+   sub-entry. And the preface is known only as the entry holding the
+   opening: a book whose first listed entry is a title page at the top
+   level, with its preface inside a volume entry beside the sūrahs, gets
+   the volume as the owning node and the preface in its first unit.
 5. **No identity:** with fewer than two lemmas, "By āyāt" is disabled and
    says why: "No verses with references were found in this book. Use
    chapters, or run Re-detect in Settings."
 
-`src/share/buildBundle.ts` gains `ayahRange(blocks, entities, unit, first,
-last)` → `ShareRange` (with its label). It is a thin call into `quran/`,
+`src/share/buildBundle.ts` gains `ayahRange(blocks, entities, tocNodes,
+unit, first, last)` → `ShareRange` (with its label), or null (step 7's As
+built). It is a thin call into `quran/`,
 next to `chapterRange`/`orderRange`. This adds the directory edge
 **share → quran**. It breaks no rule in `docs/refactor/layers.json`: `share`
 and `quran` are both domain, and the rule only forbids domain → app/ui/
@@ -537,8 +588,12 @@ offers:
 
 - a unit kind select (Sūrah / Ḥizb / Rubʿ);
 - a unit select listing only the units the book covers, defaulting to the
-  one containing the last lemma at or before the visible block
-  (`ReaderSheets` already has `visibleBlock`, :105);
+  unit whose span (D9, `unitSpan`) holds the block on screen, and to the
+  unit of the last lemma at or before it when no span holds it (the
+  preface, a closing chapter). The owner's answer of 2026-12-13 ("The unit
+  on screen", Owner's answers); until then this said the lemma rule alone,
+  which opened on the unit before when a unit's opening heading was on
+  screen. (`ReaderSheets` already has `visibleBlock`, :105.)
 - "Through", for a following unit within the cap.
 
 The preview adds "Starts «first words…» / Ends «…last words»", so the owner
@@ -547,6 +602,49 @@ the sheet from `ReaderScreen`'s loaded list as a new `ReaderSheets` prop. The
 reader loads them for the whole book at open (`ReaderScreen.tsx:361`), so the
 sheet does not read storage again. Native `<select>`s, as today, because
 they work with touch on both browsers.
+
+**Narrowing: "By paragraphs"**. The owner ruled two things here: the
+control, "Switch to paragraphs" (2026-12-12, Owner's answers, "Step 8's
+narrowing control"), and the cap it is held to, one ḥizb, "up to four
+consecutive rubʿ in one link" (2026-12-12, "Step 7's review questions",
+and D4). Everything else in this paragraph is this session's design, not
+the owner's words.
+
+The session's design (2026-12-12, corrected after step 8's review):
+
+- Under Starts/Ends, "Adjust by paragraph" carries the by-āyāt pick's first
+  and last block into a third mode, "By paragraphs", with two native
+  selects, each listing paragraphs by their first words.
+- Each select is a window around its own carried end: Starts lists the
+  paragraphs within `ADJUST_WINDOW` of the carried start, Ends those within
+  it of the carried end and never before the chosen start, so each lists at
+  most 2 × `ADJUST_WINDOW` + 1 (a constant beside the chapter picker's
+  `RANGE_CHOICES`, chosen so the select stays usable on the tablet).
+- The windows do not bound the cap, and an earlier version of this
+  paragraph was wrong to say "the cap needs no second rule": a pick already
+  at four rubʿ, widened by one paragraph into the next rubʿ's first lemma,
+  is five, which the cap ruling forbids and D4 refuses ("A widening that
+  passes it is refused"). So a paragraph choice is held to the same cap:
+  the rubʿ of the first lemma inside it to the rubʿ of the last lemma's
+  last āyah, counted as an āyāt pick is (`rubsOfParagraphs`, `withinCap`).
+  Past four it shows D4's sentence and Preview is disabled, so no file is
+  sealed and "Publish as" (which reseals the previewed pick) cannot reach
+  one either. A choice with no lemma inside it has no āyah to count and is
+  refused with its own sentence.
+- Only āyāt count toward the cap, so at the cap up to `ADJUST_WINDOW`
+  paragraphs of a neighbouring rubʿ's commentary or heading may come in at
+  each end, as long as none of that rubʿ's āyāt does. The owner's answer of
+  2026-12-13: "Only āyāt count toward the cap. You can take in the
+  commentary next to a unit, e.g. a quotation of the next sūrah's first
+  verse, without being refused." (Owner's answers.)
+- The range is recorded as a new `by` variant, `{ kind: 'blocks';
+  fromLabel: string }`, `fromLabel` the carried unit's label, which becomes
+  the share's label. An optional variant inside an optional field of
+  `shareRecords` rows: not a schema change (trap 6). Update rebuilds it
+  from the stored first and last block ids, as every kind (D2); re-picking
+  a `blocks` record in the sheet is not offered (it is refreshed by Update,
+  or re-picked by āyāt and adjusted again). The mode is reached only from a
+  by-āyāt pick, so it never offers a span in a book without lemmas.
 
 ## Steps
 
@@ -564,7 +662,7 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 | 6 | `scripts/build-quran-divisions.mjs` (new), `src/quran/divisions.ts` (generated), `docs/RESOURCES.md` | the 240 rubʿ starts from the owner's source | the script's own checks; verify:share core (invariants); T B L; X | low; **blocked on Q9** |
 | 7 | `src/quran/ayahUnits.ts` (new), `share/buildBundle.ts` (`ayahRange`) | units, lemma sequence, unit → span | verify:share core (the mapping on the fixture); T B; L (new edge share → quran, named); V (owner: `quran/` touched); X | medium: boundary rules |
 | 8 | `ui/reader/ShareChapter.tsx`, `ui/reader/ReaderSheets.tsx`, `ui/reader/ReaderScreen.tsx` (one prop), `share/bundle.ts` (tafsir paragraph) | the picker, the cap, Starts/Ends | verify:share (both tablet sizes); U; S R; T B L C; M; X | medium: tablet UI |
-| 9 | `app/readOnly.ts` (or `app/shareInfo.ts`), `ui/share/ShareScreen.tsx`, `ui/reader/TocDrawer.tsx` | "Updated on …" in a shared view (only if Q6 = yes) | verify:share; U (reader-toc unchanged); R; T B L C; X | low |
+| 9 | `app/readOnly.ts` (or `app/shareInfo.ts`), `ui/share/ShareScreen.tsx`, `ui/reader/TocDrawer.tsx` | "Updated on …" in a shared view (only if Q6 = yes). **Skipped by the owner, 2026-12-13** | verify:share; U (reader-toc unchanged); R; T B L C; X | low |
 | 10 | README (new "Shared chapters"), `docs/STATUS.md:83`, `docs/ARCHITECTURE.md` flow 6, `npm run docs:map`, CLAUDE.md map, FOUND_ISSUES, DECISIONS | docs move with the code | `docs:map -- --check`, `layers -- --check`, C; X | none |
 
 ## Per step
@@ -706,22 +804,236 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
 - V on the owner's PC, since `quran/` is touched (new files only; the
   existing quran sections must pass unchanged).
 
+  As built: rules 1–5 as D9 writes them, with these choices where D8 and D9
+  are silent.
+  - The counts are `AYAH_COUNTS` in `retrieval/quran.ts`, the muṣḥaf's own
+    `counts` already held equal to `uthmani.json` by check V. The asset is
+    fetched at runtime and the units are needed synchronously, and a second
+    copy would drift. `quran → retrieval` exists already, so no edge is
+    added; verify-share-core now holds the two equal too.
+  - Beside D8's three functions, `quran/ayahUnits.ts` exports `unitCount`,
+    `flatIndexOf`, `ayahAt`, `ayahKey`, `parseAyahReference`, and for the
+    mapping `identifyAyat` (rules 1, 2, 5), `unitSpan` (rules 3, 4),
+    `coveredUnits` (what the picker offers) and `unitAtBlock` (D10's
+    default: the unit of the last lemma at or before a block, or the first
+    lemma's unit before it). `NO_AYAH_IDENTITY` holds rule 5's text.
+  - `ayahRange` returns `ShareRange | null`: null when the book has no
+    identity, or no lemma in the first or last unit asked for.
+  - After the owner's rulings of 2026-12-12 (Owner's answers, "Step 7's
+    review questions"), rules 3 and 4 read the book's contents nodes. The
+    narrowest change: `identifyAyat(blocks, entities, tocNodes)` takes them
+    and keeps only each node's `parentId` in the identified book
+    (`parentOf`), so `unitSpan`, `coveredUnits` and `unitAtBlock` keep their
+    signatures. `ayahRange(blocks, entities, tocNodes, unit, first, last)`
+    passes them through. Step 8 passes `ShareChapter`'s `tocNodes`, the whole
+    book's, already a prop.
+  - Rule 3, as built (the session's reading of the ruling; D9 rule 3): a
+    block opens what follows a lemma when it is under a node neither the
+    lemma's nor inside it (a null node is inside only a null node), or when
+    it is a `chapter_title` whose node is not strictly inside the lemma's. So
+    a titled «مسألة» sub-entry stays in the lemma's commentary, and a title
+    on the lemma's own node, outside it or on no node still moves the
+    boundary. `a391bde` had every `chapter_title` move it, which made the
+    ruling do nothing in most real books, whose sub-entries open with one;
+    that came from the coordinating session's brief, not from the owner.
+  - Rule 4, as built (the session's reading; D9 rule 4): the first unit
+    starts at the first block of the run under the first lemma's owning
+    node, the highest ancestor of its node that does not contain the
+    book's opening, the first block before the lemma on a listed node.
+    `chapter_title`s inside it do not stop the walk.
+    That fixes two cases `a391bde` got wrong: a titled sub-entry above the
+    first lemma (the unit opened there, leaving the sūrah's heading out),
+    and the first lemma under a child of the sūrah's node beside «فضل
+    السورة» (the walk stopped at the sibling). The plain top-level ancestor
+    was not taken, since with one root it would take the preface in.
+    `67e00c9` tested the book's first block instead of the opening, and a
+    title page on no node or an unlisted one (the usual import) made the
+    climb reach the root: with one root, or a volume entry holding the
+    preface and the sūrahs, the preface was in the first unit. With no
+    listed block before the first lemma, the unit starts at the lemma.
+    Without contents, the walk is `a391bde`'s, unchanged. Its two short
+    cases are in D9 rule 4.
+  - After the book's last lemma there is no next lemma for rule 3. A heading
+    there still goes forward, into no unit, so a closing chapter or an index
+    is not carried with the last āyāt.
+  - Rule 4 for a book that begins inside a unit (a later volume): the span
+    gets `startsAt`, the first āyah the book has of it, as `reaches` gives the
+    last. A unit's label in a share shows the āyāt the book holds: «الحزب
+    ٦٠، الربع ٤ — العاديات ٩ – الفيل ٥» for a rubʿ the book stops inside.
+  - A range lemma is placed by its first āyah (rule 1), but `reaches` and
+    the record's `to` use its last, so a lemma 2:140–141 at a unit's end
+    does not read as partial coverage.
+  - Where two lemma sequences are equally long, the one through the later
+    and smaller āyāt is kept. That covers a quotation of the next unit's
+    first āyah made two or more lemmas before it: the run through the
+    lemmas is as long, and wins. It does not cover the same quotation made
+    in the commentary of the lemma just before it: that run is longer, the
+    quotation is kept as the unit's first lemma, and the unit starts inside
+    the previous unit's commentary. The owner's ruling (2026-12-12): no rule
+    for it; shown in the preview, not guessed.
+  - Labels (Q13): a sūrah alone is «سورة الهمزة», in part «سورة البقرة
+    ١–١٤١»; two rubʿ of one ḥizb «الحزب ٣، الربع ١–٢ — …», across two
+    aḥzāb «الحزب ٣، الربع ٤ – الحزب ٤، الربع ١ — …»; two sūrahs «سورة
+    العصر – سورة الهمزة». (Q13's example numbers are illustrative: by the
+    table, 2:75–91 is ḥizb 2's first rubʿ.)
+  - The fixture now runs from al-Ḍuḥā (93) to al-Fīl (105) and a closing
+    chapter, so the book holds rubʿ 239's start at 94:1 and rubʿ 240's at
+    100:9, both read from `divisions.ts` by its line format
+    (`RUB_STARTS_IN_BOOK`). It gains a range entity before 100:9, a
+    quotation ahead of time, a re-quoted lemma, a heading that is not a
+    `chapter_title`, a sūrah with no contents node of its own, and two
+    precedence cases; and, for the rulings, titled child entries: in the
+    first sūrah, «فضل السورة» (its introduction) beside «تفسير الآيات»
+    (which holds its lemmas), and in sūrah 99 a «مسألة» closing its last
+    lemma's commentary. The shared sūrah's rows are unchanged;
+    verify-share's seeded-entity assertion now compares every seeded row.
+    verify-share-core has 59 checks, some on variants of the rows (a title
+    retyped, a node moved or emptied, contents with one root, a title page
+    on no node or an unlisted one, none at all); 38 mutations of
+    `ayahUnits.ts` and one of `ayahRange` each fail at least one, and two
+    more survive as equivalent: with no listed block before the first
+    lemma, no block before it is inside any listed node, so the owning node
+    chosen there, and how far the search for the opening runs, change
+    nothing.
+  - No long sūrah (one past the four-rubʿ cap) is added: the shortest is
+    al-Aḥzāb (73 āyāt, five rubʿ), and placing it in this book would make
+    it begin at 33:1 with a gap to 93, moving most of the checks above and
+    growing the Playwright book by about 220 paragraphs. Step 8 adds it, or
+    a second synthetic book.
+  - B: the main chunk grows by 2,043 bytes (gzip about 1.1 kB), though
+    nothing calls `ayahRange` until step 8: Rollup keeps the module's
+    top-level tables, which it cannot prove pure.
+
 **8. The picker.**
 - The switch, selects, cap, Starts/Ends and disabled reason (D10), and the
-  `entities` prop through `ReaderSheets`.
+  `entities` prop through `ReaderSheets`. `ayahRange` and `identifyAyat` take
+  the book's contents nodes too: `ShareChapter` already has them, its
+  `tocNodes` prop (the whole book's, from `ReaderSheets`), so no new prop is
+  needed for them.
 - `bundle.ts` gets the tafsir paragraph (D4).
 - verify:share at both sizes:
   - pick Rubʿ k: the preview's Starts/Ends match the core's ids;
   - publish; the visitor sees exactly those paragraphs;
-  - a unit past the cap is refused with its text;
-  - Ḥizb, and a short sūrah, are offered;
-  - a long sūrah is not;
+  - a unit past the cap (one ḥizb: up to four consecutive rubʿ, owner's
+    ruling of 2026-12-12) is refused with its text;
+  - Ḥizb, a run of four rubʿ across a ḥizb's start, and a short sūrah, are
+    offered;
+  - a long sūrah, one spanning more than four rubʿ, is not. The fixture has
+    none (step 7 left it): its sūrahs 93–105 each fall in one or two rubʿ.
+    The shortest such sūrah is al-Aḥzāb (73 āyāt, five rubʿ), so this step
+    adds one, or a second synthetic book;
   - a synthetic generic book has "By āyāt" disabled with its reason.
 - U: reader-share is re-baselined if its default state shows the switch (the
   markup seed's book has no chapter on screen; the step reports what moved).
 - C: any new colour uses existing tokens.
 
-**9. "Updated on …"** (only if Q6 is yes).
+  As built:
+  - The pickers are in a new file, `ui/reader/ShareByAyat.tsx`
+    (`useAyahPick`, `ModeSwitch`, `AyahPicker`, `ParagraphPicker`,
+    `Boundaries`); `ShareChapter` holds their state, so a pick survives
+    Preview and "Change the range", and identifies the book once per open
+    sheet (`useMemo` on its blocks, entities and contents; the entities
+    finishing their load is the only other recompute). `ReaderSheets`
+    passes `entities` (the one new `ReaderScreen` prop) and the visible
+    block's order.
+  - `share/buildBundle.ts` gains `rangeOfSpan` (the slice `ayahRange` made,
+    on an identity built once), and the cap: `AYAH_SHARE_CAP_RUB = 4`,
+    `PAST_THE_CAP` (D4's sentence: "One link holds at most one ḥizb (four
+    rubʿ). Publish the next part as a new link."), `rubCount` and
+    `withinCap`. The cap is counted in the muṣḥaf, from the rubʿ holding the
+    units' first āyah to the rubʿ holding their last, not in the book: a
+    book that begins or ends inside a unit still shares it under that
+    unit's name. So a sūrah is within the cap when its āyāt fall within up
+    to four consecutive rubʿ (the ruling's words), not when it is shorter
+    than four.
+  - The unit select lists the covered units of the kind; a sūrah past the
+    cap is not listed, and a line says how many were left out and to use
+    ḥizb or rubʿ. "Through" lists the following covered units within the
+    cap and then the first past it, which shows D4's sentence and disables
+    Preview, so the owner sees where the cap falls. With nothing following
+    within the cap (always, for a ḥizb) "Through" is not shown, rather than
+    a select whose only choice is refused.
+  - The default unit: step 8 first used D10's lemma rule alone
+    (`unitAtBlock`), which on a unit's opening heading opened on the unit
+    before. The owner answered on 2026-12-13, "The unit on screen": the
+    sheet now opens on the unit whose span holds the block on screen
+    (`unitHoldingBlock` in `quran/ayahUnits.ts`, over the spans
+    `coveredUnits` already gives), falling back to `unitAtBlock` for a block
+    no span holds. `unitAtBlock` and its checks are unchanged; a core check
+    sets the two side by side on the opening heading, and verify:share opens
+    the reader on sūrah 94's heading and finds rubʿ 239 chosen.
+  - The sheet opens on "By chapter", as before; "By āyāt" is a tap away.
+    Starts/Ends show under the selects (so a boundary can be checked before
+    sealing) and again in the preview, for every way of choosing.
+  - "Adjust by paragraph" (D10 "Narrowing"): the window constant is
+    `ADJUST_WINDOW = 20` in `ShareByAyat.tsx`. The plan said "beside
+    `END_CHOICE_LIMIT`"; no constant has that name: the chapter picker's is
+    `RANGE_CHOICES` in `ShareChapter.tsx`, which the comment names. Options
+    are the paragraph's first eight words, so two paragraphs opening alike
+    look alike in the list (the Starts/Ends lines below still show the
+    choice); a start past the end moves the end with it.
+  - Corrected after the review of `cf35298`, which failed it: that commit
+    listed Starts from 20 before the carried start to the carried end
+    (hundreds of options for a ḥizb) and held a paragraph choice to no cap,
+    on this session's word that the windows made one needless, so a pick at
+    four rubʿ could be widened into a fifth. Now each select is a window of
+    20 either side of its own carried end (at most 41 options), and the
+    choice is counted over its lemmas (`rubsOfParagraphs` in
+    `share/buildBundle.ts`) and refused past the cap with D4's sentence, or
+    with `NO_LEMMA_IN_PARAGRAPHS` when it holds no lemma; a refused choice
+    makes no pick, so Preview is disabled and "Publish as" never sees one.
+  - `types/share.ts` gains `{ kind: 'blocks'; fromLabel }`. `updateShare.ts`
+    changes only in comments: `rangeForRecord` already rebuilt every kind
+    but a single chapter as the order span between the stored ends, with
+    the count check, which is what a pick by āyāt or by paragraphs is (both
+    are cut from the identified book's blocks in reading order); `labelFor`
+    keeps the stored label for both. The sheet never re-picks from a record:
+    "Publish as" only targets one. `preselect` matches a record only on the
+    same ends and the same `by`, so a paragraph pick preselects a paragraph
+    record with the same ends and label, and nothing else. `share:add` and
+    Published chapters do not read `by`.
+  - The fixture is a second module, `scripts/ayahBooksFixture.mjs`, with two
+    books: a tafsir of al-Sajda (within two rubʿ, offered) and al-Aḥzāb
+    (five rubʿ, not), whose rubʿ 167–170 cross ḥizb 43's start and whose
+    171 is past the cap, all read from `divisions.ts` and the shape checked;
+    and a generic book with no verse marked. A second book rather than
+    al-Aḥzāb in the first, for the reason step 7 gave: step 7's 59 core
+    checks run unchanged.
+  - verify-share-core: 74 checks (15 new: the cap on the table, the long
+    book's offered units, the run, the past run, the ḥizb, `rangeOfSpan`
+    against `ayahRange`, the generic book's reason, `rubsOfParagraphs`
+    on the run, the run one paragraph wider, and a heading alone, and
+    `unitHoldingBlock`). verify:share: 255 checks (64 new, 32 per size):
+    the opening heading's own rubʿ as the default, and a later sūrah's inside it, its
+    Starts/Ends the core's ids, the file and the record by āyāt, the
+    visitor seeing exactly those paragraphs, a rubʿ adjusted one paragraph
+    in at each end published and recorded as `blocks` with the unit's
+    label, Settings' Update keeping exactly those paragraphs, the four-rubʿ
+    run offered and the fifth refused, the ḥizb with no "Through",
+    al-Sajda offered and al-Aḥzāb not, the generic book's disabled
+    switch with its reason; and after the review, each paragraph select at
+    most 41 options, the four-rubʿ run widened into the fifth refused with
+    D4's sentence and Preview disabled, one rubʿ widened by a paragraph
+    published as chosen, and Settings' Update of the āyāt record keeping
+    exactly its paragraphs and range. Not checked: "Publish as" from an
+    āyāt pick onto an older record (step 4's checks cover the path for
+    chapter picks; the pick's kind does not enter it). Screenshots 19–28
+    and 26a in `.verify/share/`.
+  - B: the main chunk grows by 13,435 bytes (1,181,841 → 1,195,276; 641 of them the review's guard,
+    162 the default unit; gzip 374.90 → 379.40 kB).
+  - U: of the 394 DOM captures only `reader-share.html` moved, in all four
+    profiles (one hash before and after, as before): the default sheet now
+    opens with the "By chapter" / "By āyāt" switch, and the markup seed's
+    book has no lemmas, so "By āyāt" is disabled with D9 rule 5's reason
+    under it; nothing below it changed. Those four lines are re-baselined.
+    PNG lines are not touched: on this PC 128 screenshots differ and 269 are
+    not in the manifest, across screens this change cannot reach (catalog,
+    Library, onboarding), the known machine difference step 3 recorded;
+    they wait for the container.
+
+**9. "Updated on …"** (only if Q6 is yes). **Skipped by the owner,
+2026-12-13** ("Skip step 9.", Owner's answers, "Order after step 8"). Not
+built: a shared view shows no update date.
 - A context provided by `ShareScreen` from the bundle; `TocDrawer` reads it
   in a shared view.
 - verify:share: the line on v2, "Published …" on v1.
@@ -762,6 +1074,17 @@ Each step is one commit and ends with its checks and `torjuman-reviewer`
   approval commit corrected proxy/README.md, and `worker.js:306` was right.
 - DECISIONS: the owner's answers to Q2, Q5, Q7, Q9 and Part 3's Q17, Q21,
   Q23 and Q31.
+
+As built (2026-12-13): README "Shared chapters" under "Moving between
+devices"; the STATUS row; ARCHITECTURE flow 6 needed nothing (updated in
+`738dedb` and step 8), nor `docs:map` (the `share → quran` edge was drawn in
+step 7); CLAUDE.md's map lines for `quran/` and `share/`; FOUND_ISSUES
+235–241 (main had nothing past 234); DECISIONS "Shared chapters: updates and
+āyah ranges", with the new order. One correction on writing them: the app
+does name Tanzil for the muṣḥaf text, by its edition in Settings
+(`EntitySection.tsx:37`), with no licence line; the rubʿ table has no credit
+in the app (241). The two `bundle.ts` banner comments are now at :98 and
+:217 (240).
 
 ## Checks
 
@@ -2614,10 +2937,12 @@ dedicated key". Agreed?
 Given in chat on 2026-12-11. "As recommended" means the recommendation
 written under the question above, unchanged.
 
-- **Q2:** (a). One ḥizb at most per link: a rubʿ, two consecutive rubʿ, a
-  ḥizb, or a sūrah that fits in two consecutive rubʿ. A longer sūrah is
-  shared by ḥizb or rubʿ. Widening a share by an update is held to the same
-  cap. Chapter mode keeps its 40-node limit.
+- **Q2:** (a). One ḥizb at most per link. Corrected by the owner on
+  2026-12-12 (below): one ḥizb is four rubʿ, so a link holds a whole ḥizb,
+  any run of up to four consecutive rubʿ, or a sūrah that fits within that.
+  (Option (a) and this answer first said two consecutive rubʿ.) A longer
+  sūrah is shared by ḥizb or rubʿ. Widening a share by an update is held to
+  the same cap. Chapter mode keeps its 40-node limit.
 - **Q9:** Tanzil's Qurʾān metadata (the ḥizb quarters), cross-checked at
   build time against the quran.com API v4. The owner reads the header of
   `quran-data.js` for its terms before step 6. **Step 6 does not start until
@@ -2683,3 +3008,118 @@ written under the question above, unchanged.
   - Q44: part 4 is built after step 10 and before part 3;
   - Q45: the Never text in P4-D1, with the bracketed sentence (Q32 chose
     the dedicated key), added to CLAUDE.md with this approval.
+- **Step 7's review questions** (2026-12-12, asked in chat after step 7's
+  review). Each quotes the question and the option the owner chose word for
+  word.
+  - *The size cap.* Asked: "Step 8 caps a share at "one ḥizb", but the plan
+    also says "two rubʿ" — and a ḥizb is four rubʿ. What is the largest
+    share by āyāt?" Chosen: "One ḥizb = 4 rubʿ (Recommended) — Up to four
+    consecutive rubʿ in one link (a whole ḥizb, or any run of up to 4
+    quarters), and a sūrah that fits in that. The plan's "two rubʿ" text is
+    corrected."
+
+    The session's note (2026-12-12), not the owner's words: D4, the Q2
+    answer and step 8 are corrected; the cap is step 8's to build.
+  - *The first sūrah's heading.* Asked: "The first sūrah in a book loses its
+    heading and introduction (they go to no unit), while every later sūrah
+    keeps its heading. Fix it?" Chosen: "Walk back to its heading
+    (Recommended) — The first unit starts at the nearest heading before the
+    book's first verse (a chapter title or new contents entry), never
+    reaching back into the book's preface."
+
+    The session's reading (2026-12-12), not the owner's words: the walk
+    goes back through every block under the first lemma's owning node (the
+    highest ancestor of its node that does not contain the book's opening,
+    the first block before the lemma whose node the contents list),
+    `chapter_title`s inside it included, and stops at its first block, so
+    that the first sūrah keeps its heading and introduction as a later
+    sūrah does. No block outside that node is taken, and none at or before
+    the opening unless the lemma's own node holds it (a book with no
+    preface that opens with the sūrah heading on that node, where the
+    opening belongs in the unit), so a title page on no node or an unlisted
+    one does not let the walk reach the preface (`67e00c9` tested the book's first block
+    and did, with one root). The preface is known only as the entry holding
+    the opening, so a preface inside a volume entry, after a title page
+    listed at the top level, is still taken: D9 rule 4. With no listed
+    block before the first lemma: the lemma. With no contents to go on (no
+    node, or no contents nodes passed): the nearest `chapter_title`, or the
+    block after the nearest block under a node not inside the lemma's, else
+    the first lemma. D9 rule 4 says so.
+  - *Sub-headings inside a lemma's commentary.* Asked: "A sub-heading inside
+    a verse's commentary (e.g. «فصل», «مسألة» as its own contents entry)
+    moves the unit boundary, so the rest of that commentary goes to the next
+    unit. Change the rule?" Chosen: "Only same-level headings (Recommended)
+    — A new contents entry moves the boundary only if it is not inside the
+    previous verse's own entry. Needs the book's contents passed to the
+    mapping; step 8 wires it in."
+
+    The session's reading (2026-12-12), not the owner's words: a
+    `chapter_title` whose own node is strictly inside the previous lemma's
+    node does not move the boundary, since a titled sub-entry is still a
+    sub-entry; a `chapter_title` on the lemma's own node, outside it or on
+    no node still does, so a sūrah heading keeps working in books whose
+    contents give the sūrahs no entries, which the ruling does not address.
+    A null node is inside only a null node. The mapping takes the book's
+    contents nodes (`identifyAyat`, `ayahRange`). D9 rule 3 says so.
+    (`a391bde` had every `chapter_title` move the boundary, from the
+    coordinating session's brief; the owner never said that.)
+  - *A quotation of the next unit's first āyah in the preceding lemma's
+    commentary.* Asked: "If the commentary just before a unit quotes that
+    unit's first verse with a reference, the unit starts at the quotation,
+    inside the previous commentary. How to handle it?" Chosen: "Show it, I
+    adjust (Recommended) — No guessing rule: step 8's Starts/Ends preview
+    shows the first and last paragraph, and you widen or narrow before
+    downloading."
+
+    The session's note (2026-12-12), not the owner's words: the code
+    comment and step 7's As built say "shown in the preview, not guessed".
+- **Step 8's narrowing control** (2026-12-12, asked in chat after step 7).
+  Asked: "In step 8, how should you narrow a by-āyāt share whose start or
+  end lands wrong?" Chosen: "Switch to paragraphs". The option as offered:
+  from the by-āyāt preview, one tap carries the current start and end into a
+  paragraph range, which is what the share is recorded as, so Update keeps
+  the exact paragraphs; the label keeps the unit's name. (Rejected: "Trim
+  buttons", one paragraph earlier/later inside the by-āyāt view, with the
+  trims stored on the share.)
+
+  The session's notes (2026-12-12), not the owner's words:
+  - The offer called the paragraph picker "existing". It is not: the sheet
+    picks by chapter (From / Through). Step 8 builds it (D10, "By
+    paragraphs").
+  - The offer said trims would have to be stored for Update to keep them.
+    D2 already rebuilds every kind from the stored first and last block ids,
+    so either option keeps the exact paragraphs on Update; what the choice
+    settles is the control and the record's `by`.
+- **Step 8's review questions** (2026-12-13, asked in chat after step 8's
+  review).
+  - *Slack at the cap.* Asked: "A share already at four rubʿ can still take
+    up to 20 paragraphs of a neighbouring rubʿ's commentary or heading at
+    each end, as long as no āyah of that rubʿ comes in. Is that slack
+    acceptable?" Chosen: "Allow it (Recommended) — Only āyāt count toward
+    the cap. You can take in the commentary next to a unit, e.g. a quotation
+    of the next sūrah's first verse, without being refused."
+
+    The session's note (2026-12-13), not the owner's words: D10's
+    Narrowing paragraph and `rubsOfParagraphs`'s comment state it; the
+    guard is unchanged.
+  - *The default unit.* Asked: "When you open the share sheet with a
+    sūrah's (or rubʿ's) opening heading on screen, it currently offers the
+    unit before it. Which unit should it open on?" Chosen: "The unit on
+    screen (Recommended) — Open on the unit whose span holds the paragraph
+    on screen, so the heading you're looking at picks its own sūrah or
+    rubʿ."
+
+    The session's note (2026-12-13), not the owner's words: built as
+    `unitHoldingBlock`, falling back to the lemma rule (`unitAtBlock`) for a
+    block no unit's span holds (the preface, a closing chapter); D10 and
+    step 8's As built say so.
+- **Order after step 8** (2026-12-13, the owner's words in chat): "Skip
+  step 9." and "start part 3 (steps 11–14) on a new branch from main. Hold
+  part 4 until I say so." Step 10 (docs) is done on this branch in one
+  commit.
+
+  The session's note (2026-12-13), not the owner's words: this replaces
+  Q44's answer ("part 4 is built after step 10 and before part 3"), so step
+  14 builds its publish choice without part 4's box beside it, and step 23
+  extends the README section when part 4 comes. Q6's "yes" stands as
+  answered, but step 9 is not built.
