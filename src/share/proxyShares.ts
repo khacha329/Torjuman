@@ -211,7 +211,7 @@ export class ShareNotRecordedError extends Error {
   constructor(isUpdate: boolean) {
     super(
       isUpdate
-        ? 'The update is published on the proxy, and visitors get it, but this device could not save its record, so Published chapters still describes the version before. The link is unchanged; it is below.'
+        ? 'The update is published on the proxy, and visitors get it, but this device could not save its record, so Published chapters still describes the version before. Until the record is saved, Withdraw in Settings may not remove this copy from the proxy; publishing the update again saves it. The link is unchanged; it is below.'
         : 'The chapter is published on the proxy, and the link below works, but this device has no record of it: it is not in Published chapters, and cannot be updated or withdrawn from here. Keep the link. It holds the only copy of the key.',
     );
     this.name = 'ShareNotRecordedError';

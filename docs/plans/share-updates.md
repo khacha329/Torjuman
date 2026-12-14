@@ -3356,8 +3356,10 @@ written under the question above, unchanged.
   - 1: a session may run `npm run proxy:stage` only; `proxy:deploy` stays
     the owner's.
   - 2: the probe is `proxy/check.ps1 -Shares`, staging by default, the
-    token from `HASHIYA_PUBLISH_TOKEN` or a prompt without echo, handed to
-    curl in a header file deleted at the end. Run against the real
+    token from a prompt without echo (`HASHIYA_PUBLISH_TOKEN` only for a
+    value set other than by typing it into a console, whose history file
+    would keep it), handed to curl in a header file deleted at the end;
+    curl's errors go to a file (`--stderr`), not through PowerShell. Run against the real
     `worker.js` behind a local Node server (not committed); not yet run
     against staging.
   - 3: already so in step 11: the token is checked before any KV call, and

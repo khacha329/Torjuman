@@ -31,16 +31,19 @@
   (staging allows the staging site's origin only)
 
 .EXAMPLE
-  $env:HASHIYA_PUBLISH_TOKEN = '<the staging token>'; .\check.ps1 -Shares
+  .\check.ps1 -Shares
+  (asks for the token without echoing it)
   The shared-chapters probe (docs/plans/share-updates.md, step 11; the
   owner's answer of 2026-12-14, question 2), against STAGING unless
   -WorkerUrl and -Origin say otherwise. It writes to the Worker's KV: a
   good PUT, GET and DELETE of a throwaway id, a wrong token, and a body
   longer than its Content-Length followed by GETs, now and after a minute
   (what the in-memory KV of verify:share cannot show, P3-D5). The token is
-  read from HASHIYA_PUBLISH_TOKEN, or asked for without echo; never from an
-  argument or a file, and never printed. curl is given it in a header file
-  that is deleted at the end, so it is not on any command line either.
+  asked for without echo: never an argument, never printed. Do not type it
+  into the console as `$env:...= '...'`: PSReadLine saves every line typed
+  in ConsoleHost_history.txt, and a transcript would keep it too. curl is
+  given it in a header file that is deleted at the end, so it is not on any
+  command line either.
 #>
 param(
   [string] $WorkerUrl = '',
@@ -99,13 +102,23 @@ Write-Host "`nChecking $W`n"
 
 if ($Shares) {
   # ---- shared chapters (/shares/) -------------------------------------------
+  # The prompt is the way to give the token. HASHIYA_PUBLISH_TOKEN is read
+  # only for a value set by other means than typing it at a console (a
+  # parent process or a secret manager), since a line typed into PowerShell
+  # lands in PSReadLine's history file.
   $token = $env:HASHIYA_PUBLISH_TOKEN
   if (-not $token) {
     $secure = Read-Host 'Publishing token for this Worker (not shown)' -AsSecureString
-    $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+      $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    } finally {
+      # The unmanaged copy is zeroed and freed at once.
+      [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
   }
   if (-not $token) {
-    Write-Host "`nNo token: set HASHIYA_PUBLISH_TOKEN or type it at the prompt.`n" -ForegroundColor Red
+    Write-Host "`nNo token given.`n" -ForegroundColor Red
     exit 2
   }
   $random = [Security.Cryptography.RandomNumberGenerator]::Create()
@@ -127,6 +140,12 @@ if ($Shares) {
   $GoodHeader = [IO.Path]::GetTempFileName()
   $WrongHeader = [IO.Path]::GetTempFileName()
   $UploadFile = [IO.Path]::GetTempFileName()
+  # curl writes its own errors here (--stderr), not to PowerShell's stderr:
+  # under Windows PowerShell 5.1 with ErrorActionPreference 'Stop' (below), a
+  # native command's stderr line redirected with 2>&1 becomes a terminating
+  # NativeCommandError, so the over-length PUT, the call most likely to make
+  # curl complain, would end the probe before its GETs and cleanup.
+  $CurlErrors = [IO.Path]::GetTempFileName()
   [IO.File]::WriteAllText($GoodHeader, "X-Publish-Token: $token`r`n")
   [IO.File]::WriteAllText($WrongHeader, "X-Publish-Token: wrong-$(NewId)`r`n")
   $token = $null
@@ -134,18 +153,19 @@ if ($Shares) {
   # Status and body length; the body itself is never printed (it is a share,
   # or the Worker's JSON, which holds no token either way).
   function Share($method, $id, $headerFile, $bytes, $forcedLength) {
-    $arguments = @('--silent', '--show-error', '--max-time', '60', '--output', $BodyFile, '--write-out', '%{http_code}',
-      '--request', $method, '--header', "Origin: $Origin")
+    $arguments = @('--silent', '--show-error', '--stderr', $CurlErrors, '--max-time', '60', '--output', $BodyFile,
+      '--write-out', '%{http_code}', '--request', $method, '--header', "Origin: $Origin")
     if ($headerFile) { $arguments += @('--header', "@$headerFile") }
     if ($bytes) {
       [IO.File]::WriteAllBytes($UploadFile, $bytes)
       $arguments += @('--header', 'Content-Type: application/octet-stream', '--data-binary', "@$UploadFile")
       if ($forcedLength) { $arguments += @('--header', "Content-Length: $forcedLength") }
     }
-    $status = & $Curl @arguments "$W/shares/$id" 2>&1
+    if (Test-Path $BodyFile) { Clear-Content $BodyFile }
+    $status = & $Curl @arguments "$W/shares/$id"
     $length = 0
     if (Test-Path $BodyFile) { $length = (Get-Item $BodyFile).Length }
-    if ($LASTEXITCODE -ne 0) { return @{ status = 0; length = $length; note = "$status" } }
+    if ($LASTEXITCODE -ne 0) { return @{ status = 0; length = $length; note = ([IO.File]::ReadAllText($CurlErrors)).Trim() } }
     return @{ status = [int]"$status"; length = $length; bytes = [IO.File]::ReadAllBytes($BodyFile); note = '' }
   }
 
@@ -156,10 +176,10 @@ if ($Shares) {
     Write-Host '=== shared chapters: the route ==='
     $r = Share 'GET' (NewId) $null $null $null
     Report 'GET of an unknown id is 404' ($r.status -eq 404) "(got $($r.status))"
-    $optionsArgs = @('--silent', '--show-error', '--max-time', '30', '--request', 'OPTIONS', '--include', '--output', $BodyFile,
+    $optionsArgs = @('--silent', '--show-error', '--stderr', $CurlErrors, '--max-time', '30', '--request', 'OPTIONS', '--include', '--output', $BodyFile,
       '--header', "Origin: $Origin", '--header', 'Access-Control-Request-Method: PUT',
       '--header', 'Access-Control-Request-Headers: content-type,x-publish-token')
-    & $Curl @optionsArgs "$W/shares/$(NewId)" 2>&1 | Out-Null
+    & $Curl @optionsArgs "$W/shares/$(NewId)" | Out-Null
     $preflight = [IO.File]::ReadAllText($BodyFile)
     Report 'OPTIONS allows PUT, DELETE and X-Publish-Token' (($preflight -match '(?i)allow-methods:[^\r\n]*PUT') -and ($preflight -match '(?i)allow-methods:[^\r\n]*DELETE') -and ($preflight -match '(?i)allow-headers:[^\r\n]*x-publish-token')) ''
 
@@ -206,7 +226,7 @@ if ($Shares) {
   } catch {
     Report 'the probe ran to the end' $false "($($_.Exception.Message))"
   } finally {
-    Remove-Item $GoodHeader, $WrongHeader, $UploadFile, $BodyFile -ErrorAction SilentlyContinue
+    Remove-Item $GoodHeader, $WrongHeader, $UploadFile, $CurlErrors, $BodyFile -ErrorAction SilentlyContinue
   }
 
   if ($fail -eq 0) {
