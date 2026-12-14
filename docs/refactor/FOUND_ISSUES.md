@@ -7940,3 +7940,10 @@ attribute. A fix would render the fields with neither, set the saved key
 into the input's `value` property through a ref, and read it back on Save,
 which leaves the attribute empty (unchecked). Left as it is, for the owner
 to decide.
+
+Wider than the title says (2026-12-14, seen in check verify:share at step
+14 of part 3): `SettingsScreen` keeps every tab mounted, the ones not shown
+`hidden`, so the attribute holds the saved keys while *any* Settings tab is
+open, Settings → Data's Published chapters included, not only API keys.
+verify:share's token checks take that one field out and allow it on a
+Settings page only; the token anywhere else in the page fails them.

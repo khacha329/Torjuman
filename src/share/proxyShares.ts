@@ -1,4 +1,6 @@
 import { PROXY_URL } from '../platform/http/proxyUrl';
+import type { StorageAdapter } from '../platform/storage/StorageAdapter';
+import type { ShareRecord } from '../types';
 import { SHARE_MAX_BYTES } from './bundle';
 
 // Publishing a shared chapter through the proxy, from the tablet.
@@ -176,3 +178,76 @@ async function workerError(response: Response): Promise<string | null> {
     return null;
   }
 }
+
+// ------------------------------------------------------------ the records
+//
+// The share sheet and Settings' Update both publish a sealed file either way,
+// and both must leave the record saying where visitors are served it from
+// (ShareRecord.host). These two are that rule, once.
+
+/**
+ * The record to store after a file was downloaded to be committed.
+ *
+ * A record the file updates keeps its `host`: when the link already has a
+ * copy on the proxy, visitors are served that copy before any file in git
+ * (shareLink.ts, shareUrls), so the record must still say 'proxy', for the
+ * warning on the next update and for Withdraw to delete it there. A new link
+ * has no host, which reads as 'repo'.
+ */
+export function recordAfterDownload(record: ShareRecord, target: ShareRecord | null): ShareRecord {
+  return target?.host ? { ...record, host: target.host } : record;
+}
+
+/**
+ * Put a sealed file on the proxy, then store its record as hosted there.
+ *
+ * The record is written only after the Worker's 204, so a record never names
+ * a proxy copy that is not stored. If writing it then fails, a new link is
+ * deleted from the proxy again (best effort), because nothing else on this
+ * device would hold its key; an update keeps the proxy's new copy, and its
+ * record still describes the version before, as a failed write after a
+ * download does. Either way the caller reports the failure and does not show
+ * the link as published.
+ */
+export async function publishThroughProxy(
+  storage: StorageAdapter,
+  sealed: { bytes: Uint8Array; record: ShareRecord },
+  isUpdate: boolean,
+  options: ProxyShareOptions,
+): Promise<ShareRecord> {
+  await putShare(sealed.record.id, sealed.bytes, options);
+  const stored: ShareRecord = { ...sealed.record, host: 'proxy' };
+  try {
+    await storage.putShareRecord(stored);
+  } catch (cause) {
+    if (!isUpdate) await deleteShare(sealed.record.id, options).catch(() => undefined);
+    throw cause;
+  }
+  return stored;
+}
+
+/**
+ * Why publishing a file through the proxy cannot be offered now, as the
+ * sentence to show beside the disabled choice, or null when it can. Checked
+ * before the owner presses anything, in the order the owner can act on: a
+ * build with no proxy offers no choice at all (null here is not reached for
+ * it: callers test PROXY_SHARES_AVAILABLE first).
+ */
+export function proxyPublishBlocker(state: { tokenSaved: boolean; online: boolean; bytes: number }): string | null {
+  if (!state.tokenSaved) return 'Add a publishing token in Settings → API keys.';
+  if (!state.online) return 'Offline: publishing through the proxy needs a connection.';
+  if (state.bytes > SHARE_MAX_BYTES) return 'Too large to publish through the proxy (over 1 MiB). Download it instead, or choose a narrower range.';
+  return null;
+}
+
+/** What a visitor sees after a publish or update through the proxy (P3-D5's propagation figure). */
+export const PROXY_LIVE_TEXT =
+  'Live now. Visitors who already have it open see the new version when they reload. Some places may see the old one for about a minute, sometimes more.';
+
+/**
+ * The plain warning for downloading an update of a link that has a copy on
+ * the proxy: visitors are served the proxy's copy first, so a file committed
+ * to git is not what they see.
+ */
+export const PROXY_COPY_WINS_TEXT =
+  'This link has a copy on the proxy, and visitors are served that copy before any file in git, so a file you download and commit will not be what they see. Publish this update through the proxy instead.';

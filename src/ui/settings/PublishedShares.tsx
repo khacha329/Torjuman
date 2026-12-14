@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { useKeyChanges } from '../../app/useKeyChanges';
+import { useOnline } from '../../app/useOnline';
+import { secrets } from '../../services/secrets';
 import type { ShareRecord } from '../../types';
+import {
+  deleteShare,
+  PROXY_COPY_WINS_TEXT,
+  PROXY_LIVE_TEXT,
+  PROXY_SHARES_AVAILABLE,
+  ProxyShareError,
+  proxyPublishBlocker,
+  publishThroughProxy,
+  recordAfterDownload,
+} from '../../share/proxyShares';
 import { shareFileName, shareLinkFromKeyText } from '../../share/shareLink';
 import { blockerText, messageWithoutKey, rebuild, updateBlocker, type SealedShare, type UpdateBlocker } from '../../share/updateShare';
 import { Button, SettingsSection, Spinner } from '../kit';
@@ -47,6 +60,19 @@ import { saveFile } from '../../lib/saveFile';
 // ui/reader/ShareChapter.tsx: Settings would then depend on the reader sheet's
 // internals for four rows of a table (docs/plans/share-updates.md, D3). As at
 // a first publish, the record is written once the download has been started.
+//
+// ---------------------------------------------------------------------------
+// Through the proxy (docs/plans/share-updates.md, part 3, P3-D4)
+//
+// Each row says where visitors are served it from (ShareRecord.host). On a
+// build with a proxy, Update can publish the rebuilt file there instead of
+// downloading it; a repository-hosted link updated that way becomes
+// proxy-hosted, and its git copy an older fallback. Downloading an update of
+// a proxy-hosted link is warned about, since the proxy's copy is what
+// visitors keep getting. Withdraw of a proxy-hosted link deletes it there,
+// with the token, and forgets the record only after the Worker's answer, so a
+// failure leaves the key in place for a retry. The token is read from
+// services/secrets.ts at the press and never shown or put in a message.
 // ---------------------------------------------------------------------------
 
 export function PublishedShares() {
@@ -129,7 +155,8 @@ export function PublishedShares() {
                   </span>
                   <span className="shrink-0 text-[11px] text-muted">
                     {record.blocks.toLocaleString()} paragraphs · {record.cards.toLocaleString()}{' '}
-                    cards · {record.marks.toLocaleString()} marks
+                    cards · {record.marks.toLocaleString()} marks ·{' '}
+                    {record.host === 'proxy' ? 'on the proxy' : 'in public/shares/'}
                   </span>
                   <span className="ms-auto flex shrink-0 gap-2">
                     <Button
@@ -171,6 +198,11 @@ export function PublishedShares() {
                     record={record}
                     onCancel={() => setWithdrawing(null)}
                     onForget={async () => {
+                      // A proxy-hosted share is deleted there first; a failure
+                      // throws before the record is touched (P3-D4).
+                      if (record.host === 'proxy') {
+                        await deleteShare(record.id, { token: secrets.getPublishToken() });
+                      }
                       await storage.deleteShareRecord(record.id);
                       setWithdrawing(null);
                       await refresh();
@@ -201,6 +233,7 @@ function Withdraw({
   onCancel: () => void;
   onForget: () => Promise<void>;
 }) {
+  if (record.host === 'proxy') return <WithdrawFromProxy record={record} onCancel={onCancel} onForget={onForget} />;
   return (
     <div className="mt-2 rounded-md border border-notice-edge bg-notice px-3 py-2 text-[11px] text-notice-ink">
       <p className="mb-1 font-medium">Withdrawing takes two steps, and only one is here.</p>
@@ -236,10 +269,85 @@ function Withdraw({
   );
 }
 
+/**
+ * Withdraw for a share on the proxy (P3-D4): one step that does what it says,
+ * since the app can delete the proxy's copy. The record, which holds the only
+ * key, is forgotten only after the Worker answered; a failure says why and
+ * leaves both, so pressing again retries. What it cannot reach is said too: a
+ * copy committed to git before this link moved to the proxy is still there,
+ * and still served once the proxy has none.
+ */
+function WithdrawFromProxy({
+  record,
+  onCancel,
+  onForget,
+}: {
+  record: ShareRecord;
+  onCancel: () => void;
+  onForget: () => Promise<void>;
+}) {
+  useKeyChanges();
+  const online = useOnline();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const blocker = !PROXY_SHARES_AVAILABLE
+    ? 'This build has no proxy, so it cannot delete the copy there. Withdraw it from a build that has one.'
+    : proxyPublishBlocker({ tokenSaved: secrets.getPublishToken() !== '', online, bytes: 0 });
+
+  const remove = async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await onForget();
+    } catch (cause) {
+      // A ProxyShareError carries a fixed sentence; anything else is the
+      // record's delete, whose message holds no key.
+      setFailure(
+        cause instanceof ProxyShareError
+          ? `Not withdrawn: ${cause.message}`
+          : `Deleted from the proxy, but this device's record could not be removed: ${cause instanceof Error ? cause.message : String(cause)}`,
+      );
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-2 rounded-md border border-notice-edge bg-notice px-3 py-2 text-[11px] text-notice-ink">
+      <p className="mb-1 font-medium">Delete it from the proxy</p>
+      <p className="mb-1">
+        The link stops working once the proxy has deleted it: at once for new visitors here, and
+        within about a minute, sometimes more, elsewhere. A page already open keeps what it loaded.
+        This device then forgets the record, so it leaves this list.
+      </p>
+      {/* Q7 under the proxy: KV keeps no versions, but git keeps any that
+          were committed, and the visitor's app falls through to them. */}
+      <p className="mb-2">
+        If this link was ever committed to git as well, delete{' '}
+        <code className="rounded bg-notice-strong px-1">public/shares/{shareFileName(record.id)}</code> and push too, or
+        that copy answers the link again. Anyone who saved the chapter keeps it.
+      </p>
+      {blocker && <p className="mb-2">{blocker}</p>}
+      {failure && (
+        <p className="mb-2 rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-danger-text">{failure}</p>
+      )}
+      <div className="flex gap-2">
+        <Button onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+        <Button variant="danger" onClick={() => void remove()} disabled={busy || blocker !== null}>
+          Delete it from the proxy
+        </Button>
+      </div>
+      {busy && <Spinner label="Deleting from the proxy…" />}
+    </div>
+  );
+}
+
 type UpdateState =
   | { status: 'working' }
-  | { status: 'ready'; rebuilt: SealedShare }
+  | { status: 'ready'; rebuilt: SealedShare; uploading: boolean; failure: string | null }
   | { status: 'downloaded'; rebuilt: SealedShare }
+  | { status: 'live'; rebuilt: SealedShare }
   | { status: 'blocked'; blocker: UpdateBlocker }
   | { status: 'error'; message: string };
 
@@ -270,7 +378,11 @@ function Update({
     rebuild(storage, opened).then(
       (result) => {
         if (cancelled) return;
-        setState(result.ok ? { status: 'ready', rebuilt: result.rebuilt } : { status: 'blocked', blocker: result.blocker });
+        setState(
+          result.ok
+            ? { status: 'ready', rebuilt: result.rebuilt, uploading: false, failure: null }
+            : { status: 'blocked', blocker: result.blocker },
+        );
       },
       (cause: unknown) => {
         if (!cancelled) setState({ status: 'error', message: messageWithoutKey(cause, opened) });
@@ -290,11 +402,40 @@ function Update({
       new Blob([rebuilt.bytes as BlobPart], { type: 'application/octet-stream' }),
       shareFileName(opened.id),
     );
-    // Stored once the download has been started, as a first publish is.
-    await storage.putShareRecord(rebuilt.record);
+    // Stored once the download has been started, as a first publish is,
+    // keeping a proxy host (recordAfterDownload).
+    await storage.putShareRecord(recordAfterDownload(rebuilt.record, opened));
     setState({ status: 'downloaded', rebuilt });
     await onStored();
   };
+
+  const publishThroughTheProxy = async (rebuilt: SealedShare) => {
+    setState({ status: 'ready', rebuilt, uploading: true, failure: null });
+    try {
+      await publishThroughProxy(storage, rebuilt, true, { token: secrets.getPublishToken() });
+      setState({ status: 'live', rebuilt });
+      await onStored();
+    } catch (cause) {
+      const failure =
+        cause instanceof ProxyShareError
+          ? cause.message
+          : `The update is live on the proxy, but this device's record of it could not be saved, so it still describes the version before. (${messageWithoutKey(cause, opened)})`;
+      setState({ status: 'ready', rebuilt, uploading: false, failure });
+    }
+  };
+
+  useKeyChanges();
+  const online = useOnline();
+  const ready = state.status === 'ready' ? state : null;
+  const blocker =
+    PROXY_SHARES_AVAILABLE && ready
+      ? proxyPublishBlocker({ tokenSaved: secrets.getPublishToken() !== '', online, bytes: ready.rebuilt.bytes.length })
+      : null;
+  const proxyOffered = PROXY_SHARES_AVAILABLE && blocker === null;
+  // Q30, as in the share sheet: the proxy by default when it can be used.
+  const [chosen, setChosen] = useState<'proxy' | 'download'>('proxy');
+  const via = proxyOffered ? chosen : 'download';
+  const uploading = ready?.uploading ?? false;
 
   return (
     <div className="mt-2 space-y-2 rounded-md border border-rule bg-parchment px-3 py-2 text-[11px]">
@@ -310,7 +451,7 @@ function Update({
         </p>
       )}
 
-      {(state.status === 'ready' || state.status === 'downloaded') && (
+      {(state.status === 'ready' || state.status === 'downloaded' || state.status === 'live') && (
         <>
           {/* As far as it can be checked: rebuild accepts a cut only when both
               ends and the paragraph count equal the published file's
@@ -322,7 +463,30 @@ function Update({
         </>
       )}
 
-      {state.status === 'ready' && (
+      {state.status === 'ready' && via === 'proxy' && (
+        <>
+          <p>The link stays the same. {PROXY_LIVE_TEXT}</p>
+          <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-notice-ink">
+            {opened.host === 'proxy' ? (
+              <>
+                The proxy keeps only the newest version, so link holders can read this one and
+                whatever they saved. If this link was ever committed to git as well, git still keeps
+                those versions under this key.
+              </>
+            ) : (
+              <>
+                This link was committed to git, which keeps every version you pushed under this one
+                key. From now on visitors get the proxy&apos;s copy, and the file in{' '}
+                <code className="rounded bg-notice-strong px-1">public/shares/</code> is an older
+                fallback you may delete. If a version must not reach link holders, publish it as a
+                new link instead.
+              </>
+            )}
+          </p>
+        </>
+      )}
+
+      {state.status === 'ready' && via === 'download' && (
         <>
           {/* "Usually within a few minutes" is not measured yet: the owner
               times raw.githubusercontent's cache with curl after a push
@@ -339,6 +503,58 @@ function Update({
             can read the earlier ones too, notes you have since deleted included. If a version
             must not reach them, publish it as a new link instead.
           </p>
+          {/* The owner's own stale-copy case: visitors try the proxy first. */}
+          {opened.host === 'proxy' && (
+            <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-notice-ink">
+              {PROXY_COPY_WINS_TEXT}
+            </p>
+          )}
+        </>
+      )}
+
+      {state.status === 'ready' && PROXY_SHARES_AVAILABLE && (
+        <fieldset className="space-y-1">
+          <legend className="mb-1 font-medium">How to publish</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name={`update-via-${opened.id}`}
+              checked={via === 'proxy'}
+              disabled={!proxyOffered || uploading}
+              onChange={() => setChosen('proxy')}
+            />
+            <span>
+              Publish through the proxy
+              {blocker && <span className="block text-muted">{blocker}</span>}
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name={`update-via-${opened.id}`}
+              checked={via === 'download'}
+              disabled={uploading}
+              onChange={() => setChosen('download')}
+            />
+            <span>Download the file (commit from the PC)</span>
+          </label>
+        </fieldset>
+      )}
+
+      {ready?.failure && (
+        <p className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-danger-text">{ready.failure}</p>
+      )}
+
+      {state.status === 'live' && (
+        <>
+          <p>Updated on the proxy. The link is unchanged. {PROXY_LIVE_TEXT}</p>
+          {opened.host !== 'proxy' && (
+            <p className="text-muted">
+              The copy in <code className="rounded bg-rule/40 px-1">public/shares/</code> is now an
+              older fallback, served only if the proxy has none. You may delete it from the
+              repository.
+            </p>
+          )}
         </>
       )}
 
@@ -366,15 +582,24 @@ function Update({
       <div className="flex gap-2">
         {state.status === 'ready' ? (
           <>
-            <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={() => void download(state.rebuilt)}>
-              Download the update
+            <Button onClick={onClose} disabled={uploading}>
+              Cancel
             </Button>
+            {via === 'proxy' ? (
+              <Button variant="primary" onClick={() => void publishThroughTheProxy(state.rebuilt)} disabled={uploading}>
+                Publish the update
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => void download(state.rebuilt)}>
+                Download the update
+              </Button>
+            )}
           </>
         ) : (
-          <Button onClick={onClose}>{state.status === 'downloaded' ? 'Done' : 'Cancel'}</Button>
+          <Button onClick={onClose}>{state.status === 'downloaded' || state.status === 'live' ? 'Done' : 'Cancel'}</Button>
         )}
       </div>
+      {uploading && <Spinner label="Publishing through the proxy…" />}
     </div>
   );
 }

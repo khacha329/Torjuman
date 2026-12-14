@@ -1911,6 +1911,66 @@ As built (step 13):
 - U: the reader-share capture changes only if the sheet's first state
   changes. The Published chapters capture gets the host line. Both are named.
 
+As built (step 14, after merging PR #88's branch at 0f54ad7 into this one,
+b2d1b58):
+
+- `ShareRecord.host?: 'repo' | 'proxy'` (types/share.ts), an optional row
+  field: no store, index or key path, so no `DB_VERSION` (trap 6); D is
+  unchanged. Absent reads as `'repo'`.
+- `share/proxyShares.ts` gains the rules both screens share:
+  `publishThroughProxy` (the PUT, then the record with `host: 'proxy'`, only
+  after the 204; a first publish whose record then fails to write is deleted
+  from the proxy again, best effort, since nothing else holds its key),
+  `recordAfterDownload` (an update downloaded for git keeps the target's
+  host), `proxyPublishBlocker` (no token, offline, over the cap: the
+  sentence beside the disabled choice) and the texts `PROXY_LIVE_TEXT` and
+  `PROXY_COPY_WINS_TEXT`.
+- The share sheet's preview: on a build with a proxy, "How to publish" with
+  "Publish through the proxy" (the default when usable, Q30) and "Download
+  the file (commit from the PC)". The button reads Publish / Publish the
+  update. The by-āyāt picker and "Publish as" are untouched; the choice
+  survives a "Publish as" reseal. Published through the proxy, the panel
+  says it is live (P3-D4's sentence), shows the link and no filing steps;
+  a repo-hosted link updated this way says its git copy is now an older
+  fallback. The Q7 notice under the proxy says KV keeps only the newest
+  version, and git any committed ones.
+- Settings → Published chapters: each row says "on the proxy" or "in
+  public/shares/". Update offers the same choice. Withdraw of a
+  proxy-hosted record is "Delete it from the proxy": DELETE with the token,
+  the record forgotten only after the 204, a failure shown and both kept;
+  it names the git file to delete too, in case the link was committed.
+- The owner's stale-copy case (step 13's review): **a warning**, the
+  smallest path that fits P3-D4. Downloading an update of a proxy-hosted
+  link, in the sheet or in Settings, shows "This link has a copy on the
+  proxy, and visitors are served that copy before any file in git, so a
+  file you download and commit will not be what they see. Publish this
+  update through the proxy instead." The record keeps `host: 'proxy'`, so
+  Withdraw still deletes the proxy copy. Not done: deleting or updating the
+  proxy copy automatically on a download, which would be a second network
+  action hidden behind "Download".
+- Error texts are `ProxyShareError`'s own (step 13): 401, 413, 501, and a
+  thrown fetch's "needs redeploying". A record write failing after the
+  204 says what is live and what the record still describes.
+- verify:share (T): the build gets `VITE_PROXY_URL=https://proxy.example.test`;
+  its `/shares/` route is answered by the real `proxy/worker.js` in-process
+  (in-memory KV, a fake token), its preflight enforced as a browser would.
+  The old Worker is `proxy/worker.js` at 666f705, read with `git show`.
+  Every earlier visitor case now meets the Worker's 404 first; the "could
+  not be found" detail lists three places. The scenarios are the ten
+  listed above, at both sizes (79 new checks, 334 in all), screenshots
+  30–38 in each profile's folder. Playwright does not list a routed
+  request's Content-Length; the harness sets it from the body, as the
+  browser sends it.
+- The token checks found FOUND_ISSUES 242 wider than recorded: Settings
+  keeps every tab mounted, so the API keys field holds the saved token in
+  its `value` attribute on Settings → Data too. Recorded in 242, left for
+  the owner; the check allows exactly that one field, on a Settings page.
+- Q (step 13's review): a share body is no longer recorded as `bodyBytes`
+  (gzip-dependent). It is opened with the scenario keys and recorded as
+  `shareBody`: the header id, which key opens it, and the bundle's id,
+  title, revision, JSON length and SHA-256. 15 entries changed, nothing
+  else.
+
 **15. Docs and the live probe.**
 
 - `check.ps1` gains three probes:

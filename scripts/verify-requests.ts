@@ -116,12 +116,14 @@
 // part 3) it also records the requests to the proxy Worker's /shares/ route
 // (share/proxyShares.ts: publish, update, withdraw) and the visitor's GETs
 // (share/loadShare.ts), with a fake publishing token read through
-// services/secrets.ts. A binary body is recorded as its length (`bodyBytes`).
+// services/secrets.ts. A binary body, a share file, is recorded as what it
+// opens to (`shareBody`, see `openedShareBody`), not as its bytes or length.
 // Asserted on every scenario: the token is in the X-Publish-Token header of a
 // PUT or DELETE to the proxy's /shares/ and nowhere else (no URL, body,
 // other header, request to any other host, result, mapped error, progress,
 // warning or log line), and the retrieval log never holds it.
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
@@ -251,8 +253,8 @@ interface RecordedRequest {
   url: string;
   headers: Record<string, string>;
   body: string | null;
-  /** Set only for a binary body: its length. */
-  bodyBytes?: number;
+  /** Set only for a binary body: the share file it opens to (`openedShareBody`). */
+  shareBody?: OpenedShareBody;
   otherInit: string[];
 }
 
@@ -333,11 +335,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     headers[name] = MASKED_HEADERS.has(name) ? MASK : value;
   }
   let body: string | null = null;
-  let bodyBytes: number | undefined;
+  let shareBody: OpenedShareBody | undefined;
   if (typeof init?.body === 'string') body = init.body;
   else if (init?.body instanceof Uint8Array) {
-    // A share file: recorded as its length, and searched for a key as text.
-    bodyBytes = init.body.byteLength;
+    // A share file: recorded as what it opens to, and searched for a key as text.
+    shareBody = await openedShareBody(init.body);
     if (containsFakeKey(new TextDecoder('latin1').decode(init.body))) harnessFail(scenario.id, `a key in a binary body to ${url}`);
   } else if (init?.body != null) harnessFail(scenario.id, `a request body that is not a string (${typeof init.body})`);
   const recorded: RecordedRequest = {
@@ -345,7 +347,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     url,
     headers,
     body,
-    ...(bodyBytes === undefined ? {} : { bodyBytes }),
+    ...(shareBody === undefined ? {} : { shareBody }),
     otherInit: Object.keys(init ?? {})
       .filter((name) => name !== 'method' && name !== 'headers' && name !== 'body')
       .sort(),
@@ -412,7 +414,7 @@ const { secrets, API_KEY_STORAGE_KEYS } = await import('../src/services/secrets'
 const { retrievalRecords } = await import('../src/services/retrievalLog');
 const { putShare, deleteShare } = await import('../src/share/proxyShares');
 const { loadShare } = await import('../src/share/loadShare');
-const { sealBundle } = await import('../src/share/crypto');
+const { sealBundle, openBundle, readShareId } = await import('../src/share/crypto');
 // Static imports only (the transformers.js import inside it is dynamic and
 // never runs here): its model list supplies the offline ids the
 // offlineModels, providerIdForModel and explainModelFor sections pass in.
@@ -2611,6 +2613,48 @@ function qShareBundle(id: string, title: string): import('../src/share/bundle').
     entities: [],
     resolved: { narrators: [], hadiths: [] } as never,
   };
+}
+
+interface OpenedShareBody {
+  /** The id in the file's header. */
+  headerId: string | null;
+  /** Which of the check's keys opens it, or null for neither. */
+  key: 'SHARE_KEY' | 'OTHER_KEY' | null;
+  /** The opened bundle: its id, title and revision, its JSON's length and SHA-256. */
+  bundle?: { id: string; title: string; revision: number | null; jsonLength: number; jsonSha256: string };
+}
+
+/**
+ * A share body as the record shows it: opened with the scenario keys, so the
+ * record says which bundle went up, under which id and key, and not merely
+ * how many bytes. Its length was the record before (step 13), and that
+ * depended on the gzip output of the Node it ran on; the IV is random, so the
+ * bytes themselves cannot be recorded either. What the bundle opens to is
+ * fixed by the scenario, and checks more: a PUT of the wrong bundle, or
+ * under the wrong key or id, now changes the record.
+ */
+async function openedShareBody(bytes: Uint8Array): Promise<OpenedShareBody> {
+  const headerId = readShareId(bytes);
+  for (const [name, key] of [['SHARE_KEY', SHARE_KEY], ['OTHER_KEY', OTHER_KEY]] as const) {
+    try {
+      const bundle = await openBundle(bytes, key);
+      const json = JSON.stringify(bundle);
+      return {
+        headerId,
+        key: name,
+        bundle: {
+          id: bundle.id,
+          title: bundle.title,
+          revision: bundle.revision ?? null,
+          jsonLength: json.length,
+          jsonSha256: createHash('sha256').update(json).digest('hex'),
+        },
+      };
+    } catch {
+      // Not this key; the next, or neither.
+    }
+  }
+  return { headerId, key: null };
 }
 
 // Sealed once, outside any scenario (sealing sends nothing). Under the wrong

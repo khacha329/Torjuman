@@ -55,6 +55,17 @@ export interface ShareRecord {
   updatedAt?: number;
   /** 1 when published, one more on each update; absent on an older record, which reads as 1. */
   revision?: number;
+  /**
+   * Where visitors are served the file from (docs/plans/share-updates.md,
+   * P3-D4). 'proxy' once it has been put on the proxy Worker's /shares/, and
+   * kept 'proxy' until it is deleted there, even after an update downloaded
+   * for git: visitors try the proxy first, so its copy is the one they see,
+   * and Withdraw must delete it there. Absent means 'repo', the file in
+   * public/shares/, as every record before part 3 is. Optional for the same
+   * reasons as the fields above: no store, index or key path changes, and a
+   * record without it is a valid repository-hosted one.
+   */
+  host?: 'repo' | 'proxy';
 }
 
 /**
