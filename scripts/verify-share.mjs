@@ -1514,23 +1514,31 @@ async function tokenNowhere(page, consoleLines, where) {
   // Settings keeps every tab mounted, so while any of it is open the API keys
   // tab's token field holds the saved token as its value, and React mirrors
   // that into the attribute (FOUND_ISSUES 242, left for the owner). That one
-  // field is taken out, and allowed only on a Settings page; the token
-  // anywhere else in the page, or in any other field, fails.
+  // field, found by its "Publishing token" heading, is allowed to hold it,
+  // once, and only on a #/settings page. The token anywhere else, a second
+  // time, or in any other field (another password field included) fails.
   const dom = await page.evaluate((tokens) => {
+    const tokenField = (root) => {
+      if (!location.hash.startsWith('#/settings')) return null;
+      const heading = [...root.querySelectorAll('span')].find((span) => span.textContent === 'Publishing token');
+      return heading?.parentElement?.parentElement?.querySelector('input') ?? null;
+    };
     const clone = document.documentElement.cloneNode(true);
-    const own = [...clone.querySelectorAll('input[type="password"]')].filter((field) =>
-      tokens.includes(field.getAttribute('value') ?? ''));
-    for (const field of own) field.remove();
-    const live = [...document.querySelectorAll('input, textarea')].filter((field) =>
-      !(field.type === 'password' && tokens.includes(field.value)));
+    const html = clone.outerHTML;
+    const occurrences = tokens.map((token) => html.split(token).length - 1);
+    const field = tokenField(clone);
+    const allowed = field !== null && tokens.includes(field.getAttribute('value') ?? '') ? 1 : 0;
+    if (allowed) field.removeAttribute('value');
+    const liveField = tokenField(document);
+    const live = [...document.querySelectorAll('input, textarea')].filter((input) => input !== liveField);
     return {
-      text: `${clone.outerHTML}\n${live.map((field) => field.value).join('\n')}`,
-      own: own.length,
-      settings: location.hash.startsWith('#/settings'),
+      text: `${clone.outerHTML}\n${live.map((input) => input.value).join('\n')}`,
+      total: occurrences.reduce((sum, count) => sum + count, 0),
+      allowed,
     };
   }, [TOKEN, WRONG_TOKEN]);
-  check(`${where}: the only field holding the token is Settings' own token field`,
-    dom.own <= (dom.settings ? 1 : 0), true);
+  check(`${where}: the token in the page's HTML at most once, and only as the Publishing token field's value on Settings`,
+    dom.total === dom.allowed, true);
   const db = await wholeDatabase(page);
   const consoleText = consoleLines.join('\n');
   check(`${where}: the token is not in the DOM, the console or IndexedDB`,

@@ -13351,6 +13351,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13385,6 +13392,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ, v2",
@@ -13419,6 +13433,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13458,6 +13479,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13497,6 +13525,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13536,6 +13571,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13575,6 +13617,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13614,6 +13663,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13635,6 +13691,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13671,6 +13734,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13692,6 +13762,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13713,6 +13790,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13755,6 +13839,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13776,6 +13867,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",
@@ -13797,6 +13895,13 @@
           "shareBody": {
             "headerId": "q-check-share-id-0001A",
             "key": "SHARE_KEY",
+            "envelope": {
+              "magic": "HSH2",
+              "flags": 1,
+              "idLength": 22,
+              "ivLength": 12,
+              "headerLength": 40
+            },
             "bundle": {
               "id": "q-check-share-id-0001A",
               "title": "Bāb al-Ikhlāṣ",

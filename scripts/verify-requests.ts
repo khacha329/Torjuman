@@ -2620,6 +2620,14 @@ interface OpenedShareBody {
   headerId: string | null;
   /** Which of the check's keys opens it, or null for neither. */
   key: 'SHARE_KEY' | 'OTHER_KEY' | null;
+  /**
+   * The envelope's shape, read here and not by crypto.ts: the magic, the
+   * flags byte, the id's length, the IV's length (the one this harness
+   * decrypts with, null if none of the check's keys opens the file), and the
+   * header's length, magic to the end of the IV. None of these depends on
+   * gzip's output, as the body's total length did.
+   */
+  envelope: { magic: string; flags: number; idLength: number; ivLength: number | null; headerLength: number | null };
   /** The opened bundle: its id, title and revision, its JSON's length and SHA-256. */
   bundle?: { id: string; title: string; revision: number | null; jsonLength: number; jsonSha256: string };
 }
@@ -2633,8 +2641,40 @@ interface OpenedShareBody {
  * fixed by the scenario, and checks more: a PUT of the wrong bundle, or
  * under the wrong key or id, now changes the record.
  */
+/** The IV length crypto.ts's layout gives, confirmed by an AES-GCM open of the body here. */
+const ENVELOPE_IV_BYTES = 12;
+
+async function envelopeOf(bytes: Uint8Array): Promise<OpenedShareBody['envelope']> {
+  const magic = new TextDecoder('latin1').decode(bytes.subarray(0, 4));
+  const flags = bytes[4] ?? -1;
+  const idLength = bytes[5] ?? -1;
+  const idEnd = 6 + idLength;
+  // Decrypted with Node's own Web Crypto, with the IV taken where the layout
+  // puts it and the id as additional data: if a key opens it, the IV is that
+  // long and the header ends after it.
+  for (const key of [SHARE_KEY, OTHER_KEY]) {
+    try {
+      const imported = await globalThis.crypto.subtle.importKey('raw', key as Uint8Array<ArrayBuffer>, 'AES-GCM', false, ['decrypt']);
+      await globalThis.crypto.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: bytes.slice(idEnd, idEnd + ENVELOPE_IV_BYTES),
+          additionalData: bytes.slice(6, idEnd),
+        },
+        imported,
+        bytes.slice(idEnd + ENVELOPE_IV_BYTES),
+      );
+      return { magic, flags, idLength, ivLength: ENVELOPE_IV_BYTES, headerLength: idEnd + ENVELOPE_IV_BYTES };
+    } catch {
+      // Not this key; the next, or neither.
+    }
+  }
+  return { magic, flags, idLength, ivLength: null, headerLength: null };
+}
+
 async function openedShareBody(bytes: Uint8Array): Promise<OpenedShareBody> {
   const headerId = readShareId(bytes);
+  const envelope = await envelopeOf(bytes);
   for (const [name, key] of [['SHARE_KEY', SHARE_KEY], ['OTHER_KEY', OTHER_KEY]] as const) {
     try {
       const bundle = await openBundle(bytes, key);
@@ -2642,6 +2682,7 @@ async function openedShareBody(bytes: Uint8Array): Promise<OpenedShareBody> {
       return {
         headerId,
         key: name,
+        envelope,
         bundle: {
           id: bundle.id,
           title: bundle.title,
@@ -2654,7 +2695,7 @@ async function openedShareBody(bytes: Uint8Array): Promise<OpenedShareBody> {
       // Not this key; the next, or neither.
     }
   }
-  return { headerId, key: null };
+  return { headerId, key: null, envelope };
 }
 
 // Sealed once, outside any scenario (sealing sends nothing). Under the wrong
