@@ -84,6 +84,32 @@
 //     al-Aḥzāb, past the cap, is not; on a generic book "By āyāt" is disabled
 //     with its reason.
 //
+//   - through the proxy (part 3, step 14, P3-D4): the build is given a fake
+//     proxy, https://proxy.example.test, and every request to its /shares/
+//     route is answered by the real proxy/worker.js, called in-process with an
+//     in-memory KV and a fake token, as check T's Worker section does; its
+//     CORS preflight is enforced here as a browser would (`proxyCors`). Every
+//     visitor case above therefore meets the Worker's 404 first, as a deployed
+//     app does for a share in git. Then, at both sizes: with no token the
+//     sheet's proxy choice is disabled with its sentence and the download is
+//     chosen; a wrong token gets the 401 sentence and writes no record and
+//     nothing in KV; publishing through the proxy puts exactly the sealed file
+//     in KV (opened here with the record's key) and a record with
+//     `host: 'proxy'`, and says it is live; a visitor in a fresh context loads
+//     it from the proxy; Settings' Update, on the proxy by default, warns
+//     plainly when switched to the download (the proxy's copy wins), and
+//     publishes revision 2, which the visitor sees on reload; Withdraw deletes
+//     it from the proxy (KV empty, record gone, the visitor "could not be
+//     found"). A record write that fails (IndexedDB's put broken in the
+//     page), on a first publish and on an update: tried twice, then a plain
+//     error that the file is live, with the link, and nothing deleted from
+//     the proxy (the owner's answer of 2026-12-14, question 6). Garbage in
+//     KV at a git share's id: the visitor falls through
+//     to GitHub. An old Worker (proxy/worker.js as at 666f705, before the
+//     route existed, read from git): publishing says the proxy needs
+//     redeploying, and the visitor falls through to GitHub. The token is
+//     checked absent from the DOM, the console and IndexedDB throughout.
+//
 // Screenshots go to .verify/share/<profile>/ (gitignored). The book is
 // synthetic, so they may be published with a PR.
 //
@@ -105,10 +131,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
+import currentWorker from '../proxy/worker.js';
 import {
   ADDED_ENGLISH,
   addedCard,
@@ -155,6 +182,15 @@ const DIST = join(ROOT, '.verify/share-dist');
 const OUT = join(ROOT, '.verify/share');
 /** Never contacted: every request to it is answered by `serveShares`. */
 const RAW_BASE = 'https://raw.githubusercontent.com/example/share-check/main/public/shares';
+/** The build's proxy: never contacted either, its /shares/ answered by worker.js in-process. */
+const PROXY_BASE = 'https://proxy.example.test';
+/** The fake publishing token the in-process Worker accepts, and one it refuses. */
+const TOKEN = 'verify-share-fake-publish-token-0001';
+const WRONG_TOKEN = 'verify-share-wrong-publish-token-0002';
+/** services/secrets.ts's storage key for it. */
+const TOKEN_STORAGE_KEY = 'shamela-reader.share-publish-token';
+/** The commit before part 3: its worker.js has no /shares/ route (the "old Worker"). */
+const OLD_WORKER_COMMIT = '666f705';
 const started = Date.now();
 
 let failures = 0;
@@ -178,6 +214,7 @@ if (!(process.argv.includes('--no-build') && existsSync(join(DIST, 'index.html')
   // Windows' shell; vite.config.ts reads it (resolveShareBaseUrl) and defines
   // import.meta.env.VITE_SHARE_BASE_URL from it.
   process.env.VITE_SHARE_BASE_URL = RAW_BASE;
+  process.env.VITE_PROXY_URL = PROXY_BASE;
   const buildStarted = Date.now();
   try {
     // 'error': the chunk-size warnings are the same every time and would bury
@@ -208,6 +245,111 @@ if (!(process.argv.includes('--no-build') && existsSync(join(DIST, 'index.html')
     .filter((name) => name.endsWith('.js'))
     .some((name) => readFileSync(join(assets, name), 'utf8').includes(RAW_BASE));
   check('the build reads shares from the fake raw base URL first', found, true);
+  const proxied = readdirSync(assets)
+    .filter((name) => name.endsWith('.js'))
+    .some((name) => readFileSync(join(assets, name), 'utf8').includes(PROXY_BASE));
+  check('the build was given the fake proxy', proxied, true);
+}
+
+// ---- the proxy, in-process ---------------------------------------------------------
+
+/**
+ * The Worker as it was before part 3, from git, so "an old Worker" is the
+ * real one and not a guess at it. Written under .verify/ (gitignored) and
+ * imported from there.
+ */
+async function loadOldWorker() {
+  const shown = spawnSync('git', ['show', `${OLD_WORKER_COMMIT}:proxy/worker.js`], { cwd: ROOT, encoding: 'utf8' });
+  if (shown.status !== 0) {
+    console.error(`\nFAIL — could not read the old Worker from git (${OLD_WORKER_COMMIT}): ${shown.stderr}`);
+    process.exit(2);
+  }
+  const path = join(ROOT, '.verify/old-worker.mjs');
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, shown.stdout);
+  return (await import(pathToFileURL(path).href)).default;
+}
+const oldWorker = await loadOldWorker();
+
+/** Cloudflare KV, in memory: the four calls worker.js makes on it. */
+function makeKv() {
+  const store = new Map();
+  return {
+    store,
+    async put(key, value) {
+      store.set(key, new Uint8Array(await new Response(value).arrayBuffer()));
+    },
+    async get(key) {
+      const found = store.get(key);
+      return found ? new Response(found).body : null;
+    },
+    async delete(key) {
+      store.delete(key);
+    },
+    async list({ prefix }) {
+      return { keys: [...store.keys()].filter((key) => key.startsWith(prefix)).map((name) => ({ name })) };
+    },
+  };
+}
+
+/** A proxy for one scenario: a Worker, its KV, and the env it runs with. */
+function makeProxy(base, { worker = currentWorker, kv = makeKv() } = {}) {
+  return { worker, kv, env: { SHARES: kv, SHARE_PUBLISH_TOKEN: TOKEN, ALLOWED_ORIGINS: new URL(base).origin } };
+}
+
+/**
+ * The CORS check a browser makes before a PUT or DELETE with the token
+ * header, made here against the Worker's own preflight answer. Playwright may
+ * answer a routed request's preflight itself, so without this an old Worker,
+ * whose preflight allows neither the method nor the header, would look
+ * reachable when a browser would refuse to send the request at all.
+ */
+async function proxyCors(proxy, url, method, origin) {
+  const answer = await proxy.worker.fetch(
+    new Request(url, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: origin,
+        'Access-Control-Request-Method': method,
+        'Access-Control-Request-Headers': 'content-type,x-publish-token',
+      },
+    }),
+    proxy.env,
+  );
+  const methods = (answer.headers.get('access-control-allow-methods') ?? '').toUpperCase();
+  const headers = (answer.headers.get('access-control-allow-headers') ?? '').toLowerCase();
+  return (
+    answer.ok &&
+    answer.headers.get('access-control-allow-origin') === origin &&
+    methods.split(',').map((m) => m.trim()).includes(method) &&
+    headers.includes('x-publish-token')
+  );
+}
+
+/** A route's request, handed to the Worker as the Request Cloudflare would give it. */
+async function answerFromWorker(route, proxy, origin, log) {
+  const request = route.request();
+  const method = request.method();
+  if (method === 'OPTIONS') {
+    const answer = await proxy.worker.fetch(new Request(request.url(), { method, headers: await request.allHeaders() }), proxy.env);
+    return route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(await answer.arrayBuffer()) });
+  }
+  if ((method === 'PUT' || method === 'DELETE') && !(await proxyCors(proxy, request.url(), method, origin))) {
+    log.push([`proxy ${method}`, 'blocked by CORS']);
+    return route.abort('failed');
+  }
+  const headers = await request.allHeaders();
+  const body = request.postDataBuffer();
+  // The browser sends a Content-Length with a fixed body, and the Worker
+  // requires one (411 without), but Playwright's intercepted request does
+  // not list it; set from the body the browser sent.
+  if (body && method !== 'GET') headers['content-length'] = String(body.length);
+  const answer = await proxy.worker.fetch(
+    new Request(request.url(), { method, headers: { ...headers, origin }, ...(body && method !== 'GET' ? { body } : {}) }),
+    proxy.env,
+  );
+  log.push([method === 'GET' ? 'proxy' : `proxy ${method}`, answer.status]);
+  return route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(await answer.arrayBuffer()) });
 }
 
 // ---- helpers ---------------------------------------------------------------------
@@ -252,12 +394,15 @@ async function idb(page, op, store, rows) {
  * host is aborted. Service workers are blocked in every context, so nothing
  * reaches the network around this.
  */
-async function serveShares(context, base, { raw, deployed, log }) {
+async function serveShares(context, base, { raw, deployed, log, proxy = makeProxy(base) }) {
   const origin = new URL(base).origin;
   // GitHub's raw host sends this; without it the page cannot read the answer.
   const cors = { 'access-control-allow-origin': '*' };
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
+    // Only the share route goes to the Worker: its forwarding routes would
+    // reach the real upstreams from Node.
+    if (url.origin === PROXY_BASE && url.pathname.startsWith('/shares/')) return answerFromWorker(route, proxy, origin, log);
     if (url.href.startsWith(`${RAW_BASE}/`)) {
       const id = url.pathname.split('/').pop().replace(/\.bin$/, '');
       const bytes = raw.get(id);
@@ -839,9 +984,9 @@ async function visitorSide(browser, base, profile, dir, share, scenario) {
     await page.getByText('This shared chapter could not be found.').waitFor({ timeout: 15_000 }).catch(() => {});
     check(`${scenario.name}: fetched from`, log, scenario.log);
     check(`${scenario.name}: "could not be found"`, await page.getByText('This shared chapter could not be found.').count(), 1);
-    const detail = await page.getByText(/^Tried 2 location\(s\)/).textContent().catch(() => '');
-    check(`${scenario.name}: the detail names both 404s`,
-      /^Tried 2 location\(s\) — 404 from raw\.githubusercontent\.com; 404 from [^;]+\.$/.test(detail ?? ''), true);
+    const detail = await page.getByText(/^Tried 3 location\(s\)/).textContent().catch(() => '');
+    check(`${scenario.name}: the detail names the three 404s`,
+      /^Tried 3 location\(s\) — 404 from proxy\.example\.test; 404 from raw\.githubusercontent\.com; 404 from [^;]+\.$/.test(detail ?? ''), true);
   }
   await page.screenshot({ path: join(dir, `${scenario.shot}.png`) });
   await context.close();
@@ -850,15 +995,15 @@ async function visitorSide(browser, base, profile, dir, share, scenario) {
 const SCENARIOS = [
   {
     name: 'on GitHub', label: 'the file on GitHub', shot: '06-visitor', raw: true, deployed: false, loads: true,
-    log: [['raw', 200]],
+    log: [['proxy', 404], ['raw', 200]],
   },
   {
     name: 'GitHub 404, deployed copy', label: 'GitHub answers 404, the last deploy has the file', shot: '07-visitor-fallback',
-    raw: false, deployed: true, loads: true, log: [['raw', 404], ['deployed', 200]],
+    raw: false, deployed: true, loads: true, log: [['proxy', 404], ['raw', 404], ['deployed', 200]],
   },
   {
     name: 'both 404', label: 'neither has the file', shot: '08-visitor-missing', raw: false, deployed: false, loads: false,
-    log: [['raw', 404], ['deployed', 404]],
+    log: [['proxy', 404], ['raw', 404], ['deployed', 404]],
   },
 ];
 
@@ -890,7 +1035,7 @@ async function visitorAfterUpdate(browser, base, profile, dir, share) {
   await page.getByText(ADDED_ENGLISH).waitFor({ timeout: 5000 }).catch(() => {});
   check('a reload once GitHub serves the update: the new card, same link',
     [first, await page.getByText(ADDED_ENGLISH).isVisible(), added], [true, true, 1]);
-  check('both loads from GitHub', log, [['raw', 200], ['raw', 200]]);
+  check('both loads from GitHub, after the proxy\'s 404', log, [['proxy', 404], ['raw', 200], ['proxy', 404], ['raw', 200]]);
   await page.screenshot({ path: join(dir, '09-visitor-updated.png') });
   await context.close();
 }
@@ -908,7 +1053,7 @@ async function visitorWider(browser, base, profile, dir, share) {
   await page.locator('[data-block-id]').first().waitFor();
   check('the wider file under the same link: every paragraph of both sūrahs and no other',
     sorted(await renderedBlocks(page)), sorted(share.widerIds));
-  check('the wider file: fetched from GitHub', log, [['raw', 200]]);
+  check('the wider file: fetched from GitHub', log, [['proxy', 404], ['raw', 200]]);
   await page.screenshot({ path: join(dir, '15-visitor-wider.png') });
   await context.close();
 }
@@ -1325,6 +1470,355 @@ async function ayahSide(browser, base, profile, dir) {
   await context.close();
 }
 
+// ---- through the proxy (part 3, step 14) -------------------------------------------
+
+/** The share sheet's preview for the shared sūrah, from a fresh load of the book. */
+async function openSheetPreview(page, base, profile) {
+  await page.goto(`${base}#/read/${BOOK}`);
+  await page.reload();
+  const header = page.locator('header').first();
+  await header.getByText(BOOK_TITLE).waitFor();
+  await page.locator('[data-block-id]').first().waitFor();
+  await press(profile, page.getByRole('button', { name: 'Contents' }));
+  await press(profile, page.getByRole('dialog', { name: 'Table of contents' }).getByRole('button', { name: SHARED_TITLE }));
+  await header.getByText(SHARED_TITLE).waitFor({ timeout: 5000 }).catch(() => {});
+  await press(profile, header.getByRole('button', { name: 'Share' }));
+  await page.getByText('Publish a chapter').waitFor();
+  await press(profile, page.getByRole('button', { name: 'Preview what will be published' }));
+  await page.getByText('How to publish').waitFor();
+}
+
+/** Every row of every store, as one string: where a token must not be. */
+async function wholeDatabase(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((ok, fail) => {
+      const request = indexedDB.open('shamela-reader');
+      request.onsuccess = () => ok(request.result);
+      request.onerror = () => fail(request.error);
+    });
+    try {
+      const out = [];
+      for (const name of db.objectStoreNames) {
+        const rows = await new Promise((ok, fail) => {
+          const request = db.transaction(name, 'readonly').objectStore(name).getAll();
+          request.onsuccess = () => ok(request.result);
+          request.onerror = () => fail(request.error);
+        });
+        out.push(JSON.stringify(rows));
+      }
+      return out.join('\n');
+    } finally {
+      db.close();
+    }
+  });
+}
+
+/** Neither token in the page's DOM (attributes and input values included), its console, or IndexedDB. */
+async function tokenNowhere(page, consoleLines, where) {
+  // Settings keeps every tab mounted, so while any of it is open the
+  // Publishing chapters section's token field holds the saved token as its
+  // value, and React mirrors that into the attribute (FOUND_ISSUES 242, left
+  // for the owner). That one field, found by its section's heading, may hold it,
+  // once, and only on a #/settings page. The token anywhere else, a second
+  // time, or in any other field (another password field included) fails.
+  const dom = await page.evaluate((tokens) => {
+    // The one password field in the "Publishing chapters" section, folded
+    // or not (folded is hidden, not unmounted).
+    const tokenField = (root) => {
+      if (!location.hash.startsWith('#/settings')) return null;
+      const heading = [...root.querySelectorAll('h2')].find((h2) => h2.textContent === 'Publishing chapters');
+      const fields = heading?.closest('section')?.querySelectorAll('input[type="password"]') ?? [];
+      return fields.length === 1 ? fields[0] : null;
+    };
+    const clone = document.documentElement.cloneNode(true);
+    const html = clone.outerHTML;
+    const occurrences = tokens.map((token) => html.split(token).length - 1);
+    const field = tokenField(clone);
+    const allowed = field !== null && tokens.includes(field.getAttribute('value') ?? '') ? 1 : 0;
+    if (allowed) field.removeAttribute('value');
+    const liveField = tokenField(document);
+    const live = [...document.querySelectorAll('input, textarea')].filter((input) => input !== liveField);
+    return {
+      text: `${clone.outerHTML}\n${live.map((input) => input.value).join('\n')}`,
+      total: occurrences.reduce((sum, count) => sum + count, 0),
+      allowed,
+    };
+  }, [TOKEN, WRONG_TOKEN]);
+  check(`${where}: the token in the page's HTML at most once, and only as the Publishing token field's value on Settings`,
+    dom.total === dom.allowed, true);
+  const db = await wholeDatabase(page);
+  const consoleText = consoleLines.join('\n');
+  check(`${where}: the token is not in the DOM, the console or IndexedDB`,
+    [TOKEN, WRONG_TOKEN].map((token) => [dom.text.includes(token), consoleText.includes(token), db.includes(token)]),
+    [[false, false, false], [false, false, false]]);
+}
+
+/** A page of the owner's, with the tafsīr seeded and the console recorded. */
+async function proxyOwnerPage(browser, base, profile, proxy, log) {
+  const context = await newContext(browser, profile);
+  await serveShares(context, base, { raw: new Map(), deployed: new Map(), log, proxy });
+  const page = await context.newPage();
+  watchErrors(page);
+  const consoleLines = [];
+  page.on('console', (message) => consoleLines.push(message.text()));
+  await page.goto(base);
+  await page.evaluate(() => {
+    localStorage.setItem('shamela-reader.onboarded', '1');
+    localStorage.setItem('shamela-reader.catalogOffered', '1');
+  });
+  await page.waitForFunction(async () =>
+    (await indexedDB.databases()).some((db) => db.name === 'shamela-reader' && db.version >= 14),
+  );
+  for (const [store, rows] of Object.entries(tafsirRows())) await idb(page, 'put', store, rows);
+  return { context, page, consoleLines };
+}
+
+/**
+ * Make every write to the shareRecords store fail in this page, as a full or
+ * broken IndexedDB would, counting the attempts; `restore` undoes it. Lasts
+ * until the page reloads.
+ */
+const breakRecordWrites = (page) =>
+  page.evaluate(() => {
+    window.__recordWrites = 0;
+    window.__realPut = window.__realPut ?? IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function put(...args) {
+      if (this.name === 'shareRecords') {
+        window.__recordWrites++;
+        throw new DOMException('Simulated by verify:share', 'QuotaExceededError');
+      }
+      return window.__realPut.apply(this, args);
+    };
+  });
+const restoreRecordWrites = (page) =>
+  page.evaluate(() => {
+    if (window.__realPut) IDBObjectStore.prototype.put = window.__realPut;
+    return window.__recordWrites;
+  });
+
+const setToken = (page, token) =>
+  page.evaluate(({ key, token }) => localStorage.setItem(key, token), { key: TOKEN_STORAGE_KEY, token });
+
+const radio = (scope, name) => scope.getByRole('radio', { name });
+
+async function proxySide(browser, base, profile, dir, gitShare) {
+  console.log('  -- through the proxy');
+  const shot = (page, file) => page.screenshot({ path: join(dir, `${file}.png`) });
+  const proxy = makeProxy(base);
+  const ownerLog = [];
+  const { context, page, consoleLines } = await proxyOwnerPage(browser, base, profile, proxy, ownerLog);
+
+  // No token: the choice is there, disabled, with what to do; the download is chosen.
+  await openSheetPreview(page, base, profile);
+  check('no token: "Publish through the proxy" disabled, the download chosen',
+    [await radio(page, /Publish through the proxy/).isDisabled(), await radio(page, /Download the file/).isChecked(),
+      await page.getByRole('button', { name: 'Download the file' }).count()],
+    [true, true, 1]);
+  check('no token: it says where to add one',
+    await page.getByText('Add a publishing token in Settings → Publishing chapters.').count(), 1);
+  await shot(page, '30-proxy-no-token');
+
+  // A wrong token: the 401 sentence, no record, nothing in KV.
+  await setToken(page, WRONG_TOKEN);
+  await openSheetPreview(page, base, profile);
+  check('a token saved: the proxy is chosen by default', await radio(page, /Publish through the proxy/).isChecked(), true);
+  await press(profile, page.getByRole('button', { name: 'Publish', exact: true }));
+  await page.getByText('The proxy refused the publishing token.').waitFor({ timeout: 15_000 }).catch(() => {});
+  check('a wrong token: the 401 sentence', await page.getByText('The proxy refused the publishing token.').count(), 1);
+  check('a wrong token: no record written, nothing in KV',
+    [(await idb(page, 'all', 'shareRecords')).length, proxy.kv.store.size], [0, 0]);
+  check('a wrong token: one PUT, answered 401 (not retried)', ownerLog.filter(([what]) => what === 'proxy PUT'), [['proxy PUT', 401]]);
+  await tokenNowhere(page, consoleLines, 'after the 401');
+  await shot(page, '31-proxy-wrong-token');
+
+  // The right token, but the record cannot be written (question 6): tried
+  // twice, then the link is shown, since the file is live and the link holds
+  // the only copy of its key. Nothing is deleted from the proxy.
+  await setToken(page, TOKEN);
+  await openSheetPreview(page, base, profile);
+  await breakRecordWrites(page);
+  await press(profile, page.getByRole('button', { name: 'Publish', exact: true }));
+  const unrecorded = page.getByText(/this device has no record of it/);
+  await unrecorded.waitFor({ timeout: 15_000 }).catch(() => {});
+  const shownLink = (await page.getByLabel('The link').textContent().catch(() => ''))?.trim() ?? '';
+  const [orphanId] = [...proxy.kv.store.keys()];
+  const orphanKey = /#\/share\/[^/]+\/(.+)$/.exec(shownLink)?.[1] ?? '';
+  const orphan = orphanId ? await openFile(proxy.kv.store.get(orphanId), orphanKey).catch(() => null) : null;
+  check('a record that cannot be written, first publish: written twice, then the plain error with the link',
+    [await restoreRecordWrites(page), await unrecorded.count(), shownLink.includes(`#/share/${orphanId}/`)], [2, 1, true]);
+  check('  the file stays on the proxy and the link shown opens it; no record',
+    [proxy.kv.store.size, orphan?.bundle.blocks.map((block) => block.id), (await idb(page, 'all', 'shareRecords')).length],
+    [1, SHARED_BLOCKS, 0]);
+  await tokenNowhere(page, consoleLines, 'after an unrecorded publish');
+  await shot(page, '31a-proxy-unrecorded');
+  // What the owner would do by hand (proxy/README.md, "Deleting one by hand").
+  proxy.kv.store.clear();
+
+  // The right token: published, live, in KV, recorded as on the proxy.
+  await openSheetPreview(page, base, profile);
+  await press(profile, page.getByRole('button', { name: 'Publish', exact: true }));
+  await page.getByText('Published on the proxy.').waitFor({ timeout: 15_000 });
+  check('published: it says it is live, and how long elsewhere',
+    await page.getByText(/Live now\. Visitors who already have it open see the new version when they reload\. Some places may see the old one for about a minute, sometimes more\./).count(), 1);
+  check('published: no download instructions', await page.getByText('The file must be named exactly').count(), 0);
+  const records = await idb(page, 'all', 'shareRecords');
+  check('published: one record, hosted on the proxy', [records.length, records[0]?.host], [1, 'proxy']);
+  const record = records[0];
+  const stored = proxy.kv.store.get(record.id);
+  check('published: KV holds the file under the share id', stored !== undefined, true);
+  const opened = await openFile(stored, record.key);
+  check('published: the file in KV opens with the record\'s key, the chapter, revision 1',
+    [opened.id, opened.bundle.blocks.map((block) => block.id), opened.bundle.revision, record.bytes],
+    [record.id, SHARED_BLOCKS, 1, stored.length]);
+  const link = (await page.locator('p.font-mono').textContent()).trim();
+  const u = new URL(base);
+  check('published: the link shown is the record\'s', link, `${u.origin}${u.pathname}#/share/${record.id}/${record.key}`);
+  await tokenNowhere(page, consoleLines, 'after publishing');
+  await shot(page, '32-proxy-published');
+
+  // A visitor in a fresh context, with nothing in git: the proxy's copy.
+  const visitorLog = [];
+  const visitorContext = await newContext(browser, profile);
+  await serveShares(visitorContext, base, { raw: new Map(), deployed: new Map(), log: visitorLog, proxy });
+  const visitor = await visitorContext.newPage();
+  watchErrors(visitor);
+  const visitorConsole = [];
+  visitor.on('console', (message) => visitorConsole.push(message.text()));
+  const visitorCards = async () => {
+    await visitor.locator('header').first().getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+    const handle = visitor.getByRole('button', { name: /^▲ Cards/ });
+    if (profile.cardsHandle && (await handle.count()) === 1) await press(profile, handle);
+    await visitor.getByText(CARD_ENGLISH).waitFor({ timeout: 5000 }).catch(() => {});
+    return [await visitor.getByText(CARD_ENGLISH).isVisible(), await visitor.getByText(ADDED_ENGLISH).count()];
+  };
+  await visitor.goto(`${base}#/share/${record.id}/${record.key}`);
+  check('the visitor: the proxy\'s copy, the first version', await visitorCards(), [true, 0]);
+  check('the visitor: fetched from the proxy alone', visitorLog, [['proxy', 200]]);
+  await visitor.screenshot({ path: join(dir, '33-proxy-visitor.png') });
+
+  // Update from Settings: the proxy by default; the download warns.
+  await idb(page, 'put', 'cards', [addedCard()]);
+  await page.evaluate(() => {
+    window.location.hash = '#/settings/data';
+  });
+  await page.reload();
+  const published = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Published chapters' }) }).last();
+  const row = published.locator('div.rounded-md.border', { hasText: SHARED_TITLE }).first();
+  await row.waitFor();
+  check('Published chapters: the row says it is on the proxy', (await row.textContent()).includes('on the proxy'), true);
+  await published.scrollIntoViewIfNeeded();
+  await shot(page, '34-proxy-published-chapters');
+  await press(profile, row.getByRole('button', { name: 'Update' }));
+  const panel = row.locator('div', { hasText: 'Update this chapter under the same link' }).last();
+  await panel.getByRole('button', { name: 'Publish the update' }).waitFor();
+  check('Update: the proxy chosen by default', await radio(panel, /Publish through the proxy/).isChecked(), true);
+  await press(profile, radio(panel, /Download the file/));
+  const warning = panel.getByText(/visitors are served that copy before any file in git/);
+  check('Update, switched to the download: the proxy\'s copy wins, said plainly',
+    [await warning.count(), await panel.getByRole('button', { name: 'Download the update' }).count()], [1, 1]);
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, '35-proxy-update-download-warning');
+  await press(profile, radio(panel, /Publish through the proxy/));
+  // First with the record unwritable (question 6): the update is live, the
+  // record is still revision 1, and the panel shows the link; then again,
+  // with writes restored, which records it.
+  await breakRecordWrites(page);
+  await press(profile, panel.getByRole('button', { name: 'Publish the update' }));
+  const updateUnrecorded = panel.getByText(/could not save its record/);
+  await updateUnrecorded.waitFor({ timeout: 15_000 }).catch(() => {});
+  const updateLink = (await panel.getByLabel('The link').textContent().catch(() => ''))?.trim() ?? '';
+  const liveUnrecorded = await openFile(proxy.kv.store.get(record.id), record.key);
+  check('a record that cannot be written, update: written twice, then the plain error with the unchanged link',
+    [await restoreRecordWrites(page), await updateUnrecorded.count(), updateLink === link], [2, 1, true]);
+  check('  the update is live on the proxy; the record still says revision 1',
+    [liveUnrecorded.bundle.revision, (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === record.id)?.revision],
+    [2, 1]);
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, '35a-proxy-update-unrecorded');
+  await press(profile, panel.getByRole('button', { name: 'Publish the update' }));
+  await panel.getByText('Updated on the proxy.').waitFor({ timeout: 15_000 });
+  const updatedRecord = (await idb(page, 'all', 'shareRecords')).find((entry) => entry.id === record.id);
+  const updated = await openFile(proxy.kv.store.get(record.id), record.key);
+  check('Update: KV holds revision 2 with the new card, under the same id and key',
+    [updated.id, updated.bundle.revision, updated.bundle.cards.some((card) => card.id === 'card-added')], [record.id, 2, true]);
+  check('Update: the record is revision 2, still on the proxy, same key',
+    [updatedRecord?.revision, updatedRecord?.host, updatedRecord?.key], [2, 'proxy', record.key]);
+  await tokenNowhere(page, consoleLines, 'after the update');
+  await panel.scrollIntoViewIfNeeded();
+  await shot(page, '36-proxy-updated');
+  await press(profile, panel.getByRole('button', { name: 'Done' }));
+
+  await visitor.reload();
+  const [, addedCount] = await visitorCards();
+  await visitor.getByText(ADDED_ENGLISH).waitFor({ timeout: 5000 }).catch(() => {});
+  check('the visitor reloads: revision 2, the new card',
+    [addedCount, await visitor.getByText(ADDED_ENGLISH).isVisible()], [1, true]);
+
+  // Withdraw: deleted from the proxy, then forgotten.
+  await press(profile, row.getByRole('button', { name: 'Withdraw' }));
+  await row.getByRole('button', { name: 'Delete it from the proxy' }).waitFor();
+  await row.scrollIntoViewIfNeeded();
+  await shot(page, '37-proxy-withdraw');
+  await press(profile, row.getByRole('button', { name: 'Delete it from the proxy' }));
+  await published.getByText('Nothing published yet').waitFor({ timeout: 15_000 });
+  check('Withdraw: KV empty, the record gone',
+    [proxy.kv.store.size, (await idb(page, 'all', 'shareRecords')).length], [0, 0]);
+  check('Withdraw: one DELETE, answered 204', ownerLog.filter(([what]) => what === 'proxy DELETE'), [['proxy DELETE', 204]]);
+  await tokenNowhere(page, consoleLines, 'after withdrawing');
+  await visitor.reload();
+  await visitor.getByText('This shared chapter could not be found.').waitFor({ timeout: 15_000 }).catch(() => {});
+  check('the visitor after the withdrawal: "could not be found"',
+    await visitor.getByText('This shared chapter could not be found.').count(), 1);
+  check('the visitor: proxy, proxy, proxy, then 404 everywhere',
+    visitorLog, [['proxy', 200], ['proxy', 200], ['proxy', 404], ['raw', 404], ['deployed', 404]]);
+  check('the visitor\'s console has no token',
+    [TOKEN, WRONG_TOKEN].map((token) => visitorConsole.join('\n').includes(token)), [false, false]);
+  await visitorContext.close();
+  await context.close();
+
+  // Garbage in KV at a git share's id: the visitor falls through to GitHub.
+  {
+    const garbage = makeProxy(base);
+    garbage.kv.store.set(gitShare.id, new TextEncoder().encode('not a share file'));
+    const log = [];
+    const ctx = await newContext(browser, profile);
+    await serveShares(ctx, base, { raw: new Map([[gitShare.id, gitShare.bytes]]), deployed: new Map(), log, proxy: garbage });
+    const p = await ctx.newPage();
+    watchErrors(p);
+    await p.goto(`${base}#/share/${gitShare.id}/${gitShare.key}`);
+    await p.locator('header').first().getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+    check('garbage on the proxy at a git share\'s id: GitHub\'s file loads after it', log, [['proxy', 200], ['raw', 200]]);
+    await ctx.close();
+  }
+
+  // An old Worker: publishing says the proxy needs redeploying; visitors fall through.
+  {
+    const old = makeProxy(base, { worker: oldWorker });
+    const log = [];
+    const owner = await proxyOwnerPage(browser, base, profile, old, log);
+    await setToken(owner.page, TOKEN);
+    await openSheetPreview(owner.page, base, profile);
+    await press(profile, owner.page.getByRole('button', { name: 'Publish', exact: true }));
+    const redeploy = owner.page.getByText(/needs redeploying/);
+    await redeploy.waitFor({ timeout: 20_000 }).catch(() => {});
+    check('an old Worker: publishing says the proxy needs redeploying', await redeploy.count(), 1);
+    check('an old Worker: no record written', (await idb(owner.page, 'all', 'shareRecords')).length, 0);
+    await tokenNowhere(owner.page, owner.consoleLines, 'an old Worker');
+    await owner.page.screenshot({ path: join(dir, '38-proxy-old-worker.png') });
+    await owner.context.close();
+
+    const visitorOldLog = [];
+    const ctx = await newContext(browser, profile);
+    await serveShares(ctx, base, { raw: new Map([[gitShare.id, gitShare.bytes]]), deployed: new Map(), log: visitorOldLog, proxy: old });
+    const p = await ctx.newPage();
+    watchErrors(p);
+    await p.goto(`${base}#/share/${gitShare.id}/${gitShare.key}`);
+    await p.locator('header').first().getByText(BOOK_TITLE).waitFor({ timeout: 15_000 });
+    check('an old Worker: the visitor falls through to GitHub', visitorOldLog, [['proxy', 404], ['raw', 200]]);
+    await ctx.close();
+  }
+}
+
 // ---- run ---------------------------------------------------------------------------
 
 const PROFILES = [
@@ -1356,6 +1850,7 @@ try {
     await visitorAfterUpdate(browser, base, profile, dir, share);
     await visitorWider(browser, base, profile, dir, share);
     await ayahSide(browser, base, profile, dir);
+    await proxySide(browser, base, profile, dir, share);
   }
 } catch (error) {
   console.error(`\nFAIL — the check could not run: ${error.stack ?? error.message}`);

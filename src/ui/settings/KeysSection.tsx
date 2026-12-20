@@ -1,15 +1,21 @@
 import { useState } from 'react';
 import { useApp } from '../../app/AppContext';
+import { PROXY_URL } from '../../platform/http/proxyUrl';
 import { secrets } from '../../services/secrets';
 import { allProviders, modelLabel, providerFor } from '../../translation/providers/registry';
 import type { CloudProviderId } from '../../types';
 import { Button, inputClass } from '../kit';
 import { Section } from './Section';
 
-// Settings → API keys: one field per cloud provider, and the sunnah.com key.
-// `TestState`, `ProviderKeyField` and `SunnahKeyField` are this section's
-// own parts. Moved verbatim from SettingsScreen.tsx in restructure Phase 5
-// step 5d4 (docs/refactor/plans/phase5-big-ui-files.md).
+// Settings → API keys: one field per cloud provider and the sunnah.com key.
+// On a build with a proxy the publishing token has a section of its own,
+// "Publishing chapters", folded by default (`PublishingSection`), so a
+// student setting up their keys does not meet a field only the owner uses
+// (the owner's answer of 2026-12-14, question 4). `TestState`,
+// `ProviderKeyField` and `SunnahKeyField` are this section's own parts,
+// moved verbatim from SettingsScreen.tsx in restructure Phase 5 step 5d4
+// (docs/refactor/plans/phase5-big-ui-files.md); `PublishTokenField` was added
+// by the shared-chapters plan's step 12 (docs/plans/share-updates.md, P3-D2).
 
 export function KeysSection() {
   return (
@@ -31,6 +37,23 @@ export function KeysSection() {
           When it is packaged for Android these move into encrypted preferences.
         </div>
       </div>
+    </Section>
+  );
+}
+
+/**
+ * Settings → Publishing chapters: the publishing token, alone. Only a build
+ * with a proxy can publish through one; elsewhere the section would hold a
+ * token nothing reads, so it is not there. SettingsScreen wraps it folded.
+ */
+export function PublishingSection() {
+  if (!PROXY_URL) return null;
+  return (
+    <Section
+      title="Publishing chapters"
+      description="Only for publishing shared chapters from this tablet through the proxy. Reading a shared chapter needs nothing here."
+    >
+      <PublishTokenField />
     </Section>
   );
 }
@@ -181,6 +204,114 @@ function SunnahKeyField() {
         >
           Save
         </Button>
+        {saved && <span className="text-xs text-muted">Saved.</span>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 32 random bytes in base64url: 256 bits, so guessing it is hopeless, and in
+ * characters a shell, wrangler's prompt and a password field all take as they
+ * are. crypto.getRandomValues exists outside a secure context too (plain-HTTP
+ * LAN dev, trap 9), unlike crypto.subtle.
+ */
+function newPublishToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// The publishing token: what the Worker's SHARE_PUBLISH_TOKEN secret is set
+// to, so this tablet can publish, update and withdraw shared chapters through
+// the proxy. Generate fills the field and shows the value once, readable, for
+// the owner to copy into `wrangler secret put` on the PC; it is saved only by
+// Save, so pressing Generate by mistake never replaces a token the Worker
+// already has. The token is read and written only through services/secrets.
+function PublishTokenField() {
+  const [value, setValue] = useState(() => secrets.getPublishToken());
+  const [saved, setSaved] = useState(false);
+  // The value Generate made, shown in clear until the field changes or is
+  // saved. Nowhere else does the token appear on screen.
+  const [generated, setGenerated] = useState<string | null>(null);
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  const generate = () => {
+    const token = newPublishToken();
+    setValue(token);
+    setGenerated(token);
+    setCopy('idle');
+    setSaved(false);
+  };
+
+  const copyGenerated = async () => {
+    if (!generated) return;
+    try {
+      await navigator.clipboard.writeText(generated);
+      setCopy('copied');
+    } catch {
+      // No clipboard outside a secure context, or the browser refused; the
+      // value is on screen to select by hand.
+      setCopy('failed');
+    }
+  };
+
+  return (
+    <div className="rounded-md border border-rule p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="text-sm font-medium">Publishing token</span>
+        <span className="text-[10px] text-muted">optional</span>
+      </div>
+      <input
+        className={inputClass}
+        dir="ltr"
+        type="password"
+        autoComplete="off"
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setGenerated(null);
+          setSaved(false);
+        }}
+      />
+      <p className="mt-1 text-xs text-muted">
+        Lets this tablet publish shared chapters through the proxy, without the PC. It must be
+        the same value as the proxy's SHARE_PUBLISH_TOKEN secret. Like the keys above, it is
+        never in a backup, and a whole-tablet transfer carries it only when you tick "Include my
+        API keys".
+      </p>
+      {generated && (
+        <div className="mt-2 rounded bg-notice p-2 text-xs text-notice-ink">
+          <p>
+            A new token, not saved yet. Copy it now: once saved it is shown only as dots. Set it on
+            the proxy from the PC with{' '}
+            <code dir="ltr">npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml</code>{' '}
+            (and <code dir="ltr">--env staging</code> for staging, with a different token), then press
+            Save here.
+          </p>
+          <code dir="ltr" className="mt-1 block select-all break-all">
+            {generated}
+          </code>
+          <div className="mt-1 flex items-center gap-2">
+            <Button onClick={() => void copyGenerated()}>Copy</Button>
+            {copy === 'copied' && <span>Copied.</span>}
+            {copy === 'failed' && <span>Could not copy. Select the token above instead.</span>}
+          </div>
+        </div>
+      )}
+      <div className="mt-2 flex items-center gap-2">
+        <Button
+          onClick={() => {
+            secrets.setPublishToken(value);
+            setGenerated(null);
+            setSaved(true);
+            setTimeout(() => setSaved(false), 1800);
+          }}
+        >
+          Save
+        </Button>
+        <Button onClick={generate}>Generate</Button>
         {saved && <span className="text-xs text-muted">Saved.</span>}
       </div>
     </div>

@@ -69,6 +69,19 @@ import type { PageMeta } from '../platform/storage/StorageAdapter';
 export const SHARE_VERSION = 1;
 
 /**
+ * The largest sealed share the proxy stores: 1 MiB (the owner's answer to Q24
+ * in docs/plans/share-updates.md). It follows from the unit, a chapter (the
+ * comment at the top of this file): a link holds a bāb or the circle's
+ * portion of a tafsir, never a volume — and the proxy refuses anything larger
+ * than such a unit can come to. The five committed bundles are 45–375 KB.
+ * proxy/worker.js carries its own copy, since the Worker cannot import
+ * TypeScript, and scripts/verify-share-core.ts fails when the two differ.
+ * The download path has no cap: it keeps only the share sheet's 700 KB
+ * warning (LARGE_BUNDLE in ui/reader/ShareChapter.tsx), as the owner chose.
+ */
+export const SHARE_MAX_BYTES = 1024 * 1024;
+
+/**
  * The records a shared range points at, each collected once.
  *
  * Amendment 18 lists `gradings` separately from `hadithTexts`. They are one

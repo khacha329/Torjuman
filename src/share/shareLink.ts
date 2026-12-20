@@ -1,4 +1,6 @@
+import { PROXY_URL } from '../platform/http/proxyUrl';
 import { fromBase64Url, randomBytes, toBase64Url } from './crypto';
+import { proxyShareUrl } from './proxyShares';
 
 // The link, and why the whole of it lives after the `#`.
 //
@@ -109,9 +111,22 @@ function localUrl(id: string): string {
   return `${import.meta.env.BASE_URL}shares/${shareFileName(id)}`;
 }
 
-/** Candidate URLs for a share, in the order they should be tried. */
-export function shareUrls(id: string): string[] {
+/**
+ * Candidate URLs for a share, in the order they should be tried.
+ *
+ * The proxy first, on a build that has one (docs/plans/share-updates.md,
+ * P3-D3): a share published from the tablet lives only there, and an update
+ * from the tablet of a share once committed is newer there than in the
+ * repository. The link carries no marker of where a share lives: a marker old
+ * builds cannot parse drops them on the Library with no message, so every id
+ * is tried at the proxy, which costs a share that lives in git one KV read
+ * that misses. A Worker without the route answers its JSON 404, and the
+ * repository and the deployed copy follow as before. `proxyBase` is for the
+ * checks, which have no build-time proxy.
+ */
+export function shareUrls(id: string, proxyBase: string = PROXY_URL): string[] {
   const urls: string[] = [];
+  if (proxyBase) urls.push(proxyShareUrl(id, proxyBase));
   if (REMOTE_BASE) urls.push(`${REMOTE_BASE.replace(/\/+$/, '')}/${shareFileName(id)}`);
   urls.push(localUrl(id));
   return urls;

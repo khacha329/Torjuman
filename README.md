@@ -1097,6 +1097,20 @@ owner chose this over trim buttons in the by-āyāt view.
 The rubʿ table's CC BY 3.0 credit to Tanzil is in the generated file's
 header and `docs/RESOURCES.md`, but nowhere in the app (FOUND_ISSUES 241).
 
+**From the tablet, through the proxy.** On a build with a proxy and a
+publishing token saved (Settings → Publishing chapters, folded by default),
+the preview offers "Publish through the proxy" first: the sealed file goes to
+the Worker's `/shares/<id>` (KV, kept until withdrawn), and the record says
+so (`host: 'proxy'`). It is live at once; elsewhere within about a minute.
+Visitors try the proxy before git, and fall through when it has nothing or a
+file that will not open. Update and Withdraw in Published chapters act on
+the proxy too; downloading an update of a proxy-hosted link warns that the
+proxy's copy is what visitors get. KV keeps no old versions, but git keeps
+any committed copy. The token is an API key; proxy/README.md says how to
+set, rotate and probe it (`check.ps1 -Shares`). A leaked token can also put
+back an older sealed copy of a chapter it has seen; the owner accepted that
+risk on 2026-12-14, and rotating the token is the fix.
+
 ## Structured output
 
 The model is no longer *asked* for JSON — the shape is enforced. Anthropic gets

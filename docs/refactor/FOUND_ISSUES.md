@@ -7917,3 +7917,33 @@ credit lives only in the repository. The muṣḥaf text,
 copyright or licence line. Corrected on writing this entry: the plan's step
 10 said the app gives the text no credit at all. **Open: an owner
 decision** whether CC BY 3.0 wants a credit in the app (in Settings, say).
+
+## 242. React writes a saved key into its field's `value` attribute, so the key is in the page's HTML while Settings → API keys is open (2026-12-13, seen in Playwright; raised by the review of the shared-chapters plan's step 12)
+
+Every key field in `ui/settings/KeysSection.tsx` (`ProviderKeyField`,
+`SunnahKeyField`, and since step 12 `PublishTokenField`) is a controlled
+`<input type="password" value={value}>`. React DOM keeps the `value`
+attribute in step with the value it renders, so a saved key is not only
+the input's `value` property but also an attribute in the DOM:
+`document.documentElement.outerHTML` contains it, and so does anything that
+serialises the page while the section is mounted. Seen on the production
+build of 62a0840+ (React 19) with a fake Gemini key and a fake sunnah.com key
+in localStorage, on `#/settings/translation`: `getAttribute('value')`
+returned each key, `outerHTML` contained it, and a value typed into a field
+was in the attribute at once. `type="password"` only hides the characters
+on screen. Nothing in the app reads or sends the page's HTML, so the key
+does not leave the device this way, and the property holds the same value
+in any case; but a check that dumps the DOM (check U's captures, which is
+why that check never seeds a key, `verify-markup.mjs`) or an extension
+reading the page sees it. `defaultValue` would not help: it is the
+attribute. A fix would render the fields with neither, set the saved key
+into the input's `value` property through a ref, and read it back on Save,
+which leaves the attribute empty (unchecked). Left as it is, for the owner
+to decide.
+
+Wider than the title says (2026-12-14, seen in check verify:share at step
+14 of part 3): `SettingsScreen` keeps every tab mounted, the ones not shown
+`hidden`, so the attribute holds the saved keys while *any* Settings tab is
+open, Settings → Data's Published chapters included, not only API keys.
+verify:share's token checks take that one field out and allow it on a
+Settings page only; the token anywhere else in the page fails them.

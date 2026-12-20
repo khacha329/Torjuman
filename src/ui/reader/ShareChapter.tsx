@@ -1,11 +1,24 @@
 import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../../app/AppContext';
 import { hrefFor } from '../../app/router';
+import { useKeyChanges } from '../../app/useKeyChanges';
+import { useOnline } from '../../app/useOnline';
+import { secrets } from '../../services/secrets';
 import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
 import type { Block, Entity, ShareRecord, TocNode } from '../../types';
 import { statsFor } from '../../share/bundle';
 import { chapterRange, orderRange, tocSubtree } from '../../share/buildBundle';
 import { InsecureContextError } from '../../share/crypto';
+import {
+  PROXY_COPY_WINS_TEXT,
+  PROXY_LIVE_TEXT,
+  PROXY_SHARES_AVAILABLE,
+  ProxyShareError,
+  proxyPublishBlocker,
+  publishThroughProxy,
+  recordAfterDownload,
+  ShareNotRecordedError,
+} from '../../share/proxyShares';
 import { shareFileName, shareLinkFor } from '../../share/shareLink';
 import {
   droppedBy,
@@ -47,6 +60,21 @@ import { Button, Spinner } from '../kit';
 // person decides to make a chapter fetchable, and Amendment 18 is explicit that
 // this should be deliberate. The link is shown immediately and is dead until
 // the file is pushed, which the panel states in as many words.
+//
+// ---------------------------------------------------------------------------
+// Through the proxy (docs/plans/share-updates.md, part 3, P3-D4)
+//
+// On a build with a proxy the preview offers a second way, and defaults to it
+// when a publishing token is saved (Q30): "Publish through the proxy" PUTs the
+// same sealed bytes to the Worker's /shares/<id> (share/proxyShares.ts), and
+// the record is written, as hosted on the proxy, only after the Worker
+// stored it, so the link is shown only for a file that is live. The choice is
+// disabled, with what to do, when there is no token, no connection, or the
+// file is over the proxy's cap; the download stays. An update of a link that
+// has a copy on the proxy, downloaded for git instead, is warned about
+// plainly: visitors are served the proxy's copy first, so the committed file
+// would not be what they see. The token is read from services/secrets.ts at
+// the press and passed in; it is never shown, logged or put in a message.
 //
 // ---------------------------------------------------------------------------
 // Publish as (docs/plans/share-updates.md, D3 and Q1, Q4)
@@ -116,12 +144,17 @@ function download(bytes: Uint8Array, filename: string): void {
  * Android's "allow multiple downloads?" prompt, and a share should not open
  * with a permission dialog.
  */
-function downloadLink(id: string, link: string, title: string): void {
+function downloadLink(id: string, link: string, title: string, via: 'proxy' | 'download'): void {
+  // A share published through the proxy has no file to carry to the PC.
+  const filing =
+    via === 'proxy'
+      ? `Published through the proxy: there is no file to commit.\n\n`
+      : `File: ${shareFileName(id)}\n` +
+        `Put that file in public/shares/ (npm run share:add does it for you), ` +
+        `then commit and push to main.\n\n`;
   const text =
     `${title}\n\n${link}\n\n` +
-    `File: ${shareFileName(id)}\n` +
-    `Put that file in public/shares/ (npm run share:add does it for you), ` +
-    `then commit and push to main.\n\n` +
+    filing +
     `This link carries the only key to the chapter. Anyone who has it can read it.\n`;
 
   void saveFile(new Blob([text], { type: 'text/plain' }), `${id}.link.txt`);
@@ -149,13 +182,19 @@ interface Previewed {
   dropped: number | null;
   /** True while the file is sealed again for another "Publish as" choice. */
   resealing: boolean;
+  /** True while the file goes up to the proxy. */
+  uploading: boolean;
+  /** Why the last publish through the proxy failed; the preview stays to retry or download. */
+  failure: string | null;
+  /** The link, shown with the failure when the file is live but unrecorded (ShareNotRecordedError). */
+  failureLink: string | null;
 }
 
 type State =
   | { status: 'choosing' }
   | { status: 'working' }
   | ({ status: 'preview' } & Previewed)
-  | { status: 'published'; sealed: Sealed; link: string }
+  | { status: 'published'; sealed: Sealed; link: string; via: 'proxy' | 'download' }
   | { status: 'error'; message: string };
 
 /**
@@ -283,7 +322,7 @@ export function ShareChapter({
       target = preselect(records, bookId, pick);
       const { sealed, dropped } = await sealFor(storage, bookId, pick, target);
       if (run !== sealRun.current) return;
-      setState({ status: 'preview', pick, records, sealed, dropped, resealing: false });
+      setState({ status: 'preview', pick, records, sealed, dropped, resealing: false, uploading: false, failure: null, failureLink: null });
     } catch (cause) {
       if (run !== sealRun.current) return;
       setState({ status: 'error', message: messageOf(cause, target) });
@@ -294,11 +333,11 @@ export function ShareChapter({
   const retarget = async (previewed: Previewed, targetId: string | null) => {
     const target = previewed.records.find((record) => record.id === targetId) ?? null;
     const run = ++sealRun.current;
-    setState({ status: 'preview', ...previewed, resealing: true });
+    setState({ status: 'preview', ...previewed, resealing: true, failure: null, failureLink: null });
     try {
       const { sealed, dropped } = await sealFor(storage, bookId, previewed.pick, target);
       if (run !== sealRun.current) return;
-      setState({ status: 'preview', ...previewed, sealed, dropped, resealing: false });
+      setState({ status: 'preview', ...previewed, sealed, dropped, resealing: false, failure: null, failureLink: null });
     } catch (cause) {
       if (run !== sealRun.current) return;
       setState({ status: 'error', message: messageOf(cause, target) });
@@ -316,7 +355,9 @@ export function ShareChapter({
     // then, and a failed write here leaves it without one: Q14.) An update
     // replaces the record under the same id, with the new range and counts.
     try {
-      await storage.putShareRecord(sealed.record);
+      // An update keeps the target's host: a link with a copy on the proxy
+      // is still served from there (recordAfterDownload).
+      await storage.putShareRecord(recordAfterDownload(sealed.record, sealed.target));
     } catch (cause) {
       // The file exists and its record does not: on a new link nothing here
       // keeps its key, and on an update the record still describes the
@@ -330,7 +371,40 @@ export function ShareChapter({
       return;
     }
 
-    setState({ status: 'published', sealed, link });
+    setState({ status: 'published', sealed, link, via: 'download' });
+  };
+
+  /** Publish through the proxy: the PUT, then the record as hosted there. */
+  const publishThroughTheProxy = async (previewed: Previewed) => {
+    const { sealed } = previewed;
+    const run = ++sealRun.current;
+    setState({ status: 'preview', ...previewed, uploading: true, failure: null, failureLink: null });
+    try {
+      const stored = await publishThroughProxy(storage, sealed, sealed.target !== null, {
+        token: secrets.getPublishToken(),
+      });
+      if (run !== sealRun.current) return;
+      setState({
+        status: 'published',
+        sealed: { ...sealed, record: stored },
+        link: shareLinkFor({ id: sealed.bundle.id, key: sealed.key }),
+        via: 'proxy',
+      });
+    } catch (cause) {
+      if (run !== sealRun.current) return;
+      // A ProxyShareError's and a ShareNotRecordedError's messages are fixed
+      // sentences (or the Worker's own fixed JSON); anything else goes
+      // through messageOf, which keeps a stored key out of it. The link is
+      // shown only when the file is live and unrecorded: then it may be the
+      // only copy of the key.
+      const unrecorded = cause instanceof ShareNotRecordedError;
+      const failure =
+        cause instanceof ProxyShareError || unrecorded
+          ? cause.message
+          : `Nothing was published. (${messageOf(cause, sealed.target ?? sealed.record)})`;
+      const failureLink = unrecorded ? shareLinkFor({ id: sealed.bundle.id, key: sealed.key }) : null;
+      setState({ status: 'preview', ...previewed, uploading: false, failure, failureLink });
+    }
   };
 
   return (
@@ -354,6 +428,7 @@ export function ShareChapter({
           <Published
             sealed={state.sealed}
             link={state.link}
+            via={state.via}
             copied={copied}
             onCopy={() => {
               void navigator.clipboard.writeText(state.link).then(
@@ -374,6 +449,7 @@ export function ShareChapter({
               setState({ status: 'choosing' });
             }}
             onPublish={() => void publish(state.sealed)}
+            onPublishThroughProxy={() => void publishThroughTheProxy(state)}
           />
         ) : (
           <>
@@ -463,14 +539,29 @@ function Preview({
   onTarget,
   onBack,
   onPublish,
+  onPublishThroughProxy,
 }: {
   previewed: Previewed;
   onTarget: (targetId: string | null) => void;
   onBack: () => void;
   onPublish: () => void;
+  onPublishThroughProxy: () => void;
 }) {
-  const { sealed, records, dropped, resealing, pick } = previewed;
+  const { sealed, records, dropped, resealing, uploading, failure, failureLink, pick } = previewed;
   const { target } = sealed;
+  // Read while rendering, so a token saved in another tab enables the choice.
+  useKeyChanges();
+  const online = useOnline();
+  const blocker = PROXY_SHARES_AVAILABLE
+    ? proxyPublishBlocker({ tokenSaved: secrets.getPublishToken() !== '', online, bytes: sealed.bytes.length })
+    : null;
+  const proxyOffered = PROXY_SHARES_AVAILABLE && blocker === null;
+  // Q30: the proxy by default when it can be used. The owner's choice is
+  // kept across a "Publish as" reseal; a blocked proxy always falls back to
+  // the download, which is never blocked.
+  const [chosen, setChosen] = useState<'proxy' | 'download'>('proxy');
+  const via = proxyOffered ? chosen : 'download';
+  const busy = resealing || uploading;
   const picked = pick.range.blocks;
   const stats = statsFor(sealed.bundle);
   const rows: [string, string][] = [
@@ -556,24 +647,112 @@ function Preview({
             )
           )}
           {/* Q7, as in Settings' Update: the history is readable by anyone who
-              holds the key. */}
+              holds the key. Through the proxy (P3-D4, "Old versions") a PUT
+              overwrites and KV keeps no versions, so only a link that was
+              ever committed has a history. */}
           <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
-            Git keeps every version you push, all under this one key, so anyone with the link can
-            read the earlier ones too, notes you have since deleted included. If a version must not
-            reach them, publish it as a new link instead.
+            {via === 'proxy' ? (
+              <ProxyHistoryText host={target.host} />
+            ) : (
+              <>
+                Git keeps every version you push, all under this one key, so anyone with the link
+                can read the earlier ones too, notes you have since deleted included. If a version
+                must not reach them, publish it as a new link instead.
+              </>
+            )}
           </p>
         </>
       )}
 
+      {PROXY_SHARES_AVAILABLE && (
+        <fieldset className="space-y-1">
+          <legend className="mb-1 font-medium">How to publish</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="share-via"
+              checked={via === 'proxy'}
+              disabled={!proxyOffered || busy}
+              onChange={() => setChosen('proxy')}
+            />
+            <span>
+              Publish through the proxy
+              {blocker && <span className="block text-[11px] text-muted">{blocker}</span>}
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="share-via"
+              checked={via === 'download'}
+              disabled={busy}
+              onChange={() => setChosen('download')}
+            />
+            <span>Download the file (commit from the PC)</span>
+          </label>
+        </fieldset>
+      )}
+
+      {/* The owner's own stale-copy case: the proxy is tried before git, so
+          an update committed to git does not reach visitors while a proxy
+          copy exists. Shown on every build, a build without a proxy
+          included, since the deployed app still tries the proxy first. */}
+      {target?.host === 'proxy' && via === 'download' && (
+        <p className="rounded-md border border-notice-edge bg-notice px-2.5 py-2 text-[11px] text-notice-ink">
+          {PROXY_COPY_WINS_TEXT}
+        </p>
+      )}
+
+      {failure && (
+        <div className="rounded-md border border-danger-edge bg-danger px-2.5 py-2 text-[11px] text-danger-text">
+          <p>{failure}</p>
+          {failureLink && (
+            <p className="mt-1 break-all font-mono select-all" aria-label="The link">
+              {failureLink}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex gap-2">
-        <Button onClick={onBack} disabled={resealing}>
+        <Button onClick={onBack} disabled={busy}>
           Change the range
         </Button>
-        <Button variant="primary" onClick={onPublish} disabled={resealing}>
-          {target ? 'Download the update' : 'Download the file'}
-        </Button>
+        {via === 'proxy' ? (
+          <Button variant="primary" onClick={onPublishThroughProxy} disabled={busy}>
+            {target ? 'Publish the update' : 'Publish'}
+          </Button>
+        ) : (
+          <Button variant="primary" onClick={onPublish} disabled={busy}>
+            {target ? 'Download the update' : 'Download the file'}
+          </Button>
+        )}
       </div>
       {resealing && <Spinner label="Sealing…" />}
+      {uploading && <Spinner label="Publishing through the proxy…" />}
+    </>
+  );
+}
+
+/**
+ * What link holders can read after an update through the proxy. A link only
+ * ever on the proxy has no history: a PUT overwrites. One that was committed
+ * keeps every committed version in git, and after this update its git copy is
+ * an older fallback, served only when the proxy has none.
+ */
+function ProxyHistoryText({ host }: { host: ShareRecord['host'] }) {
+  return host === 'proxy' ? (
+    <>
+      The proxy keeps only the newest version, so link holders can read this one and whatever they
+      saved. If this link was ever committed to git as well, git still keeps those versions under
+      this key.
+    </>
+  ) : (
+    <>
+      This link was committed to git, which keeps every version you pushed under this one key. From
+      now on visitors get the proxy&apos;s copy, and the file in{' '}
+      <code className="rounded bg-notice-strong px-1">public/shares/</code> is an older fallback you
+      may delete. If a version must not reach link holders, publish it as a new link instead.
     </>
   );
 }
@@ -581,14 +760,33 @@ function Preview({
 function Published({
   sealed,
   link,
+  via,
   copied,
   onCopy,
 }: {
   sealed: Sealed;
   link: string;
+  via: 'proxy' | 'download';
   copied: boolean;
   onCopy: () => void;
 }) {
+  if (via === 'proxy') {
+    return (
+      <>
+        <p className="rounded-md border border-rule bg-parchment px-2.5 py-2 text-[11px]">
+          {sealed.target ? 'Updated on the proxy. The link is unchanged. ' : 'Published on the proxy. '}
+          {PROXY_LIVE_TEXT}
+        </p>
+        {sealed.target && sealed.target.host !== 'proxy' && (
+          <p className="text-[11px] text-muted">
+            The copy in <code className="rounded bg-rule/40 px-1">public/shares/</code> is now an
+            older fallback, served only if the proxy has none. You may delete it from the repository.
+          </p>
+        )}
+        <LinkBox sealed={sealed} link={link} via={via} copied={copied} onCopy={onCopy} />
+      </>
+    );
+  }
   return (
     <>
       {/* The filename is load-bearing and browsers do rename downloads, so it
@@ -648,6 +846,27 @@ function Published({
         </ol>
       )}
 
+      <LinkBox sealed={sealed} link={link} via={via} copied={copied} onCopy={onCopy} />
+    </>
+  );
+}
+
+/** The link, Copy and Save, and where it is kept: the same after either way of publishing. */
+function LinkBox({
+  sealed,
+  link,
+  via,
+  copied,
+  onCopy,
+}: {
+  sealed: Sealed;
+  link: string;
+  via: 'proxy' | 'download';
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  return (
+    <>
       <div>
         <p className="mb-1 font-medium">The link</p>
         <p
@@ -659,7 +878,7 @@ function Published({
         <div className="flex flex-wrap gap-2">
           <Button onClick={onCopy}>{copied ? 'Copied' : 'Copy link'}</Button>
           <Button
-            onClick={() => downloadLink(sealed.bundle.id, link, sealed.bundle.title)}
+            onClick={() => downloadLink(sealed.bundle.id, link, sealed.bundle.title, via)}
           >
             Save link as a file
           </Button>

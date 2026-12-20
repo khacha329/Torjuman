@@ -69,9 +69,13 @@ export const FAKE_KEYS = {
   'shamela-reader.anthropic-api-key': 'sk-ant-d-check-not-a-real-key',
   'shamela-reader.gemini-api-key': 'AIza-d-check-not-a-real-key',
   'shamela-reader.sunnah-api-key': 'sunnah-d-check-not-a-real-key',
+  // The proxy publishing token (docs/plans/share-updates.md, step 12): an API
+  // key under the Never rule, so held to the same three assertions. Missing
+  // from API_KEY_STORAGE_KEYS, it would be in the file written without keys.
+  'shamela-reader.share-publish-token': 'publish-d-check-not-a-real-token',
 } as const;
 
-/** The sending tablet's localStorage: the three keys, one app entry, one foreign. */
+/** The sending tablet's localStorage: the four keys, one app entry, one foreign. */
 const SOURCE_LOCAL: [string, string][] = [
   ...Object.entries(FAKE_KEYS),
   ['shamela-reader.onboarded', '1'],

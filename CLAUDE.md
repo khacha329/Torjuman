@@ -172,7 +172,8 @@ Each went wrong once. "§" is a README heading.
     `importScripts`; the base path is from `GITHUB_REPOSITORY`.
 11. Proxy routes live in three places that must agree: `WebHttpClient.ts`
     (`PROXIED_ORIGINS`), `vite.config.ts`, `proxy/worker.js` (`ROUTES`).
-    proxy/README.md.
+    The Worker's own routes, `/transfer/` and `/shares/`, are in none of the
+    three: worker.js handles them before its forwarding table. proxy/README.md.
 12. Pages deploys sometimes sit "queued": the owner force-cancels and re-runs.
 
 ## Style

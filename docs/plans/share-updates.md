@@ -1727,6 +1727,66 @@ These come after part 1's step 5 (they need the record fields and
   refuses or cuts the mismatch, the counting transform is a second guard
   that the platform never exercises, and step 11's comment says so.
 
+As built (step 11, on `claude/share-publish` from main at 666f705):
+
+- `handleShares` in `proxy/worker.js`, dispatched on `/shares/` right after
+  `/transfer/` and before the forwarding code; `ROUTES` is unchanged, with
+  the Worker-own sentence beside it and in proxy/README "Keeping the two
+  proxies in step". The sentence beside `PROXIED_ORIGINS` and the dev proxy,
+  and CLAUDE.md trap 11, are left to step 15 (those files are not step 11's).
+- Order of the checks: OPTIONS (the route's own preflight, or 403); a refused
+  origin 403; no `SHARES` binding or no (or an empty) `SHARE_PUBLISH_TOKEN`
+  501 for every method, GET included, as P3-D1 reads; a path that is not
+  `/shares/<22 base64url>` 404; GET (stream from KV, `no-store`, CORS,
+  `Vary`; JSON 404 when absent); any method but PUT and DELETE 405; then the
+  token (401 "Not allowed.", the same for missing and wrong) before any KV
+  call or any read of the body; DELETE 204 always; PUT needs a decimal
+  `Content-Length` above 0 (411) and at most `SHARE_MAX_BYTES` (413).
+- The counting transform errors on more bytes than `Content-Length` said
+  (413; since the length was checked against the cap, this also holds the
+  cap) and on fewer (400), which is stricter than P3-D1's "past
+  `SHARE_MAX_BYTES`": a body may not run past its own stated length either.
+  It holds back the first bytes until the 28-byte header (magic, flags, id
+  length, 22-byte id) has arrived and answers 400 for a wrong magic (HSH1
+  included), an id length other than the path id's, a different id, or a
+  file that ends inside its header. A storage error that is not one of these
+  refusals is a fixed 500 text. If a put ever succeeded although the
+  transform refused, the id is deleted and the refusal answered (which
+  would also drop the previous version of an update; reachable only if
+  Cloudflare's KV swallowed the stream's error).
+- On Cloudflare the checked stream also goes through
+  `FixedLengthStream(declared)`, so KV receives a stream of known length, as
+  the relay's `request.body` is; whether KV accepts one of unknown length is
+  unchecked (R2 does not). Node has no `FixedLengthStream`, so the core check
+  runs without it, and only staging exercises it: the staging round must
+  include one good PUT and a GET of it.
+- `tokenMatches`: SHA-256 of both, XOR-accumulate over the 32 bytes, no early
+  exit; a missing header is hashed as the empty string. `timingSafeEqual` is
+  not used and still unchecked.
+- `SHARE_MAX_BYTES` (1 MiB) was added to `src/share/bundle.ts` in this step,
+  with P3-D5's sentence, because the core check compares the two caps; it
+  has no reader in the app until steps 13–14.
+- `wrangler.toml`: `[[kv_namespaces]] SHARES` = 784708168f2f4c4280dd0f8b7ea1c122
+  and `[[env.staging.kv_namespaces]] SHARES` = bf67d573b5614fff9aa5d6147bb78ae0,
+  both bound as `SHARES`.
+- `verify-share-core.ts` gains the Worker section: 76 checks on the real
+  `worker.js` with an in-memory KV that counts its calls, every path in the
+  list above, plus a refused update leaving the stored version, the
+  forwarding preflight not inviting `X-Publish-Token`, a forwarded route
+  never passing the header upstream, bodies sent in small chunks (so the
+  header is held back across chunks), and a scan of every answer for the
+  token. The core is now 87 checks. Whether a put whose stream errors
+  leaves Cloudflare's KV untouched is stated as expected, not proved, in the
+  comments: only the staging probe can show it.
+- There are five committed bundles since 666f705 (45–375 KB), not the four
+  (235–375 KB) that P3-D1 and P3-D5 cite; the new comments say five, and the
+  22-character id holds for all five.
+- Not built here: the staging probe in `proxy/check.ps1`. The steps table
+  puts `check.ps1` in step 15, and the per-step text above puts this probe
+  in step 11; left for the owner to say which. Built on 2026-12-14 as
+  `check.ps1 -Shares`, by the owner's answer to question 2 (Owner's
+  answers, "Part 3's six open questions").
+
 **12. The token.**
 
 - The storage key goes in `API_KEY_STORAGE_KEYS`, with the getter, setter and
@@ -1740,6 +1800,43 @@ These come after part 1's step 5 (they need the record fields and
 - Gap: whether the browser offers to save the field as a password is a
   tablet question (M).
 
+As built (step 12):
+
+- `secrets.ts`: `SHARE_PUBLISH_TOKEN_KEY = 'shamela-reader.share-publish-token'`,
+  listed in `API_KEY_STORAGE_KEYS` (so the `storage` listener and the
+  transfer's filter both see it), with `getPublishToken` and
+  `setPublishToken` (trimmed, cleared on empty, like the other keys).
+- `KeysSection.tsx`: `PublishTokenField`, rendered only when `PROXY_URL` is
+  set (a new edge ui/settings → platform/http; layers and docs:map hold).
+  Generate makes 32 bytes from `crypto.getRandomValues` in base64url (no
+  `crypto.subtle`, so it works on plain-HTTP LAN dev, trap 9), fills the
+  field and shows the value in clear once, with Copy and the one
+  `wrangler secret put` command for production, saying to add
+  `--env staging` (with a different token) for staging. (This note said
+  "the two commands" until step 13; the UI has always shown one.)
+  **It does not save**: Save does. So a
+  Generate pressed by mistake never replaces a token the Worker already
+  has; the shown value disappears on Save or on typing. No confirm dialog,
+  which DuckDuckGo's WebView may suppress. A clipboard refusal says to
+  select the value by hand.
+- D: `FAKE_KEYS` gains `publish-d-check-not-a-real-token`, so the existing
+  assertions hold it too: absent from the work backup, every per-book file
+  and the whole-tablet file without keys; present in the one with keys.
+  `storage.json` moved by 8 lines added and 4 changed, all from that entry: the
+  localStorage records of work-backup/export, book-transfer/export,
+  device-transfer/export and device-transfer/restore-with-keys gain it
+  (restore-without-keys does not), and the with-keys file gains its line
+  (12,042 → 12,114 bytes uncompressed, its SHA-256 with it). The
+  without-keys file is byte for byte unchanged.
+- Q: `values.secrets` records `API_KEY_STORAGE_KEYS` with the new name and
+  two steps for the token (saved trimmed, not a provider key; cleared).
+  `requests.json` moved in those lines only.
+- U: the two `settings-proxy-tab-translation.html` lines (both sizes) were
+  re-baselined: the proxy build's API keys gain the empty Publishing token
+  field. No other HTML file moved; the plain build's captures have no
+  field. U's PNG lines do not match in this container whatever the change
+  (the known Q13 gap), and none were rewritten.
+
 **13. Client and visitor order.**
 
 - `proxyShares.ts`: `putShare(id, bytes, { token, base?, fetch? })` and
@@ -1752,6 +1849,46 @@ These come after part 1's step 5 (they need the record fields and
   only in `X-Publish-Token`, only towards `/shares/`; never in a URL, body or
   other header; no `Authorization`. `requests.json` is re-baselined with the
   new entries only.
+
+As built (step 13):
+
+- `share/proxyShares.ts`: `putShare(id, bytes, { token, base?, fetch? })`
+  and `deleteShare(id, { token, base?, fetch? })`, `proxyShareUrl`,
+  `PROXY_SHARES_AVAILABLE`, and `ProxyShareError` with a `kind` the sheet
+  can act on (`no-proxy`, `no-token`, `too-large`, `refused-token`,
+  `not-set-up`, `unreachable`, `refused`, `server`). Before any request it
+  refuses a missing proxy, an empty token, and bytes over
+  `SHARE_MAX_BYTES`. The token is passed in by the caller and goes only in
+  `X-Publish-Token`; every message is a fixed string or "The proxy said:"
+  with the Worker's JSON `error`.
+- Retries as the relay (three attempts, waits of 1 s and 2 s) on a 5xx and on
+  a thrown fetch, never on a 4xx, **and never on a 501**: a Worker without
+  share storage stays so until the owner sets it up. A thrown fetch after
+  the retries is one message for both causes, since the browser cannot tell
+  a dropped connection from an old Worker's refused preflight: "Could not
+  reach the proxy. If this keeps happening while you are online, the proxy
+  cannot store shares yet and needs redeploying." P3-D4 gave the redeploy
+  sentence alone.
+- `shareUrls(id, proxyBase = PROXY_URL)` puts `<proxy>/shares/<id>` first.
+  `loadShare(ref, { proxyBase?, fetch? })` tries each URL and moves on after
+  a non-OK answer, a thrown fetch, or a file that will not open. The first
+  file that opens wins, and only then is its version checked, so a newer
+  format at the proxy is reported, not skipped for an older git copy. With
+  nothing opening, the last open failure is the message if any file
+  arrived; otherwise "could not be found" with every place tried, as
+  before. An insecure context stops at once. The visitor's texts are
+  otherwise unchanged (verify:share's 191 checks pass as before).
+- The edge share → platform/http (P3-D8); `docs:map` rewritten.
+- Q: 25 scenarios, `requests.json` grew by 761 lines, none changed. A
+  binary body is recorded as `bodyBytes`. The fake token joins Q's fake keys,
+  so the old containment checks cover it on every request to the model
+  hosts and the library sources, and in every result, mapped error,
+  progress string and warning. New: requests to the proxy's `/shares/` and
+  the app's own `/shares/` carry it in exactly `x-publish-token` on a PUT or
+  DELETE and nowhere on a GET; console.log, info and debug and the
+  retrieval log are searched for it in every scenario. The sealed files'
+  lengths (332 and 336 bytes) depend on gzip's output, which could differ
+  on another Node's zlib; unchecked on the owner's PC.
 
 **14. The UI.**
 
@@ -1776,6 +1913,68 @@ These come after part 1's step 5 (they need the record fields and
 - U: the reader-share capture changes only if the sheet's first state
   changes. The Published chapters capture gets the host line. Both are named.
 
+As built (step 14, after merging PR #88's branch at 0f54ad7 into this one,
+b2d1b58):
+
+- `ShareRecord.host?: 'repo' | 'proxy'` (types/share.ts), an optional row
+  field: no store, index or key path, so no `DB_VERSION` (trap 6); D is
+  unchanged. Absent reads as `'repo'`.
+- `share/proxyShares.ts` gains the rules both screens share:
+  `publishThroughProxy` (the PUT, then the record with `host: 'proxy'`, only
+  after the 204; a first publish whose record then fails to write is deleted
+  from the proxy again, best effort, since nothing else holds its key;
+  replaced on 2026-12-14 by question 6's answer: one retry, then the link,
+  and no delete),
+  `recordAfterDownload` (an update downloaded for git keeps the target's
+  host), `proxyPublishBlocker` (no token, offline, over the cap: the
+  sentence beside the disabled choice) and the texts `PROXY_LIVE_TEXT` and
+  `PROXY_COPY_WINS_TEXT`.
+- The share sheet's preview: on a build with a proxy, "How to publish" with
+  "Publish through the proxy" (the default when usable, Q30) and "Download
+  the file (commit from the PC)". The button reads Publish / Publish the
+  update. The by-āyāt picker and "Publish as" are untouched; the choice
+  survives a "Publish as" reseal. Published through the proxy, the panel
+  says it is live (P3-D4's sentence), shows the link and no filing steps;
+  a repo-hosted link updated this way says its git copy is now an older
+  fallback. The Q7 notice under the proxy says KV keeps only the newest
+  version, and git any committed ones.
+- Settings → Published chapters: each row says "on the proxy" or "in
+  public/shares/". Update offers the same choice. Withdraw of a
+  proxy-hosted record is "Delete it from the proxy": DELETE with the token,
+  the record forgotten only after the 204, a failure shown and both kept;
+  it names the git file to delete too, in case the link was committed.
+- The owner's stale-copy case (step 13's review): **a warning**, the
+  smallest path that fits P3-D4. Downloading an update of a proxy-hosted
+  link, in the sheet or in Settings, shows "This link has a copy on the
+  proxy, and visitors are served that copy before any file in git, so a
+  file you download and commit will not be what they see. Publish this
+  update through the proxy instead." The record keeps `host: 'proxy'`, so
+  Withdraw still deletes the proxy copy. Not done: deleting or updating the
+  proxy copy automatically on a download, which would be a second network
+  action hidden behind "Download".
+- Error texts are `ProxyShareError`'s own (step 13): 401, 413, 501, and a
+  thrown fetch's "needs redeploying". A record write failing after the
+  204 says what is live and what the record still describes.
+- verify:share (T): the build gets `VITE_PROXY_URL=https://proxy.example.test`;
+  its `/shares/` route is answered by the real `proxy/worker.js` in-process
+  (in-memory KV, a fake token), its preflight enforced as a browser would.
+  The old Worker is `proxy/worker.js` at 666f705, read with `git show`.
+  Every earlier visitor case now meets the Worker's 404 first; the "could
+  not be found" detail lists three places. The scenarios are the ten
+  listed above, at both sizes (79 new checks, 334 in all), screenshots
+  30–38 in each profile's folder. Playwright does not list a routed
+  request's Content-Length; the harness sets it from the body, as the
+  browser sends it.
+- The token checks found FOUND_ISSUES 242 wider than recorded: Settings
+  keeps every tab mounted, so the API keys field holds the saved token in
+  its `value` attribute on Settings → Data too. Recorded in 242, left for
+  the owner; the check allows exactly that one field, on a Settings page.
+- Q (step 13's review): a share body is no longer recorded as `bodyBytes`
+  (gzip-dependent). It is opened with the scenario keys and recorded as
+  `shareBody`: the header id, which key opens it, and the bundle's id,
+  title, revision, JSON length and SHA-256. 15 entries changed, nothing
+  else.
+
 **15. Docs and the live probe.**
 
 - `check.ps1` gains three probes:
@@ -1793,6 +1992,19 @@ These come after part 1's step 5 (they need the record fields and
   `share/` line.
 - STATUS: the row.
 - `npm run docs:map`, because `share` gains `platform/http`.
+- proxy/README, from step 11's review: the sentence on `wrangler tail` and
+  `[observability]` should say that turning logging on while debugging may
+  record request headers, `X-Publish-Token` among them, so it must be off
+  again before the token is used, or the token rotated after.
+
+As built (step 15, short by the owner's word of 2026-12-14): the probes
+are `check.ps1 -Shares` (built with the answers, before this step); README
+"Shared chapters" gains "From the tablet, through the proxy"; ARCHITECTURE's
+Worker diagram gains `/shares/` and flow 6 names `proxyShares`; trap 11 says
+the Worker's own routes are in none of the three lists; P3-R3 and
+proxy/README record the rollback risk as accepted, rotation the fix; the
+proxy/README logging sentence names `X-Publish-Token`. The CLAUDE.md Never
+bullet already named the token (Q21); the map's `share/` line is unchanged.
 
 **16. Staging, then release** (the owner):
 
@@ -1839,7 +2051,10 @@ proxy yet.
 - **P3-R3. A leaked token.** It can fill storage, overwrite or delete known
   ids, and break git links. It can never read plaintext. Mitigated by
   per-environment tokens, rotation, no listing, and fall-through on a failed
-  open. Caught by verify:share's garbage-at-a-git-id scenario.
+  open. Caught by verify:share's garbage-at-a-git-id scenario. It can also
+  put back an older sealed copy it has seen (a rollback), which the app
+  cannot tell from an update: **accepted** by the owner on 2026-12-14
+  ("5 accept and document; rotation is the fix", Owner's answers).
 - **P3-R4. A timing leak in the comparison.** Hash-then-XOR over fixed
   32-byte digests. Caught by reading (the reviewer). Timing cannot be
   measured here.
@@ -3123,3 +3338,44 @@ written under the question above, unchanged.
   14 builds its publish choice without part 4's box beside it, and step 23
   extends the README section when part 4 comes. Q6's "yes" stands as
   answered, but step 9 is not built.
+- **Part 3's six open questions** (2026-12-14, the owner's words in chat):
+  "Answers: 1 yes, staging only. 2 step 11. 3 yes, delete; check size and
+  token before writing. 4 hide it under a closed "Publishing chapters"
+  section. 5 accept and document; rotation is the fix. 6 retry once, then a
+  plain error that shows the link. Merge #88 now. Then continue part 3; keep
+  step 15's docs short."
+
+  The questions, as the session put them: 1, may a session stage the
+  Worker; 2, does the staging probe go in step 11 or step 15; 3, should the
+  Worker delete a refused upload that Cloudflare stored anyway; 4, should
+  the Publishing token field be hidden from students; 5, the leaked-token
+  rollback (a leaked token can put an older sealed copy back); 6, a record
+  write that fails after a good PUT.
+
+  The session's notes (2026-12-14), not the owner's words:
+  - 1: a session may run `npm run proxy:stage` only; `proxy:deploy` stays
+    the owner's.
+  - 2: the probe is `proxy/check.ps1 -Shares`, staging by default, the
+    token from a prompt without echo (`HASHIYA_PUBLISH_TOKEN` only for a
+    value set other than by typing it into a console, whose history file
+    would keep it), handed to curl in a header file deleted at the end;
+    curl's errors go to a file (`--stderr`), not through PowerShell. Run against the real
+    `worker.js` behind a local Node server (not committed); not yet run
+    against staging.
+  - 3: already so in step 11: the token is checked before any KV call, and
+    the Content-Length against the cap before the one `put`; the body is
+    checked as it streams, and the delete after a refused put stays. A
+    comment at the `put` now says so. No path wrote earlier.
+  - 4: Settings → Publishing chapters, its own section after API keys,
+    folded by default with the Settings sections' own fold (Collapsible),
+    and absent on a build without a proxy. The "no token" sentence now
+    names it.
+  - 5: step 15 (P3-R3 and proxy/README "What a leaked token allows").
+  - 6: `publishThroughProxy` writes the record, and once more on failure;
+    then `ShareNotRecordedError`, whose fixed sentence says the chapter is
+    live and this device has no record of it (or, on an update, that the
+    record still describes the version before), shown with the link in the
+    sheet and in Settings. A first publish is **no longer deleted** from
+    the proxy after a failed record write, as step 14 did: a link shown
+    for a file just deleted would be dead. The file stays, reachable by
+    the link alone; proxy/README says how to delete one by hand.
