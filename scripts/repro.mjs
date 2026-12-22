@@ -1424,6 +1424,7 @@ async function runTaps(entry, result) {
   const before = Date.now();
   const sentBefore = paid.sent;
   const failures = [];
+  const { nothingToTranslate } = await server.ssrLoadModule('/src/ui/reader/translateAhead.ts');
   const rowsNow = async () => (await rowsOf('quickTranslations')).filter((row) => row.bookId === file.book.id);
   try {
     await openAt(file, blocks[0].id);
@@ -1437,6 +1438,8 @@ async function runTaps(entry, result) {
         await shown.waitFor({ timeout: 10_000 });
       } catch {
         tap.notice = await noticeText().catch(() => null);
+        tap.nothing = nothingToTranslate(block);
+        if (tap.nothing) continue; // A divider opens nothing, on purpose.
         failures.push(`${block.id}: the tap opened nothing`);
         continue;
       }

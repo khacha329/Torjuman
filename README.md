@@ -1224,6 +1224,8 @@ high demand" (503), and the card failed at once. Now (lane B2, 2026-11-26):
   0.5 s and 1 s (or a `retry-after`). A 429 keeps its
   own retries, and waits at most 60 s for a `retry-after`: a longer one fails
   the card at once and says how long Gemini asked to wait (FOUND_ISSUES 67).
+  A 503 or 500 that Gemini sends inside a reply it had begun counts the same
+  (FOUND_ISSUES 249).
 - **Then the fallback chain** (`translation/providers/fallback.ts`). A Gemini
   profile asks its own model, then every other offered Gemini model in the
   order 3.8 Flash → 3.6 Flash → 3.5 Flash Lite → 3.1 Flash Lite, then Claude

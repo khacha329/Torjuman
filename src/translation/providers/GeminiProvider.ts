@@ -24,7 +24,10 @@ import { delay } from '../../lib/delay';
 import {
   GEMINI_FINISH_REASONS,
   GEMINI_NO_FINISH_REASON,
+  geminiErrorOf,
   geminiHttpError,
+  isGeminiBusy,
+  type GeminiErrorBody,
   geminiModelUrl,
   postGemini,
   readRetryAfter,
@@ -89,6 +92,8 @@ interface GeminiChunk {
   usageMetadata?: GeminiUsageMetadata;
   /** Set, with no candidates, when Gemini refuses the prompt itself. */
   promptFeedback?: { blockReason?: string };
+  /** Set, with no candidates, when the service fails after the reply began. */
+  error?: GeminiErrorBody;
 }
 
 export class GeminiProvider implements TranslationProvider {
@@ -179,7 +184,10 @@ export class GeminiProvider implements TranslationProvider {
    * shorter passage reproduces less. Every whole segment that came back is
    * kept, whatever happens after it — a reply that stops part-way, or a part
    * that fails, ends the run as a partial result (`incomplete`) rather than an
-   * error, and only a run with nothing to show throws.
+   * error, and only a run with nothing to show throws. The exception is a
+   * service that says it is busy partway through the first reply: that error
+   * goes to the fallback, whose next model answers the whole passage
+   * (FOUND_ISSUES 249).
    */
   async translate(
     request: TranslationRequest,
@@ -246,16 +254,19 @@ export class GeminiProvider implements TranslationProvider {
           key,
           (streamed) => onChunk?.(earlier ? `${earlier}\n${streamed}` : streamed),
           onRequest,
+          segments.length > 0,
         );
       } catch (caught) {
         // A connection dropped mid-reply still delivered whatever came before
         // the drop, kept as the error's raw: its whole segments are kept too.
-        if (caught instanceof TranslationError && caught.kind === 'network' && caught.raw) {
+        // So is what a busy service sent of a later part (`keepBusyText`).
+        const busy = caught instanceof TranslationError && caught.condition === 'overloaded';
+        if (caught instanceof TranslationError && (caught.kind === 'network' || busy) && caught.raw) {
           const read = readReply(partRequest.targetText, units, caught.raw);
           segments.push(...read.segments);
           raws.push(caught.raw);
           if (segments.length > 0) {
-            return partial('none', caught.message, resumeOffset(text, part, read));
+            return partial(busy ? caught.stopReason : 'none', caught.message, resumeOffset(text, part, read));
           }
           // Every part's text so far, not only this one's (FOUND_ISSUES 101).
           throw withSpent(caught.with({ raw: raws.join('\n') }));
@@ -367,6 +378,12 @@ export class GeminiProvider implements TranslationProvider {
     key: string,
     onChunk: (partial: string) => void,
     onRequest?: () => void,
+    /**
+     * Put what a busy service had sent on the error. Only for a part after one
+     * that gave segments: the run then ends as a partial result, so no other
+     * model is asked and the text would be lost for nothing.
+     */
+    keepBusyText = false,
   ): Promise<GeminiReply> {
     const url = geminiModelUrl(request.model, 'streamGenerateContent?alt=sse');
 
@@ -382,14 +399,25 @@ export class GeminiProvider implements TranslationProvider {
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
     };
-    // A reply cut off at MAX_TOKENS used its tokens before the retry asked
-    // again: they are added here, since each reply's chunks report that
-    // reply's totals only and the retry's overwrote them (FOUND_ISSUES 155).
+    // A reply cut off at MAX_TOKENS, or by a busy service, used its tokens
+    // before the retry asked again: they are added here, since each reply's
+    // chunks report that reply's totals only and the retry's overwrote them
+    // (FOUND_ISSUES 155).
     const earlierAttempts: TranslationUsage = {
       inputTokens: 0,
       outputTokens: 0,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
+    };
+
+    const startAgain = () => {
+      text = '';
+      finishReason = undefined;
+      blockReason = undefined;
+      for (const field of ['inputTokens', 'outputTokens', 'cacheReadTokens'] as const) {
+        earlierAttempts[field] += usage[field];
+        usage[field] = 0;
+      }
     };
 
     for (let attempt = 0; attempt <= GEMINI_MAX_RETRIES; attempt++) {
@@ -431,7 +459,7 @@ export class GeminiProvider implements TranslationProvider {
       // reached it, above, does not.
       onRequest?.();
 
-      if ((response.status === 503 || response.status === 500) && serverRetries < SERVER_RETRIES) {
+      if (isGeminiBusy(response.status) && serverRetries < SERVER_RETRIES) {
         await delay(serverRetryWaitMs(serverRetries));
         serverRetries++;
         attempt--; // The retry is for the server, not for rate limiting.
@@ -479,8 +507,9 @@ export class GeminiProvider implements TranslationProvider {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      let busy: GeminiErrorBody | undefined;
 
-      while (true) {
+      while (!busy) {
         let read: ReadableStreamReadResult<Uint8Array>;
         try {
           read = await reader.read();
@@ -513,6 +542,11 @@ export class GeminiProvider implements TranslationProvider {
             continue;
           }
 
+          if (chunk.error && isGeminiBusy(chunk.error.code) && finishReason === undefined) {
+            busy = chunk.error;
+            break;
+          }
+
           // Every part of every candidate, not the first: a response can carry
           // several parts and reading only one loses the rest of the answer.
           for (const candidate of chunk.candidates ?? []) {
@@ -539,17 +573,30 @@ export class GeminiProvider implements TranslationProvider {
         }
       }
 
+      // Busy after the reply had begun (FOUND_ISSUES 249): the same as a 503
+      // before it, so the same retries, and then the same error, which lets the
+      // next model answer the whole passage. What had arrived is let go: it is
+      // the free tier's, and text on this error would stop the fallback
+      // (`actsOnChain`), unless there is none to ask (`keepBusyText`). Its tokens are counted if a retry succeeds.
+      if (busy) {
+        void reader.cancel().catch(() => undefined);
+        if (serverRetries >= SERVER_RETRIES) {
+          const error = geminiErrorOf(busy.code!, busy, request.model);
+          throw keepBusyText && text ? error.with({ raw: text }) : error;
+        }
+        await delay(serverRetryWaitMs(serverRetries));
+        serverRetries++;
+        startAgain();
+        attempt--; // The retry is for the server, not for rate limiting.
+        continue;
+      }
+
       // Truncation is not a parse failure. Retry once with a larger budget
       // rather than telling the user the reply was malformed.
       if (finishReason === 'MAX_TOKENS' && !truncationRetried && budget < MAX_TOKENS_CEILING) {
         truncationRetried = true;
         budget = Math.min(budget * 2, MAX_TOKENS_CEILING);
-        text = '';
-        finishReason = undefined;
-        for (const field of ['inputTokens', 'outputTokens', 'cacheReadTokens'] as const) {
-          earlierAttempts[field] += usage[field];
-          usage[field] = 0;
-        }
+        startAgain();
         attempt--; // The retry is for length, not for rate limiting.
         continue;
       }

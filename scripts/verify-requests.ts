@@ -836,6 +836,14 @@ function geminiStream(chunks: GeminiChunk[]): Canned {
   return { status: 200, headers: { 'content-type': 'text/event-stream' }, body, pieceBytes: 23 };
 }
 
+/** A reply that began and then said the service is busy, as Gemini sent it on 2026-12-22 (FOUND_ISSUES 249). */
+function geminiBusyMidReply(chunks: GeminiChunk[], code = 503): Canned {
+  const begun = geminiStream(chunks);
+  if (!('body' in begun)) throw new Error('geminiStream answers with a body');
+  const error = { error: { code, message: 'This model is currently experiencing high demand. Please try again later.', status: 'UNAVAILABLE' } };
+  return { ...begun, body: `${begun.body}data: ${JSON.stringify(error)}\r\n\r\n${JSON.stringify(error, null, 2)}\n` };
+}
+
 function geminiError(status: number, message: string, apiStatus: string): Canned {
   return {
     status,
@@ -2100,6 +2108,18 @@ const HAIKU = models.CLAUDE_HAIKU_5_5;
 await scenario('gemini.translate.503-then-success', [gemini503(), geminiOk()], translateGemini(geminiRequest()));
 await scenario('gemini.translate.500-then-success', [geminiError(500, 'Internal error encountered.', 'INTERNAL'), geminiOk()], translateGemini(geminiRequest()));
 await scenario('gemini.translate.503-three-times', times(3, gemini503), translateGemini(geminiRequest()));
+// Busy after the reply began, one whole segment already there: the same retries.
+const midReply = () => geminiBusyMidReply([{ text: `[${JSON.stringify(piece(1, 1, 'The first sentence, for the test.'))}, {`, usage: { prompt: 320, candidates: 20 } }]);
+await scenario('gemini.translate.busy-mid-reply-then-success', [midReply(), geminiOk()], translateGemini(geminiRequest()));
+await scenario('gemini.translate.busy-mid-reply-three-times', times(3, midReply), translateGemini(geminiRequest()));
+// After a RECITATION split, the second half busy partway through: no other model
+// is asked, since the first half is kept, so its own first segment is kept too.
+await scenario(
+  'gemini.translate.second-half-busy-mid-reply',
+  [openBracket('RECITATION'), piecesOk(HALF), ...times(3, midReply)],
+  translateGemini(stopsRequest()),
+);
+await scenario('gemini.translate.busy-after-finish', [geminiBusyMidReply([{ text: JSON.stringify([piece(1, 1, 'The whole passage, for the test.')]), finishReason: 'STOP', usage: { prompt: 320, candidates: 20 } }])], translateGemini(geminiRequest()));
 await scenario('gemini.translate.retired-for-new-users', [geminiRetired('gemini-2.5-flash')], translateGemini(geminiRequest({ model: 'gemini-2.5-flash' })));
 // The same words with a 403: still the model, never "your key was rejected".
 await scenario(
@@ -2154,6 +2174,7 @@ const translateChain =
 const allBusyGemini = () => times(4 * 3, gemini503);
 
 await scenario('fallback.gemini.busy-then-flash-3.8', [...times(3, gemini503), geminiOk()], translateChain('gemini', FLASH_LITE_3_5));
+await scenario('fallback.gemini.busy-mid-reply-then-flash-3.8', [...times(3, midReply), geminiOk()], translateChain('gemini', FLASH_LITE_3_5));
 await scenario(
   'fallback.gemini.retired-model-stepped-over',
   [...times(3, gemini503), geminiRetired(FLASH_3_8), geminiOk()],
