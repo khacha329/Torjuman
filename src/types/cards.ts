@@ -81,6 +81,12 @@ export interface GlossaryFlag {
   english: string;
 }
 
+/** A stretch of a passage the translation left out: its length and first words. */
+export interface SkippedPassage {
+  words: number;
+  opening: string;
+}
+
 export interface TranslationCard extends CardBase {
   kind: 'translation';
   sourceText: string; // exact Arabic selected
@@ -95,6 +101,12 @@ export interface TranslationCard extends CardBase {
    */
   coverage?: number;
   reachedEnd?: boolean;
+  /**
+   * The longest stretch of the passage that did not come back, when it is long
+   * enough to report. Undefined when there is none, and on cards made before
+   * it was measured.
+   */
+  skipped?: SkippedPassage;
   profileId: string;
   promptVersion: number;
   glossaryHash: string;

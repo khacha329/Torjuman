@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { isIncomplete } from '../../translation/coverage';
+import { IncompleteNotice } from './IncompleteNotice';
 import { isModelWritten } from '../../translation/glossaryPass';
 import { Spinner } from '../kit';
 import { useApp } from '../../app/AppContext';
@@ -90,17 +90,7 @@ export const QuickTranslationView = memo(function QuickTranslationView({
           <strong>Only part of this paragraph was translated.</strong> {row.partial.message}
         </p>
       )}
-      {row.status === 'complete' &&
-        !row.partial &&
-        row.coverage !== undefined &&
-        isIncomplete({ sourceWords: 0, translatedWords: 0, ratio: row.coverage, reachedEnd: row.reachedEnd ?? true }) && (
-          <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
-            <strong>This translation is incomplete.</strong>{' '}
-            {row.reachedEnd === false
-              ? 'It stops before the end of the paragraph.'
-              : `About ${Math.round(row.coverage * 100)}% of the paragraph came back.`}
-          </p>
-        )}
+      <IncompleteNotice card={row} unit="paragraph" />
 
       {row.status === 'complete' && (
         <div className="space-y-2">

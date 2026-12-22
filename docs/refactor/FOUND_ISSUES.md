@@ -8000,3 +8000,14 @@ Of the 405 Haiku translations made for the comparison it is the only one that
 lost a paragraph of commentary. The check measures a share, so the longer the
 passage, the longer the gap it lets through; a limit on the longest run of
 missing words would see it. Not specific to Haiku. For the owner to decide.
+
+**Fixed on `claude/skipped-paragraph`** (the owner's word, 2026-12-22), for new
+cards: `coverageOf` also finds the longest stretch of the passage that is
+nowhere in the answer, and from 15 words the card says how many are missing and
+where they begin. The answer is aligned with the passage word by word, since a
+formula repeated in every paragraph would otherwise hide the hole; a text the
+book prints twice and the card gives once is not counted, and so neither is a
+skipped second wording of a ḥadīth when half its phrases stand in the first. Over the 404 saved
+Haiku cards it reports the one that lost the paragraph and no other. It does not
+see less than 15 words: one card lost a clause of nine. Cards made before it say
+nothing.

@@ -4621,7 +4621,7 @@ console.log('\n=== Itqan shards convert, and merge with Taqrīb (Amendment 17 Pa
 console.log('\n=== A translation that stops early is caught, not shown as complete ===');
 
 {
-  const { coverageOf, isIncomplete, MIN_COVERAGE } = await import('../src/translation/coverage');
+  const { coverageOf, isIncomplete, MIN_COVERAGE, MIN_SKIPPED_WORDS } = await import('../src/translation/coverage');
   const { maxTokensFor, outputCeilingFor, translateMaxTokens, MAX_TOKENS_CEILING } = await import(
     '../src/translation/models'
   );
@@ -4670,6 +4670,76 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
   expect('a repeated word must come back as often as it was sent', repeated.ratio < 0.8, '');
 
   check('an empty source is not reported as incomplete', coverageOf('', []).ratio, 1);
+
+  // A paragraph left out of the middle of a long passage: most of it came back
+  // and so did its closing words, so only its length in a row gives it away
+  // (FOUND_ISSUES 246). Each paragraph holds the same formula, as a book's do:
+  // looked up anywhere, it would cut the hole into pieces.
+  const numbered = (letter: string) =>
+    Array.from({ length: 24 }, (_, at) => `${letter}${'بتثجحخدذرزسش'[at % 12]}${'صضطظ'[at % 4]}${'عغفقكل'[Math.floor(at / 4)]}`);
+  const paragraph = (letter: string) => {
+    const words = numbered(letter);
+    return [...words.slice(0, 12), 'صلى الله عليه وسلم', ...words.slice(12)].join(' ');
+  };
+  const paragraphs = ['م', 'ن', 'ه', 'و', 'ي', 'ا', 'ب', 'ت'].map(paragraph);
+  const eightParagraphs = paragraphs.join('. ');
+  const segmentsOf = (texts: string[]) => texts.map((arabic) => ({ arabic }));
+
+  const skipping = coverageOf(eightParagraphs, segmentsOf(paragraphs.filter((_, at) => at !== 3)));
+  expect('a paragraph skipped in the middle passes the ratio and the tail', skipping.ratio >= MIN_COVERAGE && skipping.reachedEnd, String(skipping.ratio));
+  expect('  and is reported all the same', isIncomplete(skipping), '');
+  check('  with its length, the formula in it included', skipping.skipped?.words, 28);
+  check('  and its first words, as printed', skipping.skipped?.opening, paragraphs[3].split(' ').slice(0, 6).join(' '));
+  const vowelled = eightParagraphs.replace(paragraphs[3], paragraphs[3].replace(/^(.)/, '«$1َ'));
+  check(
+    '  in the book’s own spelling',
+    coverageOf(vowelled, segmentsOf(paragraphs.filter((_, at) => at !== 3))).skipped?.opening.slice(0, 3),
+    '«وَ',
+  );
+
+  check('a whole answer skips nothing', coverageOf(eightParagraphs, segmentsOf(paragraphs)).skipped, undefined);
+  check(
+    'a paragraph given in another place is moved, not skipped',
+    coverageOf(eightParagraphs, segmentsOf([paragraphs[3], ...paragraphs.filter((_, at) => at !== 3)])).skipped,
+    undefined,
+  );
+  check(
+    'a text the book prints twice and the card gives once is not skipped',
+    coverageOf([...paragraphs.slice(0, 4), paragraphs[3], ...paragraphs.slice(4)].join(' '), segmentsOf(paragraphs)).skipped,
+    undefined,
+  );
+  const shorter = (missing: number) =>
+    coverageOf(eightParagraphs, segmentsOf([...paragraphs.slice(0, 3), paragraphs[3].split(' ').slice(missing).join(' '), ...paragraphs.slice(4)]));
+  check('one word under the limit is let pass', shorter(MIN_SKIPPED_WORDS - 1).skipped, undefined);
+  check('  and the limit is not', shorter(MIN_SKIPPED_WORDS).skipped?.words, MIN_SKIPPED_WORDS);
+
+  // The same hole in an answer that also differs elsewhere, as Claude's echo
+  // does when it corrects a word: the alignment then has to find it. The
+  // paragraphs after and before share small words with the skipped one, and
+  // must not be matched into it and cut it up.
+  const withParticles = paragraphs.map((text) =>
+    text.split(' ').flatMap((word, at) => (at % 5 === 0 ? [['قال', 'من', 'في'][at % 3], word] : [word])).join(' '));
+  const corrected = (text: string) => text.split(' ').map((word, at) => (at === 9 ? 'مصحح' : word)).join(' ');
+  const echoed = withParticles.filter((_, at) => at !== 3);
+  const uneven = coverageOf(withParticles.join(' '), segmentsOf(echoed.map((text, at) => (at === 1 || at === 4 ? corrected(text) : text))));
+  check('a hole between corrected words is measured whole', uneven.skipped?.words, withParticles[3].split(' ').length);
+  // The paragraph after opens with the same «قال»: which of the two is missing
+  // cannot be told, so the opening may start a word late.
+  expect(
+    '  and begins at the paragraph, give or take the word it shares with the next',
+    withParticles[3].split(' ').slice(0, 7).join(' ').includes(uneven.skipped?.opening ?? 'none'),
+    String(uneven.skipped?.opening),
+  );
+  check(
+    'words written another way are not missing, however many in a row',
+    coverageOf(eightParagraphs, segmentsOf(paragraphs.map((text, at) => (at === 3 ? text.replace(/و/g, 'ؤا') : text)))).skipped,
+    undefined,
+  );
+  check(
+    'of two holes the longer is reported',
+    coverageOf(eightParagraphs, segmentsOf([paragraphs[0], paragraphs[1].split(' ').slice(16).join(' '), ...paragraphs.slice(2, 5), ...paragraphs.slice(6)])).skipped,
+    { words: 28, opening: paragraphs[5].split(' ').slice(0, 6).join(' ') },
+  );
 
   // ---- output ceilings ---------------------------------------------------
   //

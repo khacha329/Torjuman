@@ -13,7 +13,7 @@ import type {
 import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import { allProviders, badgeFor, providerFor, findModelOption, modelLabel, providerIdForModel } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
-import { isIncomplete } from '../../translation/coverage';
+import { IncompleteNotice } from './IncompleteNotice';
 import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
 import { useApp } from '../../app/AppContext';
@@ -236,27 +236,10 @@ export function TranslationCardView({
         <ErrorPanel card={card} onRetry={() => onRetranslate()} retrying={retranslating} />
       )}
 
-      {/* An answer that stopped early is well-formed and looks finished. The
-          only signal is the measurement, so it is stated plainly and above the
-          text rather than as a footnote under it — the point is to be seen
-          before the translation is trusted. Cards made before coverage was
-          measured have no value here and say nothing. A partial card says
-          it is incomplete in its own words, below, and is not told twice. */}
-      {card.status === 'complete' && !card.partial && card.coverage !== undefined && isIncomplete({
-        sourceWords: 0,
-        translatedWords: 0,
-        ratio: card.coverage,
-        reachedEnd: card.reachedEnd ?? true,
-      }) && (
-        <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
-          <strong>This translation is incomplete.</strong>{' '}
-          {card.reachedEnd === false
-            ? 'It stops before the end of the passage.'
-            : `About ${Math.round(card.coverage * 100)}% of the passage came back.`}{' '}
-          Translate a shorter selection, or use <em>Translate all</em> on a ḥadīth,
-          which goes block by block.
-        </p>
-      )}
+      <IncompleteNotice card={card} unit="passage">
+        Translate a shorter selection, or use{' '}
+        <em>Translate all</em> on a ḥadīth, which goes block by block.
+      </IncompleteNotice>
 
       {/* The reply stopped part-way and its whole segments were kept. Said
           above them, like the coverage notice, with why and with the one
