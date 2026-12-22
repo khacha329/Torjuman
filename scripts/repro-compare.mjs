@@ -784,10 +784,13 @@ function measureAll() {
     }
     rows.push(row);
   }
+  // Last, a selection with no Arabic words («* * *»): there is nothing in it to
+  // translate, so neither an answer nor a failure says anything about a model.
   // Worst first: a card the model failed on, then the commentary it dropped
   // (a run of words with no English at all), then how far the commentary's
   // wording is from the owner's card.
-  rows.sort((a, b) => Number(b.freshMeasures.failed) - Number(a.freshMeasures.failed)
+  rows.sort((a, b) => Number(a.oldMeasures.sourceWords === 0) - Number(b.oldMeasures.sourceWords === 0)
+    || Number(b.freshMeasures.failed) - Number(a.freshMeasures.failed)
     || b.dropped.fresh.lostWords - a.dropped.fresh.lostWords || b.prose.difference - a.prose.difference);
   return { rows, skipped, notRun, inScope: cards.length - skipped.length };
 }

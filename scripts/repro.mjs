@@ -178,7 +178,7 @@ import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
   asSent, redactor, roleFit, secretStorageNames, sharedFolder, startVite,
 } from './repro-lib.mjs';
-import { openLedger, worstCaseOf } from './repro-spend.mjs';
+import { hasFinalUsage, openLedger, worstCaseOf } from './repro-spend.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -390,15 +390,15 @@ await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
 });
 /**
  * Replace a request's reservation by its real cost. Only by a cost that is
- * known: a refusal by HTTP status is not billed, and a stream is priced once
- * it holds its final counts (`message_delta`). Anything else, a reply cut off
+ * known: a refusal by HTTP status is not billed, and a reply is priced once
+ * it holds its final counts (`hasFinalUsage`). Anything else, a reply cut off
  * on the way included, leaves the worst case standing.
  */
 function settleSpend(request, status, exchange) {
   const id = reservations.get(request);
   if (!id) return;
   if (status >= 400) ledger.settle(id, 0);
-  else if (/"type":\s*"message_delta"/.test(exchange.response ?? '')) ledger.settle(id, usageOf(exchange).costUsd ?? NaN);
+  else if (hasFinalUsage(exchange.response)) ledger.settle(id, usageOf(exchange).costUsd ?? NaN);
 }
 context.on('response', (response) => {
   const url = new URL(response.url());

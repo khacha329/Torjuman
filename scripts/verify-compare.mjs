@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { blindPairs, recordAnswer, serveBlind } from './repro-blind.mjs';
 import { compareDropped } from './repro-dropped.mjs';
 import { startVite } from './repro-lib.mjs';
-import { openLedger, worstCaseOf } from './repro-spend.mjs';
+import { hasFinalUsage, openLedger, worstCaseOf } from './repro-spend.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'torjuman-compare-'));
 const server = await startVite({ listen: false });
@@ -43,6 +43,13 @@ try {
     assert.ok(worstCaseOf(models, 'claude-haiku-5-5', 8000, 16000) >= real);
     // Past 100,000 prompt tokens Haiku 5.5 costs five times as much.
     assert.ok(worstCaseOf(models, 'claude-haiku-5-5', 100_001, 0) > 4 * worstCaseOf(models, 'claude-haiku-5-5', 100_000, 0));
+  });
+  await check('final usage is read from a stream and from a whole message, not from a cut one', () => {
+    assert.equal(hasFinalUsage('event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":5}}\n'), true);
+    assert.equal(hasFinalUsage('{"type":"message","usage":{"input_tokens":3,"output_tokens":5}}'), true);
+    assert.equal(hasFinalUsage('event: message_start\ndata: {"type":"message_start"}\n'), false);
+    assert.equal(hasFinalUsage('{"type":"message","usage":{"outp'), false);
+    assert.equal(hasFinalUsage(null), false);
   });
   await check('a ledger line that cannot be read stops the run', () => {
     const broken = mkdtempSync(join(folder, 'broken-'));

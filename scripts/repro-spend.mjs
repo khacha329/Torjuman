@@ -62,6 +62,22 @@ export function worstCaseOf(models, model, bodyBytes, maxTokens) {
   });
 }
 
+/**
+ * Whether a reply from Claude holds its request's final usage: a stream that
+ * reached `message_delta`, or a whole message that was not streamed. The
+ * ḥadīth excerpt is asked for without streaming, and a rule that knew only
+ * the stream left every one at its worst case, some fifty times its cost.
+ */
+export function hasFinalUsage(response) {
+  if (/^data:.*"type":\s*"message_delta"/m.test(response ?? '')) return true;
+  try {
+    const message = JSON.parse(response);
+    return message.type === 'message' && Number.isInteger(message.usage?.output_tokens);
+  } catch {
+    return false;
+  }
+}
+
 /** The ledger of the comparison whose results are in `folder`. */
 export function openLedger(folder, capUsd = COMPARISON_CAP_USD) {
   const path = join(folder, 'spend.ndjson');
