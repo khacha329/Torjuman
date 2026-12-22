@@ -2527,8 +2527,10 @@ glossary leaves in Arabic is written in Arabic. `needsSegmentRules`
 and is not edited for one model. Retested on 96 of the cards, the 56 Haiku had
 done worst on and 40 it had done well on, each translated once more without the
 rules and once with them, because a card chosen for being bad looks better the
-second time by chance alone (1,043 words with no English became 552 with
-nothing changed):
+second time by chance alone (on the 56, 1,043 words with no English became 552
+with nothing changed, and 503 with the rules, so what the rules gain on that
+fault shows in the reading, not in the script's count). 12 of the 96 had been
+used to try the wording:
 
 | 96 cards | Without the rules | With them |
 | --- | --- | --- |
@@ -2537,6 +2539,13 @@ nothing changed):
 | Cards with only a lead-in or short phrase left in Arabic | about 9 | 0 |
 | Ḥadīth quotations translated that the other run left in Arabic, read by hand | about 12 | 4 |
 | Cost; median time a card | $0.39; 27.5 s | $0.47; 31.2 s |
+
+Two lines were added after that run, from the PR's review: words inside the
+book's own `((…))` or `«…»` are always quoted, and Qurʾānic words are never
+translated, even inside an explanation. They were tried on the 20 cards most at
+risk only: no quotation of four words or more in the book's marks was
+translated any more (2 before), and an unmarked one still was now and then. One
+of the 20 came back without a paragraph of 45 words (FOUND_ISSUES 246).
 
 ## The glossary is applied by the app, not only asked of the model
 

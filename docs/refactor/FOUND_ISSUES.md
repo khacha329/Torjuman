@@ -7985,6 +7985,18 @@ marks `(leave in Arabic)` («عز وجل», «تعالى», «رضي الله ع
 "Mighty and Majestic" or "may Allah be pleased with him". The app's glossary
 pass flags another rendering and does not rewrite it.
 
-**Fixed on `claude/haiku-instructions`**: the same rules tell Haiku to write
-those phrases in Arabic. 86% of terms on 96 cards, against 74% without the rules
-and 88% on the owner's cards.
+**Fixed on `claude/haiku-instructions`**, to the level of the owner's own
+cards: the same rules tell Haiku to write those phrases in Arabic. 86% of terms
+on 96 cards, against 74% without the rules and 88% on the owner's cards. The
+phrases themselves were still missed 22 times, against 95.
+
+## 246. A paragraph the model skips is not reported while 80% of the passage came back (2026-12-22, by running)
+
+Found by the retest of 244. Haiku 5.5 returned a card (vol. 1 p. 314) without
+a paragraph of 45 words from its middle: a well-formed answer, no error, and no
+warning on the card, because `MIN_COVERAGE` (`translation/coverage.ts`) is 0.8
+and 88% had come back. The same passage came back whole in three other runs.
+Of the 405 Haiku translations made for the comparison it is the only one that
+lost a paragraph of commentary. The check measures a share, so the longer the
+passage, the longer the gap it lets through; a limit on the longest run of
+missing words would see it. Not specific to Haiku. For the owner to decide.

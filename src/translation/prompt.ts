@@ -51,10 +51,12 @@ export const TRANSLITERATION_INSTRUCTION =
  * What Haiku 5.5 is told beyond the profile (`needsSegmentRules`, models.ts).
  *
  * The profile's text is the owner's and is not edited for one model's sake, so
- * these rules are added in flight, after the glossary. They say nothing the
- * profile does not: quoted ḥadīth is still never translated, and where the
- * model cannot tell a quotation from a retelling it keeps the ḥadīth segment,
- * since Arabic with no English is the lesser fault of the two.
+ * these rules are added in flight, after the glossary. They are finer than the
+ * profile's and never looser: verses and quoted ḥadīth are still never
+ * translated, words the book itself marks as a quotation are quoted whatever
+ * they look like, and where the model cannot tell a quotation from a retelling
+ * it keeps the ḥadīth segment, since Arabic with no English is the lesser
+ * fault of the two.
  */
 export const SEGMENT_RULES = `BEFORE YOU ANSWER: WHAT IS ḤADĪTH AND WHAT IS COMMENTARY
 
@@ -64,15 +66,21 @@ reader.
 
 - A "hadith" segment holds only quoted ḥadīth wording: the words as they were
   transmitted, with their isnād or takhrīj. Never translate that wording.
+- Words inside ((…)) or «…», and text the source marks as hadith text (matn),
+  are always quoted, whatever else is true of them.
+- Qurʾānic words are always a "quran" segment, even a few of them quoted inside
+  his explanation. Never translate them.
+- Only a word or two that he is explaining may stay inside a "prose" segment:
+  write them in Arabic script in your English sentence, then his explanation.
 - The commentator's own words are "prose", and you translate all of them. That
   includes a report or story he RETELLS in his own words, even when it follows
   a well-known ḥadīth closely; his explanation of a word or phrase, often after
   يعني or أي or وهو; and the words that lead into a quotation, such as
   ثم قال النبي صلى الله عليه وسلم.
-- Signs of a retelling: it speaks of the narrator in the third person where the
-  narrator would say "I"; it names or describes people for the listener; it
-  adds a remark, a reason or a prayer the ḥadīth does not have. A sentence with
-  one of these is "prose", and is translated.
+- Signs of a retelling, outside such marks: it speaks of the narrator in the
+  third person where the narrator would say "I"; it names or describes people
+  for the listener; it adds a remark, a reason or a prayer the ḥadīth does not
+  have. A sentence with one of these is "prose", and is translated.
 - Where he breaks into a quotation to explain it, split it: close the "hadith"
   segment, give his words a "prose" segment with English, then open a new
   "hadith" segment for the rest of the quotation.
