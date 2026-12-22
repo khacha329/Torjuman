@@ -90,7 +90,7 @@ library sources", "Explain with turath") were settled by
 | Narrator and Companion biographies | Reader | v0.4.0 | 220 fixed in [#79](https://github.com/khacha329/Torjuman/pull/79), 221 in [#80](https://github.com/khacha329/Torjuman/pull/80); 226 half fixed in [#81](https://github.com/khacha329/Torjuman/pull/81) (a refused name index is shown with its reason; its rebuild half waits for step 6); 223 fixed in [#84](https://github.com/khacha329/Torjuman/pull/84) (reference-works step 5: the sheet draws honorific signs as words, in the reader's font; tablet check M to come); 222, 225 and 229 open; plan `docs/plans/reference-works.md` (approved 2026-12-05) |
 | Tappable verses and ḥadīth; QUL resources and tafsīr tabs | Reader | v0.4.0 | |
 | Cloud translation on Claude and Gemini, with fallback | Translation | v0.6.28 ([#29](https://github.com/khacha329/Torjuman/pull/29)) | |
-| Current models: Sonnet 5.6 default (Explain always on it); Gemini 3.5 Flash-Lite default | Translation | v0.6.6; v0.6.28 | `translation/models.ts` |
+| Current models: Sonnet 5.6 default (Explain always on it); Gemini 3.5 Flash-Lite default | Translation | v0.6.6; v0.6.28; 5.6 on `claude/new-models` | `translation/models.ts` |
 | Glossary applied after translation | Translation | v0.6.29 ([#33](https://github.com/khacha329/Torjuman/pull/33)) | |
 | Verified verse English, verse ranges and parts | Translation | v0.6.30 ([#34](https://github.com/khacha329/Torjuman/pull/34)) | |
 | Model's wording of scripture in prose is marked | Translation | v0.6.30 ([#34](https://github.com/khacha329/Torjuman/pull/34)) | |

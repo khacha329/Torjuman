@@ -7947,3 +7947,12 @@ Wider than the title says (2026-12-14, seen in check verify:share at step
 open, Settings → Data's Published chapters included, not only API keys.
 verify:share's token checks take that one field out and allow it on a
 Settings page only; the token anywhere else in the page fails them.
+
+## 243. A QUL compilation cut off at its limit is kept as if it were whole (2026-12-22, by reading; found by the review of `claude/new-models`)
+
+`compileWithAnthropic` (`src/qul/compile.ts`) sends `max_tokens` 4,000
+(`COMPILE_MAX_TOKENS`) with no room for the thinking the current Claude models
+do unasked, which counts against it (113, 114), and never reads
+`stop_reason`. A reply cut off inside its text would be returned, and cached,
+as the compilation. Not reproduced. Older than the 5.6 models and not changed
+with them.
