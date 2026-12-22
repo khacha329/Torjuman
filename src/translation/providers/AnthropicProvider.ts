@@ -54,7 +54,7 @@ export class AnthropicProvider implements TranslationProvider {
   readonly keyHelpUrl = 'https://console.anthropic.com/settings/keys';
   readonly keyPlaceholder = 'sk-ant-…';
   readonly isFree = false;
-  readonly fitFor = 'For passages you intend to teach from.';
+  readonly fitFor = 'Haiku for everyday reading, Sonnet for passages you intend to teach from.';
   /** The research pass offers the web-search tool (`research`). */
   readonly canSearch = true;
 

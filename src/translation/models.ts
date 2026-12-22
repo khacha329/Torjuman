@@ -29,14 +29,14 @@ export const CLAUDE_HAIKU_4_5 = 'claude-haiku-4-5';
 
 export const ANTHROPIC_MODELS: ModelOption[] = [
   {
-    id: CLAUDE_SONNET_5_6,
-    label: 'Sonnet 5.6 — recommended',
-    note: 'Best balance of quality and cost',
+    id: CLAUDE_HAIKU_5_5,
+    label: 'Haiku 5.5 — everyday reading',
+    note: 'By far the cheapest; now and then takes the author’s retelling for ḥadīth, or a short ḥadīth for prose',
   },
   {
-    id: CLAUDE_HAIKU_5_5,
-    label: 'Haiku 5.5 — cheapest',
-    note: 'Faster and much cheaper; weaker glossary adherence on dense passages',
+    id: CLAUDE_SONNET_5_6,
+    label: 'Sonnet 5.6 — lessons and ḥadīth',
+    note: 'Twenty times the price of Haiku; for passages full of ḥadīth and anything you will teach from',
   },
   {
     id: CLAUDE_OPUS_5_6,
@@ -50,7 +50,13 @@ export const ANTHROPIC_MODELS: ModelOption[] = [
   },
 ];
 
-export const ANTHROPIC_DEFAULT_MODEL = CLAUDE_SONNET_5_6;
+/**
+ * What a profile runs on when it is put on Claude and names no Claude model of
+ * its own. Haiku by the owner's decision of 2026-12-22, after it was tried on
+ * their own cards (README, "Testing a model against the owner's own cards").
+ * A saved profile keeps the model it names.
+ */
+export const ANTHROPIC_DEFAULT_MODEL = CLAUDE_HAIKU_5_5;
 
 /** Checking a key needs a model; the cheapest one will do. */
 export const ANTHROPIC_KEY_CHECK_MODEL = CLAUDE_HAIKU_5_5;

@@ -2515,9 +2515,13 @@ made-up replies and sends no key.
 
 **Haiku 5.5, December 2026** (181 cards: 102 made on Sonnet 5, 78 on
 Sonnet 5.5, one on the device): $0.62 against the $10.72 the cards had cost. Blind, the owner
-preferred Haiku on 9 of 15 pairs and Sonnet 5.5 on 6 (10 and 5 by his own later
-correction of one), and marked none misleading. It lost on two things, FOUND_ISSUES 244 and 245, so the
-default stayed on Sonnet.
+preferred Haiku on 9 of 15 pairs and Sonnet 5.5 on 6 (10 and 5 by their own later
+correction of one), and marked none misleading. It lost on two things,
+FOUND_ISSUES 244 and 245, and got the rules below for them. With those, and with
+a skipped paragraph now reported (246), the owner made it the default Claude
+model for translation on 2026-12-22, Sonnet staying for passages where 244
+matters. The default is what a profile gets when it is put on Claude; a saved
+profile keeps the model it names. Explain stays on Sonnet 5.6.
 
 **Rules for Haiku 5.5 only.** Its request carries `SEGMENT_RULES`
 (`translation/prompt.ts`) after the profile and the glossary: what is quoted
