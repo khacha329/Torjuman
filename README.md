@@ -2492,7 +2492,9 @@ model in its own `results/comparison-<model>/`.
 - **A hard cap in dollars**, 2 for a Claude model, over the whole comparison:
   every run, every part running at once, and the judge
   (`scripts/repro-spend.mjs`). A request is reserved at its worst case before
-  it is sent and refused if that could pass the cap.
+  it is sent and refused if that could pass the cap. A request with web search
+  is always refused, since its cost cannot be known. The count is kept in the
+  comparison's folder, so another folder (`--out`) starts a count of its own.
 - **No fallback.** A request to any model but the one under test is refused, so
   an answer is that model's or a failure.
 - **Text with no English** (`scripts/repro-dropped.mjs`): source words that have
@@ -2507,11 +2509,12 @@ model in its own `results/comparison-<model>/`.
   machine only) shows pairs as A and B and names the models only after a
   choice is saved.
 
-`npm run verify:compare` checks all of this offline, and `--canned` runs the
-whole path on made-up replies with no key loaded.
+`npm run verify:compare` checks the count of dollars, the search for text with no
+English and the blind page, offline. `repro.mjs --canned` runs the whole path on
+made-up replies and sends no key.
 
-**Haiku 5.5, December 2026** (181 cards, 102 of them made on Sonnet 5 and 78 on
-Sonnet 5.5): $0.62 against the $10.72 the cards had cost. Blind, the owner
+**Haiku 5.5, December 2026** (181 cards: 102 made on Sonnet 5, 78 on
+Sonnet 5.5, one on the device): $0.62 against the $10.72 the cards had cost. Blind, the owner
 preferred Haiku on 9 of 15 pairs and Sonnet 5.5 on 6 (10 and 5 by his own later
 correction of one), and marked none misleading. It lost on two things, FOUND_ISSUES 244 and 245, so the
 default stayed on Sonnet.

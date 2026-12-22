@@ -22,6 +22,15 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+/**
+ * Whether a request offers a tool the provider runs itself, web search above
+ * all. Neither its fee per search nor the results the model reads as input
+ * can be seen in the request, so `worstCaseOf` is no worst case for one, and
+ * such a request is refused where dollars are capped. The app's own tools
+ * carry no `type`.
+ */
+export const hasServerTool = (tools) => Array.isArray(tools) && tools.some((tool) => tool?.type !== undefined && tool.type !== 'custom');
+
 /** The owner's cap for one whole comparison, the judge included. */
 export const COMPARISON_CAP_USD = 2;
 

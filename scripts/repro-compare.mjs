@@ -1,13 +1,9 @@
 // Gemini Flash-Lite against the owner's existing translation cards: the cases,
 // the measurements, the judge's notes and the page that shows them.
 //
-//   npm run repro:compare -- cases     write the two cases files from the work
-//                                      backup, and say what they will cost
-//   npm run repro:compare -- judge     ask Claude about the cards that differ
-//                                      most (--limit <n>, default 20; --dry
-//                                      to see which cards, and send nothing)
-//   npm run repro:compare              measure what has been run so far and
-//                                      write local-data/results/comparison.html
+// Two commands read the first comparison (Flash-Lite, November 2026), and
+// take no --model:
+//
 //   npm run repro:compare -- glossary  the glossary and rule 5 counts before
 //                                      and after the app's own glossary pass
 //                                      (translation/glossaryPass.ts) is applied
@@ -19,8 +15,9 @@
 //                                      provider call, asserting FOUND_ISSUES
 //                                      119-122 on these cards (repro-verses.mjs)
 //
-// With --model, any model the app can call against the same cards (the owner's
-// request of 2026-12-22, for Haiku 5.5). `cases`, `judge`, `blind` and the
+// With --model, any current model of the app's against the same cards (the
+// owner's request of 2026-12-22, for Haiku 5.5). A superseded one is moved
+// forward by the app, so its requests are refused. `cases`, `judge`, `blind` and the
 // report need it; everything goes to local-data/results/comparison-<model>/
 // (--out <name> for another folder), and the first comparison's folder and
 // comparison.html are never written again:
@@ -47,16 +44,15 @@
 //
 // The three steps, in order:
 //
-//   1. `cases` writes local-data/comparison-cases.json (one case per card:
-//      the passage, as one request) and comparison-paragraph-cases.json (a
-//      sample of longer cards, one case per block of the range, which is what
+//   1. `cases` writes cases.json in the comparison's folder (one case per card:
+//      the passage, as one request) and, with --paragraphs, paragraph-cases.json
+//      (a sample of longer cards, one case per block of the range, which is what
 //      the reader's Translate all sends). It prints how many requests each
 //      file is, and which cards are left out because their book is not here.
 //   2. repro.mjs runs them into one folder, over as many runs as the provider's
 //      rate limit takes:
-//        npm run repro -- --reuse --cases comparison-cases.json --out comparison --resume --cap 250 --pace 6
-//        npm run repro -- --reuse --cases comparison-paragraph-cases.json --out comparison --resume --cap 250 --pace 6
-//   3. `judge`, then the report. Both read results/comparison/ and can be run
+//        npm run repro -- --cases results/comparison-haiku-5-5/cases.json --out comparison-haiku-5-5 --resume --cap 250
+//   3. `judge`, then the report. Both read that folder and can be run
 //      at any point: the report covers the cards that have a result so far.
 //
 // What is measured, per card and for both versions (see `measure`):
@@ -124,13 +120,19 @@ if (['cases', 'judge', 'blind', 'report'].includes(command) && !/^(claude|gemini
   console.log(`'${command}' needs --model <id>, for example --model claude-haiku-5-5. Nothing was read or written.`);
   process.exit(2);
 }
+if (MODEL && ['glossary', 'verses'].includes(command)) {
+  console.log(`'${command}' reads the first comparison and writes over its result, so it takes no --model. Nothing was read or written.`);
+  process.exit(2);
+}
 /**
  * The folder repro.mjs is given with --out, under local-data/results/. The
  * first comparison (Flash-Lite, 2026-11-27) is in `comparison`, which
  * `glossary` and `verses` still read and nothing here writes.
  */
 const OUT = MODEL ? (valueOf('--out') ?? `comparison-${MODEL.replace(/^claude-/, '')}`) : 'comparison';
-if (!/^\w[\w.-]*$/.test(OUT) || (MODEL && OUT === 'comparison')) {
+// Without regard to case, and with no dot at the end, since Windows takes
+// 'Comparison' and 'comparison.' for the same folder.
+if (!/^\w([\w.-]*[\w-])?$/.test(OUT) || (MODEL && OUT.toLowerCase() === 'comparison')) {
   console.log("--out takes a folder name of letters, digits, '.', '-' and '_', and not 'comparison', which holds the first comparison. Nothing was run.");
   process.exit(2);
 }
@@ -140,8 +142,7 @@ const CANNED = OUT.endsWith('-canned');
 const SAMPLE_SIZE = 10;
 /** A card counts as "longer" from this many Arabic words. */
 const SAMPLE_MIN_WORDS = 300;
-/** The judge (the owner's choice of 2026-12-22) and how many cards it reads. */
-const JUDGE_MODEL = 'claude-sonnet-5-6';
+/** How many cards the judge reads (the owner's choice of 2026-12-22). */
 const JUDGE_LIMIT = 22;
 /** The most judge calls this script will ever have made for one comparison. */
 const JUDGE_CEILING = 25;
@@ -322,11 +323,11 @@ function printEstimate(all, pilot) {
     }))) / Math.max(1, used.length);
     return mean * cards.length;
   };
-  const judge = models.costOf(JUDGE_MODEL, { inputTokens: 2500, outputTokens: 1500, cacheReadTokens: 0, cacheWriteTokens: 0 }) * JUDGE_LIMIT;
+  const judge = models.costOf(models.CLAUDE_SONNET_5_6, { inputTokens: 2500, outputTokens: 1500, cacheReadTokens: 0, cacheWriteTokens: 0 }) * JUDGE_LIMIT;
   console.log(`Expected cost, from what the cards' own requests used:`);
   console.log(`  the pilot, ${pilot.length} cards     ${dollars(cost(pilot, 1))} (${dollars(cost(pilot, 2))} at twice the output)`);
   console.log(`  all ${all.length} cards           ${dollars(cost(all, 1))} (${dollars(cost(all, 2))} at twice the output)`);
-  console.log(`  the judge, ${JUDGE_LIMIT} cards     about ${dollars(judge)} (${JUDGE_MODEL}; 2,500 tokens in and 1,500 out a card, a guess)`);
+  console.log(`  the judge, ${JUDGE_LIMIT} cards     about ${dollars(judge)} (${models.CLAUDE_SONNET_5_6}; 2,500 tokens in and 1,500 out a card, a guess)`);
   console.log(`  hard cap on all of it   ${dollars(COMPARISON_CAP_USD)}`);
 }
 
@@ -875,7 +876,7 @@ async function runJudge() {
   mkdirSync(judgeDir, { recursive: true });
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: keys.values.anthropic, baseURL: 'https://api.anthropic.com', maxRetries: 0 });
-  const model = JUDGE_MODEL;
+  const model = models.CLAUDE_SONNET_5_6;
   const ledger = openLedger(outDir);
   let spent = 0;
   let asked = 0;
@@ -1112,7 +1113,7 @@ async function writeReport() {
     .filter((name) => /^(cmp|par)-.*\.json$/.test(name) && !name.endsWith('.raw.json'))
     .flatMap((name) => { try { return readJson(join(outDir, name)).result.requests ?? []; } catch { return []; } });
   const onFiles = sent.length;
-  // Everything the comparison asked of ${LABEL}, the block-by-block sample included.
+  // Everything the comparison asked of the model under test, the block-by-block sample included.
   const allCost = testProvider === 'anthropic' ? sum(sent.map((request) => request.costUsd ?? 0)) : testCost(sumUsage(sent));
   const spend = testProvider === 'anthropic' ? openLedger(outDir).totals() : null;
   const logged = sum(runs.map((run) => run.byProvider?.[testProvider] ?? 0));
@@ -1278,6 +1279,7 @@ ${shownRows.map((row, index) => rowHtml(row, index, notes.get(row.card.id), page
   }
   if (judged.length) console.log(`  Judge: ${judged.length} calls, ${dollars(sum(judged.map((note) => note.costUsd ?? 0)))}.`);
   console.log(`Report: ${reportPath}`);
+  if (shownRows.length === rows.length && !existsSync(join(outDir, 'blind-answers.json'))) console.log('  It names the models on every card: do the blind page before opening it.');
 }
 
 // ---------------------------------------------------------- the blind page

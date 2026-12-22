@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { blindPairs, recordAnswer, serveBlind } from './repro-blind.mjs';
 import { compareDropped } from './repro-dropped.mjs';
 import { startVite } from './repro-lib.mjs';
-import { hasFinalUsage, openLedger, worstCaseOf } from './repro-spend.mjs';
+import { hasFinalUsage, hasServerTool, openLedger, worstCaseOf } from './repro-spend.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'torjuman-compare-'));
 const server = await startVite({ listen: false });
@@ -50,6 +50,11 @@ try {
     assert.equal(hasFinalUsage('event: message_start\ndata: {"type":"message_start"}\n'), false);
     assert.equal(hasFinalUsage('{"type":"message","usage":{"outp'), false);
     assert.equal(hasFinalUsage(null), false);
+  });
+  await check('a request with web search is told from one with the app\'s own tools', () => {
+    assert.equal(hasServerTool([{ type: 'web_search_20260318', name: 'web_search' }]), true);
+    assert.equal(hasServerTool([{ name: 'emit_translation', input_schema: {} }]), false);
+    assert.equal(hasServerTool(undefined), false);
   });
   await check('a ledger line that cannot be read stops the run', () => {
     const broken = mkdtempSync(join(folder, 'broken-'));

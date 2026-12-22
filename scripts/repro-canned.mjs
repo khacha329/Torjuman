@@ -1,6 +1,6 @@
 // Canned Claude replies, so that a comparison can be tried end to end without
 // a paid call: `npm run repro -- --canned` answers every request to Anthropic
-// here, in the harness, and nothing leaves the machine.
+// here, in the harness, so nothing is sent to a model's provider.
 //
 // The reply to a translation is the owner's own existing card, sent back as
 // the model's tool call, so the reader, the enrichment, the glossary pass, the

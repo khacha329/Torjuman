@@ -178,7 +178,7 @@ import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
   asSent, redactor, roleFit, secretStorageNames, sharedFolder, startVite,
 } from './repro-lib.mjs';
-import { hasFinalUsage, openLedger, worstCaseOf } from './repro-spend.mjs';
+import { hasFinalUsage, hasServerTool, openLedger, worstCaseOf } from './repro-spend.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -370,7 +370,8 @@ await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
   }
   if (ledger && provider === 'anthropic') {
     const body = request.postData() ?? '';
-    const reserved = ledger.reserve({
+    // A profile with external lookup on sends the web search tool.
+    const reserved = hasServerTool(bodyOf(request).tools) ? { ok: false, why: 'this request offers web search, whose cost cannot be capped; turn external lookup off in the profile' } : ledger.reserve({
       what: `translate:${running?.id ?? '?'}`, model,
       worstUsd: worstCaseOf(models, model, Buffer.byteLength(body, 'utf8'), bodyOf(request).max_tokens ?? Infinity),
     });
