@@ -18,6 +18,13 @@
 //                                      (default 30)
 //   npm run repro -- --pace <seconds>  wait this long after each case that
 //                                      called a provider
+//   npm run repro -- --shard 1/2       only the first half of the cases left to
+//                                      run (every second one), so that two runs
+//                                      can share a folder and go at once
+//   npm run repro -- --canned          answer every request to Claude here, from
+//                                      the case's old card (repro-canned.mjs):
+//                                      no key is loaded and nothing is paid.
+//                                      Needs an --out ending in '-canned'
 //   npm run repro -- --hadith-dir <dir>  import the ḥadīth files of <dir>
 //                                      (relative to the checkout, or absolute)
 //                                      in place of hadith-json/. Given again,
@@ -95,6 +102,18 @@
 // runs.ndjson, since a case run twice keeps only its last result; a run that
 // was killed adds none, so the result files are the surer count of the two.
 //
+// A comparison's own rules. A cases file may carry `rules`, which hold for
+// every run of it, whatever flags are given (scripts/repro-compare.mjs writes
+// them, the owner's request of 2026-12-22):
+//   onlyModel   the one model that may answer. The app's fallback to other
+//               models is switched off (the setting, and no other provider's
+//               key in the browser), and a request to any other model is
+//               refused here, so every case is that model's answer or a failure
+//   usdCap      dollars for the whole comparison, over all its runs and the
+//               judge, kept in the --out folder (repro-spend.mjs). The request
+//               that could pass it is refused before it is sent
+//   books       the only book exports to import; the others are not needed
+//
 // Where the keys are while it runs. In the test browser's localStorage, as the
 // owner asked, and so in that browser's profile. Without --reuse the profile
 // is a temporary one that Playwright deletes. With --reuse it is
@@ -154,10 +173,12 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { cannedPlan, cannedReply } from './repro-canned.mjs';
 import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, readBookHeader,
   asSent, redactor, roleFit, secretStorageNames, sharedFolder, startVite,
 } from './repro-lib.mjs';
+import { hasFinalUsage, hasServerTool, openLedger, worstCaseOf } from './repro-spend.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -168,6 +189,7 @@ const REUSE = flag('--reuse');
 const HEADED = flag('--headed');
 const OUT = valueOf('--out');
 const RESUME = flag('--resume');
+const CANNED = flag('--canned');
 
 /** A flag's whole number of at least `least`, or `fallback` when the flag is absent. */
 function numberOf(name, fallback, least) {
@@ -194,6 +216,24 @@ if (RESUME && !OUT) {
   console.log('--resume needs --out <name>: a run in a folder named by the time has nothing to resume. Nothing was run.');
   process.exit(2);
 }
+// Canned answers must never lie in a folder of real ones, where --resume and
+// the report would take them for the model's.
+if (CANNED && !/-canned$/.test(OUT ?? '')) {
+  console.log("--canned needs --out <name> ending in '-canned'. Nothing was run.");
+  process.exit(2);
+}
+if (!CANNED && /-canned$/.test(OUT ?? '')) {
+  console.log("A folder ending in '-canned' holds canned answers only. Nothing was run.");
+  process.exit(2);
+}
+const shard = flag('--shard') ? /^([1-9])\/([1-9])$/.exec(valueOf('--shard') ?? '') : ['', '1', '1'];
+if (!shard || Number(shard[1]) > Number(shard[2]) || (Number(shard[2]) > 1 && REUSE)) {
+  console.log('--shard takes i/n, i no larger than n, and not with --reuse (one kept profile cannot be open twice). Nothing was run.');
+  process.exit(2);
+}
+const [SHARD, SHARDS] = [Number(shard[1]), Number(shard[2])];
+/** Added to the names of the files each run writes for itself. */
+const shardTag = SHARDS > 1 ? `-${SHARD}of${SHARDS}` : '';
 const VIEWPORT = { width: 960, height: 600 };
 const PAID_KINDS = new Set(['translate', 'meaning', 'explain', 'excerpt']);
 const MODEL_HOSTS = { 'generativelanguage.googleapis.com': 'gemini', 'api.anthropic.com': 'anthropic' };
@@ -210,7 +250,11 @@ if (!dataDir) {
 }
 assertDataIgnored(dataDir);
 const data = listData(dataDir);
-const keys = loadKeys(process.env.REPRO_KEYS || data.keys);
+// A canned run has no business with the real keys: it is given a made-up one,
+// which the app needs to see before it will send anything.
+const keys = CANNED
+  ? { values: { anthropic: 'sk-ant-canned-not-a-real-key-0000' }, missing: ['gemini'], why: null }
+  : loadKeys(process.env.REPRO_KEYS || data.keys);
 const redact = redactor(keys);
 const say = (line = '') => console.log(redact(line));
 
@@ -219,7 +263,18 @@ if (!casesPath || !existsSync(casesPath)) {
   say('local-data/cases.json does not exist yet. Run `npm run repro:find` to propose one.');
   process.exit(2);
 }
-const allCases = JSON.parse(readFileSync(casesPath, 'utf8')).cases ?? [];
+const casesFile = JSON.parse(readFileSync(casesPath, 'utf8'));
+const allCases = casesFile.cases ?? [];
+const rules = casesFile.rules ?? {};
+if (rules.usdCap !== undefined && !OUT) {
+  say('This cases file has a dollar cap, which is kept in the results folder: name it with --out. Nothing was run.');
+  process.exit(2);
+}
+if (rules.out && OUT !== rules.out && OUT !== `${rules.out}-canned`) {
+  say(`This cases file belongs to --out ${rules.out}, where its spending is counted. Nothing was run.`);
+  process.exit(2);
+}
+if (rules.books) data.books = data.books.filter((path) => rules.books.some((id) => basename(path).startsWith(`${id} `)));
 // A case's id names its result files, so it may not name a path out of results/.
 const badId = allCases.find((entry) => !/^[\w.-]+$/.test(entry.id ?? ''));
 if (badId) {
@@ -246,6 +301,10 @@ const arabic = await server.ssrLoadModule('/src/lib/arabic.ts');
 const models = await server.ssrLoadModule('/src/translation/models.ts');
 const sunnah = await server.ssrLoadModule('/src/retrieval/sunnah.ts');
 const storageNames = secretStorageNames();
+const ledger = rules.usdCap !== undefined ? openLedger(outDir, rules.usdCap) : null;
+/** The provider whose key goes into the browser under `onlyModel`; the others' stay out of it. */
+const onlyProvider = !rules.onlyModel ? null : rules.onlyModel.startsWith('claude-') ? 'anthropic' : 'gemini';
+const browserKeys = Object.entries(keys.values).filter(([id]) => !onlyProvider || id === onlyProvider || id === 'sunnah');
 
 // --------------------------------------------------------- the browser
 
@@ -283,24 +342,65 @@ if (REUSE) {
 }
 
 // Every provider request is counted and captured here, and refused past the cap.
-const paid = { sent: 0, refused: 0, refusedAtCap: 0, byProvider: { gemini: 0, anthropic: 0 } };
+const paid = { sent: 0, refused: 0, refusedAtCap: 0, otherModel: [], byProvider: { gemini: 0, anthropic: 0 } };
 const sentAt = new WeakMap(); // request -> when it left, for the whole time a reply took
 let allowPaid = false;
 let capture = null; // the running case's list of provider exchanges
+const reservations = new WeakMap(); // request -> its entry in the dollar ledger
+let refusal = null; // why the last request refused at a cap was refused
+let running = null; // the running case and how many requests it has sent, for --canned
+const bodyOf = (request) => { try { return JSON.parse(request.postData() ?? '{}'); } catch { return {}; } };
+/** The model a request asks for: in the body for Claude, in the path for Gemini. */
+const modelAsked = (request, provider) => (provider === 'anthropic' ? bodyOf(request).model : /models\/([^:]+)/.exec(new URL(request.url()).pathname)?.[1]) ?? null;
 await context.route((url) => url.hostname in MODEL_HOSTS, async (route) => {
   const provider = MODEL_HOSTS[new URL(route.request().url()).hostname];
   if (!allowPaid || paid.sent >= PAID_CAP) {
     paid.refused++;
     // Counted apart: a request that arrives when no paid case is running (a
     // retry after its case timed out) is refused too, and is not the cap.
-    if (allowPaid) paid.refusedAtCap++;
+    if (allowPaid) { paid.refusedAtCap++; refusal = `the cap of ${PAID_CAP} provider requests was reached`; }
     return route.abort('blockedbyclient');
+  }
+  const request = route.request();
+  const model = modelAsked(request, provider);
+  if (rules.onlyModel && model !== rules.onlyModel) {
+    paid.refused++;
+    paid.otherModel.push(model);
+    return route.abort('blockedbyclient');
+  }
+  if (ledger && provider === 'anthropic') {
+    const body = request.postData() ?? '';
+    // A profile with external lookup on sends the web search tool.
+    const reserved = hasServerTool(bodyOf(request).tools) ? { ok: false, why: 'this request offers web search, whose cost cannot be capped; turn external lookup off in the profile' } : ledger.reserve({
+      what: `translate:${running?.id ?? '?'}`, model,
+      worstUsd: worstCaseOf(models, model, Buffer.byteLength(body, 'utf8'), bodyOf(request).max_tokens ?? Infinity),
+    });
+    if (!reserved.ok) {
+      paid.refused++;
+      paid.refusedAtCap++;
+      refusal = `the dollar cap: ${reserved.why}`;
+      return route.abort('blockedbyclient');
+    }
+    reservations.set(request, reserved.id);
   }
   paid.sent++;
   paid.byProvider[provider]++;
-  sentAt.set(route.request(), Date.now());
+  sentAt.set(request, Date.now());
+  if (CANNED) return route.fulfill(cannedReply({ body: bodyOf(request), card: running.card, behaviour: running.behaviour, attempt: running.sent++ }));
   return route.continue();
 });
+/**
+ * Replace a request's reservation by its real cost. Only by a cost that is
+ * known: a refusal by HTTP status is not billed, and a reply is priced once
+ * it holds its final counts (`hasFinalUsage`). Anything else, a reply cut off
+ * on the way included, leaves the worst case standing.
+ */
+function settleSpend(request, status, exchange) {
+  const id = reservations.get(request);
+  if (!id) return;
+  if (status >= 400) ledger.settle(id, 0);
+  else if (hasFinalUsage(exchange.response)) ledger.settle(id, usageOf(exchange).costUsd ?? NaN);
+}
 context.on('response', (response) => {
   const url = new URL(response.url());
   if (!(url.hostname in MODEL_HOSTS) || !capture) return;
@@ -321,7 +421,7 @@ context.on('response', (response) => {
   // event stream as windows-1252, so the text is turned back (`asSent`), and
   // `decoded` tells a reader not to do it again (FOUND_ISSUES 134).
   exchange.done = response.text().then(
-    (text) => { exchange.response = asSent(text); exchange.decoded = true; exchange.ms = Date.now() - exchange.startedAt; },
+    (text) => { exchange.response = asSent(text); exchange.decoded = true; exchange.ms = Date.now() - exchange.startedAt; settleSpend(response.request(), exchange.status, exchange); },
     (error) => { exchange.response = `(the body could not be read: ${error.message})`; },
   );
 });
@@ -433,7 +533,7 @@ await page.evaluate(({ entries }) => {
   localStorage.setItem('shamela-reader.onboarded', '1');
   localStorage.setItem('shamela-reader.catalogOffered', '1');
   for (const [name, value] of entries) localStorage.setItem(name, value);
-}, { entries: Object.entries(keys.values).map(([id, value]) => [storageNames[id], value]) });
+}, { entries: browserKeys.map(([id, value]) => [storageNames[id], value]) });
 await page.reload();
 {
   const deadline = Date.now() + 60_000;
@@ -541,8 +641,11 @@ if (!reused) {
 // (biography/service.ts, ensureBiographyIndexes), so one is opened before the
 // counts are read; otherwise every such work reports no names.
 {
-  const reading = (await rowsOf('books')).find((book) => book.role === 'reading');
-  if (reading) {
+  // Without a biographical work (a comparison's `books`) there is no index to
+  // wait for, and the wait would run to its limit.
+  const books = await rowsOf('books');
+  const reading = books.find((book) => book.role === 'reading');
+  if (reading && books.some((book) => roleFit(book).kind === 'a biographical work')) {
     await page.goto(`${base}#/read/${encodeURIComponent(reading.id)}`);
     await page.locator('[data-block-id]').first().waitFor({ state: 'attached', timeout: 120_000 });
     await waitFor('the name index', async () =>
@@ -575,7 +678,7 @@ for (const row of bookReport) {
   if (!row.fits) say(`      ROLE DOES NOT FIT: ${row.kind} imported as '${row.role}'; its lookups read role ${row.wantedRole.map((r) => `'${r}'`).join(' or ')}.`);
 }
 say(`Ḥadīth collections imported: ${collections.map((c) => `${c.collection} (${c.entries})`).join(', ') || 'none'}`);
-writeJson('books.json', { imports, books: bookReport, hadithCollections: collections });
+writeJson(`books${shardTag}.json`, { imports, books: bookReport, hadithCollections: collections });
 
 // ------------------------------------------------------ finding the range
 
@@ -833,7 +936,7 @@ async function pinProfile(entry, oldCard) {
   await withDb(async (db, all, count, write, { profiles, pinned, settings }) => {
     await write('profiles', (store) => { for (const row of profiles) store.put(row.id === pinned.id ? pinned : row); });
     await write('settings', (store) => store.put({ ...settings, key: 'app', activeProfileId: pinned.id, providerId: pinned.providerId }));
-  }, { profiles: originalProfiles, pinned: { ...profile, providerId, model }, settings: originalSettings ?? {} });
+  }, { profiles: originalProfiles, pinned: { ...profile, providerId, model }, settings: { ...(originalSettings ?? {}), ...(rules.onlyModel ? { crossProviderFallback: false } : {}) } });
   return { profileId: profile.id, profileName: profile.name, providerId, model: models.successorModel(model) };
 }
 
@@ -1001,7 +1104,10 @@ function usageOf(exchange) {
         usage.outputTokens = event.usage?.output_tokens ?? usage.outputTokens;
       }
     }
-    return { model, usage, costUsd: model ? models.costOf(model, usage) : null };
+    // A reply may name a dated version of the model asked for, which the price
+    // table does not list; it is then priced as the model asked for.
+    const asked = /"model":\s*"([^"]+)"/.exec(exchange.request ?? '')?.[1];
+    return { model, usage, costUsd: (model ? models.costOf(model, usage) : null) ?? (model && asked ? models.costOf(asked, usage) : null) };
   }
   const last = events.filter((event) => event.usageMetadata).at(-1);
   const meta = last?.usageMetadata ?? {};
@@ -1168,6 +1274,7 @@ async function runCase(entry) {
     return { ...result, outcome: 'skipped', reason: `no ${needs} key in local-data/keys.json` };
   }
   if (pinned) result.profile = pinned;
+  running = { id: entry.id, card: range.card ?? null, behaviour: cannedPlan[allCases.indexOf(entry) % cannedPlan.length], sent: 0 };
 
   capture = [];
   allowPaid = isPaid;
@@ -1358,8 +1465,11 @@ function interruptionOf(entry, result) {
   return null;
 }
 
-const todo = RESUME ? cases.filter((entry) => !alreadyDone(entry)) : cases;
-say(`\nCases${NO_PAID ? ' (local lookups only)' : ''}${RESUME ? `: ${cases.length - todo.length} already in ${basename(outDir)}/, ${todo.length} to run` : ''}`);
+const left = RESUME ? cases.filter((entry) => !alreadyDone(entry)) : cases;
+// By place in the whole file, not in what is left: two runs that start a
+// moment apart see different cases left, and would both take some.
+const todo = left.filter((entry) => cases.indexOf(entry) % SHARDS === SHARD - 1);
+say(`\nCases${NO_PAID ? ' (local lookups only)' : ''}${RESUME ? `: ${cases.length - left.length} already in ${basename(outDir)}/, ${todo.length} to run` : ''}${SHARDS > 1 ? ` (part ${SHARD} of ${SHARDS})` : ''}`);
 const results = [];
 let stopped = null; // why the run ended before its last case
 let unreachable = 0; // cases in a row that could not reach their provider
@@ -1396,7 +1506,7 @@ try {
       break;
     }
     if (result.refusedAtCap) {
-      stopped = `the cap of ${PAID_CAP} provider requests was reached inside ${entry.id}`;
+      stopped = `${refusal ?? 'a cap was reached'}, inside ${entry.id}`;
       break;
     }
     unreachable = result.interrupted === 'network' ? unreachable + 1 : 0;
@@ -1429,6 +1539,8 @@ const summary = {
     // the cap (the route above counts the two apart).
     requestsRefused: paid.refused, requestsRefusedAtTheCap: paid.refusedAtCap,
     byProvider: paid.byProvider,
+    // Under `onlyModel`: the models other requests asked for, all refused.
+    refusedOtherModels: paid.otherModel,
     claudeUsd: Number(claudeCost.toFixed(4)),
     geminiTokens,
     geminiNote: 'translation/models.ts prices no Gemini model (the free tier is counted in requests), so no dollar figure is given for Gemini.',
@@ -1438,7 +1550,7 @@ const summary = {
   pageErrors: pageLog.slice(0, 50),
   results: results.map(({ id, kind, outcome, failures, reason, explained, seconds }) => ({ id, kind, outcome, failures, reason, explained, seconds })),
 };
-writeJson('summary.json', summary);
+writeJson(`summary${shardTag}.json`, summary);
 // One line per run in a folder that several runs share (--out): a case run
 // again keeps only its last result, so its earlier requests are counted only
 // here. A run that is killed never gets this far and leaves no line.
@@ -1453,6 +1565,11 @@ assertNoKeyIn(outDir, keys);
 say(`\n${summary.passed} passed, ${summary.failed} failed${summary.failed ? ` (${summary.failed - unexplained.length} explained)` : ''}, ${summary.skipped} skipped, in ${summary.seconds} s`);
 say(`Provider requests: ${paid.sent} of ${PAID_CAP} allowed (Gemini ${paid.byProvider.gemini}, Claude ${paid.byProvider.anthropic})${paid.refused ? `, ${paid.refused} refused` : ''}`);
 say(`Cost of this run: Claude $${claudeCost.toFixed(4)}; Gemini ${paid.byProvider.gemini} request(s), ${geminiTokens.toLocaleString()} tokens (free tier, not priced in models.ts)`);
+if (paid.otherModel.length) say(`Refused, not ${rules.onlyModel}: ${paid.otherModel.join(', ')}`);
+if (ledger) {
+  const totals = ledger.totals();
+  say(`The whole comparison so far: $${totals.usd.toFixed(4)} of $${ledger.capUsd.toFixed(2)}, ${totals.requests} request(s)${totals.unsettled ? `, of which ${totals.unsettled} counted at their worst case ($${totals.unsettledUsd.toFixed(4)})` : ''}`);
+}
 if (pageLog.length) say(`Page errors: ${pageLog.length} (first: ${pageLog[0].slice(0, 160)})`);
 say(`Results: ${outDir}`);
 if (stopped) {
