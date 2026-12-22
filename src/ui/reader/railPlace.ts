@@ -34,9 +34,11 @@ const FIRST_BUTTON_BOTTOM = 52;
  * Centred on the selection and clamped to the screen where that is clear of
  * the bar's strip; otherwise just under the strip, beside the selected text;
  * otherwise just over it. In landscape a rail can be too tall for either. Then
- * the first button, Translate, is the one kept clear, or as clear as can be, by
- * standing the rail at the top or the bottom of the screen: it is the button
- * used most, and the bar's own Translate is what a tap there would reach.
+ * the first button, Translate, is the one kept as clear as can be, by standing
+ * the rail at the top or the bottom of the screen: it is the button used most,
+ * and the bar's own Translate is what a tap there would reach. For the five
+ * buttons of a passage that always clears it. The taller rail of one to five
+ * words has no such place while the selection is just under the header.
  */
 export function railTop(span: SelectionSpan | null, height: number, viewportHeight: number): number {
   const highest = MARGIN;

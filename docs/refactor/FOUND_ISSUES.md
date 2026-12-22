@@ -8187,8 +8187,20 @@ scrolls away and back, and comes back to a slightly different place.
 **Fixed on `claude/rail-clear-of-system-bar`** (`ui/reader/railPlace.ts`): the
 rail keeps out of the strip above the selection, right across the screen, and
 is placed again when a scroll stops. Where the page is too short for the whole
-rail to clear the strip (landscape in DuckDuckGo), Translate is the button kept
-clear. Left: on a single word in landscape the rail is as tall as the page, so
-the bar can still cover a button if it reaches the left edge there; and when
-there is no room above the selection Android puts its bar somewhere else,
-which has not been measured. W4 is to be run again on the tablet.
+rail to clear the strip (landscape in DuckDuckGo, 391 px), Translate is the
+button kept clear, and for a passage it always is. Left, as before the fix:
+with one to five words selected the rail is taller (320 px, or 425 for one
+word), and in landscape Translate is still in the strip when the selection's
+top is about 65 to 110 px down the page, so the bar can cover it if it reaches
+the left edge there; other buttons can be covered in more places. When there is
+no room above the selection Android puts its bar somewhere else, which has not
+been measured. W4 is to be run again on the tablet.
+
+## 257. On one word in landscape, the rail's last button is off the screen (2026-12-23, by running; found by the review of 256's fix)
+
+One word selected offers eight buttons, a rail 425 px tall. DuckDuckGo leaves
+391 px of page in landscape on the tablet, so the rail, which starts 12 px down,
+runs 46 px past the bottom: "Clear any marks" is out of reach. Measured in
+Chromium at 893×391. Older than 256's fix, which leaves it as it was. A rail
+that fits (two columns, or fewer buttons for a word) would settle this and what
+is left of 256.

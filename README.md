@@ -2345,7 +2345,9 @@ Android's own selection bar can reach the left edge too, over the rail. The page
 cannot see the bar, but it is drawn just above the first selected line when there
 is room, so `railPlace.ts` keeps the rail out of that strip: centred on the
 selection if that is clear of it, else under it, else over it. In a page too
-short for either, Translate is the button kept clear. The rail is placed when the
+short for either (landscape in DuckDuckGo), Translate is the button kept clear:
+always for a passage, and for one to five words, whose rail is taller, except
+where the selection is just under the header. The rail is placed when the
 selection settles and again when a scroll stops (FOUND_ISSUES 256).
 
 ## QUL resources and the tabbed verse sheet

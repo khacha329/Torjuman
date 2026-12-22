@@ -65,7 +65,8 @@ export function SelectionRail({ actions, span, run }: SelectionRailProps) {
   // moved it: Android's bar follows the selected text, so a rail left where the
   // text used to be can end up under the bar (FOUND_ISSUES 256). After a scroll
   // it waits for the page to stand still, so the rail does not run down the
-  // edge under a finger. With the selection off screen it stays where it is.
+  // edge under a finger. A scroll that leaves the selection off screen does not
+  // move it.
   useEffect(() => {
     const place = (at: SelectionSpan | null) =>
       setTop(railTop(at, railRef.current?.offsetHeight ?? 0, window.innerHeight));
