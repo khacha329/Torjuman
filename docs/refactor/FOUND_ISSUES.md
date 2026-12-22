@@ -7204,7 +7204,7 @@ Since reference-works step 2 ([#80](https://github.com/khacha329/Torjuman/pull/8
 in the catch as skipped, so the flag now covers only the reads after the
 preview: the library lookup and turath's HEAD. That abort is checked by
 reading only; no catalog-batch scenario holds a Shamela read open for it
-(235).
+(253).
 
 ## 197. "Finish this book, then stop" pressed while a catalog book waits its turn ends the wait, so that book is not imported (2026-12-03, by reading; found by the review of step 1b of docs/plans/tester-bundle.md)
 
@@ -7356,6 +7356,13 @@ by the review of dark mode's merge commits. A fix removes
 `shamela-reader.theme` in `restoreDevice` where the reading-mode entries are
 removed, so the file's mirror, or none, applies from the first frame; it
 changes the transfer and would be checked by D. Left for the owner.
+
+2026-12-07, the default moved to System: the bug stands, since it depends
+only on the default not being stored, not on which default it is. A
+restored device with no choice now resolves to System, so a System mirror
+no longer flashes; the one-load flash comes when the old mirror's theme
+differs from the device's own (Dark kept on a light device, Light kept on a
+dark one), and the switch is to the device's theme, not to light.
 
 ## 207. An uncertain mark found mid-text is searched for in the book's own collection only (2026-12-04, by reading)
 
@@ -7892,7 +7899,250 @@ in reading order by Re-read contents (step 3), which reassigns it; a fix
 for new imports gives `order` in reading order in `createBookFromPreview`
 while keeping the ids it makes today.
 
-## 235. No check holds a catalog book's Shamela preview open for "Stop now" (2026-12-07, by reading; found by the review of #61's merge with main)
+
+## 235. The deployed copy keeps a withdrawn share alive until the next release (2026-12-11, by reading; the shared-chapters plan, "Current state")
+
+`share/loadShare.ts` fetches a share from raw.githubusercontent.com on
+`main` and, when that fails, from the copy deployed with the last release,
+`shares/<id>.bin` on GitHub Pages. Deleting the file and pushing stops raw
+within minutes, but a file that was in the last release keeps answering the
+link from Pages until a release is deployed without it, and after an update
+that copy is the older version. Two texts said otherwise:
+`ui/settings/PublishedShares.tsx` (then :154) and `public/shares/README.md`
+(then :35-36, "the link stops working immediately"). The owner kept the
+fallback (Q5 (a)). **Texts corrected** in step 3 (Settings' Withdraw) and
+step 5 (the shares README), and README "Shared chapters" says it.
+
+## 236. A single-chapter share rebuilt as an order span could widen (2026-12-11, by reading; found by the review of the shared-chapters plan's step 3)
+
+Step 3's first Update rebuilt every share as the span in `Block.order`
+between its stored first and last block. A single chapter was published by
+`chapterRange`, which cuts the heading's subtree, and its paragraphs need
+not be contiguous in order where the contents' pages are out of order
+(related to 234). The order span between its ends could then take in
+paragraphs of another chapter and still match both ends. **Fixed before
+step 4** (`5a4cadf`, the paragraph count in `64506cc`): a single chapter is
+cut again with `chapterRange`, and refused as "contents changed" when its
+subtree no longer starts and ends at the stored blocks or the paragraph
+count differs.
+
+## 237. A comment says the share record is written before the link is shown, read as before the file (2026-12-11, by reading; the shared-chapters plan's Q14)
+
+`ui/reader/ShareChapter.tsx` (then :194-195) said "Recorded before the link
+is shown". The record was written after the download had started and before
+the link was shown, so the comment held for the link, but a reader took it
+to mean before the file. **Corrected in step 4** (Q14), where the comment
+now says when it is written and why.
+
+## 238. `share:add` replaced a different file while its header said it never overwrites (2026-12-11, by reading; the shared-chapters plan, "What the docs say today")
+
+`scripts/share-add.mjs` (then :120-124) replaced a file already in
+`public/shares/` with only a log line, expecting "a republished chapter
+keeping its link", while its header (then :19) said it "never overwrites
+without being told to". **Fixed in step 5** (`224f50f`): a different file is
+refused, with both sizes and modification times, unless `--replace` is
+given; an identical file is skipped.
+
+## 239. A new share's label was read at Download, so a scroll after Preview recorded another chapter's name (2026-12-11, by reading; found by the review of the shared-chapters plan's step 2)
+
+The share sheet read `rangeLabel` from the live start and end when Download
+was pressed, while the file sealed the range picked at Preview. A scroll in
+between moved the live start, and the record (and Settings' Published
+chapters) named a chapter other than the one published. **Fixed in step 4**
+(`316f8b3`, on the owner's word of 2026-12-12): the label is captured with
+the pick at Preview.
+
+## 240. Comments still speak of a share banner that was removed (2026-12-11, by reading; the shared-chapters plan)
+
+`share/bundle.ts` says the title is "Shown in the banner" (:98) and that
+`ShareStats` are "for the export preview and the share banner" (:217), and
+`ui/share/ShareScreen.tsx:20-21` says "Everything below the banner is the
+ordinary reader". The banner is gone: `ShareScreen.tsx:129-143` says why.
+Comments only; nothing reads them. **Open.**
+
+## 241. The app gives Tanzil no credit for the rubʿ table, and only a name for the muṣḥaf text (2026-12-12, by reading; found by the review of the shared-chapters plan's step 6)
+
+The rubʿ table `src/quran/divisions.ts` (used from step 7) is generated from
+Tanzil's Qurʾān metadata, under CC BY 3.0, whose terms the owner accepted
+on 2026-12-12. Its attribution is in the generated file's header comment
+and in `docs/RESOURCES.md`, but minification drops the comment from the
+shipped JavaScript, so nothing in the app a reader sees credits it: the
+credit lives only in the repository. The muṣḥaf text,
+`public/quran/uthmani.json`, is named in Settings by its `edition` field
+("Tanzil Uthmānī (Ḥafṣ)", `ui/settings/EntitySection.tsx:37`), with no
+copyright or licence line. Corrected on writing this entry: the plan's step
+10 said the app gives the text no credit at all. **Open: an owner
+decision** whether CC BY 3.0 wants a credit in the app (in Settings, say).
+
+## 242. React writes a saved key into its field's `value` attribute, so the key is in the page's HTML while Settings → API keys is open (2026-12-13, seen in Playwright; raised by the review of the shared-chapters plan's step 12)
+
+Every key field in `ui/settings/KeysSection.tsx` (`ProviderKeyField`,
+`SunnahKeyField`, and since step 12 `PublishTokenField`) is a controlled
+`<input type="password" value={value}>`. React DOM keeps the `value`
+attribute in step with the value it renders, so a saved key is not only
+the input's `value` property but also an attribute in the DOM:
+`document.documentElement.outerHTML` contains it, and so does anything that
+serialises the page while the section is mounted. Seen on the production
+build of 62a0840+ (React 19) with a fake Gemini key and a fake sunnah.com key
+in localStorage, on `#/settings/translation`: `getAttribute('value')`
+returned each key, `outerHTML` contained it, and a value typed into a field
+was in the attribute at once. `type="password"` only hides the characters
+on screen. Nothing in the app reads or sends the page's HTML, so the key
+does not leave the device this way, and the property holds the same value
+in any case; but a check that dumps the DOM (check U's captures, which is
+why that check never seeds a key, `verify-markup.mjs`) or an extension
+reading the page sees it. `defaultValue` would not help: it is the
+attribute. A fix would render the fields with neither, set the saved key
+into the input's `value` property through a ref, and read it back on Save,
+which leaves the attribute empty (unchecked). Left as it is, for the owner
+to decide.
+
+Wider than the title says (2026-12-14, seen in check verify:share at step
+14 of part 3): `SettingsScreen` keeps every tab mounted, the ones not shown
+`hidden`, so the attribute holds the saved keys while *any* Settings tab is
+open, Settings → Data's Published chapters included, not only API keys.
+verify:share's token checks take that one field out and allow it on a
+Settings page only; the token anywhere else in the page fails them.
+
+## 243. A QUL compilation cut off at its limit is kept as if it were whole (2026-12-22, by reading; found by the review of `claude/new-models`)
+
+`compileWithAnthropic` (`src/qul/compile.ts`) sends `max_tokens` 4,000
+(`COMPILE_MAX_TOKENS`) with no room for the thinking the current Claude models
+do unasked, which counts against it (113, 114), and never reads
+`stop_reason`. A reply cut off inside its text would be returned, and cached,
+as the compilation. Not reproduced. Older than the 5.6 models and not changed
+with them.
+
+## 244. Haiku 5.5 marks a story the author retells as ḥadīth, so it has no English (2026-12-22, by running)
+
+Found by `npm run repro:compare -- --model claude-haiku-5-5` on the owner's 181
+cards. Where the commentary retells a ḥadīth in the author's own words, with his
+explanations woven in, Haiku 5.5 puts the whole retelling into a `hadith`
+segment. The app finds no published English for it, so the card shows Arabic
+only. Read by hand, about 420 words on 7 cards (vol. 1 pp. 82, 130, 149, 153,
+236 and 247 among them); a clause or short phrase is lost on a handful of others, and
+on about a dozen more only a lead-in ("the Prophet ﷺ said"). Sonnet 5 and 5.5
+translated these passages. The script's own count, 1,071 words on 63 cards, is
+higher because about a third of it is ḥadīth wording that Haiku was right to
+leave in Arabic.
+
+**Partly fixed on `claude/haiku-instructions`**: Haiku's request says what is
+quoted and what is retold (`SEGMENT_RULES`). On 96 cards translated again with
+and without it, the author's own commentary was left in Arabic on 4 cards
+instead of 9, and lead-ins on none instead of about 9 (README, "Testing a model
+against the owner's own cards"). It still happens now and then on a long
+retelling, and differs from one run to the next: Retranslate can mend it.
+
+## 245. Haiku 5.5 writes set phrases in English that the glossary leaves in Arabic (2026-12-22, by running)
+
+Same run. Haiku 5.5 rendered 74% of the glossary's terms as the glossary says,
+the owner's cards 87%. About a third of the terms it missed are formulae the glossary
+marks `(leave in Arabic)` («عز وجل», «تعالى», «رضي الله عنه»), which it wrote as
+"Mighty and Majestic" or "may Allah be pleased with him". The app's glossary
+pass flags another rendering and does not rewrite it.
+
+**Fixed on `claude/haiku-instructions`**, to the level of the owner's own
+cards: the same rules tell Haiku to write those phrases in Arabic. 86% of terms
+on 96 cards, against 74% without the rules and 88% on the owner's cards. The
+phrases themselves were still missed 22 times, against 95.
+
+## 246. A paragraph the model skips is not reported while 80% of the passage came back (2026-12-22, by running)
+
+Found by the retest of 244. Haiku 5.5 returned a card (vol. 1 p. 314) without
+a paragraph of 45 words from its middle: a well-formed answer, no error, and no
+warning on the card, because `MIN_COVERAGE` (`translation/coverage.ts`) is 0.8
+and 88% had come back. The same passage came back whole in three other runs.
+Of the 405 Haiku translations made for the comparison it is the only one that
+lost a paragraph of commentary. The check measures a share, so the longer the
+passage, the longer the gap it lets through; a limit on the longest run of
+missing words would see it. Not specific to Haiku. For the owner to decide.
+
+**Fixed on `claude/skipped-paragraph`** (the owner's word, 2026-12-22), for new
+cards: `coverageOf` also finds the longest stretch of the passage that is
+nowhere in the answer, and from 15 words the card says how many are missing and
+where they begin. The answer is aligned with the passage word by word, since a
+formula repeated in every paragraph would otherwise hide the hole; a text the
+book prints twice and the card gives once is not counted, and so neither is a
+skipped second wording of a ḥadīth when half its phrases stand in the first. Over the 404 saved
+Haiku cards it reports the one that lost the paragraph and no other. It does not
+see less than 15 words: one card lost a clause of nine. Cards made before it say
+nothing.
+
+## 247. Haiku 5.5 writes English into a card's Arabic (2026-12-22, by running)
+
+On the saved Haiku cards of 244. A card's Arabic is what the model copied, and
+Haiku now and then adds a gloss to the copy: «رضي الله عنه (may Allah be pleased
+with him)». 45 segments over the four runs, always prose and always in brackets.
+
+**Fixed on `claude/haiku-card-fixes`** for new cards: `withoutAddedGlosses`
+(`translation/parseSegments.ts`) takes out a bracket of Latin letters that the
+passage itself does not have. Over the saved cards none is left.
+
+## 248. An attribution inside a ḥadīth's segment has no English (2026-12-22, by running)
+
+Same cards. A ḥadīth is never translated, so where the model leaves «(رواه مسلم)»
+at the end of its segment nothing says in English who reports it.
+
+**Fixed on `claude/haiku-card-fixes`**, old cards too, since it is read when a
+card is shown: `closingTakhrij` (`lib/takhrij.ts`) reads what stands after the
+quotation's closing mark, and the card shows the takhrīj table's English for it
+under the ḥadīth as the book's attribution, copies it and is found by it. Only
+when all of it is in the table, and not in a segment with two quotations or an
+earlier attribution, where it could credit the wrong collector.
+
+## 249. Gemini busy in the middle of a reply is called a broken connection (2026-12-22, by running)
+
+Found by tapping paragraphs in Reading mode on Gemini 3.5 Flash-Lite
+(`npm run repro`, a `tap` case). Gemini can answer 200, begin, and then send
+`data: {"error": {"code": 503, … "high demand"}}` in the stream. The reader of
+the stream (`GeminiProvider.ts`) looks only at `candidates`, so the error is
+passed over and the reply is one that "ended without a finish reason": the
+paragraph shows «Connection interrupted» or «Only part of this paragraph was
+translated» and waits for Retry. A 503 sent as the status is retried. 7 of 61
+replies kept by the run ended this way, and the longest paragraph (810 words)
+failed so on two of three tries.
+
+**Fixed on `claude/gemini-busy-mid-reply`**: a 503 or 500 inside the stream is
+treated as one sent as the status: the same two retries, then the "busy" error,
+on which the next model is asked. What had arrived is let go (the free tier's;
+text on the error would stop the fallback, 101), so where every model stays
+busy the card now says so and no longer shows the first part. It is kept where
+no other model would be asked: in a passage sent in halves, after the first. Other errors
+inside the stream still end as before: none has been seen.
+
+## 250. A tapped divider is translated (2026-12-22, by running)
+
+Same run. Tapping «* * *» in Reading mode sends it to Gemini, which called it
+Bukhārī 2155, and "Translation unavailable" stood under it. Translate ahead
+passes dividers over (`isDivider`, `translateAhead.ts`); a tap does not. The
+owner's Riyāḍ commentary has about 230.
+
+**Fixed on `claude/gemini-busy-mid-reply`**: a block with no letter in it (a
+divider, a lone bracket, a page number) opens nothing when tapped, and is passed
+over by translate ahead (`nothingToTranslate`). One already translated stays in
+the Quick tab until it is deleted there.
+
+## 251. Flash-Lite's overlapping piece numbers leave commentary beside the wrong Arabic (2026-12-22, by running)
+
+Same run. On 4 of about 50 paragraphs, most of them long and quoting verses,
+Flash-Lite gave two segments the same pieces of the passage. The card says so
+("may sit beside the wrong Arabic"), but it prints the Arabic twice, and calls
+long stretches of commentary words "not the verse" with no English although the
+next segment translates them. In Reading mode the first of these reads as a
+missing translation. Not fixed.
+
+## 252. Turning the screen deep in a long book moves the reader to another page (2026-12-22, by running)
+
+Found while testing 249, and not Reading mode's: Study does the same, with
+nothing translated. In Chromium at the tablet's sizes, on the owner's
+14,583-block commentary, 960×600 turned to 600×960 lands about 5 to 13 pages on,
+and turned back up to 400 pages on (p. 2155 → 2168 → 2560; 973 → 978 → 1096;
+50 → 56 → 53; 3392 → 3401 → 3391). The width changes every paragraph's
+estimated height (`BlockList.tsx`, `estimateTextHeight`) and nothing brings the
+page back to the block that was being read. Not seen on the tablet itself,
+which is where to check it. Not fixed.
+
+## 253. No check holds a catalog book's Shamela preview open for "Stop now" (2026-12-07, by reading; found by the review of #61's merge with main)
 
 `verify:catalog-batch` stops a book in its preview by holding turath's HEAD,
 which comes after `fetchBookPreview`. Since reference-works step 2, "Stop
@@ -7902,7 +8152,7 @@ the row skipped. That road is #80's code, unchanged by the merge, and no
 scenario drives it: a scenario that answers one Shamela request late and
 presses Stop now meanwhile would.
 
-## 236. "Resume unfinished" shows an earlier turath attempt's label until the new road is chosen (2026-12-07, by reading; found by the review of #61's merge with main)
+## 254. "Resume unfinished" shows an earlier turath attempt's label until the new road is chosen (2026-12-07, by reading; found by the review of #61's merge with main)
 
 `importOne` resets only `status`, `error` and `note` when it starts a row
 again. A row whose earlier attempt went by turath keeps `source: 'turath'`,

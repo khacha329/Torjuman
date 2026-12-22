@@ -25,7 +25,7 @@ import { NarratorSources } from './NarratorSources';
 import { PublishedShares } from './PublishedShares';
 import { CatalogSection } from './CatalogSection';
 import { TranslationSection } from './TranslationSection';
-import { KeysSection } from './KeysSection';
+import { KeysSection, PublishingSection } from './KeysSection';
 import { ReadingSection } from './ReadingSection';
 import { DisplaySection } from './DisplaySection';
 import { QuranSection } from './QuranSection';
@@ -102,6 +102,11 @@ const PANELS: Record<SettingsTab, ReactNode> = {
       </Collapsible>
       <Collapsible>
         <KeysSection />
+      </Collapsible>
+      {/* Folded by default (the owner's answer of 2026-12-14, question 4):
+          the owner's alone, and absent on a build without a proxy. */}
+      <Collapsible defaultOpen={false}>
+        <PublishingSection />
       </Collapsible>
       {/* Folded by default: it grows by a row per term, and is looked up
           far more often than read through, which is what its search is

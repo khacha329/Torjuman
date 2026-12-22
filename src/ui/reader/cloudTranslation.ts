@@ -3,6 +3,7 @@ import type { HttpClient } from '../../platform/http/HttpClient';
 import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
 import { secrets } from '../../services/secrets';
 import { coverageOf } from '../../translation/coverage';
+import { withoutAddedGlosses } from '../../translation/parseSegments';
 import { reportNetworkSuccess } from '../../app/useOnline';
 import { translateWithFallback, type FallbackOutcome } from '../../translation/providers/fallback';
 import type { TranslationResult } from '../../translation/TranslationProvider';
@@ -130,7 +131,10 @@ export async function translateOnCloud({
   });
   onAnswered(outcome);
   reportNetworkSuccess();
-  const result = outcome.result;
+  const result = {
+    ...outcome.result,
+    segments: withoutAddedGlosses(outcome.result.segments, anchor.sourceText),
+  };
 
   // Read per translation, not held: a book is one IndexedDB get, and
   // nothing about the scope is stored (hadithScope.ts).
@@ -220,6 +224,8 @@ export async function translateOnCloud({
     costUsd: priced ? (result.costUsd ?? 0) + excerptCost : result.costUsd,
     coverage: coverage.ratio,
     reachedEnd: coverage.reachedEnd,
+    // A reply that stopped part-way says so below, with where to go on from.
+    ...(coverage.skipped && !result.incomplete ? { skipped: coverage.skipped } : {}),
     // The reply stopped part-way: what came back whole is the card's
     // segments, and the card says why the rest is missing and offers to
     // translate it.

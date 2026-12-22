@@ -102,8 +102,9 @@ is the indicator, so if it is still there, `PROXY_URL` did not arrive.
 
 ## What it will and will not do
 
-It forwards **GET only** (the tablet-transfer relay below is the one route
-that stores anything), to **six hosts only** (shamela.ws, dorar.net,
+It forwards **GET only** (the tablet-transfer relay and shared chapters,
+below, are the two routes that store anything, and neither forwards), to
+**six hosts only** (shamela.ws, dorar.net,
 api.quran.com, mcp.shamela.ws, api.turath.io, and api.sunnah.com if you
 enable it). `/turath-api` is turath.io's search API for Sources, used
 without its maker's say-so (its CORS answers only its own app): it forwards
@@ -125,7 +126,21 @@ wrong, Cloudflare's dashboard has per-Worker rate limiting.
 
 **It never logs.** No URL, no header, no query. `[observability] enabled =
 false` in `wrangler.toml` for the same reason. Turn it on deliberately while
-debugging and off again after.
+debugging and off again after. While it or `wrangler tail` is on, request
+headers may be recorded, `X-Publish-Token` among them: do not publish from
+the tablet meanwhile, or rotate the token after.
+
+**What it keeps.** Only ciphertext. The relay's pieces expire within the
+hour. Shared chapters are kept until they are withdrawn: the Worker used to
+hold nothing for longer than an hour, and with `/shares/` it holds sealed
+chapters for good (the owner's decision, `docs/plans/share-updates.md` Q23).
+Neither GitHub nor Cloudflare ever sees a share's key, which is only in the
+link's `#` fragment; the id is in clear, in the path and the file's header,
+as it is on GitHub.
+
+**The one secret it holds** is `SHARE_PUBLISH_TOKEN`, which lets the owner's
+tablet write and delete shared chapters. It is compared in constant time and
+appears in no log and no answer.
 
 ### sunnah.com is off by default
 
@@ -175,7 +190,95 @@ again with `npm run proxy:stage` and `npm run proxy:deploy`.
 
 Without the binding, `/transfer/` answers "not set up on this proxy" and
 nothing else is affected. A transfer uses one KV write per 8 MB piece; the free tier allows
-1,000 writes and 1 GB a day, so a 100 MB library is 13 writes.
+1,000 writes a day to different keys (1 a second to the same key) and 1 GB of storage per
+account and per namespace, so a 100 MB library is 13 writes. (Cloudflare's docs, checked
+2026-12-11; this line said "1 GB a day" until then, which was wrong: 1 GB is storage.)
+
+---
+
+## Shared chapters (optional)
+
+`/shares/<id>` holds shared chapters published from the tablet, so a share
+needs no PC and no commit. The app PUTs the sealed file, the same bytes that
+`public/shares/<id>.bin` would hold. A visitor's app GETs it from here
+before trying the repository and the deployed copy, so every link keeps its
+shape and old links keep working. (The share sheet's publish button comes
+with step 14 of `docs/plans/share-updates.md`.)
+
+| Method | Needs | Answers |
+| --- | --- | --- |
+| `GET /shares/<id>` | an allowed `Origin` | the file (`application/octet-stream`, `Cache-Control: no-store`), or a JSON 404 |
+| `PUT /shares/<id>` | the token in `X-Publish-Token`, a `Content-Length` of at most 1 MiB | 204; 401 without the right token, 411 with no length, 413 over the cap or past the stated length, 400 for a file that is not a share or whose header id is not the path's id |
+| `DELETE /shares/<id>` | the token | 204, also when the id was not there |
+| `OPTIONS` | an allowed `Origin` | GET, PUT, DELETE; `Content-Type` and `X-Publish-Token` |
+
+An id is 22 base64url characters; any other path is a 404. There is no
+listing: ids appear only in links. No KV operation happens before the token
+check, so a refused request costs nothing of the write allowance. The body is
+streamed into KV, never read whole (a free Worker has 10 ms of CPU a
+request); the first bytes are held back until the file's clear header has
+been checked against the path.
+
+**Setting it up.** The two namespaces exist (created by the owner on
+2026-12-12, their ids in `proxy/wrangler.toml`, both bound as `SHARES`, the
+name `worker.js` reads):
+
+```bash
+npx wrangler kv namespace create SHARES --config proxy/wrangler.toml
+npx wrangler kv namespace create SHARES_STAGING --config proxy/wrangler.toml
+```
+
+Then the token, once per environment, pasting a different value into each.
+A token is 32 random bytes in base64url. On a build with a proxy, Settings →
+Publishing chapters (folded by default) → Generate makes one and shows it
+once, with Copy; press Save there after setting it on the Worker. Wrangler asks for the
+value; it is never typed on the command line, so it stays out of the shell's
+history:
+
+```bash
+npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml --env staging
+npx wrangler secret put SHARE_PUBLISH_TOKEN --config proxy/wrangler.toml
+```
+
+A secret takes effect at once, with no deploy. Without the binding or the
+secret, `/shares/` answers 501 "Publishing is not set up on this proxy" and
+nothing else is affected.
+
+**Deleting one by hand.** A share whose link is known but whose record is
+not on any tablet (a record write that failed twice, or a lost tablet) is
+withdrawn from the PC with its id, the 22 characters after `#/share/`:
+
+```bash
+npx wrangler kv key delete <id> --binding SHARES --remote --config proxy/wrangler.toml
+```
+
+(`--env staging` for staging.)
+
+**Rotating it.** Run `wrangler secret put` again with a new value: the old one
+stops working at once. Then paste the new one on each tablet. Two tokens, one
+per environment, mean a staging token can never write to production.
+
+**What a leaked token allows.** Writing any id, which fills storage and
+spends writes; overwriting or deleting a proxy-hosted share whose id it
+knows; writing garbage at the id of a share committed to the repository,
+whose file names are public (the visitor's app falls through to the
+repository's copy when the Worker's will not open). It never allows reading a
+chapter: the keys are not here. It also allows putting back an older sealed
+copy of a chapter, seen earlier in git or on the proxy, under its id: a
+rollback the visitor's app cannot tell from an update. The owner accepted
+that risk on 2026-12-14; rotating the token is the fix. The token is an API
+key under the project's rules: never in a URL, a log, a backup or an error
+message.
+
+**The figures that matter** (Cloudflare's docs, checked by the owner on
+2026-12-11). A value may be 25 MiB, far above the 1 MiB cap. The free plan
+allows 1,000 writes a day to different keys and one a second to the same key,
+so two updates of one share inside a second fail the second; and 100,000
+reads a day. Storage is 1 GB per account and per namespace, shared with the
+relay's pieces if both namespaces are on one account: about a thousand shares
+at the cap. A write reaches every location in "up to 60 seconds or more", so
+after an update or a withdrawal some places may serve the old file for about
+a minute.
 
 ---
 
@@ -238,6 +341,7 @@ The path prefixes are declared in three places and must agree:
 | `proxy/worker.js` → `ROUTES` | the deployed app |
 | `src/platform/http/WebHttpClient.ts` → `PROXIED_ORIGINS` | the client, both |
 
-Adding an upstream means adding it to all three. The client table is the one
-that decides whether a host is proxy-only (`needsProxy`), which is what turns
-importing on and off in the UI.
+Adding an upstream means adding it to all three. Worker-own routes
+(`/transfer/`, `/shares/`) are not forwards and are listed in none of these.
+The client table is the one that decides whether a host is proxy-only
+(`needsProxy`), which is what turns importing on and off in the UI.

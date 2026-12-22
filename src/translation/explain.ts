@@ -1,10 +1,10 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { ResearchProfile, SourceQuote, TranslationUsage } from '../types';
-import { explainStructureMaxTokens, outputCeilingFor, outputConfigFor, ANTHROPIC_EXPLAIN_FALLBACK_MODEL, isClaudeModel } from './models';
+import { explainStructureMaxTokens, outputCeilingFor, outputConfigFor, ANTHROPIC_EXPLAIN_MODEL } from './models';
 import { parseJsonObject } from './parseSegments';
 import { answerWithTool } from './schema';
 import { TranslationError } from './TranslationProvider';
-import { addUsage, anthropicClient, joinNotes, textOf, toTranslationError, withRaw } from './anthropic';
+import { addUsage, anthropicClient, joinNotes, schemaNotMet, textOf, toTranslationError, withRaw } from './anthropic';
 
 // Explain: Claude's reading of a Sources card's quotes. The paid half of what
 // Explain used to be (the owner's order "Split Explain into a free Sources and
@@ -36,16 +36,11 @@ import { addUsage, anthropicClient, joinNotes, textOf, toTranslationError, withR
 export const EXPLAIN_PROVIDER_ID = 'anthropic' as const;
 
 /**
- * The model an explanation runs on: the profile's own when it is a Claude
- * model, otherwise ANTHROPIC_EXPLAIN_FALLBACK_MODEL. Moved from
- * ui/reader/useExplanations.ts in step 3q, verbatim but for the parameter's
- * name.
+ * The model every explanation runs on, whatever the active profile's model
+ * (the owner's order of 2026-12-22; the reason is at ANTHROPIC_EXPLAIN_MODEL).
+ * Exported here for the same reason as the provider id above.
  */
-export function explainModelFor(profileModel: string): string {
-  return isClaudeModel(profileModel)
-    ? profileModel
-    : ANTHROPIC_EXPLAIN_FALLBACK_MODEL;
-}
+export const EXPLAIN_MODEL = ANTHROPIC_EXPLAIN_MODEL;
 
 // Strict, so a call's input always matches its schema; strict needs
 // `additionalProperties: false` on every object.
@@ -226,6 +221,16 @@ async function askWithTool(
       });
       const message = await stream.finalMessage();
       addUsage(usage, message.usage);
+
+      // Arguments that never matched the schema (Sonnet 5.6): the explanation
+      // may stop part-way, so it is kept as raw and not shown as finished.
+      if (schemaNotMet(message)) {
+        throw new TranslationError(
+          'parse',
+          'Claude’s explanation did not come out in the form asked for, and may be incomplete. Trying again can work.',
+          { raw: joinNotes(earlier, inFlight) || null },
+        );
+      }
 
       if (message.stop_reason === 'max_tokens') {
         earlier = joinNotes(earlier, inFlight);

@@ -1,5 +1,4 @@
 import type { Block } from '../../types';
-import { isDivider } from '../../shamela/structure';
 
 // Reading mode's translate ahead: after a tap, the next paragraphs of the
 // chapter are translated in the background, so they are ready when the lesson
@@ -22,6 +21,16 @@ export function aheadCount(setting: unknown): number {
 }
 
 /**
+ * Whether a block has no word in it: an empty one, a divider (`* * *`), a lone
+ * bracket or a page number. Neither a tap nor a run ahead sends one: the model
+ * asked for a translation of `* * *` called it a ḥadīth (FOUND_ISSUES 250).
+ * «﷽» is one character that Unicode calls a symbol, and is words all the same.
+ */
+export function nothingToTranslate(block: Pick<Block, 'text'>): boolean {
+  return !/[\p{L}\uFDFD]/u.test(block.text);
+}
+
+/**
  * The next `count` paragraphs after `fromId`, within its chapter.
  *
  * The chapter is the tapped block's table-of-contents node where it has one:
@@ -30,8 +39,8 @@ export function aheadCount(setting: unknown): number {
  * `chapter_title` block. Translating past the chapter's end would spend
  * requests on a part of the book the lesson is not reading.
  *
- * Counted are paragraphs with something to translate: an empty block, a
- * divider (`* * *`) and a heading are passed over and not counted. A paragraph
+ * Counted are paragraphs with something to translate: a block with no words
+ * (`nothingToTranslate`) and a heading are passed over and not counted. A paragraph
  * already done (`done`: translated, in flight, or failed under today's key) is
  * counted and not returned — the window is the next `count` paragraphs, of
  * which only the ones still to do are asked for.
@@ -50,7 +59,7 @@ export function aheadBlocks(
   for (let index = at + 1; index < blocks.length && counted < count; index++) {
     const block = blocks[index]!;
     if (from.tocNodeId !== null ? block.tocNodeId !== from.tocNodeId : block.type === 'chapter_title') break;
-    if (block.type === 'chapter_title' || block.text.trim() === '' || isDivider(block.text)) continue;
+    if (block.type === 'chapter_title' || nothingToTranslate(block)) continue;
     counted++;
     if (!done(block)) out.push(block);
   }

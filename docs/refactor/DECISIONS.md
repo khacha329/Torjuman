@@ -1850,3 +1850,86 @@ The plan is `docs/plans/tester-bundle.md` (approved 2026-12-03).
    `ALLOWED_ORIGINS` (deployed 2026-12-04), which is harmless; the next
    `npm run proxy:stage` from main drops the two origins. Production was never
    changed.
+
+## The default theme moves to System, 2026-12-07 — the owner's word
+
+The owner: "lets make system the default starting theme setting for the
+app". Item 1 of "Dark mode, at merge" set Light for the first release
+(v0.6.36) and System later; this is that move.
+
+1. **`DEFAULT_THEME` is `'system'`** in `src/app/theme.ts`, and the
+   pre-paint script's `fallback` in `index.html` is `'system'` (check C
+   holds the two equal). A device that never chose a theme now follows its
+   own light or dark setting from the first frame. A device with Light or
+   Dark stored keeps it.
+2. **Shares follow the visitor's system again**, as the plan's D6 has it:
+   a share takes the default, which is now System.
+3. **Checks follow the constant.** Check U's `theme-default` and share
+   comparisons, and check R's "no choice" check, read `DEFAULT_THEME` and
+   expect what it resolves to, so a later move needs no change to their
+   code (U's `theme-default--display` lines and the dark PNGs would still be
+   re-recorded).
+4. **The tablet.** "Dark mode, at merge" tied this move to the owner's
+   tablet check in daylight and at night. The owner checked Dark on the
+   tablet in DuckDuckGo on 2026-12-04 ("Dark looks right", "Looks good on
+   the tablet"); a device that never chose, under System, has not been
+   looked at. This move is on the owner's word of 2026-12-07. Still the
+   owner's to see: which setting System follows in DuckDuckGo when its own
+   theme differs from Android's (the plan's R4), the light manifest splash
+   before a dark first frame on a dark tablet (Q9), and the status bar.
+5. **Choosing System while nothing is chosen stores nothing**, since the
+   select already shows System: such a device keeps following the default
+   if it ever moves again. To keep System for good, pick another option,
+   then System.
+
+## Shared chapters: updates and āyah ranges, 2026-12-11 to 2026-12-13 — the owner's word
+
+The plan is `docs/plans/share-updates.md` (parts 1–3 approved 2026-12-11,
+part 4 on 2026-12-12). Its "Owner's answers" quote each answer in full; these
+are the ones that settle how shares behave. FOUND_ISSUES 235–241 are the
+plan's.
+
+1. **Q2. One ḥizb at most per link by āyāt**: four consecutive rubʿ, or a
+   sūrah that fits within them (corrected by the owner on 2026-12-12 from
+   "two rubʿ"). A longer sūrah is shared by ḥizb or rubʿ. Widening by an
+   update is held to the same cap. Only āyāt count toward it (2026-12-13,
+   "Allow it"). Chapter mode keeps its 40-entry limit.
+2. **Q5 (a). The deployed-copy fallback stays**, documented, and the two
+   texts that said a withdrawal is immediate are corrected (235).
+3. **Q7. History is accepted.** Link holders can read every committed
+   version, deleted notes included. The update panel and README say so, and
+   "Publish as a new link" is the way to cut them off.
+4. **Q9. The rubʿ table comes from Tanzil's metadata**, cross-checked
+   against quran.com when built. The owner read and accepted Tanzil's terms
+   (2026-12-12) and ruled rubʿ 106 at 15:49. Whether the app must credit
+   Tanzil is still open (241).
+5. **Part 3, Q17. A visitor's file is tried on the Worker first**, then raw,
+   then the deployed copy, with the link unchanged.
+6. **Part 3, Q21. The share publishing token is an API key.** CLAUDE.md's
+   Never rule names it.
+7. **Part 3, Q23. Shares on Cloudflare are kept until withdrawn**, with no
+   TTL.
+8. **Part 3, Q31. No GitHub contents API** (the plan's P3-D6).
+9. **Order (2026-12-13).** Step 9 ("Updated on …" in a shared view) is
+   skipped. Part 3 (steps 11–14) is next, on a new branch from main, and
+   part 4 is held until the owner says so. This replaces Q44's answer, which
+   put part 4 before part 3.
+
+## Claude 5.6 and Fable 5.2, 2026-12-22 — the owner's word
+
+1. **Explain always runs on Sonnet 5.6**, whatever the profile's model. This
+   replaces "the profile's Claude model else Sonnet 5.5" (2026-12-02): a
+   profile moved to Haiku would have moved Explain with it, silently.
+2. **Opus 5.6 runs at high effort**, as Opus 5.5 did.
+3. **The default Claude translation model stays Sonnet**, now 5.6, until the
+   comparison with Haiku 5.5 on the owner's own cards has been read.
+
+Decided by the implementing session, so the owner can object:
+
+4. Sonnet 5.6 is left at its own default effort, `medium`. Sonnet 5.5's
+   default was `high`, so translation and Explain on Sonnet may think less
+   than before. Anthropic says to start at `medium` and that levels do not
+   compare between the two; nothing was measured here.
+5. A reply that ends with the new `schema_enforcement_failed` (Sonnet 5.6,
+   Opus 5.6) is a failure with its text and cost kept, never a card, and is
+   not resent without being asked.

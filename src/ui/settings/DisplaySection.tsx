@@ -23,7 +23,7 @@ export function DisplaySection() {
   const { settings, updateSettings } = useApp();
   const layout = useLayoutMode();
   const systemDark = useSystemDark();
-  // An unset choice shows as the default it draws (Light for now).
+  // An unset choice shows as the default it draws (System).
   const theme = effectiveChoice(settings.theme, false);
 
   return (

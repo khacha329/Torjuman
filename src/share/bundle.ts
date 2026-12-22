@@ -38,6 +38,26 @@ import type { PageMeta } from '../platform/storage/StorageAdapter';
 // verse translation and tafsīr therefore work in a shared view at no cost in
 // bundle size, which is why they are absent from this type.
 // ---------------------------------------------------------------------------
+// A tafsir's chapter
+//
+// A tafsir is divided by the muṣḥaf, not by its own headings; Shamela's
+// contents for one often give a sūrah or a run of āyāt per node, or nothing
+// usable. The muṣḥaf's own reading divisions — the rubʿ and the ḥizb — are
+// what a study circle covers in a sitting or a week, so for a tafsir they are
+// the bāb: the unit of teaching, not of the work. A share by āyāt is capped at
+// one ḥizb (four rubʿ) for the reason above — it is the circle's portion,
+// never the volume.
+// ---------------------------------------------------------------------------
+// Updates
+//
+// An update replaces the file under the same id and key, so the link shows the
+// new version. What changes is the owner's work on the range — cards, marks,
+// notes — and, within the limits a share is held to, the range itself. A share
+// that was ever committed keeps every earlier version in git history under the
+// same key: anyone holding the link can read every version that was ever
+// pushed, including notes later deleted. A version that must not be readable
+// by link holders is a new link, not an update.
+// ---------------------------------------------------------------------------
 
 /**
  * Bumped when a field changes meaning or disappears.
@@ -47,6 +67,19 @@ import type { PageMeta } from '../platform/storage/StorageAdapter';
  * a version it does not know instead of rendering a half-understood chapter.
  */
 export const SHARE_VERSION = 1;
+
+/**
+ * The largest sealed share the proxy stores: 1 MiB (the owner's answer to Q24
+ * in docs/plans/share-updates.md). It follows from the unit, a chapter (the
+ * comment at the top of this file): a link holds a bāb or the circle's
+ * portion of a tafsir, never a volume — and the proxy refuses anything larger
+ * than such a unit can come to. The five committed bundles are 45–375 KB.
+ * proxy/worker.js carries its own copy, since the Worker cannot import
+ * TypeScript, and scripts/verify-share-core.ts fails when the two differ.
+ * The download path has no cap: it keeps only the share sheet's 700 KB
+ * warning (LARGE_BUNDLE in ui/reader/ShareChapter.tsx), as the owner chose.
+ */
+export const SHARE_MAX_BYTES = 1024 * 1024;
 
 /**
  * The records a shared range points at, each collected once.
@@ -78,7 +111,25 @@ export interface ShareBundle {
   /** "Riyāḍ aṣ-Ṣāliḥīn — Bāb al-Ikhlāṣ". Shown in the banner. */
   title: string;
   sourceBook: ShareSource;
+  /** When the link was first published. An update keeps it. */
   createdAt: number;
+  /**
+   * When this version was sealed, on an update; absent on a first publish.
+   *
+   * Optional, and with no SHARE_VERSION bump, because files published before
+   * updates existed lack it and their links must keep opening. The version
+   * is bumped only when a field changes meaning or disappears, and
+   * `isShareBundle` checks the required fields and ignores any others, so an
+   * older build opens an updated file too and simply does not show this.
+   */
+  updatedAt?: number;
+  /**
+   * 1 on a first publish, one more on each update. Absent on a file from
+   * before updates existed, which reads as 1. Optional for the reasons above.
+   * A display, not a lock: two tablets holding the same record can each
+   * update the share, and their numbers can collide.
+   */
+  revision?: number;
 
   blocks: Block[];
   /**

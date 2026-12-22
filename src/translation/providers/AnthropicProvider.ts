@@ -13,6 +13,7 @@ import {
   ANTHROPIC_KEY_CHECK_MODEL,
   ANTHROPIC_MODELS,
   MAX_RESEARCH_TURNS,
+  needsSegmentRules,
   outputCeilingFor,
   outputConfigFor,
   costOf,
@@ -20,11 +21,12 @@ import {
   SUPERSEDED_ANTHROPIC_MODELS,
   translateMaxTokens,
 } from '../models';
-import { renderSystem, renderUser } from '../prompt';
+import { renderSystem, renderUser, SEGMENT_RULES } from '../prompt';
 import {
   addUsage,
   anthropicClient,
   joinNotes,
+  schemaNotMet,
   textOf,
   toTranslationError,
   WEB_SEARCH_TOOL,
@@ -52,7 +54,7 @@ export class AnthropicProvider implements TranslationProvider {
   readonly keyHelpUrl = 'https://console.anthropic.com/settings/keys';
   readonly keyPlaceholder = 'sk-ant-…';
   readonly isFree = false;
-  readonly fitFor = 'For passages you intend to teach from.';
+  readonly fitFor = 'Haiku for everyday reading, Sonnet for passages you intend to teach from.';
   /** The research pass offers the web-search tool (`research`). */
   readonly canSearch = true;
 
@@ -232,6 +234,7 @@ export class AnthropicProvider implements TranslationProvider {
     // limit is the answer's allowance and room for the model's thinking,
     // which counts against it (translateMaxTokens, FOUND_ISSUES 113).
     const ceiling = outputCeilingFor(request.model);
+    const instructions = stripJsonInstruction(renderSystem(request));
     let budget = translateMaxTokens(request.targetText, request.model);
 
     // Every paid word a failure could otherwise lose (FOUND_ISSUES 63): the
@@ -255,7 +258,10 @@ export class AnthropicProvider implements TranslationProvider {
             // the JSON out as text instead of calling the tool. In its place,
             // an instruction to answer through the tool, which tool_choice can
             // no longer force on the current models.
-            text: answerWithTool(stripJsonInstruction(renderSystem(request)), EMIT_TOOL_NAME),
+            text: answerWithTool(
+              needsSegmentRules(request.model) ? `${instructions}\n\n${SEGMENT_RULES}` : instructions,
+              EMIT_TOOL_NAME,
+            ),
             cache_control: { type: 'ephemeral', ttl: '1h' },
           },
         ],
@@ -301,6 +307,18 @@ export class AnthropicProvider implements TranslationProvider {
         );
       }
 
+      // The arguments did not come to match the tool's schema (Sonnet 5.6,
+      // Opus 5.6). Never read as a card, since the end may be missing; kept
+      // as raw, since it was paid for. Not resent by itself: a second paid
+      // request is the reader's to ask for, with Retry.
+      if (schemaNotMet(message)) {
+        throw new TranslationError(
+          'parse',
+          'Claude’s answer did not come out in the form a card needs, and may be incomplete. Trying again can work.',
+          { raw: paidSoFar(partial, textOf(message)) || null },
+        );
+      }
+
       // Truncation is not a parse failure and needs a different remedy: retry
       // once with a bigger budget rather than telling the user the reply was
       // malformed.
@@ -313,8 +331,8 @@ export class AnthropicProvider implements TranslationProvider {
       // not told its limit, so a higher one does not make it write more, and
       // only what is generated is billed. The cost is the bound on a reply
       // that runs away, which for the retry is now the ceiling: 128,000
-      // tokens is 1.28 USD on Sonnet 5.5, 2.56 on Opus 5.5 and 6.40 on Fable
-      // 5.1. No card of the owner's has done that. The passage is not split
+      // tokens is 1.28 USD on Sonnet 5.6, 2.56 on Opus 5.6 and 5.12 on Fable
+      // 5.2. No card of the owner's has done that. The passage is not split
       // into parts instead: at the rates measured on his cards (3.7 tokens of
       // answer and 2.1 of thinking for each estimated token of Arabic) 128,000
       // tokens is a passage of some 55,000 characters, about sixteen times

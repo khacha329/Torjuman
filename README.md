@@ -1018,6 +1018,99 @@ import, with Library → Remove of that book, or when it is imported again
 copy first, work and all, and a replacement cut short left no copy
 (FOUND_ISSUES 24).
 
+### Shared chapters
+
+A chapter goes to a study circle as a link, with the owner's cards, marks
+and notes on it: **Share this chapter** in the reader. The unit is the bāb,
+never the book; the header of `src/share/bundle.ts` says why. The bundle is
+gzipped and sealed with AES-GCM, and the key travels in the link's fragment
+(`#/share/<id>/<key>`), which a browser never sends, so the repository and
+GitHub hold only ciphertext. The file is committed to `public/shares/`
+(`npm run share:add`) and fetched from `main` on raw.githubusercontent.com,
+so publishing is a commit, not a release. When raw cannot be reached, the
+copy deployed with the last release answers instead.
+[`public/shares/README.md`](public/shares/README.md) has the steps.
+
+- **An update keeps the link.** It reseals a new body under the same id and
+  the same key (`share/updateShare.ts`). A new key would be a new link, since
+  the link carries it. **Settings → Published chapters → Update** rebuilds
+  the published paragraphs from the first and last block ids on the record.
+  Block ids never change, while contents ids can (FOUND_ISSUES 230). The
+  update is refused as "contents changed" unless both ends and the paragraph
+  count match what was published: it never publishes a passage the owner did
+  not preview. To widen, narrow or re-pick, use **Publish as** in the share
+  sheet. A record from before updates has no range. It gets one only by
+  being re-picked there, not by matching its label against contents titles,
+  because titles repeat in a tafsīr («قوله تعالى …»).
+- **What the visitor sees.** The new version arrives on the next load,
+  once GitHub's cache lets go of the old file (minutes). A page already
+  open keeps what it loaded. The deployed fallback serves an older version
+  after an update. After a withdrawal it keeps answering the link. Both
+  last until the next release (FOUND_ISSUES 235).
+- **History is readable.** Git keeps every pushed version under the one
+  key, so anyone with the link can read every earlier version, including
+  notes deleted since. Anything they must not read goes under a new link.
+- **Two tablets.** After a transfer, both tablets hold the record and either
+  can update. The last push wins. The revision number is for display, not a
+  lock.
+
+**By āyāt.** A tafsīr is divided by the muṣḥaf, not by its own headings,
+and Shamela's contents for one are often a sūrah per entry or nothing
+usable. A study circle covers a rubʿ or a ḥizb at a sitting, so for a
+tafsīr that is the bāb. The share sheet offers "By chapter" or "By āyāt":
+a sūrah, ḥizb or rubʿ, with "Through" for the units after it. The rubʿ
+table `src/quran/divisions.ts` is generated from Tanzil's metadata and
+cross-checked against quran.com (rubʿ 106 starts at 15:49 by the owner's
+ruling). `src/quran/ayahUnits.ts` places each unit in the book:
+
+- A paragraph's āyah is the book's own citation first (its first referenced
+  quotation), else the verse detection found, exact before partial. The *lemmas*
+  are the longest non-decreasing run of those āyāt in reading order, so a
+  verse the commentary quotes from elsewhere drops out.
+- Commentary belongs to the lemma before it, but a heading goes forward. A
+  new contents entry that is not inside the previous lemma's own entry
+  opens the next unit, so a sūrah's heading and introduction start its
+  unit. A «مسألة» sub-entry stays with its lemma.
+- The first unit walks back to its sūrah's heading, never into the book's
+  preface.
+- The sheet opens on the unit whose span holds the paragraph on screen.
+- A quotation of the next unit's first āyah at the end of the previous
+  commentary is not guessed at. The preview shows **Starts** and **Ends**
+  by their first words, and the owner adjusts.
+
+**The cap.** One link holds at most one ḥizb: four consecutive rubʿ, or a
+sūrah that fits within them. A longer sūrah is offered only by ḥizb or
+rubʿ. A pick or a widening past the cap is refused with "Publish the next
+part as a new link". The cap keeps a share to the circle's portion, never
+the volume, which is what the bāb rule exists for. Only āyāt count toward
+it, so commentary beside a unit can come in at the cap. Chapter mode keeps
+its 40-entry limit.
+
+**Narrowing by paragraph.** **Adjust by paragraph**, under Starts/Ends,
+carries the pick's two ends into "By paragraphs": two selects, each listing
+the 20 paragraphs on either side of its end (a select of hundreds is
+unusable on the tablet). The same cap applies, and a choice that holds no
+āyah is refused. The share is recorded as a paragraph range under the unit's
+label, and Update rebuilds it from its stored ends as for any other kind. The
+owner chose this over trim buttons in the by-āyāt view.
+
+The rubʿ table's CC BY 3.0 credit to Tanzil is in the generated file's
+header and `docs/RESOURCES.md`, but nowhere in the app (FOUND_ISSUES 241).
+
+**From the tablet, through the proxy.** On a build with a proxy and a
+publishing token saved (Settings → Publishing chapters, folded by default),
+the preview offers "Publish through the proxy" first: the sealed file goes to
+the Worker's `/shares/<id>` (KV, kept until withdrawn), and the record says
+so (`host: 'proxy'`). It is live at once; elsewhere within about a minute.
+Visitors try the proxy before git, and fall through when it has nothing or a
+file that will not open. Update and Withdraw in Published chapters act on
+the proxy too; downloading an update of a proxy-hosted link warns that the
+proxy's copy is what visitors get. KV keeps no old versions, but git keeps
+any committed copy. The token is an API key; proxy/README.md says how to
+set, rotate and probe it (`check.ps1 -Shares`). A leaked token can also put
+back an older sealed copy of a chapter it has seen; the owner accepted that
+risk on 2026-12-14, and rotating the token is the fix.
+
 ## Structured output
 
 The model is no longer *asked* for JSON — the shape is enforced. Anthropic gets
@@ -1058,7 +1151,8 @@ routinely exceeds input.
 
 **Claude's limit also holds its thinking.** The current Claude models think
 before they answer when a request does not say otherwise, the thinking counts
-against `max_tokens`, and on Sonnet 5.5 and Opus 5.5 it cannot be switched off.
+against `max_tokens`, and on the current Sonnet, Opus and Fable it cannot be
+switched off.
 A limit sized for the answer alone was spent on thinking: 63 of the owner's 82
 Sonnet 5.5 cards went over their first limit and paid for a request that was
 cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
@@ -1071,8 +1165,9 @@ phrase, its 2,048 was cut off on Sonnet 5.5 and the card failed as a parse
 error.
 Output is billed as generated, so unused room costs nothing. How much the model
 thinks is `output_config.effort`, which translation leaves at each model's
-default (and sets to `high` on Opus 5.5); a lower effort would make cards
-cheaper and is the owner's choice, not made here.
+default, except Opus 5.6, which it sets to `high`. Sonnet's default went from
+`high` on 5.5 to `medium` on 5.6. Any other level is the owner's choice, not
+made here.
 
 **A paid response is never discarded.** On any failure the card shows what did
 come back, in readable form, with the specific reason — truncated, no structured
@@ -1129,6 +1224,8 @@ high demand" (503), and the card failed at once. Now (lane B2, 2026-11-26):
   0.5 s and 1 s (or a `retry-after`). A 429 keeps its
   own retries, and waits at most 60 s for a `retry-after`: a longer one fails
   the card at once and says how long Gemini asked to wait (FOUND_ISSUES 67).
+  A 503 or 500 that Gemini sends inside a reply it had begun counts the same
+  (FOUND_ISSUES 249).
 - **Then the fallback chain** (`translation/providers/fallback.ts`). A Gemini
   profile asks its own model, then every other offered Gemini model in the
   order 3.8 Flash → 3.6 Flash → 3.5 Flash Lite → 3.1 Flash Lite, then Claude
@@ -1436,7 +1533,9 @@ it is told to cite quotes as [n] and never to quote a book or write a title,
 page or link. Every [n] that names no quote on the card is removed and
 counted (`limitCitations`, `translation/explain.ts`; a range or Arabic-Indic
 digits are read too), and when any was removed, the reply as it came is kept
-beside it. The model is the profile's Claude model, else Sonnet 5.5.
+beside it. The model is always Sonnet 5.6, whatever the
+profile's (the owner's order, 2026-12-22): a profile on Haiku does not move
+Explain to Haiku.
 
 **Nothing is thrown away.** The request's limit has room for thinking and a
 reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see
@@ -1865,18 +1964,19 @@ Settings → Display → **Theme**: System, Light or Dark, kept per device. The
 plan, with every measurement and the owner's answers, is
 [docs/plans/dark-mode.md](docs/plans/dark-mode.md).
 
-### The default: Light, then System
+### The default: System
 
-A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`),
-which is **Light for the first release**, so nothing looks different to
-anyone until they choose Dark. It moves to System after the owner's tablet
-check in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode").
-The default is not stored: `AppSettings.theme` stays unset until a choice is
-made, and the localStorage mirror is removed while it is unset, so changing
-the one constant (and the pre-paint script's copy, which check C holds equal)
-moves every device that never chose, from its first frame. A default
-written into the settings row would have stayed Light on every device that
-had saved any setting.
+A device that has not chosen draws `DEFAULT_THEME` (`src/app/theme.ts`):
+**System**, so the page follows the device's light or dark setting. It was
+Light in v0.6.36, the first release with dark mode, so that nothing looked
+different to anyone until they chose Dark; the owner moved it to System on
+2026-12-07 (docs/refactor/DECISIONS.md). The default is not stored:
+`AppSettings.theme` stays unset until a choice is made, and the
+localStorage mirror is removed while it is unset, so changing the one
+constant (and the pre-paint script's copy, which check C holds equal) moved
+every device that never chose, from its first frame, while one that chose
+Light keeps Light. A default written into the settings row would have
+stayed Light on every device that had saved any setting.
 
 ### Tokens, not `dark:` classes
 
@@ -1928,12 +2028,11 @@ restore of a file that has a mirror copies it with the row.
 ### Shares and the status bar
 
 A shared chapter (`#/share/<id>/<key>`) is drawn in the default, whatever
-this device has chosen: it is someone else's text. The plan's D6 had it
-follow the visitor's system setting, read in the visitor's own light; it
-does once the default is System. For the first release the owner ruled it
-light like everything else, so a visitor with a dark phone sees nothing
-new. The pre-paint script tests the hash with the same pattern `parseHash`
-uses, and check C holds the two equal.
+this device has chosen: it is someone else's text. With the default at
+System it follows the visitor's system setting, read in the visitor's own
+light, as the plan's D6 has it (v0.6.36, with a Light default, drew every
+share light). The pre-paint script tests the hash with the same pattern
+`parseHash` uses, and check C holds the two equal.
 
 Android's status bar takes its colour from two `theme-color` metas with
 `prefers-color-scheme` media queries, which serve System with no script. An
@@ -1990,9 +2089,10 @@ U's `.html` is the same in both themes, because the theme lives in CSS and on
 its light twin (Settings' "Right now: dark." hint excepted), and that a
 chosen theme draws, pixel for pixel, what that theme's system setting draws.
 Its seeded pages choose System, so the dark profiles draw dark; with no
-choice, and in a share, every profile draws the light reader page and the
-light share page, also pixel for pixel. R checks that a dark device with no
-choice stays light, then switches the theme with System chosen.
+choice, and in a share, each profile draws what `DEFAULT_THEME` resolves to
+there (its own theme under System), also pixel for pixel. R checks that a
+dark device with no choice draws what the default says, then switches the
+theme with System chosen.
 The colours themselves are only in the PNGs, and PNG lines are written in
 the Linux container (DECISIONS item 98): on the PC a dark screenshot is
 compared with no record, only with another of the same run. U's synthetic
@@ -2381,6 +2481,77 @@ and online, it is free, it needs no network, and «متفق عليه» renders t
 way in a lesson prepared in March as in one prepared in September — which
 matters, because these lines are read out loud. A line that is only half a
 takhrīj is left to the translator; a partial rendering would be worse than none.
+
+## Testing a model against the owner's own cards
+
+`npm run repro:compare` asks whether a cheaper model could replace the one
+the owner's cards were made with. It translates the passages of his existing
+cards again on the model named by `--model`, through the real app, and sets the
+two side by side. His cards are the control and are never translated again.
+Everything it reads and writes stays in the gitignored `local-data/`, each
+model in its own `results/comparison-<model>/`.
+
+- **A hard cap in dollars**, 2 for a Claude model, over the whole comparison:
+  every run, every part running at once, and the judge
+  (`scripts/repro-spend.mjs`). A request is reserved at its worst case before
+  it is sent and refused if that could pass the cap. A request with web search
+  is always refused, since its cost cannot be known. The count is kept in the
+  comparison's folder, so another folder (`--out`) starts a count of its own.
+- **No fallback.** A request to any model but the one under test is refused, so
+  an answer is that model's or a failure.
+- **Text with no English** (`scripts/repro-dropped.mjs`): source words that have
+  English in one version and none in the other, because they are missing, their
+  segment is empty, or they were drawn into a ḥadīth or verse segment. The
+  count is a list of places to read, not a verdict: it also counts ḥadīth wording that the other
+  version wrongly translated, and a repeated sentence can be a false alarm.
+- **The commentary is compared without glossary terms and scripture**, which are
+  reported apart, since the old cards predate today's glossary and imports.
+- **A judge and a blind page.** Sonnet 5.6 reads the cards that differ most,
+  unnamed and in random order. The blind page (`scripts/repro-blind.mjs`, this
+  machine only) shows pairs as A and B and names the models only after a
+  choice is saved.
+
+`npm run verify:compare` checks the count of dollars, the search for text with no
+English and the blind page, offline. `repro.mjs --canned` runs the whole path on
+made-up replies and sends no key.
+
+**Haiku 5.5, December 2026** (181 cards: 102 made on Sonnet 5, 78 on
+Sonnet 5.5, one on the device): $0.62 against the $10.72 the cards had cost. Blind, the owner
+preferred Haiku on 9 of 15 pairs and Sonnet 5.5 on 6 (10 and 5 by their own later
+correction of one), and marked none misleading. It lost on two things,
+FOUND_ISSUES 244 and 245, and got the rules below for them. With those, and with
+a skipped paragraph now reported (246), the owner made it the default Claude
+model for translation on 2026-12-22, Sonnet staying for passages where 244
+matters. The default is what a profile gets when it is put on Claude; a saved
+profile keeps the model it names. Explain stays on Sonnet 5.6.
+
+**Rules for Haiku 5.5 only.** Its request carries `SEGMENT_RULES`
+(`translation/prompt.ts`) after the profile and the glossary: what is quoted
+ḥadīth and what is the commentator's own retelling, and that a phrase the
+glossary leaves in Arabic is written in Arabic. `needsSegmentRules`
+(`models.ts`) names the models that get them; the profile's text is the owner's
+and is not edited for one model. Retested on 96 of the cards, the 56 Haiku had
+done worst on and 40 it had done well on, each translated once more without the
+rules and once with them, because a card chosen for being bad looks better the
+second time by chance alone (on the 56, 1,043 words with no English became 552
+with nothing changed, and 503 with the rules, so what the rules gain on that
+fault shows in the reading, not in the script's count). 12 of the 96 had been
+used to try the wording:
+
+| 96 cards | Without the rules | With them |
+| --- | --- | --- |
+| Glossary terms as the glossary says (the owner's cards: 88%) | 74% | 86% |
+| Cards with the author's own commentary left in Arabic, read by hand | 9 | 4 |
+| Cards with only a lead-in or short phrase left in Arabic | about 9 | 0 |
+| Ḥadīth quotations translated that the other run left in Arabic, read by hand | about 12 | 4 |
+| Cost; median time a card | $0.39; 27.5 s | $0.47; 31.2 s |
+
+Two lines were added after that run, from the PR's review: words inside the
+book's own `((…))` or `«…»` are always quoted, and Qurʾānic words are never
+translated, even inside an explanation. They were tried on the 20 cards most at
+risk only: no quotation of four words or more in the book's marks was
+translated any more (2 before), and an unmarked one still was now and then. One
+of the 20 came back without a paragraph of 45 words (FOUND_ISSUES 246).
 
 ## The glossary is applied by the app, not only asked of the model
 

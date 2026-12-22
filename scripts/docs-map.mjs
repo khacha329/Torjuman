@@ -28,8 +28,7 @@ const START = '<!-- docs:map:start (written by `npm run docs:map`; do not edit b
 const END = '<!-- docs:map:end -->';
 
 /**
- * The layers, top to bottom, as CLAUDE.md's map and docs/refactor/layers.json
- * describe them. A directory matches the first layer whose pattern fits; one
+ * The layers, top to bottom, as docs/refactor/layers.json describes them. A directory matches the first layer whose pattern fits; one
  * that fits none is drawn apart as "not placed", which is the cue to add it
  * here (and, if it is a new top-level `src/` directory, to the deploy
  * workflow's source-tree list and to layers.json).

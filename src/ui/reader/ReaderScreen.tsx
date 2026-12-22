@@ -1041,6 +1041,7 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
         showShare={showShare}
         shareButtonRef={shareButtonRef}
         bookId={bookId}
+        entities={entities}
         tocNodes={tocNodes}
         activeTocNodeId={activeTocNodeId}
         setShowShare={setShowShare}

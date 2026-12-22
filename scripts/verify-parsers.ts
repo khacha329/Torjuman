@@ -2372,6 +2372,46 @@ check(
   null,
 );
 
+// The attribution a ḥadīth's segment ends with (FOUND_ISSUES 248).
+{
+  const { closingTakhrij } = await import('../src/lib/takhrij');
+  check('a ḥadīth’s closing attribution, in brackets', closingTakhrij('قال كذا: ((قول مصنوع للفحص)) (رواه البخاري) .')?.english, 'Reported by al-Bukhārī');
+  check('  or bare after the quotation', closingTakhrij('((قول مصنوع للفحص)) متفق عليه.')?.english, 'Agreed upon — al-Bukhārī and Muslim both report it');
+  check('  or after a guillemet', closingTakhrij('«قول مصنوع للفحص» رواه مسلم')?.english, 'Reported by Muslim');
+  check('no attribution, no English', closingTakhrij('((قول مصنوع للفحص))'), null);
+  check('  and one with more in it than the table has is left', closingTakhrij('((قول مصنوع للفحص)) (رواه البخاري في الأدب)'), null);
+  check('  and none is read out of the wording itself', closingTakhrij('قول مصنوع رواه مسلم'), null);
+  for (const [what, arabic] of [
+    ['two narrations, each with its own', '((قول أول)) (رواه البخاري) . وفي رواية: ((قول ثان)) (رواه مسلم)'],
+    ['two narrations, no brackets', '((قول أول)) رواه البخاري ((قول ثان)) رواه مسلم'],
+    ['an earlier attribution', 'وفي رواية متفق عليه: ((قول ثان)) (رواه مسلم)'],
+    ['a grading denied', '((قول)) وليس هذا (حديث صحيح)'],
+    ['a collector outside the brackets', '((قول)) رواه البخاري في الأدب (واللفظ له)'],
+    ['two brackets', '((قول)) (رواه البخاري) (وهذا لفظ مسلم)'],
+    ['a bracket with no quotation', 'قول (رواه مسلم)'],
+  ]) check(`  nothing for ${what}`, closingTakhrij(arabic), null);
+  const { attributionText } = await import('../src/lib/takhrij');
+  const segment = { type: 'hadith' as const, arabic: '((قول مصنوع)) (رواه مسلم)', english: '', source: undefined };
+  check('  the card names it as the book’s', attributionText(segment), 'Attribution in the book: Reported by Muslim.');
+  check('  and only on a ḥadīth', attributionText({ ...segment, type: 'prose' }), '');
+  check('  and the filter finds the card by it', filterCards([{ id: 'x', sourceText: '', segments: [segment] }] as never, 'reported by muslim').length, 1);
+}
+
+// English a model wrote into the Arabic it copied (FOUND_ISSUES 247).
+{
+  const { withoutAddedGlosses } = await import('../src/translation/parseSegments');
+  const one = (arabic: string, passage: string) =>
+    withoutAddedGlosses([{ type: 'prose', arabic, english: 'x', source: 'model' }], passage)[0].arabic;
+  const passage = 'قال زيد رضي الله عنه: هذا نص (تجريبي) للفحص.';
+  check('a gloss added to the Arabic is taken out', one('قال زيد رضي الله عنه (may Allah be pleased with him): هذا نص (تجريبي) للفحص.', passage), passage);
+  check('  with its transliteration and an Arabic comma', one('هذا نص (naṣṣ، text) للفحص', passage), 'هذا نص للفحص');
+  check('  and at the end', one('قال زيد (peace be upon him)', passage), 'قال زيد');
+  check('a bracket the book has stays, in Latin letters too', one('هذا مرض (Epilepsy) معروف', 'هذا مرض (Epilepsy) معروف'), 'هذا مرض (Epilepsy) معروف');
+  check('  and so does an Arabic one', one(passage, passage), passage);
+  check('  and one the copy spaced otherwise', one('مرض (Grand mal) معروف', 'مرض ( Grand\nmal ) معروف'), 'مرض (Grand mal) معروف');
+  check('  and the words around an added one stay apart', one('عنه (may Allah)قال', 'عنه قال'), 'عنه قال');
+}
+
 // The acceptance criterion: identical on both paths. The offline path was
 // checked above, inside the segmentation test; this is the cloud one, which
 // overwrites whatever the model produced.
@@ -4621,7 +4661,7 @@ console.log('\n=== Itqan shards convert, and merge with Taqrīb (Amendment 17 Pa
 console.log('\n=== A translation that stops early is caught, not shown as complete ===');
 
 {
-  const { coverageOf, isIncomplete, MIN_COVERAGE } = await import('../src/translation/coverage');
+  const { coverageOf, isIncomplete, MIN_COVERAGE, MIN_SKIPPED_WORDS } = await import('../src/translation/coverage');
   const { maxTokensFor, outputCeilingFor, translateMaxTokens, MAX_TOKENS_CEILING } = await import(
     '../src/translation/models'
   );
@@ -4671,16 +4711,91 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
 
   check('an empty source is not reported as incomplete', coverageOf('', []).ratio, 1);
 
+  // A paragraph left out of the middle of a long passage: most of it came back
+  // and so did its closing words, so only its length in a row gives it away
+  // (FOUND_ISSUES 246). Each paragraph holds the same formula, as a book's do:
+  // looked up anywhere, it would cut the hole into pieces.
+  const numbered = (letter: string) =>
+    Array.from({ length: 24 }, (_, at) => `${letter}${'بتثجحخدذرزسش'[at % 12]}${'صضطظ'[at % 4]}${'عغفقكل'[Math.floor(at / 4)]}`);
+  const paragraph = (letter: string) => {
+    const words = numbered(letter);
+    return [...words.slice(0, 12), 'صلى الله عليه وسلم', ...words.slice(12)].join(' ');
+  };
+  const paragraphs = ['م', 'ن', 'ه', 'و', 'ي', 'ا', 'ب', 'ت'].map(paragraph);
+  const eightParagraphs = paragraphs.join('. ');
+  const segmentsOf = (texts: string[]) => texts.map((arabic) => ({ arabic }));
+
+  const skipping = coverageOf(eightParagraphs, segmentsOf(paragraphs.filter((_, at) => at !== 3)));
+  expect('a paragraph skipped in the middle passes the ratio and the tail', skipping.ratio >= MIN_COVERAGE && skipping.reachedEnd, String(skipping.ratio));
+  expect('  and is reported all the same', isIncomplete(skipping), '');
+  check('  with its length, the formula in it included', skipping.skipped?.words, 28);
+  check('  and its first words, as printed', skipping.skipped?.opening, paragraphs[3].split(' ').slice(0, 6).join(' '));
+  const vowelled = eightParagraphs.replace(paragraphs[3], paragraphs[3].replace(/^(.)/, '«$1َ'));
+  check(
+    '  in the book’s own spelling',
+    coverageOf(vowelled, segmentsOf(paragraphs.filter((_, at) => at !== 3))).skipped?.opening.slice(0, 3),
+    '«وَ',
+  );
+
+  check('a whole answer skips nothing', coverageOf(eightParagraphs, segmentsOf(paragraphs)).skipped, undefined);
+  check(
+    'a paragraph given in another place is moved, not skipped',
+    coverageOf(eightParagraphs, segmentsOf([paragraphs[3], ...paragraphs.filter((_, at) => at !== 3)])).skipped,
+    undefined,
+  );
+  check(
+    'a text the book prints twice and the card gives once is not skipped',
+    coverageOf([...paragraphs.slice(0, 4), paragraphs[3], ...paragraphs.slice(4)].join(' '), segmentsOf(paragraphs)).skipped,
+    undefined,
+  );
+  const shorter = (missing: number) =>
+    coverageOf(eightParagraphs, segmentsOf([...paragraphs.slice(0, 3), paragraphs[3].split(' ').slice(missing).join(' '), ...paragraphs.slice(4)]));
+  check('one word under the limit is let pass', shorter(MIN_SKIPPED_WORDS - 1).skipped, undefined);
+  check('  and the limit is not', shorter(MIN_SKIPPED_WORDS).skipped?.words, MIN_SKIPPED_WORDS);
+
+  // The same hole in an answer that also differs elsewhere, as Claude's echo
+  // does when it corrects a word: the alignment then has to find it. The
+  // paragraphs after and before share small words with the skipped one, and
+  // must not be matched into it and cut it up.
+  const withParticles = paragraphs.map((text) =>
+    text.split(' ').flatMap((word, at) => (at % 5 === 0 ? [['قال', 'من', 'في'][at % 3], word] : [word])).join(' '));
+  const corrected = (text: string) => text.split(' ').map((word, at) => (at === 9 ? 'مصحح' : word)).join(' ');
+  const echoed = withParticles.filter((_, at) => at !== 3);
+  const uneven = coverageOf(withParticles.join(' '), segmentsOf(echoed.map((text, at) => (at === 1 || at === 4 ? corrected(text) : text))));
+  check('a hole between corrected words is measured whole', uneven.skipped?.words, withParticles[3].split(' ').length);
+  // The paragraph after opens with the same «قال»: which of the two is missing
+  // cannot be told, so the opening may start a word late.
+  expect(
+    '  and begins at the paragraph, give or take the word it shares with the next',
+    withParticles[3].split(' ').slice(0, 7).join(' ').includes(uneven.skipped?.opening ?? 'none'),
+    String(uneven.skipped?.opening),
+  );
+  check(
+    'words written another way are not missing, however many in a row',
+    coverageOf(eightParagraphs, segmentsOf(paragraphs.map((text, at) => (at === 3 ? text.replace(/و/g, 'ؤا') : text)))).skipped,
+    undefined,
+  );
+  check(
+    'of two holes the longer is reported',
+    coverageOf(eightParagraphs, segmentsOf([paragraphs[0], paragraphs[1].split(' ').slice(16).join(' '), ...paragraphs.slice(2, 5), ...paragraphs.slice(6)])).skipped,
+    { words: 28, opening: paragraphs[5].split(' ').slice(0, 6).join(' ') },
+  );
+
   // ---- output ceilings ---------------------------------------------------
   //
   // The current Claude models accept 128K output tokens and this app streams,
   // which is what the SDK requires at that size. The shared 32,000 default was
   // capping every long passage at the same budget and leaving the retry after a
   // truncation nowhere to grow.
-  check('Sonnet 5.5 gets its real ceiling', outputCeilingFor('claude-sonnet-5-5'), 128_000);
-  check('  and so does Opus 5.5', outputCeilingFor('claude-opus-5-5'), 128_000);
+  check('Sonnet 5.6 gets its real ceiling', outputCeilingFor('claude-sonnet-5-6'), 128_000);
+  check('  and so does Opus 5.6', outputCeilingFor('claude-opus-5-6'), 128_000);
   check('  and Haiku 5.5', outputCeilingFor('claude-haiku-5-5'), 128_000);
-  check('  and Fable 5.1', outputCeilingFor('claude-fable-5-1'), 128_000);
+  check('  and Fable 5.2', outputCeilingFor('claude-fable-5-2'), 128_000);
+  check(
+    '  and the versions they replaced keep theirs',
+    ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1'].map(outputCeilingFor),
+    [128_000, 128_000, 128_000],
+  );
   check('Haiku 4.5 keeps its own, lower ceiling', outputCeilingFor('claude-haiku-4-5'), 64_000);
   check(
     'an unverified model keeps the conservative default',
@@ -4756,29 +4871,39 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   check(
     'the offered Claude models, in order',
     models.ANTHROPIC_MODELS.map((model) => model.id),
-    ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-fable-5-1'],
+    ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-fable-5-2'],
   );
-  check('Sonnet 5.5 is the default', models.ANTHROPIC_DEFAULT_MODEL, 'claude-sonnet-5-5');
+  check('Haiku 5.5 is the default', models.ANTHROPIC_DEFAULT_MODEL, 'claude-haiku-5-5');
+  check('  a saved profile on Sonnet stays there', models.successorModel('claude-sonnet-5-6'), 'claude-sonnet-5-6');
+  check('  and Explain stays on Sonnet', models.ANTHROPIC_EXPLAIN_MODEL, 'claude-sonnet-5-6');
   expect(
     'Fable is labelled for the hardest texts only',
     /hardest texts only/.test(
-      models.ANTHROPIC_MODELS.find((model) => model.id === 'claude-fable-5-1')?.label ?? '',
+      models.ANTHROPIC_MODELS.find((model) => model.id === 'claude-fable-5-2')?.label ?? '',
     ),
     '',
   );
   check('the key check runs on Haiku 5.5', models.ANTHROPIC_KEY_CHECK_MODEL, 'claude-haiku-5-5');
   check('the Meaning lookup runs on Haiku 5.5', models.ANTHROPIC_GLOSS_MODEL, 'claude-haiku-5-5');
+  check('Explain runs on Sonnet 5.6', models.ANTHROPIC_EXPLAIN_MODEL, 'claude-sonnet-5-6');
   check(
-    'Explain falls back to Sonnet 5.5',
-    models.ANTHROPIC_EXPLAIN_FALLBACK_MODEL,
-    'claude-sonnet-5-5',
+    'an overloaded call falls back to cheaper models only, in order',
+    models.ANTHROPIC_FALLBACK_ORDER,
+    ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'],
   );
 
   // ---- saved profiles move forward; cards do not -------------------------
-  check('a Sonnet 5 profile moves to Sonnet 5.5', models.successorModel('claude-sonnet-5'), 'claude-sonnet-5-5');
+  check('a Sonnet 5.5 profile moves to Sonnet 5.6', models.successorModel('claude-sonnet-5-5'), 'claude-sonnet-5-6');
+  check('an Opus 5.5 profile moves to Opus 5.6', models.successorModel('claude-opus-5-5'), 'claude-opus-5-6');
+  check('a Fable 5.1 profile moves to Fable 5.2', models.successorModel('claude-fable-5-1'), 'claude-fable-5-2');
+  check('a Sonnet 5 profile moves to Sonnet 5.6 in one step', models.successorModel('claude-sonnet-5'), 'claude-sonnet-5-6');
   check('a Haiku 4.5 profile moves to Haiku 5.5', models.successorModel('claude-haiku-4-5'), 'claude-haiku-5-5');
-  check('an Opus 5 profile moves to Opus 5.5', models.successorModel('claude-opus-5'), 'claude-opus-5-5');
-  check('a current model is left alone', models.successorModel('claude-opus-5-5'), 'claude-opus-5-5');
+  check('an Opus 5 profile moves to Opus 5.6', models.successorModel('claude-opus-5'), 'claude-opus-5-6');
+  check(
+    'every Claude model offered is left alone',
+    models.ANTHROPIC_MODELS.filter((option) => models.successorModel(option.id) !== option.id).map((option) => option.id),
+    [],
+  );
   // Lane B2: a retired Gemini model moves to where Google routes it, so the
   // old "a Gemini model is left alone" (on gemini-3.7-flash) no longer holds.
   check('a Flash 3.7 profile moves to Flash 3.8', models.successorModel('gemini-3.7-flash'), 'gemini-3.8-flash');
@@ -4792,11 +4917,20 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
     findModelOption('anthropic', 'claude-sonnet-5')?.label,
     'Sonnet 5',
   );
+  check(
+    '  and so do cards made on the versions just replaced',
+    ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1'].map((id) => findModelOption('anthropic', id)?.label),
+    ['Sonnet 5.5', 'Opus 5.5', 'Fable 5.1'],
+  );
 
   // ---- effort --------------------------------------------------------------
-  // Opus 5.5 defaults to medium, a level below Opus 5. Set explicitly.
-  check('Opus 5.5 runs at high effort', models.outputConfigFor('claude-opus-5-5'), { effort: 'high' });
-  check('  every other model keeps its default', models.outputConfigFor('claude-sonnet-5-5'), undefined);
+  // Opus 5.6 defaults to medium, a level below Opus 5. Set explicitly.
+  check('Opus 5.6 runs at high effort', models.outputConfigFor('claude-opus-5-6'), { effort: 'high' });
+  check(
+    '  every other model offered keeps its default',
+    models.ANTHROPIC_MODELS.filter((option) => models.outputConfigFor(option.id)).map((option) => option.id),
+    ['claude-opus-5-6'],
+  );
 
   // Explain's second pass is sized from a short phrase, so its answer's
   // allowance sits on the 2,048 floor. Until FOUND_ISSUES 114 that was the
@@ -4845,13 +4979,19 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   // ---- prices ----------------------------------------------------------------
   const million = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 };
   check('Sonnet 5 is $2 in + $10 out, not $3 + $15', costOf('claude-sonnet-5', million), 12);
-  check('Sonnet 5.5: $2 + $10', costOf('claude-sonnet-5-5', million), 12);
-  check('Opus 5.5: $4 + $20', costOf('claude-opus-5-5', million), 24);
-  check('Fable 5.1: $10 + $50', costOf('claude-fable-5-1', million), 60);
+  check('Sonnet 5.6: $2 + $10', costOf('claude-sonnet-5-6', million), 12);
+  check('Opus 5.6: $4 + $20', costOf('claude-opus-5-6', million), 24);
+  check('Fable 5.2: $8 + $40', costOf('claude-fable-5-2', million), 48);
+  check('Sonnet 5.5 is unchanged: $2 + $10', costOf('claude-sonnet-5-5', million), 12);
+  check('Opus 5.5 is unchanged: $4 + $20', costOf('claude-opus-5-5', million), 24);
+  check('Fable 5.1 is unchanged: $10 + $50', costOf('claude-fable-5-1', million), 60);
   check('Opus 5 is unchanged: $5 + $25', costOf('claude-opus-5', million), 30);
   check('Haiku 4.5 is unchanged: $1 + $5', costOf('claude-haiku-4-5', million), 6);
 
   const reads = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 1_000_000, cacheWriteTokens: 0 };
+  check('a Sonnet 5.6 cache read is 0.05x input', costOf('claude-sonnet-5-6', reads), 0.1);
+  check('an Opus 5.6 cache read is 0.05x input', costOf('claude-opus-5-6', reads), 0.2);
+  check('a Fable 5.2 cache read is 0.025x input', costOf('claude-fable-5-2', reads), 0.2);
   check('a Sonnet 5.5 cache read is 0.05x input', costOf('claude-sonnet-5-5', reads), 0.1);
   check('an Opus 5.5 cache read is 0.05x input', costOf('claude-opus-5-5', reads), 0.2);
   check('a Fable 5.1 cache read is 0.025x input', costOf('claude-fable-5-1', reads), 0.25);
@@ -8438,7 +8578,10 @@ console.log('\nReading mode: a quick translation is keyed like a card, on Gemini
 
 console.log('\nReading mode: translate ahead, its limits (docs/plans/lecture-mode.md, Design 7)');
 {
-  const { aheadBlocks, aheadCount } = await import('../src/ui/reader/translateAhead');
+  const { aheadBlocks, aheadCount, nothingToTranslate } = await import('../src/ui/reader/translateAhead');
+  check('Reading mode: a block with no words is not translated, by a tap or ahead (FOUND_ISSUES 250)',
+    ['* * *', '* **', '', ' ( ', '[١١]', 'نعم', '* نعم *', 'a', '﷽', 'ﷺ'].map((text) => nothingToTranslate({ text })),
+    [true, true, true, true, true, false, false, false, false, false]);
   check('the setting as a count: 0–5, out of range clamped, not a number the default 2',
     [aheadCount(0), aheadCount(2), aheadCount(5), aheadCount(-1), aheadCount(9), aheadCount(2.7), aheadCount('3'), aheadCount(Number.NaN), aheadCount(undefined)],
     [0, 2, 5, 0, 5, 2, 2, 2, 2]);

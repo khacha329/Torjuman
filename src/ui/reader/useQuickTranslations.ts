@@ -9,7 +9,7 @@ import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { glossaryHashOf } from '../../translation/prompt';
 import { QUICK_TRANSLATION_MODEL, QUICK_TRANSLATION_PROVIDER } from '../../translation/models';
 import { NOTHING_BILLED, translateOnCloud } from './cloudTranslation';
-import { aheadBlocks, aheadCount } from './translateAhead';
+import { aheadBlocks, aheadCount, nothingToTranslate } from './translateAhead';
 import { mayRequestVowels } from '../../translation/cardVowelling';
 import {
   blockScriptureRanges,
@@ -427,10 +427,11 @@ export function useQuickTranslations({ bookId, blocks, entities, entitiesLoaded,
    * no Gemini key the paragraph does not open — there is nothing to show, and
    * an open paragraph showing nothing would take the next tap to close. Once
    * what it shows is a translation, the paragraphs after it are translated
-   * ahead; after a failure, nothing is.
+   * ahead; after a failure, nothing is. A block with no words opens nothing.
    */
   const toggle = useCallback(
     (block: Block) => {
+      if (nothingToTranslate(block)) return;
       if (!open.has(block.id) && !shownFor(block) && !secrets.getProviderKey(QUICK_TRANSLATION_PROVIDER)) {
         setNotice('Reading mode translates on Gemini. Add a Gemini API key in Settings to use it.');
         return;

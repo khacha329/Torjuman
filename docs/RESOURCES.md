@@ -68,14 +68,18 @@ transfer**, which needs no network at all.
 
 ## 3. The bundled Qurʾān
 
-These two *are* committed, because both are unencumbered:
+These *are* committed, because each is unencumbered or its terms allow it:
 
 | File | What | Why it can ship |
 | --- | --- | --- |
 | `public/quran/uthmani.json` | Tanzil Uthmānī (Ḥafṣ) | the text itself |
 | `public/quran/english.json` | Pickthall, 1930 | Pickthall d. 1936 — out of copyright |
+| `src/quran/divisions.ts` | where each of the 240 rubʿ al-ḥizb begins, as `[surah, ayah]` (no text); ḥizb and juzʾ are every 4th and 8th rubʿ. Generated from Tanzil's Qurʾān metadata (`QuranData.HizbQaurter` in https://tanzil.net/res/text/metadata/quran-data.js) and cross-checked when built against the quran.com API v4 (each verse's `rub_el_hizb_number`). Tanzil names no muṣḥaf for these divisions (only the Medina Mushaf, for its page numbers). The two agree on 239 of the 240; rubʿ 106 follows quran.com (15:49, not Tanzil's 15:50) by the owner's ruling of 2026-12-12 from the printed Madani muṣḥaf, recorded in the script's `RULINGS` and the file's header | Tanzil licenses the file under Creative Commons Attribution 3.0; the owner read and accepted those terms on 2026-12-12. Attribution, carried in the generated file's header: Quran Metadata (ver 1.0), Copyright (C) 2008-2009 Tanzil.info, CC BY 3.0 |
 
-Rebuild both with `node scripts/build-quran-asset.mjs`.
+Rebuild the two muṣḥaf files with `node scripts/build-quran-asset.mjs`, and the
+rubʿ table with `node scripts/build-quran-divisions.mjs` (it fails, and writes
+nothing, unless Tanzil and quran.com agree on every start or the owner has
+ruled on that exact difference).
 
 ### Why not Khattab
 
