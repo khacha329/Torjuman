@@ -13,6 +13,7 @@ import {
   ANTHROPIC_KEY_CHECK_MODEL,
   ANTHROPIC_MODELS,
   MAX_RESEARCH_TURNS,
+  needsSegmentRules,
   outputCeilingFor,
   outputConfigFor,
   costOf,
@@ -20,7 +21,7 @@ import {
   SUPERSEDED_ANTHROPIC_MODELS,
   translateMaxTokens,
 } from '../models';
-import { renderSystem, renderUser } from '../prompt';
+import { renderSystem, renderUser, SEGMENT_RULES } from '../prompt';
 import {
   addUsage,
   anthropicClient,
@@ -233,6 +234,7 @@ export class AnthropicProvider implements TranslationProvider {
     // limit is the answer's allowance and room for the model's thinking,
     // which counts against it (translateMaxTokens, FOUND_ISSUES 113).
     const ceiling = outputCeilingFor(request.model);
+    const instructions = stripJsonInstruction(renderSystem(request));
     let budget = translateMaxTokens(request.targetText, request.model);
 
     // Every paid word a failure could otherwise lose (FOUND_ISSUES 63): the
@@ -256,7 +258,10 @@ export class AnthropicProvider implements TranslationProvider {
             // the JSON out as text instead of calling the tool. In its place,
             // an instruction to answer through the tool, which tool_choice can
             // no longer force on the current models.
-            text: answerWithTool(stripJsonInstruction(renderSystem(request)), EMIT_TOOL_NAME),
+            text: answerWithTool(
+              needsSegmentRules(request.model) ? `${instructions}\n\n${SEGMENT_RULES}` : instructions,
+              EMIT_TOOL_NAME,
+            ),
             cache_control: { type: 'ephemeral', ttl: '1h' },
           },
         ],
