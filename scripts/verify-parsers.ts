@@ -2372,6 +2372,46 @@ check(
   null,
 );
 
+// The attribution a ḥadīth's segment ends with (FOUND_ISSUES 248).
+{
+  const { closingTakhrij } = await import('../src/lib/takhrij');
+  check('a ḥadīth’s closing attribution, in brackets', closingTakhrij('قال كذا: ((قول مصنوع للفحص)) (رواه البخاري) .')?.english, 'Reported by al-Bukhārī');
+  check('  or bare after the quotation', closingTakhrij('((قول مصنوع للفحص)) متفق عليه.')?.english, 'Agreed upon — al-Bukhārī and Muslim both report it');
+  check('  or after a guillemet', closingTakhrij('«قول مصنوع للفحص» رواه مسلم')?.english, 'Reported by Muslim');
+  check('no attribution, no English', closingTakhrij('((قول مصنوع للفحص))'), null);
+  check('  and one with more in it than the table has is left', closingTakhrij('((قول مصنوع للفحص)) (رواه البخاري في الأدب)'), null);
+  check('  and none is read out of the wording itself', closingTakhrij('قول مصنوع رواه مسلم'), null);
+  for (const [what, arabic] of [
+    ['two narrations, each with its own', '((قول أول)) (رواه البخاري) . وفي رواية: ((قول ثان)) (رواه مسلم)'],
+    ['two narrations, no brackets', '((قول أول)) رواه البخاري ((قول ثان)) رواه مسلم'],
+    ['an earlier attribution', 'وفي رواية متفق عليه: ((قول ثان)) (رواه مسلم)'],
+    ['a grading denied', '((قول)) وليس هذا (حديث صحيح)'],
+    ['a collector outside the brackets', '((قول)) رواه البخاري في الأدب (واللفظ له)'],
+    ['two brackets', '((قول)) (رواه البخاري) (وهذا لفظ مسلم)'],
+    ['a bracket with no quotation', 'قول (رواه مسلم)'],
+  ]) check(`  nothing for ${what}`, closingTakhrij(arabic), null);
+  const { attributionText } = await import('../src/lib/takhrij');
+  const segment = { type: 'hadith' as const, arabic: '((قول مصنوع)) (رواه مسلم)', english: '', source: undefined };
+  check('  the card names it as the book’s', attributionText(segment), 'Attribution in the book: Reported by Muslim.');
+  check('  and only on a ḥadīth', attributionText({ ...segment, type: 'prose' }), '');
+  check('  and the filter finds the card by it', filterCards([{ id: 'x', sourceText: '', segments: [segment] }] as never, 'reported by muslim').length, 1);
+}
+
+// English a model wrote into the Arabic it copied (FOUND_ISSUES 247).
+{
+  const { withoutAddedGlosses } = await import('../src/translation/parseSegments');
+  const one = (arabic: string, passage: string) =>
+    withoutAddedGlosses([{ type: 'prose', arabic, english: 'x', source: 'model' }], passage)[0].arabic;
+  const passage = 'قال زيد رضي الله عنه: هذا نص (تجريبي) للفحص.';
+  check('a gloss added to the Arabic is taken out', one('قال زيد رضي الله عنه (may Allah be pleased with him): هذا نص (تجريبي) للفحص.', passage), passage);
+  check('  with its transliteration and an Arabic comma', one('هذا نص (naṣṣ، text) للفحص', passage), 'هذا نص للفحص');
+  check('  and at the end', one('قال زيد (peace be upon him)', passage), 'قال زيد');
+  check('a bracket the book has stays, in Latin letters too', one('هذا مرض (Epilepsy) معروف', 'هذا مرض (Epilepsy) معروف'), 'هذا مرض (Epilepsy) معروف');
+  check('  and so does an Arabic one', one(passage, passage), passage);
+  check('  and one the copy spaced otherwise', one('مرض (Grand mal) معروف', 'مرض ( Grand\nmal ) معروف'), 'مرض (Grand mal) معروف');
+  check('  and the words around an added one stay apart', one('عنه (may Allah)قال', 'عنه قال'), 'عنه قال');
+}
+
 // The acceptance criterion: identical on both paths. The offline path was
 // checked above, inside the segmentation test; this is the cloud one, which
 // overwrites whatever the model produced.

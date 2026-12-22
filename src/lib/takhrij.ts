@@ -1,3 +1,4 @@
+import type { TranslatedSegment } from '../types';
 import { normalize } from './arabic';
 
 // Takhrīj formulae, rendered from a fixed table rather than from a model.
@@ -133,6 +134,34 @@ export function renderTakhrij(text: string): TakhrijRendering | null {
 
   if (rendered.length < 2) return null;
   return { arabic: trimmed, english: rendered.join('; ') };
+}
+
+/**
+ * The takhrīj a ḥadīth's Arabic ends with, or null: «… يصب منه)) (رواه البخاري) .»
+ * (FOUND_ISSUES 248).
+ *
+ * A ḥadīth is never translated, so an attribution inside its segment had no
+ * English. It is everything after the quotation's closing mark, and all of it
+ * must be in the table. Nothing is read from a segment with a second quotation
+ * or an earlier attribution: «((…)) (رواه البخاري) وفي رواية: ((…)) (رواه مسلم)»
+ * would credit the first narration to Muslim.
+ */
+export function closingTakhrij(arabic: string): TakhrijRendering | null {
+  const closings = [...arabic.matchAll(/\)\)|»/g)];
+  if (closings.length !== 1 || [...arabic.matchAll(/\(\(|«/g)].length > 1) return null;
+  const end = closings[0].index + closings[0][0].length;
+  if (/رواه|اخرجه|متفق عليه/.test(normalize(arabic.slice(0, end)))) return null;
+  return renderTakhrij(arabic.slice(end));
+}
+
+/**
+ * What a card says under a ḥadīth whose Arabic ends with its attribution. It
+ * names the book as the one saying so, since the English above it is
+ * sunnah.com's. Empty where there is none.
+ */
+export function attributionText(segment: TranslatedSegment): string {
+  const rendered = segment.type === 'hadith' ? closingTakhrij(segment.arabic) : null;
+  return rendered ? `Attribution in the book: ${rendered.english}.` : '';
 }
 
 /** How many formulae the table holds. Used by the verification script. */

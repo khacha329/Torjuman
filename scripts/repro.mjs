@@ -128,7 +128,7 @@
 // The cases file (local-data/cases.json): { "cases": [ … ] }, each with
 //   id        a short name, used for the result files
 //   kind      translate | meaning | dictionary | biography | hadith | explain
-//             | enrich | excerpt
+//             | enrich | excerpt | tap
 //   book      the Shamela id (9260)
 //   page      the Shamela page index (the number in the page's URL), or
 //             { "volume": 1, "page": 55 } for the printed ج/ص; optional, the
@@ -144,6 +144,14 @@
 //     word       one word (meaning, dictionary)
 //     name       a name as the book writes it (biography)
 //     number     the ḥadīth's printed number (hadith)
+//   A `tap` case is Reading mode: `from`, a block's id, and `count` (3): that
+//   paragraph and the ones after it are tapped in turn with a finger, as in a
+//   lesson, on the owner's profile, and what is stored and shown under each is
+//   kept. Translate ahead runs as it does in the app, so a case of 3 taps sends
+//   about 5 requests. The first is always Gemini's; with a Claude key loaded, a
+//   ḥadīth's excerpt and a fallback from a busy Gemini go to Claude and are
+//   paid. `rules.onlyModel` keeps it to one model. The screenshots are
+//   <id>-1.png and on.
 //   An `enrich` case names a card and calls no provider: the card's ḥadīth
 //   segments, as the model returned them then (the app's own notes and English
 //   taken off), are put through retrieval/enrich.ts again against what is
@@ -235,7 +243,7 @@ const [SHARD, SHARDS] = [Number(shard[1]), Number(shard[2])];
 /** Added to the names of the files each run writes for itself. */
 const shardTag = SHARDS > 1 ? `-${SHARD}of${SHARDS}` : '';
 const VIEWPORT = { width: 960, height: 600 };
-const PAID_KINDS = new Set(['translate', 'meaning', 'explain', 'excerpt']);
+const PAID_KINDS = new Set(['translate', 'meaning', 'explain', 'excerpt', 'tap']);
 const MODEL_HOSTS = { 'generativelanguage.googleapis.com': 'gemini', 'api.anthropic.com': 'anthropic' };
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -1263,6 +1271,8 @@ async function runCase(entry) {
     return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
   }
 
+  if (entry.kind === 'tap') return runTaps(entry, result);
+
   const range = await rangeFor(entry);
   result.selectedText = range.text;
   result.selection = { words: words(range.text), startBlockId: range.startBlockId, endBlockId: range.endBlockId, opening: range.text.slice(0, 60) };
@@ -1366,6 +1376,100 @@ async function runCase(entry) {
   }
 
   const failures = judge(entry.expected ?? {}, result);
+  return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
+}
+
+/** A tap on a paragraph at a point of it that is on no verse, ḥadīth or name. */
+async function tapParagraph(blockId) {
+  const paragraph = page.locator(`[data-block-id="${blockId}"]`);
+  // The page is virtualized: a paragraph past a long translation is not there
+  // until it is scrolled near.
+  for (let i = 0; i < 40 && (await paragraph.count()) === 0; i++) {
+    await page.evaluate(() => window.scrollBy(0, 300));
+    await sleep(200);
+  }
+  if ((await paragraph.count()) === 0) return false;
+  await paragraph.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await stillPage();
+  const point = await paragraph.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    for (let y = Math.max(box.top + 4, 90); y < Math.min(box.bottom - 2, window.innerHeight - 60); y += 6) {
+      for (let x = box.left + 4; x < box.right - 2; x += 10) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit === node || (node.contains(hit) && !hit.closest('[data-entity-id]'))) return { x, y };
+      }
+    }
+    return null;
+  });
+  if (!point) return false;
+  await page.touchscreen.tap(point.x, point.y);
+  return true;
+}
+
+/** A `tap` case: Reading mode, one paragraph after another. */
+async function runTaps(entry, result) {
+  if (!keys.values.gemini) return { ...result, outcome: 'skipped', reason: 'no gemini key in local-data/keys.json' };
+  const file = await bookFor(entry.book);
+  const first = file.blocks.findIndex((block) => block.id === entry.from);
+  if (first === -1) throw new Error(`no block ${entry.from}`);
+  // A heading is not a paragraph a reader taps for its translation.
+  const blocks = file.blocks.slice(first, first + 12).filter((block) => block.type !== 'chapter_title').slice(0, entry.count ?? 3);
+  result.profile = await pinProfile(entry, null);
+  running = { id: entry.id, card: null, behaviour: null, sent: 0 };
+  await page.evaluate((key) => localStorage.setItem(key, 'reading'), `shamela-reader.reading-mode.${file.book.id}`);
+  result.taps = [];
+  capture = [];
+  allowPaid = true;
+  const refusedBefore = paid.refusedAtCap;
+  const before = Date.now();
+  const sentBefore = paid.sent;
+  const failures = [];
+  const rowsNow = async () => (await rowsOf('quickTranslations')).filter((row) => row.bookId === file.book.id);
+  try {
+    await openAt(file, blocks[0].id);
+    for (const [index, block] of blocks.entries()) {
+      const tap = { block: block.id, type: block.type, text: block.text };
+      result.taps.push(tap);
+      const at = Date.now();
+      if (!(await tapParagraph(block.id))) { failures.push(`${block.id}: it was not reached, or no point of it is off its verses and ḥadīth`); continue; }
+      const shown = page.locator(`[data-quick-translation="${block.id}"]`);
+      try {
+        await shown.waitFor({ timeout: 10_000 });
+      } catch {
+        tap.notice = await noticeText().catch(() => null);
+        failures.push(`${block.id}: the tap opened nothing`);
+        continue;
+      }
+      await waitFor('the quick translation', async () => !/Translating…/.test(await shown.innerText()), 4 * 60_000, 200);
+      tap.ms = Date.now() - at;
+      tap.row = (await rowsNow()).filter((row) => row.startBlockId === block.id).sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+      if (tap.row?.status !== 'complete') failures.push(`${block.id}: '${tap.row?.status ?? 'no row'}' ${tap.row?.error ?? ''}`);
+      await sleep(400);
+      tap.shown = await shown.innerText();
+      tap.box = await shown.evaluate((node) => ({ wide: node.scrollWidth > node.clientWidth + 1, pageWide: document.documentElement.scrollWidth > window.innerWidth + 1 }));
+      await page.screenshot({ path: join(outDir, `${entry.id}-${index + 1}.png`) }).catch(() => {});
+    }
+    // The paragraphs translated ahead: let them land before the requests stop.
+    let last = -1;
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline && (paid.sent !== last || capture.length < paid.sent - sentBefore)) { last = paid.sent; await sleep(3000); }
+    await Promise.race([Promise.all(capture.map((exchange) => exchange.done)), sleep(60_000)]);
+    await sleep(1500);
+    const tapped = new Set(blocks.map((block) => block.id));
+    result.ahead = (await rowsNow()).filter((row) => row.createdAt >= before - 2000 && !tapped.has(row.startBlockId));
+  } finally {
+    allowPaid = false;
+    // A later case on this book selects text, which Reading mode does not allow.
+    await page.evaluate((key) => localStorage.removeItem(key), `shamela-reader.reading-mode.${file.book.id}`).catch(() => {});
+    result.seconds = Math.round((Date.now() - before) / 100) / 10;
+    const exchanges = capture.map(({ done, ...rest }) => ({ ...rest, ...usageOf(rest) }));
+    capture = null;
+    result.requests = exchanges.map(({ provider, model, status, ms, usage, costUsd }) => ({ provider, model, status, ms, usage, costUsd }));
+    if (exchanges.some((exchange) => exchange.status === 429)) result.rateLimited = true;
+    if (paid.refusedAtCap > refusedBefore) result.refusedAtCap = paid.refusedAtCap - refusedBefore;
+    sentByCase = { seconds: result.seconds, requests: result.requests, rateLimited: result.rateLimited, refusedAtCap: result.refusedAtCap };
+    if (exchanges.length) writeJson(`${entry.id}.raw.json`, exchanges);
+  }
   return { ...result, outcome: failures.length ? 'fail' : 'pass', failures };
 }
 

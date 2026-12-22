@@ -14,6 +14,7 @@ import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import { allProviders, badgeFor, providerFor, findModelOption, modelLabel, providerIdForModel } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
 import { IncompleteNotice } from './IncompleteNotice';
+import { attributionText } from '../../lib/takhrij';
 import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
 import { useApp } from '../../app/AppContext';
@@ -118,11 +119,13 @@ export function TranslationCardView({
   // wording of a verse or ḥadīth is copied with a mark in text, the same words
   // the card marks (`copiedEnglish`): it used to read on the clipboard as any
   // other English (FOUND_ISSUES 134).
+  // A ḥadīth's attribution is copied under it, as it is shown.
   const englishText = card.segments
-    .map((segment) => {
-      if (!segment.english) return excerptText(segment);
+    .flatMap((segment) => {
+      const attribution = attributionText(segment);
+      if (!segment.english) return [excerptText(segment), attribution];
       const wording = wordingOf(segment);
-      return copiedEnglish(segment.english, wording.marks, wording.spans);
+      return [copiedEnglish(segment.english, wording.marks, wording.spans), attribution];
     })
     .filter(Boolean)
     .join('\n\n');
@@ -1242,6 +1245,7 @@ export function SegmentView({
   // wrote.
   const wordingLabelId = useId();
   const wording = wordingOf(segment);
+  const attribution = attributionText(segment);
   // The verified excerpt (FOUND_ISSUES 138): the sentences of the ḥadīth's
   // published English that render the quoted words, inline under them; for
   // an uncertain part, the picked candidate's, once it has been fetched.
@@ -1323,6 +1327,12 @@ export function SegmentView({
           {...(wording.whole ? { 'data-model-wording': 'whole', 'aria-describedby': wordingLabelId } : {})}
         >
           <SegmentEnglish english={segment.english} added={added} wording={wording.spans} describedBy={wordingLabelId} />
+        </p>
+      )}
+
+      {attribution && (
+        <p dir="ltr" data-attribution className="ltr-isolate mt-1.5 text-[12px] text-muted">
+          {attribution}
         </p>
       )}
 

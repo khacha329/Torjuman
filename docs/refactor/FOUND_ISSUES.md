@@ -8011,3 +8011,64 @@ skipped second wording of a ḥadīth when half its phrases stand in the first. 
 Haiku cards it reports the one that lost the paragraph and no other. It does not
 see less than 15 words: one card lost a clause of nine. Cards made before it say
 nothing.
+
+## 247. Haiku 5.5 writes English into a card's Arabic (2026-12-22, by running)
+
+On the saved Haiku cards of 244. A card's Arabic is what the model copied, and
+Haiku now and then adds a gloss to the copy: «رضي الله عنه (may Allah be pleased
+with him)». 45 segments over the four runs, always prose and always in brackets.
+
+**Fixed on `claude/haiku-card-fixes`** for new cards: `withoutAddedGlosses`
+(`translation/parseSegments.ts`) takes out a bracket of Latin letters that the
+passage itself does not have. Over the saved cards none is left.
+
+## 248. An attribution inside a ḥadīth's segment has no English (2026-12-22, by running)
+
+Same cards. A ḥadīth is never translated, so where the model leaves «(رواه مسلم)»
+at the end of its segment nothing says in English who reports it.
+
+**Fixed on `claude/haiku-card-fixes`**, old cards too, since it is read when a
+card is shown: `closingTakhrij` (`lib/takhrij.ts`) reads what stands after the
+quotation's closing mark, and the card shows the takhrīj table's English for it
+under the ḥadīth as the book's attribution, copies it and is found by it. Only
+when all of it is in the table, and not in a segment with two quotations or an
+earlier attribution, where it could credit the wrong collector.
+
+## 249. Gemini busy in the middle of a reply is called a broken connection (2026-12-22, by running)
+
+Found by tapping paragraphs in Reading mode on Gemini 3.5 Flash-Lite
+(`npm run repro`, a `tap` case). Gemini can answer 200, begin, and then send
+`data: {"error": {"code": 503, … "high demand"}}` in the stream. The reader of
+the stream (`GeminiProvider.ts`) looks only at `candidates`, so the error is
+passed over and the reply is one that "ended without a finish reason": the
+paragraph shows «Connection interrupted» or «Only part of this paragraph was
+translated» and waits for Retry. A 503 sent as the status is retried. 7 of 61
+replies kept by the run ended this way, and the longest paragraph (810 words)
+failed so on two of three tries. Not fixed.
+
+## 250. A tapped divider is translated (2026-12-22, by running)
+
+Same run. Tapping «* * *» in Reading mode sends it to Gemini, which called it
+Bukhārī 2155, and "Translation unavailable" stood under it. Translate ahead
+passes dividers over (`isDivider`, `translateAhead.ts`); a tap does not. The
+owner's Riyāḍ commentary has about 230. Not fixed.
+
+## 251. Flash-Lite's overlapping piece numbers leave commentary beside the wrong Arabic (2026-12-22, by running)
+
+Same run. On 4 of about 50 paragraphs, most of them long and quoting verses,
+Flash-Lite gave two segments the same pieces of the passage. The card says so
+("may sit beside the wrong Arabic"), but it prints the Arabic twice, and calls
+long stretches of commentary words "not the verse" with no English although the
+next segment translates them. In Reading mode the first of these reads as a
+missing translation. Not fixed.
+
+## 252. Turning the screen deep in a long book moves the reader to another page (2026-12-22, by running)
+
+Found while testing 249, and not Reading mode's: Study does the same, with
+nothing translated. In Chromium at the tablet's sizes, on the owner's
+14,583-block commentary, 960×600 turned to 600×960 lands about 5 to 13 pages on,
+and turned back up to 400 pages on (p. 2155 → 2168 → 2560; 973 → 978 → 1096;
+50 → 56 → 53; 3392 → 3401 → 3391). The width changes every paragraph's
+estimated height (`BlockList.tsx`, `estimateTextHeight`) and nothing brings the
+page back to the block that was being read. Not seen on the tablet itself,
+which is where to check it. Not fixed.
