@@ -1914,3 +1914,22 @@ plan's.
    skipped. Part 3 (steps 11–14) is next, on a new branch from main, and
    part 4 is held until the owner says so. This replaces Q44's answer, which
    put part 4 before part 3.
+
+## Claude 5.6 and Fable 5.2, 2026-12-22 — the owner's word
+
+1. **Explain always runs on Sonnet 5.6**, whatever the profile's model. This
+   replaces "the profile's Claude model else Sonnet 5.5" (2026-12-02): a
+   profile moved to Haiku would have moved Explain with it, silently.
+2. **Opus 5.6 runs at high effort**, as Opus 5.5 did.
+3. **The default Claude translation model stays Sonnet**, now 5.6, until the
+   comparison with Haiku 5.5 on the owner's own cards has been read.
+
+Decided by the implementing session, so the owner can object:
+
+4. Sonnet 5.6 is left at its own default effort, `medium`. Sonnet 5.5's
+   default was `high`, so translation and Explain on Sonnet may think less
+   than before. Anthropic says to start at `medium` and that levels do not
+   compare between the two; nothing was measured here.
+5. A reply that ends with the new `schema_enforcement_failed` (Sonnet 5.6,
+   Opus 5.6) is a failure with its text and cost kept, never a card, and is
+   not resent without being asked.

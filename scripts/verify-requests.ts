@@ -403,7 +403,7 @@ for (const level of ['log', 'info', 'debug'] as const) {
 
 const registry = await import('../src/translation/providers/registry');
 const { translateWithFallback, fallbackChain } = await import('../src/translation/providers/fallback');
-const { explainQuotes, explainModelFor } = await import('../src/translation/explain');
+const { explainQuotes, EXPLAIN_MODEL } = await import('../src/translation/explain');
 const { glossWord } = await import('../src/translation/gloss');
 const { compileAyah, compileCacheKey } = await import('../src/qul/compile');
 const { cacheKeyFor, glossaryHashOf } = await import('../src/translation/prompt');
@@ -417,7 +417,7 @@ const { loadShare } = await import('../src/share/loadShare');
 const { sealBundle, openBundle, readShareId } = await import('../src/share/crypto');
 // Static imports only (the transformers.js import inside it is dynamic and
 // never runs here): its model list supplies the offline ids the
-// offlineModels, providerIdForModel and explainModelFor sections pass in.
+// offlineModels and providerIdForModel sections pass in.
 const { OFFLINE_MODELS, offlineModelById } = await import('../src/translation/offline/OfflineProvider');
 
 type TranslationRequest = import('../src/translation/TranslationProvider').TranslationRequest;
@@ -862,7 +862,7 @@ function translationRequest(overrides: Partial<TranslationRequest> = {}): Transl
     blockTypes: ['body'],
     systemPrompt: 'Translate the passage into plain English.',
     glossary: GLOSSARY,
-    model: models.CLAUDE_SONNET_5_5,
+    model: models.CLAUDE_SONNET_5_6,
     ...overrides,
   };
 }
@@ -908,8 +908,8 @@ const gemini = registry.providerFor('gemini');
 
 // ------------------------------------------------ Anthropic: translate
 
-const SONNET = models.CLAUDE_SONNET_5_5;
-const OPUS = models.CLAUDE_OPUS_5_5;
+const SONNET = models.CLAUDE_SONNET_5_6;
+const OPUS = models.CLAUDE_OPUS_5_6;
 const translateAnthropic = (request: TranslationRequest) => (context: Context) => {
   const counted = context.onRequest;
   return anthropic.translate(request, ANTHROPIC_KEY, context.progress, () => counted('anthropic'));
@@ -2451,7 +2451,7 @@ values('values.fallbackChain', () => {
     geminiSuperseded: show(fallbackChain('gemini', 'gemini-3.7-flash', both)),
     geminiSwitchOff: show(fallbackChain('gemini', FLASH_LITE_3_5, own)),
     geminiNoClaudeKey: show(fallbackChain('gemini', FLASH_LITE_3_5, noOther)),
-    fable: show(fallbackChain('anthropic', models.CLAUDE_FABLE_5_1, both)),
+    fable: show(fallbackChain('anthropic', models.CLAUDE_FABLE_5_2, both)),
     sonnet: show(fallbackChain('anthropic', SONNET, both)),
     haiku: show(fallbackChain('anthropic', HAIKU, both)),
     supersededClaude: show(fallbackChain('anthropic', 'claude-sonnet-5', both)),
@@ -2580,6 +2580,40 @@ await scenario(
     return { outcomes: [...outcomes], usage };
   },
 );
+
+// ------------------------------------------ the schema never matched
+//
+// Sonnet 5.6 and Opus 5.6 can end a strict tool's reply with
+// `stop_reason: "schema_enforcement_failed"`, a billed 200 whose arguments may
+// be cut short. The canned replies hold a whole first segment, and a whole
+// explanation, so either would read as a finished answer if the stop reason
+// were not looked at: asserted, not only recorded, that neither does, that
+// what came back is kept, and that no second paid request is sent. After the
+// other call sites, so every scenario above keeps its message ids.
+const SCHEMA_FAILED = 'schema_enforcement_failed';
+function expectSchemaFailure(id: string, kept: string): void {
+  const entry = record.find((candidate) => candidate.id === id);
+  const outcome = (entry?.outcome ?? {}) as { result?: unknown; error?: { kind?: string; raw?: string | null; usage?: unknown } };
+  if (outcome.result) harnessFail(id, 'a reply that never matched its schema was read as an answer');
+  if (outcome.error?.kind !== 'parse') harnessFail(id, `error kind ${String(outcome.error?.kind)}, parse expected`);
+  if (!outcome.error?.raw?.includes(kept)) harnessFail(id, 'what came back was not kept');
+  if (!outcome.error?.usage) harnessFail(id, 'what it cost was not kept');
+  if (!Array.isArray(entry?.requests) || entry.requests.length !== 1) harnessFail(id, 'not one request');
+}
+await scenario('anthropic.translate.schema-not-met', [emitTool(SONNET, SCHEMA_FAILED)], translateAnthropic(translationRequest()));
+expectSchemaFailure('anthropic.translate.schema-not-met', 'And this is a short example');
+await scenario(
+  'explain.schema-not-met',
+  [
+    anthropicStream({
+      model: SONNET,
+      blocks: [{ type: 'tool_use', id: 'toolu_q_emit_explanation', name: 'emit_explanation', deltas: pieces(EXPLANATION_JSON, 50) }],
+      stop: SCHEMA_FAILED,
+    }),
+  ],
+  explain(),
+);
+expectSchemaFailure('explain.schema-not-met', 'A synthetic explanation for check Q');
 
 // ------------------------------------------ shared chapters through the proxy
 //
@@ -3007,14 +3041,11 @@ values('values.providerIdForModel', () => {
   return Object.fromEntries(ids.map((model) => [model, registry.providerIdForModel(model)]));
 });
 
-// Added in 3q (plan Design §8): the Explain card's model, which
-// useExplanations computed inline as `isClaudeModel(activeProfile.model) ?
-// activeProfile.model : ANTHROPIC_EXPLAIN_FALLBACK_MODEL`, now explain.ts's
-// explainModelFor. The same ids as the section above.
-values('values.explainModelFor', () => {
-  const ids = [...MODEL_IDS, ...OFFLINE_MODELS.map((model) => model.id), 'some-model', ''];
-  return Object.fromEntries(ids.map((model) => [model, explainModelFor(model)]));
-});
+// The Explain card's model: one, whatever the profile's (the owner's order of
+// 2026-12-22). Until then this section recorded explainModelFor, which followed
+// the profile's Claude model; that the reader ignores the profile is check P's
+// to show (claude-explain-cut-off, on a Haiku profile).
+values('values.explainModel', () => ({ EXPLAIN_MODEL }));
 
 // ------------------------------------------- the SDK-import allowlist (Q12)
 

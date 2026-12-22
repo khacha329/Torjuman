@@ -74,7 +74,7 @@
 //   - settings--translation--claude and settings--translation-profiles--claude:
 //     Settings with the Claude card tapped, which writes the active profile —
 //     Claude's model list and the default model's note, and "This profile runs
-//     on Claude — Sonnet 5.5 — recommended";
+//     on Claude — Sonnet 5.6 — recommended";
 //   - reader-cards: the card panel with seeded translation cards (seedCards):
 //     Gemini, Claude on the current default, Claude on a superseded model
 //     ("Sonnet 5"), on-device, and a collapsed Claude card — every badge;
@@ -505,7 +505,7 @@ function seedHadithJson() {
  * default, Claude on a superseded model — which only findModelOption's
  * superseded table turns into "Sonnet 5" rather than the bare id — and the
  * on-device model; plus a collapsed Claude card for the collapsed row's badge.
- * The model ids are copied from src/translation/models.ts (CLAUDE_SONNET_5_5, CLAUDE_HAIKU_5_5,
+ * The model ids are copied from src/translation/models.ts (CLAUDE_SONNET_5_6, CLAUDE_HAIKU_5_5,
  * CLAUDE_SONNET_5, the first GEMINI_MODELS entry) and from OFFLINE_MODELS in
  * src/translation/offline/OfflineProvider.ts; this script cannot import
  * TypeScript, and a copy that went out of date would show as the bare id.
@@ -533,7 +533,7 @@ function seedCards() {
   };
   return [
     card(0, 'gemini', 'gemini-3.7-flash'),
-    card(1, 'anthropic', 'claude-sonnet-5-5', {
+    card(1, 'anthropic', 'claude-sonnet-5-6', {
       usage: { inputTokens: 1200, outputTokens: 300, cacheReadTokens: 2048, cacheWriteTokens: 0 },
     }),
     card(2, 'anthropic', 'claude-sonnet-5'),
@@ -600,7 +600,7 @@ function seedSourcesCards() {
       ],
       totals: [{ sourceId: 'turath', term: 'معنى النص', count: 62 }], pagesWithoutQuote: 1, sourceNotes: [],
       explanations: [{
-        id: 'explanation-1', createdAt: at + 1, status: 'complete', providerId: 'anthropic', model: 'claude-sonnet-5-5', removedCitations: 1,
+        id: 'explanation-1', createdAt: at + 1, status: 'complete', providerId: 'anthropic', model: 'claude-sonnet-5-6', removedCitations: 1,
         text: 'A placeholder explanation for the check: the commentary reads the text plainly [1], and the editor adds a note on its meaning [2].',
         usage: { inputTokens: 1700, outputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0 }, costUsd: 0.0124,
       }],
