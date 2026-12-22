@@ -8044,14 +8044,26 @@ passed over and the reply is one that "ended without a finish reason": the
 paragraph shows «Connection interrupted» or «Only part of this paragraph was
 translated» and waits for Retry. A 503 sent as the status is retried. 7 of 61
 replies kept by the run ended this way, and the longest paragraph (810 words)
-failed so on two of three tries. Not fixed.
+failed so on two of three tries.
+
+**Fixed on `claude/gemini-busy-mid-reply`**: a 503 or 500 inside the stream is
+treated as one sent as the status: the same two retries, then the "busy" error,
+on which the next model is asked. What had arrived is let go (the free tier's;
+text on the error would stop the fallback, 101), so where every model stays
+busy the card now says so and no longer shows the first part. Other errors
+inside the stream still end as before: none has been seen.
 
 ## 250. A tapped divider is translated (2026-12-22, by running)
 
 Same run. Tapping «* * *» in Reading mode sends it to Gemini, which called it
 Bukhārī 2155, and "Translation unavailable" stood under it. Translate ahead
 passes dividers over (`isDivider`, `translateAhead.ts`); a tap does not. The
-owner's Riyāḍ commentary has about 230. Not fixed.
+owner's Riyāḍ commentary has about 230.
+
+**Fixed on `claude/gemini-busy-mid-reply`**: a block with no letter in it (a
+divider, a lone bracket, a page number) opens nothing when tapped, and is passed
+over by translate ahead (`nothingToTranslate`). One already translated stays in
+the Quick tab until it is deleted there.
 
 ## 251. Flash-Lite's overlapping piece numbers leave commentary beside the wrong Arabic (2026-12-22, by running)
 
