@@ -580,7 +580,7 @@ function measure(version, sourceText) {
   if (emptyProse.length) failures.push(`${emptyProse.length} prose segment(s) with no English`);
   const covered = segments.length ? coverage.coverageOf(sourceText, segments) : null;
   if (covered && coverage.isIncomplete(covered)) {
-    failures.push(`covers ${Math.round(covered.ratio * 100)}% of the Arabic${covered.reachedEnd ? '' : ', and not its closing words'}`);
+    failures.push(`covers ${Math.round(covered.ratio * 100)}% of the Arabic${covered.reachedEnd ? '' : ', and not its closing words'}${covered.skipped ? `, and skips ${covered.skipped.words} words in a row` : ''}`);
   }
 
   // The glossary, where the model wrote the English.

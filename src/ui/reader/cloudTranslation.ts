@@ -220,6 +220,8 @@ export async function translateOnCloud({
     costUsd: priced ? (result.costUsd ?? 0) + excerptCost : result.costUsd,
     coverage: coverage.ratio,
     reachedEnd: coverage.reachedEnd,
+    // A reply that stopped part-way says so below, with where to go on from.
+    ...(coverage.skipped && !result.incomplete ? { skipped: coverage.skipped } : {}),
     // The reply stopped part-way: what came back whole is the card's
     // segments, and the card says why the rest is missing and offers to
     // translate it.
