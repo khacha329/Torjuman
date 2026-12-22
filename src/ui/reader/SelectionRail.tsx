@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SelectionAction, SelectionActionId } from '../../types';
 import { RAIL_WIDTH } from '../useLayoutMode';
+import { railTop, type SelectionSpan } from './railPlace';
+import { selectionSpan } from './selection';
 
 // Actions for the current selection, in a vertical rail on the left edge.
 //
@@ -32,6 +34,9 @@ import { RAIL_WIDTH } from '../useLayoutMode';
 // system chip entirely — at which point the rail stays, because it is better.
 // ---------------------------------------------------------------------------
 
+/** How long the page must stand still before the rail is placed again. */
+const SCROLL_STILL_MS = 150;
+
 export interface SelectionRailProps {
   /**
    * The actions to offer, in order, from `actionsFor` (selectionActions.ts),
@@ -40,15 +45,15 @@ export interface SelectionRailProps {
    */
   actions: SelectionAction[];
   /**
-   * Viewport y of the middle of the selection. The rail centres on it where
-   * there is room and clamps to stay wholly on screen where there is not.
+   * Where the selection stood on screen when it last settled. The rail is
+   * placed beside it, clear of Android's own bar (railPlace.ts).
    */
-  centerY: number | null;
+  span: SelectionSpan | null;
   /** Runs the tapped action on the selection. */
   run: (id: SelectionActionId) => void;
 }
 
-export function SelectionRail({ actions, centerY, run }: SelectionRailProps) {
+export function SelectionRail({ actions, span, run }: SelectionRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState<number | null>(null);
   // The word actions are offered exactly when the selection is one word
@@ -56,23 +61,33 @@ export function SelectionRail({ actions, centerY, run }: SelectionRailProps) {
   // it took `singleWord` itself.
   const singleWord = actions.some((action) => action.group === 'word');
 
-  // Centred on the selection, clamped so the whole rail stays on screen — the
-  // case that matters is a selection in the first or last line of the viewport,
-  // where centring alone would put half the actions out of reach.
+  // Placed when the selection settles, and again once a scroll or a resize has
+  // moved it: Android's bar follows the selected text, so a rail left where the
+  // text used to be can end up under the bar (FOUND_ISSUES 256). After a scroll
+  // it waits for the page to stand still, so the rail does not run down the
+  // edge under a finger. With the selection off screen it stays where it is.
   useEffect(() => {
-    const place = () => {
-      const height = railRef.current?.offsetHeight ?? 0;
-      const margin = 12;
-      const wanted = (centerY ?? window.innerHeight / 2) - height / 2;
-      const highest = margin;
-      const lowest = Math.max(margin, window.innerHeight - height - margin);
-      setTop(Math.min(Math.max(wanted, highest), lowest));
+    const place = (at: SelectionSpan | null) =>
+      setTop(railTop(at, railRef.current?.offsetHeight ?? 0, window.innerHeight));
+    let still: number | undefined;
+    const onScroll = () => {
+      window.clearTimeout(still);
+      still = window.setTimeout(() => {
+        const now = selectionSpan();
+        if (now) place(now);
+      }, SCROLL_STILL_MS);
     };
+    const onResize = () => place(selectionSpan() ?? span);
 
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [centerY, singleWord]);
+    place(span);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(still);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [span, singleWord]);
 
   return (
     <div

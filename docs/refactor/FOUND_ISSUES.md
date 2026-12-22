@@ -8173,3 +8173,22 @@ only `bookId` and `source`, so the old stage (on the turath road) or the
 old pages over turath's old total (on the crawl road) stay until the new
 import's first progress. From step 1b, older than the merge. A fix resets
 those fields with the others.
+
+## 256. Android's selection bar can cover the rail's Translate, and the tap goes to Google (2026-12-23, measured on the tablet)
+
+Found by check W's W4, in portrait, 3 runs of 3 (the measurements are on
+`claude/reading-long-press`, #74, which also has 255). Android draws its bar
+just above the first selected line, 48 px tall and sometimes right to the left
+edge. Two things put the rail's Translate under it: the rail was centred on the
+whole selection, whatever was above it, and it was placed only when the
+selection changed, so after a scroll it stood where the text used to be. W4
+scrolls away and back, and comes back to a slightly different place.
+
+**Fixed on `claude/rail-clear-of-system-bar`** (`ui/reader/railPlace.ts`): the
+rail keeps out of the strip above the selection, right across the screen, and
+is placed again when a scroll stops. Where the page is too short for the whole
+rail to clear the strip (landscape in DuckDuckGo), Translate is the button kept
+clear. Left: on a single word in landscape the rail is as tall as the page, so
+the bar can still cover a button if it reaches the left edge there; and when
+there is no room above the selection Android puts its bar somewhere else,
+which has not been measured. W4 is to be run again on the tablet.

@@ -138,7 +138,7 @@ export function useSelectionController({
     singleWord: false,
     shortSelection: false,
     text: '',
-    centerY: null,
+    span: null,
   });
 
   const [phase, setPhaseState] = useState<SelectionPhase>('idle');
@@ -235,7 +235,7 @@ export function useSelectionController({
             active: peek.active,
             singleWord: peek.singleWord,
             short: peek.shortSelection,
-            centerY: peek.centerY === null ? null : Math.round(peek.centerY),
+            centerY: peek.span && Math.round((peek.span.top + peek.span.bottom) / 2),
             ...selectionLog.excerpt(peek.text),
             ...anchorFieldsForLog(peek.active ? readSelection(blocksForLog.current) : null),
           });
@@ -342,7 +342,7 @@ export function useSelectionController({
         singleWord: false,
         shortSelection: false,
         text: '',
-        centerY: null,
+        span: null,
       });
     },
     [blocks, startActing],
@@ -403,7 +403,7 @@ export function useSelectionController({
         singleWord: false,
         shortSelection: false,
         text: '',
-        centerY: null,
+        span: null,
       });
       }
     };
@@ -424,7 +424,7 @@ export function useSelectionController({
       singleWord: false,
       shortSelection: false,
       text: '',
-      centerY: null,
+      span: null,
     });
     setPhase('idle', 'reset');
   }, [setPhase]);

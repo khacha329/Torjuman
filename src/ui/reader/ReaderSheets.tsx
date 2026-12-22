@@ -22,6 +22,7 @@ import { CardPopover } from './CardPopover';
 import type { CardMarker } from './cardLayout';
 import { ShareChapter } from './ShareChapter';
 import { TocDrawer } from './TocDrawer';
+import type { SelectionSpan } from './railPlace';
 import type { SelectionAnchor } from './selection';
 import { SelectionRail } from './SelectionRail';
 import { actionsFor } from './selectionActions';
@@ -84,7 +85,7 @@ export function ReaderSheets({
     singleWord: boolean;
     shortSelection: boolean;
     text: string;
-    centerY: number | null;
+    span: SelectionSpan | null;
   };
   translator: ReturnType<typeof useTranslator>;
   dictionary: ReturnType<typeof useWordLookup>['dictionary'];
@@ -173,7 +174,7 @@ export function ReaderSheets({
   return (
     <>
       {selection.active && (
-        <SelectionRail actions={actions} centerY={selection.centerY} run={run} />
+        <SelectionRail actions={actions} span={selection.span} run={run} />
       )}
 
       {biography && (
