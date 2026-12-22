@@ -8231,3 +8231,36 @@ branch `claude/selection-margin`.
 
 (Numbered 255 at the merge with main of 2026-12-22: it was 217 on
 `claude/reading-long-press`, and 217–254 were taken on main.)
+
+## 256. Android's selection bar can cover the rail's Translate, and the tap goes to Google (2026-12-23, measured on the tablet)
+
+Found by check W's W4 on `claude/reading-long-press` (f9bbcca), in Study, in
+DuckDuckGo 5.300.0 on the SM-X130 (Android 16), portrait. A selection across
+three paragraphs (`p1:1@42` to `p1:3@47`) is scrolled 400 blocks away and
+back, then Translate on the rail is tapped. It failed in 3 runs of 3 with "no
+Translate action recorded". In the last run, the one whose records were read:
+
+- the rail's Translate was at x 6–72, y 521–587 in device px;
+- the screencap, taken after the tap, shows Android's bar (Translate, Copy,
+  Select all, Share) fading out from about x 24, at y 525–595: over the button;
+- the page received no `pointerdown` for the tap, only the selection going;
+- Google's `ImplicitTranslateSearchEntrypointInternal` was the window in
+  front afterwards.
+
+So the tap went to the bar's own Translate, the selected text to Google, and
+no card was made. On one word (W1) the bar starts at x 240 and the rail is
+clear. Inferred: any selection whose bar reaches the left edge at the height
+of a rail button can do it, in Reading mode too since P5, as the rail is the
+same there.
+
+W4 passed in portrait in P3's and P4c's runs. What changed is not known: P5
+does not move the rail; main has changed the text column's gutters since
+(`useLayoutMode.ts`), and Android, Google's app or DuckDuckGo may have
+changed the bar. Main itself was not run. The page cannot see the bar or
+move it; what is left to it is where the rail stands.
+
+W4 in landscape also failed, 2 runs of 2, before it reached Translate, each
+time with an error of the harness's own (a gesture refused outside the page;
+"Cannot read properties of null (reading 'end')"). Landscape's W4 was known
+to be intermittent, so it says nothing about the bar there. Left for its own
+change.

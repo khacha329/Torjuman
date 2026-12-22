@@ -1290,6 +1290,13 @@ measured order, and S emulates it.
 - **W.** W6's Reading half and W7 now judge P5 (they were baselines).
   W7's chip step is not automated: the harness's origin has no key, so a
   tap shows the no-key notice, not a quick translation.
+- **W's run on the tablet, 2026-12-23** (f9bbcca, main merged in): 16 PASS,
+  2 FAIL, 6 BASELINE. W1–W3, W5–W8 and W12 pass in both orientations; W8's
+  injected double-tap (179 and 188 ms apart) opens the dictionary for the
+  first time. W4 fails in both. Portrait, 3 runs of 3: Android's selection
+  bar lay over the rail's Translate and took the tap (FOUND_ISSUES 256).
+  Landscape, 2 of 2: the harness stopped before Translate. Q18 asks for W to
+  pass before P5 merges, so W4 is the owner's to rule on.
 
 ### P6 — positions kept, restored (owner's 4). Branch `claude/selection-positions`
 
