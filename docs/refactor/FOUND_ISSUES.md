@@ -8043,7 +8043,8 @@ the stream (`GeminiProvider.ts`) looks only at `candidates`, so the error is
 passed over and the reply is one that "ended without a finish reason": the
 paragraph shows «Connection interrupted» or «Only part of this paragraph was
 translated» and waits for Retry. A 503 sent as the status is retried. 7 of 61
-replies kept by the run ended this way. Not fixed.
+replies kept by the run ended this way, and the longest paragraph (810 words)
+failed so on two of three tries. Not fixed.
 
 ## 250. A tapped divider is translated (2026-12-22, by running)
 
@@ -8054,7 +8055,7 @@ owner's Riyāḍ commentary has about 230. Not fixed.
 
 ## 251. Flash-Lite's overlapping piece numbers leave commentary beside the wrong Arabic (2026-12-22, by running)
 
-Same run. On 3 of about 45 paragraphs, the longest (810 words) among them,
+Same run. On 4 of about 50 paragraphs, most of them long and quoting verses,
 Flash-Lite gave two segments the same pieces of the passage. The card says so
 ("may sit beside the wrong Arabic"), but it prints the Arabic twice, and calls
 long stretches of commentary words "not the verse" with no English although the
