@@ -3,6 +3,7 @@ import type { HttpClient } from '../../platform/http/HttpClient';
 import type { StorageAdapter } from '../../platform/storage/StorageAdapter';
 import { secrets } from '../../services/secrets';
 import { coverageOf } from '../../translation/coverage';
+import { withoutAddedGlosses } from '../../translation/parseSegments';
 import { reportNetworkSuccess } from '../../app/useOnline';
 import { translateWithFallback, type FallbackOutcome } from '../../translation/providers/fallback';
 import type { TranslationResult } from '../../translation/TranslationProvider';
@@ -130,7 +131,10 @@ export async function translateOnCloud({
   });
   onAnswered(outcome);
   reportNetworkSuccess();
-  const result = outcome.result;
+  const result = {
+    ...outcome.result,
+    segments: withoutAddedGlosses(outcome.result.segments, anchor.sourceText),
+  };
 
   // Read per translation, not held: a book is one IndexedDB get, and
   // nothing about the scope is stored (hadithScope.ts).

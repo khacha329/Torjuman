@@ -135,6 +135,23 @@ export function renderTakhrij(text: string): TakhrijRendering | null {
   return { arabic: trimmed, english: rendered.join('; ') };
 }
 
+/**
+ * The takhrīj a ḥadīth's Arabic ends with, or null: «… يصب منه)) (رواه البخاري) .»
+ * (FOUND_ISSUES 248).
+ *
+ * A ḥadīth is never translated, so an attribution inside its segment had no
+ * English. Only what stands in the last brackets, or after the quotation's own
+ * closing mark, and only when all of it is in the table: a companion saying
+ * «رواه» inside the matn is the matn.
+ */
+export function closingTakhrij(arabic: string): TakhrijRendering | null {
+  const text = arabic.replace(/[\s.،]+$/, '');
+  const bracket = /\(([^()]*)\)$/.exec(text);
+  if (bracket) return renderTakhrij(bracket[1]);
+  const closed = Math.max(text.lastIndexOf('))') + 2, text.lastIndexOf('»') + 1);
+  return closed > 1 ? renderTakhrij(text.slice(closed)) : null;
+}
+
 /** How many formulae the table holds. Used by the verification script. */
 export function takhrijTableSize(): number {
   return BY_NORMALIZED.size;
