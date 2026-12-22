@@ -184,7 +184,10 @@ export class GeminiProvider implements TranslationProvider {
    * shorter passage reproduces less. Every whole segment that came back is
    * kept, whatever happens after it — a reply that stops part-way, or a part
    * that fails, ends the run as a partial result (`incomplete`) rather than an
-   * error, and only a run with nothing to show throws.
+   * error, and only a run with nothing to show throws. The exception is a
+   * service that says it is busy partway through the first reply: that error
+   * goes to the fallback, whose next model answers the whole passage
+   * (FOUND_ISSUES 249).
    */
   async translate(
     request: TranslationRequest,
@@ -251,16 +254,19 @@ export class GeminiProvider implements TranslationProvider {
           key,
           (streamed) => onChunk?.(earlier ? `${earlier}\n${streamed}` : streamed),
           onRequest,
+          segments.length > 0,
         );
       } catch (caught) {
         // A connection dropped mid-reply still delivered whatever came before
         // the drop, kept as the error's raw: its whole segments are kept too.
-        if (caught instanceof TranslationError && caught.kind === 'network' && caught.raw) {
+        // So is what a busy service sent of a later part (`keepBusyText`).
+        const busy = caught instanceof TranslationError && caught.condition === 'overloaded';
+        if (caught instanceof TranslationError && (caught.kind === 'network' || busy) && caught.raw) {
           const read = readReply(partRequest.targetText, units, caught.raw);
           segments.push(...read.segments);
           raws.push(caught.raw);
           if (segments.length > 0) {
-            return partial('none', caught.message, resumeOffset(text, part, read));
+            return partial(busy ? caught.stopReason : 'none', caught.message, resumeOffset(text, part, read));
           }
           // Every part's text so far, not only this one's (FOUND_ISSUES 101).
           throw withSpent(caught.with({ raw: raws.join('\n') }));
@@ -372,6 +378,12 @@ export class GeminiProvider implements TranslationProvider {
     key: string,
     onChunk: (partial: string) => void,
     onRequest?: () => void,
+    /**
+     * Put what a busy service had sent on the error. Only for a part after one
+     * that gave segments: the run then ends as a partial result, so no other
+     * model is asked and the text would be lost for nothing.
+     */
+    keepBusyText = false,
   ): Promise<GeminiReply> {
     const url = geminiModelUrl(request.model, 'streamGenerateContent?alt=sse');
 
@@ -387,9 +399,10 @@ export class GeminiProvider implements TranslationProvider {
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
     };
-    // A reply cut off at MAX_TOKENS, or by a busy service, used its tokens before the retry asked
-    // again: they are added here, since each reply's chunks report that
-    // reply's totals only and the retry's overwrote them (FOUND_ISSUES 155).
+    // A reply cut off at MAX_TOKENS, or by a busy service, used its tokens
+    // before the retry asked again: they are added here, since each reply's
+    // chunks report that reply's totals only and the retry's overwrote them
+    // (FOUND_ISSUES 155).
     const earlierAttempts: TranslationUsage = {
       inputTokens: 0,
       outputTokens: 0,
@@ -400,6 +413,7 @@ export class GeminiProvider implements TranslationProvider {
     const startAgain = () => {
       text = '';
       finishReason = undefined;
+      blockReason = undefined;
       for (const field of ['inputTokens', 'outputTokens', 'cacheReadTokens'] as const) {
         earlierAttempts[field] += usage[field];
         usage[field] = 0;
@@ -563,11 +577,12 @@ export class GeminiProvider implements TranslationProvider {
       // before it, so the same retries, and then the same error, which lets the
       // next model answer the whole passage. What had arrived is let go: it is
       // the free tier's, and text on this error would stop the fallback
-      // (`actsOnChain`). Its tokens are counted if a retry succeeds.
+      // (`actsOnChain`), unless there is none to ask (`keepBusyText`). Its tokens are counted if a retry succeeds.
       if (busy) {
         void reader.cancel().catch(() => undefined);
         if (serverRetries >= SERVER_RETRIES) {
-          throw geminiErrorOf(busy.code!, busy, request.model);
+          const error = geminiErrorOf(busy.code!, busy, request.model);
+          throw keepBusyText && text ? error.with({ raw: text }) : error;
         }
         await delay(serverRetryWaitMs(serverRetries));
         serverRetries++;

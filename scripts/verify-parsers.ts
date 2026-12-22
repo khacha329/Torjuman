@@ -8580,8 +8580,8 @@ console.log('\nReading mode: translate ahead, its limits (docs/plans/lecture-mod
 {
   const { aheadBlocks, aheadCount, nothingToTranslate } = await import('../src/ui/reader/translateAhead');
   check('Reading mode: a block with no words is not translated, by a tap or ahead (FOUND_ISSUES 250)',
-    ['* * *', '* **', '', ' ( ', '[١١]', 'نعم', '* نعم *', 'a'].map((text) => nothingToTranslate({ text })),
-    [true, true, true, true, true, false, false, false]);
+    ['* * *', '* **', '', ' ( ', '[١١]', 'نعم', '* نعم *', 'a', '﷽', 'ﷺ'].map((text) => nothingToTranslate({ text })),
+    [true, true, true, true, true, false, false, false, false, false]);
   check('the setting as a count: 0–5, out of range clamped, not a number the default 2',
     [aheadCount(0), aheadCount(2), aheadCount(5), aheadCount(-1), aheadCount(9), aheadCount(2.7), aheadCount('3'), aheadCount(Number.NaN), aheadCount(undefined)],
     [0, 2, 5, 0, 5, 2, 2, 2, 2]);

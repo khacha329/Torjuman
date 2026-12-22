@@ -2112,6 +2112,13 @@ await scenario('gemini.translate.503-three-times', times(3, gemini503), translat
 const midReply = () => geminiBusyMidReply([{ text: `[${JSON.stringify(piece(1, 1, 'The first sentence, for the test.'))}, {`, usage: { prompt: 320, candidates: 20 } }]);
 await scenario('gemini.translate.busy-mid-reply-then-success', [midReply(), geminiOk()], translateGemini(geminiRequest()));
 await scenario('gemini.translate.busy-mid-reply-three-times', times(3, midReply), translateGemini(geminiRequest()));
+// After a RECITATION split, the second half busy partway through: no other model
+// is asked, since the first half is kept, so its own first segment is kept too.
+await scenario(
+  'gemini.translate.second-half-busy-mid-reply',
+  [openBracket('RECITATION'), piecesOk(HALF), ...times(3, midReply)],
+  translateGemini(stopsRequest()),
+);
 await scenario('gemini.translate.busy-after-finish', [geminiBusyMidReply([{ text: JSON.stringify([piece(1, 1, 'The whole passage, for the test.')]), finishReason: 'STOP', usage: { prompt: 320, candidates: 20 } }])], translateGemini(geminiRequest()));
 await scenario('gemini.translate.retired-for-new-users', [geminiRetired('gemini-2.5-flash')], translateGemini(geminiRequest({ model: 'gemini-2.5-flash' })));
 // The same words with a 403: still the model, never "your key was rejected".

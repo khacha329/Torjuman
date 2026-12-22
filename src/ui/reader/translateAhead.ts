@@ -24,9 +24,10 @@ export function aheadCount(setting: unknown): number {
  * Whether a block has no word in it: an empty one, a divider (`* * *`), a lone
  * bracket or a page number. Neither a tap nor a run ahead sends one: the model
  * asked for a translation of `* * *` called it a ḥadīth (FOUND_ISSUES 250).
+ * «﷽» is one character that Unicode calls a symbol, and is words all the same.
  */
 export function nothingToTranslate(block: Pick<Block, 'text'>): boolean {
-  return !/\p{L}/u.test(block.text);
+  return !/[\p{L}\uFDFD]/u.test(block.text);
 }
 
 /**

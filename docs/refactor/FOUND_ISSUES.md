@@ -8050,7 +8050,8 @@ failed so on two of three tries.
 treated as one sent as the status: the same two retries, then the "busy" error,
 on which the next model is asked. What had arrived is let go (the free tier's;
 text on the error would stop the fallback, 101), so where every model stays
-busy the card now says so and no longer shows the first part. Other errors
+busy the card now says so and no longer shows the first part. It is kept where
+no other model would be asked: in a passage sent in halves, after the first. Other errors
 inside the stream still end as before: none has been seen.
 
 ## 250. A tapped divider is translated (2026-12-22, by running)
