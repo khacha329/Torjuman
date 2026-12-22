@@ -8262,5 +8262,7 @@ move it; what is left to it is where the rail stands.
 W4 in landscape also failed, 2 runs of 2, before it reached Translate, each
 time with an error of the harness's own (a gesture refused outside the page;
 "Cannot read properties of null (reading 'end')"). Landscape's W4 was known
-to be intermittent, so it says nothing about the bar there. Left for its own
-change.
+to be intermittent, so it says nothing about the bar there.
+
+**The owner's decision (2026-12-23):** fixed in its own change; it does not
+hold up P5 (#74).

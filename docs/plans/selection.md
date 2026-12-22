@@ -1296,7 +1296,8 @@ measured order, and S emulates it.
   first time. W4 fails in both. Portrait, 3 runs of 3: Android's selection
   bar lay over the rail's Translate and took the tap (FOUND_ISSUES 256).
   Landscape, 2 of 2: the harness stopped before Translate. Q18 asks for W to
-  pass before P5 merges, so W4 is the owner's to rule on.
+  pass before P5 merges; the owner's ruling (2026-12-23): W4 does not hold
+  up P5, and 256 is fixed separately.
 
 ### P6 — positions kept, restored (owner's 4). Branch `claude/selection-positions`
 
