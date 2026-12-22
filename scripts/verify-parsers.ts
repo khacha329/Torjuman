@@ -4804,9 +4804,11 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   check(
     'the offered Claude models, in order',
     models.ANTHROPIC_MODELS.map((model) => model.id),
-    ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-2'],
+    ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-fable-5-2'],
   );
-  check('Sonnet 5.6 is the default', models.ANTHROPIC_DEFAULT_MODEL, 'claude-sonnet-5-6');
+  check('Haiku 5.5 is the default', models.ANTHROPIC_DEFAULT_MODEL, 'claude-haiku-5-5');
+  check('  a saved profile on Sonnet stays there', models.successorModel('claude-sonnet-5-6'), 'claude-sonnet-5-6');
+  check('  and Explain stays on Sonnet', models.ANTHROPIC_EXPLAIN_MODEL, 'claude-sonnet-5-6');
   expect(
     'Fable is labelled for the hardest texts only',
     /hardest texts only/.test(

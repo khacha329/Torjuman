@@ -15014,14 +15014,14 @@
             "fitFor": "For passages you intend to teach from.",
             "availableModels": [
               {
-                "id": "claude-sonnet-5-6",
-                "label": "Sonnet 5.6 — recommended",
-                "note": "Best balance of quality and cost"
+                "id": "claude-haiku-5-5",
+                "label": "Haiku 5.5 — everyday reading",
+                "note": "By far the cheapest; now and then takes the author’s retelling for ḥadīth, or a short ḥadīth for prose"
               },
               {
-                "id": "claude-haiku-5-5",
-                "label": "Haiku 5.5 — cheapest",
-                "note": "Faster and much cheaper; weaker glossary adherence on dense passages"
+                "id": "claude-sonnet-5-6",
+                "label": "Sonnet 5.6 — lessons and ḥadīth",
+                "note": "Twenty times the price of Haiku; for passages full of ḥadīth and anything you will teach from"
               },
               {
                 "id": "claude-opus-5-6",
@@ -15034,7 +15034,7 @@
                 "note": "Four times the price of Sonnet and slower; for passages the others get wrong"
               }
             ],
-            "defaultModel": "claude-sonnet-5-6"
+            "defaultModel": "claude-haiku-5-5"
           }
         ],
         "cloudProviderIds": [
@@ -15057,14 +15057,14 @@
             },
             "modelsFor": [
               {
-                "id": "claude-sonnet-5-6",
-                "label": "Sonnet 5.6 — recommended",
-                "note": "Best balance of quality and cost"
+                "id": "claude-haiku-5-5",
+                "label": "Haiku 5.5 — everyday reading",
+                "note": "By far the cheapest; now and then takes the author’s retelling for ḥadīth, or a short ḥadīth for prose"
               },
               {
-                "id": "claude-haiku-5-5",
-                "label": "Haiku 5.5 — cheapest",
-                "note": "Faster and much cheaper; weaker glossary adherence on dense passages"
+                "id": "claude-sonnet-5-6",
+                "label": "Sonnet 5.6 — lessons and ḥadīth",
+                "note": "Twenty times the price of Haiku; for passages full of ḥadīth and anything you will teach from"
               },
               {
                 "id": "claude-opus-5-6",
@@ -15078,7 +15078,7 @@
               }
             ],
             "modelsForIsProviderArray": true,
-            "defaultModelFor": "claude-sonnet-5-6",
+            "defaultModelFor": "claude-haiku-5-5",
             "findModelOption": {
               "claude-fable-5-1": {
                 "id": "claude-fable-5-1",
@@ -15097,8 +15097,8 @@
               },
               "claude-haiku-5-5": {
                 "id": "claude-haiku-5-5",
-                "label": "Haiku 5.5 — cheapest",
-                "note": "Faster and much cheaper; weaker glossary adherence on dense passages"
+                "label": "Haiku 5.5 — everyday reading",
+                "note": "By far the cheapest; now and then takes the author’s retelling for ḥadīth, or a short ḥadīth for prose"
               },
               "claude-opus-5": {
                 "id": "claude-opus-5",
@@ -15127,8 +15127,8 @@
               },
               "claude-sonnet-5-6": {
                 "id": "claude-sonnet-5-6",
-                "label": "Sonnet 5.6 — recommended",
-                "note": "Best balance of quality and cost"
+                "label": "Sonnet 5.6 — lessons and ḥadīth",
+                "note": "Twenty times the price of Haiku; for passages full of ḥadīth and anything you will teach from"
               },
               "gemini-3.8-flash": "(undefined)",
               "gemini-3.6-flash": "(undefined)",
@@ -15419,7 +15419,7 @@
               "nllb-200-distilled-600M": "(undefined)",
               "some-unknown-model": "(undefined)"
             },
-            "defaultModelFor": "claude-sonnet-5-6"
+            "defaultModelFor": "claude-haiku-5-5"
           },
           "gemini": {
             "findModelOption": {
