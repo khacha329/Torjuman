@@ -1,4 +1,4 @@
-import { isIncomplete } from '../../translation/coverage';
+import { isIncomplete, MIN_COVERAGE } from '../../translation/coverage';
 import type { TranslationCard } from '../../types';
 import type { ReactNode } from 'react';
 
@@ -39,13 +39,15 @@ export function IncompleteNotice({
       <strong>This translation is incomplete.</strong>{' '}
       {!reachedEnd ? (
         `It stops before the end of the ${unit}.`
-      ) : card.skipped ? (
+      ) : card.skipped && card.coverage >= MIN_COVERAGE ? (
+        // The longest gap only. Where so much is gone that the share is low,
+        // the share says more.
         <>
-          It leaves out {card.skipped.words} words of the {unit}, from{' '}
+          It leaves out {card.skipped.words} words of the {unit} in a row, from{' '}
           <bdi lang="ar" dir="rtl" className="arabic-inline">
             «{card.skipped.opening}…»
           </bdi>
-          .
+          . Retranslating may bring them back.
         </>
       ) : (
         `About ${Math.round(card.coverage * 100)}% of the ${unit} came back.`

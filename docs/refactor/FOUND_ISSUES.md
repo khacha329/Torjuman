@@ -8006,7 +8006,8 @@ cards: `coverageOf` also finds the longest stretch of the passage that is
 nowhere in the answer, and from 15 words the card says how many are missing and
 where they begin. The answer is aligned with the passage word by word, since a
 formula repeated in every paragraph would otherwise hide the hole; a text the
-book prints twice and the card gives once is not counted. Over the 404 saved
+book prints twice and the card gives once is not counted, and so neither is a
+skipped second wording of a ḥadīth when half its phrases stand in the first. Over the 404 saved
 Haiku cards it reports the one that lost the paragraph and no other. It does not
 see less than 15 words: one card lost a clause of nine. Cards made before it say
 nothing.
