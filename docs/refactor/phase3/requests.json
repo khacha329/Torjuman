@@ -15011,7 +15011,7 @@
             "displayName": "Claude",
             "isFree": false,
             "keyHelpUrl": "https://console.anthropic.com/settings/keys",
-            "fitFor": "For passages you intend to teach from.",
+            "fitFor": "Haiku for everyday reading, Sonnet for passages you intend to teach from.",
             "availableModels": [
               {
                 "id": "claude-haiku-5-5",

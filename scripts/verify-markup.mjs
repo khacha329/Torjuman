@@ -74,7 +74,7 @@
 //   - settings--translation--claude and settings--translation-profiles--claude:
 //     Settings with the Claude card tapped, which writes the active profile —
 //     Claude's model list and the default model's note, and "This profile runs
-//     on Claude — Sonnet 5.6 — recommended";
+//     on Claude — Haiku 5.5 — everyday reading";
 //   - reader-cards: the card panel with seeded translation cards (seedCards):
 //     Gemini, Claude on the current default, Claude on a superseded model
 //     ("Sonnet 5"), on-device, and a collapsed Claude card — every badge;
