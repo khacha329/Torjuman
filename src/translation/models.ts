@@ -201,6 +201,20 @@ const EFFORT: Record<string, Effort> = {
   [CLAUDE_OPUS_5_5]: 'high',
 };
 
+/**
+ * Models that get the app's own segment rules after the profile's
+ * (`SEGMENT_RULES`, prompt.ts), because on the profile alone they put the
+ * commentator's words into a ḥadīth segment, where they have no English, and
+ * write the glossary's Arabic phrases in English (FOUND_ISSUES 244 and 245,
+ * measured on the owner's cards). Only these: every other model's request
+ * stays the request it was.
+ */
+const NEEDS_SEGMENT_RULES = new Set<string>([CLAUDE_HAIKU_5_5]);
+
+export function needsSegmentRules(model: string): boolean {
+  return NEEDS_SEGMENT_RULES.has(model);
+}
+
 /** The request's `output_config`, or undefined where the model's default stands. */
 export function outputConfigFor(model: string): { effort: Effort } | undefined {
   const effort = EFFORT[model];
