@@ -7970,6 +7970,13 @@ translated these passages. The script's own count, 1,071 words on 63 cards, is
 higher because about a third of it is ḥadīth wording that Haiku was right to
 leave in Arabic.
 
+**Partly fixed on `claude/haiku-instructions`**: Haiku's request says what is
+quoted and what is retold (`SEGMENT_RULES`). On 96 cards translated again with
+and without it, the author's own commentary was left in Arabic on 4 cards
+instead of 9, and lead-ins on none instead of about 9 (README, "Testing a model
+against the owner's own cards"). It still happens now and then on a long
+retelling, and differs from one run to the next: Retranslate can mend it.
+
 ## 245. Haiku 5.5 writes set phrases in English that the glossary leaves in Arabic (2026-12-22, by running)
 
 Same run. Haiku 5.5 rendered 74% of the glossary's terms as the glossary says,
@@ -7977,3 +7984,7 @@ the owner's cards 87%. About a third of the terms it missed are formulae the glo
 marks `(leave in Arabic)` («عز وجل», «تعالى», «رضي الله عنه»), which it wrote as
 "Mighty and Majestic" or "may Allah be pleased with him". The app's glossary
 pass flags another rendering and does not rewrite it.
+
+**Fixed on `claude/haiku-instructions`**: the same rules tell Haiku to write
+those phrases in Arabic. 86% of terms on 96 cards, against 74% without the rules
+and 88% on the owner's cards.

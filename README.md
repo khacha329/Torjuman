@@ -2519,6 +2519,25 @@ preferred Haiku on 9 of 15 pairs and Sonnet 5.5 on 6 (10 and 5 by his own later
 correction of one), and marked none misleading. It lost on two things, FOUND_ISSUES 244 and 245, so the
 default stayed on Sonnet.
 
+**Rules for Haiku 5.5 only.** Its request carries `SEGMENT_RULES`
+(`translation/prompt.ts`) after the profile and the glossary: what is quoted
+ḥadīth and what is the commentator's own retelling, and that a phrase the
+glossary leaves in Arabic is written in Arabic. `needsSegmentRules`
+(`models.ts`) names the models that get them; the profile's text is the owner's
+and is not edited for one model. Retested on 96 of the cards, the 56 Haiku had
+done worst on and 40 it had done well on, each translated once more without the
+rules and once with them, because a card chosen for being bad looks better the
+second time by chance alone (1,043 words with no English became 552 with
+nothing changed):
+
+| 96 cards | Without the rules | With them |
+| --- | --- | --- |
+| Glossary terms as the glossary says (the owner's cards: 88%) | 74% | 86% |
+| Cards with the author's own commentary left in Arabic, read by hand | 9 | 4 |
+| Cards with only a lead-in or short phrase left in Arabic | about 9 | 0 |
+| Ḥadīth quotations translated that the other run left in Arabic, read by hand | about 12 | 4 |
+| Cost; median time a card | $0.39; 27.5 s | $0.47; 31.2 s |
+
 ## The glossary is applied by the app, not only asked of the model
 
 The glossary and the profile's rule 5 ("Arabic terms stay in Arabic script
