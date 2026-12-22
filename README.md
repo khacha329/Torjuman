@@ -1151,7 +1151,8 @@ routinely exceeds input.
 
 **Claude's limit also holds its thinking.** The current Claude models think
 before they answer when a request does not say otherwise, the thinking counts
-against `max_tokens`, and on Sonnet 5.5 and Opus 5.5 it cannot be switched off.
+against `max_tokens`, and on the current Sonnet, Opus and Fable it cannot be
+switched off.
 A limit sized for the answer alone was spent on thinking: 63 of the owner's 82
 Sonnet 5.5 cards went over their first limit and paid for a request that was
 cut off, and a card could fail on the retry too (FOUND_ISSUES 113). So a Claude
@@ -1164,8 +1165,9 @@ phrase, its 2,048 was cut off on Sonnet 5.5 and the card failed as a parse
 error.
 Output is billed as generated, so unused room costs nothing. How much the model
 thinks is `output_config.effort`, which translation leaves at each model's
-default (and sets to `high` on Opus 5.5); a lower effort would make cards
-cheaper and is the owner's choice, not made here.
+default, except Opus 5.6, which it sets to `high`. Sonnet's default went from
+`high` on 5.5 to `medium` on 5.6. Any other level is the owner's choice, not
+made here.
 
 **A paid response is never discarded.** On any failure the card shows what did
 come back, in readable form, with the specific reason — truncated, no structured
@@ -1529,7 +1531,9 @@ it is told to cite quotes as [n] and never to quote a book or write a title,
 page or link. Every [n] that names no quote on the card is removed and
 counted (`limitCitations`, `translation/explain.ts`; a range or Arabic-Indic
 digits are read too), and when any was removed, the reply as it came is kept
-beside it. The model is the profile's Claude model, else Sonnet 5.5.
+beside it. The model is always Sonnet 5.6, whatever the
+profile's (the owner's order, 2026-12-22): a profile on Haiku does not move
+Explain to Haiku.
 
 **Nothing is thrown away.** The request's limit has room for thinking and a
 reply cut off is retried once at the model's ceiling (FOUND_ISSUES 114; see

@@ -79,6 +79,18 @@ export function textOf(message: Anthropic.Message): string {
 }
 
 /**
+ * True when the API gave up on making the reply match a strict tool's schema:
+ * on Sonnet 5.6 and Opus 5.6 that is a billed 200 with this stop reason, its
+ * tool arguments possibly cut short (the claude-api skill, read 2026-12-22:
+ * "Discard that response"). Read as a finished answer it would be a card, or
+ * an explanation, missing its end with nothing to say so. SDK 0.120's
+ * `StopReason` type does not list it yet, hence the widening.
+ */
+export function schemaNotMet(message: Anthropic.Message): boolean {
+  return (message.stop_reason as string | null) === 'schema_enforcement_failed';
+}
+
+/**
  * The same error carrying `raw`, unless it already has some or there is none
  * to add. Used where a stream fails after the reply began, so the partial
  * reply reaches the failed card's raw text (FOUND_ISSUES 15.2).

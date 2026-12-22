@@ -11,6 +11,7 @@ import { reportNetworkFailure, reportNetworkSuccess } from '../../app/useOnline'
 import { providerFor, runnableProvider } from '../../translation/providers/registry';
 import type { FallbackOutcome } from '../../translation/providers/fallback';
 import { cacheKeyFor, glossaryHashOf } from '../../translation/prompt';
+import { successorModel } from '../../translation/models';
 import { hadithNameForPart } from '../../retrieval/enrich';
 import { findLocalHadith, fromSunnahDump } from '../../retrieval/hadithJson';
 import { findShortByReference, lookupByText, type TextLookup } from '../../retrieval/HadithSource';
@@ -761,9 +762,11 @@ export function useTranslator(bookId: string, blocks: Block[], entities: Entity[
         anchor,
         // A card a fallback model answered asks the model it asked for, through
         // the same chain and under that model's key (DECISIONS, lane B2): a
-        // Gemini card Haiku answered goes back to the free model first.
+        // Gemini card Haiku answered goes back to the free model first. A
+        // superseded model goes to its successor, as "Same provider and model"
+        // does: the rest is a card of its own, which names what wrote it.
         providerId: card.fallback?.fromProviderId ?? card.providerId,
-        model: card.fallback?.fromModel ?? card.model,
+        model: successorModel(card.fallback?.fromModel ?? card.model),
         standalone: entry,
       });
     },

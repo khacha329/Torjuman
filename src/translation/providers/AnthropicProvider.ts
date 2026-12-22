@@ -25,6 +25,7 @@ import {
   addUsage,
   anthropicClient,
   joinNotes,
+  schemaNotMet,
   textOf,
   toTranslationError,
   WEB_SEARCH_TOOL,
@@ -301,6 +302,18 @@ export class AnthropicProvider implements TranslationProvider {
         );
       }
 
+      // The arguments did not come to match the tool's schema (Sonnet 5.6,
+      // Opus 5.6). Never read as a card, since the end may be missing; kept
+      // as raw, since it was paid for. Not resent by itself: a second paid
+      // request is the reader's to ask for, with Retry.
+      if (schemaNotMet(message)) {
+        throw new TranslationError(
+          'parse',
+          'Claude’s answer did not come out in the form a card needs, and may be incomplete. Trying again can work.',
+          { raw: paidSoFar(partial, textOf(message)) || null },
+        );
+      }
+
       // Truncation is not a parse failure and needs a different remedy: retry
       // once with a bigger budget rather than telling the user the reply was
       // malformed.
@@ -313,8 +326,8 @@ export class AnthropicProvider implements TranslationProvider {
       // not told its limit, so a higher one does not make it write more, and
       // only what is generated is billed. The cost is the bound on a reply
       // that runs away, which for the retry is now the ceiling: 128,000
-      // tokens is 1.28 USD on Sonnet 5.5, 2.56 on Opus 5.5 and 6.40 on Fable
-      // 5.1. No card of the owner's has done that. The passage is not split
+      // tokens is 1.28 USD on Sonnet 5.6, 2.56 on Opus 5.6 and 5.12 on Fable
+      // 5.2. No card of the owner's has done that. The passage is not split
       // into parts instead: at the rates measured on his cards (3.7 tokens of
       // answer and 2.1 of thinking for each estimated token of Arabic) 128,000
       // tokens is a passage of some 55,000 characters, about sixteen times

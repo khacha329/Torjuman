@@ -4677,10 +4677,15 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
   // which is what the SDK requires at that size. The shared 32,000 default was
   // capping every long passage at the same budget and leaving the retry after a
   // truncation nowhere to grow.
-  check('Sonnet 5.5 gets its real ceiling', outputCeilingFor('claude-sonnet-5-5'), 128_000);
-  check('  and so does Opus 5.5', outputCeilingFor('claude-opus-5-5'), 128_000);
+  check('Sonnet 5.6 gets its real ceiling', outputCeilingFor('claude-sonnet-5-6'), 128_000);
+  check('  and so does Opus 5.6', outputCeilingFor('claude-opus-5-6'), 128_000);
   check('  and Haiku 5.5', outputCeilingFor('claude-haiku-5-5'), 128_000);
-  check('  and Fable 5.1', outputCeilingFor('claude-fable-5-1'), 128_000);
+  check('  and Fable 5.2', outputCeilingFor('claude-fable-5-2'), 128_000);
+  check(
+    '  and the versions they replaced keep theirs',
+    ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1'].map(outputCeilingFor),
+    [128_000, 128_000, 128_000],
+  );
   check('Haiku 4.5 keeps its own, lower ceiling', outputCeilingFor('claude-haiku-4-5'), 64_000);
   check(
     'an unverified model keeps the conservative default',
@@ -4756,29 +4761,37 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   check(
     'the offered Claude models, in order',
     models.ANTHROPIC_MODELS.map((model) => model.id),
-    ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-fable-5-1'],
+    ['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-2'],
   );
-  check('Sonnet 5.5 is the default', models.ANTHROPIC_DEFAULT_MODEL, 'claude-sonnet-5-5');
+  check('Sonnet 5.6 is the default', models.ANTHROPIC_DEFAULT_MODEL, 'claude-sonnet-5-6');
   expect(
     'Fable is labelled for the hardest texts only',
     /hardest texts only/.test(
-      models.ANTHROPIC_MODELS.find((model) => model.id === 'claude-fable-5-1')?.label ?? '',
+      models.ANTHROPIC_MODELS.find((model) => model.id === 'claude-fable-5-2')?.label ?? '',
     ),
     '',
   );
   check('the key check runs on Haiku 5.5', models.ANTHROPIC_KEY_CHECK_MODEL, 'claude-haiku-5-5');
   check('the Meaning lookup runs on Haiku 5.5', models.ANTHROPIC_GLOSS_MODEL, 'claude-haiku-5-5');
+  check('Explain runs on Sonnet 5.6', models.ANTHROPIC_EXPLAIN_MODEL, 'claude-sonnet-5-6');
   check(
-    'Explain falls back to Sonnet 5.5',
-    models.ANTHROPIC_EXPLAIN_FALLBACK_MODEL,
-    'claude-sonnet-5-5',
+    'an overloaded call falls back to cheaper models only, in order',
+    models.ANTHROPIC_FALLBACK_ORDER,
+    ['claude-fable-5-2', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5'],
   );
 
   // ---- saved profiles move forward; cards do not -------------------------
-  check('a Sonnet 5 profile moves to Sonnet 5.5', models.successorModel('claude-sonnet-5'), 'claude-sonnet-5-5');
+  check('a Sonnet 5.5 profile moves to Sonnet 5.6', models.successorModel('claude-sonnet-5-5'), 'claude-sonnet-5-6');
+  check('an Opus 5.5 profile moves to Opus 5.6', models.successorModel('claude-opus-5-5'), 'claude-opus-5-6');
+  check('a Fable 5.1 profile moves to Fable 5.2', models.successorModel('claude-fable-5-1'), 'claude-fable-5-2');
+  check('a Sonnet 5 profile moves to Sonnet 5.6 in one step', models.successorModel('claude-sonnet-5'), 'claude-sonnet-5-6');
   check('a Haiku 4.5 profile moves to Haiku 5.5', models.successorModel('claude-haiku-4-5'), 'claude-haiku-5-5');
-  check('an Opus 5 profile moves to Opus 5.5', models.successorModel('claude-opus-5'), 'claude-opus-5-5');
-  check('a current model is left alone', models.successorModel('claude-opus-5-5'), 'claude-opus-5-5');
+  check('an Opus 5 profile moves to Opus 5.6', models.successorModel('claude-opus-5'), 'claude-opus-5-6');
+  check(
+    'every Claude model offered is left alone',
+    models.ANTHROPIC_MODELS.filter((option) => models.successorModel(option.id) !== option.id).map((option) => option.id),
+    [],
+  );
   // Lane B2: a retired Gemini model moves to where Google routes it, so the
   // old "a Gemini model is left alone" (on gemini-3.7-flash) no longer holds.
   check('a Flash 3.7 profile moves to Flash 3.8', models.successorModel('gemini-3.7-flash'), 'gemini-3.8-flash');
@@ -4792,11 +4805,20 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
     findModelOption('anthropic', 'claude-sonnet-5')?.label,
     'Sonnet 5',
   );
+  check(
+    '  and so do cards made on the versions just replaced',
+    ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1'].map((id) => findModelOption('anthropic', id)?.label),
+    ['Sonnet 5.5', 'Opus 5.5', 'Fable 5.1'],
+  );
 
   // ---- effort --------------------------------------------------------------
-  // Opus 5.5 defaults to medium, a level below Opus 5. Set explicitly.
-  check('Opus 5.5 runs at high effort', models.outputConfigFor('claude-opus-5-5'), { effort: 'high' });
-  check('  every other model keeps its default', models.outputConfigFor('claude-sonnet-5-5'), undefined);
+  // Opus 5.6 defaults to medium, a level below Opus 5. Set explicitly.
+  check('Opus 5.6 runs at high effort', models.outputConfigFor('claude-opus-5-6'), { effort: 'high' });
+  check(
+    '  every other model offered keeps its default',
+    models.ANTHROPIC_MODELS.filter((option) => models.outputConfigFor(option.id)).map((option) => option.id),
+    ['claude-opus-5-6'],
+  );
 
   // Explain's second pass is sized from a short phrase, so its answer's
   // allowance sits on the 2,048 floor. Until FOUND_ISSUES 114 that was the
@@ -4845,13 +4867,19 @@ console.log('\n=== Claude model upgrade: no forced tool use, strict schemas, pri
   // ---- prices ----------------------------------------------------------------
   const million = { inputTokens: 1_000_000, outputTokens: 1_000_000, cacheReadTokens: 0, cacheWriteTokens: 0 };
   check('Sonnet 5 is $2 in + $10 out, not $3 + $15', costOf('claude-sonnet-5', million), 12);
-  check('Sonnet 5.5: $2 + $10', costOf('claude-sonnet-5-5', million), 12);
-  check('Opus 5.5: $4 + $20', costOf('claude-opus-5-5', million), 24);
-  check('Fable 5.1: $10 + $50', costOf('claude-fable-5-1', million), 60);
+  check('Sonnet 5.6: $2 + $10', costOf('claude-sonnet-5-6', million), 12);
+  check('Opus 5.6: $4 + $20', costOf('claude-opus-5-6', million), 24);
+  check('Fable 5.2: $8 + $40', costOf('claude-fable-5-2', million), 48);
+  check('Sonnet 5.5 is unchanged: $2 + $10', costOf('claude-sonnet-5-5', million), 12);
+  check('Opus 5.5 is unchanged: $4 + $20', costOf('claude-opus-5-5', million), 24);
+  check('Fable 5.1 is unchanged: $10 + $50', costOf('claude-fable-5-1', million), 60);
   check('Opus 5 is unchanged: $5 + $25', costOf('claude-opus-5', million), 30);
   check('Haiku 4.5 is unchanged: $1 + $5', costOf('claude-haiku-4-5', million), 6);
 
   const reads = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 1_000_000, cacheWriteTokens: 0 };
+  check('a Sonnet 5.6 cache read is 0.05x input', costOf('claude-sonnet-5-6', reads), 0.1);
+  check('an Opus 5.6 cache read is 0.05x input', costOf('claude-opus-5-6', reads), 0.2);
+  check('a Fable 5.2 cache read is 0.025x input', costOf('claude-fable-5-2', reads), 0.2);
   check('a Sonnet 5.5 cache read is 0.05x input', costOf('claude-sonnet-5-5', reads), 0.1);
   check('an Opus 5.5 cache read is 0.05x input', costOf('claude-opus-5-5', reads), 0.2);
   check('a Fable 5.1 cache read is 0.025x input', costOf('claude-fable-5-1', reads), 0.25);
