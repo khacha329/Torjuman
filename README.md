@@ -1806,6 +1806,12 @@ rebuild them. Two things keep positions honest with that much off-screen text:
 - a jump (ج/ص, contents, search, read marks, the saved position on load)
   checks where its target actually landed and repeats until it stays put.
 
+When the column changes width (the screen turned, the panel dragged or hidden),
+every height above the reader changes. The heights are then estimated afresh
+and the block being read is held under the header, at the same share of its
+length, until they settle or the reader touches the page (`useKeepPlace.ts`,
+FOUND_ISSUES 252).
+
 The endpoint pins (`selectionPins.ts`) stay as a safety net for a selection
 longer than the margin. Checked in Chromium on touch profiles by
 `npm run verify:selection` and `npm run verify:reader`.

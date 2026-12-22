@@ -8140,7 +8140,16 @@ and turned back up to 400 pages on (p. 2155 → 2168 → 2560; 973 → 978 → 1
 50 → 56 → 53; 3392 → 3401 → 3391). The width changes every paragraph's
 estimated height (`BlockList.tsx`, `estimateTextHeight`) and nothing brings the
 page back to the block that was being read. Not seen on the tablet itself,
-which is where to check it. Not fixed.
+which is where to check it.
+
+**Fixed on `claude/rotation-keeps-place`** (`ui/reader/useKeepPlace.ts`): when
+the text column changes width, every height is estimated afresh and the block
+being read is put back under the header, as far through as it was, until the
+heights settle or the reader touches the page. The same for a resized window
+and the card panel dragged, shown or hidden. `verify:reader` turns the screen
+and turns it back in a book of 12,000 blocks, and narrows it in quick steps. A
+paragraph drawn before the turn and now off screen keeps its old height until it
+is drawn again, as before (219). To confirm on the tablet.
 
 ## 253. No check holds a catalog book's Shamela preview open for "Stop now" (2026-12-07, by reading; found by the review of #61's merge with main)
 

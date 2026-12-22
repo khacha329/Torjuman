@@ -50,6 +50,9 @@
 //     Enter, a page the book does not have, and a book in two parts, the
 //     header's ج/ص opening Search, and Search in the card panel's place
 //     (the same plan, item 2)
+//   - both: the screen turned and turned back deep in a book of 12,000 blocks,
+//     in Study and Reading mode, after a jump, and with a scroll right after;
+//     and the width changed in quick steps (FOUND_ISSUES 252)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
@@ -156,7 +159,7 @@ function textOf(index) {
   return `الفقرة ${index}: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى${word}. ${extra}`;
 }
 
-async function seed(page) {
+async function seed(page, count = BLOCKS, text = textOf) {
   const toc = [
     { title: 'كتاب الطهارة', page: 1 },
     { title: 'كتاب الصلاة', page: 60 },
@@ -200,7 +203,7 @@ async function seed(page) {
       }));
       db.close();
     },
-    { book: BOOK, count: BLOCKS, perPage: PER_PAGE, texts: Array.from({ length: BLOCKS }, (_, i) => textOf(i)), toc },
+    { book: BOOK, count, perPage: PER_PAGE, texts: Array.from({ length: count }, (_, i) => text(i)), toc },
   ));
 }
 
@@ -785,12 +788,12 @@ async function readMarkSequence(page) {
  * this typed the number into the header's ص box and pressed Go; every caller
  * continues from the same state as then (Search closed, the page at the top).
  */
-async function jumpToPrinted(page, printed) {
+async function jumpToPrinted(page, printed, wait = 900) {
   const box = page.getByPlaceholder(SEARCH_PLACEHOLDER);
   if ((await box.count()) === 0) await page.getByRole('button', { name: 'Search', exact: true }).click();
   await box.fill(String(printed));
   await page.getByRole('button', { name: `Go to ج١ ص${arabicDigits(printed)}`, exact: true }).click();
-  await settle(page, 900);
+  await settle(page, wait);
 }
 
 /**
@@ -1346,7 +1349,7 @@ async function searchPageScenarios(browser, base, profile) {
  * rows seeded, the book opened at its top. A scenario that throws is one
  * failure, named, and the run goes on to the next.
  */
-async function scenario(browser, base, profile, title, run) {
+async function scenario(browser, base, profile, title, run, seedBook = seed) {
   // VERIFY_ONLY=<text> runs just the scenarios whose title contains it (and
   // skips the two profile runs above): for trying one scenario against a
   // build while working on it. Without it, everything runs. A filter is named
@@ -1385,7 +1388,7 @@ async function scenario(browser, base, profile, title, run) {
       });
     });
     step(`${label}: seeding`);
-    await seed(page);
+    await seedBook(page);
     await seedControls(page);
     step(`${label}: opening the book`);
     await page.goto(`${base}#/read/${encodeURIComponent(BOOK)}`);
@@ -1801,7 +1804,11 @@ async function longPressMargin(page, context, index) {
   await settle(page, 300);
 }
 
+const ROTATION = 'the screen turned deep in a long book keeps the place';
+const longBook = (page) => seed(page, LONG_BLOCKS, longTextOf);
+
 async function landscapeControls(browser, base, profile) {
+  await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
   await scenario(browser, base, profile, 'Ctrl+\\ toggles the card panel', async (page) => {
     const before = await panelState(page);
     await page.keyboard.press('Control+Backslash');
@@ -2731,6 +2738,118 @@ async function landscapeControls(browser, base, profile) {
   });
 }
 
+/**
+ * A long book for the rotation scenario: FOUND_ISSUES 252 grows with the
+ * number of blocks above the reader, and its paragraphs run from one line to
+ * most of a screen, as a commentary's do.
+ */
+const LONG_BLOCKS = 12_000;
+const longTextOf = (index) =>
+  `الفقرة ${index}: إنما الأعمال بالنيات. ${'وفيه بيان لما سبق من القول. '.repeat((index * 7) % 23)}`;
+
+/** The block under the header's lower edge, and how much of it has gone by. */
+async function readingPlace(page) {
+  return page.evaluate(() => {
+    const edge = document.querySelector('header').getBoundingClientRect().bottom;
+    for (const item of document.querySelectorAll('[data-index]')) {
+      const rect = item.getBoundingClientRect();
+      // The same two pixels BlockList allows before a block counts as read.
+      if (rect.top > edge + 2 || rect.bottom <= edge + 2) continue;
+      return {
+        index: Number(item.getAttribute('data-index')),
+        gone: Math.round(((edge - rect.top) / rect.height) * 100) / 100,
+      };
+    }
+    return null;
+  });
+}
+
+/**
+ * The screen turned, and turned back, deep in a long book (FOUND_ISSUES 252):
+ * the block being read stays under the header, as far through as it was, in
+ * Study and in Reading mode. Then again after a jump, and with a
+ * scroll by hand right after it.
+ */
+async function rotationKeepsPlace(page, profile) {
+  const { width, height } = profile.options.viewport;
+  const same = (was, is) => was !== null && is !== null && was.index === is.index && Math.abs(was.gone - is.gone) <= 0.06;
+  for (const mode of ['study', 'reading']) {
+    await page.evaluate(
+      ({ book, mode }) => localStorage.setItem(`shamela-reader.reading-mode.${book}`, mode),
+      { book: BOOK, mode },
+    );
+    await page.reload();
+    await page.locator('[data-index]').first().waitFor();
+    // The saved position is restored first, later in a book this long.
+    await settle(page, 1500);
+    for (const share of [0.25, 0.8]) {
+      await page.evaluate((share) => window.scrollTo(0, Math.round(document.scrollingElement.scrollHeight * share)), share);
+      await settle(page);
+      const before = await readingPlace(page);
+      await page.setViewportSize({ width: height, height: width });
+      await settle(page, 900);
+      const turned = await readingPlace(page);
+      const edges = await contiguity(page);
+      await page.setViewportSize({ width, height });
+      await settle(page, 900);
+      const back = await readingPlace(page);
+      check(
+        `${mode}: the screen turned and turned back at ${share * 100}% of the book keeps the block being read`,
+        same(before, turned) && same(before, back) && edges.worst <= 1,
+        JSON.stringify({ before, turned, back, edges }),
+      );
+    }
+  }
+
+  // The width changed in quick steps, as a dragged panel or window edge does:
+  // a step that arrives while the last one's scroll is still settling must
+  // measure the rows all the same, or they are left with gaps between them.
+  for (const [share, by, wait] of [[0.25, 20, 40], [0.5, 4, 16]]) {
+    await page.evaluate((share) => window.scrollTo(0, Math.round(document.scrollingElement.scrollHeight * share)), share);
+    await settle(page);
+    const before = await readingPlace(page);
+    for (let narrower = by; narrower <= 260; narrower += by) {
+      await page.setViewportSize({ width: width - narrower, height });
+      await page.waitForTimeout(wait);
+    }
+    await settle(page, 900);
+    const narrowed = await readingPlace(page);
+    const edges = await contiguity(page);
+    await page.setViewportSize({ width, height });
+    await settle(page, 900);
+    const back = await readingPlace(page);
+    check(
+      `narrowed by 260 px in steps of ${by} px: no gaps, and the block being read stays`,
+      same(before, narrowed) && same(before, back) && edges.worst <= 1,
+      JSON.stringify({ before, narrowed, back, edges }),
+    );
+  }
+
+  // Turned in the same moment as a jump: the jump's block wins, not the block
+  // that was being read before it.
+  await jumpToPrinted(page, pageOf(9000), 0);
+  await page.setViewportSize({ width: height, height: width });
+  await settle(page, 900);
+  const jumped = await readingPlace(page);
+  await page.setViewportSize({ width, height });
+  await settle(page, 900);
+  const jumpedBack = await readingPlace(page);
+  check(
+    'a jump to a page, the screen turned after it and turned back: still at that page',
+    jumped?.index === 9000 && jumpedBack?.index === 9000,
+    JSON.stringify({ jumped, jumpedBack }),
+  );
+
+  // Scrolled by hand right after turning: the reader's own scroll is not undone.
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(100);
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 3000);
+  await settle(page, 900);
+  const wheeled = await readingPlace(page);
+  check('scrolled right after turning: the scroll stands', wheeled !== null && wheeled.index > 9002, JSON.stringify(wheeled));
+}
+
 async function portraitControls(browser, base, profile) {
   await textWidthScenarios(browser, base, profile);
 
@@ -2807,6 +2926,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, 'Reading mode: no selection, no marking, double-tap still looks up', readingGestures);
   await scenario(browser, base, profile, 'Reading mode: an open quick translation is measured, and jumps still land', readingInline);
   await searchPageScenarios(browser, base, profile);
+  await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';

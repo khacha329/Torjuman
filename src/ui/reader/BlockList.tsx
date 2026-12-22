@@ -20,6 +20,7 @@ import type { CardMarker, VisibleRange } from './cardLayout';
 import { pinnedBlockIds, trackSelectionPins } from './selectionPins';
 import { TYPE_CHROME, settleOn as settleOnBlock, textHeightFor } from './blockLayout';
 import { BlockRow } from './BlockRow';
+import { useKeepPlace } from './useKeepPlace';
 import type { InlineQuick } from './useQuickTranslations';
 
 // Virtualized reading surface.
@@ -445,20 +446,6 @@ export function BlockList({
     [topInset, virtualizer],
   );
 
-  useImperativeHandle(
-    handleRef,
-    () => ({
-      scrollToOrder: (order, align = 'start') => {
-        const index = blocks.findIndex((block) => block.order >= order);
-        if (index >= 0) settleOn(index, align);
-      },
-      scrollToIndex: (index, align = 'start') => {
-        settleOn(index, align);
-      },
-    }),
-    [blocks, settleOn],
-  );
-
   // The topmost visible block drives the ج/ص margin and the saved position;
   // the full visible range drives which cards the panel scopes to. Worked out
   // from the scroll position rather than from what is mounted: with OVERSCAN
@@ -473,6 +460,32 @@ export function BlockList({
   const onScreen = items.filter((item) => item.end > viewTop && item.start < viewBottom);
   const topIndex = onScreen[0]?.index;
   const bottomIndex = onScreen[onScreen.length - 1]?.index;
+
+  const { jumpTo } = useKeepPlace({
+    virtualizer,
+    listRef,
+    blocks,
+    indexById,
+    columnWidth,
+    topInset,
+    topIndex,
+    settle: settleOn,
+  });
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      scrollToOrder: (order, align = 'start') => {
+        const index = blocks.findIndex((block) => block.order >= order);
+        if (index >= 0) jumpTo(index, align);
+      },
+      scrollToIndex: (index, align = 'start') => {
+        jumpTo(index, align);
+      },
+    }),
+    [blocks, jumpTo],
+  );
+
   // The block at the middle of what the header leaves visible: where a
   // centred jump puts its block. The read-mark arrows count from it, so a
   // mark they have just centred is the one they move on from (FOUND_ISSUES
