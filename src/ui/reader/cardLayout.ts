@@ -1,4 +1,5 @@
 import type { Block, CardBase, PanelScope, TranslatedSegment } from '../../types';
+import { attributionText } from '../../lib/takhrij';
 import { excerptText } from '../../retrieval/excerptUnits';
 
 export type { PanelScope };
@@ -219,7 +220,9 @@ export function filterCards<T extends CardBase & { sourceText?: string; segments
         segment.english.toLowerCase().includes(needle) ||
         // A part's verified excerpt, shown inline under it (FOUND_ISSUES 138),
         // with its label, as "Copy English" copies it.
-        excerptText(segment as TranslatedSegment).toLowerCase().includes(needle),
+        excerptText(segment as TranslatedSegment).toLowerCase().includes(needle) ||
+        // A ḥadīth's attribution, shown and copied under it (FOUND_ISSUES 248).
+        attributionText(segment as TranslatedSegment).toLowerCase().includes(needle),
     );
   });
 }

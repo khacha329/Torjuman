@@ -148,7 +148,10 @@
 //   paragraph and the ones after it are tapped in turn with a finger, as in a
 //   lesson, on the owner's profile, and what is stored and shown under each is
 //   kept. Translate ahead runs as it does in the app, so a case of 3 taps sends
-//   about 5 requests. The screenshots are <id>-1.png and on.
+//   about 5 requests. The first is always Gemini's; with a Claude key loaded, a
+//   ḥadīth's excerpt and a fallback from a busy Gemini go to Claude and are
+//   paid. `rules.onlyModel` keeps it to one model. The screenshots are
+//   <id>-1.png and on.
 //   An `enrich` case names a card and calls no provider: the card's ḥadīth
 //   segments, as the model returned them then (the app's own notes and English
 //   taken off), are put through retrieval/enrich.ts again against what is
@@ -1456,6 +1459,8 @@ async function runTaps(entry, result) {
     result.ahead = (await rowsNow()).filter((row) => row.createdAt >= before - 2000 && !tapped.has(row.startBlockId));
   } finally {
     allowPaid = false;
+    // A later case on this book selects text, which Reading mode does not allow.
+    await page.evaluate((key) => localStorage.removeItem(key), `shamela-reader.reading-mode.${file.book.id}`).catch(() => {});
     result.seconds = Math.round((Date.now() - before) / 100) / 10;
     const exchanges = capture.map(({ done, ...rest }) => ({ ...rest, ...usageOf(rest) }));
     capture = null;

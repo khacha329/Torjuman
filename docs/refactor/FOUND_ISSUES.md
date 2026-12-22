@@ -8030,7 +8030,9 @@ at the end of its segment nothing says in English who reports it.
 **Fixed on `claude/haiku-card-fixes`**, old cards too, since it is read when a
 card is shown: `closingTakhrij` (`lib/takhrij.ts`) reads what stands after the
 quotation's closing mark, and the card shows the takhrīj table's English for it
-under the ḥadīth, and copies it. Only when all of it is in the table.
+under the ḥadīth as the book's attribution, copies it and is found by it. Only
+when all of it is in the table, and not in a segment with two quotations or an
+earlier attribution, where it could credit the wrong collector.
 
 ## 249. Gemini busy in the middle of a reply is called a broken connection (2026-12-22, by running)
 

@@ -1,3 +1,4 @@
+import type { TranslatedSegment } from '../types';
 import { normalize } from './arabic';
 
 // Takhrīj formulae, rendered from a fixed table rather than from a model.
@@ -140,16 +141,27 @@ export function renderTakhrij(text: string): TakhrijRendering | null {
  * (FOUND_ISSUES 248).
  *
  * A ḥadīth is never translated, so an attribution inside its segment had no
- * English. Only what stands in the last brackets, or after the quotation's own
- * closing mark, and only when all of it is in the table: a companion saying
- * «رواه» inside the matn is the matn.
+ * English. It is everything after the quotation's closing mark, and all of it
+ * must be in the table. Nothing is read from a segment with a second quotation
+ * or an earlier attribution: «((…)) (رواه البخاري) وفي رواية: ((…)) (رواه مسلم)»
+ * would credit the first narration to Muslim.
  */
 export function closingTakhrij(arabic: string): TakhrijRendering | null {
-  const text = arabic.replace(/[\s.،]+$/, '');
-  const bracket = /\(([^()]*)\)$/.exec(text);
-  if (bracket) return renderTakhrij(bracket[1]);
-  const closed = Math.max(text.lastIndexOf('))') + 2, text.lastIndexOf('»') + 1);
-  return closed > 1 ? renderTakhrij(text.slice(closed)) : null;
+  const closings = [...arabic.matchAll(/\)\)|»/g)];
+  if (closings.length !== 1 || [...arabic.matchAll(/\(\(|«/g)].length > 1) return null;
+  const end = closings[0].index + closings[0][0].length;
+  if (/رواه|اخرجه|متفق عليه/.test(normalize(arabic.slice(0, end)))) return null;
+  return renderTakhrij(arabic.slice(end));
+}
+
+/**
+ * What a card says under a ḥadīth whose Arabic ends with its attribution. It
+ * names the book as the one saying so, since the English above it is
+ * sunnah.com's. Empty where there is none.
+ */
+export function attributionText(segment: TranslatedSegment): string {
+  const rendered = segment.type === 'hadith' ? closingTakhrij(segment.arabic) : null;
+  return rendered ? `Attribution in the book: ${rendered.english}.` : '';
 }
 
 /** How many formulae the table holds. Used by the verification script. */
