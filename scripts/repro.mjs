@@ -1462,7 +1462,7 @@ async function runTaps(entry, result) {
     result.ahead = (await rowsNow()).filter((row) => row.createdAt >= before - 2000 && !tapped.has(row.startBlockId));
   } finally {
     allowPaid = false;
-    // A later case on this book selects text, which Reading mode does not allow.
+    // A later case on this book is a Study one.
     await page.evaluate((key) => localStorage.removeItem(key), `shamela-reader.reading-mode.${file.book.id}`).catch(() => {});
     result.seconds = Math.round((Date.now() - before) / 100) / 10;
     const exchanges = capture.map(({ done, ...rest }) => ({ ...rest, ...usageOf(rest) }));

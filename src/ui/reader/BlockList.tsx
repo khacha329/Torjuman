@@ -245,7 +245,8 @@ export function BlockList({
    * selection opens nothing.
    *
    * In Reading mode every tap the rule allows goes to `onParagraphTap`, which
-   * shows or hides the paragraph's quick translation: a tap on a verse, a
+   * shows or hides the paragraph's quick translation (a block with no words,
+   * such as a divider, opens nothing: useQuickTranslations): a tap on a verse, a
    * ḥadīth or a name in it too (step P5, docs/plans/selection.md; the owner
    * asked that a tap in Reading mode always translate the whole paragraph).
    * Their sheets open from the chips under the quick translation instead

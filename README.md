@@ -1589,7 +1589,8 @@ key.
 
 - **A tap anywhere on a paragraph** opens or closes its quick translation —
   on a verse, a ḥadīth or a name in it too, so a paragraph that is entirely
-  a verse is translated like any other. The tap waits 300 ms first
+  a verse is translated like any other. A block with no words in it (a divider,
+  a lone bracket) opens nothing. The tap waits 300 ms first
   (`readingTap.ts`), so the two clicks of a double-tap never open and close
   it. Under the quick translation, **"In this paragraph:"** has a chip for
   each verse, ḥadīth and name marked in the paragraph; a chip opens the same
