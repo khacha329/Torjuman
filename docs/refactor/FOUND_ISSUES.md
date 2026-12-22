@@ -8091,4 +8091,6 @@ the text column changes width, every height is estimated afresh and the block
 being read is put back under the header, as far through as it was, until the
 heights settle or the reader touches the page. The same for a resized window
 and the card panel dragged, shown or hidden. `verify:reader` turns the screen
-and turns it back in a book of 12,000 blocks. To confirm on the tablet.
+and turns it back in a book of 12,000 blocks, and narrows it in quick steps. A
+paragraph drawn before the turn and now off screen keeps its old height until it
+is drawn again, as before (219). To confirm on the tablet.

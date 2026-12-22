@@ -51,8 +51,8 @@
 //     header's ج/ص opening Search, and Search in the card panel's place
 //     (the same plan, item 2)
 //   - both: the screen turned and turned back deep in a book of 12,000 blocks,
-//     in Study and Reading mode, after a jump, and with a scroll right after
-//     (FOUND_ISSUES 252)
+//     in Study and Reading mode, after a jump, and with a scroll right after;
+//     and the width changed in quick steps (FOUND_ISSUES 252)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
@@ -2799,6 +2799,30 @@ async function rotationKeepsPlace(page, profile) {
         JSON.stringify({ before, turned, back, edges }),
       );
     }
+  }
+
+  // The width changed in quick steps, as a dragged panel or window edge does:
+  // a step that arrives while the last one's scroll is still settling must
+  // measure the rows all the same, or they are left with gaps between them.
+  for (const [share, by, wait] of [[0.25, 20, 40], [0.5, 4, 16]]) {
+    await page.evaluate((share) => window.scrollTo(0, Math.round(document.scrollingElement.scrollHeight * share)), share);
+    await settle(page);
+    const before = await readingPlace(page);
+    for (let narrower = by; narrower <= 260; narrower += by) {
+      await page.setViewportSize({ width: width - narrower, height });
+      await page.waitForTimeout(wait);
+    }
+    await settle(page, 900);
+    const narrowed = await readingPlace(page);
+    const edges = await contiguity(page);
+    await page.setViewportSize({ width, height });
+    await settle(page, 900);
+    const back = await readingPlace(page);
+    check(
+      `narrowed by 260 px in steps of ${by} px: no gaps, and the block being read stays`,
+      same(before, narrowed) && same(before, back) && edges.worst <= 1,
+      JSON.stringify({ before, narrowed, back, edges }),
+    );
   }
 
   // Turned in the same moment as a jump: the jump's block wins, not the block

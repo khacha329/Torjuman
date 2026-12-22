@@ -78,7 +78,9 @@ export function useKeepPlace({
   // The width changed: forget every height and estimate afresh, then measure
   // the rows that are mounted. They are measured here because the browser may
   // already have reported their new size, before the old ones were forgotten,
-  // and it reports a size once.
+  // and it reports a size once. By `resizeItem`, not `measureElement`, which
+  // measures nothing for 150 ms after any scroll, the hold's own included: a
+  // panel dragged in quick steps was left with gaps between its paragraphs.
   useLayoutEffect(() => {
     if (widthRef.current === columnWidth) return;
     widthRef.current = columnWidth;
@@ -88,7 +90,7 @@ export function useKeepPlace({
     virtualizer.getTotalSize(); // Rebuilds, so each row is compared with its new estimate.
     listRef.current
       ?.querySelectorAll<HTMLElement>(':scope > [data-index]')
-      .forEach((row) => virtualizer.measureElement(row));
+      .forEach((row) => virtualizer.resizeItem(Number(row.dataset.index), row.getBoundingClientRect().height));
     const jump = jumpRef.current;
     if (jump && performance.now() - jump.at < JUMP_MS) {
       letGo();
@@ -129,9 +131,13 @@ export function useKeepPlace({
   // is where he puts it.
   useEffect(() => {
     const events = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
-    for (const name of events) window.addEventListener(name, letGo, { capture: true, passive: true });
+    const onInput = () => {
+      jumpRef.current = null;
+      letGo();
+    };
+    for (const name of events) window.addEventListener(name, onInput, { capture: true, passive: true });
     return () => {
-      for (const name of events) window.removeEventListener(name, letGo, { capture: true });
+      for (const name of events) window.removeEventListener(name, onInput, { capture: true });
       letGo();
     };
   }, [letGo]);
