@@ -1759,6 +1759,23 @@ async function readingInline(page) {
  */
 async function readingVerse(page, base) {
   await ownHostOnly(page, base);
+  // The paragraph before the verse becomes a divider, for the tap below.
+  await page.evaluate(async (id) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('shamela-reader');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('blocks', 'readwrite');
+      const store = tx.objectStore('blocks');
+      const read = store.get(id);
+      read.onsuccess = () => store.put({ ...read.result, text: '* * *', normalized: '* * *' });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, blockId(VERSE_BLOCK - 1));
   await page.evaluate((book) => {
     localStorage.setItem('shamela-reader.gemini-api-key', 'AIza-r-check-not-a-real-key');
     localStorage.setItem(`shamela-reader.reading-mode.${book}`, 'reading');
@@ -1778,6 +1795,20 @@ async function readingVerse(page, base) {
     window.scrollBy(0, element.getBoundingClientRect().top - y);
   }, { id: blockId(VERSE_BLOCK), y: POPOVER_ANCHOR_Y });
   await settle(page, 300);
+  // A divider has nothing to translate, so a tap on it opens nothing
+  // (FOUND_ISSUES 250). The verse's tap after it shows that taps do work here.
+  const divider = page.locator(`[data-block-id="${blockId(VERSE_BLOCK - 1)}"]`);
+  const line = await divider.boundingBox();
+  await page.touchscreen.tap(line.x + line.width / 2, line.y + line.height / 2);
+  await settle(page, 700);
+  const afterDivider = await page.locator('[data-quick-translation]').count();
+  const dividerText = await divider.innerText();
+  check(
+    'Reading mode: a tap on a divider opens nothing',
+    dividerText.trim() === '* * *' && afterDivider === 0,
+    `text ${JSON.stringify(dividerText)}, quick translations ${afterDivider}`,
+  );
+
   const box = await verse.boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + Math.min(box.height / 2, 20));
   const quick = page.locator(`[data-quick-translation="${blockId(VERSE_BLOCK)}"]`);
