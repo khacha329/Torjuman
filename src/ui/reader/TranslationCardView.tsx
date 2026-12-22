@@ -237,7 +237,7 @@ export function TranslationCardView({
       )}
 
       <IncompleteNotice card={card} unit="passage">
-        {card.skipped && card.reachedEnd !== false ? 'Retranslate it, translate' : 'Translate'} a shorter selection, or use{' '}
+        Translate a shorter selection, or use{' '}
         <em>Translate all</em> on a ḥadīth, which goes block by block.
       </IncompleteNotice>
 

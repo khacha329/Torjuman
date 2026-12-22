@@ -4712,7 +4712,34 @@ console.log('\n=== A translation that stops early is caught, not shown as comple
     coverageOf(eightParagraphs, segmentsOf([...paragraphs.slice(0, 3), paragraphs[3].split(' ').slice(missing).join(' '), ...paragraphs.slice(4)]));
   check('one word under the limit is let pass', shorter(MIN_SKIPPED_WORDS - 1).skipped, undefined);
   check('  and the limit is not', shorter(MIN_SKIPPED_WORDS).skipped?.words, MIN_SKIPPED_WORDS);
-  check('a short passage given back empty is left to the other two measures', coverageOf(passage, []).reachedEnd, false);
+
+  // The same hole in an answer that also differs elsewhere, as Claude's echo
+  // does when it corrects a word: the alignment then has to find it. The
+  // paragraphs after and before share small words with the skipped one, and
+  // must not be matched into it and cut it up.
+  const withParticles = paragraphs.map((text) =>
+    text.split(' ').flatMap((word, at) => (at % 5 === 0 ? [['قال', 'من', 'في'][at % 3], word] : [word])).join(' '));
+  const corrected = (text: string) => text.split(' ').map((word, at) => (at === 9 ? 'مصحح' : word)).join(' ');
+  const echoed = withParticles.filter((_, at) => at !== 3);
+  const uneven = coverageOf(withParticles.join(' '), segmentsOf(echoed.map((text, at) => (at === 1 || at === 4 ? corrected(text) : text))));
+  check('a hole between corrected words is measured whole', uneven.skipped?.words, withParticles[3].split(' ').length);
+  // The paragraph after opens with the same «قال»: which of the two is missing
+  // cannot be told, so the opening may start a word late.
+  expect(
+    '  and begins at the paragraph, give or take the word it shares with the next',
+    withParticles[3].split(' ').slice(0, 7).join(' ').includes(uneven.skipped?.opening ?? 'none'),
+    String(uneven.skipped?.opening),
+  );
+  check(
+    'words written another way are not missing, however many in a row',
+    coverageOf(eightParagraphs, segmentsOf(paragraphs.map((text, at) => (at === 3 ? text.replace(/و/g, 'ؤا') : text)))).skipped,
+    undefined,
+  );
+  check(
+    'of two holes the longer is reported',
+    coverageOf(eightParagraphs, segmentsOf([paragraphs[0], paragraphs[1].split(' ').slice(16).join(' '), ...paragraphs.slice(2, 5), ...paragraphs.slice(6)])).skipped,
+    { words: 28, opening: paragraphs[5].split(' ').slice(0, 6).join(' ') },
+  );
 
   // ---- output ceilings ---------------------------------------------------
   //

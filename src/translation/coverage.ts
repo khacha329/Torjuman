@@ -81,6 +81,16 @@ export const MIN_COVERAGE = 0.8;
  */
 export const MIN_SKIPPED_WORDS = 15;
 
+/**
+ * Matched words that may stand inside one hole without ending it.
+ *
+ * When the answer also differs somewhere after the hole (one word the model
+ * corrected is enough), the alignment is free to place the next paragraph's
+ * first «قال» or «من» on the same word inside the skipped one, and would cut
+ * the hole there.
+ */
+const STRAY_WORDS = 2;
+
 /** How many of the skipped stretch's first words are kept, to find it by. */
 const OPENING_WORDS = 6;
 
@@ -151,52 +161,64 @@ function longestSkipped(sourceText: string, returned: string[]): SkippedPassage 
     [below, here] = [here, below];
   }
 
-  const runs: { from: number; words: number }[] = [];
+  // The holes: stretches of the source, each with the answer's words that stand
+  // over against it (changed words, and the stray ones above).
+  interface Hole { from: number; to: number; answerFrom: number; answerTo: number }
+  const holes: Hole[] = [];
   let i = 0;
   let j = 0;
-  let from = -1;
-  const close = () => {
-    if (from >= 0) runs.push({ from, words: i - from });
-    from = -1;
+  let matched = 0;
+  const lose = (words: number, extra: number) => {
+    const last = holes[holes.length - 1];
+    if (last && matched <= STRAY_WORDS) {
+      last.to = i + words;
+      last.answerTo = j + extra;
+    } else {
+      holes.push({ from: i, to: i + words, answerFrom: j, answerTo: j + extra });
+    }
+    matched = 0;
+    i += words;
+    j += extra;
   };
-  while (i < rows) {
-    const step = steps[i * width + j];
+  while (i < rows || j < columns) {
+    const step = i < rows ? steps[i * width + j] : 3;
     if (step === 1) {
-      close();
+      matched += 1;
       i += 1;
       j += 1;
     } else if (step === 2) {
-      if (from < 0) from = i;
-      i += 1;
+      lose(1, 0);
     } else {
-      j += 1;
+      lose(0, 1);
     }
   }
-  close();
+  // What is gone is what the answer has fewer words for: a word written
+  // another way has its counterpart, and is not missing.
+  const lost = (hole: Hole) => hole.to - hole.from - (hole.answerTo - hole.answerFrom);
 
   // A stretch whose words stand elsewhere in the answer is not lost: it was
   // moved, or the digitised book prints it twice and the card gives it once,
   // which is common with verses. Half its phrases must be there, so that the
   // formulas in a paragraph do not vouch for the rest of it.
   const answer = ` ${returned.join(' ')} `;
-  const standsElsewhere = (run: { from: number; words: number }) => {
-    const phrases = run.words - 2;
+  const standsElsewhere = (hole: Hole) => {
+    const phrases = hole.to - hole.from - 2;
     let found = 0;
     for (let k = 0; k < phrases; k += 1) {
-      const at = start + run.from + k;
+      const at = start + hole.from + k;
       if (answer.includes(` ${source.slice(at, at + 3).join(' ')} `)) found += 1;
     }
     return found * 2 >= phrases;
   };
 
-  let longest: { from: number; words: number } | undefined;
-  for (const run of runs) {
-    if (run.words < MIN_SKIPPED_WORDS || run.words <= (longest?.words ?? 0) || standsElsewhere(run)) continue;
-    longest = run;
+  let longest: Hole | undefined;
+  for (const hole of holes) {
+    if (lost(hole) < MIN_SKIPPED_WORDS || (longest && lost(hole) <= lost(longest)) || standsElsewhere(hole)) continue;
+    longest = hole;
   }
   if (!longest) return undefined;
   const at = start + longest.from;
-  return { words: longest.words, opening: printed.slice(at, at + OPENING_WORDS).join(' ') };
+  return { words: lost(longest), opening: printed.slice(at, at + OPENING_WORDS).join(' ') };
 }
 
 export function coverageOf(
