@@ -48,7 +48,29 @@ export interface ParsedBookMetadata {
    * inline, but other books may not — the ingest layer expands these via
    * /ajax/titlechilds before showing the confirmation screen.
    */
-  collapsedBranches: { titleId: string; parentKey: string }[];
+  collapsedBranches: CollapsedBranch[];
+}
+
+/**
+ * The "[+]" that opens a collapsed contents branch. shamela.ws wrote it as
+ * `<a href="javascript:;" class="exp_bu" data-id>` until late 2026 and writes
+ * `<button type="button" class="exp_bu" data-id>` since (seen 2026-12-03,
+ * FOUND_ISSUES 193); both are accepted, so a recorded page in either markup
+ * still parses.
+ */
+function isExpander(element: Element): boolean {
+  return (element.tagName === 'A' || element.tagName === 'BUTTON') && element.classList.contains('exp_bu');
+}
+
+/** A contents line's own title link: the `<li>`'s `<a>` that is not the expander. */
+function isTitleLink(element: Element): boolean {
+  return element.tagName === 'A' && !isExpander(element);
+}
+
+/** A collapsed branch: Shamela's title id, to ask /ajax/titlechilds for, and the line it hangs under. */
+export interface CollapsedBranch {
+  titleId: string;
+  parentKey: string;
 }
 
 function parseHtml(html: string): Document {
@@ -122,9 +144,9 @@ function readInfoCard(doc: Document): Map<string, string> {
   return fields;
 }
 
-interface TocParseResult {
+export interface TocParseResult {
   toc: ParsedTocNode[];
-  collapsedBranches: { titleId: string; parentKey: string }[];
+  collapsedBranches: CollapsedBranch[];
 }
 
 function parseToc(doc: Document, shamelaId: number): TocParseResult {
@@ -132,7 +154,7 @@ function parseToc(doc: Document, shamelaId: number): TocParseResult {
     doc.querySelector('div.betaka-index > ul') ?? doc.querySelector('div.s-nav > ul');
 
   const toc: ParsedTocNode[] = [];
-  const collapsedBranches: { titleId: string; parentKey: string }[] = [];
+  const collapsedBranches: CollapsedBranch[] = [];
   if (!root) return { toc, collapsedBranches };
 
   let order = 0;
@@ -143,9 +165,7 @@ function parseToc(doc: Document, shamelaId: number): TocParseResult {
       if (item.tagName !== 'LI') continue;
 
       // The title link is the <li>'s own <a>, excluding the "[+]" expander.
-      const link = Array.from(item.children).find(
-        (child) => child.tagName === 'A' && !child.classList.contains('exp_bu'),
-      );
+      const link = Array.from(item.children).find(isTitleLink);
       if (!link) continue;
 
       const match = pattern.exec(link.getAttribute('href') ?? '');
@@ -168,9 +188,7 @@ function parseToc(doc: Document, shamelaId: number): TocParseResult {
         continue;
       }
 
-      const expander = Array.from(item.children).find(
-        (child) => child.tagName === 'A' && child.classList.contains('exp_bu'),
-      );
+      const expander = Array.from(item.children).find(isExpander);
       const titleId = expander?.getAttribute('data-id');
       if (titleId) collapsedBranches.push({ titleId, parentKey: key });
     }
@@ -183,6 +201,12 @@ function parseToc(doc: Document, shamelaId: number): TocParseResult {
 /**
  * Parse the <ul> returned by /ajax/titlechilds/{book}/{title} and append it
  * under an already-parsed parent node.
+ *
+ * A branch's own lines can be collapsed in turn (al-Iṣāba's people sit four
+ * to seven levels down), so the expanders found here are returned with the
+ * nodes for the caller to queue. Before, they were ignored, and a book whose
+ * contents nest deeper than one collapsed level kept only the first
+ * (FOUND_ISSUES 221).
  */
 export function parseTocBranch(
   html: string,
@@ -190,32 +214,34 @@ export function parseTocBranch(
   parentKey: string,
   parentDepth: number,
   startOrder: number,
-): ParsedTocNode[] {
+): TocParseResult {
   const doc = parseHtml(`<div id="branch">${html}</div>`);
   const list = doc.querySelector('#branch > ul');
-  if (!list) return [];
+  const toc: ParsedTocNode[] = [];
+  const collapsedBranches: CollapsedBranch[] = [];
+  if (!list) return { toc, collapsedBranches };
 
   const pattern = new RegExp(`/book/${shamelaId}/(\\d+)`);
-  const nodes: ParsedTocNode[] = [];
   let order = startOrder;
 
   for (const item of Array.from(list.children)) {
     if (item.tagName !== 'LI') continue;
-    const link = Array.from(item.children).find(
-      (child) => child.tagName === 'A' && !child.classList.contains('exp_bu'),
-    );
+    const link = Array.from(item.children).find(isTitleLink);
     if (!link) continue;
     const match = pattern.exec(link.getAttribute('href') ?? '');
     if (!match) continue;
 
-    nodes.push({
-      key: `${parentKey}_b${order}`,
+    const key = `${parentKey}_b${order}`;
+    toc.push({
+      key,
       parentKey,
       title: (link.textContent ?? '').trim(),
       pageIndex: Number(match[1]),
       order: order++,
       depth: parentDepth + 1,
     });
+    const titleId = Array.from(item.children).find(isExpander)?.getAttribute('data-id');
+    if (titleId) collapsedBranches.push({ titleId, parentKey: key });
   }
-  return nodes;
+  return { toc, collapsedBranches };
 }

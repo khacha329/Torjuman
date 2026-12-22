@@ -85,8 +85,8 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 </span>
               </div>
               <p className="mb-4 text-sm text-muted">
-                Anthropic requires prepaid credits and a payment method. For passages you
-                intend to teach from.
+                Anthropic requires prepaid credits and a payment method. Haiku for everyday
+                reading, Sonnet for passages you intend to teach from.
               </p>
               <a
                 href={provider.keyHelpUrl}

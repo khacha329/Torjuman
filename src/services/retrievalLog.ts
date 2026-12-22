@@ -44,7 +44,7 @@
 // ---------------------------------------------------------------------------
 
 /** Which subsystem made the attempt. */
-export type RetrievalKind = 'quran' | 'hadith' | 'biography' | 'seed';
+export type RetrievalKind = 'quran' | 'hadith' | 'biography' | 'seed' | 'import';
 
 export type RetrievalOutcome = 'hit' | 'no-match' | 'data-absent' | 'lookup-failed';
 

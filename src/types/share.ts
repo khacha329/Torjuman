@@ -38,4 +38,66 @@ export interface ShareRecord {
   blocks: number;
   cards: number;
   marks: number;
+  // The three fields below are optional because a record written before
+  // updates existed lacks them, and it stays a valid record: everything that
+  // reads one treats them as possibly missing. They are values inside rows
+  // of the existing `shareRecords` store, not a store, index or key path, so
+  // there is no DB_VERSION bump (CLAUDE.md trap 6, last paragraph, and the
+  // owner's ruling it cites). The work backup and the whole-tablet transfer
+  // copy rows whole, so the fields travel with no code of their own.
+  /**
+   * The exact span published, for an update to rebuild
+   * (docs/plans/share-updates.md, D2 and Q3). Absent on a record from before
+   * updates existed.
+   */
+  range?: ShareRecordRange;
+  /** When the share was last updated; absent until its first update. */
+  updatedAt?: number;
+  /** 1 when published, one more on each update; absent on an older record, which reads as 1. */
+  revision?: number;
+  /**
+   * Where visitors are served the file from (docs/plans/share-updates.md,
+   * P3-D4). 'proxy' once it has been put on the proxy Worker's /shares/, and
+   * kept 'proxy' until it is deleted there, even after an update downloaded
+   * for git: visitors try the proxy first, so its copy is the one they see,
+   * and Withdraw must delete it there. Absent means 'repo', the file in
+   * public/shares/, as every record before part 3 is. Optional for the same
+   * reasons as the fields above: no store, index or key path changes, and a
+   * record without it is a valid repository-hosted one.
+   */
+  host?: 'repo' | 'proxy';
+}
+
+/**
+ * The span a share was published from.
+ *
+ * Kept by immutable block id (Block.id), never by TOC node or āyah: a contents
+ * re-read can renumber TOC ids (FOUND_ISSUES 230) and re-detection can move an
+ * āyah boundary by a paragraph, and the span the owner saw in the preview and
+ * published is the one thing an update must not move without being asked.
+ * `by` says how it was chosen, for the label and for picking it again.
+ */
+export interface ShareRecordRange {
+  firstBlockId: string;
+  lastBlockId: string;
+  by:
+    | { kind: 'toc'; startTocId: string; endTocId: string | null }
+    | {
+        kind: 'ayah';
+        unit: 'surah' | 'hizb' | 'rub';
+        first: number;
+        last: number;
+        /** "s:a" of the first and last lemma. */
+        from: string;
+        to: string;
+      }
+    // A by-āyāt pick narrowed or widened by paragraph in the share sheet
+    // (docs/plans/share-updates.md, D10 "Narrowing", the owner's answer of
+    // 2026-12-12). Only the label of the unit it was carried from is kept:
+    // the paragraphs are the two block ids above, as for every kind, and the
+    // unit no longer describes them. Another variant inside the same optional
+    // field of `shareRecords` rows, so not a schema change (CLAUDE.md trap 6,
+    // last paragraph); a reader that does not know it sees a `by` it does not
+    // switch on, and Update reads only the two ids and the count.
+    | { kind: 'blocks'; fromLabel: string };
 }

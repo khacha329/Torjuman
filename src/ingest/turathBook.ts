@@ -46,27 +46,73 @@ export function turathBookFileUrl(shamelaId: number): string {
 }
 
 /**
- * The file's own keys are single Arabic diacritics, U+064B to U+065F in
- * order, standing for these names. The list is in turath's app bundle, and
- * the spike checked every value against the API's `/book` (sources.md).
+ * The file's own keys are single Arabic diacritics, U+064B on, standing for
+ * field names by their position in a list in turath's app bundle; the spike
+ * checked every value against the API's `/book` (sources.md).
+ *
+ * Only the names up to `version` are kept here, and only `meta` and the three
+ * of its fields this file reads are looked up by them. turath's files built by
+ * 2026-08-28 (al-Iṣāba's `date_built`; the recorded 9260 file, built
+ * 2026-02-03, has the old list) carry one more name after `version`, so every
+ * key from `author_id` on moved up one code point: `indexes` went from U+0658
+ * to U+0659, and inside it `headings` from U+065A to U+065B. Reading those by
+ * the old list found no headings, and every fast import from a rebuilt file
+ * stored a book with no contents (FOUND_ISSUES 220). The names before the
+ * insertion did not move, so `meta`, `id`, `name` and `info` still read by
+ * position; the headings are found by their shape instead (`findHeadings`),
+ * which survives any renumbering that keeps the heading objects as they are.
+ * Carrying both lists and choosing by which code point is present was
+ * rejected: it fixes this shift and breaks on the next.
  */
-const KEY_NAMES = [
-  'meta', 'id', 'name', 'type', 'printed', 'pdf_links', 'info', 'info_long', 'version', 'author_id',
-  'cat_id', 'date_built', 'author_page_start', 'indexes', 'volumes', 'headings', 'print_pg_to_pg',
-  'volume_bounds', 'page_map', 'page_headings', 'non_author',
-] as const;
+const KEY_NAMES = ['meta', 'id', 'name', 'type', 'printed', 'pdf_links', 'info', 'info_long', 'version'] as const;
 
-function decodeKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== 'object') return value;
+function nameOf(key: string): string {
+  const code = key.length === 1 ? key.charCodeAt(0) - 0x064b : -1;
+  return code >= 0 && code < KEY_NAMES.length ? KEY_NAMES[code] : key;
+}
+
+function decodeKeys(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const out: Record<string, unknown> = {};
-  for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
-    const code = key.length === 1 ? key.charCodeAt(0) - 0x064b : -1;
-    const name = code >= 0 && code < KEY_NAMES.length ? KEY_NAMES[code] : key;
-    out[name] = name === 'meta' || name === 'indexes' ? decodeKeys(inner) : inner;
-  }
+  for (const [key, inner] of Object.entries(value as Record<string, unknown>)) out[nameOf(key)] = inner;
   return out;
 }
+
+/**
+ * An array shaped like turath's headings: every element an object with a
+ * string `title` and a `page` field. Whether each page and level is usable is
+ * left to `decodeTurathBook`'s filter, as it was when the array was read by
+ * its key: one heading with a bad page drops that heading, not the whole
+ * contents (the review of step 1).
+ */
+function isHeadingArray(value: unknown): value is unknown[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => !!item && typeof item === 'object' && typeof (item as { title?: unknown }).title === 'string' && 'page' in item)
+  );
+}
+
+/**
+ * The file's headings, found by shape: the one array of heading objects held
+ * by an object at the file's top level (turath's `indexes`), whatever its key.
+ * Measured on turath's rebuilt Usd al-Ghāba file: `indexes` holds exactly one
+ * such array (8,148 headings); its other values are arrays of strings, maps,
+ * an empty array and numbers. Two or more candidates are not guessed between: the
+ * book is taken with no contents and the import says so (`headingsProblem`).
+ */
+function findHeadings(raw: Record<string, unknown>): { headings: unknown[]; problem: TurathHeadingsProblem | null } {
+  const found: unknown[][] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (nameOf(key) === 'meta' || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+    for (const inner of Object.values(value as Record<string, unknown>)) if (isHeadingArray(inner)) found.push(inner);
+  }
+  if (found.length === 1) return { headings: found[0], problem: null };
+  return { headings: [], problem: found.length === 0 ? 'none' : 'ambiguous' };
+}
+
+/** Why a file gave no contents: no heading array in it, or more than one. */
+export type TurathHeadingsProblem = 'none' | 'ambiguous';
 
 export interface TurathHeading {
   title: string;
@@ -86,24 +132,26 @@ export interface TurathBookFile {
   /** Shamela's own «الكتاب: / المؤلف: / الناشر:» card. */
   info: string;
   headings: TurathHeading[];
+  /** Set when the file gave no contents, and why; the import logs it (turathImport.ts). */
+  headingsProblem: TurathHeadingsProblem | null;
   pages: TurathPage[];
 }
 
 /** The book file, its keys decoded; null when it is not a turath book file at all. */
 export function decodeTurathBook(raw: unknown): TurathBookFile | null {
-  const decoded = decodeKeys(raw) as Record<string, unknown>;
-  if (!decoded || typeof decoded !== 'object') return null;
-  const meta = decoded.meta as Record<string, unknown> | undefined;
-  const indexes = decoded.indexes as Record<string, unknown> | undefined;
+  const decoded = decodeKeys(raw);
+  if (!decoded) return null;
+  const meta = decodeKeys(decoded.meta);
   const pages = decoded.pages;
   if (!meta || !Array.isArray(pages) || pages.length === 0) return null;
   const id = Number(meta.id);
   if (!Number.isInteger(id)) return null;
-  const headings = Array.isArray(indexes?.headings) ? (indexes!.headings as unknown[]) : [];
+  const { headings, problem } = findHeadings(raw as Record<string, unknown>);
   return {
     id,
     name: typeof meta.name === 'string' ? meta.name : '',
     info: typeof meta.info === 'string' ? meta.info : '',
+    headingsProblem: problem,
     headings: headings.flatMap((h) => {
       const heading = h as Record<string, unknown>;
       const page = Number(heading.page);

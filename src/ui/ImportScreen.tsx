@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { hrefFor, navigate } from '../app/router';
 import { createBookFromPreview, fetchBookPreview, type BookPreview } from '../ingest/importer';
@@ -11,6 +11,7 @@ import { Button, Field, inputClass, LinkButton, ProgressBar, Spinner, TopBar } f
 import { useCrawlProgress } from './useCrawlProgress';
 import { percentOf } from '../lib/format';
 import { SHAMELA_PACE } from '../ingest/rateLimiter';
+import type { ContentsProgress } from '../ingest/expandContents';
 
 /** The three roles a book can be imported into, and how they are described. */
 const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
@@ -21,7 +22,8 @@ const ROLES: [role: 'reading' | 'dictionary' | 'reference', label: string][] = [
 
 type Stage =
   | { name: 'input' }
-  | { name: 'loading' }
+  /** `contents`: the collapsed contents being read, once there are any to read. */
+  | { name: 'loading'; contents: ContentsProgress | null }
   | {
       name: 'preview';
       preview: BookPreview;
@@ -71,9 +73,16 @@ export function ImportScreen() {
     }
 
     setError(null);
-    setStage({ name: 'loading' });
+    setStage({ name: 'loading', contents: null });
+    const cancel = new AbortController();
+    lookUpCancel.current = cancel;
     try {
-      const preview = await fetchBookPreview(http, shamelaId);
+      const preview = await fetchBookPreview(http, shamelaId, {
+        signal: cancel.signal,
+        // Only a book with collapsed contents has any to read.
+        onContentsProgress: (contents) =>
+          setStage((current) => (current.name === 'loading' && contents.found > 0 ? { name: 'loading', contents } : current)),
+      });
       if (preview.totalPages === 0) {
         setError('Found the book, but could not determine its page count. It may not have any pages.');
         setStage({ name: 'input' });
@@ -88,10 +97,17 @@ export function ImportScreen() {
         ),
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      // Cancel is not an error: the form simply comes back.
+      if (!cancel.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
       setStage({ name: 'input' });
+    } finally {
+      if (lookUpCancel.current === cancel) lookUpCancel.current = null;
     }
   };
+  // Reading a large book's contents takes minutes, so it can be cancelled; and
+  // leaving the screen cancels it, so nothing keeps asking Shamela unseen.
+  const lookUpCancel = useRef<AbortController | null>(null);
+  useEffect(() => () => lookUpCancel.current?.abort(), []);
 
   // Whether another book is crawling now (a catalog batch, say): the crawler
   // runs one book at a time, and `start` returns at once while it is busy.
@@ -198,8 +214,11 @@ export function ImportScreen() {
                 >
                   Look up book
                 </Button>
-                {stage.name === 'loading' && <Spinner label="Reading the book page and index…" />}
+                {stage.name === 'loading' && !stage.contents && <Spinner label="Reading the book page and index…" />}
               </div>
+              {stage.name === 'loading' && stage.contents && (
+                <ContentsReading contents={stage.contents} onCancel={() => lookUpCancel.current?.abort()} />
+              )}
             </div>
           )}
 
@@ -263,7 +282,15 @@ function PreviewCard({
         <Row label="Category" value={preview.category} arabic />
         <Row label="Volumes" value={String(preview.volumeCount)} />
         <Row label="Pages" value={preview.totalPages.toLocaleString()} />
-        <Row label="Index entries" value={preview.toc.length.toLocaleString()} />
+        <Row
+          label="Index entries"
+          value={
+            preview.toc.length.toLocaleString() +
+            (preview.contentsUnread
+              ? ` (${preview.contentsUnread.toLocaleString()} ${preview.contentsUnread === 1 ? 'branch' : 'branches'} could not be read)`
+              : '')
+          }
+        />
         <Row
           label="Structure profile"
           value={
@@ -533,6 +560,32 @@ function CrawlPanel({ bookId }: { bookId: string }) {
           the app, it resumes from where it stopped.
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * The contents being read before the preview: a large book's are collapsed on
+ * Shamela's landing page and opened a branch at a time, at the crawl's pace
+ * (ingest/expandContents.ts). al-Iṣāba takes about 1,376 requests, minutes on
+ * the tablet, so the count is shown and the read can be cancelled. The total
+ * grows as nested branches are found.
+ */
+function ContentsReading({ contents, onCancel }: { contents: ContentsProgress; onCancel: () => void }) {
+  return (
+    <div className="mt-4">
+      <p className="mb-1.5 text-sm">
+        Reading contents: {contents.done.toLocaleString()} of {contents.found.toLocaleString()}{' '}
+        {contents.found === 1 ? 'branch' : 'branches'}
+      </p>
+      <ProgressBar percent={percentOf(contents.done, contents.found)} />
+      <p className="mt-1.5 text-xs text-muted">
+        Shamela lists this book’s contents a branch at a time, so they are fetched a few at a time,
+        at the same gentle pace as the import. More branches may appear as nested ones are opened.
+      </p>
+      <div className="mt-3">
+        <Button onClick={onCancel}>Cancel</Button>
+      </div>
     </div>
   );
 }

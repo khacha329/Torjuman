@@ -1,13 +1,9 @@
 // Gemini Flash-Lite against the owner's existing translation cards: the cases,
 // the measurements, the judge's notes and the page that shows them.
 //
-//   npm run repro:compare -- cases     write the two cases files from the work
-//                                      backup, and say what they will cost
-//   npm run repro:compare -- judge     ask Claude about the cards that differ
-//                                      most (--limit <n>, default 20; --dry
-//                                      to see which cards, and send nothing)
-//   npm run repro:compare              measure what has been run so far and
-//                                      write local-data/results/comparison.html
+// Two commands read the first comparison (Flash-Lite, November 2026), and
+// take no --model:
+//
 //   npm run repro:compare -- glossary  the glossary and rule 5 counts before
 //                                      and after the app's own glossary pass
 //                                      (translation/glossaryPass.ts) is applied
@@ -19,6 +15,25 @@
 //                                      provider call, asserting FOUND_ISSUES
 //                                      119-122 on these cards (repro-verses.mjs)
 //
+// With --model, any current model of the app's against the same cards (the
+// owner's request of 2026-12-22, for Haiku 5.5). A superseded one is moved
+// forward by the app, so its requests are refused. `cases`, `judge`, `blind` and the
+// report need it; everything goes to local-data/results/comparison-<model>/
+// (--out <name> for another folder), and the first comparison's folder and
+// comparison.html are never written again:
+//
+//   npm run repro:compare -- cases --model claude-haiku-5-5
+//        cases.json (every card, one request each) and pilot.json (20 of
+//        them, --pilot <n>, spread over the cards' lengths), with the rules
+//        repro.mjs holds every run to: no other model may answer, and 2
+//        dollars for all of it, the judge included (repro-spend.mjs)
+//   npm run repro:compare -- judge --model … [--limit 22] [--dry]
+//   npm run repro:compare -- blind --model … [--count 15] [--port <n>]
+//        serve the blind page (repro-blind.mjs)
+//   npm run repro:compare -- --model … [--worst 3]
+//        the report; with --worst only that many cards are in it, and they are
+//        left out of the blind page, since their models have been seen
+//
 // Why it exists. The owner's cards were made with Claude Sonnet, which is paid
 // for; Gemini Flash-Lite is free. Whether the free model is good enough for
 // lesson preparation is a question about the owner's own passages, glossary
@@ -29,16 +44,15 @@
 //
 // The three steps, in order:
 //
-//   1. `cases` writes local-data/comparison-cases.json (one case per card:
-//      the passage, as one request) and comparison-paragraph-cases.json (a
-//      sample of longer cards, one case per block of the range, which is what
+//   1. `cases` writes cases.json in the comparison's folder (one case per card:
+//      the passage, as one request) and, with --paragraphs, paragraph-cases.json
+//      (a sample of longer cards, one case per block of the range, which is what
 //      the reader's Translate all sends). It prints how many requests each
 //      file is, and which cards are left out because their book is not here.
 //   2. repro.mjs runs them into one folder, over as many runs as the provider's
 //      rate limit takes:
-//        npm run repro -- --reuse --cases comparison-cases.json --out comparison --resume --cap 250 --pace 6
-//        npm run repro -- --reuse --cases comparison-paragraph-cases.json --out comparison --resume --cap 250 --pace 6
-//   3. `judge`, then the report. Both read results/comparison/ and can be run
+//        npm run repro -- --cases results/comparison-haiku-5-5/cases.json --out comparison-haiku-5-5 --resume --cap 250
+//   3. `judge`, then the report. Both read that folder and can be run
 //      at any point: the report covers the cards that have a result so far.
 //
 // What is measured, per card and for both versions (see `measure`):
@@ -65,7 +79,7 @@
 // counts find a dropped sentence or an ignored glossary term; they do not find
 // a mistranslation that is the right length. For that the page puts the two
 // English texts beside the Arabic, and for the cards that differ most asks
-// Claude Sonnet 5.5 which better preserves the meaning. Its answer is shown as
+// Claude Sonnet 5.6 which better preserves the meaning. Its answer is shown as
 // an opinion beside the texts. It is never turned into a score: one model's
 // preference between two others is a reason to read a card, not a measurement.
 //
@@ -88,22 +102,48 @@ import {
   assertDataIgnored, assertNoKeyIn, listData, loadKeys, readBackup, readBookFile, redactor,
   sharedFolder, startVite,
 } from './repro-lib.mjs';
+import { blindPairs, serveBlind } from './repro-blind.mjs';
+import { compareDropped } from './repro-dropped.mjs';
+import { COMPARISON_CAP_USD, openLedger, worstCaseOf } from './repro-spend.mjs';
 import { checkVerses } from './repro-verses.mjs';
 
 const args = process.argv.slice(2);
 const command = args[0] && !args[0].startsWith('--') ? args[0] : 'report';
 const valueOf = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
-if (!['cases', 'judge', 'report', 'glossary', 'verses'].includes(command)) {
-  console.log(`Unknown command '${command}'. Use cases, judge, glossary, verses or nothing (the report).`);
+if (!['cases', 'judge', 'blind', 'report', 'glossary', 'verses'].includes(command)) {
+  console.log(`Unknown command '${command}'. Use cases, judge, blind, glossary, verses or nothing (the report).`);
   process.exit(2);
 }
 
-/** The folder repro.mjs is given with --out, under local-data/results/. */
-const OUT = 'comparison';
+const MODEL = valueOf('--model');
+if (['cases', 'judge', 'blind', 'report'].includes(command) && !/^(claude|gemini)-[\w.-]+$/.test(MODEL ?? '')) {
+  console.log(`'${command}' needs --model <id>, for example --model claude-haiku-5-5. Nothing was read or written.`);
+  process.exit(2);
+}
+if (MODEL && ['glossary', 'verses'].includes(command)) {
+  console.log(`'${command}' reads the first comparison and writes over its result, so it takes no --model. Nothing was read or written.`);
+  process.exit(2);
+}
+/**
+ * The folder repro.mjs is given with --out, under local-data/results/. The
+ * first comparison (Flash-Lite, 2026-11-27) is in `comparison`, which
+ * `glossary` and `verses` still read and nothing here writes.
+ */
+const OUT = MODEL ? (valueOf('--out') ?? `comparison-${MODEL.replace(/^claude-/, '')}`) : 'comparison';
+// Without regard to case, and with no dot at the end, since Windows takes
+// 'Comparison' and 'comparison.' for the same folder.
+if (!/^\w([\w.-]*[\w-])?$/.test(OUT) || (MODEL && OUT.toLowerCase() === 'comparison')) {
+  console.log("--out takes a folder name of letters, digits, '.', '-' and '_', and not 'comparison', which holds the first comparison. Nothing was run.");
+  process.exit(2);
+}
+/** Canned answers (repro.mjs --canned): the judge is canned too, and nothing is sent. */
+const CANNED = OUT.endsWith('-canned');
 /** How many of the longer cards are also translated block by block. */
 const SAMPLE_SIZE = 10;
 /** A card counts as "longer" from this many Arabic words. */
 const SAMPLE_MIN_WORDS = 300;
+/** How many cards the judge reads (the owner's choice of 2026-12-22). */
+const JUDGE_LIMIT = 22;
 /** The most judge calls this script will ever have made for one comparison. */
 const JUDGE_CEILING = 25;
 /**
@@ -131,8 +171,12 @@ if (!data.backup) {
 const backup = readBackup(data.backup);
 const outDir = join(dataDir, 'results', OUT);
 const judgeDir = join(outDir, 'judge');
-const passageCasesPath = join(dataDir, 'comparison-cases.json');
-const paragraphCasesPath = join(dataDir, 'comparison-paragraph-cases.json');
+const passageCasesPath = join(outDir, 'cases.json');
+const pilotCasesPath = join(outDir, 'pilot.json');
+/** The block-by-block sample: the first comparison's, or this one's with `cases --paragraphs`. */
+const paragraphCasesPath = MODEL ? join(outDir, 'paragraph-cases.json') : join(dataDir, 'comparison-paragraph-cases.json');
+/** Cards whose two versions the owner has seen with their models named. */
+const shownPath = join(outDir, 'shown.json');
 
 // The app's own modules, as repro.mjs loads them: Arabic folding, the coverage
 // measure and the model table are the app's, never a second copy here.
@@ -143,6 +187,17 @@ const models = await server.ssrLoadModule('/src/translation/models.ts');
 // The pass the app runs on a finished card, for `glossary` below. The counts
 // it is judged by (`measure`) stay this file's own code, not the pass's.
 const glossaryPass = await server.ssrLoadModule('/src/translation/glossaryPass.ts');
+
+/** The model under test, and its name on the page. */
+const testModel = MODEL ?? models.GEMINI_3_5_FLASH_LITE;
+const testProvider = testModel.startsWith('claude-') ? 'anthropic' : 'gemini';
+const registry = await server.ssrLoadModule('/src/translation/providers/registry.ts');
+const LABEL = MODEL ? registry.modelLabel(testProvider, testModel) : 'Gemini';
+if (MODEL && testProvider === 'anthropic' && models.costOf(testModel, { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 }) === null) {
+  console.log(`${testModel} has no price in translation/models.ts, so its spending could not be capped. Nothing was run.`);
+  await server.close();
+  process.exit(2);
+}
 
 const shamelaIdOf = (bookId) => Number(/(\d+)$/.exec(bookId)?.[1] ?? NaN);
 const bookPathOf = (shamelaId) => data.books.find((path) => basename(path).startsWith(`${shamelaId} `)) ?? null;
@@ -158,7 +213,7 @@ const isComparable = (card) => (!card.kind || card.kind === 'translation') && !c
 // ------------------------------------------------------------- the cases
 
 async function writeCases() {
-  const model = models.GEMINI_3_5_FLASH_LITE;
+  const model = testModel;
   const here = [];
   const skipped = [];
   for (const card of backup.cards.filter(isComparable)) {
@@ -170,7 +225,7 @@ async function writeCases() {
     kind: 'translate',
     book: shamelaIdOf(card.bookId),
     card: card.id,
-    provider: 'gemini',
+    provider: testProvider,
     model,
     why: `The range of the card made ${new Date(card.createdAt).toISOString().slice(0, 10)} with ${card.model}, again with ${model}.`,
   }));
@@ -184,7 +239,7 @@ async function writeCases() {
     .filter((card) => card.status === 'complete' && card.startBlockId !== card.endBlockId && arabicWords(card.sourceText).length >= SAMPLE_MIN_WORDS)
     .sort((a, b) => arabicWords(b.sourceText).length - arabicWords(a.sourceText).length || a.id.localeCompare(b.id));
   const step = Math.max(1, Math.floor(longer.length / SAMPLE_SIZE));
-  const sample = longer.filter((card, index) => index % step === 0).slice(0, SAMPLE_SIZE);
+  const sample = !args.includes('--paragraphs') ? [] : longer.filter((card, index) => index % step === 0).slice(0, SAMPLE_SIZE);
 
   const paragraphCases = [];
   for (const card of sample) {
@@ -209,7 +264,7 @@ async function writeCases() {
       book: shamelaId,
       range,
       profile: card.profileId,
-      provider: 'gemini',
+      provider: testProvider,
       model,
       of: card.id,
       part: index + 1,
@@ -218,21 +273,62 @@ async function writeCases() {
     }));
   }
 
-  const note = 'Written by `npm run repro:compare -- cases` from the work backup. Run with scripts/repro.mjs --cases <this file> --out comparison --resume.';
-  writeFileSync(passageCasesPath, JSON.stringify({ note, skipped: skipped.map((card) => ({ id: card.id, bookId: card.bookId })), cases: passageCases }, null, 2));
-  writeFileSync(paragraphCasesPath, JSON.stringify({ note, sample: sample.map((card) => card.id), cases: paragraphCases }, null, 2));
+  // The pilot: spread over the cards' lengths, longest and shortest included,
+  // so that a small run says something about all of them.
+  const size = Number(valueOf('--pilot') ?? 20);
+  const byLength = [...passageCases].sort((a, b) => arabicWords(here.find((card) => card.id === a.card).sourceText).length - arabicWords(here.find((card) => card.id === b.card).sourceText).length || a.id.localeCompare(b.id));
+  const pilot = byLength.length <= size ? byLength
+    : Array.from({ length: size }, (_, index) => byLength[Math.round((index * (byLength.length - 1)) / Math.max(1, size - 1))]);
+  const note = `Written by \`npm run repro:compare -- cases --model ${model}\` from the work backup. Run with scripts/repro.mjs --cases <this file> --out ${OUT} --resume.`;
+  const rules = {
+    out: OUT.replace(/-canned$/, ''), onlyModel: model, books: [...new Set(here.map((card) => shamelaIdOf(card.bookId)))],
+    ...(testProvider === 'anthropic' ? { usdCap: COMPARISON_CAP_USD } : {}),
+  };
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(passageCasesPath, JSON.stringify({ note, rules, skipped: skipped.map((card) => ({ id: card.id, bookId: card.bookId })), cases: passageCases }, null, 2));
+  writeFileSync(pilotCasesPath, JSON.stringify({ note, rules, cases: pilot }, null, 2));
+  if (sample.length) writeFileSync(paragraphCasesPath, JSON.stringify({ note, rules, sample: sample.map((card) => card.id), cases: paragraphCases }, null, 2));
 
   console.log(`${backup.cards.length} cards in ${basename(data.backup)}.`);
   console.log(`  ${passageCases.length} have their book here: ${passageCases.length} cases, one request each (more if the app retries or splits a passage)`);
   const byBook = new Map();
   for (const card of skipped) byBook.set(card.bookId, (byBook.get(card.bookId) ?? 0) + 1);
   console.log(`  ${skipped.length} skipped, their book's export is not in local-data/: ${[...byBook].map(([book, count]) => `${book} (${count})`).join(', ') || 'none'}`);
-  console.log(`  -> ${basename(passageCasesPath)}`);
+  console.log(`  -> ${passageCasesPath}`);
+  console.log(`  -> ${pilotCasesPath} (${pilot.length} of them)`);
+  if (testProvider === 'anthropic') printEstimate(here, pilot.map((entry) => here.find((card) => card.id === entry.card)));
+  if (!sample.length) return;
   console.log(`Paragraph by paragraph: ${sample.length} cards of ${SAMPLE_MIN_WORDS}+ words (of ${longer.length} such), ${paragraphCases.length} blocks, so ${paragraphCases.length} more requests`);
   for (const card of sample) {
     console.log(`  ${card.id}  ${arabicWords(card.sourceText).length} words, ${paragraphCases.filter((entry) => entry.of === card.id).length} blocks`);
   }
   console.log(`  -> ${basename(paragraphCasesPath)}`);
+}
+
+/**
+ * What the comparison should cost, before any of it is paid for: the tokens
+ * the same cards took when they were made, at the test model's price.
+ *
+ * It assumes the test model writes and thinks about as much as Sonnet did,
+ * which only the pilot can show, so the figure at twice the output is given
+ * beside it.
+ */
+function printEstimate(all, pilot) {
+  const cost = (cards, times) => {
+    const used = cards.filter((card) => card.usage?.outputTokens);
+    const mean = sum(used.map((card) => models.costOf(testModel, {
+      // Cache reads are priced as input: a run starts with a cold cache.
+      inputTokens: card.usage.inputTokens + card.usage.cacheReadTokens + card.usage.cacheWriteTokens,
+      cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: card.usage.outputTokens * times,
+    }))) / Math.max(1, used.length);
+    return mean * cards.length;
+  };
+  const judge = models.costOf(models.CLAUDE_SONNET_5_6, { inputTokens: 2500, outputTokens: 1500, cacheReadTokens: 0, cacheWriteTokens: 0 }) * JUDGE_LIMIT;
+  console.log(`Expected cost, from what the cards' own requests used:`);
+  console.log(`  the pilot, ${pilot.length} cards     ${dollars(cost(pilot, 1))} (${dollars(cost(pilot, 2))} at twice the output)`);
+  console.log(`  all ${all.length} cards           ${dollars(cost(all, 1))} (${dollars(cost(all, 2))} at twice the output)`);
+  console.log(`  the judge, ${JUDGE_LIMIT} cards     about ${dollars(judge)} (${models.CLAUDE_SONNET_5_6}; 2,500 tokens in and 1,500 out a card, a guess)`);
+  console.log(`  hard cap on all of it   ${dollars(COMPARISON_CAP_USD)}`);
 }
 
 // ------------------------------------------------------- reading the runs
@@ -252,17 +348,22 @@ function resultOf(caseId) {
   }
 }
 
-function geminiCost(usage) {
+/** What the test model's own requests cost: Claude's price table, or Flash-Lite's notional price. */
+function testCost(usage) {
+  if (testProvider === 'anthropic') return models.costOf(testModel, usage) ?? 0;
+  if (testModel !== models.GEMINI_3_5_FLASH_LITE) return 0;
   return ((usage?.inputTokens ?? 0) * GEMINI_NOTIONAL.inputPerMillion + (usage?.outputTokens ?? 0) * GEMINI_NOTIONAL.outputPerMillion) / 1e6;
 }
 
 /** The price above is Flash-Lite's: a request another model answered (the app's fallback) is not priced with it. */
-const isFlashLite = (request) => request.provider === 'gemini' && String(request.model ?? '').startsWith(models.GEMINI_3_5_FLASH_LITE);
+const isTestModel = (request) => request.provider === testProvider && String(request.model ?? '').startsWith(testModel);
 
-const sumUsage = (requests) => requests.filter(isFlashLite).reduce((sum, request) => ({
+const sumUsage = (requests) => requests.filter(isTestModel).reduce((sum, request) => ({
   inputTokens: sum.inputTokens + (request.usage?.inputTokens ?? 0),
   outputTokens: sum.outputTokens + (request.usage?.outputTokens ?? 0),
-}), { inputTokens: 0, outputTokens: 0 });
+  cacheReadTokens: sum.cacheReadTokens + (request.usage?.cacheReadTokens ?? 0),
+  cacheWriteTokens: sum.cacheWriteTokens + (request.usage?.cacheWriteTokens ?? 0),
+}), { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 });
 
 /** One translation of a card's range, in the shape `measure` reads. */
 function versionFromCard(card, extra = {}) {
@@ -282,9 +383,9 @@ function versionFromCard(card, extra = {}) {
 function versionFromResult(result) {
   const requests = result.requests ?? [];
   const usage = sumUsage(requests);
-  const timing = { requests: requests.length, otherModels: requests.filter((request) => !isFlashLite(request)).length, usage, modelSeconds: requests.reduce((sum, request) => sum + (request.ms ?? 0), 0) / 1000, costUsd: geminiCost(usage) };
+  const timing = { requests: requests.length, otherModels: requests.filter((request) => request.status < 400 && !isTestModel(request)).length, usage, modelSeconds: requests.reduce((sum, request) => sum + (request.ms ?? 0), 0) / 1000, costUsd: testProvider === 'anthropic' ? sum(requests.map((request) => request.costUsd ?? 0)) : testCost(usage) };
   if (!result.card) {
-    return { model: result.profile?.model ?? null, providerId: 'gemini', status: 'error', error: result.notice ?? 'no card was made', errorKind: null, partial: null, fallback: null, segments: [], ...timing };
+    return { model: result.profile?.model ?? null, providerId: testProvider, status: 'error', error: result.notice ?? 'no card was made', errorKind: null, partial: null, fallback: null, segments: [], ...timing };
   }
   return versionFromCard(result.card, timing);
 }
@@ -297,7 +398,7 @@ function versionFromParagraphs(cases) {
   const failed = parts.filter((part) => part.status !== 'complete' || part.partial);
   return {
     model: parts[0]?.model ?? null,
-    providerId: 'gemini',
+    providerId: testProvider,
     status: failed.length ? 'error' : 'complete',
     error: failed.length ? `${failed.length} of ${parts.length} blocks failed or came back in part: ${failed.map((part) => part.error ?? part.partial).filter(Boolean).join(' | ').slice(0, 300)}` : null,
     errorKind: null,
@@ -479,7 +580,7 @@ function measure(version, sourceText) {
   if (emptyProse.length) failures.push(`${emptyProse.length} prose segment(s) with no English`);
   const covered = segments.length ? coverage.coverageOf(sourceText, segments) : null;
   if (covered && coverage.isIncomplete(covered)) {
-    failures.push(`covers ${Math.round(covered.ratio * 100)}% of the Arabic${covered.reachedEnd ? '' : ', and not its closing words'}`);
+    failures.push(`covers ${Math.round(covered.ratio * 100)}% of the Arabic${covered.reachedEnd ? '' : ', and not its closing words'}${covered.skipped ? `, and skips ${covered.skipped.words} words in a row` : ''}`);
   }
 
   // The glossary, where the model wrote the English.
@@ -623,6 +724,28 @@ function compareLength(mine, other, name, otherName, withRatio) {
   return notes;
 }
 
+/** The glossary's English, longest first, as one pattern over folded text. */
+const GLOSSARY_ENGLISH = (() => {
+  const phrases = [...new Set((backup.glossary ?? []).map((entry) => foldLatin(entry.english.split('(')[0]).trim()).filter((phrase) => phrase.length > 2))];
+  phrases.sort((a, b) => b.length - a.length);
+  return phrases.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${phrases.map(escapeRegex).join('|')})(?:e?s)?(?![\\p{L}\\p{N}])`, 'gu') : null;
+})();
+
+/**
+ * The words of commentary, with what the glossary decides taken out of both
+ * versions alike: Arabic terms kept in the English, the gloss in parentheses
+ * beside one, and the glossary's own English for a term. The old cards were
+ * made before today's glossary, so a difference there is the glossary's and is
+ * reported with it, not as a difference in how the prose is written.
+ */
+function proseTokens(segments) {
+  const text = segments.map((segment) => segment.english ?? '').join('\n')
+    .replace(new RegExp(`(?:${ARABIC_RUN.source})["”’»\\s\\p{Cf}]*\\([^)]*\\)`, 'gu'), ' ')
+    .replace(ARABIC_RUN, ' ');
+  const folded = foldLatin(text);
+  return (GLOSSARY_ENGLISH ? folded.replace(GLOSSARY_ENGLISH, ' ') : folded).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
 /** Every card in scope with its versions and measures, worst difference first. */
 function measureAll() {
   const cards = backup.cards.filter(isComparable);
@@ -642,10 +765,13 @@ function measureAll() {
       freshMeasures: measure(fresh, card.sourceText),
     };
     row.difference = wordDifference(row.oldMeasures.writtenTokens, row.freshMeasures.writtenTokens);
-    row.scripture = compareScripture(row.oldMeasures, row.freshMeasures, 'your card', 'Gemini');
+    row.dropped = compareDropped(arabic, card.sourceText, old.segments, fresh.segments);
+    const [oldProse, freshProse] = [proseTokens(row.dropped.sharedOld), proseTokens(row.dropped.sharedFresh)];
+    row.prose = { oldWords: oldProse.length, freshWords: freshProse.length, difference: wordDifference(oldProse, freshProse) };
+    row.scripture = compareScripture(row.oldMeasures, row.freshMeasures, 'your card', LABEL);
     row.lengthNotes = [
-      ...compareLength(row.freshMeasures, row.oldMeasures, 'Gemini', 'your card', true),
-      ...compareLength(row.oldMeasures, row.freshMeasures, 'your card', 'Gemini', false),
+      ...compareLength(row.freshMeasures, row.oldMeasures, LABEL, 'your card', true),
+      ...compareLength(row.oldMeasures, row.freshMeasures, 'your card', LABEL, false),
     ];
     const ofCard = paragraphCases.filter((entry) => entry.of === card.id);
     if (ofCard.length) {
@@ -659,53 +785,73 @@ function measureAll() {
     }
     rows.push(row);
   }
-  // Worst first: a Gemini card that failed, then by how far the wording is
-  // from the owner's card.
-  rows.sort((a, b) => Number(b.freshMeasures.failed) - Number(a.freshMeasures.failed) || b.difference - a.difference);
+  // Last, a selection with no Arabic words («* * *»): there is nothing in it to
+  // translate, so neither an answer nor a failure says anything about a model.
+  // Worst first: a card the model failed on, then the commentary it dropped
+  // (a run of words with no English at all), then how far the commentary's
+  // wording is from the owner's card.
+  rows.sort((a, b) => Number(a.oldMeasures.sourceWords === 0) - Number(b.oldMeasures.sourceWords === 0)
+    || Number(b.freshMeasures.failed) - Number(a.freshMeasures.failed)
+    || b.dropped.fresh.lostWords - a.dropped.fresh.lostWords || b.prose.difference - a.prose.difference);
   return { rows, skipped, notRun, inScope: cards.length - skipped.length };
 }
 
 // --------------------------------------------------------------- the judge
 
-/** A version's English as a reader of the card sees it, with what the app fetched marked. */
-function englishForJudge(version) {
-  return version.segments.map((segment) => {
-    const english = (segment.english ?? '').trim();
-    if (isScripture(segment)) {
-      const what = segment.type === 'quran' ? `verse ${segment.reference ?? ''}`.trim() : `ḥadīth${segment.reference ? ` ${segment.reference}` : ''}`;
-      return english ? `⟦${what}, published translation: ${english}⟧` : `⟦${what}: identified, no published translation found, left in Arabic⟧`;
-    }
-    return english || '⟦a passage left with no English⟧';
+/**
+ * A version as the judge and the blind page show it, made level first. Today's
+ * glossary pass is applied to the old card too, since the new one had it; and
+ * scripture is shown as its Arabic on both sides, without the published
+ * English, which today's imports find more often than the old card's did. A
+ * passage of commentary put into a scripture segment stands out this way: it
+ * is there in Arabic, untranslated, as it is on the card.
+ */
+function levelledText(version, isOld) {
+  const segments = isOld ? glossaryPass.applyGlossary(version.segments, backup.glossary ?? []).segments : version.segments;
+  return segments.map((segment) => {
+    if (isScripture(segment)) return `⟦${segment.type === 'quran' ? 'verse' : 'ḥadīth'}, left in Arabic: ${segment.arabic}⟧`;
+    return (segment.english ?? '').trim() || `⟦no English for: ${segment.arabic}⟧`;
   }).join('\n\n');
 }
 
+/** Both versions whole, and enough commentary for a comparison to mean something. */
+const isJudgeable = (row) => !row.oldMeasures.failed && !row.freshMeasures.failed && row.oldMeasures.writtenEnglishWords >= 40 && row.freshMeasures.writtenEnglishWords >= 40;
+
 const JUDGE_SYSTEM = `You compare two English translations of a passage of classical Islamic scholarship in Arabic, made for a study circle that prepares lessons from them. Accuracy of meaning matters most; plain English second.
 
-House conventions, which are not faults: iconic Arabic terms and formulae are kept in Arabic script with a short English gloss in parentheses; the translator never translates a Qurʾānic verse or a ḥadīth. Text inside ⟦ ⟧ was fetched by the application from published translations, not written by the translator, so do not judge its wording. You may say where a translator failed to recognise a verse or a ḥadīth, or left part of the passage without English.
+House conventions, which are not faults: iconic Arabic terms and formulae are kept in Arabic script with a short English gloss in parentheses; the translator never translates a Qurʾānic verse or a ḥadīth. Text inside ⟦ ⟧ is what a translation leaves in Arabic: that is right for a verse, a ḥadīth and its chain, and wrong for the author's own commentary. Commentary standing inside ⟦ ⟧ has no English in that translation, so count it as meaning lost.
 
 Answer in one short paragraph of at most 90 words. Begin with exactly "Translation 1", "Translation 2" or "Neither", meaning which better preserves the meaning of the Arabic, then say why, pointing at the specific phrase or sentence where they differ in meaning. Do not comment on style where the meaning is the same.`;
 
+const JUDGE_MAX_TOKENS = 16000;
+
+/** The judge's answer in a canned comparison: nothing is sent. */
+const cannedVerdict = (model) => ({
+  model, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Neither. A canned answer, for trying the script without a paid call.' }],
+  usage: { input_tokens: 2500, output_tokens: 600 },
+});
+
 async function runJudge() {
-  const keys = loadKeys(process.env.REPRO_KEYS || data.keys);
+  // Listing the cards (--dry) and canned answers need no key, and load none.
+  const keys = CANNED || args.includes('--dry') ? { values: { anthropic: 'none' }, missing: [], why: null } : loadKeys(process.env.REPRO_KEYS || data.keys);
   if (!keys.values.anthropic) {
     console.log(`No usable Anthropic key (${keys.why}). Nothing was sent.`);
     process.exitCode = 2;
     return;
   }
   const redact = redactor(keys);
-  const limit = Number(valueOf('--limit') ?? 20);
+  const limit = Number(valueOf('--limit') ?? JUDGE_LIMIT);
   if (!Number.isInteger(limit) || limit < 1 || limit > JUDGE_CEILING) {
     console.log(`--limit takes a whole number from 1 to ${JUDGE_CEILING}. Nothing was sent.`);
     process.exitCode = 2;
     return;
   }
   const { rows, notRun } = measureAll();
-  if (notRun) console.log(`Note: ${notRun} card(s) have no Gemini result yet; the cards that differ most are chosen from the ${rows.length} that do.`);
+  if (notRun) console.log(`Note: ${notRun} card(s) have no ${LABEL} result yet; the cards that differ most are chosen from the ${rows.length} that do.`);
 
-  // Both versions whole, and enough text for "differ" to mean something.
   const candidates = rows
-    .filter((row) => !row.oldMeasures.failed && !row.freshMeasures.failed && row.oldMeasures.writtenEnglishWords >= 40 && row.freshMeasures.writtenEnglishWords >= 40)
-    .sort((a, b) => b.difference - a.difference)
+    .filter(isJudgeable)
+    .sort((a, b) => b.prose.difference - a.prose.difference)
     .slice(0, limit);
   const done = new Set((existsSync(judgeDir) ? readdirSync(judgeDir) : []).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)));
   const todo = candidates.filter((row) => !done.has(row.card.id));
@@ -714,7 +860,7 @@ async function runJudge() {
 
   if (args.includes('--dry')) {
     for (const row of candidates) {
-      console.log(`  ${done.has(row.card.id) ? 'judged ' : 'to ask '} ${row.card.id}  differs ${Math.round(row.difference * 100)}%, ${row.oldMeasures.sourceWords} Arabic words`);
+      console.log(`  ${done.has(row.card.id) ? 'judged ' : 'to ask '} ${row.card.id}  commentary differs ${Math.round(row.prose.difference * 100)}%, ${row.oldMeasures.sourceWords} Arabic words`);
     }
     console.log('--dry: nothing was sent.');
     return;
@@ -729,29 +875,41 @@ async function runJudge() {
   for (const name of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_API_KEY']) delete process.env[name];
   mkdirSync(judgeDir, { recursive: true });
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  const client = new Anthropic({ apiKey: keys.values.anthropic, baseURL: 'https://api.anthropic.com' });
-  const model = models.CLAUDE_SONNET_5_5;
+  const client = new Anthropic({ apiKey: keys.values.anthropic, baseURL: 'https://api.anthropic.com', maxRetries: 0 });
+  const model = models.CLAUDE_SONNET_5_6;
+  const ledger = openLedger(outDir);
   let spent = 0;
   let asked = 0;
   for (const row of todo.slice(0, Math.max(0, room))) {
     // Which version is shown first is decided by chance, and recorded.
     const order = Math.random() < 0.5 ? ['old', 'fresh'] : ['fresh', 'old'];
-    const shown = order.map((which) => englishForJudge(row[which]));
+    const shown = order.map((which) => levelledText(row[which], which === 'old'));
     const prompt = `<arabic>\n${row.card.sourceText}\n</arabic>\n\n<translation_1>\n${shown[0]}\n</translation_1>\n\n<translation_2>\n${shown[1]}\n</translation_2>\n\nWhich translation better preserves the meaning of the Arabic, and why?`;
+    // The judge is inside the same dollar cap as the translations.
+    const worstUsd = worstCaseOf(models, model, Buffer.byteLength(JUDGE_SYSTEM + prompt, 'utf8') + 1000, JUDGE_MAX_TOKENS);
+    const reserved = ledger.reserve({ what: `judge:${row.card.id}`, model, worstUsd });
+    if (!reserved.ok) {
+      console.log(`Stopped at the dollar cap: ${reserved.why}. ${row.card.id} was not sent.`);
+      process.exitCode = 3;
+      break;
+    }
     let message;
     try {
       // No temperature (the Claude API reference: a non-default sampling
-      // value is a 400 on Sonnet 5.5), thinking left adaptive, and a limit
+      // value is a 400 on Sonnet 5.6), thinking left adaptive, and a limit
       // far above the paragraph asked for, so that the thinking has room
       // (FOUND_ISSUES 113 is what too little room looks like).
-      message = await client.messages.create({
+      message = CANNED ? cannedVerdict(model) : await client.messages.create({
         model,
-        max_tokens: 16000,
+        max_tokens: JUDGE_MAX_TOKENS,
         thinking: { type: 'adaptive' },
         system: JUDGE_SYSTEM,
         messages: [{ role: 'user', content: prompt }],
       });
     } catch (error) {
+      // An answer that is an HTTP error is not billed. A connection that
+      // broke may have been, so its reservation stays at the worst case.
+      if (error instanceof Anthropic.APIError && error.status >= 400) ledger.settle(reserved.id, 0);
       if (error instanceof Anthropic.RateLimitError) {
         console.log('Claude answered 429 (rate limit). Stopped; give the same command again later to go on.');
         process.exitCode = 3;
@@ -784,6 +942,7 @@ async function runJudge() {
       cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
     };
     const costUsd = models.costOf(message.model ?? model, usage) ?? models.costOf(model, usage);
+    ledger.settle(reserved.id, costUsd ?? NaN);
     spent += costUsd ?? 0;
     const said = /^\W*(translation\s*1|translation\s*2|neither)/i.exec(text)?.[1].toLowerCase().replace(/\s+/g, ' ') ?? null;
     const prefers = message.stop_reason !== 'end_turn' ? null : said === 'translation 1' ? order[0] : said === 'translation 2' ? order[1] : said === 'neither' ? 'neither' : null;
@@ -841,16 +1000,31 @@ function keptLine(measures) {
   return `${terms}: ${glossed} followed by a gloss, ${aside} in parentheses after the English, ${bare} with neither`;
 }
 
+const totalTokens = (usage) => usage.inputTokens + usage.outputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+
+/** What one version gives no English for though the other does, as text to read. */
+function droppedHtml(name, dropped) {
+  const how = { missing: 'in no segment', empty: 'in a segment with no English', swallowed: 'inside a scripture segment' };
+  const items = [
+    ...dropped.runs.map((run) => `${run.words} words ${how[run.how]}${run.into ? ` (${run.into}${run.published ? ', which shows a published English that may not cover them' : ', with no English'})` : ''}: <span dir="rtl" lang="ar">${escapeHtml(run.arabic)}</span>`),
+    ...dropped.afterQuotation.map((run) => `${run.words} words after a ḥadīth's closing quotation mark, to be looked at: <span dir="rtl" lang="ar">${escapeHtml(run.arabic)}</span>`),
+  ];
+  return items.length ? `<div class="measure"><strong>${escapeHtml(name)}, text to check</strong><ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul></div>` : '';
+}
+
 function chips(row) {
   const out = [];
   const add = (kind, text) => out.push(`<span class="chip ${kind}">${escapeHtml(text)}</span>`);
-  for (const failure of row.freshMeasures.failures) add('bad', `Gemini: ${failure}`);
+  for (const failure of row.freshMeasures.failures) add('bad', `${LABEL}: ${failure}`);
   for (const failure of row.oldMeasures.failures) add('warn', `Your card: ${failure}`);
-  if (row.fresh.fallback) add('bad', `Not Flash-Lite: ${row.fresh.fallback}`);
-  if (row.fresh.model && row.fresh.model !== models.GEMINI_3_5_FLASH_LITE) add('bad', `Answered by ${row.fresh.model}`);
+  if (row.fresh.fallback) add('bad', `Not ${LABEL}: ${row.fresh.fallback}`);
+  if (row.fresh.model && row.fresh.model !== testModel) add('bad', `Answered by ${row.fresh.model}`);
   for (const note of row.scripture.notes) add('warn', note);
   for (const note of row.lengthNotes) add('warn', note);
-  if (row.freshMeasures.glossary.missed.length > row.oldMeasures.glossary.missed.length) add('warn', `Gemini misses ${row.freshMeasures.glossary.missed.length} glossary term(s), your card ${row.oldMeasures.glossary.missed.length}`);
+  if (row.freshMeasures.glossary.missed.length > row.oldMeasures.glossary.missed.length) add('warn', `${LABEL} misses ${row.freshMeasures.glossary.missed.length} glossary term(s), your card ${row.oldMeasures.glossary.missed.length}`);
+  const dropped = row.dropped;
+  if (dropped.fresh.lostWords) add('bad', `${LABEL} leaves ${dropped.fresh.lostWords} words of commentary with no English`);
+  if (dropped.old.lostWords) add('warn', `Your card leaves ${dropped.old.lostWords} words of commentary with no English`);
   if (row.scripture.any && row.scripture.identical) add('ok', 'verses and ḥadīth identical');
   return out.join(' ');
 }
@@ -859,14 +1033,14 @@ function rowHtml(row, index, note, pageLabel) {
   const { card, old, fresh, oldMeasures, freshMeasures } = row;
   const facts = [
     `${oldMeasures.sourceWords} Arabic words`,
-    `wording differs ${Math.round(row.difference * 100)}%`,
-    `Gemini ${fresh.requests} request(s), ${fresh.modelSeconds.toFixed(1)} s, ${(fresh.usage.inputTokens + fresh.usage.outputTokens).toLocaleString('en-US')} tokens (${dollars(fresh.costUsd)} at the paid tier)`,
+    `commentary differs ${Math.round(row.prose.difference * 100)}% (glossary terms and scripture left out)`,
+    `${LABEL} ${fresh.requests} request(s), ${fresh.modelSeconds.toFixed(1)} s, ${(totalTokens(fresh.usage)).toLocaleString('en-US')} tokens (${dollars(fresh.costUsd)} ${testProvider === 'anthropic' ? 'paid' : 'at the paid tier'})`,
     `your card ${dollars(old.costUsd)}`,
   ];
-  const prefers = note ? (note.prefers === 'old' ? 'prefers your card' : note.prefers === 'fresh' ? 'prefers Gemini' : note.prefers === 'neither' ? 'prefers neither' : 'gave no clear preference') : null;
+  const prefers = note ? (note.prefers === 'old' ? 'prefers your card' : note.prefers === 'fresh' ? `prefers ${LABEL}` : note.prefers === 'neither' ? 'prefers neither' : 'gave no clear preference') : null;
   const labelled = note ? note.text
-    .replace(/Translation\s*1/gi, `Translation 1 [${note.shownFirst === 'old' ? 'your card' : 'Gemini'}]`)
-    .replace(/Translation\s*2/gi, `Translation 2 [${note.shownFirst === 'old' ? 'Gemini' : 'your card'}]`) : '';
+    .replace(/Translation\s*1/gi, `Translation 1 [${note.shownFirst === 'old' ? 'your card' : LABEL}]`)
+    .replace(/Translation\s*2/gi, `Translation 2 [${note.shownFirst === 'old' ? LABEL : 'your card'}]`) : '';
   const paragraphs = row.paragraphs ? `<details><summary>The same range, block by block: ${row.paragraphs.blocks} blocks, ${row.paragraphs.requests} requests, ${row.paragraphs.modelSeconds.toFixed(1)} s, ${(row.paragraphs.usage.inputTokens + row.paragraphs.usage.outputTokens).toLocaleString('en-US')} tokens; wording differs ${Math.round(row.paragraphDifference * 100)}% from the passage version</summary>
       <p class="measure">${escapeHtml(glossaryLine('Block by block', row.paragraphMeasures))}. Arabic terms kept: ${keptLine(row.paragraphMeasures)}. ${escapeHtml([...row.paragraphMeasures.failures, ...row.paragraphScripture.notes].join('; '))}</p>
       <div class="english">${segmentsHtml(row.paragraphs)}</div></details>`
@@ -878,13 +1052,14 @@ function rowHtml(row, index, note, pageLabel) {
   <div class="cols">
     <section><h4>Arabic</h4><div class="arabic" dir="rtl" lang="ar">${escapeHtml(card.sourceText)}</div></section>
     <section><h4>Your card · ${escapeHtml(old.model)} · ${new Date(card.createdAt).toISOString().slice(0, 10)}</h4><div class="english">${segmentsHtml(old)}</div></section>
-    <section><h4>Gemini · ${escapeHtml(fresh.model ?? '')}</h4><div class="english">${segmentsHtml(fresh)}</div></section>
+    <section><h4>${LABEL} · ${escapeHtml(fresh.model ?? '')}</h4><div class="english">${segmentsHtml(fresh)}</div></section>
   </div>
-  <p class="measure">${escapeHtml(glossaryLine('Your card', oldMeasures))}.<br>${escapeHtml(glossaryLine('Gemini', freshMeasures))}.<br>
-    Arabic terms kept in the English (rule 5): your card ${keptLine(oldMeasures)}; Gemini ${keptLine(freshMeasures)}.
-    Arabic left with no English: your card ${Math.round(oldMeasures.shareWithoutEnglish * 100)}%, Gemini ${Math.round(freshMeasures.shareWithoutEnglish * 100)}%.
-    English words per Arabic word in the prose: your card ${oldMeasures.englishPerArabic?.toFixed(2) ?? 'n/a'}, Gemini ${freshMeasures.englishPerArabic?.toFixed(2) ?? 'n/a'}.
-    Sentences (Arabic / English): your card ${oldMeasures.arabicSentences} / ${oldMeasures.englishSentences}, Gemini ${freshMeasures.arabicSentences} / ${freshMeasures.englishSentences}.</p>
+  <p class="measure">${escapeHtml(glossaryLine('Your card', oldMeasures))}.<br>${escapeHtml(glossaryLine(LABEL, freshMeasures))}.<br>
+    Arabic terms kept in the English (rule 5): your card ${keptLine(oldMeasures)}; ${LABEL} ${keptLine(freshMeasures)}.
+    Arabic left with no English: your card ${Math.round(oldMeasures.shareWithoutEnglish * 100)}%, ${LABEL} ${Math.round(freshMeasures.shareWithoutEnglish * 100)}%.
+    English words per Arabic word in the prose: your card ${oldMeasures.englishPerArabic?.toFixed(2) ?? 'n/a'}, ${LABEL} ${freshMeasures.englishPerArabic?.toFixed(2) ?? 'n/a'}.
+    Sentences (Arabic / English): your card ${oldMeasures.arabicSentences} / ${oldMeasures.englishSentences}, ${LABEL} ${freshMeasures.arabicSentences} / ${freshMeasures.englishSentences}.</p>
+  ${droppedHtml('Your card', row.dropped.old)}${droppedHtml(LABEL, row.dropped.fresh)}
   ${note ? `<aside class="judge"><strong>An opinion, not a score.</strong> ${escapeHtml(note.model)}, shown the two versions unnamed and in random order, ${escapeHtml(prefers)}:<br>${escapeHtml(labelled) || `<em>(no answer: it stopped with ${escapeHtml(note.stopReason)})</em>`}</aside>` : ''}
   ${paragraphs}
 </article>`;
@@ -903,10 +1078,12 @@ function keptTotals(rows, key) {
   return `${(terms / Math.max(1, rows.length)).toFixed(1)} a card: ${percent(total('glossed'), terms)} followed by a gloss, ${percent(total('aside'), terms)} in parentheses after the English, ${percent(total('bare'), terms)} with neither`;
 }
 
+const droppedTotals = (rows, which) => `${sum(rows.map((row) => row.dropped[which].lostWords))} (${rows.filter((row) => row.dropped[which].lostWords > 0).length})`;
+
 async function writeReport() {
   const { rows, skipped, notRun, inScope } = measureAll();
   if (rows.length === 0) {
-    console.log(`No results in ${outDir} yet. Run \`npm run repro:compare -- cases\`, then repro.mjs with --out ${OUT} (see the top of this file).`);
+    console.log(`No results in ${outDir} yet. Run \`npm run repro:compare -- cases --model ${testModel}\`, then repro.mjs with --out ${OUT} (see the top of this file).`);
     process.exitCode = 2;
     return;
   }
@@ -936,9 +1113,10 @@ async function writeReport() {
     .filter((name) => /^(cmp|par)-.*\.json$/.test(name) && !name.endsWith('.raw.json'))
     .flatMap((name) => { try { return readJson(join(outDir, name)).result.requests ?? []; } catch { return []; } });
   const onFiles = sent.length;
-  // Everything the comparison asked of Gemini, the block-by-block sample included.
-  const allCost = geminiCost(sumUsage(sent));
-  const logged = sum(runs.map((run) => run.byProvider?.gemini ?? 0));
+  // Everything the comparison asked of the model under test, the block-by-block sample included.
+  const allCost = testProvider === 'anthropic' ? sum(sent.map((request) => request.costUsd ?? 0)) : testCost(sumUsage(sent));
+  const spend = testProvider === 'anthropic' ? openLedger(outDir).totals() : null;
+  const logged = sum(runs.map((run) => run.byProvider?.[testProvider] ?? 0));
   const runRequests = Math.max(onFiles, logged);
   // A case run twice keeps only its last result: its earlier requests are in
   // the runs' log and in no file, so they are in the count and not the cost.
@@ -946,16 +1124,17 @@ async function writeReport() {
 
   // Both versions whole: the cards on which the two can be compared at all.
   const both = rows.filter((row) => !row.oldMeasures.failed && !row.freshMeasures.failed);
-  const geminiFailed = rows.filter((row) => row.freshMeasures.failed);
-  const geminiFlagged = rows.filter((row) => !row.freshMeasures.failed && row.freshMeasures.failures.length > 0);
+  const testFailed = rows.filter((row) => row.freshMeasures.failed);
+  const testFlagged = rows.filter((row) => !row.freshMeasures.failed && row.freshMeasures.failures.length > 0);
   const oldFailed = rows.filter((row) => row.oldMeasures.failed);
   const oldFlagged = rows.filter((row) => !row.oldMeasures.failed && row.oldMeasures.failures.length > 0);
-  const notFlashLite = rows.filter((row) => row.fresh.fallback || row.fresh.otherModels || (row.fresh.model && row.fresh.model !== models.GEMINI_3_5_FLASH_LITE)
+  const otherModel = rows.filter((row) => row.fresh.fallback || row.fresh.otherModels || (row.fresh.model && row.fresh.model !== testModel)
     || row.paragraphs?.fallback || row.paragraphs?.otherModels);
   const withScripture = both.filter((row) => row.scripture.any);
   const currentHash = rows.find((row) => row.result.card?.glossaryHash)?.result.card.glossaryHash ?? null;
   const olderGlossary = rows.filter((row) => currentHash && row.card.glossaryHash !== currentHash).length;
-  const geminiUsage = { inputTokens: sum(rows.map((row) => row.fresh.usage.inputTokens)), outputTokens: sum(rows.map((row) => row.fresh.usage.outputTokens)) };
+  const testUsage = Object.fromEntries(['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens'].map((key) => [key, sum(rows.map((row) => row.fresh.usage[key] ?? 0))]));
+  const rowsCost = sum(rows.map((row) => row.fresh.costUsd ?? 0));
   const oldCost = sum(rows.map((row) => row.old.costUsd ?? 0));
   const judged = [...notes.values()];
   // Verse and hadith segments over the cards whole in both: «412 (380 with English)».
@@ -991,9 +1170,12 @@ async function writeReport() {
     <p>Cards whose verse and ḥadīth segments are the same either way: ${sampled.filter((row) => row.paragraphScripture.identical).length} of ${sampled.length}. Median difference in wording between the two ways: ${Math.round(median(sampled.map((row) => row.paragraphDifference)) * 100)}%. Each sampled card below has its block-by-block version under "The same range, block by block".</p>`;
   })() : '<p>Not run yet.</p>';
 
+  const worst = args.includes('--worst') ? Number(valueOf('--worst')) : rows.length;
+  const shownRows = rows.slice(0, worst);
+
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gemini Flash-Lite against your cards</title>
+<title>${LABEL} against your cards</title>
 <style>
   :root { --ink:#1d1b16; --soft:#6a6458; --line:#ddd6c8; --paper:#fbf9f4; --card:#fff; --bad:#a3271c; --warn:#8a5a00; --ok:#2e6b3a; --tint:#f3efe4; }
   @media (prefers-color-scheme: dark) { :root { --ink:#ece7da; --soft:#a49d8d; --line:#3a362d; --paper:#17150f; --card:#1f1c15; --bad:#ff8f84; --warn:#e3b35c; --ok:#8fd09c; --tint:#27231a; } }
@@ -1018,15 +1200,19 @@ async function writeReport() {
   details { margin-top:.7rem; } summary { cursor:pointer; color:var(--soft); font-size:.88rem; }
   ul { margin:.3rem 0; padding-left:1.2rem; } li { margin:.2rem 0; }
 </style></head><body><main>
-<h1>Gemini Flash-Lite against your cards</h1>
-<p class="lead">${rows.length} of your translation cards, each translated again by ${escapeHtml(models.GEMINI_3_5_FLASH_LITE)}: the same range, the card's own profile as it stands today, today's glossary, through the reader. Written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC from ${escapeHtml(basename(data.backup))}. Your cards were not changed.</p>
+<h1>${LABEL} against your cards</h1>
+<p class="lead">${rows.length} of your translation cards, each translated again by ${escapeHtml(testModel)}: the same range, the card's own profile as it stands today, today's glossary, through the reader. Written ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC from ${escapeHtml(basename(data.backup))}. Your cards were not changed.</p>
 
 <h2>Summary</h2>
-<table><thead><tr><th></th><th>Your cards</th><th>Gemini Flash-Lite</th></tr></thead><tbody>
+<table><thead><tr><th></th><th>Your cards</th><th>${LABEL}</th></tr></thead><tbody>
   <tr><th>Cards</th><td>${rows.length}</td><td>${rows.length}${notRun ? ` (${notRun} more not run yet)` : ''}</td></tr>
-  <tr><th>Failed or came back in part</th><td>${oldFailed.length} (${percent(oldFailed.length, rows.length)})</td><td>${geminiFailed.length} (${percent(geminiFailed.length, rows.length)})</td></tr>
-  <tr><th>Whole, but flagged (the app's own "incomplete" test: under ${Math.round(coverage.MIN_COVERAGE * 100)}% of the Arabic returned, or its closing words not found; prose with no English; English for a selection with no Arabic)</th><td>${oldFlagged.length}</td><td>${geminiFlagged.length}</td></tr>
+  <tr><th>Failed or came back in part</th><td>${oldFailed.length} (${percent(oldFailed.length, rows.length)})</td><td>${testFailed.length} (${percent(testFailed.length, rows.length)})</td></tr>
+  <tr><th>Whole, but flagged (the app's own "incomplete" test: under ${Math.round(coverage.MIN_COVERAGE * 100)}% of the Arabic returned, or its closing words not found; prose with no English; English for a selection with no Arabic)</th><td>${oldFlagged.length}</td><td>${testFlagged.length}</td></tr>
   <tr><th colspan="3" class="span">From here down: the ${both.length} cards that are whole in both versions</th></tr>
+  <tr><th>Commentary with no English though the other version has it: words (cards)</th><td>${droppedTotals(both, 'old')}</td><td>${droppedTotals(both, 'fresh')}</td></tr>
+  <tr><th>Commentary under a scripture segment's published English, which may not cover it: words</th><td>${sum(both.map((row) => row.dropped.old.underPublished))}</td><td>${sum(both.map((row) => row.dropped.fresh.underPublished))}</td></tr>
+  <tr><th>Words of commentary compared (glossary terms and scripture left out)</th><td>${sum(both.map((row) => row.prose.oldWords)).toLocaleString('en-US')}</td><td>${sum(both.map((row) => row.prose.freshWords)).toLocaleString('en-US')}, median difference in wording ${Math.round(median(both.map((row) => row.prose.difference)) * 100)}%</td></tr>
+  <tr><th colspan="3" class="span">Reported apart: your cards predate today's glossary and ḥadīth imports, so these differ for that reason too</th></tr>
   <tr><th>Glossary terms rendered as the glossary says</th><td>${glossaryTotals(both, 'oldMeasures').text}</td><td>${glossaryTotals(both, 'freshMeasures').text}</td></tr>
   <tr><th>Arabic terms kept in the English (rule 5)</th><td>${keptTotals(both, 'oldMeasures')}</td><td>${keptTotals(both, 'freshMeasures')}</td></tr>
   <tr><th>Verse segments (rule 1: marked, never translated by the model)</th><td>${scriptureCount('oldMeasures', 'quran')}</td><td>${scriptureCount('freshMeasures', 'quran')}</td></tr>
@@ -1034,16 +1220,16 @@ async function writeReport() {
   <tr><th>Arabic words left with no English</th><td>${percent(sum(both.map((row) => row.oldMeasures.wordsWithoutEnglish)), sum(both.map((row) => row.oldMeasures.sourceWords)))}</td><td>${percent(sum(both.map((row) => row.freshMeasures.wordsWithoutEnglish)), sum(both.map((row) => row.freshMeasures.sourceWords)))}</td></tr>
   <tr><th>English words per Arabic word in the prose (median)</th><td>${median(both.map((row) => row.oldMeasures.englishPerArabic).filter((value) => value !== null)).toFixed(2)}</td><td>${median(both.map((row) => row.freshMeasures.englishPerArabic).filter((value) => value !== null)).toFixed(2)}</td></tr>
   <tr><th colspan="3" class="span">All ${rows.length} cards</th></tr>
-  <tr><th>Cost</th><td>${dollars(oldCost)} recorded on the cards</td><td>$0 on the free tier; ${dollars(geminiCost(geminiUsage))} at the paid tier</td></tr>
-  <tr><th>Tokens</th><td>n/a</td><td>${geminiUsage.inputTokens.toLocaleString('en-US')} in, ${geminiUsage.outputTokens.toLocaleString('en-US')} out</td></tr>
+  <tr><th>Cost</th><td>${dollars(oldCost)} recorded on the cards</td><td>${testProvider === 'anthropic' ? dollars(rowsCost) : `$0 on the free tier; ${dollars(rowsCost)} at the paid tier`}</td></tr>
+  <tr><th>Tokens</th><td>n/a</td><td>${(totalTokens(testUsage) - testUsage.outputTokens).toLocaleString('en-US')} in (${testUsage.cacheReadTokens.toLocaleString('en-US')} from the cache), ${testUsage.outputTokens.toLocaleString('en-US')} out</td></tr>
   <tr><th>Time waiting for the model, per card (median)</th><td>not recorded on a card</td><td>${median(rows.map((row) => row.fresh.modelSeconds)).toFixed(1)} s</td></tr>
 </tbody></table>
 <ul>
   <li><strong>Verses and ḥadīth.</strong> ${withScripture.length} of the ${both.length} cards whole in both have a verse or ḥadīth segment in either version. In ${withScripture.filter((row) => row.scripture.identical).length} of them the two versions have the same ones with the same English; in ${withScripture.filter((row) => !row.scripture.identical).length} they differ (a verse or ḥadīth one model marked and the other translated as prose, or a ḥadīth only one of them resolved). The English of these segments comes from quran.com and your imported collections, so a difference is about what each model recognised, and about what was imported when your card was made: a ḥadīth segment on an older card mostly carries no English (its note says none was retrieved then), where today's run finds it in the imported collections. The rows "Ḥadīth segments" and "Arabic words left with no English" above therefore compare two dates' lookups as much as two models.</li>
-  <li><strong>The runs.</strong> ${runs.length} finished run(s), ${runRequests} Gemini requests in all (the block-by-block sample, retries and cases run twice included), ${Math.round(runSeconds / 60)} minutes of running. All of it together is ${dollars(allCost)} at the paid tier's price, and $0 on your free key${unpriced ? ` (${unpriced} request(s) of cases that were run again are in the count and not in that figure)` : ''}. ${notFlashLite.length ? `${notFlashLite.length} card(s) were answered, as a passage or in one of their blocks, by another model because Flash-Lite was busy; the passages are marked, and their requests are not in the cost.` : 'Every passage and every block was answered by Flash-Lite itself.'}</li>
-  <li><strong>The judge.</strong> ${judged.length ? `${judged.length} of the cards that differ most were put to ${escapeHtml(judged[0].model)} (${dollars(sum(judged.map((note) => note.costUsd ?? 0)))}). It preferred your card on ${tally('old')}, Gemini on ${tally('fresh')}, neither on ${tally('neither')}${judged.length - tally('old') - tally('fresh') - tally('neither') ? `, and gave no clear answer on ${judged.length - tally('old') - tally('fresh') - tally('neither')}` : ''}. These are one model's opinions on the cards chosen for differing most, not a rate for all cards, and the judge is of the same family as the model that wrote your cards, which may lean it towards them.` : 'Not run yet.'}</li>
-  <li><strong>Left out.</strong> ${skipped.length} card(s) whose book's export is not in local-data/: ${escapeHtml([...new Set(skipped.map((card) => card.bookId))].map((bookId) => `${bookId} (${skipped.filter((card) => card.bookId === bookId).length})`).join(', ') || 'none')}. ${notRun ? `${notRun} of the ${inScope} in scope have no Gemini result yet.` : ''}</li>
-  <li><strong>The glossary.</strong> ${olderGlossary} of your ${rows.length} cards were made under an earlier state of the glossary than today's (their glossary hash differs; ${new Set(rows.map((row) => row.card.glossaryHash)).size} states in all), so a term your card "misses" may not have been in the glossary, or not with that rendering, when it was made. Gemini was given today's.</li>
+  <li><strong>The runs.</strong> ${runs.length} finished run(s), ${runRequests} ${LABEL} requests in all (the block-by-block sample, retries and cases run twice included), ${Math.round(runSeconds / 60)} minutes of running. All of it together is ${dollars(allCost)}${testProvider === 'anthropic' ? '' : ' at the paid tier\'s price, and $0 on your free key'}${unpriced ? ` (${unpriced} request(s) of cases that were run again are in the count and not in that figure)` : ''}. ${otherModel.length ? `${otherModel.length} card(s) were answered, as a passage or in one of their blocks, by another model because ${LABEL} was busy; the passages are marked, and their requests are not in the cost.` : `Every passage was answered by ${LABEL} itself.`}</li>
+  <li><strong>The judge.</strong> ${judged.length ? `${judged.length} of the cards that differ most were put to ${escapeHtml(judged[0].model)} (${dollars(sum(judged.map((note) => note.costUsd ?? 0)))}). It preferred your card on ${tally('old')}, ${LABEL} on ${tally('fresh')}, neither on ${tally('neither')}${judged.length - tally('old') - tally('fresh') - tally('neither') ? `, and gave no clear answer on ${judged.length - tally('old') - tally('fresh') - tally('neither')}` : ''}. These are one model's opinions on the cards chosen for differing most, not a rate for all cards, and the judge is ${testProvider === 'anthropic' ? 'a Sonnet, as the model that wrote your cards is' : 'of the same family as the model that wrote your cards'}, which may lean it towards them.` : 'Not run yet.'}</li>
+  <li><strong>Left out.</strong> ${skipped.length} card(s) whose book's export is not in local-data/: ${escapeHtml([...new Set(skipped.map((card) => card.bookId))].map((bookId) => `${bookId} (${skipped.filter((card) => card.bookId === bookId).length})`).join(', ') || 'none')}. ${notRun ? `${notRun} of the ${inScope} in scope have no ${LABEL} result yet.` : ''}</li>
+  <li><strong>The glossary.</strong> ${olderGlossary} of your ${rows.length} cards were made under an earlier state of the glossary than today's (their glossary hash differs; ${new Set(rows.map((row) => row.card.glossaryHash)).size} states in all), so a term your card "misses" may not have been in the glossary, or not with that rendering, when it was made. ${LABEL} was given today's.</li>
 </ul>
 
 <h2>The passage at once, or block by block</h2>
@@ -1055,20 +1241,25 @@ ${paragraphTable}${sampleOwed ? `<p>${sampleOwed} sampled card(s) are not fully 
   <li><strong>Glossary.</strong> A term is looked for as whole words in the Arabic of each segment the model wrote, with the article or a particle before it; plurals and suffixed forms are not looked for, and a word inside a longer glossary entry (صلاة inside عليه الصلاة والسلام) is counted with that entry only. The rendering is then looked for, as whole words, in that segment's English. What the count cannot tell is sense: a word that means something else where it stands (حسن as "good", not the grading; ملك the king, not the angel) is found all the same and counts as missed, for both models alike.</li>
   <li><strong>Sentences</strong> are counted by full stops, question marks and line breaks in the prose segments (a few abbreviations such as "b." and "vol." aside). It is a rough check for a dropped sentence, flagged only when the English has well under the Arabic's count.</li>
   <li><strong>Not measured:</strong> whether a sentence means what the Arabic means. No count here can tell; read the cards, starting from the top and from the judge's notes.</li>
-  <li>Gemini's dollar figures are notional: the tokens used, at the paid tier's price as Google's pricing page gave it on ${GEMINI_NOTIONAL.read} ($${GEMINI_NOTIONAL.inputPerMillion.toFixed(2)} per million input tokens, $${GEMINI_NOTIONAL.outputPerMillion.toFixed(2)} per million output tokens). On your free key these requests cost nothing.</li>
+  ${testProvider === 'anthropic' ? '' : `<li>${LABEL}'s dollar figures are notional: the tokens used, at the paid tier's price as Google's pricing page gave it on ${GEMINI_NOTIONAL.read} ($${GEMINI_NOTIONAL.inputPerMillion.toFixed(2)} per million input tokens, $${GEMINI_NOTIONAL.outputPerMillion.toFixed(2)} per million output tokens). On your free key these requests cost nothing.</li>`}
 </ul>
 
 <h2>The cards, worst difference first</h2>
-${rows.map((row, index) => rowHtml(row, index, notes.get(row.card.id), pageLabels.get(row.card.id))).join('\n')}
+${shownRows.map((row, index) => rowHtml(row, index, notes.get(row.card.id), pageLabels.get(row.card.id))).join('\n')}
 </main></body></html>`;
 
-  const reportPath = join(dataDir, 'results', 'comparison.html');
+  const reportPath = join(outDir, 'report.html');
   writeFileSync(reportPath, redact(html));
+  if (shownRows.length < rows.length) {
+    // Seen with their models named, so they cannot be in the blind page.
+    const before = existsSync(shownPath) ? readJson(shownPath) : [];
+    writeFileSync(shownPath, JSON.stringify([...new Set([...before, ...shownRows.map((row) => row.card.id)])], null, 2));
+  }
   const measuresPath = join(outDir, 'measures.json');
   writeFileSync(measuresPath, redact(JSON.stringify(rows.map((row) => ({
-    cardId: row.card.id, difference: row.difference, scripture: row.scripture, lengthNotes: row.lengthNotes,
+    cardId: row.card.id, oldModel: row.card.model, difference: row.difference, prose: row.prose, dropped: { yourCard: row.dropped.old, underTest: row.dropped.fresh }, scripture: row.scripture, lengthNotes: row.lengthNotes,
     yourCard: { ...row.oldMeasures, writtenTokens: undefined, scripture: undefined },
-    gemini: { ...row.freshMeasures, writtenTokens: undefined, scripture: undefined, requests: row.fresh.requests, usage: row.fresh.usage, modelSeconds: row.fresh.modelSeconds, costUsd: row.fresh.costUsd },
+    underTest: { ...row.freshMeasures, writtenTokens: undefined, scripture: undefined, requests: row.fresh.requests, usage: row.fresh.usage, modelSeconds: row.fresh.modelSeconds, costUsd: row.fresh.costUsd },
     blockByBlock: row.paragraphMeasures ? { ...row.paragraphMeasures, writtenTokens: undefined, scripture: undefined, requests: row.paragraphs.requests, usage: row.paragraphs.usage, modelSeconds: row.paragraphs.modelSeconds } : undefined,
   })), null, 2)));
   assertNoKeyIn(outDir, keys);
@@ -1077,12 +1268,45 @@ ${rows.map((row, index) => rowHtml(row, index, notes.get(row.card.id), pageLabel
   }
 
   console.log(`${rows.length} cards compared${notRun ? `, ${notRun} not run yet` : ''}, ${skipped.length} skipped (book not here).`);
-  console.log(`  Gemini failed or partial: ${geminiFailed.length}; flagged: ${geminiFlagged.length}. Your cards failed: ${oldFailed.length}; flagged: ${oldFlagged.length}.`);
-  console.log(`  Glossary: your cards ${glossaryTotals(both, 'oldMeasures').text}; Gemini ${glossaryTotals(both, 'freshMeasures').text}.`);
+  console.log(`  ${LABEL} failed or partial: ${testFailed.length}; flagged: ${testFlagged.length}. Your cards failed: ${oldFailed.length}; flagged: ${oldFlagged.length}.`);
+  console.log(`  Glossary: your cards ${glossaryTotals(both, 'oldMeasures').text}; ${LABEL} ${glossaryTotals(both, 'freshMeasures').text}.`);
   console.log(`  Block by block: ${sampled.length} sampled card(s) complete${sampleOwed ? `, ${sampleOwed} owed` : ''}. Judge notes: ${judged.length}.`);
-  console.log(`  Gemini: ${runRequests} requests over ${runs.length} finished run(s), ${dollars(allCost)} at the paid tier (the ${rows.length} passage cards ${dollars(geminiCost(geminiUsage))}), $0 on the free one.`);
+  console.log(`  Commentary with no English though the other version has it, words (cards): your cards ${droppedTotals(both, 'old')}; ${LABEL} ${droppedTotals(both, 'fresh')}.`);
+  console.log(`  ${LABEL}: ${runRequests} requests over ${runs.length} finished run(s), ${dollars(allCost)}; the ${rows.length} passage cards ${dollars(rowsCost)}, ${median(rows.map((row) => row.fresh.modelSeconds)).toFixed(1)} s each (median). The same cards cost ${dollars(oldCost)} when you made them.`);
+  if (spend) console.log(`  Ledger: ${dollars(spend.usd)} of ${dollars(COMPARISON_CAP_USD)} counted${spend.unsettled ? `, ${spend.unsettled} request(s) at their worst case (${dollars(spend.unsettledUsd)})` : ''}.`);
+  for (const row of rows.slice(0, args.includes('--worst') ? worst : 0)) {
+    console.log(`  worst: ${row.card.id} (${pageLabels.get(row.card.id)}; ${row.card.model}, ${row.oldMeasures.sourceWords} words): ${row.freshMeasures.failures.join('; ') || 'whole'}; ${row.dropped.fresh.lostWords} words with no English; commentary differs ${Math.round(row.prose.difference * 100)}%`);
+  }
   if (judged.length) console.log(`  Judge: ${judged.length} calls, ${dollars(sum(judged.map((note) => note.costUsd ?? 0)))}.`);
   console.log(`Report: ${reportPath}`);
+  if (shownRows.length === rows.length && !existsSync(join(outDir, 'blind-answers.json'))) console.log('  It names the models on every card: do the blind page before opening it.');
+}
+
+// ---------------------------------------------------------- the blind page
+
+/** Serve the pairs from the owner's Sonnet 5.5 cards until Ctrl+C (repro-blind.mjs). */
+async function runBlind() {
+  const count = Number(valueOf('--count') ?? 15);
+  const { rows } = measureAll();
+  const seen = new Set(existsSync(shownPath) ? readJson(shownPath) : []);
+  const candidates = rows.filter((row) => row.card.model === models.CLAUDE_SONNET_5_5 && isJudgeable(row) && !seen.has(row.card.id)).map((row) => row.card.id);
+  const drawn = existsSync(join(outDir, 'blind-pairs.json'));
+  if (!drawn && candidates.length < count) {
+    console.log(`Only ${candidates.length} cards made with ${models.CLAUDE_SONNET_5_5} can be shown, and ${count} are wanted. Nothing was drawn; run the rest of the cases first.`);
+    process.exitCode = 2;
+    return;
+  }
+  const pairs = blindPairs(outDir, candidates, count);
+  const byId = new Map(rows.map((row) => [row.card.id, row]));
+  const { server: blind, url, path } = await serveBlind({
+    folder: outDir, pairs, port: Number(valueOf('--port') ?? 0),
+    cardOf: (id) => { const row = byId.get(id); return { arabic: row.card.sourceText, old: levelledText(row.old, true), fresh: levelledText(row.fresh, false) }; },
+    names: { old: registry.modelLabel('anthropic', models.CLAUDE_SONNET_5_5), fresh: LABEL },
+  });
+  console.log(`${pairs.length} pairs at ${url}\nYour answers go to ${path}. Ctrl+C when you are done.`);
+  await new Promise((done) => { for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, done); });
+  blind.closeAllConnections();
+  blind.close();
 }
 
 // ------------------------------------------- the app's glossary pass, measured
@@ -1210,6 +1434,7 @@ function measureGlossaryPass() {
 try {
   if (command === 'cases') await writeCases();
   else if (command === 'judge') await runJudge();
+  else if (command === 'blind') await runBlind();
   else if (command === 'glossary') measureGlossaryPass();
   else if (command === 'verses') process.exitCode = await checkVerses({ server, dataDir, data, outDir });
   else await writeReport();

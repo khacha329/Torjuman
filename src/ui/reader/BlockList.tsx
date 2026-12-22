@@ -20,6 +20,7 @@ import type { CardMarker, VisibleRange } from './cardLayout';
 import { pinnedBlockIds, trackSelectionPins } from './selectionPins';
 import { TYPE_CHROME, settleOn as settleOnBlock, textHeightFor } from './blockLayout';
 import { BlockRow } from './BlockRow';
+import { useKeepPlace } from './useKeepPlace';
 import type { InlineQuick } from './useQuickTranslations';
 
 // Virtualized reading surface.
@@ -72,6 +73,12 @@ interface BlockListProps {
   fontFamily: string;
   fontSize: number;
   lineHeight: number;
+  /**
+   * The text column's box at most, gutters included, in px; undefined lets it
+   * fill the column. From the Text width setting (readingBoxMaxWidth in
+   * useLayoutMode).
+   */
+  maxWidth: number | undefined;
   /** Blocks covered by a card, marked subtly along their edge. */
   translatedBlockIds: Set<string>;
   /** One entry per block that any card starts in. */
@@ -159,6 +166,7 @@ export function BlockList({
   fontFamily,
   fontSize,
   lineHeight,
+  maxWidth,
   translatedBlockIds,
   markers,
   entitiesByBlock,
@@ -447,20 +455,6 @@ export function BlockList({
     [topInset, virtualizer],
   );
 
-  useImperativeHandle(
-    handleRef,
-    () => ({
-      scrollToOrder: (order, align = 'start') => {
-        const index = blocks.findIndex((block) => block.order >= order);
-        if (index >= 0) settleOn(index, align);
-      },
-      scrollToIndex: (index, align = 'start') => {
-        settleOn(index, align);
-      },
-    }),
-    [blocks, settleOn],
-  );
-
   // The topmost visible block drives the ج/ص margin and the saved position;
   // the full visible range drives which cards the panel scopes to. Worked out
   // from the scroll position rather than from what is mounted: with OVERSCAN
@@ -475,6 +469,32 @@ export function BlockList({
   const onScreen = items.filter((item) => item.end > viewTop && item.start < viewBottom);
   const topIndex = onScreen[0]?.index;
   const bottomIndex = onScreen[onScreen.length - 1]?.index;
+
+  const { jumpTo } = useKeepPlace({
+    virtualizer,
+    listRef,
+    blocks,
+    indexById,
+    columnWidth,
+    topInset,
+    topIndex,
+    settle: settleOn,
+  });
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      scrollToOrder: (order, align = 'start') => {
+        const index = blocks.findIndex((block) => block.order >= order);
+        if (index >= 0) jumpTo(index, align);
+      },
+      scrollToIndex: (index, align = 'start') => {
+        jumpTo(index, align);
+      },
+    }),
+    [blocks, jumpTo],
+  );
+
   // The block at the middle of what the header leaves visible: where a
   // centred jump puts its block. The read-mark arrows count from it, so a
   // mark they have just centred is the one they move on from (FOUND_ISSUES
@@ -551,12 +571,17 @@ export function BlockList({
           one: absolutely-positioned virtual items resolve against the padding
           box, so combining the two would push every block under the top edge
           and let it run into the horizontal padding. */}
-      {/* The max width is widened to exactly offset the wider gutters, so the
-          Arabic measure is unchanged from before markers existed: 52rem − 2×5rem
-          is the same 42rem of text as the previous 48rem − 2×3rem. */}
-      {/* Small-screen padding is 48px so the 44px margin tap target fits
-          inside it rather than overflowing the block. */}
-      <div className="mx-auto w-full max-w-[52rem] px-12 py-10 sm:px-20">
+      {/* The gutters are what the margin furniture needs and no more
+          (GUTTER_RIGHT, GUTTER_LEFT and GUTTER_LEFT_NARROW in useLayoutMode,
+          which say what each holds): 48px on the right for the 44px margin
+          tap target, 64px on the left for the ج/ص citation, 16px on the left
+          below 640px where the citation is hidden. They were 80px each side
+          (48 on a small screen), which testers read as too much empty space
+          (docs/plans/ui-feedback.md, item 1). The max width is the Text
+          width setting's cap plus the two gutters (readingBoxMaxWidth), set
+          as a style because it is a value from settings, not a fixed class;
+          with no cap (Full) the box fills the column. */}
+      <div className="mx-auto w-full py-10 pr-12 pl-4 sm:pl-16" style={{ maxWidth }}>
         <div ref={listRef} className="relative" style={{ height: virtualizer.getTotalSize() }}>
           {items.map((item) => {
             const block = blocks[item.index];

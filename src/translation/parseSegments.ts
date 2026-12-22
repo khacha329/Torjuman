@@ -57,6 +57,31 @@ export function coerceSegments(
     .filter((s): s is TranslatedSegment => s !== null);
 }
 
+/** A bracket with Latin letters in it and no Arabic ones, and the space before it. */
+const LATIN_BRACKET = /\s*\((?=[^()]*\p{Script=Latin})[^()\u0621-\u064A]*\)/gu;
+
+/**
+ * The segments with the English a model wrote into their Arabic taken out
+ * (FOUND_ISSUES 247).
+ *
+ * A segment's Arabic is the book's own words, and Claude's is what the model
+ * copied. Haiku 5.5 now and then adds a gloss to the copy, always in brackets
+ * after a formula: «رضي الله عنه (may Allah be pleased with him)». A bracket the
+ * passage itself has is the book's and stays, however the copy spaced it.
+ */
+export function withoutAddedGlosses(segments: TranslatedSegment[], passage: string): TranslatedSegment[] {
+  const unspaced = (text: string) => text.replace(/\s+/g, '');
+  const book = unspaced(passage);
+  return segments.map((segment) => {
+    const arabic = segment.arabic.replace(LATIN_BRACKET, (found, at: number, whole: string) => {
+      if (book.includes(unspaced(found))) return found;
+      // Two words the bracket alone stood between stay two words.
+      return /\p{L}/u.test(whole[at + found.length] ?? '') ? ' ' : '';
+    });
+    return arabic === segment.arabic ? segment : { ...segment, arabic: arabic.trim() };
+  });
+}
+
 /**
  * Every complete segment object of a JSON array, even when the array itself
  * was cut off.

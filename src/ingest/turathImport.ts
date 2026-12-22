@@ -1,6 +1,7 @@
 import type { HttpClient } from '../platform/http/HttpClient';
 import type { Block, Book, Page } from '../types';
 import type { ParsedTocNode } from '../shamela/parseBook';
+import { recordRetrieval } from '../services/retrievalLog';
 import { TocIndex } from './importer';
 import { decodeTurathBook, turathBookFileUrl, turathPage, turathToc, turathVolumeStarts, type TurathBookFile } from './turathBook';
 
@@ -54,6 +55,8 @@ export async function downloadTurathBook(
   shamelaId: number,
   /** A pause: the download is given up at once rather than waited out. */
   pause?: AbortSignal,
+  /** What the file is for, so the log line below says what happened: an import goes on with no contents, a contents re-read writes nothing. */
+  purpose: 'import' | 'reread' = 'import',
 ): Promise<TurathDownload | { paused: true }> {
   let response;
   try {
@@ -76,6 +79,28 @@ export async function downloadTurathBook(
   const file = decodeTurathBook(raw);
   if (!file) return { problem: 'turath.io’s file could not be read' };
   if (file.id !== shamelaId) return { problem: `turath.io’s file is for book ${file.id}, not ${shamelaId}` };
+  // A book may have no headings, so the file is still taken; but say so where
+  // a tester can read it. FOUND_ISSUES 220 went unnoticed for months because
+  // a file whose headings could no longer be found imported without a word.
+  if (file.headingsProblem) {
+    recordRetrieval({
+      kind: 'import',
+      // A fault more often than not: a book with no headings at all is rare,
+      // and a file whose layout changed again looks exactly like one.
+      outcome: 'lookup-failed',
+      query: `turath.io book ${shamelaId}`,
+      summary:
+        (purpose === 'reread' ? 'Contents not re-read: ' : 'Imported with no contents: ') +
+        (file.headingsProblem === 'none'
+          ? 'turath.io’s file has its pages but no list of headings.'
+          : 'turath.io’s file has more than one list shaped like headings, and none was guessed.') +
+        ' If the book has a contents list on shamela.ws, turath’s file layout has changed again.',
+      detail: [
+        ['pages', String(file.pages.length)],
+        ['file', turathBookFileUrl(shamelaId)],
+      ],
+    });
+  }
   return { file };
 }
 

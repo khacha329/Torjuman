@@ -194,6 +194,14 @@ export interface StorageAdapter {
   // Table of contents
   putTocNodes(nodes: TocNode[]): Promise<void>;
   listTocNodes(bookId: string): Promise<TocNode[]>;
+  /**
+   * Replace every contents entry of the book with `nodes`, in one
+   * transaction: none of the old rows survive unless `nodes` writes them
+   * again. Throws, changing nothing, if a node belongs to another book.
+   */
+  replaceTocNodes(bookId: string, nodes: TocNode[]): Promise<void>;
+  /** Each distinct non-null `tocNodeId` the book's blocks carry, sorted. */
+  listBlockTocNodeIds(bookId: string): Promise<string[]>;
 
   // Pages
   putPage(page: Page): Promise<void>;

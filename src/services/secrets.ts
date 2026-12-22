@@ -29,8 +29,23 @@ const PROVIDER_KEYS: Record<CloudProviderId, string> = {
 
 const SUNNAH_KEY = 'shamela-reader.sunnah-api-key';
 
+// The token that lets this tablet publish shared chapters through the proxy
+// (PUT and DELETE on the Worker's /shares/, docs/plans/share-updates.md
+// P3-D2). It is not a provider key, but it writes to the owner's Cloudflare
+// storage, so it is an API key under CLAUDE.md's Never rule, and it is listed
+// below for that reason above all: the whole-tablet transfer copies every
+// `shamela-reader.` entry and skips only the names in API_KEY_STORAGE_KEYS
+// when "Include my API keys" is unticked, so a token missing from that list
+// would travel in every transfer. Unlike a share's key, which is content and
+// travels in links, this is a credential.
+const SHARE_PUBLISH_TOKEN_KEY = 'shamela-reader.share-publish-token';
+
 /** Every localStorage entry that holds a key, for the device transfer to recognise. */
-export const API_KEY_STORAGE_KEYS: readonly string[] = [...Object.values(PROVIDER_KEYS), SUNNAH_KEY];
+export const API_KEY_STORAGE_KEYS: readonly string[] = [
+  ...Object.values(PROVIDER_KEYS),
+  SUNNAH_KEY,
+  SHARE_PUBLISH_TOKEN_KEY,
+];
 
 function read(key: string): string {
   try {
@@ -88,6 +103,9 @@ export const secrets = {
     ),
   getSunnahKey: () => read(SUNNAH_KEY),
   setSunnahKey: (value: string) => write(SUNNAH_KEY, value),
+  /** The proxy publishing token, or '' when none is saved. */
+  getPublishToken: () => read(SHARE_PUBLISH_TOKEN_KEY),
+  setPublishToken: (value: string) => write(SHARE_PUBLISH_TOKEN_KEY, value),
   /** Call `onChange` after any key is saved or cleared; returns the unsubscribe. */
   subscribe: (onChange: () => void): (() => void) => {
     listeners.add(onChange);

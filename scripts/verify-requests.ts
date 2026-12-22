@@ -111,7 +111,19 @@
 // scripture cut, which needs the bundled muṣḥaf (a stub here; check V runs
 // it). The Worker in front of Shamela (check V exercises it). AppContext's
 // legacy-profile inference, which is inside a React callback until step 3m.
+//
+// Since the shared-chapters plan's step 13 (docs/plans/share-updates.md,
+// part 3) it also records the requests to the proxy Worker's /shares/ route
+// (share/proxyShares.ts: publish, update, withdraw) and the visitor's GETs
+// (share/loadShare.ts), with a fake publishing token read through
+// services/secrets.ts. A binary body, a share file, is recorded as what it
+// opens to (`shareBody`, see `openedShareBody`), not as its bytes or length.
+// Asserted on every scenario: the token is in the X-Publish-Token header of a
+// PUT or DELETE to the proxy's /shares/ and nowhere else (no URL, body,
+// other header, request to any other host, result, mapped error, progress,
+// warning or log line), and the retrieval log never holds it.
 
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
@@ -185,7 +197,15 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const ANTHROPIC_KEY = 'sk-ant-q-check-not-a-real-key';
 const GEMINI_KEY = 'AIza-q-check-not-a-real-key';
-const FAKE_KEYS = [ANTHROPIC_KEY, GEMINI_KEY];
+/** The proxy publishing token (step 13), saved and read through services/secrets.ts. */
+const PUBLISH_TOKEN = 'publish-q-check-not-a-real-token';
+const FAKE_KEYS = [ANTHROPIC_KEY, GEMINI_KEY, PUBLISH_TOKEN];
+
+/** A proxy for the share scenarios: the Q build has none of its own (no VITE_PROXY_URL). */
+const PROXY_BASE = 'https://proxy.example.test';
+const PROXY_SHARES = `${PROXY_BASE}/shares/`;
+/** The deployed copy of a share, relative to the app (shareLink.ts, localUrl). */
+const LOCAL_SHARES = '/shares/';
 
 const ANTHROPIC_ORIGIN = 'https://api.anthropic.com/';
 const GEMINI_ORIGIN = 'https://generativelanguage.googleapis.com/';
@@ -215,6 +235,8 @@ type Canned =
        * mapping as whatever the SDK or the site makes of a body read error.
        */
       dropAfterBytes?: number;
+      /** A binary body (a share file), served as it is, in place of `body`. */
+      bytes?: Uint8Array;
     }
   | { throws: string };
 
@@ -231,6 +253,8 @@ interface RecordedRequest {
   url: string;
   headers: Record<string, string>;
   body: string | null;
+  /** Set only for a binary body: the share file it opens to (`openedShareBody`). */
+  shareBody?: OpenedShareBody;
   otherInit: string[];
 }
 
@@ -240,6 +264,8 @@ interface Active {
   requests: RecordedRequest[];
   waits: number[];
   warnings: string[];
+  /** console.log, info and debug during the scenario: asserted key-free, not recorded. */
+  logs: string[];
   unexpected: number;
   /** Requests the stub answered with a response (not a thrown fetch), by provider. */
   answered: Record<'anthropic' | 'gemini', number>;
@@ -265,6 +291,7 @@ globalThis.setTimeout = ((handler: (...a: unknown[]) => void, ms?: number, ...re
 
 function makeResponse(canned: Extract<Canned, { status: number }>): Response {
   const init = { status: canned.status, headers: canned.headers ?? {} };
+  if (canned.bytes) return new Response(canned.bytes as Uint8Array<ArrayBuffer>, init);
   if (canned.body == null) return new Response(null, init);
   if (canned.dropAfterBytes !== undefined) {
     // Pull-based, so the pieces before the drop are really read: an error
@@ -308,13 +335,19 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     headers[name] = MASKED_HEADERS.has(name) ? MASK : value;
   }
   let body: string | null = null;
+  let shareBody: OpenedShareBody | undefined;
   if (typeof init?.body === 'string') body = init.body;
-  else if (init?.body != null) harnessFail(scenario.id, `a request body that is not a string (${typeof init.body})`);
+  else if (init?.body instanceof Uint8Array) {
+    // A share file: recorded as what it opens to, and searched for a key as text.
+    shareBody = await openedShareBody(init.body);
+    if (containsFakeKey(new TextDecoder('latin1').decode(init.body))) harnessFail(scenario.id, `a key in a binary body to ${url}`);
+  } else if (init?.body != null) harnessFail(scenario.id, `a request body that is not a string (${typeof init.body})`);
   const recorded: RecordedRequest = {
     method: init?.method ?? 'GET',
     url,
     headers,
     body,
+    ...(shareBody === undefined ? {} : { shareBody }),
     otherInit: Object.keys(init ?? {})
       .filter((name) => name !== 'method' && name !== 'headers' && name !== 'body')
       .sort(),
@@ -323,7 +356,14 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   // Explain's library sources with requests, turath.io and Shamela's MCP
   // server (retrieval/library/turath.ts, shamelaMcp.ts); in the app they go
   // through the Worker.
-  if (!url.startsWith(ANTHROPIC_ORIGIN) && !url.startsWith(GEMINI_ORIGIN) && !LIBRARY_ORIGINS.some((origin) => url.startsWith(origin))) {
+  // And the share scenarios' proxy /shares/ and the app's own copy of a share.
+  if (
+    !url.startsWith(ANTHROPIC_ORIGIN) &&
+    !url.startsWith(GEMINI_ORIGIN) &&
+    !LIBRARY_ORIGINS.some((origin) => url.startsWith(origin)) &&
+    !url.startsWith(PROXY_SHARES) &&
+    !url.startsWith(LOCAL_SHARES)
+  ) {
     harnessFail(scenario.id, `a request to an unexpected host: ${url}`);
   }
   const queued = scenario.queue.shift();
@@ -349,12 +389,21 @@ console.error = (...parts: unknown[]) => {
   if (active) active.warnings.push(parts.map(String).join(' '));
   else realError(...parts);
 };
+// Log lines too, for the key containment below: a key printed by a call site
+// would reach the console and, on the tablet, anything reading it.
+for (const level of ['log', 'info', 'debug'] as const) {
+  const real = console[level];
+  console[level] = (...parts: unknown[]) => {
+    if (active) active.logs.push(parts.map(String).join(' '));
+    else real(...parts);
+  };
+}
 
 // ------------------------------------------------------------ the modules
 
 const registry = await import('../src/translation/providers/registry');
 const { translateWithFallback, fallbackChain } = await import('../src/translation/providers/fallback');
-const { explainQuotes, explainModelFor } = await import('../src/translation/explain');
+const { explainQuotes, EXPLAIN_MODEL } = await import('../src/translation/explain');
 const { glossWord } = await import('../src/translation/gloss');
 const { compileAyah, compileCacheKey } = await import('../src/qul/compile');
 const { cacheKeyFor, glossaryHashOf } = await import('../src/translation/prompt');
@@ -362,9 +411,13 @@ const models = await import('../src/translation/models');
 const { createDefaultProfile, STUDY_CIRCLE_PROMPT } = await import('../src/translation/profiles');
 const { costOf } = await import('../src/translation/models');
 const { secrets, API_KEY_STORAGE_KEYS } = await import('../src/services/secrets');
+const { retrievalRecords } = await import('../src/services/retrievalLog');
+const { putShare, deleteShare } = await import('../src/share/proxyShares');
+const { loadShare } = await import('../src/share/loadShare');
+const { sealBundle, openBundle, readShareId } = await import('../src/share/crypto');
 // Static imports only (the transformers.js import inside it is dynamic and
 // never runs here): its model list supplies the offline ids the
-// offlineModels, providerIdForModel and explainModelFor sections pass in.
+// offlineModels and providerIdForModel sections pass in.
 const { OFFLINE_MODELS, offlineModelById } = await import('../src/translation/offline/OfflineProvider');
 
 type TranslationRequest = import('../src/translation/TranslationProvider').TranslationRequest;
@@ -458,6 +511,7 @@ async function scenario(
     requests: [],
     waits: [],
     warnings: [],
+    logs: [],
     unexpected: 0,
     answered: { anthropic: 0, gemini: 0 },
   };
@@ -515,6 +569,21 @@ async function scenario(
   // Key containment: the CLAUDE.md "Never" for keys, checked on every path.
   scenarioState.requests.forEach((request, index) => {
     const where = `request ${index + 1}`;
+    // A share request: to the proxy's /shares/, or the app's own copy. The
+    // publishing token is in X-Publish-Token on a PUT or DELETE to the proxy,
+    // and nowhere else; no other key ever, and no Authorization header.
+    if (request.url.startsWith(PROXY_SHARES) || request.url.startsWith(LOCAL_SHARES)) {
+      if (containsFakeKey(request.url)) harnessFail(id, `${where}: a key in the URL`);
+      if (request.body !== null && containsFakeKey(request.body)) harnessFail(id, `${where}: a key in the body`);
+      if ('authorization' in request.headers) harnessFail(id, `${where}: an Authorization header`);
+      const carriers = Object.entries(request.headers).filter(([, value]) => containsFakeKey(value));
+      const writes = request.url.startsWith(PROXY_SHARES) && (request.method === 'PUT' || request.method === 'DELETE');
+      const expected = writes ? [['x-publish-token', PUBLISH_TOKEN]] : [];
+      if (JSON.stringify(carriers) !== JSON.stringify(expected)) {
+        harnessFail(id, `${where}: the publishing token is not in exactly X-Publish-Token of a write (${carriers.map(([n]) => n).join(', ') || 'none'})`);
+      }
+      return;
+    }
     // A library source's request carries no key at all, in any place, and no
     // Authorization, Origin or Cookie header.
     if (LIBRARY_ORIGINS.some((origin) => request.url.startsWith(origin))) {
@@ -535,6 +604,8 @@ async function scenario(
   if (containsFakeKey(JSON.stringify(outcome))) harnessFail(id, 'a key in the result or error');
   if (progress.some(containsFakeKey)) harnessFail(id, 'a key in a progress string');
   if (scenarioState.warnings.some(containsFakeKey)) harnessFail(id, 'a key in a console warning');
+  if (scenarioState.logs.some(containsFakeKey)) harnessFail(id, 'a key in a log line');
+  if (containsFakeKey(JSON.stringify(retrievalRecords()))) harnessFail(id, 'a key in the retrieval log');
   if (extra && containsFakeKey(JSON.stringify(extra()))) harnessFail(id, 'a key in what was stored');
 }
 
@@ -765,6 +836,14 @@ function geminiStream(chunks: GeminiChunk[]): Canned {
   return { status: 200, headers: { 'content-type': 'text/event-stream' }, body, pieceBytes: 23 };
 }
 
+/** A reply that began and then said the service is busy, as Gemini sent it on 2026-12-22 (FOUND_ISSUES 249). */
+function geminiBusyMidReply(chunks: GeminiChunk[], code = 503): Canned {
+  const begun = geminiStream(chunks);
+  if (!('body' in begun)) throw new Error('geminiStream answers with a body');
+  const error = { error: { code, message: 'This model is currently experiencing high demand. Please try again later.', status: 'UNAVAILABLE' } };
+  return { ...begun, body: `${begun.body}data: ${JSON.stringify(error)}\r\n\r\n${JSON.stringify(error, null, 2)}\n` };
+}
+
 function geminiError(status: number, message: string, apiStatus: string): Canned {
   return {
     status,
@@ -791,7 +870,7 @@ function translationRequest(overrides: Partial<TranslationRequest> = {}): Transl
     blockTypes: ['body'],
     systemPrompt: 'Translate the passage into plain English.',
     glossary: GLOSSARY,
-    model: models.CLAUDE_SONNET_5_5,
+    model: models.CLAUDE_SONNET_5_6,
     ...overrides,
   };
 }
@@ -837,8 +916,8 @@ const gemini = registry.providerFor('gemini');
 
 // ------------------------------------------------ Anthropic: translate
 
-const SONNET = models.CLAUDE_SONNET_5_5;
-const OPUS = models.CLAUDE_OPUS_5_5;
+const SONNET = models.CLAUDE_SONNET_5_6;
+const OPUS = models.CLAUDE_OPUS_5_6;
 const translateAnthropic = (request: TranslationRequest) => (context: Context) => {
   const counted = context.onRequest;
   return anthropic.translate(request, ANTHROPIC_KEY, context.progress, () => counted('anthropic'));
@@ -2029,6 +2108,18 @@ const HAIKU = models.CLAUDE_HAIKU_5_5;
 await scenario('gemini.translate.503-then-success', [gemini503(), geminiOk()], translateGemini(geminiRequest()));
 await scenario('gemini.translate.500-then-success', [geminiError(500, 'Internal error encountered.', 'INTERNAL'), geminiOk()], translateGemini(geminiRequest()));
 await scenario('gemini.translate.503-three-times', times(3, gemini503), translateGemini(geminiRequest()));
+// Busy after the reply began, one whole segment already there: the same retries.
+const midReply = () => geminiBusyMidReply([{ text: `[${JSON.stringify(piece(1, 1, 'The first sentence, for the test.'))}, {`, usage: { prompt: 320, candidates: 20 } }]);
+await scenario('gemini.translate.busy-mid-reply-then-success', [midReply(), geminiOk()], translateGemini(geminiRequest()));
+await scenario('gemini.translate.busy-mid-reply-three-times', times(3, midReply), translateGemini(geminiRequest()));
+// After a RECITATION split, the second half busy partway through: no other model
+// is asked, since the first half is kept, so its own first segment is kept too.
+await scenario(
+  'gemini.translate.second-half-busy-mid-reply',
+  [openBracket('RECITATION'), piecesOk(HALF), ...times(3, midReply)],
+  translateGemini(stopsRequest()),
+);
+await scenario('gemini.translate.busy-after-finish', [geminiBusyMidReply([{ text: JSON.stringify([piece(1, 1, 'The whole passage, for the test.')]), finishReason: 'STOP', usage: { prompt: 320, candidates: 20 } }])], translateGemini(geminiRequest()));
 await scenario('gemini.translate.retired-for-new-users', [geminiRetired('gemini-2.5-flash')], translateGemini(geminiRequest({ model: 'gemini-2.5-flash' })));
 // The same words with a 403: still the model, never "your key was rejected".
 await scenario(
@@ -2083,6 +2174,7 @@ const translateChain =
 const allBusyGemini = () => times(4 * 3, gemini503);
 
 await scenario('fallback.gemini.busy-then-flash-3.8', [...times(3, gemini503), geminiOk()], translateChain('gemini', FLASH_LITE_3_5));
+await scenario('fallback.gemini.busy-mid-reply-then-flash-3.8', [...times(3, midReply), geminiOk()], translateChain('gemini', FLASH_LITE_3_5));
 await scenario(
   'fallback.gemini.retired-model-stepped-over',
   [...times(3, gemini503), geminiRetired(FLASH_3_8), geminiOk()],
@@ -2380,7 +2472,7 @@ values('values.fallbackChain', () => {
     geminiSuperseded: show(fallbackChain('gemini', 'gemini-3.7-flash', both)),
     geminiSwitchOff: show(fallbackChain('gemini', FLASH_LITE_3_5, own)),
     geminiNoClaudeKey: show(fallbackChain('gemini', FLASH_LITE_3_5, noOther)),
-    fable: show(fallbackChain('anthropic', models.CLAUDE_FABLE_5_1, both)),
+    fable: show(fallbackChain('anthropic', models.CLAUDE_FABLE_5_2, both)),
     sonnet: show(fallbackChain('anthropic', SONNET, both)),
     haiku: show(fallbackChain('anthropic', HAIKU, both)),
     supersededClaude: show(fallbackChain('anthropic', 'claude-sonnet-5', both)),
@@ -2509,6 +2601,274 @@ await scenario(
     return { outcomes: [...outcomes], usage };
   },
 );
+
+// ------------------------------------------ the schema never matched
+//
+// Sonnet 5.6 and Opus 5.6 can end a strict tool's reply with
+// `stop_reason: "schema_enforcement_failed"`, a billed 200 whose arguments may
+// be cut short. The canned replies hold a whole first segment, and a whole
+// explanation, so either would read as a finished answer if the stop reason
+// were not looked at: asserted, not only recorded, that neither does, that
+// what came back is kept, and that no second paid request is sent. After the
+// other call sites, so every scenario above keeps its message ids.
+const SCHEMA_FAILED = 'schema_enforcement_failed';
+function expectSchemaFailure(id: string, kept: string): void {
+  const entry = record.find((candidate) => candidate.id === id);
+  const outcome = (entry?.outcome ?? {}) as { result?: unknown; error?: { kind?: string; raw?: string | null; usage?: unknown } };
+  if (outcome.result) harnessFail(id, 'a reply that never matched its schema was read as an answer');
+  if (outcome.error?.kind !== 'parse') harnessFail(id, `error kind ${String(outcome.error?.kind)}, parse expected`);
+  if (!outcome.error?.raw?.includes(kept)) harnessFail(id, 'what came back was not kept');
+  if (!outcome.error?.usage) harnessFail(id, 'what it cost was not kept');
+  if (!Array.isArray(entry?.requests) || entry.requests.length !== 1) harnessFail(id, 'not one request');
+}
+await scenario('anthropic.translate.schema-not-met', [emitTool(SONNET, SCHEMA_FAILED)], translateAnthropic(translationRequest()));
+expectSchemaFailure('anthropic.translate.schema-not-met', 'And this is a short example');
+await scenario(
+  'explain.schema-not-met',
+  [
+    anthropicStream({
+      model: SONNET,
+      blocks: [{ type: 'tool_use', id: 'toolu_q_emit_explanation', name: 'emit_explanation', deltas: pieces(EXPLANATION_JSON, 50) }],
+      stop: SCHEMA_FAILED,
+    }),
+  ],
+  explain(),
+);
+expectSchemaFailure('explain.schema-not-met', 'A synthetic explanation for check Q');
+
+// ------------------------------------------ shared chapters through the proxy
+//
+// The shared-chapters plan's step 13 (docs/plans/share-updates.md, part 3):
+// the owner's PUT and DELETE to the Worker's /shares/ (share/proxyShares.ts),
+// and the visitor's GETs, the proxy first (share/loadShare.ts). The token is
+// saved and read through services/secrets.ts, as the share sheet will in step
+// 14; the Worker's answers are canned with the statuses and JSON it gives
+// (proxy/worker.js, handleShares; verify:share's core runs the real one).
+
+/** A share id as the app makes them: 22 characters of base64url. */
+const SHARE_ID = 'q-check-share-id-0001A';
+const SHARE_KEY = new Uint8Array(32).map((_, i) => i + 1);
+const OTHER_KEY = new Uint8Array(32).map((_, i) => 200 - i);
+
+/** The smallest bundle isShareBundle accepts, with one block. */
+function qShareBundle(id: string, title: string): import('../src/share/bundle').ShareBundle {
+  return {
+    version: 1,
+    id,
+    title,
+    sourceBook: { bookId: 'shamela-990001', title: 'كتاب', author: null, publisher: '' } as never,
+    createdAt: FIXED_NOW,
+    blocks: [{ id: 'b1', text: 'نص' } as never],
+    pageMeta: [],
+    tocNodes: [],
+    cards: [],
+    explanations: [],
+    sharh: [],
+    marks: [],
+    entities: [],
+    resolved: { narrators: [], hadiths: [] } as never,
+  };
+}
+
+interface OpenedShareBody {
+  /** The id in the file's header. */
+  headerId: string | null;
+  /** Which of the check's keys opens it, or null for neither. */
+  key: 'SHARE_KEY' | 'OTHER_KEY' | null;
+  /**
+   * The envelope's shape, read here and not by crypto.ts: the magic, the
+   * flags byte, the id's length, the IV's length (the one this harness
+   * decrypts with, null if none of the check's keys opens the file), and the
+   * header's length, magic to the end of the IV. None of these depends on
+   * gzip's output, as the body's total length did.
+   */
+  envelope: { magic: string; flags: number; idLength: number; ivLength: number | null; headerLength: number | null };
+  /** The opened bundle: its id, title and revision, its JSON's length and SHA-256. */
+  bundle?: { id: string; title: string; revision: number | null; jsonLength: number; jsonSha256: string };
+}
+
+/**
+ * A share body as the record shows it: opened with the scenario keys, so the
+ * record says which bundle went up, under which id and key, and not merely
+ * how many bytes. Its length was the record before (step 13), and that
+ * depended on the gzip output of the Node it ran on; the IV is random, so the
+ * bytes themselves cannot be recorded either. What the bundle opens to is
+ * fixed by the scenario, and checks more: a PUT of the wrong bundle, or
+ * under the wrong key or id, now changes the record.
+ */
+/** The IV length crypto.ts's layout gives, confirmed by an AES-GCM open of the body here. */
+const ENVELOPE_IV_BYTES = 12;
+
+async function envelopeOf(bytes: Uint8Array): Promise<OpenedShareBody['envelope']> {
+  const magic = new TextDecoder('latin1').decode(bytes.subarray(0, 4));
+  const flags = bytes[4] ?? -1;
+  const idLength = bytes[5] ?? -1;
+  const idEnd = 6 + idLength;
+  // Decrypted with Node's own Web Crypto, with the IV taken where the layout
+  // puts it and the id as additional data: if a key opens it, the IV is that
+  // long and the header ends after it.
+  for (const key of [SHARE_KEY, OTHER_KEY]) {
+    try {
+      const imported = await globalThis.crypto.subtle.importKey('raw', key as Uint8Array<ArrayBuffer>, 'AES-GCM', false, ['decrypt']);
+      await globalThis.crypto.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: bytes.slice(idEnd, idEnd + ENVELOPE_IV_BYTES),
+          additionalData: bytes.slice(6, idEnd),
+        },
+        imported,
+        bytes.slice(idEnd + ENVELOPE_IV_BYTES),
+      );
+      return { magic, flags, idLength, ivLength: ENVELOPE_IV_BYTES, headerLength: idEnd + ENVELOPE_IV_BYTES };
+    } catch {
+      // Not this key; the next, or neither.
+    }
+  }
+  return { magic, flags, idLength, ivLength: null, headerLength: null };
+}
+
+async function openedShareBody(bytes: Uint8Array): Promise<OpenedShareBody> {
+  const headerId = readShareId(bytes);
+  const envelope = await envelopeOf(bytes);
+  for (const [name, key] of [['SHARE_KEY', SHARE_KEY], ['OTHER_KEY', OTHER_KEY]] as const) {
+    try {
+      const bundle = await openBundle(bytes, key);
+      const json = JSON.stringify(bundle);
+      return {
+        headerId,
+        key: name,
+        envelope,
+        bundle: {
+          id: bundle.id,
+          title: bundle.title,
+          revision: bundle.revision ?? null,
+          jsonLength: json.length,
+          jsonSha256: createHash('sha256').update(json).digest('hex'),
+        },
+      };
+    } catch {
+      // Not this key; the next, or neither.
+    }
+  }
+  return { headerId, key: null, envelope };
+}
+
+// Sealed once, outside any scenario (sealing sends nothing). Under the wrong
+// key, it is a well-formed file that does not open: the "garbage at the
+// proxy" of Q29, as a leaked token could write it.
+const sealedShare = await sealBundle(qShareBundle(SHARE_ID, 'Bāb al-Ikhlāṣ'), SHARE_KEY);
+const sealedUpdate = await sealBundle(qShareBundle(SHARE_ID, 'Bāb al-Ikhlāṣ, v2'), SHARE_KEY);
+const sealedOtherKey = await sealBundle(qShareBundle(SHARE_ID, 'not this one'), OTHER_KEY);
+const notAShare = new TextEncoder().encode('<!doctype html><title>404</title>');
+
+/** The Worker's JSON error, as `fail` sends it. */
+function workerFail(status: number, error: string): Canned {
+  return { status, headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error }, null, 2) };
+}
+const WORKER_DONE: Canned = { status: 204 };
+
+/** The token as the sheet will read it: through secrets.ts, from the fake localStorage. */
+function savedToken(): string {
+  secrets.setPublishToken(PUBLISH_TOKEN);
+  return secrets.getPublishToken();
+}
+const proxyOptions = () => ({ token: savedToken(), base: PROXY_BASE });
+
+await scenario('share.proxy.put.204', [WORKER_DONE], async () => putShare(SHARE_ID, sealedShare, proxyOptions()));
+await scenario('share.proxy.put.update-204', [WORKER_DONE], async () => putShare(SHARE_ID, sealedUpdate, proxyOptions()));
+// The saved token, refused: what a token the Worker no longer has (rotated)
+// gets. The token is still only in its header.
+await scenario('share.proxy.put.401', [workerFail(401, 'Not allowed.')], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.413', [workerFail(413, 'That share is too large to publish through the proxy.')], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario(
+  'share.proxy.put.501',
+  [workerFail(501, 'Publishing is not set up on this proxy: it needs a KV namespace bound as SHARES and the SHARE_PUBLISH_TOKEN secret. See proxy/README.md.')],
+  async () => putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.400', [workerFail(400, "That file's id does not match the path it was sent to.")], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.not-json-4xx', [{ status: 405, body: 'Method Not Allowed' }], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.503-then-204', [workerFail(503, 'busy'), WORKER_DONE], async () =>
+  putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario(
+  'share.proxy.put.500-three-times',
+  [workerFail(500, 'The proxy could not store the share. Try again.'), workerFail(500, 'The proxy could not store the share. Try again.'), workerFail(500, 'The proxy could not store the share. Try again.')],
+  async () => putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+// An old Worker: its preflight allows neither PUT nor DELETE, so the browser
+// refuses before sending and fetch throws, as it does offline.
+await scenario(
+  'share.proxy.put.old-worker',
+  [{ throws: 'Failed to fetch' }, { throws: 'Failed to fetch' }, { throws: 'Failed to fetch' }],
+  async () => putShare(SHARE_ID, sealedShare, proxyOptions()),
+);
+await scenario('share.proxy.put.over-the-cap', [], async () =>
+  putShare(SHARE_ID, new Uint8Array(1024 * 1024 + 1), proxyOptions()),
+);
+await scenario('share.proxy.put.no-token', [], async () => {
+  secrets.setPublishToken('');
+  return putShare(SHARE_ID, sealedShare, { token: secrets.getPublishToken(), base: PROXY_BASE });
+});
+await scenario('share.proxy.put.no-proxy', [], async () => putShare(SHARE_ID, sealedShare, { token: savedToken(), base: '' }));
+await scenario('share.proxy.delete.204', [WORKER_DONE], async () => deleteShare(SHARE_ID, proxyOptions()));
+await scenario('share.proxy.delete.401', [workerFail(401, 'Not allowed.')], async () =>
+  deleteShare(SHARE_ID, proxyOptions()),
+);
+await scenario('share.proxy.delete.dropped-then-204', [{ throws: 'Failed to fetch' }, WORKER_DONE], async () =>
+  deleteShare(SHARE_ID, proxyOptions()),
+);
+
+// The visitor. Only the title is recorded: the bundle is the one sealed above.
+const visit = async (proxyBase: string, key = SHARE_KEY) => {
+  const bundle = await loadShare({ id: SHARE_ID, key }, { proxyBase });
+  return { id: bundle.id, title: bundle.title };
+};
+await scenario('share.visitor.proxy-first', [{ status: 200, bytes: sealedShare }], async () => visit(PROXY_BASE));
+await scenario(
+  'share.visitor.proxy-404-then-deployed-copy',
+  [workerFail(404, 'No share with that id on this proxy.'), { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.old-worker-404-then-deployed-copy',
+  [workerFail(404, 'No route for /shares/q-check-share-id-0001A. This proxy serves only: /shamela-mcp, /turath-api, /quran-api, /shamela, /dorar.'), { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.garbage-at-the-proxy-falls-through',
+  [{ status: 200, bytes: sealedOtherKey }, { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.not-a-share-at-the-proxy-falls-through',
+  [{ status: 200, bytes: notAShare }, { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.proxy-unreachable-then-deployed-copy',
+  [{ throws: 'Failed to fetch' }, { status: 200, bytes: sealedShare }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.nothing-opens',
+  [{ status: 200, bytes: notAShare }, { status: 200, bytes: sealedOtherKey }],
+  async () => visit(PROXY_BASE),
+);
+await scenario(
+  'share.visitor.nowhere',
+  [workerFail(404, 'No share with that id on this proxy.'), { status: 404, body: 'Not Found' }],
+  async () => visit(PROXY_BASE),
+);
+await scenario('share.visitor.no-proxy-in-the-build', [{ status: 200, bytes: sealedShare }], async () => visit(''));
+storageMap.clear();
 
 // --------------------------------------------------------- pure values
 
@@ -2659,6 +3019,12 @@ values('values.secrets', () => {
   steps.afterClearing = { storage: snapshot(), reads: reads(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
   secrets.setSunnahKey('q-secrets-sunnah');
   steps.sunnah = { storage: snapshot(), get: secrets.getSunnahKey(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
+  // The proxy publishing token (shared-chapters plan, step 12): trimmed and
+  // cleared like the others, and never counted as a provider key.
+  secrets.setPublishToken('  q-secrets-publish-token  ');
+  steps.publishToken = { storage: snapshot(), get: secrets.getPublishToken(), hasAnyProviderKey: secrets.hasAnyProviderKey() };
+  secrets.setPublishToken('');
+  steps.publishTokenCleared = { storage: snapshot(), get: secrets.getPublishToken() };
   storageMap.clear();
   return steps;
 });
@@ -2696,14 +3062,11 @@ values('values.providerIdForModel', () => {
   return Object.fromEntries(ids.map((model) => [model, registry.providerIdForModel(model)]));
 });
 
-// Added in 3q (plan Design §8): the Explain card's model, which
-// useExplanations computed inline as `isClaudeModel(activeProfile.model) ?
-// activeProfile.model : ANTHROPIC_EXPLAIN_FALLBACK_MODEL`, now explain.ts's
-// explainModelFor. The same ids as the section above.
-values('values.explainModelFor', () => {
-  const ids = [...MODEL_IDS, ...OFFLINE_MODELS.map((model) => model.id), 'some-model', ''];
-  return Object.fromEntries(ids.map((model) => [model, explainModelFor(model)]));
-});
+// The Explain card's model: one, whatever the profile's (the owner's order of
+// 2026-12-22). Until then this section recorded explainModelFor, which followed
+// the profile's Claude model; that the reader ignores the profile is check P's
+// to show (claude-explain-cut-off, on a Haiku profile).
+values('values.explainModel', () => ({ EXPLAIN_MODEL }));
 
 // ------------------------------------------- the SDK-import allowlist (Q12)
 

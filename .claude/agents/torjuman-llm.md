@@ -47,8 +47,8 @@ and the code disagree, say so — do not silently pick one.
   response schema; `answerWithTool()`.
 - `translation/parseSegments.ts` — text fallbacks (`parseJsonObject`,
   `extractBalanced`).
-- `translation/explain.ts` (two-pass; `EXPLAIN_PROVIDER_ID`,
-  `explainModelFor`), `translation/gloss.ts` (`GLOSS_PROVIDER_ID`),
+- `translation/explain.ts` (one request; `EXPLAIN_PROVIDER_ID`,
+  `EXPLAIN_MODEL`), `translation/gloss.ts` (`GLOSS_PROVIDER_ID`),
   `qul/compile.ts` (one compiler per provider in `COMPILERS`) — further
   Anthropic/Gemini call sites.
 - `translation/offline/` — transformers.js, dynamically imported.

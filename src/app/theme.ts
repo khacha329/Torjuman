@@ -27,14 +27,16 @@ export const THEME_KEY = 'shamela-reader.theme';
 
 /**
  * The theme of a device that has not chosen one, and of every shared
- * chapter. Light for the first release, so nothing looks different to anyone
- * until they choose Dark; it moves to System after the owner's tablet check
- * in daylight and at night (docs/refactor/DECISIONS.md, "Dark mode"). It is
- * not stored: `AppSettings.theme` stays unset until a choice is made, so
- * moving this one value moves every device that never chose. The pre-paint
- * script in `index.html` holds its own copy (check C holds the two equal).
+ * chapter: System, so the page follows the device's light or dark setting.
+ * v0.6.36 shipped it as Light, so that nothing looked different until
+ * someone chose Dark; the owner moved it to System on 2026-12-07
+ * (docs/refactor/DECISIONS.md, "Dark mode, at merge" and "The default theme
+ * moves to System"). It is not stored: `AppSettings.theme` stays unset
+ * until a choice is made, so this one value moved every device that never
+ * chose, and one that chose Light keeps Light. The pre-paint script in
+ * `index.html` holds its own copy (check C holds the two equal).
  */
-export const DEFAULT_THEME: ThemeChoice = 'light';
+export const DEFAULT_THEME: ThemeChoice = 'system';
 
 /** The palette actually drawn: the choice with System resolved. */
 export type ResolvedTheme = 'light' | 'dark';
@@ -44,10 +46,10 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 /**
  * The choice in force: this device's, or DEFAULT_THEME when it has made none
  * (or the value is not one of the three). A shared chapter takes
- * DEFAULT_THEME whatever this device has chosen: D6 had it follow the
- * visitor's system, which it does again once the default is System; until
- * then a visitor with a dark phone sees it light, as the owner ruled for the
- * first release. The pre-paint script applies the same rule by testing the
+ * DEFAULT_THEME whatever this device has chosen, so with the default at
+ * System it follows the visitor's system setting, as the plan's D6 has it
+ * (v0.6.36, with a Light default, drew every share light). The pre-paint
+ * script applies the same rule by testing the
  * hash against the pattern `parseHash` in router.ts gives a share
  * (index.html keeps a copy).
  */
@@ -151,7 +153,7 @@ export function ThemeSync(): null {
 
   useEffect(() => {
     // Never from a share: a share takes the default whatever is chosen
-    // (D6 as ruled for the first release), and the visitor's view of someone
+    // (D6: the visitor's system), and the visitor's view of someone
     // else's chapter has nothing to say about this device's choice. The
     // settings in context there are this device's own (StorageOverride
     // passes them through), so a write would be correct, but keeping the

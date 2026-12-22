@@ -227,7 +227,11 @@ const PLATFORM_HEADERS = new Set(['x-stainless-os', 'x-stainless-arch', 'x-stain
 const ORIGIN_MASK = '(the preview server)';
 const MODEL_HOSTS = new Set([KEYS.gemini.host, KEYS.anthropic.host]);
 /** Copied from src/translation/models.ts (an .mjs cannot import TypeScript), never written by hand. */
-const CLAUDE_MODEL = /export const CLAUDE_SONNET_5_5 = '([^']+)';/.exec(
+const CLAUDE_MODEL = /export const CLAUDE_SONNET_5_6 = '([^']+)';/.exec(
+  readFileSync(join(ROOT, 'src/translation/models.ts'), 'utf8'),
+)[1];
+/** The Explain group's profile model: a Claude model Explain must not follow. */
+const HAIKU_MODEL = /export const CLAUDE_HAIKU_5_5 = '([^']+)';/.exec(
   readFileSync(join(ROOT, 'src/translation/models.ts'), 'utf8'),
 )[1];
 const DB_VERSION = Number(/export const DB_VERSION = (\d+);/.exec(
@@ -1899,10 +1903,13 @@ const explanationsOf = async (page) => {
 // Shamela are out of reach and the card says so; the synthetic book itself is
 // searched, and its other block with the phrase is quoted); then the card's
 // Explain sends its one request, here cut off and retried.
+//
+// The profile is on Haiku since 2026-12-22, when the owner fixed Explain on
+// Sonnet 5.6: both requests and the stored explanation must name Sonnet.
 async function explainGroup(scenario, { page }) {
   const phrase = 'بيان لما سبق';
   const from = TEXTS[2].indexOf(phrase);
-  await scenario('claude-explain-cut-off', `a Claude profile, "${phrase}" in block 3 selected → the rail's Sources: a card with the search box prefilled, nothing sent; Search: turath.io and Shamela unreachable in this build, the book's other block with the phrase quoted, no request; the card's Explain: its one request answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: the card's explanation complete, citing its quote, its cost the two replies'`, async (p) => {
+  await scenario('claude-explain-cut-off', `a Claude profile on Haiku, "${phrase}" in block 3 selected → the rail's Sources: a card with the search box prefilled, nothing sent; Search: turath.io and Shamela unreachable in this build, the book's other block with the phrase quoted, no request; the card's Explain: its one request answered with thinking and a tool call cut off at max_tokens (its limit 18,048: room for thinking), then the one retry at the ceiling (128,000) answered with the explanation: the card's explanation complete, citing its quote, its cost the two replies'`, async (p) => {
     await select(page, [2, from], [2, from + phrase.length]);
     await page.getByRole('toolbar', { name: 'Actions for the selected text' })
       .getByRole('button', { name: 'Sources — what the books say about this phrase' }).click();
@@ -1933,6 +1940,8 @@ async function explainGroup(scenario, { page }) {
     await page.getByRole('button', { name: 'Explain (Claude, paid)' }).click();
     const limitOf = (held) => held.described.body?.max_tokens;
     const first = await p.request('the explanation');
+    const modelOf = (held) => held.described.body?.model;
+    if (modelOf(first) !== CLAUDE_MODEL) harnessFail('claude-explain-cut-off', `the explanation was asked of ${modelOf(first)}, ${CLAUDE_MODEL} expected whatever the profile's model`);
     if (limitOf(first) !== 18_048) harnessFail('claude-explain-cut-off', `the explanation's limit is ${limitOf(first)}, 18,048 expected`);
     const asked = String(first.described.body?.messages?.[0]?.content ?? '');
     if (!asked.includes(`<quote n="1"`) || !asked.includes(quote?.arabic ?? '\u0000')) harnessFail('claude-explain-cut-off', 'the request does not carry the card\'s quote, numbered');
@@ -1946,6 +1955,7 @@ async function explainGroup(scenario, { page }) {
       usage: { input: 1000, output: 18_048, cacheRead: 0, cacheWrite: 0 },
     }));
     const retry = await p.request('the retry at the ceiling');
+    if (modelOf(retry) !== CLAUDE_MODEL) harnessFail('claude-explain-cut-off', `the retry was asked of ${modelOf(retry)}, ${CLAUDE_MODEL} expected`);
     if (limitOf(retry) !== 128_000) harnessFail('claude-explain-cut-off', `the retry's limit is ${limitOf(retry)}, 128,000 expected`);
     await retry.respond(anthropicStream({
       model: CLAUDE_MODEL,
@@ -2789,7 +2799,7 @@ try {
   groups.push(await group(browser, base, 'verse segments by place', { keys: ['gemini'], quranCom: true }, versesGroup));
   groups.push(await group(browser, base, 'Explain on a Claude profile', {
     keys: ['anthropic'],
-    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: CLAUDE_MODEL },
+    profile: { id: 'profile-p-check-claude', name: 'P: Claude', providerId: 'anthropic', model: HAIKU_MODEL },
   }, explainGroup));
   // FOUND_ISSUES 138. Last, so every group above records what it did.
   groups.push(await group(browser, base, 'the verified excerpt, Claude', {

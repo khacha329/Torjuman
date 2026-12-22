@@ -13,7 +13,7 @@ import type {
   TranslationCard,
 } from '../../types';
 import { TranslationError, type TranslationResult } from '../../translation/TranslationProvider';
-import { explainQuotes, EXPLAIN_PROVIDER_ID, explainModelFor } from '../../translation/explain';
+import { explainQuotes, EXPLAIN_MODEL, EXPLAIN_PROVIDER_ID } from '../../translation/explain';
 import { suggestTerms, translateQuote } from '../../translation/sources';
 import { cutPassage } from '../../translation/offline/passageCut';
 import { costOf, SOURCES_PROVIDER_ID } from '../../translation/models';
@@ -67,7 +67,7 @@ export type CountRequest = (
 ) => void;
 
 export function useSources(bookId: string, blocks: Block[], countRequest: CountRequest) {
-  const { storage, http, settings, activeProfile } = useApp();
+  const { storage, http, settings } = useApp();
   const [cards, setCards] = useState<ResearchCard[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   /** What a card is doing ("Searching…", "Explaining…"), by card id. Not stored. */
@@ -374,7 +374,7 @@ export function useSources(bookId: string, blocks: Block[], countRequest: CountR
         return;
       }
       setNotice(null);
-      const model = explainModelFor(activeProfile.model);
+      const model = EXPLAIN_MODEL;
       const loading: SourcesExplanation = {
         id: replacing ?? newId('explanation'),
         createdAt: Date.now(),
@@ -438,7 +438,7 @@ export function useSources(bookId: string, blocks: Block[], countRequest: CountR
         setStage(card.id, null);
       }
     },
-    [activeProfile.model, change, countRequest, profileFor, setStage],
+    [change, countRequest, profileFor, setStage],
   );
 
   const explain = useCallback((card: SourcesCard) => runExplanation(card), [runExplanation]);

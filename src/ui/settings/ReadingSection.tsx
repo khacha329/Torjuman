@@ -1,5 +1,7 @@
 import { useApp } from '../../app/AppContext';
 import { Field, inputClass } from '../kit';
+import { readingWidthOf } from '../useLayoutMode';
+import type { ReadingWidth } from '../../types';
 import { Section } from './Section';
 import { ExperimentalOnly } from './ExperimentalSection';
 
@@ -53,6 +55,21 @@ export function ReadingSection() {
             onChange={(event) => void updateSettings({ lineHeight: Number(event.target.value) })}
             className="w-full"
           />
+        </Field>
+
+        <Field
+          label="Text width"
+          hint="How long a line of the book may run. With the cards beside the text on a tablet the panel decides; this matters with the cards hidden and on a wide screen."
+        >
+          <select
+            className={inputClass}
+            value={readingWidthOf(settings.readingWidth)}
+            onChange={(event) => void updateSettings({ readingWidth: event.target.value as ReadingWidth })}
+          >
+            <option value="narrow">Narrow</option>
+            <option value="medium">Medium</option>
+            <option value="full">Full</option>
+          </select>
         </Field>
 
         <Field

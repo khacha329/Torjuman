@@ -13,7 +13,8 @@ import type {
 import { OFFLINE_MODELS } from '../../translation/offline/OfflineProvider';
 import { allProviders, badgeFor, providerFor, findModelOption, modelLabel, providerIdForModel } from '../../translation/providers/registry';
 import { Spinner } from '../kit';
-import { isIncomplete } from '../../translation/coverage';
+import { IncompleteNotice } from './IncompleteNotice';
+import { attributionText } from '../../lib/takhrij';
 import { successorModel } from '../../translation/models';
 import { useReadOnly } from '../../app/readOnly';
 import { useApp } from '../../app/AppContext';
@@ -118,11 +119,13 @@ export function TranslationCardView({
   // wording of a verse or ḥadīth is copied with a mark in text, the same words
   // the card marks (`copiedEnglish`): it used to read on the clipboard as any
   // other English (FOUND_ISSUES 134).
+  // A ḥadīth's attribution is copied under it, as it is shown.
   const englishText = card.segments
-    .map((segment) => {
-      if (!segment.english) return excerptText(segment);
+    .flatMap((segment) => {
+      const attribution = attributionText(segment);
+      if (!segment.english) return [excerptText(segment), attribution];
       const wording = wordingOf(segment);
-      return copiedEnglish(segment.english, wording.marks, wording.spans);
+      return [copiedEnglish(segment.english, wording.marks, wording.spans), attribution];
     })
     .filter(Boolean)
     .join('\n\n');
@@ -236,27 +239,10 @@ export function TranslationCardView({
         <ErrorPanel card={card} onRetry={() => onRetranslate()} retrying={retranslating} />
       )}
 
-      {/* An answer that stopped early is well-formed and looks finished. The
-          only signal is the measurement, so it is stated plainly and above the
-          text rather than as a footnote under it — the point is to be seen
-          before the translation is trusted. Cards made before coverage was
-          measured have no value here and say nothing. A partial card says
-          it is incomplete in its own words, below, and is not told twice. */}
-      {card.status === 'complete' && !card.partial && card.coverage !== undefined && isIncomplete({
-        sourceWords: 0,
-        translatedWords: 0,
-        ratio: card.coverage,
-        reachedEnd: card.reachedEnd ?? true,
-      }) && (
-        <p className="mb-2 rounded-md border border-notice-edge bg-notice px-2 py-1.5 text-[11px] text-notice-ink">
-          <strong>This translation is incomplete.</strong>{' '}
-          {card.reachedEnd === false
-            ? 'It stops before the end of the passage.'
-            : `About ${Math.round(card.coverage * 100)}% of the passage came back.`}{' '}
-          Translate a shorter selection, or use <em>Translate all</em> on a ḥadīth,
-          which goes block by block.
-        </p>
-      )}
+      <IncompleteNotice card={card} unit="passage">
+        Translate a shorter selection, or use{' '}
+        <em>Translate all</em> on a ḥadīth, which goes block by block.
+      </IncompleteNotice>
 
       {/* The reply stopped part-way and its whole segments were kept. Said
           above them, like the coverage notice, with why and with the one
@@ -1259,6 +1245,7 @@ export function SegmentView({
   // wrote.
   const wordingLabelId = useId();
   const wording = wordingOf(segment);
+  const attribution = attributionText(segment);
   // The verified excerpt (FOUND_ISSUES 138): the sentences of the ḥadīth's
   // published English that render the quoted words, inline under them; for
   // an uncertain part, the picked candidate's, once it has been fetched.
@@ -1340,6 +1327,12 @@ export function SegmentView({
           {...(wording.whole ? { 'data-model-wording': 'whole', 'aria-describedby': wordingLabelId } : {})}
         >
           <SegmentEnglish english={segment.english} added={added} wording={wording.spans} describedBy={wordingLabelId} />
+        </p>
+      )}
+
+      {attribution && (
+        <p dir="ltr" data-attribution className="ltr-isolate mt-1.5 text-[12px] text-muted">
+          {attribution}
         </p>
       )}
 

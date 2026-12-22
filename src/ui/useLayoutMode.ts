@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../app/AppContext';
-import type { PanelPosition } from '../types';
+import type { PanelPosition, ReadingWidth } from '../types';
 
 // Whether the card panel sits beside the text or comes up as a bottom sheet.
 //
@@ -20,8 +20,70 @@ export const DIVIDER_WIDTH = 6;
 export const PANEL_MIN_WIDTH = 300;
 /** Nor wider than this, on any screen. */
 export const PANEL_MAX_WIDTH = 760;
-/** And never more than this share of the viewport, so the text keeps the larger part. */
-export const PANEL_MAX_SHARE = 0.45;
+/**
+ * And never more than this share of the viewport, so the text keeps the larger
+ * part. It was 0.45; at 960×600 that drew the panel 432 px wide and left the
+ * Arabic 310 px of text, which testers called cramped (docs/plans/ui-feedback.md,
+ * item 1, Q5). At 0.40 the panel is 384 px, still above PANEL_MIN_WIDTH. This
+ * is a ceiling: the divider drags the panel narrower than it, never wider.
+ */
+export const PANEL_MAX_SHARE = 0.4;
+
+// The text column's gutters: the empty space either side of the Arabic, sized
+// to the furniture drawn in it and no wider. They were 80 px each side (48 on
+// a phone-sized screen), which testers called too much empty space
+// (docs/plans/ui-feedback.md, item 1). BlockList's padding classes must say the
+// same numbers (`pr-12 pl-4 sm:pl-16`); they are Tailwind classes there so the
+// small-screen switch stays in CSS.
+
+/** The right gutter, the margin side: BlockRow's 44 px margin tap target (`-right-11 w-11`), and 4 px more for the card dot, which from 640 px up (`sm:-right-7`) reaches 48 px from the text. */
+export const GUTTER_RIGHT = 48;
+/** The left gutter from 640 px up: BlockRow's ج/ص citation (`-left-16 w-12`), whose box spans 16 to 64 px from the text. */
+export const GUTTER_LEFT = 64;
+/** The left gutter below 640 px, where the citation is hidden: only the translated bar (`-left-3`) is drawn there. */
+export const GUTTER_LEFT_NARROW = 16;
+
+/**
+ * The longest line of book text each Text width choice allows, in CSS pixels;
+ * null is no cap, the text fills its column. Narrow is the 42rem the reader
+ * always had; Medium, 52rem, is about 74 characters a line at the default
+ * 26 px. In px, not em, so a larger font for the eyes does not also widen the
+ * column (docs/plans/ui-feedback.md, D1 and Q3).
+ */
+export const READING_WIDTH_CAP: Record<ReadingWidth, number | null> = {
+  narrow: 672,
+  medium: 832,
+  full: null,
+};
+
+/** The choice of a device that never chose (Q3): wider than the old cap, which testers found narrow on a wide screen. */
+export const DEFAULT_READING_WIDTH: ReadingWidth = 'medium';
+
+/**
+ * The Text width choice in effect: the stored one, or the default when none
+ * is stored or the stored one is a value this version does not know (a
+ * backup from a later version that added a choice, or an edited row). The
+ * reader and the Settings select both read it, so they never disagree: an
+ * unknown value looked up in the table would give undefined, and undefined
+ * plus the gutters is NaN, which React writes as "NaNpx" and the browser
+ * rejects (no limit at all), while the select would show its first option,
+ * Narrow.
+ */
+export function readingWidthOf(choice: ReadingWidth | undefined): ReadingWidth {
+  return choice !== undefined && Object.hasOwn(READING_WIDTH_CAP, choice) ? choice : DEFAULT_READING_WIDTH;
+}
+
+/**
+ * The text column's box at most, gutters included, for a Text width choice:
+ * the cap plus both wide-screen gutters, or undefined for no limit. Below
+ * 640 px the left gutter is narrower, but no screen that narrow reaches the
+ * smallest cap, so the box never binds there.
+ */
+export function readingBoxMaxWidth(choice: ReadingWidth | undefined): number | undefined {
+  const cap = READING_WIDTH_CAP[readingWidthOf(choice)];
+  return cap === null ? undefined : cap + GUTTER_LEFT + GUTTER_RIGHT;
+}
+
 /** At or above this width, side by side in any orientation: desktop is unchanged. */
 export const DESKTOP_MIN_WIDTH = 1024;
 

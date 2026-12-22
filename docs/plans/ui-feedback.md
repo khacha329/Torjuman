@@ -1,6 +1,8 @@
 # UI feedback: text margins, page jump in search, drag to reorder, Arabic alignment
 
-Status: approved 2026-12-05 (Q1 answered A; Q2–Q23 as recommended)
+Status: approved 2026-12-05 (Q1 answered A; Q2–Q23 as recommended); built:
+step 1 in #73, step 2 in #75, step 3 in #76, step 4 in #72; step 5 (U's PNG
+lines in the container) still to do
 Base commit: e5f5d57 (main after PR #67)   Branch: claude/ui-feedback (this plan);
 one branch per step below
 
@@ -13,6 +15,16 @@ automated alignment survey come from one script, now
 `scripts/capture-ui-feedback.mjs` (see "The capture script"), so the same
 script takes the "after" shots.
 What only the tablet can show is said where it comes up.
+
+**After.** `docs/plans/ui-feedback/after/` holds the same 38 shots taken by
+the same script on main at 68f8ca9, once steps 1–4 had merged, under the same
+names as `before/`, so each pair compares directly: `align-*` (step 1, the
+Arabic flush right), `margins*` (step 2, the gutters and the panel at most
+40%; Medium is the default Text width), `jump-*` (step 3: no ج/ص boxes in the
+header, "Go to ج… ص…" rows in Search, which takes the panel's place at
+960×600 and is a drawer at 600×960), `library*` (step 4: no arrows, the drag
+hint, Move earlier / Move later in the menu). Synthetic books only. What
+only the tablet can show is listed in each step's PR.
 
 ## Goal
 
@@ -462,8 +474,10 @@ Computed text widths and gaps (left / right) with the new gutters:
 
 With the panel beside the text at 960 the cap never binds; only the gutters
 and the panel's share do, which is why Q5 asks about 0.40 (the panel would
-be 384 px, still above `PANEL_MIN_WIDTH` 300, and the divider still lets the
-owner drag it either way). `MIN_READING_WIDTH` (420, gutters included) and
+be 384 px, still above `PANEL_MIN_WIDTH` 300). *Corrected in step 2a's
+review:* the share is a ceiling (`clampPanelWidth`, applied during the drag
+too), so the divider drags the panel narrower than it, never wider; going back
+to 432 px would take a code change. `MIN_READING_WIDTH` (420, gutters included) and
 `SIDE_BY_SIDE_MIN_WIDTH` are **not** changed, so the panel switches between
 beside and sheet at exactly the same screen sizes as today; the narrowest
 side-by-side text grows from 260 to 308 px by the gutters alone.
@@ -763,22 +777,27 @@ scripts/capture-ui-feedback.mjs after`, copied into the PR, synthetic books only
 
 ### Step 2a — item 1, the gutters. Branch `claude/text-width`
 
-- `useLayoutMode.ts`: `GUTTER_START = 48` (the right, the marker side),
-  `GUTTER_END = 64`, `GUTTER_END_NARROW = 16` (below 640, where the ج/ص is
-  hidden), each with a comment naming the furniture it holds; per Q5,
+- `useLayoutMode.ts`: `GUTTER_RIGHT = 48` (the marker side),
+  `GUTTER_LEFT = 64`, `GUTTER_LEFT_NARROW = 16` (below 640, where the ج/ص is
+  hidden; named by side, not start/end, as the `pr-`/`pl-` classes are), each with a comment naming the furniture it holds; per Q5,
   `PANEL_MAX_SHARE` 0.45 → 0.40 with its comment.
 - `BlockList.tsx:538-546`: the comment block rewritten (the "52rem − 2×5rem"
   arithmetic is history now); classes `px-12 sm:px-20` → `pl-4 pr-12
   sm:pl-16`; `max-w-[52rem]` → `max-w-[49rem]` (672 + 112 = 784 px: the
   text cap is unchanged in this step, only the gutters).
-- Callers: none beyond `BlockList`; `BlockRow`'s absolute offsets are
-  unchanged and must still fit (the tap target is 44 inside 48; the ج/ص 64
-  inside 64).
+- Callers: none beyond `BlockList` in the app; `BlockRow`'s absolute offsets
+  are unchanged and must still fit (the tap target is 44 inside 48; the ج/ص 64
+  inside 64). Two checks encoded the 0.45 share and are updated here (found by
+  step 2a's review): R's divider-drag scenario (it reads the share from the
+  source, and its first drag is 60 px, not 120, so it stays above
+  `PANEL_MIN_WIDTH` from a 384 px start) and V's 900 px clamp case (derived
+  from the share).
 - Checks: T, B, L, C; **R** both profiles (all scroll, jump, panel and
   divider checks at the new widths; this is the trap 7 check), **S** both
   profiles; U `.html` changes for every reader capture (the padding
   classes), PNGs dump-compared and listed — expected: every reader capture
-  with text and `theme-*`; not expected: anything outside the reader.
+  with text and `theme-*`; not expected: anything outside the reader; **V**
+  on the owner's PC (the clamp case).
 - M: 960×600 landscape with the panel — the text reaches closer to the panel
   (about 48 px more text, 96 with Q5), the card dot and the margin tap still
   work at the right edge of the text, the ج/ص citation still shows at the
@@ -845,7 +864,10 @@ scripts/capture-ui-feedback.mjs after`, copied into the PR, synthetic books only
 - Checks: T, B, L, C, S, R (+scenarios), **P** (`verify:translate`; its
   record should not move — if it holds the header or search text, the PR
   names the lines), U: `reader-search` unchanged (its query is a word);
-  nothing else, X.
+  nothing else, X. (*Corrected in step 3b:* `reader-search` does change —
+  its `.html` holds the search column, now with `enterkeyhint="search"` on the
+  box and every result's ج/ص line `dir="rtl"` (candidate D); its PNG moves
+  with the ج/ص lines. R5's first aim is judged by counting the jump's writes.)
 - M: none needed before 3c (the tablet sees it with 3c).
 
 ### Step 3c — the header input goes. Same branch
@@ -860,7 +882,9 @@ scripts/capture-ui-feedback.mjs after`, copied into the PR, synthetic books only
   input went, the number forms, volumes, why rows come before text results,
   why close-then-jump); STATUS row; ARCHITECTURE unchanged (no drawn flow
   has the page jump); docs:map (`ReaderHeader` no longer imports
-  `lib/arabic`; the directory edge `ui/reader → lib` stays).
+  `lib/arabic`; the directory edge `ui/reader → lib` stays). (*Corrected in
+  step 3c:* `ReaderHeader` still imports `toArabicNumerals` from `lib/arabic`
+  for the chip, so the layer map does not move.)
 - Checks: T, B, L, C, S, R (counts as main + 3b's), P, U — **expected to
   change**: `reader-header` (both sizes, both themes), and every full-screen
   reader capture (the header is in it): `reader-page`, `reader-page-cards`,
@@ -1056,7 +1080,9 @@ position.
 
 **Q5. `PANEL_MAX_SHARE` 0.45 → 0.40** (the panel at 960 is 384 px instead of
 432; the text 406 instead of 358)? Recommended: **yes, in step 2a**, and the
-owner judges it on the tablet; the divider still drags either way.
+owner judges it on the tablet. (*Corrected in step 2a:* the divider can only
+drag the panel narrower than the share, not wider; undoing this is a
+one-constant change.)
 
 **Q6. A number that is also a search term.** Recommended: **offer both**,
 "Go to ج… ص…" rows first, text results under them; Enter takes the first

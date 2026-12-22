@@ -563,13 +563,13 @@ const themeSource = readFileSync(join(ROOT, 'src/app/theme.ts'), 'utf8');
 const key = /export const THEME_KEY = '([^']+)'/.exec(themeSource)?.[1];
 if (!key) failures.push('src/app/theme.ts: THEME_KEY not found');
 else if (!html.includes(`localStorage.getItem('${key}')`)) failures.push(`index.html: the pre-paint script does not read '${key}' (THEME_KEY)`);
-// The default a device with no choice is drawn in (Light for the first
-// release, System later): the script's `fallback` is DEFAULT_THEME's copy,
+// The default a device with no choice is drawn in (System; Light in
+// v0.6.36): the script's `fallback` is DEFAULT_THEME's copy,
 // and a difference would paint the first frame in one theme and switch.
 const fallback = /export const DEFAULT_THEME: ThemeChoice = '([a-z]+)'/.exec(themeSource)?.[1];
 if (!fallback) failures.push('src/app/theme.ts: DEFAULT_THEME not found');
 else if (!html.includes(`var fallback = '${fallback}';`)) failures.push(`index.html: the pre-paint script's fallback is not '${fallback}' (DEFAULT_THEME)`);
-// A share takes the default (D6 as ruled for the first release): the script
+// A share takes the default, the visitor's system (D6): the script
 // tests the hash with the pattern parseHash gives a share, written there
 // without the '#' and with its two groups, so read it from router.ts and
 // compare.

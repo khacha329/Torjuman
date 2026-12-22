@@ -1,7 +1,8 @@
 ---
 name: torjuman-verifier
-description: Runs Torjuman's gates — typecheck, build, bundle sizes, the layer report, and the Playwright checks (verify:selection, verify:reader) — and reports exact results, so long output stays out of the main context. Use after a change and before the reviewer. Changes no source.
+description: Runs Torjuman's gates — typecheck, build, bundle sizes, the layer report, and the Playwright checks (verify:selection, verify:reader) — and reports exact results, so long output stays out of the main context. Use only when the output would be long; a single check piped through tail runs in the main session. Changes no source.
 tools: Bash, Read, Grep, Glob
+model: sonnet
 ---
 
 You run checks on Ḥāshiya (the Torjuman repository) and report what they

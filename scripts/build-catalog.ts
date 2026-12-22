@@ -24,6 +24,13 @@
 // the biographies' contents fingerprints failed and nothing could be
 // written. A named ID gets every check; an entry kept is not re-checked, so
 // a full run is still what proves the whole list.
+//
+// Since the reference-works plan's step 2 the fingerprint opens every
+// collapsed branch the way the import does (src/ingest/expandContents.ts, at
+// the crawl's pace), so the biographies count their whole contents again and
+// a full run passes. It is slow for them: about 379 branch requests for Usd
+// al-Ghāba, 109 for Siyar and 1,376 for al-Iṣāba, the same requests an import
+// of each makes.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,6 +46,8 @@ g.NodeFilter = dom.window.NodeFilter;
 g.HTMLElement = dom.window.HTMLElement;
 
 const { parseBookPage } = await import('../src/shamela/parseBook');
+const { expandContents } = await import('../src/ingest/expandContents');
+const { SHAMELA_ORIGIN } = await import('../src/shamela/urls');
 const { parsePage } = await import('../src/shamela/parsePage');
 
 const PROXY = process.env.SHAMELA_PROXY ?? 'http://localhost:5173/shamela';
@@ -271,6 +280,18 @@ async function get(path: string): Promise<string> {
   return response.text();
 }
 
+/** A GET through the proxy in the shape the import's contents reader takes. */
+async function getForContents(url: string, options?: { signal?: AbortSignal }) {
+  const response = await fetch(`${PROXY}${url.slice(SHAMELA_ORIGIN.length)}`, { signal: options?.signal });
+  const retryAfter = response.headers.get('retry-after');
+  return {
+    status: response.status,
+    ok: response.ok,
+    body: await response.text(),
+    ...(retryAfter ? { headers: { 'retry-after': retryAfter } } : {}),
+  };
+}
+
 /** Courtesy delay, the same one the crawler uses. */
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -325,13 +346,22 @@ for (const seed of SEEDS) {
     // printings of the same work carry the same title and author — so the
     // contents count is the only cheap thing that actually distinguishes them.
     if (seed.tocNodes !== undefined) {
-      const countNodes = (nodes: { children?: unknown[] }[]): number =>
-        nodes.reduce(
-          (total, node) =>
-            total + 1 + (node.children ? countNodes(node.children as never) : 0),
-          0,
-        );
-      const actual = countNodes(meta.toc as never);
+      // Every collapsed branch opened, as an import opens them; the landing
+      // page alone lists only the top of a large book's contents.
+      let shown = 0;
+      const expanded = await expandContents(getForContents, seed.shamelaId, meta, {
+        onProgress: ({ done, found }) => {
+          if (done - shown >= 100 || done === found) {
+            shown = done;
+            process.stdout.write(`        ${seed.shamelaId}: contents ${done} / ${found} branches\r`);
+          }
+        },
+      });
+      const actual = expanded.toc.length;
+      // The count itself, not only "within 5%": the plan's step 2 measured
+      // whether the expansion reaches the recorded fingerprints exactly.
+      if (meta.collapsedBranches.length > 0) process.stdout.write(` → ${actual} contents lines (recorded ${seed.tocNodes})\n`);
+      if (expanded.failed > 0) throw new Error(`${expanded.failed} contents branches could not be read`);
       const drift = Math.abs(actual - seed.tocNodes) / seed.tocNodes;
       if (drift > 0.05) {
         throw new Error(

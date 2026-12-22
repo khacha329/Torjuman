@@ -65,17 +65,35 @@ const CLOSED_TO_KEY = /no longer available|not available to new|limited to (exis
  * same. `model`, where the caller knows it, names the model in the message.
  */
 export async function geminiHttpError(response: Response, model?: string): Promise<TranslationError> {
-  let message = `HTTP ${response.status}`;
-  let status = '';
+  let error: GeminiErrorBody | undefined;
   try {
-    const payload = (await response.json()) as {
-      error?: { message?: string; status?: string };
-    };
-    message = payload.error?.message ?? message;
-    status = payload.error?.status ?? '';
+    error = ((await response.json()) as { error?: GeminiErrorBody }).error;
   } catch {
     // Keep the status-code message.
   }
+  return geminiErrorOf(response.status, error, model);
+}
+
+/** The `error` of a Gemini error body, or of a chunk of its stream. */
+export interface GeminiErrorBody {
+  code?: number;
+  message?: string;
+  status?: string;
+}
+
+/**
+ * Whether the service was overloaded or failed for a moment, by the code
+ * Gemini gave: as the response's status, or inside a stream that had begun
+ * with 200 (FOUND_ISSUES 249).
+ */
+export function isGeminiBusy(code: number | undefined): boolean {
+  return code === 503 || code === 500;
+}
+
+/** The same mapping for an error whose code is known (`geminiHttpError`). */
+export function geminiErrorOf(code: number, error?: GeminiErrorBody, model?: string): TranslationError {
+  const message = error?.message ?? `HTTP ${code}`;
+  const status = error?.status ?? '';
   const name = model ? geminiModelName(model) : 'this model';
 
   // The 2.5 models are refused to keys that never used them; the owner's key
@@ -90,8 +108,8 @@ export async function geminiHttpError(response: Response, model?: string): Promi
   }
 
   if (
-    response.status === 401 ||
-    response.status === 403 ||
+    code === 401 ||
+    code === 403 ||
     status === 'PERMISSION_DENIED' ||
     /api[_ ]?key/i.test(message)
   ) {
@@ -103,7 +121,7 @@ export async function geminiHttpError(response: Response, model?: string): Promi
 
   // A 404 too: an ID the API does not know is a 404 NOT_FOUND, which read as
   // a bare "Gemini API error" until lane B2.
-  if ((response.status === 400 || response.status === 404) && /not found|not supported/i.test(message)) {
+  if ((code === 400 || code === 404) && /not found|not supported/i.test(message)) {
     return new TranslationError(
       'api',
       // Gemini's message ends in a full stop of its own.
@@ -116,11 +134,11 @@ export async function geminiHttpError(response: Response, model?: string): Promi
   // an internal error (500). Not the key and not the request: the same call
   // may well succeed in a moment, or on another model. A body that was not
   // Gemini's JSON leaves only the status, said once.
-  if (response.status === 503 || response.status === 500) {
-    const said = message === `HTTP ${response.status}` ? '.' : `: ${message}`;
+  if (isGeminiBusy(code)) {
+    const said = message === `HTTP ${code}` ? '.' : `: ${message}`;
     return new TranslationError(
       'api',
-      `Gemini ${model ? `${name} ` : ''}is busy (HTTP ${response.status})${said}`,
+      `Gemini ${model ? `${name} ` : ''}is busy (HTTP ${code})${said}`,
       { condition: 'overloaded' },
     );
   }

@@ -47,6 +47,59 @@ export const TRANSLITERATION_INSTRUCTION =
   'Arabic term you keep in Arabic script, e.g. رحمه الله (raḥimahu llāh — may\n' +
   'Allah have mercy on him).';
 
+/**
+ * What Haiku 5.5 is told beyond the profile (`needsSegmentRules`, models.ts).
+ *
+ * The profile's text is the owner's and is not edited for one model's sake, so
+ * these rules are added in flight, after the glossary. They are finer than the
+ * profile's and never looser: verses and quoted ḥadīth are still never
+ * translated, words the book itself marks as a quotation are quoted whatever
+ * they look like, and where the model cannot tell a quotation from a retelling
+ * it keeps the ḥadīth segment, since Arabic with no English is the lesser
+ * fault of the two.
+ */
+export const SEGMENT_RULES = `BEFORE YOU ANSWER: WHAT IS ḤADĪTH AND WHAT IS COMMENTARY
+
+The application shows a "hadith" segment in Arabic, without any English of
+yours. So whatever you put in one that is not the ḥadīth itself is lost to the
+reader.
+
+- A "hadith" segment holds only quoted ḥadīth wording: the words as they were
+  transmitted, with their isnād or takhrīj. Never translate that wording.
+- Words inside ((…)) or «…», and text the source marks as hadith text (matn),
+  are always quoted, whatever else is true of them.
+- Qurʾānic words are always a "quran" segment, even a few of them quoted inside
+  his explanation. Never translate them.
+- Only a word or two that he is explaining may stay inside a "prose" segment:
+  write them in Arabic script in your English sentence, then his explanation.
+- The commentator's own words are "prose", and you translate all of them. That
+  includes a report or story he RETELLS in his own words, even when it follows
+  a well-known ḥadīth closely; his explanation of a word or phrase, often after
+  يعني or أي or وهو; and the words that lead into a quotation, such as
+  ثم قال النبي صلى الله عليه وسلم.
+- Signs of a retelling, outside such marks: it speaks of the narrator in the
+  third person where the narrator would say "I"; it names or describes people
+  for the listener; it adds a remark, a reason or a prayer the ḥadīth does not
+  have. A sentence with one of these is "prose", and is translated.
+- Where he breaks into a quotation to explain it, split it: close the "hadith"
+  segment, give his words a "prose" segment with English, then open a new
+  "hadith" segment for the rest of the quotation.
+- If there is no such sign and you cannot tell whether a sentence is quoted or
+  retold, keep it "hadith".
+- Every sentence of the passage is in exactly one segment, short clauses
+  included. A "prose" segment always has English.
+- The arabic field is the passage's own words, copied. Never add English to it.
+- Do not use note to explain how you divided the passage.
+
+BEFORE YOU ANSWER: THE GLOSSARY
+
+- Where the glossary's rendering is (leave in Arabic), write the phrase in
+  Arabic script inside your English sentence, every time it occurs, and never
+  its English alone. Where its note gives a gloss, add it in parentheses the
+  first time: Allah عز وجل (Mighty and Majestic) said.
+- For every other glossary term, use the glossary's own rendering, not a
+  synonym.`;
+
 /** The stable, cacheable prefix: profile instructions followed by the glossary. */
 export function renderSystem(request: TranslationRequest): string {
   const parts = [request.systemPrompt];

@@ -314,7 +314,10 @@ function ProgressRow({ row }: { row: EntryState }) {
 
   const label: Record<EntryState['status'], string> = {
     queued: 'waiting',
-    importing: `${row.pagesDone.toLocaleString()} / ${row.entry.approxPages.toLocaleString()} pages`,
+    // Before its pages, a book with collapsed contents reads them a branch at a time.
+    importing: row.contents
+      ? `reading contents: ${row.contents.done.toLocaleString()} / ${row.contents.found.toLocaleString()} ${row.contents.found === 1 ? 'branch' : 'branches'}`
+      : `${row.pagesDone.toLocaleString()} / ${row.entry.approxPages.toLocaleString()} pages`,
     done: 'imported',
     // Not 'imported'. A stopped book keeps every page it fetched and resumes,
     // but it is not finished and — because the crawler only runs entity
