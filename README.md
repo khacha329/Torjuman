@@ -2480,6 +2480,42 @@ way in a lesson prepared in March as in one prepared in September — which
 matters, because these lines are read out loud. A line that is only half a
 takhrīj is left to the translator; a partial rendering would be worse than none.
 
+## Testing a model against the owner's own cards
+
+`npm run repro:compare` asks whether a cheaper model could replace the one
+the owner's cards were made with. It translates the passages of his existing
+cards again on the model named by `--model`, through the real app, and sets the
+two side by side. His cards are the control and are never translated again.
+Everything it reads and writes stays in the gitignored `local-data/`, each
+model in its own `results/comparison-<model>/`.
+
+- **A hard cap in dollars**, 2 for a Claude model, over the whole comparison:
+  every run, every part running at once, and the judge
+  (`scripts/repro-spend.mjs`). A request is reserved at its worst case before
+  it is sent and refused if that could pass the cap.
+- **No fallback.** A request to any model but the one under test is refused, so
+  an answer is that model's or a failure.
+- **Text with no English** (`scripts/repro-dropped.mjs`): source words that have
+  English in one version and none in the other, because they are missing, their
+  segment is empty, or they were drawn into a ḥadīth or verse segment. The
+  count is a list of places to read, not a verdict: it also counts ḥadīth wording that the other
+  version wrongly translated, and a repeated sentence can be a false alarm.
+- **The commentary is compared without glossary terms and scripture**, which are
+  reported apart, since the old cards predate today's glossary and imports.
+- **A judge and a blind page.** Sonnet 5.6 reads the cards that differ most,
+  unnamed and in random order. The blind page (`scripts/repro-blind.mjs`, this
+  machine only) shows pairs as A and B and names the models only after a
+  choice is saved.
+
+`npm run verify:compare` checks all of this offline, and `--canned` runs the
+whole path on made-up replies with no key loaded.
+
+**Haiku 5.5, December 2026** (181 cards, 102 of them made on Sonnet 5 and 78 on
+Sonnet 5.5): $0.62 against the $10.72 the cards had cost. Blind, the owner
+preferred Haiku on 9 of 15 pairs and Sonnet 5.5 on 6 (10 and 5 by his own later
+correction of one), and marked none misleading. It lost on two things, FOUND_ISSUES 244 and 245, so the
+default stayed on Sonnet.
+
 ## The glossary is applied by the app, not only asked of the model
 
 The glossary and the profile's rule 5 ("Arabic terms stay in Arabic script

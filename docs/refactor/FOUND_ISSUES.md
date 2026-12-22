@@ -7956,3 +7956,24 @@ do unasked, which counts against it (113, 114), and never reads
 `stop_reason`. A reply cut off inside its text would be returned, and cached,
 as the compilation. Not reproduced. Older than the 5.6 models and not changed
 with them.
+
+## 244. Haiku 5.5 marks a story the author retells as ḥadīth, so it has no English (2026-12-22, by running)
+
+Found by `npm run repro:compare -- --model claude-haiku-5-5` on the owner's 181
+cards. Where the commentary retells a ḥadīth in the author's own words, with his
+explanations woven in, Haiku 5.5 puts the whole retelling into a `hadith`
+segment. The app finds no published English for it, so the card shows Arabic
+only. Read by hand, about 420 words on 7 cards (vol. 1 pp. 82, 130, 149, 153,
+236 and 247 among them); a clause or short phrase is lost on a handful of others, and
+on about a dozen more only a lead-in ("the Prophet ﷺ said"). Sonnet 5 and 5.5
+translated these passages. The script's own count, 1,071 words on 63 cards, is
+higher because about a third of it is ḥadīth wording that Haiku was right to
+leave in Arabic.
+
+## 245. Haiku 5.5 writes set phrases in English that the glossary leaves in Arabic (2026-12-22, by running)
+
+Same run. Haiku 5.5 rendered 74% of the glossary's terms as the glossary says,
+the owner's cards 87%. About a third of the terms it missed are formulae the glossary
+marks `(leave in Arabic)` («عز وجل», «تعالى», «رضي الله عنه»), which it wrote as
+"Mighty and Majestic" or "may Allah be pleased with him". The app's glossary
+pass flags another rendering and does not rewrite it.
