@@ -1200,7 +1200,9 @@ measured order, and S emulates it.
   existing Skip and Read marks. The margin stays inert.
 - **Double-tap.** `dictionaryWordFor` uses a native word selection if the
   double-tap made one (desktop Chrome), and otherwise `wordAtPoint`. Either
-  way it clears.
+  way it clears. In Study as well as Reading mode: on the tablet a
+  double-tap makes no word selection (W8 by finger, 2026-12-05), so Study's
+  double-tap, which reads only the selection, opens nothing there.
 - **Switching to Reading mode** still clears the selection
   (`controller.reset()`).
 
@@ -1230,6 +1232,72 @@ measured order, and S emulates it.
 - DECISIONS records "D5/D6 changed".
 
 **Risks:** the R2 and R3 entries below.
+
+*As built (2026-12-05), on `claude/reading-long-press`:*
+
+- **CSS.** `.reader-reading-mode` now sets only `-webkit-touch-callout:
+  none` on the paragraphs and their marked words, which keep Study's
+  `user-select: text`; the quick translation keeps `user-select: none`.
+- **Taps.** `handleBlockPointer` sends every tap `tapAllowed` lets through
+  to `onParagraphTap` in Reading mode, before it looks for an entity.
+  `onEntityTap` lost its Reading-mode branch and serves Study's taps and
+  the chips.
+- **Chips.** `QuickTranslationView` takes the block's `entities` (from
+  `entitiesByBlock`, through `BlockRow`) and `onOpenEntity` (BlockList's
+  stable callback onto `onEntityTap`). One chip per entity, in text order,
+  labelled `label ?? reference` as the sheets' headers are, styled with the
+  marked words' own classes, after everything else in the box and whatever
+  the status. A ḥadīth with no label shows its raw reference
+  (`riyadussalihin:1`), as `HadithSheet`'s header does.
+- **The rail.** The Reading-mode override in `ReaderScreen` is gone.
+  `actionsFor` takes **no mode**: with Q6 (Study's full rail) and Q7 (marks
+  yes) both answered "as in Study", a mode would change nothing, and a
+  parameter that changes nothing is a rule nobody can see. It goes in if
+  Reading mode ever offers a different list.
+- **Double-tap.** `dictionaryWordFor` (module-private in
+  `useSelectionController.ts`) takes `readSelection` when it is a single
+  word and `wordAtPoint` otherwise; the controller no longer takes
+  `inReadingMode`. One thing the plan did not foresee: where a double-tap
+  selects a word (Chromium), its second click made a selection, so the tap
+  rule refuses it and it never reached the waiting single tap, which then
+  opened the paragraph 300 ms later under the dictionary. The `dblclick`
+  handler now cancels the waiting tap itself (`cancelWaitingTap`, which is
+  `useSingleTap().cancel`). R's "neither opened the paragraph" check is the
+  one that guards it.
+- **190.** On the native road a double-tap on an honorific's drawn words
+  selects the sign and asks the dictionary for it, now in Reading mode as
+  in Study; on the point road (the tablet) it finds nothing, as before. S
+  pins both.
+- **Checks.** Each new case was run on the old code first and failed
+  there (S 183/201, R's Reading-mode scenarios 22/28). On the code merged
+  with main: T, B, L, docs:map and C pass; S 201/201 (18 new, six per
+  profile: the Reading-mode long press, rail with Study's list, Translate,
+  tap while selected, its control, and Study's double-tap with no word
+  selected, plus Reading mode's); R 122/122 (the user-select case changed,
+  not dropped; four new, the verse tap and its chip in each orientation);
+  V 1769/1769. **P was not unchanged**, as the plan expected: eleven of its
+  Reading-mode captures (reading-scripture, the eight ahead-* scenarios,
+  vowel-matn-block, vowel-verse-cut) read the quick translation's text,
+  which now ends with the chips line. The record was re-baselined; the run
+  equals the old record with exactly the suffix "In this paragraph:" and
+  one chip removed from those eleven values, and nothing else differs. U:
+  every `.html` line matches the manifest unchanged (394; on the owner's
+  PC the PNG lines always differ, FOUND_ISSUES 104's container re-record).
+  U's Reading-mode captures tap block 0, which has no marked entity, so
+  none of them shows the chips line; a capture of it would need its PNG
+  lines recorded in the container, so the chips are pinned by R and P and
+  shown in the PR's screenshots instead.
+- **W.** W6's Reading half and W7 now judge P5 (they were baselines).
+  W7's chip step is not automated: the harness's origin has no key, so a
+  tap shows the no-key notice, not a quick translation.
+- **W's run on the tablet, 2026-12-23** (f9bbcca, main merged in): 16 PASS,
+  2 FAIL, 6 BASELINE. W1–W3, W5–W8 and W12 pass in both orientations; W8's
+  injected double-tap (179 and 188 ms apart) opens the dictionary for the
+  first time. W4 fails in both. Portrait, 3 runs of 3: Android's selection
+  bar lay over the rail's Translate and took the tap (FOUND_ISSUES 256).
+  Landscape, 2 of 2: the harness stopped before Translate. Q18 asks for W to
+  pass before P5 merges; the owner's ruling (2026-12-23): W4 does not hold
+  up P5, and 256 is fixed separately.
 
 ### P6 — positions kept, restored (owner's 4). Branch `claude/selection-positions`
 
@@ -1349,6 +1417,9 @@ snapping at action time).
 - FOUND_ISSUES 188 answered.
 
 ### P9 — S Pen drag (owner's 9), optional. Branch `claude/pen-select`
+
+*Not built (2026-12-05): the owner's tablet, the SM-X130, takes no S Pen,
+so H7 cannot be measured and nothing asks for this step.*
 
 **Built only if P3 shows that the S Pen side-button drag (H7) does not
 select natively in DuckDuckGo.** Chromium has stylus text selection on
@@ -1614,6 +1685,24 @@ Given on 2026-12-03: **Q1–Q20 as recommended.** Stated in particular:
   with W8's injected double-tap failing in both orientations and W4 in
   landscape, and W6's new case passing. Merged on that word, before the
   owner's M-PC, W8-by-finger and H7 checks.
+  *Those checks, 2026-12-05* (by finger, read against the dev server's
+  selection log):
+  - M-PC, in Chrome on the touchscreen PC: passes. The long-press's rail
+    comes after the lift; a handle drag holds it back until the lift; a tap
+    on a name while selected is refused and opens nothing, and the same tap
+    with nothing selected opens the sheet (seen; not in the log); in
+    Reading mode a tap goes through and a long-press selects nothing; a
+    selection across «أبا هريرة﵁» carries the sign once. Two findings: the
+    drawn honorific words are not highlighted (FOUND_ISSUES 190, now seen),
+    and a drag over the page's empty margin selects from the top of the
+    page (FOUND_ISSUES 255). Grow waits for P7.
+  - W8 by finger, on the tablet: fails as the injected run did, and the
+    cause is measured: DuckDuckGo sends both taps (44–77 ms) and a
+    `dblclick`, but a double-tap makes no word selection (a caret), and
+    Study's double-tap reads the word from the selection only. Not timing.
+    P5's `dictionaryWordFor` is the fix, in Study as in Reading mode.
+  - H7 and W8 by S Pen: not checkable. The owner's SM-X130 takes no S Pen,
+    so P9 is not built unless another device asks for it.
 - **Q20.** Leave the drawing for now; decide after W12.
 
 The rest (Q1–Q5, Q7, Q9, Q11, Q15, Q16, Q19) as recommended in Questions.

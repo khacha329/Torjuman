@@ -237,8 +237,8 @@ Decisions taken (to record in DECISIONS.md, "Decided for lecture mode"):
 | D2 | Own store, `TranslationCard` shape, `cacheKeyFor` unchanged, active profile with provider/model overridden. | A seeded Lecture profile; a `kind` inside `cards`. |
 | D3 | Mode per book in localStorage (device fact, travels in a tablet transfer, not in the work backup). | A field on the `positions` row: in the backup, but every scroll write would have to merge it. |
 | D4 | Inline expanded state in memory only. | Persisted per row: reload would leave unmeasured tall rows and jumps off target (trap 7). |
-| D5 | 300 ms single-tap delay so a double-tap never toggles; entity taps keep their sheets. | `event.detail` (tap count unreliable in WebViews). |
-| D6 | Selection off by CSS; dictionary by `wordAtPoint`. | Keep selection, clear it on `selectionchange`: handles would flash. |
+| D5 | 300 ms single-tap delay so a double-tap never toggles; entity taps keep their sheets. *Changed 2026-12-05 by selection step P5: in Reading mode an entity tap is the paragraph's, its sheet opens from a chip (DECISIONS).* | `event.detail` (tap count unreliable in WebViews). |
+| D6 | Selection off by CSS; dictionary by `wordAtPoint`. *Reversed 2026-12-05 by selection step P5: Reading mode's text selects; `wordAtPoint` is every double-tap's fallback (DECISIONS).* | Keep selection, clear it on `selectionchange`: handles would flash. |
 | D7 | Ahead anchored on the last tapped paragraph, sequential, chapter by `tocNodeId`. | Follow the scroll position: scrolling back to look would spend requests. |
 | D8 | Quick lookup falls through to a matching card. | Quick store only. |
 | D9 | Keep as card copies; the quick row stays. | Move (delete the quick row). |

@@ -1851,6 +1851,40 @@ The plan is `docs/plans/tester-bundle.md` (approved 2026-12-03).
    `npm run proxy:stage` from main drops the two origins. Production was never
    changed.
 
+## Lecture-mode D5 and D6 changed, 2026-12-05 — the owner's request (selection step P5)
+
+The owner's request of 2026-12-03 (`docs/plans/selection.md`, Goal, item 7;
+approved with its answers Q6–Q8): "In Reading mode, tap = translate the
+paragraph, long-press = select text", a tap always translating the whole
+paragraph, even on a verse, ḥadīth or name, whose details open from inside
+the quick translation, and a tap while text is selected only clearing it.
+Built on `claude/reading-long-press`. Two of the decisions recorded above
+under "Decided for Lecture mode" change:
+
+- **D5** ("entity taps go through the same wait in Lecture") **changes for
+  Reading mode**: a tap on a verse, ḥadīth or name there is its paragraph's
+  tap, and opens the quick translation, not the sheet. The sheets open from
+  the "In this paragraph:" chips under the quick translation (Q8), shown
+  whatever its state. The 300 ms wait stays, for the double-tap. Study is
+  unchanged: a tap on a marked word opens its sheet at once.
+- **D6** ("Selection is off by CSS in Lecture") **is reversed**: Reading
+  mode's paragraphs and their marked words select as in Study, so a long
+  press brings the native handles, the system bar and the rail, with
+  Study's whole list (Q6), marks included (Q7); the margin stays inert. The
+  quick translation stays unselectable. D6 had rejected clearing a
+  selection on `selectionchange` because the handles would flash; nothing
+  here clears a selection a tap did not make. What keeps a long press's
+  click and a tap while selected from translating is the controller's tap
+  rule (step P4c, `tapAllowed`), not CSS.
+- **Double-tap** keeps `wordAtPoint`, now as the fallback of every
+  double-tap, in Study too: it takes the browser's word selection where the
+  double-tap made one, and the word under the point where it did not, as on
+  the tablet (W8 by finger, 2026-12-05).
+- **Kept as the fallback, not built**: selection off by CSS with a
+  long-press timer of our own that selects with `setBaseAndExtent` (the
+  plan's rejected alternative, R2), if W7 shows the native long-press
+  misbehaving in DuckDuckGo.
+
 ## The default theme moves to System, 2026-12-07 — the owner's word
 
 The owner: "lets make system the default starting theme setting for the

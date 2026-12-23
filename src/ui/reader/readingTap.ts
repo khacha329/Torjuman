@@ -5,13 +5,16 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 // A double-tap opens the dictionary, in Reading mode as in Study, and the browser
 // delivers it as two clicks and then a dblclick. Acted on at once, the first
 // click would open the paragraph's quick translation and the second close it,
-// so every dictionary lookup would flicker the paragraph under the finger; on
-// a verse or a name it would open that sheet twice under the dictionary. So a
+// so every dictionary lookup would flicker the paragraph under the finger. So a
 // tap waits READING_TAP_DELAY_MS before it counts; a second click on the same
 // target inside that time cancels it, and the dblclick does the rest
-// (docs/plans/lecture-mode.md, D5). In Study a double-tap selects its word
-// and the second click finds a selection and does nothing, which is why only
-// Reading mode needs this. `event.detail` (the click count) was the alternative:
+// (docs/plans/lecture-mode.md, D5). Since selection step P5 a tap on a verse,
+// ḥadīth or name in Reading mode is its paragraph's too, so the target is
+// always the paragraph. Where a double-tap selects its word (Chrome on a
+// desktop) the second click is refused by the tap rule and never gets here;
+// the dblclick itself cancels the waiting tap then (useSelectionController).
+// In Study a tap on plain text does nothing, which is why only Reading mode
+// needs this. `event.detail` (the click count) was the alternative:
 // it is not reliable in Android WebViews, where DuckDuckGo runs. 300 ms is
 // about the double-tap interval Android itself uses; a shorter wait would let
 // a slow double-tap through as a tap. The delay is what a tap costs, and it

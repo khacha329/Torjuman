@@ -6996,6 +6996,11 @@ step P7 (Grow, and snapping at action time) uses `wordAt`'s rule and
 leaves `snapToWords` as it is, since changing it would move where new marks
 end. Left for the owner.
 
+Since selection step P5 (2026-12-05) the rules are by road, not by mode: a
+double-tap in either mode takes the browser's word selection where it made
+one and otherwise `wordAt`'s word under the point (`dictionaryWordFor`,
+`ui/reader/useSelectionController.ts`).
+
 ## 190. The drawn honorific words cannot be highlighted, hit-tested or double-tapped (2026-12-03, measured; partly inferred)
 
 A turath book's honorific sign (﵁ ﷺ …) stays in the paragraph as its one
@@ -7012,7 +7017,7 @@ and check S on all three profiles):
   «أبا هريرة﵁» shows only the name highlighted while its text carries the
   sign (182 is how a sign then shows outside the reader).
 - In Reading mode a double-tap on the words finds no word (`wordAtPoint`,
-  `ui/reader/selection.ts:150-198`, measures only the characters' boxes),
+  `ui/reader/selection.ts:152-200`, measures only the characters' boxes),
   and nothing opens.
 - In Study a double-tap on the drawn words of a sign standing between
   spaces makes the browser select the zero-size sign, and the dictionary is
@@ -7030,6 +7035,29 @@ tablet. Left: by the owner's answer to the plan's Q20 the drawing stays as
 it is until W12 shows what Android does. Making the words real text would
 need a mapping between the page's offsets and `Block.text`, which the plan
 avoids.
+
+**Seen on the PC, 2026-12-05** (the owner's M-PC check of P4c, by finger in
+Chrome on the touchscreen PC, the device fixture's paragraph 5). The
+inferred line above holds: a selection from «أبا هريرة﵁» to «ثم قال: الله»
+highlights the words around the four drawn honorifics and leaves each of
+them unhighlighted, a gap the width of its words; the end handle sits after
+the drawn words. The selection's text (the selection log, `p1:5@11–87`)
+carries ﵁ and ﵀ once each. A long-press on the drawn words «رضي الله عنه»
+selects nothing. W12 has now run on the tablet too, so Q20's "decide after
+W12" is the owner's to take up.
+
+**Since selection step P5 (2026-12-05, `claude/reading-long-press`)** the two
+double-tap bullets above hold by road, not by mode. A double-tap now takes
+the browser's word selection where it made one and otherwise the word under
+the point (`dictionaryWordFor`, `ui/reader/useSelectionController.ts`), in
+Study and Reading mode alike, and Reading mode's text selects. So where the
+double-tap selects (a mouse double-click in Chromium, all of check S's
+profiles) the drawn words' sign is selected and «ﷺ» looked up in both modes;
+where it selects no word (DuckDuckGo on the tablet, W8 by finger) the point
+finds no character under the drawn words and nothing opens, in both modes,
+as before P5 (Study then read the selection only, so there it opened
+nothing at all). Check S pins both roads in both modes. The drawing itself
+is unchanged.
 
 Two more surfaces since reference-works step 5 (on `claude/sheet-honorifics`,
 FOUND_ISSUES 223): the biography sheet (its header, candidate names, entry
@@ -8174,15 +8202,77 @@ old pages over turath's old total (on the crawl road) stay until the new
 import's first progress. From step 1b, older than the merge. A fix resets
 those fields with the others.
 
+## 255. A selection end dragged over the page's empty margins jumps to the top of the page (2026-12-05, measured)
+
+In Study, on the owner's touchscreen PC in Chrome (P4c's M-PC check, the
+device fixture, 1592×834): a long-press selected «الكتاب» in paragraph 20
+and the end handle was dragged down through paragraphs 21 and 22 (the
+selection log: 51, then 127, then 200 characters, start `p1:20@11`). When the
+finger went over the empty margin beside the text column, the selection
+became `p1:0@147` to `p1:20@11`, 1,395 characters: the end jumped to the top
+of the rendered rows and everything above the start was selected. The owner
+reports it as the main selection bug they meet, on the tablet too (by their
+account; the tablet case is not in a log yet).
+
+Inferred, not measured: only `[data-block-id]` and the controls set
+`user-select` (`index.css`, the rules after "The surfaces that are meant to
+be selectable"); the containers around the column keep the default, so a
+point over the margin resolves to a position in a container, not in text,
+and Chromium places the focus at a child boundary of the virtualizer's rows,
+here the first rendered row. 191 is the same family (an end on an element is
+counted as the block's end). A likely fix is `user-select: none` on the
+reader's containers, so only paragraph text can hold an end; whether the
+browser then keeps the end at the nearest text, on Chromium and in
+DuckDuckGo, is what a fix must measure (an S case dragging an end into the
+margin; W on the tablet).
+
+**The owner's decision (2026-12-05):** fixed in its own change after P5, on
+branch `claude/selection-margin`.
+
+(Numbered 255 at the merge with main of 2026-12-22: it was 217 on
+`claude/reading-long-press`, and 217–254 were taken on main.)
+
 ## 256. Android's selection bar can cover the rail's Translate, and the tap goes to Google (2026-12-23, measured on the tablet)
 
-Found by check W's W4, in portrait, 3 runs of 3 (the measurements are on
-`claude/reading-long-press`, #74, which also has 255). Android draws its bar
-just above the first selected line, 48 px tall and sometimes right to the left
-edge. Two things put the rail's Translate under it: the rail was centred on the
-whole selection, whatever was above it, and it was placed only when the
-selection changed, so after a scroll it stood where the text used to be. W4
-scrolls away and back, and comes back to a slightly different place.
+Found by check W's W4 on `claude/reading-long-press` (f9bbcca), in Study, in
+DuckDuckGo 5.300.0 on the SM-X130 (Android 16), portrait. A selection across
+three paragraphs (`p1:1@42` to `p1:3@47`) is scrolled 400 blocks away and
+back, then Translate on the rail is tapped. It failed in 3 runs of 3 with "no
+Translate action recorded". In the last run, the one whose records were read:
+
+- the rail's Translate was at x 6–72, y 521–587 in device px;
+- the screencap, taken after the tap, shows Android's bar (Translate, Copy,
+  Select all, Share) fading out from about x 24, at y 525–595: over the button;
+- the page received no `pointerdown` for the tap, only the selection going;
+- Google's `ImplicitTranslateSearchEntrypointInternal` was the window in
+  front afterwards.
+
+So the tap went to the bar's own Translate, the selected text to Google, and
+no card was made. On one word (W1) the bar starts at x 240 and the rail is
+clear. Inferred: any selection whose bar reaches the left edge at the height
+of a rail button can do it, in Reading mode too since P5, as the rail is the
+same there.
+
+W4 passed in portrait in P3's and P4c's runs. What changed is not known: P5
+does not move the rail; main has changed the text column's gutters since
+(`useLayoutMode.ts`), and Android, Google's app or DuckDuckGo may have
+changed the bar. Main itself was not run. The page cannot see the bar or
+move it; what is left to it is where the rail stands.
+
+W4 in landscape also failed, 2 runs of 2, before it reached Translate, each
+time with an error of the harness's own (a gesture refused outside the page;
+"Cannot read properties of null (reading 'end')"). Landscape's W4 was known
+to be intermittent, so it says nothing about the bar there.
+
+**The owner's decision (2026-12-23):** fixed in its own change; it does not
+hold up P5 (#74).
+
+**The cause** ([#99](https://github.com/khacha329/Torjuman/pull/99)): Android draws its bar just above the first selected
+line, 48 px tall and sometimes right to the left edge. Two things put the
+rail's Translate under it: the rail was centred on the whole selection,
+whatever was above it, and it was placed only when the selection changed, so
+after a scroll it stood where the text used to be. W4 scrolls away and back,
+and comes back to a slightly different place.
 
 **Fixed on `claude/rail-clear-of-system-bar`** (`ui/reader/railPlace.ts`): the
 rail keeps out of the strip above the selection, right across the screen, and
@@ -8196,7 +8286,7 @@ the left edge there; other buttons can be covered in more places. When there is
 no room above the selection Android puts its bar somewhere else, which has not
 been measured.
 
-W4 run again on the tablet on 2026-12-23, on this branch: portrait passes 3 of
+W4 run again on the tablet on 2026-12-23, on that branch: portrait passes 3 of
 3, with Android's bar drawn to x 24 as before. Two earlier runs there failed
 because the harness aimed at the rail's place from before the scroll: the page
 sent no new `layout` when only the rail moved, and now does
