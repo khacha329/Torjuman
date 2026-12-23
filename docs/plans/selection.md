@@ -1298,6 +1298,11 @@ measured order, and S emulates it.
   Landscape, 2 of 2: the harness stopped before Translate. Q18 asks for W to
   pass before P5 merges; the owner's ruling (2026-12-23): W4 does not hold
   up P5, and 256 is fixed separately.
+- **W again with 256 fixed (#99), 2026-12-23** (632d0da), W1 and W4–W7: 9
+  PASS, 1 FAIL. W4 portrait passes (one run). W4 landscape stops in the
+  harness, refusing a gesture outside the page, before Translate. In W7's
+  Reading-mode long press the portrait screencap shows Android's bar at the
+  left edge and the rail wholly above it.
 
 ### P6 — positions kept, restored (owner's 4). Branch `claude/selection-positions`
 
