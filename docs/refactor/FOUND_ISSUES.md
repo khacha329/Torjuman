@@ -8194,7 +8194,16 @@ word), and in landscape Translate is still in the strip when the selection's
 top is about 65 to 110 px down the page, so the bar can cover it if it reaches
 the left edge there; other buttons can be covered in more places. When there is
 no room above the selection Android puts its bar somewhere else, which has not
-been measured. W4 is to be run again on the tablet.
+been measured.
+
+W4 run again on the tablet on 2026-12-23, on this branch: portrait passes 3 of
+3, with Android's bar drawn to x 24 as before. Two earlier runs there failed
+because the harness aimed at the rail's place from before the scroll: the page
+sent no new `layout` when only the rail moved, and now does
+(`app/devHooks.ts`). Landscape W4 still never reaches the rail, so the fix is
+not confirmed there: the harness refuses its own gestures, once at the end
+handle, which hangs below the 391 px page, and once in the flings, which use
+the page's old place after DuckDuckGo has hidden its address bar.
 
 ## 257. On one word in landscape, the rail's last button is off the screen (2026-12-23, by running; found by the review of 256's fix)
 
