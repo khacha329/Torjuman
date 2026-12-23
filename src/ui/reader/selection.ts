@@ -1,5 +1,6 @@
 import { foldName } from '../../retrieval/narrator';
 import type { Block } from '../../types';
+import type { SelectionSpan } from './railPlace';
 
 // Resolving a browser selection to block anchors.
 //
@@ -295,7 +296,7 @@ export interface SelectionPeek {
    */
   text: string;
   /**
-   * Viewport y of the middle of the selection, for positioning the rail.
+   * The selection's top and bottom in the viewport, for positioning the rail.
    *
    * A *position*, deliberately, not a Range: nothing about the selection is
    * held across time here either. It is read fresh on each debounced
@@ -303,7 +304,7 @@ export interface SelectionPeek {
    * can misplace the rail by a few pixels and can do nothing worse. Anchors are
    * still resolved at action time by `readSelection`.
    */
-  centerY: number | null;
+  span: SelectionSpan | null;
 }
 
 const NO_SELECTION: SelectionPeek = {
@@ -311,7 +312,7 @@ const NO_SELECTION: SelectionPeek = {
   singleWord: false,
   shortSelection: false,
   text: '',
-  centerY: null,
+  span: null,
 };
 
 /**
@@ -341,18 +342,19 @@ export function peekSelection(): SelectionPeek {
     singleWord: !/\s/.test(text) && text.length <= 40,
     shortSelection: words >= 1 && words <= NAME_MAX_WORDS && text.length <= 120,
     text,
-    centerY: selectionCenterY(selection),
+    span: selectionSpan(selection),
   };
 }
 
 /**
- * The vertical middle of the selection, clamped to the viewport.
+ * The top and bottom of the selection, clamped to the viewport.
  *
  * A selection running over several paragraphs has a tall bounding box whose
  * centre can sit off screen; clamping keeps the rail beside the part of the
- * selection the user can actually see.
+ * selection that is actually visible.
  */
-function selectionCenterY(selection: Selection): number | null {
+export function selectionSpan(selection = window.getSelection()): SelectionSpan | null {
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   // Measuring is best-effort. The reader is virtualized, so a range can point
   // at nodes that have been unmounted, and a non-layout environment has no
   // geometry at all — in both cases the rail falls back to centring on the
@@ -371,7 +373,7 @@ function selectionCenterY(selection: Selection): number | null {
   const top = Math.max(rect.top, 0);
   const bottom = Math.min(rect.bottom, window.innerHeight);
   if (bottom <= top) return null;
-  return (top + bottom) / 2;
+  return { top, bottom };
 }
 
 /** The blocks a selection covers, in reading order. */

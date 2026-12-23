@@ -2354,8 +2354,8 @@ system chip occupies.
   Capacitor build would take the same list (`SelectionAction` in `types`)
   (docs/plans/selection.md, step P4b).
 
-Positioning needs the selection's vertical centre, so `peekSelection` now returns
-one. That is a *position* read fresh on each debounced `selectionchange`, not a
+Positioning needs the selection's top and bottom, so `peekSelection` returns
+them. That is a *position* read fresh on each debounced `selectionchange`, not a
 stored `Range` — anchors are still resolved at action time by `readSelection`, so
 Amendment 10's rule is intact. Measuring is best-effort: a virtualized reader can
 present a range whose nodes were unmounted, and the rail falls back to centring
@@ -2368,6 +2368,15 @@ entirely — at which point the rail stays, because it is better.
 Both gutters are absolutely positioned inside the container's padding, and the
 container's max width is widened to offset them exactly, so the Arabic column
 keeps the same measure it had before markers existed.
+
+Android's own selection bar can reach the left edge too, over the rail. The page
+cannot see the bar, but it is drawn just above the first selected line when there
+is room, so `railPlace.ts` keeps the rail out of that strip: centred on the
+selection if that is clear of it, else under it, else over it. In a page too
+short for either (landscape in DuckDuckGo), Translate is the button kept clear:
+always for a passage, and for one to five words, whose rail is taller, except
+where the selection is just under the header. The rail is placed when the
+selection settles and again when a scroll stops (FOUND_ISSUES 256).
 
 ## QUL resources and the tabbed verse sheet
 

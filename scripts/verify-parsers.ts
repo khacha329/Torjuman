@@ -1686,6 +1686,31 @@ expect('and the Arabic survives a round trip', JSON.parse(arabicLine).x.startsWi
 
 console.log('\n=== Selection resolution ===');
 
+// Where the rail stands (railPlace.ts, FOUND_ISSUES 256): Android's bar was
+// seen from 45 px above the selection's top to 5 below it.
+{
+  const { railTop } = await import('../src/ui/reader/railPlace');
+  /** The selection tops, down a page this tall, at which a part of the rail is under the bar. */
+  const covered = (height: number, page: number, from: number, to: number) => {
+    const at: number[] = [];
+    for (let top = 0; top < page - 20; top++) {
+      for (const length of [40, 200, 900]) {
+        const rail = railTop({ top, bottom: Math.min(page, top + length) }, height, page);
+        if (rail + from < top + 5 && rail + to > top - 45) at.push(top);
+      }
+    }
+    return at;
+  };
+  // 262 px is the rail of a passage (five buttons), 715 the page DuckDuckGo
+  // leaves in portrait on the tablet, 391 in landscape.
+  expect('the rail of a passage never touches the bar in portrait', covered(262, 715, 0, 262).length === 0, covered(262, 715, 0, 262).join(' '));
+  const translate = covered(262, 391, 10, 50);
+  expect('in landscape, where it cannot always, its Translate never does', translate.length === 0, translate.join(' '));
+  expect('a rail clear of the bar stays centred on the selection', railTop({ top: 300, bottom: 320 }, 20, 715) === 300 + 10, String(railTop({ top: 300, bottom: 320 }, 20, 715)));
+  expect('with nothing to measure the rail is centred on the page', railTop(null, 262, 715) === (715 - 262) / 2, '');
+  expect('a rail taller than the page starts at its top margin', railTop({ top: 100, bottom: 200 }, 500, 391) === 12, '');
+}
+
 const { readSelection, peekSelection, blocksInRange, contextAround } = await import(
   '../src/ui/reader/selection'
 );

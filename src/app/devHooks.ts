@@ -399,6 +399,9 @@ function signature(): string {
     document.querySelectorAll('[role="dialog"]').length,
     document.querySelectorAll('[data-quick-translation]').length,
     document.querySelectorAll('[role="toolbar"] button').length,
+    // The rail is placed again a moment after a scroll stops, with nothing else
+    // changing: without its place here the harness aimed a tap where it had been.
+    Math.round(document.querySelector('[role="toolbar"]')?.getBoundingClientRect().top ?? -1),
     document.querySelectorAll('p.bg-notice').length,
   ].join('|');
 }

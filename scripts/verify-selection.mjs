@@ -1003,6 +1003,73 @@ async function tapRule(page, touch) {
   await page.evaluate(() => window.getSelection().removeAllRanges());
 }
 
+/**
+ * The rail against Android's own selection bar (FOUND_ISSUES 256). The bar is
+ * not in the page, so no browser here draws it: it is stood in for by the strip
+ * it was seen in on the tablet, 45 px above the selection's top to 5 below it,
+ * right across the screen, since where it starts from the left is Android's
+ * choice. The rail must be placed clear of the strip when the selection settles
+ * and again after a scroll that leaves the selection itself unchanged.
+ */
+async function railClearOfBar(page, size) {
+  console.log("  -- the rail and Android's bar --");
+  const look = () => page.evaluate(() => {
+    const rail = document.querySelector('[role="toolbar"][aria-label="Actions for the selected text"]');
+    if (!rail) return null;
+    const top = Math.max(0, window.getSelection().getRangeAt(0).getBoundingClientRect().top);
+    const over = (element) => {
+      const box = element.getBoundingClientRect();
+      return box.top < top + 5 && box.bottom > top - 45;
+    };
+    const box = rail.getBoundingClientRect();
+    return {
+      at: Math.round(top),
+      translate: over(rail.querySelector('button')),
+      rail: over(rail),
+      room: window.innerHeight - top - 22 >= box.height || top - 54 - 12 >= box.height,
+      onScreen: box.top >= 0 && box.bottom <= window.innerHeight,
+    };
+  });
+  const own = page.viewportSize();
+  if (size) await page.setViewportSize(size);
+  const starts = Array.from({ length: 7 }, (_, i) => Math.round((page.viewportSize().height * (i + 1)) / 8));
+  const put = (y) => page.evaluate(({ id, y }) => {
+    window.scrollBy(0, document.querySelector(`[data-block-id="${id}"]`).getBoundingClientRect().top - y);
+  }, { id: blockId(20), y });
+
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await scrollUntilMounted(page, 20);
+  const settled = [];
+  for (const y of starts) {
+    await put(y);
+    await select(page, blockId(20), 4, blockId(22), 6);
+    await page.waitForTimeout(300);
+    settled.push(await look());
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await page.waitForTimeout(200);
+  }
+  await put(starts[0]);
+  await select(page, blockId(20), 4, blockId(22), 6);
+  await page.waitForTimeout(300);
+  const scrolled = [];
+  for (const y of [...starts.slice(1), starts[0]]) {
+    await put(y);
+    await page.waitForTimeout(350);
+    scrolled.push(await look());
+  }
+  await page.evaluate(() => window.getSelection().removeAllRanges());
+  await page.waitForTimeout(200);
+  if (size) await page.setViewportSize(own);
+
+  const where = size ? ` in ${size.width}×${size.height}` : '';
+  for (const [when, seen] of [['made', settled], ['scrolled', scrolled]]) {
+    const bad = (wrong) => seen.filter((one) => !one || wrong(one)).map((one) => one?.at ?? 'no rail');
+    check(`a selection ${when}${where}: Translate is clear of Android's bar, at ${seen.length} heights`, bad((one) => one.translate), []);
+    check('  the whole rail is, wherever it fits over or under the bar', bad((one) => one.room && one.rail), []);
+    check('  and the rail is wholly on screen', bad((one) => !one.onScreen), []);
+  }
+}
+
 async function runProfile(browser, base, name, contextOptions, screenshot) {
   console.log(`\n=== ${name} ===`);
   const context = await browser.newContext(contextOptions);
@@ -1161,6 +1228,10 @@ async function runProfile(browser, base, name, contextOptions, screenshot) {
   check('  nor for six words that are not a name', await offersBiography('وإنما لكل امرئ ما نوى، فمن'), false);
   await page.evaluate(() => window.getSelection().removeAllRanges());
 
+  await railClearOfBar(page);
+  // What DuckDuckGo leaves of the tablet's landscape screen: too short for the
+  // rail to clear the bar everywhere, so Translate is what has to.
+  if (contextOptions.viewport.width === 960) await railClearOfBar(page, { width: 893, height: 391 });
   await tapRule(page, contextOptions.hasTouch === true);
   await readingLongPress(page, contextOptions.hasTouch === true);
   await renderedText(page, base, contextOptions.hasTouch === true);
