@@ -8173,3 +8173,43 @@ only `bookId` and `source`, so the old stage (on the turath road) or the
 old pages over turath's old total (on the crawl road) stay until the new
 import's first progress. From step 1b, older than the merge. A fix resets
 those fields with the others.
+
+## 256. Android's selection bar can cover the rail's Translate, and the tap goes to Google (2026-12-23, measured on the tablet)
+
+Found by check W's W4, in portrait, 3 runs of 3 (the measurements are on
+`claude/reading-long-press`, #74, which also has 255). Android draws its bar
+just above the first selected line, 48 px tall and sometimes right to the left
+edge. Two things put the rail's Translate under it: the rail was centred on the
+whole selection, whatever was above it, and it was placed only when the
+selection changed, so after a scroll it stood where the text used to be. W4
+scrolls away and back, and comes back to a slightly different place.
+
+**Fixed on `claude/rail-clear-of-system-bar`** (`ui/reader/railPlace.ts`): the
+rail keeps out of the strip above the selection, right across the screen, and
+is placed again when a scroll stops. Where the page is too short for the whole
+rail to clear the strip (landscape in DuckDuckGo, 391 px), Translate is the
+button kept clear, and for a passage it always is. Left, as before the fix:
+with one to five words selected the rail is taller (320 px, or 425 for one
+word), and in landscape Translate is still in the strip when the selection's
+top is about 65 to 110 px down the page, so the bar can cover it if it reaches
+the left edge there; other buttons can be covered in more places. When there is
+no room above the selection Android puts its bar somewhere else, which has not
+been measured.
+
+W4 run again on the tablet on 2026-12-23, on this branch: portrait passes 3 of
+3, with Android's bar drawn to x 24 as before. Two earlier runs there failed
+because the harness aimed at the rail's place from before the scroll: the page
+sent no new `layout` when only the rail moved, and now does
+(`app/devHooks.ts`). Landscape W4 still never reaches the rail, so the fix is
+not confirmed there: the harness refuses its own gestures, once at the end
+handle, which hangs below the 391 px page, and once in the flings, which use
+the page's old place after DuckDuckGo has hidden its address bar.
+
+## 257. On one word in landscape, the rail's last button is off the screen (2026-12-23, by running; found by the review of 256's fix)
+
+One word selected offers eight buttons, a rail 425 px tall. DuckDuckGo leaves
+391 px of page in landscape on the tablet, so the rail, which starts 12 px down,
+runs 46 px past the bottom: "Clear any marks" is out of reach. Measured in
+Chromium at 893×391. Older than 256's fix, which leaves it as it was. A rail
+that fits (two columns, or fewer buttons for a word) would settle this and what
+is left of 256.
