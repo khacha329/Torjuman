@@ -12,6 +12,7 @@ import type {
   HadithConfirmation,
   HadithRecord,
   LibraryFolder,
+  MatnSharhLink,
   Mark,
   Page,
   QulCompilation,
@@ -493,6 +494,23 @@ export class ShareStorageAdapter implements StorageAdapter {
   putBookPlacements = ignored;
   putLibraryFolder = ignored;
   deleteLibraryFolder = ignored;
+
+  // -------------------------------------------- matns linked to their sharḥs
+
+  /**
+   * None: no link travels in a bundle, and the visitor's own, for a book of the
+   * same Shamela ID on their tablet, must not be laid over somebody else's
+   * chapter.
+   */
+  async listMatnSharhLinks(): Promise<MatnSharhLink[]> {
+    return [];
+  }
+
+  async listMatnSharhLinksOfSharh(): Promise<MatnSharhLink[]> {
+    return [];
+  }
+
+  putMatnSharhLink = ignored;
 
   // -------------------------------------------- confirmed ḥadīth, per passage
 

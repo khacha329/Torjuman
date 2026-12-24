@@ -496,7 +496,8 @@ model)`, holding per field the chosen range, a copy of the sentence's text
 (checked against the block before display, as vowelling is), how it was
 chosen, and the call's usage. A different text, split, prompt or model is a
 different key, so nothing stale is shown. **This is a schema change**
-(trap 6): `DB_VERSION` 14 → 15 with its history line; the `Schema` type and
+(trap 6; version 15 was since taken by `matnSharhLinks`, so this is 16, from
+v15): `DB_VERSION` 14 → 15 with its history line; the `Schema` type and
 a `STORES` entry with `onUpgrade: 'if-missing'`, `perBook: true` and a
 `byBook` index; `getEntryProfile` / `putEntryProfile` in `idbReference.ts`
 with delegates in `IdbStorageAdapter` and `ignored`/`undefined` in

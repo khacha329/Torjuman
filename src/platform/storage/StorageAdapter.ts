@@ -11,6 +11,7 @@ import type {
   SharhCard,
   GlossaryEntry,
   LibraryFolder,
+  MatnSharhLink,
   Mark,
   WordGloss,
   HadithConfirmation,
@@ -118,6 +119,14 @@ export interface WorkBundle {
    * version 14, hence optional. Not counted among the restored cards.
    */
   quickTranslations?: QuickTranslation[];
+  /**
+   * Matns linked to their sharḥs (version 15), with the owner's choices, which
+   * exist nowhere else. Keyed by Shamela ID, so a link waits for its books on a
+   * new tablet. A restore joins these to the tablet's own rather than writing
+   * over them (`mergeMatnSharhLinks`, idbWork.ts). Absent on a bundle written
+   * before version 15, hence optional.
+   */
+  matnSharhLinks?: MatnSharhLink[];
   settings: AppSettings | null;
 }
 
@@ -349,6 +358,15 @@ export interface StorageAdapter {
   putLibraryFolder(folder: LibraryFolder): Promise<void>;
   /** Removes the folder; its books move to Unfiled. No book is deleted. */
   deleteLibraryFolder(id: string): Promise<void>;
+
+  // Matns linked to their sharḥs. Kept apart from both books, as the library's
+  // arrangement is — see MatnSharhLink.
+  /** A matn's links, the active one and any it replaced. */
+  listMatnSharhLinks(matnShamelaId: number): Promise<MatnSharhLink[]>;
+  /** The links in which this book is the sharḥ, active or not. */
+  listMatnSharhLinksOfSharh(sharhShamelaId: number): Promise<MatnSharhLink[]>;
+  /** Writes one link; an active one turns the matn's others off with it. */
+  putMatnSharhLink(link: MatnSharhLink): Promise<void>;
 
   // The owner's confirmed ḥadīth per quoted passage, keyed
   // `${bookId}|${blockId}|${quote}` by the caller — see HadithConfirmation.
