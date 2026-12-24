@@ -256,6 +256,24 @@ function addUnnumberedNotes(notes: Note[], markers: Marker[], pages: SharhPage[]
   notes.sort((a, b) => a.page - b.page || a.row - b.row);
 }
 
+/**
+ * The numbers a page prints more than once in its matn, as `page/number`. Which
+ * of the two markers a note of that number belongs to is a guess, usually right
+ * and sometimes not, so the note is never certain (the owner's rule,
+ * 2026-12-24). `page` is a page of the file: on a printed page that the file
+ * splits over several, the numbering may well begin again.
+ */
+function repeatedNumbers(markers: Marker[]): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { page, number } of markers) {
+    const key = `${page}/${number}`;
+    if (seen.has(key)) repeated.add(key);
+    seen.add(key);
+  }
+  return repeated;
+}
+
 /** The first half, for a sharḥ of numbered notes under printed matn. */
 export function readNumberedNotes(sharh: MatnSharhBook): SharhReading {
   const pages = pagesInPrintedOrder(sharh);
@@ -263,16 +281,19 @@ export function readNumberedNotes(sharh: MatnSharhBook): SharhReading {
   correctRepeatedNumbers(notes);
   pairInOrder(notes, markers, pages);
   addUnnumberedNotes(notes, markers, pages);
+  const repeated = repeatedNumbers(markers);
   return {
     printed,
     explanations: notes
       // A numbered citation that no marker claimed is an ordinary footnote.
       .filter((note) => note.marker !== null || !(note.citation || note.low))
-      .map(({ block, marker, number, citation, low, renumbered, unnumbered }) => ({
+      .map(({ block, page, marker, number, citation, low, renumbered, unnumbered }) => ({
         block,
         at: marker && marker.at,
         opening: block.text.replace(OPENS_WITH_NUMBER, '').replace(BEFORE_QUOTE, ''),
-        doubtful: renumbered || unnumbered || (marker !== null && marker.number !== number),
+        doubtful:
+          renumbered || unnumbered || (marker !== null && marker.number !== number) ||
+          repeated.has(`${page}/${number}`),
         onlyIfPlaced: citation || low,
       })),
   };

@@ -41,7 +41,7 @@ export interface Explanation {
   at: number | null;
   /** Its own first words, without what the layout puts before them. */
   opening: string;
-  /** The layout itself leaves a doubt: never `confident` by its place. */
+  /** The layout itself leaves a doubt: never `confident`. */
   doubtful: boolean;
   /**
    * It looks like something else (a reference, a page's own footnote), and is
@@ -300,7 +300,7 @@ export function placeExplanations(matnBlocks: readonly SourceBlock[], { printed,
     // It stands between the explanations either side of it.
     const to = kept.slice(i + 1).find((later) => later.own !== null)?.own?.matn ?? matn.length - 1;
     const quoted = findOpeningWords(opening, words, from, to);
-    if (quoted) return placedAs('words', quoted.end, quoted.start === 0);
+    if (quoted) return placedAs('words', quoted.end, quoted.start === 0 && !doubtful);
     for (let word = from + 1; word <= to; word++) unsure.add(places[word].blockId);
     return { blockId: block.id, certainty: 'unsure', by: 'between', place: null, range: { from: places[from], to: places[to] } };
   });
