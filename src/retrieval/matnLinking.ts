@@ -1,0 +1,103 @@
+import type { StorageAdapter } from '../platform/storage/StorageAdapter';
+import type { Block, Book, MatnSharhLink, MatnSharhResult } from '../types';
+import type { Matches } from './matnMatches';
+import type { MatnSharhBook } from './matnSharh';
+
+// Linking a matn to its sharḥ, and keeping the link's matches true to the two
+// books (docs/plans/matn-sharh.md, PR 5).
+//
+// Nothing watches for a book that changed. Whoever is about to show matches
+// calls `refreshLink` first, which reads both books and rebuilds only when a
+// text or the matcher is another one than the matches were made from.
+
+async function readBook(storage: StorageAdapter, { id }: Book): Promise<MatnSharhBook> {
+  const [blocks, pages] = await Promise.all([storage.listBlocks(id), storage.listPageMeta(id)]);
+  return {
+    // Only what the matcher reads: the rest would be copied to the worker for nothing.
+    blocks: blocks.map(({ id, pageId, type, text }: Block) => ({ id, pageId, type, text })),
+    pages: pages.map(({ pageIndex, volume, printPage }) => ({ id: `${id}:p${pageIndex}`, volume, printPage })),
+  };
+}
+
+/** `rebuildMatches` in a worker, which `signal` ends. */
+function matchInWorker(matn: MatnSharhBook, sharh: MatnSharhBook, before: Matches | null, signal: AbortSignal): Promise<Matches | null> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const worker = new Worker(new URL('./matnMatches.worker.ts', import.meta.url), { type: 'module' });
+    const stop = () => {
+      worker.terminate();
+      reject(signal.reason);
+    };
+    const settle = (then: () => void) => {
+      signal.removeEventListener('abort', stop);
+      worker.terminate();
+      then();
+    };
+    signal.addEventListener('abort', stop, { once: true });
+    worker.onmessage = (event: MessageEvent<Matches | null>) => settle(() => resolve(event.data));
+    worker.onerror = (event) => settle(() => reject(new Error(event.message || 'the matcher could not be started')));
+    worker.postMessage([matn, sharh, before]);
+  });
+}
+
+async function matchBooks(storage: StorageAdapter, matn: Book, sharh: Book, before: Matches | null, signal: AbortSignal) {
+  const [matnBook, sharhBook] = await Promise.all([readBook(storage, matn), readBook(storage, sharh)]);
+  return matchInWorker(matnBook, sharhBook, before, signal);
+}
+
+/**
+ * Links `matn` to `sharh` in place of any sharḥ it had. A pair linked before
+ * gets its choices back. When the two cannot be matched nothing is written, so
+ * a working link is not lost to a sharḥ that does not work, and the reason is
+ * returned.
+ */
+export async function linkSharh(
+  storage: StorageAdapter,
+  matn: Book,
+  sharh: Book,
+  signal: AbortSignal,
+): Promise<MatnSharhLink | Exclude<MatnSharhResult, { kind: 'matched' }>> {
+  const earlier = (await storage.listMatnSharhLinks(matn.shamelaId)).find((link) => link.sharhShamelaId === sharh.shamelaId);
+  const matches = (await matchBooks(storage, matn, sharh, earlier ?? null, signal)) ?? earlier!;
+  if (matches.result.kind !== 'matched') return matches.result;
+  signal.throwIfAborted();
+  const now = Date.now();
+  const link: MatnSharhLink = {
+    matnShamelaId: matn.shamelaId,
+    sharhShamelaId: sharh.shamelaId,
+    active: true,
+    result: matches.result,
+    choices: matches.choices,
+    matchedFrom: matches.matchedFrom,
+    linkedAt: now,
+    updatedAt: now,
+  };
+  await storage.putMatnSharhLink(link);
+  return link;
+}
+
+/** The link with matches that are true of both books today, rebuilt and stored if they were not. */
+export async function refreshLink(
+  storage: StorageAdapter,
+  link: MatnSharhLink,
+  matn: Book,
+  sharh: Book,
+  signal: AbortSignal,
+): Promise<MatnSharhLink> {
+  const matches = await matchBooks(storage, matn, sharh, link, signal);
+  signal.throwIfAborted();
+  if (!matches) return link;
+  // The row may have been changed while the matcher ran: a restore, or another
+  // window. Written over, that change would be lost; left, it is rebuilt when
+  // it is next shown.
+  const now = (await storage.listMatnSharhLinks(link.matnShamelaId)).find((row) => row.sharhShamelaId === link.sharhShamelaId);
+  if (!now || now.updatedAt !== link.updatedAt) return now ?? link;
+  const rebuilt: MatnSharhLink = { ...link, ...matches, updatedAt: Date.now() };
+  await storage.putMatnSharhLink(rebuilt);
+  return rebuilt;
+}
+
+/** Turns the link off. The row stays, and the owner's choices in it: linking the two again brings them back. */
+export async function unlinkSharh(storage: StorageAdapter, link: MatnSharhLink): Promise<void> {
+  await storage.putMatnSharhLink({ ...link, active: false, updatedAt: Date.now() });
+}

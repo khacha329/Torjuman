@@ -8,6 +8,7 @@ import { CatalogScreen } from './ui/CatalogScreen';
 import { ImportScreen } from './ui/ImportScreen';
 import { OnboardingScreen } from './ui/OnboardingScreen';
 import { ReaderScreen } from './ui/reader/ReaderScreen';
+import { SharhScreen } from './ui/SharhScreen';
 import { ShareScreen } from './ui/share/ShareScreen';
 import { ReceiveTransferScreen } from './ui/ReceiveTransferScreen';
 import { SettingsScreen } from './ui/settings/SettingsScreen';
@@ -101,6 +102,8 @@ function Routes() {
       // The block is not in the key: a link to another block of the book that
       // is open moves the page, and mounts nothing.
       return <ReaderScreen key={route.bookId} bookId={route.bookId} startBlockId={route.blockId} />;
+    case 'sharh':
+      return <SharhScreen key={route.bookId} bookId={route.bookId} />;
     case 'settings':
       return <SettingsScreen tab={route.tab} />;
     case 'library':

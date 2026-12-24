@@ -284,6 +284,31 @@ flowchart LR
   device --> relay
 ```
 
+### 7. Link a matn to its sharḥ
+
+By hand, on the Library's Sharh page. No network and no key.
+
+```mermaid
+flowchart TD
+  menu["A book's ⋯ menu: Sharh<br/>ui/SharhScreen.tsx"]
+  suggest["suggestSharhs: like titles first<br/>retrieval/matnMatches.ts"]
+  link["linkSharh<br/>retrieval/matnLinking.ts"]
+  open["The page opened on a linked matn: refreshLink<br/>retrieval/matnLinking.ts"]
+  worker["In a worker: rebuildMatches<br/>retrieval/matnMatches.worker.ts"]
+  same{"same two texts,<br/>same MATCHER_VERSION?"}
+  match["matchMatnSharh, then carryChoices<br/>retrieval/matnSharh.ts, matnChoices.ts"]
+  store["matnSharhLinks: putMatnSharhLink"]
+  say["summarise: the count, the warning, the paragraphs not found"]
+  refused["too long, or a layout not supported: said, nothing written"]
+  menu --> suggest --> link --> worker
+  menu --> open --> worker
+  worker --> same
+  same -- "yes" --> say
+  same -- "no" --> match
+  match --> store --> say
+  match -. "a new link" .-> refused
+```
+
 ## Layer map
 
 Written by `npm run docs:map` from the same import graph `npm run layers`
@@ -292,7 +317,7 @@ deploy workflow runs that check. Do not edit between the markers.
 
 <!-- docs:map:start (written by `npm run docs:map`; do not edit by hand) -->
 
-27 directories under `src/`, 151 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
+27 directories under `src/`, 152 directory-to-directory imports. Solid arrows import code; dotted arrows import only types.
 
 ### Layers
 
@@ -429,6 +454,7 @@ flowchart TB
   ui --> library
   ui --> platform_http
   ui -.-> platform_storage
+  ui --> retrieval
   ui --> services
   ui --> shamela
   ui --> translation_providers
@@ -498,7 +524,7 @@ flowchart TB
 | `translation/offline` | 2 | lib, quran, retrieval, translation, types _t_ |
 | `translation/providers` | 2 | lib, translation, types _t_ |
 | `types` | 0 | nothing |
-| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, platform/http, platform/storage _t_, services, shamela, translation/providers, types _t_, ui/kit |
+| `ui` | 4 | app, biography, catalog, dictionary, ingest, lib, library, platform/http, platform/storage _t_, retrieval, services, shamela, translation/providers, types _t_, ui/kit |
 | `ui/kit` | 4 | app |
 | `ui/reader` | 4 | app, biography, components, dictionary, lib, platform/http _t_, platform/storage _t_, qul, quran, retrieval, services, shamela, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |
 | `ui/settings` | 4 | app, biography, components, dictionary, ingest, lib, library, platform/http, qul, quran, retrieval, services, share, translation, translation/offline, translation/providers, types _t_, ui, ui/kit |

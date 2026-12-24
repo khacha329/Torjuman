@@ -11222,6 +11222,77 @@ console.log('\n=== Choices about a sharḥ’s notes, after the matches are rebu
   check('  «Not sure» once it does not, even where the matcher is confident', noteStanding(sure, [{ ...onSure, stands: false }]), 'unsure');
 }
 
+console.log('\n=== The matches made again, and what the Sharh page says of them (docs/plans/matn-sharh.md, PR 5) ===');
+{
+  const { rebuildMatches, suggestSharhs, summarise, textIdentity } = await import('../src/retrieval/matnMatches');
+  const { MATCHER_VERSION } = await import('../src/retrieval/matnSharh');
+  const { makeChoice } = await import('../src/retrieval/matnChoices');
+  type Source = Parameters<typeof rebuildMatches>[0];
+  type Paragraphs = Parameters<typeof summarise>[1];
+  // Invented, about a workshop, as above. A line that begins with # is a heading.
+  const book = (id: string, sheets: string[][], printPages = sheets.map((_, page) => page + 1)): Source => ({
+    pages: sheets.map((_, page) => ({ id: `${id}${page}`, volume: 1, printPage: printPages[page] })),
+    blocks: sheets.flatMap((lines, page) => lines.map((line, row) => ({
+      id: `${id}${page}.${row}`, pageId: `${id}${page}`,
+      type: line.startsWith('#') ? 'chapter_title' as const : 'body' as const, text: line.replace(/^#/, ''),
+    }))),
+  });
+  const LINE = 'ـــــــــــــ';
+  const MATN = [
+    '#الباب الأول أعمال الخشب في الشتاء', 'الباب الأول', 'أعمال الخشب في الشتاء',
+    'اقطع خشب البلوط شتاء ثم اتركه حتى يجف في الظل', 'ورتب المسامير حسب الطول داخل علب صغيرة فوق الرف',
+    'وعلق المناشير القديمة قرب النافذة الشرقية بعيدا', '* * *', 'الباب الأول',
+  ];
+  const PAGE = [
+    'اقطع خشب البلوط شتاء (١) ثم اتركه حتى يجف في الظل', 'ورتب المسامير حسب الطول داخل علب صغيرة فوق الرف', LINE,
+    '(١) كلام أول عن الموسم.', '(٢) زيادة لا لفظ لها هنا.',
+  ];
+  const [matn, sharh] = [book('m', [MATN]), book('s', [PAGE])];
+  const first = rebuildMatches(matn, sharh, null)!;
+  check('a first match: made by this matcher from these two texts', [first.result.kind, first.choices, first.matchedFrom], [
+    'matched', [], { matcher: MATCHER_VERSION, matn: textIdentity(matn), sharh: textIdentity(sharh) },
+  ]);
+  check('the same books read again: nothing to do', rebuildMatches(book('m', [MATN]), book('s', [PAGE]), first), null);
+  const choice = makeChoice('s0.4', { kind: 'place', place: { blockId: 'm0.4', word: 1 } }, { matn, sharh, result: first.result }, 1)!;
+  const chosen = { ...first, choices: [choice] };
+  check('another matcher: made again, the choice kept', rebuildMatches(matn, sharh, { ...chosen, matchedFrom: { ...first.matchedFrom, matcher: 0 } }), chosen);
+  const edited = (lines: string[], from: string, to: string) => lines.map((line) => line.replace(from, to));
+  const other = rebuildMatches(book('m', [edited(MATN, 'الشرقية', 'الغربية')]), sharh, chosen)!;
+  check('another paragraph of the matn changed: made again, the choice stands', [other.matchedFrom.matn === first.matchedFrom.matn, other.choices], [false, [choice]]);
+  const noteChanged = rebuildMatches(matn, book('s', [edited(PAGE, 'زيادة', 'فائدة')]), chosen)!;
+  check('its note changed: made again, the choice kept but unsure', noteChanged.choices, [{ ...choice, stands: false }]);
+  check('a page numbered otherwise is another text', textIdentity(book('s', [PAGE], [7])) === textIdentity(sharh), false);
+
+  const said = (matches: Pick<typeof first, 'result' | 'choices'>) => {
+    const summary = summarise(matches, matn.blocks as unknown as Paragraphs)!;
+    return { ...summary, notFound: summary.notFound.map((block) => block.id) };
+  };
+  check('what is said: one of two matched; the paragraphs the unsure note may be about are not «not found»', said(first), {
+    notes: 2, matched: 1, unsure: 1, low: false, withoutNote: 0, unsureParagraphs: 3, notFound: [],
+  });
+  // Not found: the saws, and a heading's words that stand under no heading. Not the heading, its repeats, or the stars.
+  check('  and what is not found, without headings', said(rebuildMatches(matn, book('s', [PAGE.slice(0, 4)]), null)!), {
+    notes: 1, matched: 1, unsure: 0, low: false, withoutNote: 1, unsureParagraphs: 0, notFound: ['m0.5', 'm0.7'],
+  });
+  check('  the owner’s place counts as matched', [said(chosen).matched, said(chosen).unsure], [2, 0]);
+  check('  a choice that lapsed as not sure', [said(noteChanged).matched, said(noteChanged).unsure], [1, 1]);
+  if (first.result.kind === 'matched') {
+    const doubted = { ...first.result, notes: first.result.notes.map((note) => ({ ...note, certainty: 'unsure' as const })) };
+    check('  under half matched: low', said({ ...first, result: doubted }).low, true);
+  }
+  check('  nothing, when nothing was matched', summarise({ ...first, result: { kind: 'unsupported-layout' } }, []), null);
+
+  const titled = (title: string) => ({ title }) as Parameters<typeof suggestSharhs>[0];
+  const suggest = (title: string, titles: string[]) => {
+    const { suggested, others } = suggestSharhs(titled(title), titles.map(titled));
+    return [suggested.map((entry) => entry.title), others.map((entry) => entry.title)];
+  };
+  check('suggested by title: the sharḥs of any of its texts, a sharḥ first', suggest(
+    'ثلاثة الأصول وأدلتها - وشروط الصلاة - والقواعد الأربع',
+    ['شرح رياض الصالحين', 'القواعد الأربع', 'شرح ثلاثة الأصول', 'كتاب في الشرح'],
+  ), [['شرح ثلاثة الأصول', 'القواعد الأربع'], ['شرح رياض الصالحين', 'كتاب في الشرح']]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

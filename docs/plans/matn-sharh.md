@@ -155,6 +155,13 @@ offered, or no matn word holds it; and a choice taken back must be stored as an 
 or an older backup brings it in again. A choice is found by block id: a line added to a
 page moves the ids after it, and the choices there are asked again.
 
+PR 5 as built: the matcher blocked the tablet for 0.65 s on pair 2, so the owner chose a
+worker (2026-12-24). A book's text is identified by a hash of all the matcher reads of
+it. The matches are checked when the Sharh page opens, so PR 6 must call `refreshLink`
+before the reader shows any. "Not found" lists the paragraphs that are `absent`; those
+printed with no note of their own, and those only unsure notes may be about, are counted
+and not listed. A sharḥ that cannot be matched is not linked, and says why.
+
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
 STATUS, and ARCHITECTURE where a flow changes.

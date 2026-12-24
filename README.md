@@ -1374,8 +1374,8 @@ their passage). Leaving the books' front matter out of the search as well
 was measured and changes none of these numbers, so it was not added (the
 owner's Q9). Of Fatḥ's 280 runs 40 are generic, of al-Minhāj's 26.
 
-**A matn is matched to its own sharḥ in two halves, and nothing calls it
-yet.** (`docs/plans/matn-sharh.md`, PR 3.) `retrieval/matnSharh.ts` reads the
+**A matn is matched to its own sharḥ in two halves.**
+(`docs/plans/matn-sharh.md`, PR 3.) `retrieval/matnSharh.ts` reads the
 sharḥ's page layout: which words are matn, and where each explanation starts.
 `retrieval/matnAlign.ts` lines those words up with the matn and places the
 explanations; it knows no divider, number or marker, so a sharḥ laid out
@@ -1383,10 +1383,11 @@ another way needs only another first half. A note is confident or "not sure",
 and a note whose number its page prints twice in the matn is never confident.
 Measured on two pairs counted by hand (`npm run measure:matn-sharh`,
 2026-12-24): confident 152 of 177 with none wrong, and 122 of 136 with one
-wrong. A match is synchronous and takes up to 0.3 s on the owner's PC.
+wrong. A match is synchronous, and on the tablet took 0.25 s and 0.65 s for the
+two pairs, so the app runs it in a worker (below).
 
 **A matn's link to its sharḥ is one row, and holds the owner's choices.**
-(PR 4; nothing writes one yet.) `matnSharhLinks` (version 15) is keyed by both
+(PR 4.) `matnSharhLinks` (version 15) is keyed by both
 Shamela IDs and, like the library's arrangement, is not per book: both books
 can be deleted and the row stays. It keeps the matcher's result as returned,
 what that was made from, and the choices beside it, so a rebuild replaces the
@@ -1398,6 +1399,23 @@ count). Otherwise the note is "Not sure" again, even where the matcher is now
 confident, and the choice is kept in case its words come back. A work backup
 carries the links, and a restore joins them to the tablet's own rather than
 writing over them, because one row holds every choice for a pair of books.
+
+**The owner links a matn to its sharḥ on the Library's Sharh page, and the
+matches are checked each time it opens.** (PR 5; `ui/SharhScreen.tsx`, from a
+book's ⋯ menu.) The app only suggests, by title (`suggestSharhs`). Nothing
+watches for a changed book: whoever is about to show matches calls
+`refreshLink` (`retrieval/matnLinking.ts`), which hashes all the matcher reads
+of both books and rebuilds when a hash or `MATCHER_VERSION` is not the stored
+one, carrying the choices over. Hashing and matching run in a worker
+(`matnMatches.worker.ts`): on the tablet, linking pair 2 took 0.9 s, opening the
+page again 0.2 s, and the screen never waited more than 41 ms (Chrome and
+DuckDuckGo, 2026-12-24). A sharḥ that cannot be matched is not linked, so the
+one before it stays. The page warns when under half the notes are matched: the
+two pairs have 86% and 90%, and each matn with the other's sharḥ 1.5% and 3.4%.
+"Not found" leaves out headings, and the ordinary paragraphs right under a
+heading that repeat its words, which a turath book prints (`headingIds`,
+`retrieval/matnMatches.ts`). Checked by `npm run verify:sharh`, and the rebuild
+and the counts by `npm run verify`.
 
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the
