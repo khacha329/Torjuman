@@ -98,7 +98,9 @@ function Routes() {
       // already been restored, so the second book opened at its top, and a
       // card list still loading for the first could land in the second
       // (FOUND_ISSUES 31). Going through the Library always remounted it.
-      return <ReaderScreen key={route.bookId} bookId={route.bookId} />;
+      // The block is not in the key: a link to another block of the book that
+      // is open moves the page, and mounts nothing.
+      return <ReaderScreen key={route.bookId} bookId={route.bookId} startBlockId={route.blockId} />;
     case 'settings':
       return <SettingsScreen tab={route.tab} />;
     case 'library':

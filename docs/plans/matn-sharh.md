@@ -1,6 +1,6 @@
 # Link a matn to its sharh in the reader
 
-Status: design agreed, matching measured on two pairs; PR 1 waits for the owner's word
+Status: approved by the owner on 2026-12-24, with the two decisions at the end
 Base commit: 29e80e2 (main after PR #74)   Branch: claude/matn-sharh
 
 The owner reads only the matn. In Reading mode a tap still translates, and also
@@ -140,6 +140,11 @@ in the sharh to its matn; any change to `findSharh`'s cards.
 | 7 | "Not sure" choices, "None of these", changing a choice | usable | storage, reader |
 | 8 | In the sharh: next / previous note, "Back to matn", Reading mode for the visit | usable | reader, selection |
 
+PR 1 as built: a block the book lacks opens the saved position; once the reader's own
+place is saved the block leaves the address, so a reload or a return from Settings
+stays there. It also changed `blockLayout.ts`: a jump to the top of the screen is
+checked a second time, as centred ones were, since a fresh load landed 55 px low.
+
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
 STATUS, and ARCHITECTURE where a flow changes.
@@ -151,8 +156,10 @@ STATUS, and ARCHITECTURE where a flow changes.
 - Whether the up to 3 suggested places include the right one was not measured for
   the 12 notes that have only a range.
 
-## Open question
+## Decisions added at approval (the owner, 2026-12-24)
 
-PR 3 could mark a note "Not sure" when its page prints the same number twice. That
-would catch page 90, not page 69. *Recommended: yes*, measured on both pairs before
-and after, with any confident matches it costs reported.
+- **PR 3:** a note is "Not sure" when its page prints the same number twice. Measure
+  both pairs before and after. Keep the rule only if both stay at 85% or more
+  matched with confidence, with no new wrong matches.
+- **The matn's chapter headings** show no sharh line at all, and do not count as
+  unmatched paragraphs.

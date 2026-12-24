@@ -52,7 +52,8 @@
 //     (the same plan, item 2)
 //   - both: the screen turned and turned back deep in a book of 12,000 blocks,
 //     in Study and Reading mode, after a jump, and with a scroll right after;
-//     and the width changed in quick steps (FOUND_ISSUES 252)
+//     and the width changed in quick steps (FOUND_ISSUES 252); a link that
+//     opens the book at a block (docs/plans/matn-sharh.md, PR 1)
 //   - portrait: the cards sheet's handle; the handle's count of every card
 //     kind (FOUND_ISSUES 28); a marker opening a popover; the read-mark ↑ ↓
 //     and ↓ in turn (FOUND_ISSUES 39); read marks near the ends, and one
@@ -1405,6 +1406,133 @@ async function scenario(browser, base, profile, title, run, seedBook = seed) {
   }
 }
 
+/** The book's saved reading position (its block's order), or null. */
+async function savedPosition(page) {
+  return within(30_000, 'reading the saved position', page.evaluate(async (book) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('shamela-reader');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const request = db.transaction('positions').objectStore('positions').get(book);
+        request.onsuccess = () => resolve(request.result?.blockOrder ?? null);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, BOOK));
+}
+
+const LINKED = 'a link opens the book at a block, and saves no place until the reader scrolls';
+/** The place saved before any link is followed, and the blocks linked to. */
+const LINK_SAVED = 300;
+const LINK_FIRST = 703;
+const LINK_SECOND = 902;
+/** Past the 900 ms the reader waits before it saves a position. */
+const PAST_SAVE_MS = 1500;
+
+/**
+ * A link to a block (docs/plans/matn-sharh.md, PR 1): on a fresh load and with
+ * the book already open, its first line lands under the header and it flashes;
+ * looking, tapping the text and turning the screen save nothing; the reader's
+ * own scroll, or a jump asked for, saves the new place and takes the block out
+ * of the address, so a reload stays there. No step adds a history entry.
+ */
+async function linkedBlock(page, profile) {
+  const bookHash = `#/read/${encodeURIComponent(BOOK)}`;
+  const linkTo = (id) => `${bookHash}/${encodeURIComponent(id)}`;
+  const replaceHash = (hash) => page.evaluate((to) => window.location.replace(to), hash);
+  const address = () => page.evaluate(() => ({ hash: window.location.hash, entries: window.history.length }));
+  /** The linked paragraph is the first below the header, its top line clear of it. */
+  const landed = async (index) => {
+    const at = await placement(page, index);
+    const top = await topBlock(page);
+    return { ok: at !== null && top === index && at.top >= at.headerBottom && at.top - at.headerBottom <= 40, top, at };
+  };
+
+  await putRows(page, 'seeding the saved place', { positions: [{ bookId: BOOK, blockOrder: LINK_SAVED, updatedAt: 1 }] });
+  await replaceHash(linkTo(blockId(LINK_FIRST)));
+  await page.reload();
+  await page.locator(`[data-block-id="${blockId(LINK_FIRST)}"]`).waitFor({ timeout: 10_000 });
+  const flash = await page.waitForFunction(
+    (id) => document.querySelector(`[data-block-id="${id}"]`)?.classList.contains('bg-flash/70'),
+    blockId(LINK_FIRST), { timeout: 1500 },
+  ).then(() => true, () => false);
+  await settle(page, 900);
+  const first = await landed(LINK_FIRST);
+  check(`a link opens the book at block ${LINK_FIRST}, its first line under the header, and flashes it`, first.ok && flash, JSON.stringify({ ...first, flash }));
+
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const looked = await savedPosition(page);
+  await page.locator(`[data-block-id="${blockId(LINK_FIRST)}"]`).tap({ position: { x: 60, y: 12 } });
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const tapped = await savedPosition(page);
+  check('  looking, and tapping the text, leave the saved place as it was', looked === LINK_SAVED && tapped === LINK_SAVED, `saved ${LINK_SAVED}, after looking ${looked}, after a tap ${tapped}`);
+
+  const before = await address();
+  await replaceHash(linkTo(blockId(LINK_SECOND)));
+  await settle(page, 900);
+  const second = await landed(LINK_SECOND);
+  const after = await address();
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const moved = await savedPosition(page);
+  check(
+    `  a link to block ${LINK_SECOND} of the open book moves there, adds no history entry and saves nothing`,
+    second.ok && after.entries === before.entries && moved === LINK_SAVED,
+    JSON.stringify({ ...second, entries: [before.entries, after.entries], saved: moved }),
+  );
+
+  const { width, height } = profile.options.viewport;
+  await page.waitForTimeout(1100); // the tap is no longer recent, as when a tablet is turned in the hand
+  await page.setViewportSize({ width: height, height: width });
+  await settle(page, 900);
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const turned = await savedPosition(page);
+  const turnedTop = await topBlock(page);
+  check('  turning the screen and back keeps the block and saves nothing', turned === LINK_SAVED && turnedTop === LINK_SECOND, `top block ${turnedTop}, saved ${turned}`);
+
+  await page.mouse.move(width / 3, height / 2);
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.wheel(0, 250);
+    await page.waitForTimeout(60);
+  }
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const scrolledTop = await topBlock(page);
+  const scrolled = await savedPosition(page);
+  const own = await address();
+  check(
+    "  the reader's own scroll saves the new place and takes the block out of the address",
+    scrolledTop > LINK_SECOND && scrolled === scrolledTop && own.hash === bookHash && own.entries === after.entries,
+    JSON.stringify({ top: scrolledTop, saved: scrolled, ...own, entriesBefore: after.entries }),
+  );
+  await page.reload();
+  await page.locator('header').waitFor();
+  await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 10_000 }).catch(() => {});
+  await settle(page, 900);
+  const reloaded = await topBlock(page);
+  check('  and a reload opens there, not at the link', Math.abs(reloaded - scrolledTop) <= 1, `top block ${reloaded}, left at ${scrolledTop}`);
+
+  await replaceHash(linkTo(blockId(LINK_FIRST)));
+  await settle(page, 1200);
+  await jumpToPrinted(page, 20);
+  await page.waitForTimeout(PAST_SAVE_MS);
+  const jumped = await savedPosition(page);
+  const jumpedHash = (await address()).hash;
+  check('  a jump to a page from a linked block saves that page', jumped === firstBlockOfPage(20) && jumpedHash === bookHash, `saved ${jumped}, address ${jumpedHash}`);
+
+  await replaceHash(linkTo(`${BOOK}:p9999:0`));
+  await page.reload();
+  await page.locator('header').waitFor();
+  await page.waitForFunction(() => window.scrollY > 1000, null, { timeout: 10_000 }).catch(() => {});
+  await settle(page, 900);
+  const missing = await topBlock(page);
+  check('  a link to a block the book does not have opens it at its saved place', Math.abs(missing - firstBlockOfPage(20)) <= 1, `top block ${missing}, saved ${jumped}`);
+}
+
 /** The header's ↑ ↓ between read marks: the counter, then each jump centres its mark. */
 async function readMarkJumps(page) {
   const counter = (await page.getByTitle('Passages marked to read').innerText()).trim();
@@ -1889,6 +2017,7 @@ const longBook = (page) => seed(page, LONG_BLOCKS, longTextOf);
 
 async function landscapeControls(browser, base, profile) {
   await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
+  await scenario(browser, base, profile, LINKED, (page) => linkedBlock(page, profile));
   await scenario(browser, base, profile, 'Ctrl+\\ toggles the card panel', async (page) => {
     const before = await panelState(page);
     await page.keyboard.press('Control+Backslash');
@@ -3009,6 +3138,7 @@ async function portraitControls(browser, base, profile) {
   await scenario(browser, base, profile, "Reading mode: a tap on a verse opens its paragraph, the chip its sheet", (page) => readingVerse(page, base));
   await searchPageScenarios(browser, base, profile);
   await scenario(browser, base, profile, ROTATION, (page) => rotationKeepsPlace(page, profile), longBook);
+  await scenario(browser, base, profile, LINKED, (page) => linkedBlock(page, profile));
 }
 
 const BROWSER = process.env.VERIFY_BROWSER ?? 'chromium';
