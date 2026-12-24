@@ -1,0 +1,158 @@
+# Link a matn to its sharh in the reader
+
+Status: design agreed, matching measured on two pairs; PR 1 waits for the owner's word
+Base commit: 29e80e2 (main after PR #74)   Branch: claude/matn-sharh
+
+The owner reads only the matn. In Reading mode a tap still translates, and also
+offers the sharh of that paragraph. Opening a note goes to that exact place in
+the sharh, and Back returns to the tapped paragraph.
+
+**Result: the unchanged matcher met all three marks on a second, unseen pair**
+(pair 2 below). The first pair had missed one of its two marks, 88.1% against 90%.
+
+## Pair 1: matn 11126, sharh 11257 (2026-12-24)
+
+Turath's files through the app's own importer and fold (`matnFold`); scripts, books
+and lists are in `local-data/matn-sharh/` (gitignored). The 177 notes were counted
+by hand, apart from the matcher and before its first run.
+
+| | First run | After the rules below |
+| --- | --- | --- |
+| Notes in the hand count | 177 | 177 |
+| Never detected | 0 | 0 |
+| Confident and right | 150 | **156 (88.1%)** |
+| Confident and wrong | 10 | **0** |
+| Not sure: first suggestion right / wrong / only a range | 3 / 0 / 14 | 9 / 2 / 10 |
+
+- **The second column is optimistic:** its rules were written after seeing the
+  first run's errors on this same pair. Pair 2 is the test of them.
+- **The right matn paragraph** is known for 172 of 177 notes (97.2%).
+- **The 21 unsure notes:** mostly notes with no usable marker in the printed matn.
+- **Hand check of 30:** 28 confident, all right; 2 unsure, with the right place
+  inside what is offered. The owner checked ten of them: all fine.
+- **Hard pages:** 36, 41, 71, 75, 181 confident and right; 18 right but unsure;
+  180 one right, two unsure. **«والدليل»:** all 28 places on the right sharh page.
+- **Matn paragraphs (70):** 57 with a confident note, 1 with only an unsure one, 10
+  printed with no marker inside, 2 (title and author) not found.
+- **Note length:** 129 of 177 end on their own page; the longest runs about 14.
+
+## Pair 2: matn 30850, sharh 9923 (2026-12-24, one run, nothing fixed)
+
+Same method. The matcher was frozen (checksum), and the owner set the marks and
+the 136 notes were counted by hand, all before the run.
+
+| | Mark | First run |
+| --- | --- | --- |
+| Confident matches wrong in the hand check of 30 | at most 1 | **0** (all 30 confident) |
+| Right matn paragraph known | 95% | **97.8%** (133 of 136) |
+| Matched with confidence | 85% | **97.8%** (133: 131 right, 2 wrong) |
+
+- **Never detected:** 0. **Not sure:** 3, one with a wrong first suggestion in the
+  right paragraph, two with only a range.
+- **The two confident errors** are outside the 30, both from misprinted markers.
+  Page 69's marker sits three paragraphs before the words its note explains. Page
+  90 prints (1) three times, and the first was taken for the second.
+- **The second sharh** (pages 100–140): no note, marker or word from it was used.
+- **Matn paragraphs (137):** 57 have a confident note, 28 are printed without one,
+  52 are not found. Of the 52, 43 are the matn editor's chapter headings, 1 is a
+  stray citation, and 8 (pages 27–29) are a passage this sharh does not print.
+- **Limits of this test:** the same commentator and page layout as pair 1, and the
+  count was made by Claude, who also wrote the matcher.
+- **Speed on the PC:** 0.7 s for pair 1, 2.2 s for pair 2. Not measured on the tablet.
+
+## How the matching works
+
+1. **Put the sharh's pages in printed order.** Pair 1's pages 47–59 are out of place
+   in the file; unsorted, only 138 notes are confident and right.
+2. **Separate printed matn from notes** by the divider and the paragraphs that open
+   with (n). Citation lists are not notes.
+3. **Align once,** word by word: all the printed matn against the whole matn.
+4. **Pair notes with markers in order, within one printed page,** because the
+   numbering restarts there.
+5. **Confident** needs the same number and aligned words around the marker, or a
+   note that opens by quoting the matn. Everything else is "Not sure".
+
+**Size limit:** the table is matn × printed matn: 6.5 million cells for pair 1, 27.8
+million for pair 2. Above 100 million the app matches nothing and says "These books
+are too long to match in this version", never a silent failure.
+
+**Sharh 11250** (al-Wāsiṭiyya, 835 pages) fits, by an estimate from file sizes and
+nine sampled pages: 50–65 million cells, counting only the matn it quotes. **But its
+layout is different:** those pages have no divider and no numbered notes; the matn is
+quoted inside the commentary's sentences. Version 1 should find no notes there, and
+must say "This sharh's layout is not supported yet". Supporting it is separate work.
+
+## Decisions (the owner, 2026-12-24)
+
+- **Linking:** by hand, once; the app only suggests sharhs by title. Afterwards
+  it shows the match count, a warning when low, and the unmatched paragraphs.
+  This lives on a "Sharh" page in the matn's Library menu. Both books must be
+  fully imported.
+- **Tap:** the whole paragraph. Under the translation, one closed line, "Sharh ·
+  12 notes"; a single note shows its preview directly. It needs no network, no
+  key and no finished translation.
+- **Preview:** the matn words, about two lines of the note in Arabic, and its
+  length when it runs over a page. No English.
+- **Opening:** the real sharh, at the note's first line, briefly highlighted; at
+  the printed matn words if the note cannot be placed. That visit is in Reading
+  mode without changing the saved mode. Nothing is translated until a tap.
+- **Going back:** "Back to matn" and Android Back both return to the tapped
+  paragraph with its translation open, however many notes were stepped through
+  (next and previous replace the history entry). The sharh's saved place does
+  not move until the owner scrolls.
+- **A note** runs until the next one, with no page limit. The sharh's text stays
+  as printed; only previews skip dotted lines and repeats.
+- **Four cases:** matched; "Not sure" with up to 3 places and "None of these",
+  changeable later; "No note of its own · see the next note", which opens that note;
+  "Not found in the sharh".
+- **One sharh per matn.** Replacing it keeps the first one's choices.
+- **When a book or the matcher changes,** the matches are rebuilt. A choice stays
+  if its matn words and note are unchanged; otherwise it is unsure again.
+
+**Left out of version 1:** the Sharh button on the selection rail; Study mode
+and shared chapters; several sharhs at once; tuning for other page layouts;
+automatic linking; English previews and bulk translation; going from any place
+in the sharh to its matn; any change to `findSharh`'s cards.
+
+## Storage
+
+- A new store, `matnSharhLinks`: one row per pair, keyed by both Shamela ids,
+  with the active flag, matches, choices and matcher version. Like
+  `bookPlacements` it is not per-book, so deleting or replacing a book keeps it.
+- **Database version 14 → 15.** On 2026-12-24 every local and remote branch is at
+  14, and so are the three open PRs (59, 62, 68) and the uncommitted work in the
+  other worktrees. Whichever branch bumps first takes 15: check again before PR 4.
+- **An older work backup must still restore.** By reading: `isWorkBundle` asks
+  only for cards and marks, and `importWork` skips a list the file lacks. PR 4
+  proves it with a version 14 backup in check D; existing links must survive.
+- A whole-tablet transfer needs both tablets on the same app version.
+
+## PRs, in order
+
+| # | PR | Alone it is | Checks |
+| --- | --- | --- | --- |
+| 1 | Open a book at a block (reference-works step 9a): `router.ts`, `App.tsx`, `ReaderScreen.tsx`, `useReaderNavigation.ts`, `useReadingPosition.ts` | usable by the reference works | typecheck, build, reader, selection |
+| 2 | The contents drawer scrolls to the current heading: `TocDrawer.tsx` | usable in every book | build, markup, reader |
+| 3 | The matcher as a pure module, `retrieval/matnSharh.ts`, plus an owner's-PC measure script | harmless, nothing calls it | `verify` (owner's PC) with invented pages, layers |
+| 4 | The store, its backup and version 15 (skill `new-store`; Opus review) | harmless, stays empty | storage |
+| 5 | The Library's "Sharh" page: link, replace, unlink, count, unmatched list | usable: unmatched paragraphs open in the matn | library, markup |
+| 6 | Reading mode: the closed line, the list, previews, opening a note, Back | the feature itself | reader, selection, translate |
+| 7 | "Not sure" choices, "None of these", changing a choice | usable | storage, reader |
+| 8 | In the sharh: next / previous note, "Back to matn", Reading mode for the visit | usable | reader, selection |
+
+PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
+on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates
+STATUS, and ARCHITECTURE where a flow changes.
+
+## Risks
+
+- Two pairs, one layout, one source: books crawled from shamela.ws may split
+  paragraphs differently and were not measured.
+- Whether the up to 3 suggested places include the right one was not measured for
+  the 12 notes that have only a range.
+
+## Open question
+
+PR 3 could mark a note "Not sure" when its page prints the same number twice. That
+would catch page 90, not page 69. *Recommended: yes*, measured on both pairs before
+and after, with any confident matches it costs reported.
