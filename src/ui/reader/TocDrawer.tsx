@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TocNode } from '../../types';
 
 interface TreeNode extends TocNode {
@@ -48,6 +48,22 @@ export function TocDrawer({
     return open;
   });
 
+  // The drawer opens with the current heading in the middle of its list. The
+  // list's own scrollTop is set, never scrollIntoView, which may also scroll
+  // the page, and the page is the reader's text (CLAUDE.md, trap 7). Before
+  // paint, so the list is never seen at its top first; and once per opening,
+  // so opening a branch or scrolling the list by hand is not undone.
+  const listRef = useRef<HTMLElement>(null);
+  const activeRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const row = activeRef.current;
+    if (!list || !row) return;
+    const box = list.getBoundingClientRect();
+    const at = row.getBoundingClientRect();
+    list.scrollTop += at.top + at.height / 2 - (box.top + box.height / 2);
+  }, []);
+
   const toggle = (id: string) => {
     setExpanded((previous) => {
       const next = new Set(previous);
@@ -65,6 +81,7 @@ export function TocDrawer({
       return (
         <li key={node.id}>
           <div
+            ref={isActive ? activeRef : undefined}
             className={`flex items-start gap-1 rounded-md ${isActive ? 'bg-accent/10' : 'hover:bg-rule/40'}`}
             style={{ paddingInlineStart: depth * 12 }}
           >
@@ -110,7 +127,9 @@ export function TocDrawer({
             Close
           </button>
         </div>
-        <nav className="flex-1 overflow-auto p-2">
+        {/* overscroll-contain: the list can now open at its very end, and past
+            its end the browser would hand a flick on to the page behind. */}
+        <nav ref={listRef} className="flex-1 overflow-auto overscroll-contain p-2">
           <ul>{renderNodes(tree, 0)}</ul>
         </nav>
       </aside>

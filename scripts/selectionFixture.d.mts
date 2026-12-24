@@ -39,6 +39,14 @@ export declare const WORD_BLOCK: number;
 export declare const RENDERED_DICTIONARY: string;
 export declare function renderedRows(): FixtureRows;
 
+export declare const CONTENTS_BOOK: string;
+/** A page's heading, the titles above it first, and the page's first paragraph. */
+export interface ContentsPlace {
+  titles: string[];
+  blockId: string;
+}
+export declare function contentsBook(): { rows: FixtureRows; places: ContentsPlace[] };
+
 /** Where the harness aims: a word by block and offsets, or an honorific's drawn words. */
 export interface DeviceTarget {
   blockId: string;
@@ -55,6 +63,7 @@ export interface DeviceFixture {
 }
 
 export declare const DEVICE_TARGETS: Record<string, DeviceTarget>;
+export declare function contentsFixture(): DeviceFixture;
 export declare function deviceFixture(): DeviceFixture;
 export declare const FIXTURE_NAMES: readonly string[];
 export declare function fixture(name: string): DeviceFixture | null;

@@ -202,6 +202,86 @@ export function renderedRows() {
   };
 }
 
+// ---- a long table of contents --------------------------------------------------
+//
+// For the contents drawer (docs/plans/matn-sharh.md, PR 2): 300 chapters, of
+// which every tenth has 5 sections of 4 parts each, so 1,050 headings at three
+// depths. Each chapter without sections, and each part, is one page of two
+// paragraphs, and a paragraph names the deepest heading it is under, as an
+// imported book's does. Check R and the tablet (the `contents` fixture) use it.
+
+export const CONTENTS_BOOK = 'shamela-464647';
+const contentsHeadingId = (path) => `${CONTENTS_BOOK}:toc${path.join('.')}`;
+
+/**
+ * The book's rows, and `places`: each page's heading (its title, and the
+ * titles above it) with the page's first paragraph, in reading order.
+ */
+export function contentsBook() {
+  const tocNodes = [];
+  const pages = [];
+  const blocks = [];
+  const places = [];
+  const heading = (path, title) => {
+    tocNodes.push({
+      id: contentsHeadingId(path), bookId: CONTENTS_BOOK,
+      parentId: path.length > 1 ? contentsHeadingId(path.slice(0, -1)) : null,
+      title, pageIndex: pages.length + 1, order: tocNodes.length, depth: path.length - 1,
+    });
+  };
+  const page = (path, titles) => {
+    const pageIndex = pages.length + 1;
+    const pageId = `${CONTENTS_BOOK}:p${pageIndex}`;
+    pages.push({ id: pageId, bookId: CONTENTS_BOOK, pageIndex, volume: 1, printPage: pageIndex, rawHtml: '', fetchedAt: 1 });
+    places.push({ titles, blockId: `${pageId}:${blocks.length}` });
+    for (let i = 0; i < 2; i++) {
+      const order = blocks.length;
+      const text = `الفقرة ${order}، تحت «${titles[titles.length - 1]}». ${'وفيه بيان لما سبق من القول. '.repeat(2 + (order % 5))}`;
+      blocks.push({
+        id: `${pageId}:${order}`, bookId: CONTENTS_BOOK, pageId, order, type: 'body', text, normalized: text,
+        contentHash: `c${order}`, hadithNumber: null, tocNodeId: contentsHeadingId(path), spans: [], anchor: null,
+      });
+    }
+  };
+  for (let chapter = 1; chapter <= 300; chapter++) {
+    // Some titles wrap over lines, so the rows differ in height as real ones do.
+    const title = `الباب ${chapter}${chapter % 3 === 0 ? ' في ذكر مسائل متفرقة كتبت للتجربة وليست من كتاب حقيقي' : ''}`;
+    heading([chapter], title);
+    if (chapter % 10 !== 0) {
+      page([chapter], [title]);
+      continue;
+    }
+    for (let section = 1; section <= 5; section++) {
+      const sectionTitle = `الفصل ${section} من الباب ${chapter}`;
+      heading([chapter, section], sectionTitle);
+      for (let part = 1; part <= 4; part++) {
+        const partTitle = `المسألة ${part} من الفصل ${section} من الباب ${chapter}`;
+        heading([chapter, section, part], partTitle);
+        page([chapter, section, part], [title, sectionTitle, partTitle]);
+      }
+    }
+  }
+  return {
+    places,
+    rows: {
+      books: [{
+        id: CONTENTS_BOOK, shamelaId: 464647, title: 'كتاب الفهرس الطويل', author: '', publisher: '', edition: '',
+        volumeCount: 1, category: '', structureProfile: 'generic', importedAt: 4, importStatus: 'complete',
+        totalPages: pages.length, fetchedPages: pages.length, volumeStarts: [1], hadithCollection: null, nameIndexSize: 0,
+      }],
+      tocNodes, pages, blocks,
+    },
+  };
+}
+
+/** The tablet's copy, opened at a part deep in the book (chapter 150, section 3, part 2). */
+export function contentsFixture() {
+  const { rows, places } = contentsBook();
+  const at = places.find((place) => place.titles[place.titles.length - 1] === 'المسألة 2 من الفصل 3 من الباب 150');
+  rows.positions = [{ bookId: CONTENTS_BOOK, blockOrder: Number(at.blockId.split(':').pop()), updatedAt: 1 }];
+  return { books: [CONTENTS_BOOK], rows, targets: {} };
+}
+
 // ---- the device fixture ----------------------------------------------------
 //
 // What the dev server's fixture route hands the tablet (vite.config.ts,
@@ -264,9 +344,10 @@ export function deviceFixture() {
 }
 
 /** The fixtures the dev server serves, by name. */
-export const FIXTURE_NAMES = ['device'];
+export const FIXTURE_NAMES = ['device', 'contents'];
 
 /** A fixture by name, or null. */
 export function fixture(name) {
-  return name === 'device' ? deviceFixture() : null;
+  if (name === 'device') return deviceFixture();
+  return name === 'contents' ? contentsFixture() : null;
 }
