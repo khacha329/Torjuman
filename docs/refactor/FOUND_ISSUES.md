@@ -8363,3 +8363,32 @@ down by about 55, one line of it. Synthetic book of 1,740 paragraphs:
 
 Chrome kept its bar and nothing moved. The cause was not looked into: a height
 above that settles late, or how `useKeepPlace.ts` holds the place, is a guess.
+
+## 262. Reopening a book can move the saved place back a paragraph, again and again (2026-12-24, by running)
+
+Opened at its saved place, a book can stand right (the saved paragraph just
+under the header) while the header's ج/ص and heading, the contents drawer and
+the saved place all keep the paragraph before it. 900 ms later that one is
+saved, so the next opening starts one paragraph higher. Nothing is touched.
+Seen first in PR 103's 960×600 picture; PR 103 did not cause it.
+
+Measured in Chromium on the synthetic contents book. `main` (d892604), six
+openings in a row at 960×600: 300 became 296 in one run and 298 in another,
+848 became 847. The branch of PR 103, the same: 300 became 295. One opening each
+from 12 places on `main`, reloaded: 5 and 7 of 12 fell back at 960×600 (device
+scale 1 and 1.5), 3 of 12 at 893×391, 1 of 12 at 533×751, 0 of 12 at 600×960.
+Opened from the Library: 4, 5, 2, 0 and 0. It varies from run to run. Not
+measured on the tablet itself, and links and Contents jumps were not measured.
+
+Why, from a log inside `BlockList` and React: the restore lands, the paragraph
+above it shrinks from its estimate, and `topIndex` goes from 847 to 848. React
+renders `BlockList` twice before it commits that. The second render finds the
+first one's `topIndex` already in the hook, not the committed one, so the effect
+that calls `onVisibleBlockChange` counts as unchanged and never runs. Why React
+renders twice there was not traced (react-dom 19.2.8; the virtualizer asking for
+a render while the list renders is a guess). `ReaderScreen` keeps 847 until the
+top paragraph changes again, which a scroll does. The effects beside it, for the middle paragraph
+and the range on screen, are written the same way.
+
+To try: report from an effect that runs on every commit and compares with the
+last value sent (a ref), and a check in R that opens a book several times.
