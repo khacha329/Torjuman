@@ -151,6 +151,8 @@ STATUS, and ARCHITECTURE where a flow changes.
 
 ## Risks
 
+- PRs 6 and 8: Android Back to an entry of the same open book relies on the browser's own
+  scroll restoration, which PR 1 does not check. Test it before relying on it.
 - Two pairs, one layout, one source: books crawled from shamela.ws may split
   paragraphs differently and were not measured.
 - Whether the up to 3 suggested places include the right one was not measured for

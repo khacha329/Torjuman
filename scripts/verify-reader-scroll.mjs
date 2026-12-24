@@ -1486,14 +1486,28 @@ async function linkedBlock(page, profile) {
   );
 
   const { width, height } = profile.options.viewport;
-  await page.waitForTimeout(1100); // the tap is no longer recent, as when a tablet is turned in the hand
+  // Each right after a touch, as when a thumb rests on the text: the page is
+  // moved by the new width, not by the reader.
+  const tapLinked = () => page.locator(`[data-block-id="${blockId(LINK_SECOND)}"]`).tap({ position: { x: 60, y: 12 } });
+  await tapLinked();
+  await page.waitForTimeout(400); // past the double-tap, so the next tap is a tap of its own
+  if (profile.short === 'landscape') {
+    await page.getByRole('button', { name: 'Hide cards' }).click();
+    await settle(page, 900);
+    await page.getByRole('button', { name: 'Show cards' }).first().click();
+    await page.waitForTimeout(PAST_SAVE_MS);
+    const toggled = await savedPosition(page);
+    const toggledTop = await topBlock(page);
+    check('  hiding and showing the cards keeps the block and saves nothing', toggled === LINK_SAVED && toggledTop === LINK_SECOND, `top block ${toggledTop}, saved ${toggled}`);
+    await tapLinked();
+  }
   await page.setViewportSize({ width: height, height: width });
   await settle(page, 900);
   await page.setViewportSize({ width, height });
   await page.waitForTimeout(PAST_SAVE_MS);
   const turned = await savedPosition(page);
   const turnedTop = await topBlock(page);
-  check('  turning the screen and back keeps the block and saves nothing', turned === LINK_SAVED && turnedTop === LINK_SECOND, `top block ${turnedTop}, saved ${turned}`);
+  check('  turning the screen just after a touch, and back, keeps the block and saves nothing', turned === LINK_SAVED && turnedTop === LINK_SECOND, `top block ${turnedTop}, saved ${turned}`);
 
   await page.mouse.move(width / 3, height / 2);
   for (let i = 0; i < 6; i++) {

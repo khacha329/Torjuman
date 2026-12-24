@@ -8303,3 +8303,12 @@ runs 46 px past the bottom: "Clear any marks" is out of reach. Measured in
 Chromium at 893×391. Older than 256's fix, which leaves it as it was. A rail
 that fits (two columns, or fewer buttons for a word) would settle this and what
 is left of 256.
+
+## 258. A malformed `%` in a reader address stops the app (2026-12-24, by reading; found by the review of the matn–sharḥ plan's PR 1)
+
+`parseHash` (`app/router.ts`) decodes the book id, and since that PR the block
+id, with `decodeURIComponent`, which throws on a broken escape such as `%E0%`.
+It runs inside `useRoute`'s snapshot, so the throw reaches the first render.
+Only an address edited or cut short by hand can hold one: the app encodes both
+ids. Older than the block id for the book id. Opening the Library instead would
+settle it.

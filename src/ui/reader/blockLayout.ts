@@ -102,6 +102,18 @@ export function settleOn(
   align: 'start' | 'center',
 ): void {
   let attempts = 0;
+  // A drag or wheel while the jump is still being checked is the reader
+  // leaving: the page is his from then on, and is not pulled back.
+  let left = false;
+  const leave = () => {
+    left = true;
+  };
+  window.addEventListener('touchmove', leave, { passive: true });
+  window.addEventListener('wheel', leave, { passive: true });
+  const done = () => {
+    window.removeEventListener('touchmove', leave);
+    window.removeEventListener('wheel', leave);
+  };
   const visible = () => window.innerHeight - topInset;
   // Where a block's top should land: centred in what the header leaves
   // visible, or — for a block taller than that — just below the header, so
@@ -147,11 +159,12 @@ export function settleOn(
       requestAnimationFrame(() => {
         attempts++;
         const element = listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
-        if (!element || attempts >= 8) return;
+        if (!element || left || attempts >= 8) return done();
         const rect = element.getBoundingClientRect();
         const off = rect.top - landingTop(rect.height);
         if (Math.abs(off) > 4) attempt({ top: rect.top, height: rect.height });
         else if (!confirming) check(true);
+        else done();
       }),
     );
   const attempt = (landed: { top: number; height: number } | null) => {
