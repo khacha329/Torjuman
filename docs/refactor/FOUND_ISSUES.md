@@ -8312,3 +8312,38 @@ It runs inside `useRoute`'s snapshot, so the throw reaches the first render.
 Only an address edited or cut short by hand can hold one: the app encodes both
 ids. Older than the block id for the book id. Opening the Library instead would
 settle it.
+
+## 259. A flick just after a Contents jump can be pulled back to the target (2026-12-24, measured on the tablet)
+
+`settleOn` (`ui/reader/blockLayout.ts`) aims a jump to the top of the screen
+with TanStack's `scrollToIndex`, which keeps the block as its own target for up
+to 5 s (`scrollState`, `reconcileScroll` in virtual-core 3.17.8). If the reader
+moves off before that has settled, the next height that changes above scrolls
+the page back to the target. The matn–sharḥ plan's PR 1 made `settleOn` stop
+its own re-aiming at a drag or wheel, but not the library's, so the comment on
+`left` there promises more than it does. Go to page and restoring the saved
+place use the same path; only Contents jumps and links to a block were flicked.
+
+Measured with adb flicks 0.05 to 0.9 s after the tap: on that branch 4 of 80
+Contents flicks were re-aimed, 1 of the 50 on the production build, three of
+them visibly (97 to 545 px back, then the flick carried on). None of 40 flicks
+after a link was. `main` before that branch: 1 of 15, re-aimed five times.
+
+Tried once and reverted: `start` jumps through `scrollToOffset`, as centred
+jumps go. Read from the library's own state on the tablet, it then held no
+block after a flick, where the old build held block 800 after one. But a jump
+landed 0.2 to 0.3 px low, where `scrollToIndex` lands 0.7 to 0.8 px high. That
+leaves a hairline of the paragraph before it under the header, which check R
+takes for the top one: 4 of its 217 checks failed (block 699 for 700, 94 for
+95). `settleOn` accepts a landing up to 4 px off, so it does not correct this.
+The next try needs a landing that is exact, or just past the header's edge.
+
+## 260. A flick within 0.15 s of tapping a Contents entry can be ignored (2026-12-24, measured on the tablet)
+
+The page lands on the entry and stays there, as if not touched. Measured in
+portrait, in Chrome and DuckDuckGo, with adb: up to about 0.15 s after the tap on
+the production build, up to about 0.45 s on the dev server, `main` the same.
+Nothing scrolls the page back: the finger lands while the page is still busy
+closing the drawer and drawing the new place, so the browser probably gives the
+swipe to the old picture (inferred, not proven). A finger seldom follows a tap
+that fast. Left alone by the owner's decision of 2026-12-24.
