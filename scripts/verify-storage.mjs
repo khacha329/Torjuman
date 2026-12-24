@@ -29,7 +29,7 @@
 //      stub page served by page.route at /__dcheck/ builds the old database
 //      with raw IndexedDB if the scenario has one, then the page goes to the
 //      app, which opens it with the real minified `init`; the script polls
-//      (from Node) until the database reports version 14 and the first boot
+//      (from Node) until the database reports version 15 and the first boot
 //      has seeded the bundled matching-ayah resource, then dumps the schema.
 //      Rows are not recorded here: the app seeds profiles, settings and QUL
 //      rows itself. Its uncaught page errors and console errors are, sorted
@@ -75,6 +75,8 @@
 //     derived `entities`, which an upgrade empties;
 //   - a version 14 work backup restores all it holds, and leaves the tablet's
 //     own matn links (version 15) as they were;
+//   - a restored link joined to the tablet's own keeps the later row, the later
+//     choice for each note and one active sharḥ for each matn (JOINED_LINKS);
 //   - every refused whole-tablet file left rows and localStorage untouched;
 //   - the share adapter's ignored writes left the visitor's database untouched;
 //   - the code's BOOK_STORES is EXPECTED_BOOK_STORES below, name for name and
@@ -627,6 +629,24 @@ function assert(label, ok) {
   if (!ok) failures.push(label);
 }
 
+/**
+ * `import-joins-links` after the restore, by hand, from the rows the harness
+ * puts in: [matn, sharḥ, active, matcher, [note, answer, stands]…]. Matcher 0
+ * is a row that must be rebuilt before its choices are believed.
+ */
+const JOINED_LINKS = [
+  [990001, 990006, false, 1, ['1', 'place', true], ['3', 'place', true]],
+  [990001, 990007, false, 0, ['1', 'none', true], ['2', 'place', false]],
+  [990001, 990008, true, 1, ['1', 'place', true]],
+  [990002, 990009, true, 1, ['1', 'place', true]],
+  // Two were on, one in the file and one here: the one changed last stays on.
+  [990003, 990006, false, 1, ['1', 'place', true]],
+  [990003, 990007, true, 1, ['1', 'place', true]],
+  // Unlinked here after the file was made: it stays unlinked.
+  [990004, 990006, false, 1, ['1', 'place', true]],
+  [990004, 990007, false, 1, ['1', 'place', true]],
+];
+
 let upgradesChecked = 0;
 /**
  * Every row put in an old database is there after the upgrade, unchanged, and a
@@ -758,6 +778,15 @@ try {
         'work backup: the matn links restored on a fresh tablet equal the rows they were made from',
         links.length > 0 && JSON.stringify(outputs['import-fresh'].rows.matnSharhLinks) === JSON.stringify(links),
       );
+      const joined = outputs['import-joins-links'].rows.matnSharhLinks.map((row) => [
+        row.matnShamelaId, row.sharhShamelaId, row.active, row.matchedFrom.matcher,
+        ...row.choices.map((made) => [made.noteBlockId.split(':').pop(), made.answer.kind, made.stands]),
+      ]);
+      JOINED_LINKS.forEach((expected, i) => assert(
+        `work backup: joined links, expected ${JSON.stringify(expected)}, got ${JSON.stringify(joined[i])}`,
+        JSON.stringify(joined[i]) === JSON.stringify(expected),
+      ));
+      assert('work backup: joined links, no other row', joined.length === JOINED_LINKS.length);
       // The tablet's own links before the restore, and everything the file has.
       const older = outputs['import-version-14'];
       const own = older.result.snapshots.before.matnSharhLinks;

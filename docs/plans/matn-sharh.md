@@ -150,6 +150,10 @@ words. One that lapses is kept, marked, and shown as "Not sure"; it stands again
 words come back. A restore joins a backup's links to the tablet's: of a pair in both, the
 row changed later, with the choices of both. Left for PR 5: what identifies a book's text
 in `matchedFrom`, and naming the links in the backup's count (`describeWorkBundle`).
+For PR 7: "None of these" on a note that has only a range must name the range's ends as
+offered, or no matn word holds it; and a choice taken back must be stored as an answer,
+or an older backup brings it in again. A choice is found by block id: a line added to a
+page moves the ids after it, and the choices there are asked again.
 
 PRs 5–8 carry screenshots at 960×600 and 600×960. The owner checks 1, 2, 6 and 8
 on the tablet, with Android Back in Chrome and in DuckDuckGo. Each PR updates

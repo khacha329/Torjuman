@@ -384,7 +384,9 @@ export async function listMatnSharhLinksOfSharh(
 /**
  * Writes the link and, when it is active, turns the matn's others off, in one
  * transaction: a failure between two would leave the matn with two sharḥs, or
- * with none. The others keep their `updatedAt`: nothing in them was decided.
+ * with none. Being turned off is a change like any other, so they take the
+ * link's `updatedAt`: with their old one, a backup made before would turn them
+ * on again when it is restored.
  */
 export async function putMatnSharhLink(
   handle: () => IDBPDatabase<Schema>,
@@ -397,7 +399,7 @@ export async function putMatnSharhLink(
       )
     : [];
   await Promise.all([
-    ...others.map((other) => tx.store.put({ ...other, active: false })),
+    ...others.map((other) => tx.store.put({ ...other, active: false, updatedAt: link.updatedAt })),
     tx.store.put(link),
   ]);
   await tx.done;
@@ -431,7 +433,13 @@ export async function mergeMatnSharhLinks(
       .filter((row) => row.active)
       .reduce<MatnSharhLink | null>((last, row) => (last && last.updatedAt > row.updatedAt ? last : row), null);
     await Promise.all(
-      [...rows.values()].map((row) => tx.store.put({ ...row, active: row === active })),
+      [...rows.values()].map((row) =>
+        tx.store.put(
+          active && row.active && row !== active
+            ? { ...row, active: false, updatedAt: active.updatedAt }
+            : row,
+        ),
+      ),
     );
   }
   await tx.done;
@@ -443,15 +451,18 @@ function joinLinks(own: MatnSharhLink, file: MatnSharhLink): MatnSharhLink {
   const [from, otherFrom] = [kept.matchedFrom, other.matchedFrom];
   const sameTexts =
     from.matcher === otherFrom.matcher && from.matn === otherFrom.matn && from.sharh === otherFrom.sharh;
+  let { matchedFrom } = kept;
   const choices = new Map(kept.choices.map((choice) => [choice.noteBlockId, choice]));
   for (const choice of other.choices) {
     const same = choices.get(choice.noteBlockId);
     if (same && same.chosenAt >= choice.chosenAt) continue;
     // Whether it stands was judged on the other row's texts. On different ones
-    // nobody has judged it, so it waits, unsure, for the next rebuild.
+    // nobody has judged it, so it is unsure until a rebuild does, and the row
+    // asks for one: its own texts may be today's, and then nothing else would.
+    if (!sameTexts) matchedFrom = { ...matchedFrom, matcher: 0 };
     choices.set(choice.noteBlockId, { ...choice, stands: choice.stands && sameTexts });
   }
-  return { ...kept, choices: [...choices.values()] };
+  return { ...kept, matchedFrom, choices: [...choices.values()] };
 }
 
 // The owner's confirmed ḥadīth per quoted passage (version 13; see

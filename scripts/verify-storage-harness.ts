@@ -1363,28 +1363,39 @@ const phases: Record<string, Phase> = {
       delete bundle.matnSharhLinks;
       bundle.version = 14;
     }
-    // Links made on this tablet, met by the file's two (990007, on, and 990006,
-    // off). 990007: changed here since, so this row is kept and stays off, with
-    // its own later choice for note 1; the file's older one for note 2 it lacks
-    // comes in, not standing, since this row was matched on another text.
-    // 990006: older here, so the file's row wins, and this one's choice for
-    // note 3 comes in standing, the texts being the same. 990008: only here,
-    // and changed last, so it is the one that stays on. And another matn's.
+    // Links made on this tablet, and what the file brings to each matn.
     if (input.ownLinks) {
-      const file = (bundle.matnSharhLinks as Row[] | undefined)?.find((row) => row.sharhShamelaId === 990007);
-      (file?.choices as Row[] | undefined)?.push(choice(990007, 2));
+      const inFile = bundle.matnSharhLinks as Row[] | undefined;
+      // 990001: the file has 990007, on, and 990006, off. 990007 was changed
+      // here since, on another text of the sharḥ: this row is kept, off, with
+      // its own later choice for note 1; the file's later one for note 2 comes
+      // in, not judged on this text, so the row must be rebuilt. 990006 is
+      // older here: the file's row wins, and this one's choice for note 3 comes
+      // in standing, the texts being the same. 990008, only here, is on.
+      (inFile?.find((row) => row.sharhShamelaId === 990007)?.choices as Row[] | undefined)
+        ?.push(choice(990007, 2, { chosenAt: T0 + 8 }));
+      // 990003: a link on in the file and another on here, changed later.
+      // 990004: linked, replaced and unlinked here since the file was made.
+      inFile?.push(link(990003, 990006, { updatedAt: T0 + 5 }), link(990004, 990006, { updatedAt: T0 + 5 }));
       await pageHelpers().put({
         matnSharhLinks: [
           link(990001, 990007, {
             active: false, updatedAt: T0 + 20,
             matchedFrom: { matcher: 1, matn: 'matn-text-1', sharh: 'sharh-text-2' },
-            choices: [choice(990007, 1, { answer: { kind: 'none', offered: [{ blockId: `${A}:p1:0`, word: 2 }] }, chosenAt: T0 + 20 })],
+            choices: [
+              choice(990007, 1, { answer: { kind: 'none', offered: [{ blockId: `${A}:p1:0`, word: 2 }] }, chosenAt: T0 + 20 }),
+              choice(990007, 2),
+            ],
           }),
           link(990001, 990006, { active: false, updatedAt: T0 - 5, choices: [choice(990006, 3)] }),
           link(990001, 990008, { updatedAt: T0 + 30 }),
           link(990002, 990009),
+          link(990003, 990007, { updatedAt: T0 + 9 }),
         ],
       });
+      await s.putMatnSharhLink(link(990004, 990006, { updatedAt: T0 + 5 }) as never);
+      await s.putMatnSharhLink(link(990004, 990007, { updatedAt: T0 + 10 }) as never);
+      await s.putMatnSharhLink(link(990004, 990007, { active: false, updatedAt: T0 + 20 }) as never);
       await record.snapshot('before');
     }
     if (input.extraReferencedBook) {

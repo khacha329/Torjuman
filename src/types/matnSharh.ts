@@ -91,7 +91,9 @@ export interface MatnSharhLink {
   choices: MatnSharhChoice[];
   /**
    * What `result` was made from; when one of them differs, it is rebuilt. The
-   * two books' are opaque, compared for equality and nothing else.
+   * two books' are opaque, compared for equality and nothing else. `matcher` 0
+   * is no matcher's number: a restore writes it on a row it brought choices to
+   * from another text, so that a rebuild judges them.
    */
   matchedFrom: { matcher: number; matn: string; sharh: string };
   /** When the owner linked the two. */
