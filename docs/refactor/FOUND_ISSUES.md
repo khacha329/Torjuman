@@ -8347,3 +8347,19 @@ Nothing scrolls the page back: the finger lands while the page is still busy
 closing the drawer and drawing the new place, so the browser probably gives the
 swipe to the old picture (inferred, not proven). A finger seldom follows a tap
 that fast. Left alone by the owner's decision of 2026-12-24.
+
+## 261. In DuckDuckGo the text can move by a line when the address bar hides (2026-12-24, measured on the tablet)
+
+A flick in the open contents drawer makes DuckDuckGo hide its address bar, so
+the page's view grows by 64 CSS px, and the text behind the drawer can move
+down by about 55, one line of it. Synthetic book of 1,740 paragraphs:
+
+- Opened at its saved place: moved in 4 of 5 runs in portrait (one flick or
+  three) and 1 of 1 in landscape. `main`'s drawer does the same (portrait, 1 of
+  1), so the drawer's scroll to the current heading is not the cause.
+- Opened by a link in the middle of the book: did not move, 3 of 3.
+- Opened by a link at its last page: moved in 3 of 3, by 54 to 73 px. There the page may simply
+  have no more to scroll once the view has grown. Not run on `main`.
+
+Chrome kept its bar and nothing moved. The cause was not looked into: a height
+above that settles late, or how `useKeepPlace.ts` holds the place, is a guess.
