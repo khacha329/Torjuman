@@ -4,7 +4,7 @@
   "scenarios": {
     "bundle/fresh": {
       "schema": {
-        "version": 14,
+        "version": 15,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -20,6 +20,7 @@
           {"name":"hadiths","keyPath":"reference","autoIncrement":false,"indexes":[]},
           {"name":"libraryFolders","keyPath":"id","autoIncrement":false,"indexes":[]},
           {"name":"marks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byStartBlock","keyPath":"startBlockId","unique":false,"multiEntry":false}]},
+          {"name":"matnSharhLinks","keyPath":["matnShamelaId","sharhShamelaId"],"autoIncrement":false,"indexes":[{"name":"bySharh","keyPath":"sharhShamelaId","unique":false,"multiEntry":false}]},
           {"name":"narratorProfiles","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byNaming","keyPath":"namings","unique":false,"multiEntry":true},{"name":"byShard","keyPath":"shard","unique":false,"multiEntry":false}]},
           {"name":"pages","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookPage","keyPath":["bookId","pageIndex"],"unique":false,"multiEntry":false}]},
           {"name":"positions","keyPath":"bookId","autoIncrement":false,"indexes":[]},
@@ -39,18 +40,19 @@
       "pageErrors": [],
       "consoleErrors": []
     },
-    "bundle/upgrade-v1base": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v7": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v8": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v9": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v10": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v11": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v12": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/upgrade-v13": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
-    "bundle/reopen-v14": {"schema":{"version":14,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v1base": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v7": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v8": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v9": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v10": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v11": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v12": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v13": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/upgrade-v14": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
+    "bundle/reopen-v15": {"schema":{"version":15,"stores":"as today"},"pageErrors":[],"consoleErrors":[]},
     "harness/fresh": {
       "schema": {
-        "version": 14,
+        "version": 15,
         "stores": [
           {"name":"biographyEntries","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false}]},
           {"name":"blocks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookOrder","keyPath":["bookId","order"],"unique":false,"multiEntry":false},{"name":"byPage","keyPath":"pageId","unique":false,"multiEntry":false}]},
@@ -66,6 +68,7 @@
           {"name":"hadiths","keyPath":"reference","autoIncrement":false,"indexes":[]},
           {"name":"libraryFolders","keyPath":"id","autoIncrement":false,"indexes":[]},
           {"name":"marks","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byStartBlock","keyPath":"startBlockId","unique":false,"multiEntry":false}]},
+          {"name":"matnSharhLinks","keyPath":["matnShamelaId","sharhShamelaId"],"autoIncrement":false,"indexes":[{"name":"bySharh","keyPath":"sharhShamelaId","unique":false,"multiEntry":false}]},
           {"name":"narratorProfiles","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byNaming","keyPath":"namings","unique":false,"multiEntry":true},{"name":"byShard","keyPath":"shard","unique":false,"multiEntry":false}]},
           {"name":"pages","keyPath":"id","autoIncrement":false,"indexes":[{"name":"byBook","keyPath":"bookId","unique":false,"multiEntry":false},{"name":"byBookPage","keyPath":["bookId","pageIndex"],"unique":false,"multiEntry":false}]},
           {"name":"positions","keyPath":"bookId","autoIncrement":false,"indexes":[]},
@@ -82,7 +85,7 @@
           {"name":"wordGlosses","keyPath":"word","autoIncrement":false,"indexes":[]}
         ]
       },
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [],
@@ -98,6 +101,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -116,8 +120,8 @@
       "localStorage": []
     },
     "harness/upgrade-v1base": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -151,6 +155,7 @@
         ],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [
           {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
@@ -186,8 +191,8 @@
       "localStorage": []
     },
     "harness/upgrade-v7": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [],
         "blocks": [
@@ -227,6 +232,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [
           {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
@@ -271,8 +277,8 @@
       "localStorage": []
     },
     "harness/upgrade-v8": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -314,6 +320,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [
           {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
@@ -358,8 +365,8 @@
       "localStorage": []
     },
     "harness/upgrade-v9": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -401,6 +408,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [
           {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
@@ -447,8 +455,8 @@
       "localStorage": []
     },
     "harness/upgrade-v10": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -490,6 +498,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -539,8 +548,8 @@
       "localStorage": []
     },
     "harness/upgrade-v11": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -582,6 +591,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -633,8 +643,8 @@
       "localStorage": []
     },
     "harness/upgrade-v12": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -680,6 +690,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -731,8 +742,8 @@
       "localStorage": []
     },
     "harness/upgrade-v13": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -781,6 +792,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -831,9 +843,114 @@
       },
       "localStorage": []
     },
-    "harness/reopen-v14": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+    "harness/upgrade-v14": {
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
+      "rows": {
+        "biographyEntries": [
+          {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
+        ],
+        "blocks": [
+          {"id":"shamela-990001:p1:0","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":0,"type":"body","text":"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.","normalized":"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p1:1","bookId":"shamela-990001","pageId":"shamela-990001:p1","order":1,"type":"body","text":"الطهارة شرط الصلاة في هذا المثال.","normalized":"الطهاره شرط الصلاه في هذا المثال.","contentHash":"hash-1","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990001:p2:2","bookId":"shamela-990001","pageId":"shamela-990001:p2","order":2,"type":"body","text":"باب آخر من النص التجريبي.","normalized":"باب اخر من النص التجريبي.","contentHash":"hash-2","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null},
+          {"id":"shamela-990002:p1:0","bookId":"shamela-990002","pageId":"shamela-990002:p1","order":0,"type":"body","text":"ترجمة رجل من الرواة، نص تجريبي.","normalized":"ترجمه رجل من الرواه، نص تجريبي.","contentHash":"hash-0","hadithNumber":null,"tocNodeId":null,"spans":[],"anchor":null}
+        ],
+        "bookPlacements": [
+          {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+          {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+          {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+        ],
+        "books": [
+          {"id":"shamela-990001","shamelaId":990001,"title":"كتاب المثال","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000000,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"},
+          {"id":"shamela-990002","shamelaId":990002,"title":"كتاب التراجم","author":"مؤلف تجريبي","publisher":"","edition":"","volumeCount":1,"category":"","structureProfile":"generic","importedAt":1772000000001,"importStatus":"complete","totalPages":2,"fetchedPages":2,"volumeStarts":[1],"hadithCollection":null,"role":"reading"}
+        ],
+        "cards": [
+          {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+          {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+        ],
+        "crawlStates": [
+          {"bookId":"shamela-990001","status":"complete","nextPage":3,"failedPages":[],"updatedAt":1772000000000}
+        ],
+        "dictionaryEntries": [
+          {"id":"dict-b1","bookId":"shamela-990002","root":"كتب","rootDisplay":"كتب","pageIndex":1,"volume":1,"printPage":11}
+        ],
+        "entities": [],
+        "explanationCards": [
+          {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+        ],
+        "glossary": [
+          {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+          {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+        ],
+        "hadithConfirmations": [
+          {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+          {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+        ],
+        "hadiths": [
+          {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+        ],
+        "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+        "marks": [
+          {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+        ],
+        "matnSharhLinks": [],
+        "narratorProfiles": [
+          {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
+          {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
+        ],
+        "pages": [
+          {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990001:p2","bookId":"shamela-990001","pageIndex":2,"volume":1,"printPage":12,"rawHtml":"<p>صفحة 2</p>","fetchedAt":1772000000000},
+          {"id":"shamela-990002:p1","bookId":"shamela-990002","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000}
+        ],
+        "positions": [
+          {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+          {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+        ],
+        "profiles": [
+          {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+        ],
+        "quickTranslations": [
+          {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+          {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+        ],
+        "qulCompilations": [
+          {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+        ],
+        "qulEntries": [
+          {"id":"qul-d1|112:1","resourceId":"qul-d1","key":"112:1","value":{"text":"تفسير تجريبي"}},
+          {"id":"qul-d1|112:2","resourceId":"qul-d1","key":"112:2","value":{"text":"تفسير آخر"}}
+        ],
+        "qulResources": [
+          {"id":"qul-d1","kind":"tafsir","name":"Synthetic tafsir","fileName":"synthetic.json","byteSize":100,"entryCount":2,"format":"json","importedAt":1772000000000}
+        ],
+        "quranVerses": [
+          {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+        ],
+        "settings": [
+          {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+        ],
+        "shareRecords": [
+          {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+        ],
+        "sharhCards": [
+          {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+        ],
+        "tocNodes": [
+          {"id":"shamela-990001:toc0","bookId":"shamela-990001","parentId":null,"title":"الباب الأول","pageIndex":1,"order":0,"depth":0},
+          {"id":"shamela-990001:toc1","bookId":"shamela-990001","parentId":null,"title":"الباب الثاني","pageIndex":2,"order":1,"depth":0},
+          {"id":"shamela-990002:toc0","bookId":"shamela-990002","parentId":null,"title":"باب","pageIndex":1,"order":0,"depth":0}
+        ],
+        "wordGlosses": [
+          {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+        ]
+      },
+      "localStorage": []
+    },
+    "harness/reopen-v15": {
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -883,6 +1000,10 @@
         "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+        ],
+        "matnSharhLinks": [
+          {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+          {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
         ],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -938,8 +1059,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulResources": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -981,6 +1102,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -1028,8 +1150,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulEntries": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1071,6 +1193,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -1117,8 +1240,8 @@
       "localStorage": []
     },
     "harness/odd-v10-without-qulCompilations": {
-      "schema": {"version":14,"stores":"as today"},
-      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":14}]],
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [["init",{"value":"(undefined)"}],["schemaVersion",{"value":15}]],
       "rows": {
         "biographyEntries": [
           {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -1160,6 +1283,7 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -1306,6 +1430,9 @@
         ["listLibraryFolders",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putLibraryFolder",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteLibraryFolder",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["listMatnSharhLinks",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["listMatnSharhLinksOfSharh",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
+        ["putMatnSharhLink",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["getHadithConfirmations",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["putHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["deleteHadithConfirmation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1317,7 +1444,7 @@
         ["deleteQuickTranslation",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["exportWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["importWork",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
-        ["schemaVersion",{"value":14}],
+        ["schemaVersion",{"value":15}],
         ["listStoreNames",{"threw":"Error: StorageAdapter.init() has not been awaited"}],
         ["countStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["readStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
@@ -1325,12 +1452,12 @@
         ["putStoreRows",{"rejected":"Error: StorageAdapter.init() has not been awaited"}],
         ["clearAllStores",{"rejected":"Error: StorageAdapter.init() has not been awaited"}]
       ],
-      "methodsCovered": 103,
+      "methodsCovered": 106,
       "rows": {"(no database)":[]},
       "localStorage": []
     },
     "family/books": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBook A",{"value":"(undefined)"}],
@@ -1397,6 +1524,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -1415,7 +1543,7 @@
       "localStorage": []
     },
     "family/toc": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putTocNodes",{"value":"(undefined)"}],
@@ -1445,6 +1573,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -1467,7 +1596,7 @@
       "localStorage": []
     },
     "family/toc-replace": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         [
@@ -1596,6 +1725,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
             {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -1699,6 +1832,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -1807,6 +1944,10 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [
+          {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+          {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+        ],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -1859,7 +2000,7 @@
       "localStorage": []
     },
     "family/pages": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putPage shamela-990001 p3",{"value":"(undefined)"}],
@@ -1927,6 +2068,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [
           {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":10,"rawHtml":"<p>صفحة 1</p>","fetchedAt":1772000000000},
@@ -1952,7 +2094,7 @@
       "localStorage": []
     },
     "family/blocks": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBlocks([])",{"value":"(undefined)"}],
@@ -2072,6 +2214,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2090,7 +2233,7 @@
       "localStorage": []
     },
     "family/entities-dictionary": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putEntities([])",{"value":"(undefined)"}],
@@ -2199,6 +2342,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2217,7 +2361,7 @@
       "localStorage": []
     },
     "family/marks": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putMarks([])",{"value":"(undefined)"}],
@@ -2273,6 +2417,7 @@
           {"id":"mark-3","bookId":"shamela-990002","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false},
           {"id":"mark-4","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2291,7 +2436,7 @@
       "localStorage": []
     },
     "family/cards": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCard a1",{"value":"(undefined)"}],
@@ -2415,6 +2560,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2433,7 +2579,7 @@
       "localStorage": []
     },
     "family/profiles": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putProfile",{"value":"(undefined)"}],
@@ -2485,6 +2631,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2505,7 +2652,7 @@
       "localStorage": []
     },
     "family/glossary": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putGlossaryEntry gloss-b",{"value":"(undefined)"}],
@@ -2550,6 +2697,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2568,7 +2716,7 @@
       "localStorage": []
     },
     "family/retrieval-cache": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQuranVerse",{"value":"(undefined)"}],
@@ -2620,6 +2768,7 @@
         ],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2640,7 +2789,7 @@
       "localStorage": []
     },
     "family/qul": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putQulResource zeta",{"value":"(undefined)"}],
@@ -2708,6 +2857,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2730,7 +2880,7 @@
       "localStorage": []
     },
     "family/biography": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putBiographyEntries",{"value":"(undefined)"}],
@@ -2780,6 +2930,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2798,7 +2949,7 @@
       "localStorage": []
     },
     "family/crawl-position-settings": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putCrawlState",{"value":"(undefined)"}],
@@ -2858,6 +3009,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [{"bookId":"shamela-990001","blockOrder":12,"updatedAt":1772000000000}],
@@ -2878,7 +3030,7 @@
       "localStorage": []
     },
     "family/explanation-sharh": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putExplanationCard a1",{"value":"(undefined)"}],
@@ -2923,6 +3075,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -2943,7 +3096,7 @@
       "localStorage": []
     },
     "family/narrators": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putNarratorProfiles([])",{"value":"(undefined)"}],
@@ -2999,6 +3152,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": {
           "count": 501,
           "first": {
@@ -3036,7 +3190,7 @@
       "localStorage": []
     },
     "family/share-records": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putShareRecord share-1",{"value":"(undefined)"}],
@@ -3078,6 +3232,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -3099,7 +3254,7 @@
       "localStorage": []
     },
     "family/word-glosses": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["putWordGloss",{"value":"(undefined)"}],
@@ -3145,6 +3300,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -3166,7 +3322,7 @@
       "localStorage": []
     },
     "family/library-arrangement": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listBookPlacements (empty)",{"value":[]}],
@@ -3260,6 +3416,101 @@
           {"id":"folder-c","name":"أول","collapsed":false,"createdAt":1772000000001}
         ],
         "marks": [],
+        "matnSharhLinks": [],
+        "narratorProfiles": [],
+        "pages": [],
+        "positions": [],
+        "profiles": [],
+        "quickTranslations": [],
+        "qulCompilations": [],
+        "qulEntries": [],
+        "qulResources": [],
+        "quranVerses": [],
+        "settings": [],
+        "shareRecords": [],
+        "sharhCards": [],
+        "tocNodes": [],
+        "wordGlosses": []
+      },
+      "localStorage": []
+    },
+    "family/matn-sharh-links": {
+      "schema": {"version":15,"stores":"as today"},
+      "steps": [
+        ["init",{"value":"(undefined)"}],
+        ["listMatnSharhLinks (empty)",{"value":[]}],
+        ["putMatnSharhLink 990001 to 990006",{"value":"(undefined)"}],
+        ["putMatnSharhLink 990002 to 990006 (one sharḥ of two matns)",{"value":"(undefined)"}],
+        ["putMatnSharhLink 990001 to 990007 (replaces 990006)",{"value":"(undefined)"}],
+        [
+          "listMatnSharhLinks 990001 (990006 off, its choice kept)",
+          {
+            "value": [
+              {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005},
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+            ]
+          }
+        ],
+        [
+          "listMatnSharhLinks 990002 (still on)",
+          {
+            "value": [
+              {"matnShamelaId":990002,"sharhShamelaId":990006,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
+            ]
+          }
+        ],
+        ["listMatnSharhLinks 990000 (none)",{"value":[]}],
+        [
+          "listMatnSharhLinksOfSharh 990006",
+          {
+            "value": [
+              {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005},
+              {"matnShamelaId":990002,"sharhShamelaId":990006,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
+            ]
+          }
+        ],
+        ["putMatnSharhLink 990001 to 990006, still off, with no match",{"value":"(undefined)"}],
+        [
+          "listMatnSharhLinks 990001 (990007 still on)",
+          {
+            "value": [
+              {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"unsupported-layout"},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000006},
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+            ]
+          }
+        ],
+        ["deleteBook, the matn",{"value":"(undefined)"}],
+        ["deleteBook, the sharḥ",{"value":"(undefined)"}],
+        [
+          "listMatnSharhLinks 990001 after both are deleted",
+          {
+            "value": [
+              {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"unsupported-layout"},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000006},
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+            ]
+          }
+        ]
+      ],
+      "rows": {
+        "biographyEntries": [],
+        "blocks": [],
+        "bookPlacements": [],
+        "books": [],
+        "cards": [],
+        "crawlStates": [],
+        "dictionaryEntries": [],
+        "entities": [],
+        "explanationCards": [],
+        "glossary": [],
+        "hadithConfirmations": [],
+        "hadiths": [],
+        "libraryFolders": [],
+        "marks": [],
+        "matnSharhLinks": [
+          {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"unsupported-layout"},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000006},
+          {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005},
+          {"matnShamelaId":990002,"sharhShamelaId":990006,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
+        ],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -3278,7 +3529,7 @@
       "localStorage": []
     },
     "family/hadith-confirmations": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["getHadithConfirmations A (empty)",{"value":[]}],
@@ -3374,6 +3625,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -3392,7 +3644,7 @@
       "localStorage": []
     },
     "family/quick-translations": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["listQuickTranslations A (empty)",{"value":[]}],
@@ -3545,6 +3797,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -3565,7 +3818,7 @@
       "localStorage": []
     },
     "family/raw-store-io": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         [
@@ -3586,6 +3839,7 @@
               "hadiths",
               "libraryFolders",
               "marks",
+              "matnSharhLinks",
               "narratorProfiles",
               "pages",
               "positions",
@@ -3719,6 +3973,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
             {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -3786,6 +4044,7 @@
         "hadiths": [],
         "libraryFolders": [],
         "marks": [],
+        "matnSharhLinks": [],
         "narratorProfiles": [],
         "pages": [],
         "positions": [],
@@ -3804,7 +4063,7 @@
       "localStorage": []
     },
     "delete-book": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["countBlocks A",{"value":4097}],
@@ -3970,6 +4229,10 @@
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false},
             {"id":"mark-b1","bookId":"shamela-990002","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
             {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -4073,6 +4336,10 @@
           "marks": [
             {"id":"mark-b1","bookId":"shamela-990002","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"}
           ],
@@ -4158,6 +4425,10 @@
         "marks": [
           {"id":"mark-b1","bookId":"shamela-990002","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [
+          {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+          {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+        ],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"}
         ],
@@ -4204,14 +4475,14 @@
     },
     "work-backup": {
       "export": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "exportWork",
             {
               "value": {
-                "version": 14,
+                "version": 15,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [
                   {"shamelaId":990001,"bookId":"shamela-990001","title":"كتاب المثال"},
@@ -4270,6 +4541,10 @@
                   {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
                   {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
                 ],
+                "matnSharhLinks": [
+                  {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+                  {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+                ],
                 "settings": {
                   "providerId": "gemini",
                   "activeProfileId": "profile-d",
@@ -4289,7 +4564,7 @@
             }
           ]
         ],
-        "file": {"bytes":6113,"sha256":"3660daae34616db8abdcf3bd323b45000b401d60a2f2b923a3b32f7b86c97d2d"},
+        "file": {"bytes":7895,"sha256":"28a1adbaee49fc054ef9b8141701b0004029ebbbb4d6c24e311850a83f91b908"},
         "rows": {
           "biographyEntries": [
             {"id":"shamela-990002:bio1","bookId":"shamela-990002","name":"أحمد بن محمد","nameNormalized":"احمد بن محمد","aliases":[],"pageIndex":1}
@@ -4339,6 +4614,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -4401,7 +4680,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4468,6 +4747,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [],
           "pages": [],
@@ -4511,7 +4794,7 @@
         ]
       },
       "import-without-shareRecords": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4578,6 +4861,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [],
           "pages": [],
@@ -4619,7 +4906,7 @@
         ]
       },
       "import-without-qulCompilations": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4687,6 +4974,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [],
           "pages": [],
           "positions": [
@@ -4727,7 +5018,7 @@
         ]
       },
       "import-without-library-arrangement": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4791,6 +5082,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [],
           "pages": [],
           "positions": [
@@ -4833,7 +5128,7 @@
         ]
       },
       "import-without-hadithConfirmations": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -4898,6 +5193,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [],
           "pages": [],
           "positions": [
@@ -4940,7 +5239,7 @@
         ]
       },
       "import-without-quickTranslations": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5008,6 +5307,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [],
           "pages": [],
           "positions": [
@@ -5046,8 +5349,329 @@
           ["shamela-reader.catalogOffered","1"]
         ]
       },
+      "import-version-14": {
+        "schema": {"version":15,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "importWork",
+            {
+              "value": {
+                "restoredCards": 4,
+                "restoredMarks": 1,
+                "missingBooks": [{"shamelaId":990001,"title":"كتاب المثال"},{"shamelaId":990002,"title":"كتاب التراجم"}]
+              }
+            }
+          ],
+          [
+            "getSettings",
+            {
+              "value": {
+                "providerId": "gemini",
+                "activeProfileId": "profile-d",
+                "fontFamily": "Amiri",
+                "fontSize": 22,
+                "lineHeight": 1.9,
+                "panelWidth": 380,
+                "panelCollapsed": false,
+                "panelPosition": "right",
+                "panelScope": "visible",
+                "quranTranslationId": 20,
+                "quranTranslationName": "Synthetic",
+                "hadithSourceId": "sunnah",
+                "compileEnabled": false
+              }
+            }
+          ]
+        ],
+        "snapshots": {
+          "before": {
+            "biographyEntries": [],
+            "blocks": [],
+            "bookPlacements": [],
+            "books": [],
+            "cards": [],
+            "crawlStates": [],
+            "dictionaryEntries": [],
+            "entities": [],
+            "explanationCards": [],
+            "glossary": [],
+            "hadithConfirmations": [],
+            "hadiths": [],
+            "libraryFolders": [],
+            "marks": [],
+            "matnSharhLinks": [
+              {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:3","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-3","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1771999999995},
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"none","offered":[{"blockId":"shamela-990001:p1:0","word":2}]},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000020},{"noteBlockId":"shamela-990007:p1:2","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-2","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-2"},"linkedAt":1772000000000,"updatedAt":1772000000020},
+              {"matnShamelaId":990001,"sharhShamelaId":990008,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990008:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990008:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990008:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000030},
+              {"matnShamelaId":990002,"sharhShamelaId":990009,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990009:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990009:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990009:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+              {"matnShamelaId":990003,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990003:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990003:p1:0","word":2},"to":{"blockId":"shamela-990003:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990003:p1:0","status":"noted"},{"blockId":"shamela-990003:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000009},
+              {"matnShamelaId":990004,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000010},
+              {"matnShamelaId":990004,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000020}
+            ],
+            "narratorProfiles": [],
+            "pages": [],
+            "positions": [],
+            "profiles": [],
+            "quickTranslations": [],
+            "qulCompilations": [],
+            "qulEntries": [],
+            "qulResources": [],
+            "quranVerses": [],
+            "settings": [],
+            "shareRecords": [],
+            "sharhCards": [],
+            "tocNodes": [],
+            "wordGlosses": []
+          }
+        },
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [
+            {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+            {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+            {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+          ],
+          "books": [],
+          "cards": [
+            {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+            {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+          ],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [
+            {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+          ],
+          "glossary": [
+            {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+            {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
+          "hadiths": [
+            {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+          ],
+          "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+          "marks": [
+            {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:3","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-3","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1771999999995},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"none","offered":[{"blockId":"shamela-990001:p1:0","word":2}]},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000020},{"noteBlockId":"shamela-990007:p1:2","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-2","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-2"},"linkedAt":1772000000000,"updatedAt":1772000000020},
+            {"matnShamelaId":990001,"sharhShamelaId":990008,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990008:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990008:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990008:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000030},
+            {"matnShamelaId":990002,"sharhShamelaId":990009,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990009:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990009:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990009:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990003,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990003:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990003:p1:0","word":2},"to":{"blockId":"shamela-990003:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990003:p1:0","status":"noted"},{"blockId":"shamela-990003:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000009},
+            {"matnShamelaId":990004,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000010},
+            {"matnShamelaId":990004,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000020}
+          ],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [
+            {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+            {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+          ],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
+          "qulCompilations": [
+            {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+          ],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [
+            {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+          ],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [
+            {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+          ],
+          "tocNodes": [],
+          "wordGlosses": [
+            {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+          ]
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      },
+      "import-joins-links": {
+        "schema": {"version":15,"stores":"as today"},
+        "steps": [
+          ["init",{"value":"(undefined)"}],
+          [
+            "importWork",
+            {
+              "value": {
+                "restoredCards": 4,
+                "restoredMarks": 1,
+                "missingBooks": [{"shamelaId":990001,"title":"كتاب المثال"},{"shamelaId":990002,"title":"كتاب التراجم"}]
+              }
+            }
+          ],
+          [
+            "getSettings",
+            {
+              "value": {
+                "providerId": "gemini",
+                "activeProfileId": "profile-d",
+                "fontFamily": "Amiri",
+                "fontSize": 22,
+                "lineHeight": 1.9,
+                "panelWidth": 380,
+                "panelCollapsed": false,
+                "panelPosition": "right",
+                "panelScope": "visible",
+                "quranTranslationId": 20,
+                "quranTranslationName": "Synthetic",
+                "hadithSourceId": "sunnah",
+                "compileEnabled": false
+              }
+            }
+          ]
+        ],
+        "snapshots": {
+          "before": {
+            "biographyEntries": [],
+            "blocks": [],
+            "bookPlacements": [],
+            "books": [],
+            "cards": [],
+            "crawlStates": [],
+            "dictionaryEntries": [],
+            "entities": [],
+            "explanationCards": [],
+            "glossary": [],
+            "hadithConfirmations": [],
+            "hadiths": [],
+            "libraryFolders": [],
+            "marks": [],
+            "matnSharhLinks": [
+              {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:3","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-3","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1771999999995},
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"none","offered":[{"blockId":"shamela-990001:p1:0","word":2}]},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000020},{"noteBlockId":"shamela-990007:p1:2","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-2","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-2"},"linkedAt":1772000000000,"updatedAt":1772000000020},
+              {"matnShamelaId":990001,"sharhShamelaId":990008,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990008:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990008:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990008:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000030},
+              {"matnShamelaId":990002,"sharhShamelaId":990009,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990009:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990009:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990009:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+              {"matnShamelaId":990003,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990003:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990003:p1:0","word":2},"to":{"blockId":"shamela-990003:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990003:p1:0","status":"noted"},{"blockId":"shamela-990003:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000009},
+              {"matnShamelaId":990004,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000010},
+              {"matnShamelaId":990004,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000020}
+            ],
+            "narratorProfiles": [],
+            "pages": [],
+            "positions": [],
+            "profiles": [],
+            "quickTranslations": [],
+            "qulCompilations": [],
+            "qulEntries": [],
+            "qulResources": [],
+            "quranVerses": [],
+            "settings": [],
+            "shareRecords": [],
+            "sharhCards": [],
+            "tocNodes": [],
+            "wordGlosses": []
+          }
+        },
+        "rows": {
+          "biographyEntries": [],
+          "blocks": [],
+          "bookPlacements": [
+            {"shamelaId":990001,"pinned":false,"position":0,"folderId":"folder-d1","updatedAt":1772000000000},
+            {"shamelaId":990002,"pinned":true,"position":0,"folderId":null,"updatedAt":1772000000000},
+            {"shamelaId":990004,"pinned":false,"position":1,"folderId":"folder-d1","updatedAt":1772000000000}
+          ],
+          "books": [],
+          "cards": [
+            {"id":"card-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-a1","status":"complete"},
+            {"id":"card-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:0","startOffset":0,"endBlockId":"shamela-990002:p1:0","endOffset":5,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص قصير","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-model","cacheKey":"cache-b1","status":"complete"}
+          ],
+          "crawlStates": [],
+          "dictionaryEntries": [],
+          "entities": [],
+          "explanationCards": [
+            {"id":"explain-a1","bookId":"shamela-990001","kind":"explanation","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"parentCardId":null,"query":"Why?","explanation":"A synthetic explanation.","localSources":[],"webSources":[],"status":"complete","providerId":"anthropic","model":"synthetic-model"}
+          ],
+          "glossary": [
+            {"id":"gloss-1","arabic":"الإخلاص","english":"sincerity","note":"synthetic","addedAt":1772000000001},
+            {"id":"gloss-2","arabic":"النية","english":"intention","note":null,"addedAt":1772000000002}
+          ],
+          "hadithConfirmations": [
+            {"key":"shamela-990001|shamela-990001:p1:1|الطهاره شرط الصلاه","bookId":"shamela-990001","blockId":"shamela-990001:p1:1","quote":"الطهاره شرط الصلاه","name":"Riyāḍ aṣ-Ṣāliḥīn 580","confirmedAt":1772000000000},
+            {"key":"shamela-990002|shamela-990002:p1:0|ترجمه رجل","bookId":"shamela-990002","blockId":"shamela-990002:p1:0","quote":"ترجمه رجل","name":"a ḥadīth of Jāmiʿ at-Tirmidhī","confirmedAt":1772000000000,"position":412}
+          ],
+          "hadiths": [
+            {"reference":"synthetic:1","collection":"synthetic","number":"1","arabic":"حديث تجريبي","english":"A synthetic report.","grade":null,"sourceUrl":null,"fetchedAt":1772000000000}
+          ],
+          "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
+          "marks": [
+            {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000},{"noteBlockId":"shamela-990006:p1:3","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-3","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"none","offered":[{"blockId":"shamela-990001:p1:0","word":2}]},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000020},{"noteBlockId":"shamela-990007:p1:2","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-2","stands":false,"chosenAt":1772000000008}],"matchedFrom":{"matcher":0,"matn":"matn-text-1","sharh":"sharh-text-2"},"linkedAt":1772000000000,"updatedAt":1772000000020},
+            {"matnShamelaId":990001,"sharhShamelaId":990008,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990008:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990008:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990008:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000030},
+            {"matnShamelaId":990002,"sharhShamelaId":990009,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990009:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990002:p1:0","word":2},"range":null},{"blockId":"shamela-990009:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990002:p1:0","word":2},"to":{"blockId":"shamela-990002:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990002:p1:0","status":"noted"},{"blockId":"shamela-990002:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990009:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990003,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990003:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990003:p1:0","word":2},"to":{"blockId":"shamela-990003:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990003:p1:0","status":"noted"},{"blockId":"shamela-990003:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000009},
+            {"matnShamelaId":990003,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990003:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990003:p1:0","word":2},"to":{"blockId":"shamela-990003:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990003:p1:0","status":"noted"},{"blockId":"shamela-990003:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000009},
+            {"matnShamelaId":990004,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000010},
+            {"matnShamelaId":990004,"sharhShamelaId":990007,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990004:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990004:p1:0","word":2},"to":{"blockId":"shamela-990004:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990004:p1:0","status":"noted"},{"blockId":"shamela-990004:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000020}
+          ],
+          "narratorProfiles": [],
+          "pages": [],
+          "positions": [
+            {"bookId":"shamela-990001","blockOrder":1,"updatedAt":1772000000000},
+            {"bookId":"shamela-990002","blockOrder":0,"updatedAt":1772000000000}
+          ],
+          "profiles": [
+            {"id":"profile-d","name":"Synthetic profile","systemPrompt":"Translate.","providerId":"gemini","model":"synthetic-model"}
+          ],
+          "quickTranslations": [
+            {"id":"quick-a1","bookId":"shamela-990001","kind":"translation","startBlockId":"shamela-990001:p1:1","startOffset":0,"endBlockId":"shamela-990001:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-a1","status":"complete","vowelling":{"text":"الطَّهَارَةُ شَرْطُ الصَّلَاةِ","model":"synthetic-vowelling-model","createdAt":1772000000003}},
+            {"id":"quick-b1","bookId":"shamela-990002","kind":"translation","startBlockId":"shamela-990002:p1:1","startOffset":0,"endBlockId":"shamela-990002:p1:1","endOffset":12,"createdAt":1772000000000,"collapsed":false,"sourceText":"نص فقرة كاملة","segments":[{"type":"prose","arabic":"","english":"A short synthetic text.","source":"model"}],"profileId":"profile-d","promptVersion":1,"glossaryHash":"g","providerId":"gemini","model":"synthetic-quick-model","cacheKey":"quick-cache-b1","status":"complete"}
+          ],
+          "qulCompilations": [
+            {"cacheKey":"compile-d1","ayahKey":"112:1","resourceIds":["qul-d1"],"providerId":"gemini","model":"synthetic-model","text":"A synthetic compiled view.","createdAt":1772000000000}
+          ],
+          "qulEntries": [],
+          "qulResources": [],
+          "quranVerses": [
+            {"reference":"112:1","arabic":"قُلۡ هُوَ ٱللَّهُ أَحَدٌ","english":"Say: He is God, One.","translationName":"Synthetic","fetchedAt":1772000000000}
+          ],
+          "settings": [
+            {"providerId":"gemini","activeProfileId":"profile-d","fontFamily":"Amiri","fontSize":22,"lineHeight":1.9,"panelWidth":380,"panelCollapsed":false,"panelPosition":"right","panelScope":"visible","quranTranslationId":20,"quranTranslationName":"Synthetic","hadithSourceId":"sunnah","compileEnabled":false,"key":"app"}
+          ],
+          "shareRecords": [
+            {"id":"share-a1","key":"share-key-share-a1","title":"مشاركة share-a1","bookId":"shamela-990001","bookTitle":"كتاب تجريبي","rangeLabel":"الباب الأول","createdAt":1772000000000,"bytes":512,"blocks":2,"cards":1,"marks":1}
+          ],
+          "sharhCards": [
+            {"id":"sharh-a1","bookId":"shamela-990001","kind":"sharh","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"createdAt":1772000000000,"collapsed":false,"sharhBookId":"shamela-990003","text":"شرح تجريبي"}
+          ],
+          "tocNodes": [],
+          "wordGlosses": [
+            {"word":"الطهارة","display":"الطَّهَارَة","root":"طهر","meaning":"purity","note":null,"isTechnicalTerm":true,"model":"synthetic-model","createdAt":1772000000000}
+          ]
+        },
+        "localStorage": [
+          ["other-app.note","the receiving tablet"],
+          ["shamela-reader.anthropic-api-key","sk-ant-d-check-target-only-key"],
+          ["shamela-reader.catalogOffered","1"]
+        ]
+      },
       "import-missing-books": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5117,6 +5741,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [],
           "pages": [],
           "positions": [
@@ -5159,7 +5787,7 @@
         ]
       },
       "import-over-existing": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5228,6 +5856,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [],
           "pages": [],
           "positions": [
@@ -5272,7 +5904,7 @@
     },
     "book-transfer": {
       "export": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["exportBook shamela-990001",{"value":{"type":""}}],
@@ -5360,6 +5992,10 @@
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+          ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
             {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -5426,7 +6062,7 @@
         ]
       },
       "import-fresh": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5534,6 +6170,7 @@
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
+          "matnSharhLinks": [],
           "narratorProfiles": [],
           "pages": [
             {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"","fetchedAt":1772357400000},
@@ -5563,7 +6200,7 @@
         "localStorage": []
       },
       "import-conflict": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5687,6 +6324,9 @@
             "marks": [
               {"id":"mark-kept","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
             ],
+            "matnSharhLinks": [
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
+            ],
             "narratorProfiles": [],
             "pages": [
               {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"","fetchedAt":1772357400000},
@@ -5745,6 +6385,9 @@
             "marks": [
               {"id":"mark-kept","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
             ],
+            "matnSharhLinks": [
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
+            ],
             "narratorProfiles": [],
             "pages": [
               {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"","fetchedAt":1772357400000},
@@ -5802,6 +6445,9 @@
             "libraryFolders": [],
             "marks": [
               {"id":"mark-kept","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+            ],
+            "matnSharhLinks": [
+              {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
             ],
             "narratorProfiles": [],
             "pages": [
@@ -5867,6 +6513,9 @@
           "marks": [
             {"id":"mark-kept","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
           ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000}
+          ],
           "narratorProfiles": [],
           "pages": [
             {"id":"shamela-990001:p1","bookId":"shamela-990001","pageIndex":1,"volume":1,"printPage":11,"rawHtml":"","fetchedAt":1772357400000},
@@ -5895,7 +6544,7 @@
         "localStorage": []
       },
       "import-one-block-short": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5922,6 +6571,7 @@
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
+          "matnSharhLinks": [],
           "narratorProfiles": [],
           "pages": [],
           "positions": [],
@@ -5942,7 +6592,7 @@
     },
     "device-transfer": {
       "export": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -5957,10 +6607,10 @@
         "files": {
           "without-keys": {
             "type": "application/gzip",
-            "bytes": 11850,
-            "sha256": "8e83bbd2d03f079e7f259b59d493d42c074b8c3e06fb842c06692fd12a15f1ce",
+            "bytes": 13682,
+            "sha256": "dade683889a75983d80f77d957e24c9a69a8ddfb76d0c2e64944d7b4cba192d9",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":14,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":15,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"matnSharhLinks\":2,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":false}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -5975,6 +6625,7 @@
               "{\"kind\":\"rows\",\"store\":\"hadiths\",\"rows\":[{\"reference\":\"synthetic:1\",\"collection\":\"synthetic\",\"number\":\"1\",\"arabic\":\"حديث تجريبي\",\"english\":\"A synthetic report.\",\"grade\":null,\"sourceUrl\":null,\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"libraryFolders\",\"rows\":[{\"id\":\"folder-d1\",\"name\":\"مجلد تجريبي\",\"collapsed\":false,\"createdAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"marks\",\"rows\":[{\"id\":\"mark-a1\",\"bookId\":\"shamela-990001\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"kind\":\"read\",\"scope\":\"span\",\"note\":null,\"createdAt\":1772000000000,\"collapsed\":false}]}",
+              "{\"kind\":\"rows\",\"store\":\"matnSharhLinks\",\"rows\":[{\"matnShamelaId\":990001,\"sharhShamelaId\":990006,\"active\":false,\"result\":{\"kind\":\"matched\",\"notes\":[{\"blockId\":\"shamela-990006:p1:0\",\"certainty\":\"confident\",\"by\":\"matn\",\"place\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"range\":null},{\"blockId\":\"shamela-990006:p1:1\",\"certainty\":\"unsure\",\"by\":\"between\",\"place\":null,\"range\":{\"from\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"to\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}}}],\"paragraphs\":[{\"blockId\":\"shamela-990001:p1:0\",\"status\":\"noted\"},{\"blockId\":\"shamela-990001:p1:1\",\"status\":\"unsure\"}]},\"choices\":[{\"noteBlockId\":\"shamela-990006:p1:1\",\"answer\":{\"kind\":\"place\",\"place\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}},\"matnHash\":\"matn-hash\",\"noteHash\":\"note-hash-1\",\"stands\":true,\"chosenAt\":1772000000000}],\"matchedFrom\":{\"matcher\":1,\"matn\":\"matn-text-1\",\"sharh\":\"sharh-text-1\"},\"linkedAt\":1772000000000,\"updatedAt\":1772000000000},{\"matnShamelaId\":990001,\"sharhShamelaId\":990007,\"active\":true,\"result\":{\"kind\":\"matched\",\"notes\":[{\"blockId\":\"shamela-990007:p1:0\",\"certainty\":\"confident\",\"by\":\"matn\",\"place\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"range\":null},{\"blockId\":\"shamela-990007:p1:1\",\"certainty\":\"unsure\",\"by\":\"between\",\"place\":null,\"range\":{\"from\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"to\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}}}],\"paragraphs\":[{\"blockId\":\"shamela-990001:p1:0\",\"status\":\"noted\"},{\"blockId\":\"shamela-990001:p1:1\",\"status\":\"unsure\"}]},\"choices\":[{\"noteBlockId\":\"shamela-990007:p1:1\",\"answer\":{\"kind\":\"place\",\"place\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}},\"matnHash\":\"matn-hash\",\"noteHash\":\"note-hash-1\",\"stands\":true,\"chosenAt\":1772000000000}],\"matchedFrom\":{\"matcher\":1,\"matn\":\"matn-text-1\",\"sharh\":\"sharh-text-1\"},\"linkedAt\":1772000000000,\"updatedAt\":1772000000005}]}",
               "{\"kind\":\"rows\",\"store\":\"narratorProfiles\",\"rows\":[{\"id\":\"itqan:1\",\"shard\":\"itqan:shard-1\",\"fullName\":\"أحمد بن محمد\",\"namings\":[\"أحمد بن محمد\",\"أحمد\"],\"grade\":\"ثقة\",\"source\":\"synthetic\"},{\"id\":\"taqrib:shamela-990001:1\",\"shard\":\"taqrib:shamela-990001\",\"fullName\":\"علي بن عبد الله\",\"namings\":[\"علي بن عبد الله\",\"علي\"],\"grade\":\"ثقة\",\"source\":\"synthetic\"}]}",
               "{\"kind\":\"rows\",\"store\":\"pages\",\"rows\":[{\"id\":\"shamela-990001:p1\",\"bookId\":\"shamela-990001\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990001:p2\",\"bookId\":\"shamela-990001\",\"pageIndex\":2,\"volume\":1,\"printPage\":12,\"rawHtml\":\"<p>صفحة 2</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990002:p1\",\"bookId\":\"shamela-990002\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"positions\",\"rows\":[{\"bookId\":\"shamela-990001\",\"blockOrder\":1,\"updatedAt\":1772000000000},{\"bookId\":\"shamela-990002\",\"blockOrder\":0,\"updatedAt\":1772000000000}]}",
@@ -5990,16 +6641,16 @@
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\"}}",
-              "{\"kind\":\"end\",\"rows\":45}",
+              "{\"kind\":\"end\",\"rows\":47}",
               ""
             ]
           },
           "with-keys": {
             "type": "application/gzip",
-            "bytes": 12114,
-            "sha256": "cfe01b5c1133ac00c84dcf46bedb6aefe153390738f6be4f59f5c26ec3aeec24",
+            "bytes": 13946,
+            "sha256": "ab3f1e6d1bfe06eab29b95e24f99c7be0a1fda9c0e1d1ff27f58abe92f7b9d40",
             "lines": [
-              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":14,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
+              "{\"kind\":\"header\",\"format\":\"hashiya-device\",\"version\":1,\"schemaVersion\":15,\"exportedAt\":1772357400000,\"counts\":{\"biographyEntries\":1,\"blocks\":4,\"bookPlacements\":3,\"books\":2,\"cards\":2,\"crawlStates\":1,\"dictionaryEntries\":1,\"entities\":1,\"explanationCards\":1,\"glossary\":2,\"hadithConfirmations\":2,\"hadiths\":1,\"libraryFolders\":1,\"marks\":1,\"matnSharhLinks\":2,\"narratorProfiles\":2,\"pages\":3,\"positions\":2,\"profiles\":1,\"quickTranslations\":2,\"qulCompilations\":1,\"qulEntries\":2,\"qulResources\":1,\"quranVerses\":1,\"settings\":1,\"shareRecords\":1,\"sharhCards\":1,\"tocNodes\":3,\"wordGlosses\":1},\"includesApiKeys\":true}",
               "{\"kind\":\"rows\",\"store\":\"biographyEntries\",\"rows\":[{\"id\":\"shamela-990002:bio1\",\"bookId\":\"shamela-990002\",\"name\":\"أحمد بن محمد\",\"nameNormalized\":\"احمد بن محمد\",\"aliases\":[],\"pageIndex\":1}]}",
               "{\"kind\":\"rows\",\"store\":\"blocks\",\"rows\":[{\"id\":\"shamela-990001:p1:0\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":0,\"type\":\"body\",\"text\":\"قال تعالى: ﴿قُلۡ هُوَ ٱللَّهُ أَحَدٌ ٱللَّهُ ٱلصَّمَدُ﴾ وهذا نص تجريبي.\",\"normalized\":\"قال تعالي: ﴿قل هو الله احد الله الصمد﴾ وهذا نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p1:1\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p1\",\"order\":1,\"type\":\"body\",\"text\":\"الطهارة شرط الصلاة في هذا المثال.\",\"normalized\":\"الطهاره شرط الصلاه في هذا المثال.\",\"contentHash\":\"hash-1\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990001:p2:2\",\"bookId\":\"shamela-990001\",\"pageId\":\"shamela-990001:p2\",\"order\":2,\"type\":\"body\",\"text\":\"باب آخر من النص التجريبي.\",\"normalized\":\"باب اخر من النص التجريبي.\",\"contentHash\":\"hash-2\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null},{\"id\":\"shamela-990002:p1:0\",\"bookId\":\"shamela-990002\",\"pageId\":\"shamela-990002:p1\",\"order\":0,\"type\":\"body\",\"text\":\"ترجمة رجل من الرواة، نص تجريبي.\",\"normalized\":\"ترجمه رجل من الرواه، نص تجريبي.\",\"contentHash\":\"hash-0\",\"hadithNumber\":null,\"tocNodeId\":null,\"spans\":[],\"anchor\":null}]}",
               "{\"kind\":\"rows\",\"store\":\"bookPlacements\",\"rows\":[{\"shamelaId\":990001,\"pinned\":false,\"position\":0,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000},{\"shamelaId\":990002,\"pinned\":true,\"position\":0,\"folderId\":null,\"updatedAt\":1772000000000},{\"shamelaId\":990004,\"pinned\":false,\"position\":1,\"folderId\":\"folder-d1\",\"updatedAt\":1772000000000}]}",
@@ -6014,6 +6665,7 @@
               "{\"kind\":\"rows\",\"store\":\"hadiths\",\"rows\":[{\"reference\":\"synthetic:1\",\"collection\":\"synthetic\",\"number\":\"1\",\"arabic\":\"حديث تجريبي\",\"english\":\"A synthetic report.\",\"grade\":null,\"sourceUrl\":null,\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"libraryFolders\",\"rows\":[{\"id\":\"folder-d1\",\"name\":\"مجلد تجريبي\",\"collapsed\":false,\"createdAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"marks\",\"rows\":[{\"id\":\"mark-a1\",\"bookId\":\"shamela-990001\",\"startBlockId\":\"shamela-990001:p1:0\",\"startOffset\":0,\"endBlockId\":\"shamela-990001:p1:0\",\"endOffset\":4,\"kind\":\"read\",\"scope\":\"span\",\"note\":null,\"createdAt\":1772000000000,\"collapsed\":false}]}",
+              "{\"kind\":\"rows\",\"store\":\"matnSharhLinks\",\"rows\":[{\"matnShamelaId\":990001,\"sharhShamelaId\":990006,\"active\":false,\"result\":{\"kind\":\"matched\",\"notes\":[{\"blockId\":\"shamela-990006:p1:0\",\"certainty\":\"confident\",\"by\":\"matn\",\"place\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"range\":null},{\"blockId\":\"shamela-990006:p1:1\",\"certainty\":\"unsure\",\"by\":\"between\",\"place\":null,\"range\":{\"from\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"to\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}}}],\"paragraphs\":[{\"blockId\":\"shamela-990001:p1:0\",\"status\":\"noted\"},{\"blockId\":\"shamela-990001:p1:1\",\"status\":\"unsure\"}]},\"choices\":[{\"noteBlockId\":\"shamela-990006:p1:1\",\"answer\":{\"kind\":\"place\",\"place\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}},\"matnHash\":\"matn-hash\",\"noteHash\":\"note-hash-1\",\"stands\":true,\"chosenAt\":1772000000000}],\"matchedFrom\":{\"matcher\":1,\"matn\":\"matn-text-1\",\"sharh\":\"sharh-text-1\"},\"linkedAt\":1772000000000,\"updatedAt\":1772000000000},{\"matnShamelaId\":990001,\"sharhShamelaId\":990007,\"active\":true,\"result\":{\"kind\":\"matched\",\"notes\":[{\"blockId\":\"shamela-990007:p1:0\",\"certainty\":\"confident\",\"by\":\"matn\",\"place\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"range\":null},{\"blockId\":\"shamela-990007:p1:1\",\"certainty\":\"unsure\",\"by\":\"between\",\"place\":null,\"range\":{\"from\":{\"blockId\":\"shamela-990001:p1:0\",\"word\":2},\"to\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}}}],\"paragraphs\":[{\"blockId\":\"shamela-990001:p1:0\",\"status\":\"noted\"},{\"blockId\":\"shamela-990001:p1:1\",\"status\":\"unsure\"}]},\"choices\":[{\"noteBlockId\":\"shamela-990007:p1:1\",\"answer\":{\"kind\":\"place\",\"place\":{\"blockId\":\"shamela-990001:p1:1\",\"word\":1}},\"matnHash\":\"matn-hash\",\"noteHash\":\"note-hash-1\",\"stands\":true,\"chosenAt\":1772000000000}],\"matchedFrom\":{\"matcher\":1,\"matn\":\"matn-text-1\",\"sharh\":\"sharh-text-1\"},\"linkedAt\":1772000000000,\"updatedAt\":1772000000005}]}",
               "{\"kind\":\"rows\",\"store\":\"narratorProfiles\",\"rows\":[{\"id\":\"itqan:1\",\"shard\":\"itqan:shard-1\",\"fullName\":\"أحمد بن محمد\",\"namings\":[\"أحمد بن محمد\",\"أحمد\"],\"grade\":\"ثقة\",\"source\":\"synthetic\"},{\"id\":\"taqrib:shamela-990001:1\",\"shard\":\"taqrib:shamela-990001\",\"fullName\":\"علي بن عبد الله\",\"namings\":[\"علي بن عبد الله\",\"علي\"],\"grade\":\"ثقة\",\"source\":\"synthetic\"}]}",
               "{\"kind\":\"rows\",\"store\":\"pages\",\"rows\":[{\"id\":\"shamela-990001:p1\",\"bookId\":\"shamela-990001\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990001:p2\",\"bookId\":\"shamela-990001\",\"pageIndex\":2,\"volume\":1,\"printPage\":12,\"rawHtml\":\"<p>صفحة 2</p>\",\"fetchedAt\":1772000000000},{\"id\":\"shamela-990002:p1\",\"bookId\":\"shamela-990002\",\"pageIndex\":1,\"volume\":1,\"printPage\":11,\"rawHtml\":\"<p>صفحة 1</p>\",\"fetchedAt\":1772000000000}]}",
               "{\"kind\":\"rows\",\"store\":\"positions\",\"rows\":[{\"bookId\":\"shamela-990001\",\"blockOrder\":1,\"updatedAt\":1772000000000},{\"bookId\":\"shamela-990002\",\"blockOrder\":0,\"updatedAt\":1772000000000}]}",
@@ -6029,16 +6681,16 @@
               "{\"kind\":\"rows\",\"store\":\"tocNodes\",\"rows\":[{\"id\":\"shamela-990001:toc0\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الأول\",\"pageIndex\":1,\"order\":0,\"depth\":0},{\"id\":\"shamela-990001:toc1\",\"bookId\":\"shamela-990001\",\"parentId\":null,\"title\":\"الباب الثاني\",\"pageIndex\":2,\"order\":1,\"depth\":0},{\"id\":\"shamela-990002:toc0\",\"bookId\":\"shamela-990002\",\"parentId\":null,\"title\":\"باب\",\"pageIndex\":1,\"order\":0,\"depth\":0}]}",
               "{\"kind\":\"rows\",\"store\":\"wordGlosses\",\"rows\":[{\"word\":\"الطهارة\",\"display\":\"الطَّهَارَة\",\"root\":\"طهر\",\"meaning\":\"purity\",\"note\":null,\"isTechnicalTerm\":true,\"model\":\"synthetic-model\",\"createdAt\":1772000000000}]}",
               "{\"kind\":\"local\",\"items\":{\"shamela-reader.onboarded\":\"1\",\"shamela-reader.share-publish-token\":\"publish-d-check-not-a-real-token\",\"shamela-reader.gemini-api-key\":\"AIza-d-check-not-a-real-key\",\"shamela-reader.anthropic-api-key\":\"sk-ant-d-check-not-a-real-key\",\"shamela-reader.sunnah-api-key\":\"sunnah-d-check-not-a-real-key\"}}",
-              "{\"kind\":\"end\",\"rows\":45}",
+              "{\"kind\":\"end\",\"rows\":47}",
               ""
             ]
           }
         },
         "progress": {
-          "count": 60,
+          "count": 62,
           "first": "without-keys counting 0/1 Counting what to send…",
-          "last": "with-keys done 45/45 Ready to send.",
-          "sha256": "e82ac2e6b2620f5717881c68c0f8c9e094e49f289cb89afb178bd9448a3f19d9"
+          "last": "with-keys done 47/47 Ready to send.",
+          "sha256": "5e31d7326599937c2577e5a9f655b87a779835ca371a33f423127c87859f9c86"
         },
         "rows": {
           "biographyEntries": [
@@ -6089,6 +6741,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -6151,7 +6807,7 @@
         ]
       },
       "restore-without-keys": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6174,6 +6830,7 @@
                   "hadiths": 1,
                   "libraryFolders": 1,
                   "marks": 1,
+                  "matnSharhLinks": 2,
                   "narratorProfiles": 2,
                   "pages": 3,
                   "positions": 2,
@@ -6189,9 +6846,9 @@
                   "tocNodes": 3,
                   "wordGlosses": 1
                 },
-                "totalRows": 45,
+                "totalRows": 47,
                 "includesApiKeys": false,
-                "uncompressedBytes": 11850
+                "uncompressedBytes": 13682
               }
             }
           ],
@@ -6206,10 +6863,10 @@
           ]
         ],
         "progress": {
-          "count": 57,
-          "first": "checking 1/45 Checking the file — 1 records read…",
-          "last": "done 45/45 Done.",
-          "sha256": "64736f9aeaac40df530a5648ce17696022bc779c86be2dd8de2339730df087dc"
+          "count": 59,
+          "first": "checking 1/47 Checking the file — 1 records read…",
+          "last": "done 47/47 Done.",
+          "sha256": "0a3bd9264330cc2f3320eb14eb768ec34d3079966b3bb32a2ab87d51dfd6ab06"
         },
         "rows": {
           "biographyEntries": [
@@ -6260,6 +6917,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -6320,7 +6981,7 @@
         ]
       },
       "restore-with-keys": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -6343,6 +7004,7 @@
                   "hadiths": 1,
                   "libraryFolders": 1,
                   "marks": 1,
+                  "matnSharhLinks": 2,
                   "narratorProfiles": 2,
                   "pages": 3,
                   "positions": 2,
@@ -6358,9 +7020,9 @@
                   "tocNodes": 3,
                   "wordGlosses": 1
                 },
-                "totalRows": 45,
+                "totalRows": 47,
                 "includesApiKeys": true,
-                "uncompressedBytes": 12114
+                "uncompressedBytes": 13946
               }
             }
           ],
@@ -6375,10 +7037,10 @@
           ]
         ],
         "progress": {
-          "count": 57,
-          "first": "checking 1/45 Checking the file — 1 records read…",
-          "last": "done 45/45 Done.",
-          "sha256": "64736f9aeaac40df530a5648ce17696022bc779c86be2dd8de2339730df087dc"
+          "count": 59,
+          "first": "checking 1/47 Checking the file — 1 records read…",
+          "last": "done 47/47 Done.",
+          "sha256": "0a3bd9264330cc2f3320eb14eb768ec34d3079966b3bb32a2ab87d51dfd6ab06"
         },
         "rows": {
           "biographyEntries": [
@@ -6429,6 +7091,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -6492,13 +7158,13 @@
         ]
       },
       "refusals": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
             "inspectDeviceFile, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 14 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 15 here). Update both to the latest version, then send the file again."
             }
           ],
           [
@@ -6510,7 +7176,7 @@
           [
             "inspectDeviceFile, cut short",
             {
-              "rejected": "Error: The file is incomplete: 44 of 45 records arrived. It was probably cut short while being sent. Send it again from the other tablet."
+              "rejected": "Error: The file is incomplete: 46 of 47 records arrived. It was probably cut short while being sent. Send it again from the other tablet."
             }
           ],
           [
@@ -6524,7 +7190,7 @@
           [
             "restoreDevice, schemaVersion 10",
             {
-              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 14 here). Update both to the latest version, then send the file again."
+              "rejected": "Error: The two tablets are on different versions of the app (database 10 there, 15 here). Update both to the latest version, then send the file again."
             }
           ]
         ],
@@ -6553,6 +7219,7 @@
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
+          "matnSharhLinks": [],
           "narratorProfiles": [],
           "pages": [],
           "positions": [],
@@ -6576,7 +7243,7 @@
       }
     },
     "share-adapter": {
-      "schema": {"version":14,"stores":"as today"},
+      "schema": {"version":15,"stores":"as today"},
       "steps": [
         ["init",{"value":"(undefined)"}],
         ["ignored: putBook",{"value":"(undefined)"}],
@@ -6618,6 +7285,7 @@
         ["ignored: putBookPlacements",{"value":"(undefined)"}],
         ["ignored: putLibraryFolder",{"value":"(undefined)"}],
         ["ignored: deleteLibraryFolder",{"value":"(undefined)"}],
+        ["ignored: putMatnSharhLink",{"value":"(undefined)"}],
         ["ignored: putHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: deleteHadithConfirmation",{"value":"(undefined)"}],
         ["ignored: rewriteHadithConfirmations",{"value":{"written":0,"skipped":0}}],
@@ -6838,6 +7506,8 @@
         ["bundle: getPage (no HTML travels)",{"value":"(undefined)"}],
         ["bundle: listBookPlacements (none; the visitor has some)",{"value":[]}],
         ["bundle: listLibraryFolders (none; the visitor has one)",{"value":[]}],
+        ["bundle: listMatnSharhLinks (none; the visitor has two)",{"value":[]}],
+        ["bundle: listMatnSharhLinksOfSharh (none; the visitor has one)",{"value":[]}],
         ["bundle: getHadithConfirmations shared book (none)",{"value":[]}],
         ["bundle: getHadithConfirmations A (none; the visitor has one)",{"value":[]}],
         ["bundle: listHadithConfirmations (none; the visitor has one)",{"value":[]}],
@@ -6847,7 +7517,7 @@
           "bundle: getQuickTranslationByCacheKey (always a miss; the visitor has the row)",
           {"value":"(undefined)"}
         ],
-        ["schemaVersion (delegated)",{"value":14}],
+        ["schemaVersion (delegated)",{"value":15}],
         ["exportWork",{"rejected":"Error: A shared chapter cannot be exported."}],
         ["importWork",{"rejected":"Error: Work cannot be restored into a shared chapter."}],
         ["listStoreNames",{"threw":"Error: A shared chapter cannot be transferred."}],
@@ -6906,6 +7576,10 @@
           "libraryFolders": [{"id":"folder-d1","name":"مجلد تجريبي","collapsed":false,"createdAt":1772000000000}],
           "marks": [
             {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
+          ],
+          "matnSharhLinks": [
+            {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+            {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
           ],
           "narratorProfiles": [
             {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
@@ -7010,6 +7684,10 @@
         "marks": [
           {"id":"mark-a1","bookId":"shamela-990001","startBlockId":"shamela-990001:p1:0","startOffset":0,"endBlockId":"shamela-990001:p1:0","endOffset":4,"kind":"read","scope":"span","note":null,"createdAt":1772000000000,"collapsed":false}
         ],
+        "matnSharhLinks": [
+          {"matnShamelaId":990001,"sharhShamelaId":990006,"active":false,"result":{"kind":"matched","notes":[{"blockId":"shamela-990006:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990006:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990006:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000000},
+          {"matnShamelaId":990001,"sharhShamelaId":990007,"active":true,"result":{"kind":"matched","notes":[{"blockId":"shamela-990007:p1:0","certainty":"confident","by":"matn","place":{"blockId":"shamela-990001:p1:0","word":2},"range":null},{"blockId":"shamela-990007:p1:1","certainty":"unsure","by":"between","place":null,"range":{"from":{"blockId":"shamela-990001:p1:0","word":2},"to":{"blockId":"shamela-990001:p1:1","word":1}}}],"paragraphs":[{"blockId":"shamela-990001:p1:0","status":"noted"},{"blockId":"shamela-990001:p1:1","status":"unsure"}]},"choices":[{"noteBlockId":"shamela-990007:p1:1","answer":{"kind":"place","place":{"blockId":"shamela-990001:p1:1","word":1}},"matnHash":"matn-hash","noteHash":"note-hash-1","stands":true,"chosenAt":1772000000000}],"matchedFrom":{"matcher":1,"matn":"matn-text-1","sharh":"sharh-text-1"},"linkedAt":1772000000000,"updatedAt":1772000000005}
+        ],
         "narratorProfiles": [
           {"id":"itqan:1","shard":"itqan:shard-1","fullName":"أحمد بن محمد","namings":["أحمد بن محمد","أحمد"],"grade":"ثقة","source":"synthetic"},
           {"id":"taqrib:shamela-990001:1","shard":"taqrib:shamela-990001","fullName":"علي بن عبد الله","namings":["علي بن عبد الله","علي"],"grade":"ثقة","source":"synthetic"}
@@ -7067,7 +7745,7 @@
     },
     "hadith-carry": {
       "carry": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           [
@@ -7140,7 +7818,7 @@
             "exportWork",
             {
               "value": {
-                "version": 14,
+                "version": 15,
                 "exportedAt": 1772357400000,
                 "referencedBooks": [],
                 "cards": [],
@@ -7165,6 +7843,7 @@
                   {"key":"shamela-990999|shamela-990999:p1:0|نص ثان","bookId":"shamela-990999","blockId":"shamela-990999:p1:0","quote":"نص ثان","name":"Jāmiʿ at-Tirmidhī 6","urn":9006,"confirmedAt":1772000000000}
                 ],
                 "quickTranslations": [],
+                "matnSharhLinks": [],
                 "settings": null
               }
             }
@@ -7172,7 +7851,7 @@
           ["imports removed",{"value":[]}]
         ],
         "carriedTextsAgree": true,
-        "file": {"bytes":1407,"sha256":"ca0a689353b9871309ef2eac034e0f4c7f69d1ba68e40fea12edd74d6e1c8896"},
+        "file": {"bytes":1427,"sha256":"ebe7467341ea1e23fbe7d4fb0013a97418405a17d21a607f721c14c892bcbbac"},
         "rows": {
           "biographyEntries": [],
           "blocks": [],
@@ -7194,6 +7873,7 @@
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
+          "matnSharhLinks": [],
           "narratorProfiles": [],
           "pages": [],
           "positions": [],
@@ -7212,7 +7892,7 @@
         "localStorage": []
       },
       "restore": {
-        "schema": {"version":14,"stores":"as today"},
+        "schema": {"version":15,"stores":"as today"},
         "steps": [
           ["init",{"value":"(undefined)"}],
           ["importWork",{"value":{"restoredCards":0,"restoredMarks":0,"missingBooks":[]}}],
@@ -7250,6 +7930,7 @@
           "hadiths": [],
           "libraryFolders": [],
           "marks": [],
+          "matnSharhLinks": [],
           "narratorProfiles": [],
           "pages": [],
           "positions": [],

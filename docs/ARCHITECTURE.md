@@ -260,9 +260,9 @@ file or through the Worker's relay; a chapter can be shared read-only.
 
 ```mermaid
 flowchart LR
-  subgraph idb["IndexedDB, DB_VERSION 14 (platform/storage/idbSchema.ts, STORES)"]
+  subgraph idb["IndexedDB, DB_VERSION 15 (platform/storage/idbSchema.ts, STORES)"]
     book["books, and per book (BOOK_STORES): tocNodes, pages, blocks,<br/>entities, marks, cards, quickTranslations, …"]
-    work["Work (WORK_STORES): cards, explanationCards, sharhCards,<br/>marks, glossary, profiles, positions, …"]
+    work["Work (WORK_STORES): cards, explanationCards, sharhCards,<br/>marks, glossary, profiles, positions, matnSharhLinks, …"]
     ref["Caches: quranVerses, hadiths, qulEntries, …"]
   end
   adapter["StorageAdapter, IdbStorageAdapter<br/>platform/storage/"]

@@ -1385,6 +1385,20 @@ Measured on two pairs counted by hand (`npm run measure:matn-sharh`,
 2026-12-24): confident 152 of 177 with none wrong, and 122 of 136 with one
 wrong. A match is synchronous and takes up to 0.3 s on the owner's PC.
 
+**A matn's link to its sharḥ is one row, and holds the owner's choices.**
+(PR 4; nothing writes one yet.) `matnSharhLinks` (version 15) is keyed by both
+Shamela IDs and, like the library's arrangement, is not per book: both books
+can be deleted and the row stays. It keeps the matcher's result as returned,
+what that was made from, and the choices beside it, so a rebuild replaces the
+one and carries the other. One sharḥ of a matn is active; a replaced one keeps
+its row and choices, turned off. A choice stays only while the whole matn
+paragraph and the whole note, up to the next one, have the same words
+(`carryChoices`, `retrieval/matnChoices.ts`; vowels and punctuation do not
+count). Otherwise the note is "Not sure" again, even where the matcher is now
+confident, and the choice is kept in case its words come back. A work backup
+carries the links, and a restore joins them to the tablet's own rather than
+writing over them, because one row holds every choice for a pair of books.
+
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the
 entry's blocks, and the sharḥ card's matn and passages, are set in the

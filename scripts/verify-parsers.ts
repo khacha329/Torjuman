@@ -11148,6 +11148,80 @@ console.log('\n=== Matn matched to its sharḥ (docs/plans/matn-sharh.md, PR 3) 
   ]);
 }
 
+// ------------------------------------------------ the owner's choices, carried over
+
+console.log('\n=== Choices about a sharḥ’s notes, after the matches are rebuilt (docs/plans/matn-sharh.md, PR 4) ===');
+{
+  const { matchMatnSharh } = await import('../src/retrieval/matnSharh');
+  const { carryChoices, makeChoice, noteStanding } = await import('../src/retrieval/matnChoices');
+  type Source = Parameters<typeof matchMatnSharh>[0];
+  // Every sentence here is invented, about a workshop; none is from a book.
+  const LINE = 'ـــــــــــــ';
+  const book = (id: string, sheets: string[][]): Source => ({
+    pages: sheets.map((_, page) => ({ id: `${id}${page}`, volume: 1, printPage: page + 1 })),
+    blocks: sheets.flatMap((lines, page) => lines.map((text, row) => ({ id: `${id}${page}.${row}`, pageId: `${id}${page}`, type: 'body' as const, text }))),
+  });
+  const OAK = 'اقطع خشب البلوط شتاء ثم اتركه حتى يجف في الظل';
+  const NAILS = 'ورتب المسامير حسب الطول داخل علب صغيرة فوق الرف';
+  const PAINT = 'وامسح الطاولة بالزيت مرتين قبل دهنها بلون فاتح';
+  // Three notes: the middle one has no marker, so it is known only to stand between the other two.
+  const PAGE = [
+    'اقطع خشب البلوط شتاء (١) ثم اتركه حتى يجف في الظل', 'ورتب المسامير حسب الطول (٣) داخل علب صغيرة فوق الرف', LINE,
+    '(١) كلام أول عن الموسم.', '(٢) زيادة لا لفظ لها هنا.', 'وهذه تتمة الزيادة.', '(٣) كلام ثالث عن الترتيب.',
+  ];
+  const NEXT = ['وامسح الطاولة بالزيت مرتين (١) قبل دهنها بلون فاتح', LINE, '(١) كلام رابع.'];
+  const books = (matnLines: string[], sharhPages: string[][]) => {
+    const [matn, sharh] = [book('m', [matnLines]), book('s', sharhPages)];
+    return { matn, sharh, result: matchMatnSharh(matn, sharh) };
+  };
+  const swap = (lines: string[], from: string, to: string) => lines.map((line) => line.replace(from, to));
+  const MATN = [OAK, NAILS, PAINT];
+  const before = books(MATN, [PAGE, NEXT]);
+  const notes = before.result.kind === 'matched' ? before.result.notes : [];
+  check('the invented pages have one unsure note among sure ones', notes.map((note) => [note.blockId, note.certainty]), [
+    ['s0.3', 'confident'], ['s0.4', 'unsure'], ['s0.6', 'confident'], ['s1.2', 'confident'],
+  ]);
+
+  const oak = { blockId: 'm0.0', word: 5 };
+  const nails = { blockId: 'm0.1', word: 1 };
+  const chosen = makeChoice('s0.4', { kind: 'place', place: oak }, before, 1)!;
+  const none = makeChoice('s0.4', { kind: 'none', offered: [oak, nails] }, before, 1)!;
+  const stands = (choice: typeof chosen, after: typeof before) => carryChoices([choice], after)[0].stands;
+  const both = (after: typeof before) => [stands(chosen, after), stands(none, after)];
+
+  check('a choice stands when it is made', chosen.stands, true);
+  check('  and is not made on a note or a paragraph the books do not have', [
+    makeChoice('s0.5', { kind: 'none', offered: [] }, before, 1), makeChoice('s0.4', { kind: 'place', place: { blockId: 'm9.9', word: 0 } }, before, 1),
+  ], [null, null]);
+  check('nothing changed: it stays, whole', carryChoices([chosen], books(MATN, [PAGE, NEXT])), [chosen]);
+  check('vowels and punctuation are not a change', both(books(
+    swap(MATN, 'اقطع خشب البلوط شتاء', 'اِقْطَعْ خَشَبَ البَلُّوطِ شِتَاءً،'), [swap(PAGE, 'زيادة لا لفظ لها هنا.', 'زِيادَةٌ لا لفظَ لها، هنا'), NEXT],
+  )), [true, true]);
+  check('a word changed in its matn: unsure', both(books(swap(MATN, 'البلوط', 'الزيتون'), [PAGE, NEXT])), [false, false]);
+  check('a word added before its place: unsure, for the place would now be another word', both(books(swap(MATN, 'اقطع', 'اقطع أنت'), [PAGE, NEXT])), [false, false]);
+  check('a word changed in another offered paragraph: only «None of these» is unsure', both(books(swap(MATN, 'المسامير', 'البراغي'), [PAGE, NEXT])), [true, false]);
+  check('a word changed in a paragraph it does not name: both stay', both(books(swap(MATN, 'فاتح', 'غامق'), [PAGE, NEXT])), [true, true]);
+  check('a word changed in the note: unsure', both(books(MATN, [swap(PAGE, 'لا لفظ لها', 'لا موضع لها'), NEXT])), [false, false]);
+  check('  or in its second paragraph', both(books(MATN, [swap(PAGE, 'تتمة', 'خاتمة'), NEXT])), [false, false]);
+  check('a word changed in another note: both stay', both(books(MATN, [swap(PAGE, 'كلام ثالث', 'قول ثالث'), swap(NEXT, 'رابع', 'أخير')])), [true, true]);
+  check('a new note found inside it: unsure', both(books(MATN, [swap(PAGE, 'وهذه تتمة', '(٢) وهذه تتمة'), NEXT])), [false, false]);
+  const shifted = books(MATN, [['سطر زائد في أول الصفحة', ...PAGE], NEXT]);
+  check('another note now under its block id: unsure', [shifted.sharh.blocks.find((block) => block.id === 's0.4')?.text, ...both(shifted)], [PAGE[3], false, false]);
+  const unmatched = books(MATN, [['كلام بلا أرقام.']]);
+  check('a sharḥ that no longer matches: unsure, and the choice is still there', [unmatched.result.kind, carryChoices([chosen], unmatched)], ['unsupported-layout', [{ ...chosen, stands: false }]]);
+  const lapsed = carryChoices([chosen], unmatched);
+  check('  and it stands again when its words are back', carryChoices(lapsed, before), [chosen]);
+  check('each choice is judged alone, in its order', carryChoices(
+    [makeChoice('s1.2', { kind: 'place', place: { blockId: 'm0.2', word: 3 } }, before, 2)!, chosen], books(swap(MATN, 'فاتح', 'غامق'), [PAGE, NEXT]),
+  ).map((choice) => [choice.noteBlockId, choice.stands]), [['s1.2', false], ['s0.4', true]]);
+
+  const [sure, unsure] = notes;
+  const onSure = makeChoice('s0.3', { kind: 'place', place: nails }, before, 1)!;
+  check('what is shown: the matcher’s word where nothing was chosen', [noteStanding(sure, []), noteStanding(unsure, [])], ['confident', 'unsure']);
+  check('  the answer while it stands', noteStanding(unsure, [onSure, none]), none.answer);
+  check('  «Not sure» once it does not, even where the matcher is confident', noteStanding(sure, [{ ...onSure, stands: false }]), 'unsure');
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);

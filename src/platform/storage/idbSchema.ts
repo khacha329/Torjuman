@@ -15,6 +15,7 @@ import type {
   HadithConfirmation,
   HadithRecord,
   LibraryFolder,
+  MatnSharhLink,
   Page,
   QulCompilation,
   QulEntry,
@@ -72,7 +73,11 @@ export const DB_NAME = 'shamela-reader';
 // way (by book, by cache key), kept out of `cards` so they never crowd the card
 // panel or its cache. The owner's work on a book, like cards: cleared with it,
 // kept on a replacement, in the work backup — see QuickTranslation.
-export const DB_VERSION = 14;
+// 15 adds matnSharhLinks: a matn linked to its sharḥ, with the matches between
+// them and the owner's choices where the matcher was not sure. Keyed by both
+// Shamela IDs and, like bookPlacements, not per book, so a book deleted or
+// replaced keeps its links. In the work backup — see MatnSharhLink.
+export const DB_VERSION = 15;
 
 export interface Schema extends DBSchema {
   books: { key: string; value: Book };
@@ -141,6 +146,11 @@ export interface Schema extends DBSchema {
   shareRecords: { key: string; value: ShareRecord };
   bookPlacements: { key: number; value: BookPlacement };
   libraryFolders: { key: string; value: LibraryFolder };
+  matnSharhLinks: {
+    key: [number, number];
+    value: MatnSharhLink;
+    indexes: { bySharh: number };
+  };
   wordGlosses: { key: string; value: WordGloss };
   qulResources: { key: string; value: QulResource };
   qulEntries: {
@@ -170,7 +180,7 @@ interface IndexSpec<S extends StoreNames<Schema>> {
 }
 
 interface StoreSpec<S extends StoreNames<Schema>> {
-  keyPath: string;
+  keyPath: string | string[];
   indexes?: readonly IndexSpec<S>[];
   /** How a database opened at oldVersion >= 1 gets this store. */
   onUpgrade: 'assumed' | 'if-missing' | 'recreate';
@@ -311,6 +321,15 @@ const TABLE = {
   // folder's delete walks the placements, a few hundred rows at most.
   bookPlacements: { keyPath: 'shamelaId', onUpgrade: 'if-missing' },
   libraryFolders: { keyPath: 'id', onUpgrade: 'if-missing' },
+  // A matn's links to its sharḥs (version 15). Not per book, as the two above.
+  // The key begins with the matn, so a matn's rows are one range of it; the
+  // index finds them from the sharḥ. An index because a row holds a whole
+  // book's matches, too much to read every row for.
+  matnSharhLinks: {
+    keyPath: ['matnShamelaId', 'sharhShamelaId'],
+    indexes: [{ name: 'bySharh', keyPath: 'sharhShamelaId' }],
+    onUpgrade: 'if-missing',
+  },
   wordGlosses: { keyPath: 'word', onUpgrade: 'if-missing' },
   // One store for all four QUL resource kinds. They share a shape — key
   // in, record out — so a single compound index serves every lookup and

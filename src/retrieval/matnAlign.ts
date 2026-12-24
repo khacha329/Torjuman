@@ -1,4 +1,4 @@
-import type { Block } from '../types';
+import type { Block, MatchedNote, MatchedParagraph, MatnPlace, MatnSharhResult } from '../types';
 import { matnFold } from './sharh';
 
 // Lining up the matn a sharḥ prints with the matn itself, and placing the
@@ -55,44 +55,6 @@ export interface SharhReading {
   printed: PrintedWord[];
   explanations: Explanation[];
 }
-
-/** A word of the matn: its paragraph, and its place in `matnFold(text)`. */
-export interface MatnPlace {
-  blockId: string;
-  word: number;
-}
-
-export interface MatchedNote {
-  /** The sharḥ's block the note opens with. */
-  blockId: string;
-  certainty: 'confident' | 'unsure';
-  /**
-   * What placed it: the printed `matn` it stands to; the `words` it opens
-   * with; or nothing but the notes either side of it (`between`).
-   */
-  by: 'matn' | 'words' | 'between';
-  /** The last matn word it explains. Null when only `range` is known. */
-  place: MatnPlace | null;
-  /** For a `between` note: the words its neighbours leave it, ends included. */
-  range: { from: MatnPlace; to: MatnPlace } | null;
-}
-
-export interface MatchedParagraph {
-  /** The matn's block. */
-  blockId: string;
-  /**
-   * `noted`: a confident note. `unsure`: only unsure ones. `printed`: the
-   * sharḥ prints it with no note. `absent`: the sharḥ does not print it.
-   */
-  status: 'noted' | 'unsure' | 'printed' | 'absent';
-}
-
-export type MatnSharhResult =
-  | { kind: 'matched'; notes: MatchedNote[]; paragraphs: MatchedParagraph[] }
-  /** The match would need more than `MAX_CELLS`. */
-  | { kind: 'too-long'; cells: number }
-  /** No matn with explanations was found in the sharḥ, or the matn has no words. */
-  | { kind: 'unsupported-layout' };
 
 /**
  * The alignment keeps one byte for each pair of words, so this is also most of
