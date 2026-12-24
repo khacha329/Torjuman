@@ -11112,6 +11112,20 @@ console.log('\n=== Matn matched to its sharḥ (docs/plans/matn-sharh.md, PR 3) 
     ['0.2', word(1, 'الربيع')], ['1.2', word(1, 'صباح')], ['1.3', word(3, 'المطر')],
   ]);
 
+  const carriedTwice = match([
+    sheet(5, ['ازرع النخل في الربيع (١) واسقه كل صباح (٢) ولا تترك التراب (٢) يابسا', LINE, '(١) كلام أول.']),
+    sheet(6, ['وتفقد السياج بعد المطر (١) فإن وجدت به ثغرة', LINE, '(٢) كلام انتقل.', '(١) كلام ثالث.']),
+  ]);
+  check('  and is unsure when the page of that marker prints the number twice', carriedTwice.notes.map(([id, sure]) => [id, sure]), [
+    ['0.2', 'confident'], ['1.2', 'unsure'], ['1.3', 'confident'],
+  ]);
+  const newVolume = match([sheet(90, [PALMS_MARKED, LINE, '(١) أول.', '(٢) ثان.']), sheet(null, [FRUIT_MARKED, LINE, '(١) ثالث.'], 2), sheet(2, ['وتفقد السياج بعد المطر (١) فإن وجدت به ثغرة', LINE, '(١) رابع.'], 2)]);
+  check('a volume that opens on a page with no number: that page stays first', newVolume.notes.map(([id, sure]) => [id, sure]), [
+    ['0.2', 'confident'], ['0.3', 'confident'], ['1.2', 'confident'], ['2.2', 'confident'],
+  ]);
+  const crowded = match([sheet(5, [`${PALMS} ${'(١) '.repeat(5100)}`, LINE, ...Array.from({ length: 5000 }, () => '(١) كلام.')])]);
+  check('too many notes and markers to pair say so as well', crowded.kind, 'too-long');
+
   const vowelled = match([sheet(5, ['اِزْرَعِ النَّخْلَ فِي الرَّبِيعِ (١) وَاسْقِهِ كُلَّ صَبَاحٍ', LINE, '(١) كلام أول.'])]);
   check('vowels in one book and not the other change nothing', vowelled.notes, [['0.2', 'confident', 'matn', word(1, 'الربيع')]]);
 

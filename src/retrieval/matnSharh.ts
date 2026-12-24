@@ -1,7 +1,7 @@
 import type { Page } from '../types';
 import { markedPattern, parseArabicNumber } from '../lib/arabic';
 import {
-  placeExplanations, wordsOf, type MatnSharhResult, type PrintedWord, type SharhReading, type SourceBlock,
+  MAX_CELLS, placeExplanations, wordsOf, type MatnSharhResult, type PrintedWord, type SharhReading, type SourceBlock,
 } from './matnAlign';
 
 // Which note of a sharḥ explains which words of its matn
@@ -85,8 +85,12 @@ function pagesInPrintedOrder(sharh: MatnSharhBook): SharhPage[] {
     let page = pages.get(block.pageId);
     if (!page) {
       // A page with no number of its own takes the one before it in the file.
-      volume = known.get(block.pageId)?.volume ?? volume;
-      printPage = known.get(block.pageId)?.printPage ?? printPage;
+      const own = known.get(block.pageId);
+      if (own?.volume != null && own.volume !== volume) {
+        volume = own.volume;
+        printPage = 0;
+      }
+      printPage = own?.printPage ?? printPage;
       page = { blocks: [], volume, printPage, sheet: `${volume}:${printPage}` };
       pages.set(block.pageId, page);
     }
@@ -275,9 +279,12 @@ function repeatedNumbers(markers: Marker[]): Set<string> {
 }
 
 /** The first half, for a sharḥ of numbered notes under printed matn. */
-export function readNumberedNotes(sharh: MatnSharhBook): SharhReading {
+export function readNumberedNotes(sharh: MatnSharhBook): SharhReading | { kind: 'too-long'; cells: number } {
   const pages = pagesInPrintedOrder(sharh);
   const { printed, markers, notes } = readPages(pages);
+  // The pairing keeps four bytes for each note and marker, under the same limit.
+  const cells = notes.length * markers.length * 4;
+  if (cells > MAX_CELLS) return { kind: 'too-long', cells };
   correctRepeatedNumbers(notes);
   pairInOrder(notes, markers, pages);
   addUnnumberedNotes(notes, markers, pages);
@@ -293,7 +300,7 @@ export function readNumberedNotes(sharh: MatnSharhBook): SharhReading {
         opening: block.text.replace(OPENS_WITH_NUMBER, '').replace(BEFORE_QUOTE, ''),
         doubtful:
           renumbered || unnumbered || (marker !== null && marker.number !== number) ||
-          repeated.has(`${page}/${number}`),
+          repeated.has(`${marker?.page ?? page}/${number}`),
         onlyIfPlaced: citation || low,
       })),
   };
@@ -301,5 +308,6 @@ export function readNumberedNotes(sharh: MatnSharhBook): SharhReading {
 
 /** The notes of `sharh` by the words of `matn` they explain, and what each matn paragraph has. */
 export function matchMatnSharh(matn: MatnSharhBook, sharh: MatnSharhBook): MatnSharhResult {
-  return placeExplanations(matn.blocks, readNumberedNotes(sharh));
+  const reading = readNumberedNotes(sharh);
+  return 'kind' in reading ? reading : placeExplanations(matn.blocks, reading);
 }

@@ -89,14 +89,14 @@ export interface MatchedParagraph {
 
 export type MatnSharhResult =
   | { kind: 'matched'; notes: MatchedNote[]; paragraphs: MatchedParagraph[] }
-  /** The alignment would need more than `MAX_CELLS`. */
+  /** The match would need more than `MAX_CELLS`. */
   | { kind: 'too-long'; cells: number }
   /** No matn with explanations was found in the sharḥ, or the matn has no words. */
   | { kind: 'unsupported-layout' };
 
 /**
- * The alignment keeps one byte for each pair of words, so this is also about
- * the most memory it can take: 100 MB. The largest measured pair is 28 million.
+ * The alignment keeps one byte for each pair of words, so this is also most of
+ * the memory it can take: 100 MB. The largest measured pair is 28 million.
  */
 export const MAX_CELLS = 100_000_000;
 
@@ -142,7 +142,8 @@ const PRINTED_GAP_CONTINUES = 4;
 const MATN_GAP_CONTINUES = 8;
 
 /**
- * Global alignment with affine gaps (Gotoh): for each printed word, the matn
+ * One alignment of the whole of both, free to start anywhere in either, with
+ * affine gaps (Gotoh): for each printed word, the matn
  * word it is, or null. Only one row of scores is kept; the trace is what takes
  * the memory.
  */
