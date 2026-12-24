@@ -1,6 +1,7 @@
 // Loading the owner's reference works for measurement, outside the browser.
 //
-// Shared by measure-reference-works.ts. It reads a book from one of two places
+// Shared by measure-reference-works.ts and measure-matn-sharh.ts. It reads a
+// book from one of two places
 // and gives back the same shape either way, so the crawled copy and the turath
 // copy of one work can be measured side by side:
 //
@@ -119,9 +120,12 @@ export function turathHeadingsAsTheAppReads(id: number): number {
   return decodeTurathBook(raw)?.headings.length ?? -1;
 }
 
-/** turath.io's file for a book, converted exactly as the fast import converts it. */
-export function loadTurath(id: number, title: string, category: string): LoadedBook {
-  const raw = JSON.parse(readFileSync(join(localData, 'turath', `${id}.json`), 'utf8'));
+/**
+ * turath.io's file for a book, converted exactly as the fast import converts
+ * it. `folder` is where in local-data/ the file is.
+ */
+export function loadTurath(id: number, title: string, category: string, folder = 'turath'): LoadedBook {
+  const raw = JSON.parse(readFileSync(join(localData, folder, `${id}.json`), 'utf8'));
   const file = decodeTurathBook(raw);
   if (!file) throw new Error(`turath file for ${id} did not decode.`);
   const book = bookRecord(id, title, category, {
