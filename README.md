@@ -1374,6 +1374,17 @@ their passage). Leaving the books' front matter out of the search as well
 was measured and changes none of these numbers, so it was not added (the
 owner's Q9). Of Fatḥ's 280 runs 40 are generic, of al-Minhāj's 26.
 
+**A matn is matched to its own sharḥ in two halves, and nothing calls it
+yet.** (`docs/plans/matn-sharh.md`, PR 3.) `retrieval/matnSharh.ts` reads the
+sharḥ's page layout: which words are matn, and where each explanation starts.
+`retrieval/matnAlign.ts` lines those words up with the matn and places the
+explanations; it knows no divider, number or marker, so a sharḥ laid out
+another way needs only another first half. A note is confident or "not sure",
+and a note whose number its page prints twice in the matn is never confident.
+Measured on two pairs counted by hand (`npm run measure:matn-sharh`,
+2026-12-24): confident 152 of 177 with none wrong, and 122 of 136 with one
+wrong. A match is synchronous and takes up to 0.3 s on the owner's PC.
+
 **The biography sheet and the sharḥ card draw their Arabic as the reader
 does.** Since step 5 the sheet's header, its candidate names and the
 entry's blocks, and the sharḥ card's matn and passages, are set in the

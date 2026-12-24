@@ -11024,6 +11024,130 @@ console.log('\n=== Re-read contents: ids mapped (reference-works step 3) ===');
   check('  turath’s file with no headings: refused, nothing written', [noHeadings.written.length, refusedWith(noHeadings, 'turath.io’s file for this book has no list of headings')], [0, true]);
 }
 
+// ------------------------------------------------ matn and sharḥ, matched
+
+console.log('\n=== Matn matched to its sharḥ (docs/plans/matn-sharh.md, PR 3) ===');
+{
+  const { matchMatnSharh } = await import('../src/retrieval/matnSharh');
+  const { placeExplanations, MAX_CELLS, wordsOf } = await import('../src/retrieval/matnAlign');
+  type MatchBook = Parameters<typeof matchMatnSharh>[0];
+  // Every sentence here is invented, about a garden; none is from a book.
+  const LINE = 'ـــــــــــــ';
+  const sheet = (printPage: number | null, lines: string[], volume: number | null = 1) => ({ printPage, volume, lines });
+  // A line that begins with # is a heading, with ^ a footnote block.
+  const bookOf = (id: string, sheets: ReturnType<typeof sheet>[]): MatchBook => ({
+    pages: sheets.map(({ volume, printPage }, index) => ({ id: `${id}${index}`, volume, printPage })),
+    blocks: sheets.flatMap(({ lines }, index) => lines.map((line, row) => ({
+      id: `${id}${index}.${row}`, pageId: `${id}${index}`,
+      type: line.startsWith('#') ? 'chapter_title' as const : line.startsWith('^') ? 'footnote' as const : 'body' as const,
+      text: line.replace(/^[#^]/, ''),
+    }))),
+  });
+  const PALMS = 'ازرع النخل في الربيع واسقه كل صباح ولا تترك التراب يابسا';
+  const FRUIT = 'ثم اجمع الثمار عند الغروب وضعها داخل سلال نظيفة قرب البيت';
+  const FENCE = 'وتفقد السياج بعد المطر فإن وجدت به ثغرة فأصلحها بالخشب';
+  const SEEDS = 'واحفظ البذور بجرة مغلقة بعيدا عن الرطوبة والشمس';
+  const matn = bookOf('m', [sheet(1, ['#كتاب البستان', PALMS, FRUIT, FENCE, SEEDS])]);
+  const word = (row: number, written: string) => ({ row, word: wordsOf([PALMS, FRUIT, FENCE, SEEDS][row - 1]).indexOf(wordsOf(written)[0]) });
+  const matchOver = (source: MatchBook, sheets: ReturnType<typeof sheet>[]) => {
+    const result = matchMatnSharh(source, bookOf('s', sheets));
+    if (result.kind !== 'matched') return { kind: result.kind, notes: [], paragraphs: [] as string[] };
+    const at = (place: { blockId: string; word: number } | null) => place && { row: Number(place.blockId.split('.')[1]), word: place.word };
+    return {
+      kind: result.kind,
+      notes: result.notes.map((note) => [note.blockId.slice(1), note.certainty, note.by, at(note.place)]),
+      ranges: result.notes.map((note) => note.range && [at(note.range.from), at(note.range.to)]),
+      paragraphs: result.paragraphs.map((paragraph) => paragraph.status),
+    };
+  };
+  const match = (sheets: ReturnType<typeof sheet>[]) => matchOver(matn, sheets);
+
+  const PALMS_MARKED = 'ازرع النخل في الربيع (١) واسقه كل صباح (٢) ولا تترك التراب يابسا';
+  const FRUIT_MARKED = 'ثم اجمع الثمار عند الغروب (١) وضعها داخل سلال نظيفة قرب البيت';
+  const onePage = match([sheet(5, [PALMS_MARKED, LINE, '(١) هذا أفضل وقت للغرس عندنا.', 'وهو أيسر على الفلاح.', '(٢) يعني قبل اشتداد الحر.'])]);
+  check('two notes under a line: each at the last word before its marker', onePage.notes, [
+    ['0.2', 'confident', 'matn', word(1, 'الربيع')], ['0.4', 'confident', 'matn', word(1, 'صباح')],
+  ]);
+  check('  the paragraph has a note; the title and the paragraphs not printed are absent', onePage.paragraphs, ['absent', 'noted', 'absent', 'absent', 'absent']);
+
+  const shuffled = match([sheet(6, [FRUIT_MARKED, LINE, '(١) لأن الحر يفسدها.']), sheet(5, [PALMS_MARKED, LINE, '(١) أول.', '(٢) ثان.'])]);
+  check('pages out of place in the file: matched in printed order', shuffled.notes, [
+    ['1.2', 'confident', 'matn', word(1, 'الربيع')], ['1.3', 'confident', 'matn', word(1, 'صباح')], ['0.2', 'confident', 'matn', word(2, 'الغروب')],
+  ]);
+  const volumes = match([sheet(90, [PALMS_MARKED, LINE, '(١) أول.', '(٢) ثان.']), sheet(3, [FRUIT_MARKED, LINE, '(١) ثالث.'], 2)]);
+  check('  a second volume starts its pages again and still comes second', volumes.notes.map(([id, sure]) => [id, sure]), [
+    ['0.2', 'confident'], ['0.3', 'confident'], ['1.2', 'confident'],
+  ]);
+
+  const twice = match([
+    sheet(5, ['ازرع النخل في الربيع (١) واسقه كل صباح (١) ولا تترك التراب (٢) يابسا', LINE, '(١) كلام أول.', '(٢) كلام ثان.']),
+    sheet(6, [FRUIT_MARKED, LINE, '(١) كلام ثالث.']),
+  ]);
+  check('a number printed twice in one page’s matn: its note is unsure, no other is', twice.notes.map(([id, sure]) => [id, sure]), [
+    ['0.2', 'unsure'], ['0.3', 'confident'], ['1.2', 'confident'],
+  ]);
+
+  const unmarked = match([sheet(5, [
+    'ازرع النخل في الربيع (١) واسقه كل صباح ولا تترك التراب يابسا', 'ثم اجمع الثمار عند الغروب وضعها داخل سلال نظيفة (٤) قرب البيت', LINE,
+    '(١) كلام أول.', '(٢) قوله ولا تترك التراب، أي لا تهمله.', '(٣) زيادة لا لفظ لها هنا.', '(٤) كلام رابع.',
+  ])]);
+  check('a note with no marker is placed by the matn it quotes, or only between its neighbours', unmarked.notes, [
+    ['0.3', 'confident', 'matn', word(1, 'الربيع')], ['0.4', 'confident', 'words', word(1, 'التراب')],
+    ['0.5', 'unsure', 'between', null], ['0.6', 'confident', 'matn', word(2, 'نظيفة')],
+  ]);
+  check('  and says which words its neighbours leave', unmarked.ranges?.[2], [word(1, 'التراب'), word(2, 'نظيفة')]);
+
+  // As measured: «قوله» is taken off before a space and not before a colon. Unsure is the safe side of that.
+  const colon = match([sheet(5, [PALMS_MARKED, LINE, '(١) أول.', '(٢) ثان.', '(٣) قوله: ولا تترك التراب، أي لا تهمله.'])]);
+  check('  after «قوله:» the quotation is found, and the note stays unsure', colon.notes[2], ['0.4', 'unsure', 'words', word(1, 'التراب')]);
+
+  const bare = match([sheet(5, [FRUIT_MARKED, LINE, 'المراد آخر النهار.'])]);
+  check('a note printed without its number: placed, never certain', bare.notes, [['0.2', 'unsure', 'matn', word(2, 'الغروب')]]);
+
+  const citing = match([sheet(5, [PALMS_MARKED, LINE, '(١) كلام أول.', '(٢) كلام ثان.', LINE, '(١) رَوَاهُ صاحب البستان.', '^(٢) حاشية المحقق.'])]);
+  check('citations under a second line and footnote blocks are not notes', citing.notes.map(([id]) => id), ['0.2', '0.3']);
+
+  const carried = match([sheet(5, [PALMS_MARKED, LINE, '(١) كلام أول.']), sheet(6, ['وتفقد السياج بعد المطر (١) فإن وجدت به ثغرة', LINE, '(٢) كلام انتقل.', '(١) كلام ثالث.'])]);
+  check('a note carried over to the next page keeps its marker', carried.notes.map(([id, , , place]) => [id, place]), [
+    ['0.2', word(1, 'الربيع')], ['1.2', word(1, 'صباح')], ['1.3', word(3, 'المطر')],
+  ]);
+
+  const carriedTwice = match([
+    sheet(5, ['ازرع النخل في الربيع (١) واسقه كل صباح (٢) ولا تترك التراب (٢) يابسا', LINE, '(١) كلام أول.']),
+    sheet(6, ['وتفقد السياج بعد المطر (١) فإن وجدت به ثغرة', LINE, '(٢) كلام انتقل.', '(١) كلام ثالث.']),
+  ]);
+  check('  and is unsure when the page of that marker prints the number twice', carriedTwice.notes.map(([id, sure]) => [id, sure]), [
+    ['0.2', 'confident'], ['1.2', 'unsure'], ['1.3', 'confident'],
+  ]);
+  const newVolume = match([sheet(90, [PALMS_MARKED, LINE, '(١) أول.', '(٢) ثان.']), sheet(null, [FRUIT_MARKED, LINE, '(١) ثالث.'], 2), sheet(2, ['وتفقد السياج بعد المطر (١) فإن وجدت به ثغرة', LINE, '(١) رابع.'], 2)]);
+  check('a volume that opens on a page with no number: that page stays first', newVolume.notes.map(([id, sure]) => [id, sure]), [
+    ['0.2', 'confident'], ['0.3', 'confident'], ['1.2', 'confident'], ['2.2', 'confident'],
+  ]);
+  const crowded = match([sheet(5, [`${PALMS} ${'(١) '.repeat(5100)}`, LINE, ...Array.from({ length: 5000 }, () => '(١) كلام.')])]);
+  check('too many notes and markers to pair say so as well', crowded.kind, 'too-long');
+
+  const vowelled = match([sheet(5, ['اِزْرَعِ النَّخْلَ فِي الرَّبِيعِ (١) وَاسْقِهِ كُلَّ صَبَاحٍ', LINE, '(١) كلام أول.'])]);
+  check('vowels in one book and not the other change nothing', vowelled.notes, [['0.2', 'confident', 'matn', word(1, 'الربيع')]]);
+
+  const statuses = match([sheet(5, [PALMS_MARKED, FRUIT, LINE, '(١) أول.', '(٢) ثان.'])]);
+  check('a paragraph printed with no note is told from one not printed', statuses.paragraphs, ['absent', 'noted', 'printed', 'absent', 'absent']);
+
+  check('a sharḥ with no numbered notes: its layout is not supported, never an empty match', match([sheet(5, [`قال المؤلف: ${PALMS}`, 'شرح: هذا كلام طويل عن الغرس.'])]).kind, 'unsupported-layout');
+  check('  nor is a matn with no words', matchOver(bookOf('m', []), [sheet(5, [PALMS_MARKED, LINE, '(١) أول.', '(٢) ثان.'])]).kind, 'unsupported-layout');
+  const long = Array.from({ length: Math.ceil(Math.sqrt(MAX_CELLS)) + 1 }, () => 'نخل').join(' ');
+  check('books too long to match say so, before any memory is taken', matchOver(bookOf('m', [sheet(1, [long])]), [sheet(5, [`${long} (١)`, LINE, '(١) أول.'])]).kind, 'too-long');
+
+  // The second half alone, as another layout would call it: no page, no number.
+  const quoting = bookOf('s', [sheet(null, ['قوله: اجمع الثمار عند الغروب', 'شرح: كلام.'])]).blocks;
+  const quoted = placeExplanations(matn.blocks, {
+    printed: wordsOf('اجمع الثمار عند الغروب').map((printedWord) => ({ word: printedWord, block: quoting[0], weight: 1 })),
+    explanations: [{ block: quoting[1], at: 4, opening: 'كلام.', doubtful: false, onlyIfPlaced: false }],
+  });
+  check('the alignment places an explanation without knowing any layout', quoted.kind === 'matched' && quoted.notes, [
+    { blockId: 's0.1', certainty: 'confident', by: 'matn', place: { blockId: 'm0.2', word: word(2, 'الغروب').word }, range: null },
+  ]);
+}
+
 // ------------------------------------------------------------------ done
 
 console.log(`\n${failures === 0 ? 'PASS' : 'FAIL'} — ${checks - failures}/${checks} checks passed\n`);
