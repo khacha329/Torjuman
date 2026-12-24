@@ -304,6 +304,7 @@ flowchart TD
   menu --> open --> worker
   worker --> same
   same -- "yes" --> say
+  same -- "yes, but linked anew" --> store
   same -- "no" --> match
   match --> store --> say
   match -. "a new link" .-> refused

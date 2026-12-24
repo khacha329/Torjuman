@@ -40,6 +40,20 @@ function matchInWorker(matn: MatnSharhBook, sharh: MatnSharhBook, before: Matche
   });
 }
 
+const findLink = async (storage: StorageAdapter, matnShamelaId: number, sharhShamelaId: number) =>
+  (await storage.listMatnSharhLinks(matnShamelaId)).find((link) => link.sharhShamelaId === sharhShamelaId);
+
+/**
+ * Whether a row is still as it was read before the matcher ran. A restore in
+ * another window may change it meanwhile, and written over, the choices it
+ * brought would be lost. Not told by `updatedAt` alone: a restore that adds
+ * choices to the tablet's own, later row leaves that as it was.
+ */
+const unchanged = (before: MatnSharhLink | undefined, now: MatnSharhLink | undefined) => {
+  const told = (row: MatnSharhLink | undefined) => row && [row.active, row.updatedAt, row.matchedFrom, row.choices];
+  return JSON.stringify(told(before)) === JSON.stringify(told(now));
+};
+
 async function matchBooks(storage: StorageAdapter, matn: Book, sharh: Book, before: Matches | null, signal: AbortSignal) {
   const [matnBook, sharhBook] = await Promise.all([readBook(storage, matn), readBook(storage, sharh)]);
   return matchInWorker(matnBook, sharhBook, before, signal);
@@ -57,10 +71,12 @@ export async function linkSharh(
   sharh: Book,
   signal: AbortSignal,
 ): Promise<MatnSharhLink | Exclude<MatnSharhResult, { kind: 'matched' }>> {
-  const earlier = (await storage.listMatnSharhLinks(matn.shamelaId)).find((link) => link.sharhShamelaId === sharh.shamelaId);
+  const earlier = await findLink(storage, matn.shamelaId, sharh.shamelaId);
   const matches = (await matchBooks(storage, matn, sharh, earlier ?? null, signal)) ?? earlier!;
   if (matches.result.kind !== 'matched') return matches.result;
+  const stillThere = unchanged(earlier, await findLink(storage, matn.shamelaId, sharh.shamelaId));
   signal.throwIfAborted();
+  if (!stillThere) return linkSharh(storage, matn, sharh, signal);
   const now = Date.now();
   const link: MatnSharhLink = {
     matnShamelaId: matn.shamelaId,
@@ -87,11 +103,10 @@ export async function refreshLink(
   const matches = await matchBooks(storage, matn, sharh, link, signal);
   signal.throwIfAborted();
   if (!matches) return link;
-  // The row may have been changed while the matcher ran: a restore, or another
-  // window. Written over, that change would be lost; left, it is rebuilt when
-  // it is next shown.
-  const now = (await storage.listMatnSharhLinks(link.matnShamelaId)).find((row) => row.sharhShamelaId === link.sharhShamelaId);
-  if (!now || now.updatedAt !== link.updatedAt) return now ?? link;
+  // A row changed meanwhile is left as it is, and rebuilt when it is next shown.
+  const now = await findLink(storage, link.matnShamelaId, link.sharhShamelaId);
+  signal.throwIfAborted();
+  if (!now || !unchanged(link, now)) return now ?? link;
   const rebuilt: MatnSharhLink = { ...link, ...matches, updatedAt: Date.now() };
   await storage.putMatnSharhLink(rebuilt);
   return rebuilt;

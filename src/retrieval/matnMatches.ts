@@ -92,8 +92,8 @@ export function summarise({ result, choices }: Pick<MatnSharhLink, 'result' | 'c
  * The matn's chapter headings, which do not count as unmatched (the owner's
  * decision). Besides the blocks typed as headings: a turath book prints a
  * chapter's title a second time, as one or more ordinary paragraphs right under
- * its heading. Of the 49 paragraphs of pair 2's matn that are not found, 15 are
- * headings and most of the rest are such repeats. Four words of five are
+ * its heading. Of the 49 paragraphs of pair 2's matn that this matcher does not
+ * find, 15 are typed as headings, and leaving out the repeats too leaves 12. Four words of five are
  * enough, since the two printings differ by a word here and there.
  */
 function headingIds(blocks: readonly Block[]): Set<string> {

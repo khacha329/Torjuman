@@ -7,6 +7,7 @@
 // What it drives, on synthetic books written straight into IndexedDB:
 //   - from a book's ⋯ menu to the page; the sharḥ suggested by its title; a
 //     book not fully imported cannot be chosen;
+//   - a match cancelled, and one left by going to the Library: nothing stored;
 //   - link: the count, the paragraphs not found (headings left out), the row
 //     stored; one tapped opens the matn at it, and Back returns to the list
 //     where it was left;
@@ -193,6 +194,29 @@ async function runProfile(browser, base, name, viewport, colorScheme) {
   is('the sharḥs are suggested by title', await suggested.locator('button p.font-semibold').allTextContents(), ['شرح بستان النخيل', 'شرح بستان النخيل الكبير']);
   is('  one not fully imported cannot be chosen', [await choice(SHARH).isDisabled(), await choice(PARTIAL).isDisabled()], [false, true]);
   await shot('02-choose');
+
+  // Cancelled, then left, with the matcher's file held back so that it cannot finish first.
+  let release = () => {};
+  const held = /matnMatches\.worker/;
+  await page.route(held, async (route) => {
+    await new Promise((done) => { release = done; });
+    await route.continue().catch(() => {});
+  });
+  await choice(SHARH).tap();
+  await button('Cancel').tap();
+  await suggested.waitFor();
+  release();
+  is('cancelled: the list is back, nothing stored and no error', [await links(), await page.getByRole('alert').count()], [[], 0]);
+  await choice(SHARH).tap();
+  await button('Cancel').waitFor();
+  await page.getByRole('link', { name: 'Library' }).tap();
+  await page.locator(`[data-book-card="${MATN}"]`).waitFor();
+  release();
+  await page.unroute(held);
+  await page.waitForTimeout(500);
+  is('left while matching: nothing stored', await links(), []);
+  await openPage();
+  await suggested.waitFor();
 
   // Link.
   await choice(SHARH).tap();
