@@ -8,7 +8,13 @@ export type Route =
   | { name: 'library' }
   | { name: 'import' }
   | { name: 'catalog' }
-  | { name: 'reader'; bookId: string }
+  /**
+   * A book, at its saved reading position, or, with `blockId`, open at that
+   * block (docs/plans/matn-sharh.md, PR 1). The block is where a link points,
+   * not where the reader is: the reader takes it out of the address once a
+   * place of the reader's own has been saved (useReadingPosition).
+   */
+  | { name: 'reader'; bookId: string; blockId?: string }
   /**
    * A shared chapter someone was sent a link to.
    *
@@ -54,7 +60,9 @@ export function hrefFor(route: Route): string {
     case 'catalog':
       return '#/catalog';
     case 'reader':
-      return `#/read/${encodeURIComponent(route.bookId)}`;
+      return route.blockId === undefined
+        ? `#/read/${encodeURIComponent(route.bookId)}`
+        : `#/read/${encodeURIComponent(route.bookId)}/${encodeURIComponent(route.blockId)}`;
     case 'share':
       return `#/share/${route.id}/${route.key}`;
     case 'receive':
@@ -90,8 +98,14 @@ function parseHash(hash: string): Route {
   if (path === '/receive') return { name: 'receive', shared: false };
   if (path === '/receive/shared') return { name: 'receive', shared: true };
 
-  const reader = /^\/read\/(.+)$/.exec(path);
-  if (reader) return { name: 'reader', bookId: decodeURIComponent(reader[1]) };
+  // Both ids are encoded, so a slash between them can only be the separator.
+  const reader = /^\/read\/([^/]+)(?:\/([^/]+))?$/.exec(path);
+  if (reader) {
+    const bookId = decodeURIComponent(reader[1]);
+    return reader[2] === undefined
+      ? { name: 'reader', bookId }
+      : { name: 'reader', bookId, blockId: decodeURIComponent(reader[2]) };
+  }
 
   // Matched loosely on purpose: whether the key is the right length is a
   // question for the screen that uses it, which can say so. A near-miss here

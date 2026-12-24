@@ -90,7 +90,14 @@ import { ReaderCardPanel } from './ReaderCardPanel';
 // new on every render, so every consumer would re-render anyway, and its reads
 // are harder to check than a props list.
 
-export function ReaderScreen({ bookId }: { bookId: string }) {
+export function ReaderScreen({
+  bookId,
+  startBlockId,
+}: {
+  bookId: string;
+  /** The block a link opens the book at, instead of the saved reading position. */
+  startBlockId?: string;
+}) {
   // The profile as it runs: the batch's estimate is for the model that will
   // answer, which for a parked on-device profile is the default cloud one.
   const { storage, settings, updateSettings, runningProfile, glossary } = useApp();
@@ -388,7 +395,11 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
     [entities, blocks],
   );
 
-  useReadingPosition({ storage, bookId, loading, blocks, visibleBlock, listRef });
+  // Above useReadingPosition, which jumps to a linked block through it.
+  const { flashBlockId, flash, jumpToBlock, jumpToPage, focusCard } =
+    useReaderNavigation({ blocks, listRef, setActiveCardId });
+
+  useReadingPosition({ storage, bookId, startBlockId, loading, blocks, visibleBlock, listRef, jumpToBlock });
 
   // ------------------------------------------------------------- selection
 
@@ -486,9 +497,6 @@ export function ReaderScreen({ bookId }: { bookId: string }) {
   );
 
   // ------------------------------------------------------------ navigation
-
-  const { flashBlockId, flash, jumpToBlock, jumpToPage, focusCard } =
-    useReaderNavigation({ blocks, listRef, setActiveCardId });
 
   /**
    * A "Go to ج… ص…" row in Search: Search closes, and the jump is made two

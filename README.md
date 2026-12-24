@@ -2183,6 +2183,20 @@ at Narrow and Full and changes the width in Settings and back; in landscape
 it hides the cards first, so the two widths really differ, and in portrait,
 narrower than every cap, it checks the jump and the position only.
 
+### A link can open a book at a block
+
+`#/read/<book>/<block>` opens a book at one of its blocks instead of at the
+saved reading position (`app/router.ts`; `docs/plans/matn-sharh.md`, PR 1).
+Nothing in the app makes such a link yet: the matn's sharḥ and the reference
+works will. The block's first line lands under the header and flashes. Until
+the reader scrolls, or jumps from Contents, Search or a card, it is a quick
+look and the saved position stays as it was. After that the new place is saved
+and the block is taken out of the address, so a reload, or coming back from
+Settings, returns to where he was and not to the link. A link to another block
+of the open book moves the page without mounting the reader again, and a block
+the book does not have opens it at its saved position. Check R follows such
+links in both layouts.
+
 ### Search finds pages too
 
 The header used to hold a jump to a printed page: a ج box, a ص box and a Go

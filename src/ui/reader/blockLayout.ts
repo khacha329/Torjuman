@@ -102,6 +102,18 @@ export function settleOn(
   align: 'start' | 'center',
 ): void {
   let attempts = 0;
+  // A drag or wheel while the jump is still being checked is the reader
+  // leaving: the page is his from then on, and is not pulled back.
+  let left = false;
+  const leave = () => {
+    left = true;
+  };
+  window.addEventListener('touchmove', leave, { passive: true });
+  window.addEventListener('wheel', leave, { passive: true });
+  const done = () => {
+    window.removeEventListener('touchmove', leave);
+    window.removeEventListener('wheel', leave);
+  };
   const visible = () => window.innerHeight - topInset;
   // Where a block's top should land: centred in what the header leaves
   // visible, or — for a block taller than that — just below the header, so
@@ -132,22 +144,27 @@ export function settleOn(
     // as the virtualizer's own alignment uses it.
     virtualizer.scrollToOffset(item.start - landingTop(item.size));
   };
-  // A centred landing that is on target is looked at once more, two frames
+  // A landing that is on target is looked at once more, two frames
   // later, before it counts: the block may still be drawn at its
   // content-visibility placeholder, the estimate, and have grown to its real
   // height by the next check (a search result in the column the search panel
   // narrows measured 196 px at one check and 633 px at the next), which moves
-  // its middle. Only a block that moved is aimed again.
+  // its middle. Only a block that moved is aimed again. A `start` landing is
+  // looked at again too: when a book is opened straight at a block, the
+  // paragraphs above it are measured for the first time after it has landed,
+  // and the virtualizer's corrections for them left it 55 px low in portrait
+  // (docs/plans/matn-sharh.md, PR 1).
   const check = (confirming: boolean) =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         attempts++;
         const element = listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
-        if (!element || attempts >= 8) return;
+        if (!element || left || attempts >= 8) return done();
         const rect = element.getBoundingClientRect();
         const off = rect.top - landingTop(rect.height);
         if (Math.abs(off) > 4) attempt({ top: rect.top, height: rect.height });
-        else if (align === 'center' && !confirming) check(true);
+        else if (!confirming) check(true);
+        else done();
       }),
     );
   const attempt = (landed: { top: number; height: number } | null) => {

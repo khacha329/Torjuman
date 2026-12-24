@@ -24,10 +24,10 @@ export function useReaderNavigation({
   }, []);
 
   const jumpToBlock = useCallback(
-    (blockId: string) => {
+    (blockId: string, align: 'start' | 'center' = 'center') => {
       const index = blocks.findIndex((block) => block.id === blockId);
       if (index === -1) return;
-      listRef.current?.scrollToIndex(index, 'center');
+      listRef.current?.scrollToIndex(index, align);
       flash(blockId);
     },
     [blocks, flash],

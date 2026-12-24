@@ -65,6 +65,8 @@ export const OVERSCAN = 200;
 export interface BlockListHandle {
   scrollToOrder: (order: number, align?: 'start' | 'center') => void;
   scrollToIndex: (index: number, align?: 'start' | 'center') => void;
+  /** Whether a change of the text's width is moving the page (useKeepPlace), not the reader. */
+  isKeepingPlace: () => boolean;
 }
 
 interface BlockListProps {
@@ -471,7 +473,7 @@ export function BlockList({
   const topIndex = onScreen[0]?.index;
   const bottomIndex = onScreen[onScreen.length - 1]?.index;
 
-  const { jumpTo } = useKeepPlace({
+  const { jumpTo, isHolding } = useKeepPlace({
     virtualizer,
     listRef,
     blocks,
@@ -492,8 +494,9 @@ export function BlockList({
       scrollToIndex: (index, align = 'start') => {
         jumpTo(index, align);
       },
+      isKeepingPlace: isHolding,
     }),
-    [blocks, jumpTo],
+    [blocks, jumpTo, isHolding],
   );
 
   // The block at the middle of what the header leaves visible: where a

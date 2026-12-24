@@ -51,7 +51,11 @@ export function useKeepPlace({
   /** The first block on screen below the header: the one being read. */
   topIndex: number | undefined;
   settle: (index: number, align: 'start' | 'center') => void;
-}): { jumpTo: (index: number, align: 'start' | 'center') => void } {
+}): {
+  jumpTo: (index: number, align: 'start' | 'center') => void;
+  /** Whether the page is being moved to keep the place, not by the reader. */
+  isHolding: () => boolean;
+} {
   const placeRef = useRef<Place | null>(null);
   const holdingRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -151,5 +155,7 @@ export function useKeepPlace({
     [letGo, settle],
   );
 
-  return { jumpTo };
+  const isHolding = useCallback(() => holdingRef.current, []);
+
+  return { jumpTo, isHolding };
 }
